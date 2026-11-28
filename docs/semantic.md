@@ -191,7 +191,11 @@ before the assessment run. Default plans still run zero validator sessions.
 
 Generic test/host transports may instead provide a trusted engine-observed
 operation log, which `check_session` continues to validate against the readable
-paths. The installed Agent Workflow binding never invents that log.
+paths. The installed Agent Workflow binding never invents that log. If a generic
+transport supplies a tool-free policy receipt alongside nonempty or malformed
+operation evidence, the verdict blocks: the receipt cannot hide contradictory
+observations, including reads that would otherwise be permitted by an operation
+log alone.
 
 ## Not established here
 

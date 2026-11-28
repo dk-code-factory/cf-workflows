@@ -216,6 +216,9 @@ def check_session(session, task, answers):
     require(observed['skills_loaded'] == [], 'validator.observation.skills_loaded', 'the validator loads no skills')
     if observed.get('tool_policy') is not None:
         check_tool_policy(observed['tool_policy'], observed['session_id'], task)
+        require(observed['operations'] is None or observed['operations'] == [],
+                'validator.observation.operations',
+                'operation evidence contradicts the validator tool-free grant')
         verdict = check_verdict(session['output'], set(task['paths']), answers)
         return reference, observed['session_id'], verdict
     # A generic transport may supply an engine-observed operation log instead.

@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cf_workflows import acceptance, admission, semantic, validator_binding  # noqa: E402
 from test_admission import Fixture  # noqa: E402
-from test_semantic import UNCERTAIN, verdict  # noqa: E402
+from test_semantic import Semantic, UNCERTAIN, verdict  # noqa: E402
 
 PROMPT = 'invocation.prompts[0]'
 ENGINE = {'version': 'fixture-engine', 'capabilities': ['durable-task-state-v1', 'durable-external-input-v1'],
@@ -194,6 +194,33 @@ def policy_receipt(**changes):
                       'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
             'agent': 'agent-ref-1', 'invocation_id': 'message-original', 'task_attempt_id': 'attempt-original',
             'session_fingerprint': 'b' * 64, 'formatting_tool': True, **changes}
+
+
+class ValidatorPolicyContradictions(Semantic):
+    def test_policy_does_not_hide_simultaneous_operation_evidence(self):
+        self.deployment['agents']['codex']['provider'] = 'claude-sdk'
+        cases = [(None, 'admitted'), ([], 'admitted'),
+                 ([{'kind': 'read', 'target': 'repository:AGENTS.md'}], 'blocked'),
+                 ([{'kind': 'read', 'target': 'repository:private.env'}], 'blocked'),
+                 ([{'kind': 'command', 'target': 'make'}], 'blocked'),
+                 ([{'kind': 'publish', 'target': 'pr'}], 'blocked'),
+                 ({}, 'blocked')]
+        for operations, status in cases:
+            with self.subTest(operations=operations):
+                def session(task):
+                    result = verdict('accepted')(task)
+                    observed = result['observation']
+                    observed['tool_policy'] = policy_receipt(agent=observed['session_id'])
+                    observed['operations'] = operations
+                    return result
+                result = self.run_semantic(session)
+                self.assertEqual(result['preflight'], status, result)
+                self.calls(sessions=1)
+                if status == 'blocked':
+                    self.assertEqual(result['error']['path'], 'validator.observation.operations')
+                    self.assertIn('contradicts', result['error']['message'])
+                    self.assertEqual(result['admission']['evidence_refs'],
+                                     ['snapshot:' + result['snapshot_digest']])
 
 
 class ValidatorTask(Binding):

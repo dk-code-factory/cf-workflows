@@ -244,11 +244,11 @@ class EngineBound(Binding):
             {'op': 'add_scope', 'scope': 'me', 'selector': {'kind': 'personal', 'id': 'me'}},
             {'op': 'set_preference', 'scope': 'me', 'record': record})], receipt=True),
             name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
-        # A preference is custom input: the revision goes to the shared validator (assess.yml `validate`),
-        # which this port does not script, so nothing is written.
+        # A preference is custom input. This fixture provider cannot enforce the validator policy,
+        # so semantic admission blocks before dispatch and writes no configuration.
         self.assertEqual((preferred['status'], preferred['assessment']['error']['path']), ('blocked', 'validator'))
         self.assertEqual([run['workflow'] for run in self.port.sessions()], ['workflows/preferences.yml'])
-        self.assertEqual(self.port.calls['run:' + validator_binding.ASSESSMENT], 1)
+        self.assertEqual(self.port.calls['run:' + validator_binding.ASSESSMENT], 0)
         self.assertFalse(self.paths['configuration'].exists())
         self.store.write(None, configuration.empty_configuration())
         explained = configuration.explain(
