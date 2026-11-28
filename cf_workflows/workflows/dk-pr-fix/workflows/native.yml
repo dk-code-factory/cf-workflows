@@ -1,6 +1,9 @@
 # Adapted from Agent Workflow examples/pr-fix (MIT); see ../LICENSE and ../../../../baselines/dk-pr-fix-closure.json.
 # One report contract for initial turns, eligible retries and checklist corrections.
 name: One native turn with retained report acceptance
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
 'on':
   workflow_call:
     inputs:

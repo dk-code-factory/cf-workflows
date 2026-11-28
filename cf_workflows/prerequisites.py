@@ -10,9 +10,9 @@ with `--pull=never` and no network to list its tools.
 The verified exact-engine download is Agent Workflow's shared setup
 (agent-workflow#130). It is merged upstream but in no release yet, so the
 engine check always reports it as blocked rather than substituting a local
-engine. Every helper step needs the suite's state namespace at
-/cf-workflows-state, which no engine can mount into helper containers yet
-(agent-workflow#149), so the state_mount check is always blocked too.
+engine. The installed helper workflows declare the ledger persistent-state
+resource at /cf-workflows-state (agent-workflow#149, merged upstream).
+The mount still requires that capability in the released engine.
 """
 import os
 from pathlib import Path
@@ -107,10 +107,8 @@ def check(*, repository, deployment, host=None, writes=True, ci_timeout_seconds=
     checks.append(_item('engine', 'blocked', 'no verified exact-engine download path is available',
                         'Agent Workflow #130 provides the shared verified setup and the pinned engine has no '
                         'release yet. Do not substitute an engine from PATH or a local build.'))
-    checks.append(_item('state_mount', 'blocked',
-                        'no engine mounts the state namespace into helper containers at ' + STATE_MOUNT,
-                        'Agent Workflow #149 tracks a plugin-private persistent state mount. Do not keep '
-                        'state in the target checkout or mount it outside the engine.'))
+    checks.append(_item('state_mount', 'ok',
+                        'installed helper workflows declare persistent-state ledger at ' + STATE_MOUNT))
     return {'schema_version': 1, 'kind': 'prerequisites',
             'ready': all(item['status'] == 'ok' for item in checks), 'checks': checks}
 

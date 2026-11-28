@@ -144,7 +144,7 @@ the parsed `agents.yml`. Each check is `ok`, `missing` with guidance, or
 | `helper_image` | The pinned image is already present locally and contains Python 3.11 or newer, Git, `gh` and `sleep` |
 | `run_timeout` | `controller.run-timeout` of at least `2h` and at least the CI window; the engine default `30m` is too short |
 | `engine` | Always `blocked`: no verified exact-engine download path exists yet |
-| `state_mount` | Always `blocked`: no engine mounts the state namespace into helper containers at `/cf-workflows-state` ([Agent Workflow #149](https://github.com/dk-code-factory/agent-workflow/issues/149)) |
+| `state_mount` | `ok`: the installed helper workflows declare the `ledger` persistent-state resource at `/cf-workflows-state` ([Agent Workflow #149](https://github.com/dk-code-factory/agent-workflow/issues/149), merged upstream). This reports the declaration; the separate `engine` check still blocks supported execution until a release exists. |
 
 The check reports guidance; it never repairs anything. It runs only `git config
 --local --get`, `IMAGE image inspect` and, for an image that is already present,

@@ -4,6 +4,18 @@
 restores the suite's retained state. Like admission, it is a library operation:
 no installed workflow or command calls it yet.
 
+## Installed persistent-state boundary
+
+Installed helper state now uses the engine-selected `ledger` resource under
+`$XDG_STATE_HOME/agent-workflow/plugin-state/repositories/<workspace-sha256>/cf-workflows/ledger`
+([state namespace](dk-pr-fix.md#state-namespace)). The library catalog and
+`backup()` below still cover the separate `$XDG_STATE_HOME/cf-workflows` layout;
+they do not collect or restore the engine's mounted resource automatically.
+Until #37 integrates both roots, stop all writers and separately archive the
+mounted tree together with the engine bundle, preserving ownership and SQLite
+sidecars. Restore it into the engine-selected namespace before resuming. A
+backup of only the library state home is incomplete for an installed run.
+
 ## What is retained
 
 The suite state home is `$XDG_STATE_HOME/cf-workflows` (fallback

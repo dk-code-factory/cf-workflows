@@ -16,8 +16,9 @@ configuration store (cf_workflows.writes) unsettled configuration writes are
 read back before the saved configuration is read, and a revision a
 clarification answer made to it is written back once. Agent Workflow runs the
 workflow. Its unreleased main resolves installed packages (Agent Workflow #130)
-but cannot mount the state namespace into helper containers (Agent Workflow
-#149), so the result is a validated input set only.
+and binds declared persistent state (Agent Workflow #149). Preflight stages into
+the same engine-selected namespace; supported runtime acceptance still needs a
+released engine and separately authorized native-session evidence.
 """
 from collections import Counter
 import hashlib
@@ -36,6 +37,8 @@ CLOSURE = 'closure.json'
 ENTRY = 'workflows/main.yml'
 INSTALL_ROOT = 'cf-workflows'
 STATE_MOUNT = '/cf-workflows-state'
+STATE_RESOURCE = 'ledger'
+PACKAGE_NAME = 'cf-workflows'
 STATE_MARKER = '.owned-by-cf-workflows-dk-pr-fix'
 STATE_FORMAT = 'cf-workflows-dk-pr-fix-v1'
 ROLES = {role: f'workflows/agents/{role}.yaml' for role in admission.ADMITTED_ROLES}
@@ -147,18 +150,65 @@ def role_catalog(root=INSTALL):
 
 def state_home():
     raw = os.environ.get('XDG_STATE_HOME', '')
-    return Path(raw) if os.path.isabs(raw) else Path.home() / '.local' / 'state'
+    return Path(raw) if raw else Path.home() / '.local' / 'state'
 
 
-def state_namespace(home, repository):
-    """The suite's fresh state namespace for one canonical repository identity.
+def state_namespace(home, workspace, *, repository=None):
+    """Engine-selected persistent package state for one canonical checkout path.
 
-    It sits under HOME/cf-workflows, never in a plugin install or target checkout,
-    and is keyed by a digest so user-supplied text never forms a path.
+    Agent Workflow hashes the full canonical workspace path, not the remote
+    repository identity. Package versions, skills and run IDs do not partition
+    the resource, so every helper and replacement run shares its writer lease.
+    This function only computes and validates the path; it creates nothing.
     """
+    home = Path(home)
+    if not home.is_absolute():
+        raise ValueError('XDG_STATE_HOME must be absolute for persistent state')
+    home = Path(os.path.normpath(home))
+    workspace = Path(workspace).resolve(strict=True)
+    if not workspace.is_dir():
+        raise ValueError('persistent state requires a target checkout directory')
+    namespace = (home / 'agent-workflow' / 'plugin-state' / 'repositories'
+                 / hashlib.sha256(str(workspace).encode('utf-8')).hexdigest() / PACKAGE_NAME / STATE_RESOURCE)
+    _state_directory_chain(namespace)
+    if repository is not None:
+        _refuse_previous_state(previous_state_namespace(home, repository))
+    return namespace
+
+
+def _state_directory_chain(path):
+    """Reject existing symlink/non-directory ancestors before staging private data.
+
+    The engine repeats its complete location checks at container creation.
+    Staging checks the same real-directory requirement without making directories
+    or resolving a symlink into a different host namespace.
+    """
+    path = Path(path)
+    if not path.is_absolute():
+        raise ValueError('state namespace must be absolute')
+    str(path).encode('utf-8')
+    for item in (*reversed(path.parents), path):
+        if item.is_symlink() or os.path.lexists(item) and not item.is_dir():
+            raise ValueError('state namespace and ancestors must be real directories, not symlinks')
+
+
+def previous_state_namespace(home, repository):
+    """Former repository-keyed layout; never silently leave its retained work behind."""
     if not isinstance(repository, str) or not admission.REPOSITORY.fullmatch(repository):
         raise ValueError('canonical repository identity required')
-    return Path(home) / 'cf-workflows' / 'repositories' / hashlib.sha256(repository.encode()).hexdigest()[:32]
+    home = Path(home)
+    if not home.is_absolute():
+        raise ValueError('XDG_STATE_HOME must be absolute for persistent state')
+    home = Path(os.path.normpath(home))
+    return home / 'cf-workflows' / 'repositories' / hashlib.sha256(repository.encode()).hexdigest()[:32]
+
+
+def _refuse_previous_state(previous):
+    previous = Path(previous)
+    _state_directory_chain(previous)
+    if previous.exists() and any(previous.iterdir()):
+        raise ValueError('previous repository-keyed state exists at ' + str(previous)
+                         + '; stop all writers and explicitly migrate it to the engine-selected namespace before running')
 
 
 def _disjoint(first, second):
@@ -342,7 +392,10 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     snapshot = result['snapshot']
     permissions = snapshot['permissions']
     effective = sorted(action for action, value in permissions.items() if value['effective'])
-    namespace = state_namespace(home, snapshot['request']['pr']['repository'])
+    try:
+        namespace = state_namespace(home, repository, repository=snapshot['request']['pr']['repository'])
+    except (OSError, ValueError) as error:
+        return _reject(result, 'state', str(error))
     for other, name in ((repository, 'repository'), (install, 'installation')):
         if not _disjoint(namespace, other):
             return _reject(result, 'state', 'state namespace must be disjoint from the ' + name)
@@ -382,6 +435,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                                                              'entry': entry, 'closure_digest': closure},
             'inputs': inputs,
             'state': {'namespace': str(namespace), 'mount': STATE_MOUNT, 'request': reference,
+                      'previous_namespace': str(previous_state_namespace(home, snapshot['request']['pr']['repository'])),
                       'request_document': staged}}
 
 
@@ -410,7 +464,11 @@ def stage_request(prepared):
     data = admission.canonical(prepared['state']['request_document'])
     if PurePosixPath(reference) != PurePosixPath('requests') / (hashlib.sha256(data).hexdigest() + '.json'):
         raise ValueError('staged request reference differs from its content')
+    if 'previous_namespace' in prepared['state']:
+        _refuse_previous_state(prepared['state']['previous_namespace'])
+    _state_directory_chain(namespace)
     namespace.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _state_directory_chain(namespace)
     if namespace.is_symlink():
         raise ValueError('state namespace must not be a symlink')
     marker = namespace / STATE_MARKER

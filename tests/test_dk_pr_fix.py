@@ -205,26 +205,53 @@ class InstalledClosure(unittest.TestCase):
 
 
 
-class StateMountBlocker(unittest.TestCase):
-    """The helper namespace requires declared persistent state and a released engine."""
+class PersistentState(unittest.TestCase):
+    """Installed declarations and host staging use Agent Workflow's resource namespace."""
 
-    # Bind targets of the pinned engine's typed container launch
-    # (pkg/runtimeexec/api_container.go and MountedGuardian at TOOLCHAIN_COMMIT).
-    ENGINE_TARGETS = {'/workspace', '/state', '/engine-lifetime', '/engine-guardian/guardian', '/actions',
-                      '/engine-task-state'}
-
-    def test_helpers_need_a_namespace_outside_fixed_engine_targets(self):
-        values = set()
+    def test_every_helper_container_declares_the_same_resource(self):
+        import yaml
+        declared = set()
         for name, body in workflow_files().items():
-            values |= set(re.findall(r'CF_WORKFLOWS_STATE: (\S+)', body))
-            # No workflow, engine or deployment field declares another bind mount, so none is pretended.
-            self.assertNotRegex(body, r'(?m)^\s*(volumes|mounts|binds):', name)
-        self.assertEqual(values, {dk_pr_fix.STATE_MOUNT})
-        for target in self.ENGINE_TARGETS:
-            self.assertFalse(PurePosixPath(dk_pr_fix.STATE_MOUNT).is_relative_to(target), target)
-        # The engine's per-launch /state and the workspace cannot stand in: one is fresh per container,
-        # the other is the target checkout the namespace must stay outside of.
-        self.assertNotIn(dk_pr_fix.STATE_MOUNT, self.ENGINE_TARGETS)
+            workflow = yaml.safe_load(body)
+            steps = [step for job in workflow['jobs'].values() for step in job.get('steps', [])]
+            steps += [definition['step'] for definition in workflow.get('step-definitions', {}).values()]
+            helpers = [step for step in steps if '/actions/helpers/action.py' in step.get('argv', [])]
+            if helpers:
+                declared.add(name)
+                self.assertEqual(workflow['persistent-state'],
+                                 {'ledger': {'mount-target': dk_pr_fix.STATE_MOUNT}}, name)
+                for step in helpers:
+                    self.assertEqual(step['env']['CF_WORKFLOWS_STATE'], dk_pr_fix.STATE_MOUNT, name)
+            else:
+                self.assertNotIn('persistent-state', workflow, name)
+        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml'})
+
+    def test_namespace_matches_engine_workspace_package_and_resource_contract(self):
+        with tempfile.TemporaryDirectory(prefix='persistent state ') as temp:
+            root = Path(temp)
+            workspace = root / 'target checkout'
+            other = root / 'second checkout'
+            workspace.mkdir()
+            other.mkdir()
+            home = root / 'state home'
+            expected = (home / 'agent-workflow' / 'plugin-state' / 'repositories'
+                        / hashlib.sha256(str(workspace.resolve()).encode()).hexdigest() / 'cf-workflows' / 'ledger')
+            self.assertEqual(dk_pr_fix.state_namespace(home, workspace), expected)
+            self.assertEqual(dk_pr_fix.state_namespace(home / '..' / home.name, workspace), expected)
+            self.assertNotEqual(dk_pr_fix.state_namespace(home, other), expected)
+            alias = root / 'checkout alias'
+            alias.symlink_to(workspace, target_is_directory=True)
+            self.assertEqual(dk_pr_fix.state_namespace(home, alias), expected)
+            self.assertFalse(home.exists(), 'derivation must not initialize application state')
+            with self.assertRaisesRegex(ValueError, 'absolute'):
+                dk_pr_fix.state_namespace('relative', workspace)
+            with patch.dict(os.environ, {'XDG_STATE_HOME': 'relative'}):
+                with self.assertRaisesRegex(ValueError, 'absolute'):
+                    dk_pr_fix.state_namespace(dk_pr_fix.state_home(), workspace)
+            home.symlink_to(other, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'real directories'):
+                dk_pr_fix.state_namespace(home, workspace)
+            self.assertEqual(list(other.iterdir()), [])
 
     def test_blocker_is_named_in_package_prerequisites_and_matrix(self):
         from cf_workflows import package
@@ -238,7 +265,7 @@ class StateMountBlocker(unittest.TestCase):
         self.assertIn('#149', (ROOT / 'docs' / 'dk-pr-fix.md').read_text())
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
-                         'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
+                         'set CF_AGENT_WORKFLOW to a clone containing the pinned toolchain commit')
     def test_pinned_engine_source_supports_declared_persistent_state(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location('check_package_build', ROOT / 'scripts/check_package_build.py')
@@ -249,17 +276,16 @@ class StateMountBlocker(unittest.TestCase):
             return subprocess.run(['git', '-C', os.environ['CF_AGENT_WORKFLOW'], 'show',
                                    f'{build_check.TOOLCHAIN_COMMIT}:{path}'],
                                   check=True, capture_output=True).stdout.decode()
+        state = show('pkg/workflows/persistent_state.go')
+        self.assertIn('filepath.EvalSymlinks(workspace)', state)
+        self.assertIn('sha256.Sum256([]byte(workspace))', state)
+        self.assertIn('"agent-workflow", "plugin-state", "repositories", hex.EncodeToString(hash[:])', state)
+        self.assertIn('filepath.Join(root, binding.Package, binding.Name)', state)
+        self.assertIn('Source: source, Target: binding.Target', state)
+        self.assertIn('persistent-state requires an admitted package', state)
         launch = show('pkg/runtimeexec/api_container.go')
-        # Fixed targets remain; admitted persistent state additionally supplies dynamic targets.
         self.assertIn('for _, m := range o.PersistentState', launch)
-        persistent = show('pkg/workflows/persistent_state.go')
-        self.assertIn('runtimeexec.PersistentStateMount{Source: source, Target: binding.Target}', persistent)
-        self.assertIn('requires an admitted package', persistent)
-        self.assertEqual(launch.count('q.Mounts = append('), 1)
-        targets = set(re.findall(r'Target: "(/[^"]+)"', launch)) | set(re.findall(r'bind\([^,()]+, "(/[^"]+)"', launch))
-        guardian = re.search(r'MountedGuardian = "(/[^"]+)"', show('pkg/runtimeexec/guardian.go')).group(1)
-        self.assertEqual(targets | {guardian}, self.ENGINE_TARGETS)
-        self.assertNotIn(dk_pr_fix.STATE_MOUNT, targets)
+        self.assertIn('runtimeexec.PersistentStateMount{Source: source, Target: binding.Target}', state)
 
 class PreflightFixture(unittest.TestCase):
     def setUp(self):
@@ -317,7 +343,7 @@ class Preflight(PreflightFixture):
         self.assertEqual(state['request_document']['instructions'], self.request['instructions'])
         self.assertEqual(state['request_document']['pr'], 'https://github.com/owner/repo/pull/7')
         self.assertEqual(inputs['request'], state['request'])
-        self.assertTrue(Path(state['namespace']).is_relative_to(self.home / 'cf-workflows' / 'repositories'))
+        self.assertEqual(Path(state['namespace']), dk_pr_fix.state_namespace(self.home, self.repo))
         self.assertEqual(result['installation']['closure_digest'], dk_pr_fix.verify_installation(self.clean))
 
     def test_supplied_skills_reject_at_preflight(self):
@@ -445,6 +471,66 @@ class Preflight(PreflightFixture):
         transport.configured['capabilities'] = lambda: (_ for _ in ()).throw(OSError('engine down'))
         result = self.preflight(transport=transport)
         self.assertEqual((result['preflight'], result['structural']), ('blocked', 'accepted'))
+
+    def test_previous_repository_keyed_state_requires_explicit_migration(self):
+        prepared = self.preflight()
+        previous = Path(prepared['state']['previous_namespace'])
+        previous.mkdir(parents=True)
+        retained = previous / 'requests' / 'pending.json'
+        retained.parent.mkdir()
+        retained.write_bytes(b'original retained request')
+        with self.assertRaisesRegex(ValueError, 'explicitly migrate'):
+            dk_pr_fix.stage_request(prepared)
+        self.assertFalse(Path(prepared['state']['namespace']).exists())
+        result = dk_pr_fix.preflight(request=self.request, configuration=None, invocation=None,
+                                    deployment=self.deployment, repository=self.repo, home=self.home,
+                                    transport=FakeTransport(), install=self.clean)
+        self.assertEqual((result['preflight'], result['error']['path']), ('rejected', 'state'))
+        self.assertIn('explicitly migrate', result['error']['message'])
+        self.assertEqual(retained.read_bytes(), b'original retained request')
+        self.assertFalse(Path(prepared['state']['namespace']).exists())
+
+    def test_staging_rechecks_normalized_legacy_path_for_every_installed_entry(self):
+        from cf_workflows import approvers, ci_flakes
+        common = {'request': self.request, 'deployment': self.deployment,
+                  'repository': self.repo, 'install': self.clean}
+        preflights = {
+            'fix': lambda home: dk_pr_fix.preflight(configuration=None, invocation=None, home=home,
+                                                   transport=FakeTransport(), **common),
+            'approvers': lambda home: approvers.installed_preflight(head=git(self.repo, 'rev-parse', 'HEAD'),
+                                                                   home=home, transport=FakeTransport(), **common),
+            'flakes': lambda home: ci_flakes.installed_preflight(home=home, transport=FakeTransport(), **common),
+        }
+        for entry, preflight in preflights.items():
+            with self.subTest(entry=entry):
+                normalized = self.base / (entry + ' state home')
+                raw = self.base / 'missing' / '..' / normalized.name
+                self.assertFalse((self.base / 'missing').exists())
+                prepared = preflight(raw)
+                self.assertEqual(prepared['preflight'], 'admitted', prepared)
+                previous = dk_pr_fix.previous_state_namespace(normalized, 'github.com/owner/repo')
+                previous.mkdir(parents=True)
+                retained = previous / 'pending-publication.json'
+                retained.write_bytes(b'original uncertain publication')
+                # A previous-version writer created state after admission. The
+                # staging check must inspect the same normalized path admission
+                # checked, despite the nonexistent segment before '..'.
+                with self.assertRaisesRegex(ValueError, 'explicitly migrate'):
+                    dk_pr_fix.stage_request(prepared)
+                self.assertEqual(Path(prepared['state']['previous_namespace']), previous)
+                self.assertFalse(Path(prepared['state']['namespace']).exists())
+                self.assertEqual(retained.read_bytes(), b'original uncertain publication')
+        with self.assertRaisesRegex(ValueError, 'absolute'):
+            dk_pr_fix.previous_state_namespace('relative', 'github.com/owner/repo')
+
+    def test_staging_refuses_a_changed_namespace_ancestor_before_writing(self):
+        prepared = self.preflight()
+        unrelated = self.base / 'unrelated data'
+        unrelated.mkdir()
+        self.home.symlink_to(unrelated, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'real directories'):
+            dk_pr_fix.stage_request(prepared)
+        self.assertEqual(list(unrelated.iterdir()), [])
 
     def test_staging_creates_a_fresh_owned_namespace_once(self):
         prepared = self.preflight()
@@ -1013,6 +1099,31 @@ class RelocatedReadOnlyRun(PreflightFixture):
         self.assertEqual({task['definition'] for task in plan['tasks'] if task['kind'] == 'review'}, {'reviewer'})
         # Without accepted custom inputs no occurrence carries prompts or policy, so fingerprints are unchanged.
         self.assertFalse([task['id'] for task in plan['tasks'] if {'prompts', 'policy', 'behavior'} & set(task)])
+
+    def test_helper_restart_reuses_preparation_from_engine_selected_state(self):
+        prepared = self.preflight(install=self.install)
+        dk_pr_fix.stage_request(prepared)
+        namespace = Path(prepared['state']['namespace'])
+        self.assertEqual(namespace, dk_pr_fix.state_namespace(self.home, self.repo))
+        controls = {key: value for key, value in prepared['inputs'].items() if key != 'request'}
+        steps = [{'name': 'request', 'operation': 'snapshot_request', 'input': {'request': prepared['inputs']['request']}},
+                 {'name': 'prepare', 'operation': 'prepare', 'input': {'controls': controls},
+                  'refs': {'snapshot': ['request', 'result', 'output', 'snapshot']}}]
+        before = dk_pr_fix.verify_installation(self.install)
+        first = self.run_driver(prepared, copy.deepcopy(steps))
+        self.assertEqual(first.returncode, 0, first.stderr.decode())
+        first = json.loads(first.stdout)
+        self.assertEqual(first['calls'], {'capture': 1})
+        # Fresh interpreter has no in-memory state. Its original request has also
+        # gone; the durable preparation and content-addressed snapshot own reuse.
+        (namespace / prepared['inputs']['request']).unlink()
+        second = self.run_driver(prepared, copy.deepcopy(steps))
+        self.assertEqual(second.returncode, 0, second.stderr.decode())
+        second = json.loads(second.stdout)
+        self.assertEqual(second['calls'], {})
+        self.assertEqual(second['results'], first['results'])
+        self.assertEqual(dk_pr_fix.verify_installation(self.install), before)
+        self.assertEqual(git(self.repo, 'status', '--porcelain', '--ignored'), '')
 
     def test_accepted_custom_inputs_reach_the_first_claim(self):
         engine = Engine()

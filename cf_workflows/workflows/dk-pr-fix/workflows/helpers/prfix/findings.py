@@ -43,10 +43,13 @@ _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 # Workflow state locations and the exact formats of generated execution identities:
 # agents (engine), tasks and default logical runs (prepare.py, dk_pr_review.py),
 # claims and findings (app.py), and publication intents (publishing.py, findings.py).
+# Include host and symbolic persistent-state roots: the container environment
+# exposes only its mount path, not the engine-selected host directory.
 # Only these generated forms match, so ordinary code identifiers stay publishable.
 _PRIVATE = re.compile(
     r"\.agent-workflow|\.pr-fix-portable|cf-workflows-state|\.owned-by-cf-workflows"
-    r"|cf-workflows/repositories/|\b(?:artifacts|requests|preparations)/[0-9a-f]{64}\.json"
+    r"|cf-workflows/repositories/|agent-workflow/plugin-state\b"
+    r"|\b(?:artifacts|requests|preparations)/[0-9a-f]{64}\.json"
     r"|\bagent_[0-9a-f]{32}\b|\btask_[0-9a-f]{24}\b|\b(?:pr|review)_[0-9a-f]{32}\b"
     r"|\b(?:claim|finding|findings|publication|push|merge)_[0-9a-f]{64}\b")
 
