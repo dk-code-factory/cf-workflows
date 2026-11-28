@@ -1153,12 +1153,18 @@ class SuppliedSkillRecovery(unittest.TestCase):
     def test_missing_original_tree_keeps_receipt_and_blocks_regeneration_after_restore(self):
         from cf_workflows import skill_installation
         shutil.rmtree(self.root)
-        recovery.backup(self.home, self.destination)
-        shutil.rmtree(self.home)
-        report = recovery.restore(self.destination, self.home)
-        self.assertEqual(report['specializations'], {self.key: 'missing'})
-        with self.assertRaisesRegex(ValueError, 'original.*unavailable'):
-            skill_installation.stage(self.prepared['specialization'])
+        for empty in (False, True):
+            with self.subTest(empty_tree=empty):
+                if empty:
+                    self.root.mkdir()
+                destination = self.destination.with_name(self.destination.name + (' empty' if empty else ' missing'))
+                recovery.backup(self.home, destination)
+                shutil.rmtree(self.home)
+                report = recovery.restore(destination, self.home)
+                self.assertEqual(report['specializations'], {self.key: 'missing'})
+                self.assertFalse(self.root.exists())
+                with self.assertRaisesRegex(ValueError, 'original.*unavailable'):
+                    skill_installation.stage(self.prepared['specialization'])
 
     def test_changed_original_tree_or_unsafe_recorded_mode_refuses(self):
         source = next((self.root / 'skill-inputs').rglob('SKILL.md'))

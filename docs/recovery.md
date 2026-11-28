@@ -55,9 +55,9 @@ Supplied-skill occurrences also retain `specializations/<key>/` and the sibling
 original plugin source, specialized graph and agent definitions, and captured
 skill files. Its own verifier checks the exact closure and manifest; recovery
 never reopens the supplied-skill source or regenerates a graph. File modes are
-bound in the backup and restored, including executable helper files. A receipt
-whose original tree is missing is retained and reported `missing`, so recovery
-does not erase the guard against regenerating lost original artifacts.
+bound in the backup and restored, including executable helper files. Receipts
+for missing or empty original trees are retained, and those trees are reported
+`missing` after restore, preserving the guard against regenerating lost artifacts.
 dk-repo-onboard, dk-pr-approvers and dk-ci-flakes keep no state of their own.
 `recovery.ROWS` records this for every row.
 
@@ -174,6 +174,10 @@ The restore report lists, per logical run:
 - for each retained admitted plan, whether its helpers are `installed`,
   `retained` by the engine bundle, or `missing`.
 
+The per-run `assets` result checks the selected `install` and helpers verified
+from the engine bundle; the separate `specializations` report does not select a
+restored application tree for execution.
+
 A run with unfinished claims whose original helpers are missing is `blocked`.
 Its evidence is still restored, but it is never resumed with a replacement
 plugin's resources. The installed helpers already refuse a plan whose helper
@@ -268,8 +272,9 @@ adapters record native dispatches. The cases cover the following:
 - **Supplied-skill originals.** The actual preparation and staging contract
   creates a derived installation. Backup and restore preserve its full graph,
   captured skill bytes, receipt and executable modes after the original source
-  is deleted. A missing tree retains its receipt and continues to refuse
-  regeneration. A changed tree or unsafe recorded mode refuses recovery.
+  is deleted. A missing or empty tree retains its receipt and continues to
+  refuse regeneration. Changed retained file bytes or unsafe recorded modes
+  refuse recovery.
 - **Upgrade.** Version 1 and 2 ledgers and a current store migrate under a
   journal interrupted after the first store. The resumed upgrade keeps the
   retained backup byte-identical. Windows, allowances and uncertain publications
