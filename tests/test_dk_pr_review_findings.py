@@ -11,10 +11,13 @@ and nothing certifies GitHub publication conformance.
 """
 from collections import Counter
 import copy
+import os
 from pathlib import Path
 import re
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import yaml
 
@@ -383,6 +386,38 @@ class EventsAndAuthority(Fixture):
         self.assertEqual(self.writes(), 1)
         self.assertNotIn("assignment", self.payload_text())
         self.assertIn(SUBJECT, self.github.posted[0]["body"])
+
+    def test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers(self):
+        from cf_workflows.dk_pr_fix import state_namespace
+        plan = self.prepare()
+        ledger = self.ledger(plan)
+        namespace = state_namespace(self.root.parent / "host state", self.root)
+        quoted = {
+            "host": "The ledger at " + str(namespace / "runs" / ("a" * 64 + ".sqlite")) + " is locked.",
+            "symbolic": "See $XDG_STATE_HOME/agent-workflow/plugin-state/repositories/"
+                        "<workspace-sha256>/cf-workflows/ledger/runs for the claim.",
+            "fallback": "Inspect ${XDG_STATE_HOME:-$HOME/.local/state}/agent-workflow/plugin-state/"
+                        "repositories/<workspace-sha256>/cf-workflows/ledger.",
+            "root": "Check the agent-workflow/plugin-state directory for recovery.",
+        }
+        reported = [self.finding(key, value, "pr_description") for key, value in quoted.items()]
+        reported.append(self.finding("subject", SUBJECT, "commit_message", commit=self.commit))
+        self.reviewed(plan, ledger, reported)
+        # Only findings' view of the environment changes. Other helper modules
+        # still use the disposable artifact store; filtering sees the production
+        # container mount, which cannot reveal the resolved host namespace.
+        mounted = SimpleNamespace(environ={"CF_WORKFLOWS_STATE": "/cf-workflows-state"}, path=os.path)
+        with patch.object(findings, "os", mounted):
+            listing = self.listed(plan, ledger)
+        reasons = {read_id(entry["finding"], ledger, plan): entry["reasons"] for entry in listing["withheld"]}
+        self.assertEqual(reasons, {key: ["private_details"] for key in quoted})
+        self.assertEqual(self.writes(), 0, "listing never dispatches a GitHub write")
+        self.assertEqual(len(listing["items"]), 1)
+        payload = listing["items"][0]["payload"]
+        self.assertIn(SUBJECT, payload["body"])
+        for value in quoted.values():
+            self.assertNotIn(value, payload["body"])
+        self.assertEqual(payload["comments"], [])
 
     def test_ordinary_code_identifiers_and_a_user_chosen_run_name_stay_publishable(self):
         # A user-chosen logical run name is ordinary text; only generated identity formats are private.

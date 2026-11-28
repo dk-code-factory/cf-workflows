@@ -63,7 +63,8 @@
         "dk_pr_fix.test_app.AppTests.test_independent_verifier_must_account_for_every_original_finding",
         "test_dk_pr_fix_continuation.Continuation.test_relevant_changes_refresh_only_affected_occurrences",
         "test_dk_pr_fix.PersistentState.test_every_helper_container_declares_the_same_resource",
-        "test_dk_pr_fix.PersistentState.test_namespace_matches_engine_workspace_package_and_resource_contract"
+        "test_dk_pr_fix.PersistentState.test_namespace_matches_engine_workspace_package_and_resource_contract",
+        "test_dk_pr_review_findings.EventsAndAuthority.test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers"
       ],
       "composed": [
         "test_dk_pr_fix_responses.BeforeReview.test_dk_workflows_255_replies_settle_before_a_failing_review_and_survive_resume",
