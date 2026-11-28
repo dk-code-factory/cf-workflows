@@ -397,6 +397,63 @@ class EngineBlockers(unittest.TestCase):
                 with self.subTest(workflow=name):
                     self.assertEqual(qualification.engine_blockers(root, 'workflows/' + name), expected)
 
+    def test_schema_step_examples_never_open_agent_definitions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'guarded.yaml').write_text('tool-policy: read-only\n')
+            for path in ('agents/guarded.yaml', 'agents/nonexistent.yaml'):
+                for example in (
+                    '    - uses: agent/run\n      with:\n        agent: ' + path + '\n',
+                    '    - with:\n        agent: ' + path + '\n      uses: agent/run\n',
+                ):
+                    with self.subTest(path=path, example=example):
+                        (root / 'workflows' / 'entry.yml').write_text(
+                            'schemas:\n  result:\n    type: object\n    enum:\n' + example
+                            + 'jobs:\n  check:\n    steps:\n    - run: echo ready\n')
+                        self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+
+    def test_native_step_fields_are_unordered_and_never_borrow_from_a_sibling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'guarded.yaml').write_text('tool-policy: read-only\n')
+            (root / 'workflows' / 'agents' / 'ordinary.yaml').write_text('name: ordinary\n')
+            for steps, expected in (
+                ('    - with:\n        agent: agents/guarded.yaml\n      uses: agent/run\n', {188}),
+                ('    - with:\n        agent:\n          definitions:\n'
+                 '            leaf: agents/guarded.yaml\n          select: leaf\n'
+                 '      uses: agent/run\n', {188}),
+                ('    - uses: agent/run\n      with:\n        agent: agents/ordinary.yaml\n'
+                 '    - uses: action/run\n      with:\n        agent: agents/guarded.yaml\n', set()),
+                ('    - uses: action/run\n      with:\n        agent: agents/guarded.yaml\n'
+                 '    - with:\n        agent: agents/ordinary.yaml\n      uses: agent/run\n', set()),
+            ):
+                with self.subTest(steps=steps):
+                    (root / 'workflows' / 'entry.yml').write_text('jobs:\n  session:\n    steps:\n' + steps)
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+
+    def test_only_engine_control_and_lifecycle_lists_contain_nested_steps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'guarded.yaml').write_text('tool-policy: read-only\n')
+            (root / 'workflows' / 'agents' / 'ordinary.yaml').write_text('name: ordinary\n')
+            for key in qualification.STEP_CHILDREN:
+                with self.subTest(key=key):
+                    parent = ('    - id: parent\n' if key in ('parallel', 'sequence') else
+                              '    - uses: agent/run\n      with:\n        agent: agents/ordinary.yaml\n')
+                    (root / 'workflows' / 'entry.yml').write_text(
+                        'jobs:\n  session:\n    steps:\n' + parent + '      ' + key + ':\n'
+                        '      - with:\n          agent: agents/guarded.yaml\n        uses: agent/run\n')
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), {188})
+            # An input payload can use the same tokens without declaring execution.
+            (root / 'workflows' / 'entry.yml').write_text(
+                'jobs:\n  session:\n    steps:\n    - uses: agent/run\n      with:\n'
+                '        agent: agents/ordinary.yaml\n        input:\n          sequence:\n'
+                '          - uses: agent/run\n            with:\n              agent: agents/guarded.yaml\n')
+            self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+
     def test_secret_binding_uses_only_direct_workflow_declarations(self):
         cases = (
             ("'on':\n  workflow_call:\n    secrets:\n      token:\n        required: true\n", True),

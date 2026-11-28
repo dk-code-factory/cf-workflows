@@ -408,53 +408,91 @@ def _required_secrets(lines):
     return False
 
 
-def _agent_definitions(lines):
-    """Literal `with.agent` files and catalog choices, excluding scalar text."""
-    scalar_depth = None
-    for number, line in enumerate(lines):
+def _step_sequence(lines, start):
+    """Each complete mapping in a block-form executable step sequence.
+
+    YAML permits an indentless sequence below `steps` (and control-step keys).
+    Normalize its leading dash into mapping indentation so `_mapping_items`
+    sees all of a step's fields, independently of their order.
+    """
+    parent_depth = len(lines[start]) - len(lines[start].lstrip(' '))
+    sequence_depth, first = None, None
+    for number in range(start + 1, len(lines)):
+        line = lines[number]
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         depth = len(line) - len(line.lstrip(' '))
-        if scalar_depth is not None:
-            if depth > scalar_depth:
-                continue
-            scalar_depth = None
-        match = MAPPING_KEY.fullmatch(line.strip().removeprefix('- '))
-        if not match:
+        item = line.strip() == '-' or line.lstrip().startswith('- ')
+        if sequence_depth is None:
+            if depth < parent_depth or not item:
+                return
+            sequence_depth = depth
+        if depth < sequence_depth or (depth == sequence_depth and not item):
+            if first is not None:
+                yield _step_mapping(lines[first:number])
+            return
+        if depth == sequence_depth and item:
+            if first is not None:
+                yield _step_mapping(lines[first:number])
+            first = number
+    if first is not None:
+        yield _step_mapping(lines[first:])
+
+
+def _step_mapping(lines):
+    lines = list(lines)
+    first = lines[0]
+    depth = len(first) - len(first.lstrip(' '))
+    lines[0] = ' ' * (depth + 2) + first.lstrip()[1:].lstrip()
+    return lines
+
+
+# The nested Step lists at the pinned engine's pkg/workflows/types.go and
+# lifecycle.go. Payload maps, defaults, schemas and prompts are never steps.
+STEP_CHILDREN = {'onResult', 'onComplete', 'onIncomplete', 'onError', 'onFailure',
+                 'finally', 'parallel', 'sequence'}
+
+
+def _executable_steps(lines):
+    """Only jobs.*.steps and the engine's nested control/lifecycle step lists."""
+    def walk(sequence, start):
+        for step in _step_sequence(sequence, start):
+            fields = list(_mapping_items(step))
+            yield step, fields
+            for key, value, number in fields:
+                if key in STEP_CHILDREN and not value:
+                    yield from walk(step, number)
+
+    for key, value, jobs in _mapping_items(lines):
+        if key != 'jobs' or value:
             continue
-        key, value = match['key'].strip("'\""), _source_value(match['value'])
-        if re.fullmatch(r'[|>][+-]?[0-9]?', value):
-            scalar_depth = depth
+        for _, value, job in _mapping_items(lines, jobs):
+            if value:
+                continue
+            for key, value, steps in _mapping_items(lines, job):
+                if key == 'steps' and not value:
+                    yield from walk(lines, steps)
+
+
+def _agent_definitions(lines):
+    """Literal agent paths from complete executable agent/run step mappings."""
+    for step, fields in _executable_steps(lines):
+        if not any(key == 'uses' and _literal_scalar(value) == 'agent/run'
+                   for key, value, _ in fields):
             continue
-        if key != 'uses' or _literal_scalar(value) != 'agent/run':
-            continue
-        # The package puts `uses` before `with` in a step. Only its sibling
-        # with-map supplies this engine operation's agent; prompt/schema maps
-        # and another operation's with-map cannot stand in for it.
-        step_depth = depth + (2 if line.lstrip().startswith('- ') else 0)
-        for sibling in range(number + 1, len(lines)):
-            text = lines[sibling]
-            if not text.strip() or text.lstrip().startswith('#'):
+        for key, value, number in fields:
+            if key != 'with' or value:
                 continue
-            sibling_depth = len(text) - len(text.lstrip(' '))
-            if sibling_depth < step_depth:
-                break
-            match = MAPPING_KEY.fullmatch(text.strip())
-            if sibling_depth != step_depth or not match:
-                continue
-            if match['key'].strip("'\"") != 'with' or _source_value(match['value']):
-                continue
-            for key, value, agent in _mapping_items(lines, sibling):
+            for key, value, agent in _mapping_items(step, number):
                 if key != 'agent':
                     continue
                 if value and not value.startswith('${{'):
                     yield _literal_scalar(value)
                 elif not value:
-                    for key, value, definitions in _mapping_items(lines, agent):
+                    for key, value, definitions in _mapping_items(step, agent):
                         if key == 'definitions' and not value:
-                            for _, path, _ in _mapping_items(lines, definitions):
+                            for _, path, _ in _mapping_items(step, definitions):
                                 yield _literal_scalar(path)
-            break
 
 
 def engine_blockers(root, workflow):

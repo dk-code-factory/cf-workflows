@@ -261,7 +261,12 @@ class PersistentState(unittest.TestCase):
         matrix = json.loads((ROOT / 'baselines' / 'acceptance-matrix.json').read_text())
         row = next(row for row in matrix['rows'] if row['skill'] == 'dk-pr-fix')
         self.assertEqual(row['status']['native_execution'], 'pending')
-        self.assertIn('Agent Workflow #149', row['remaining'])
+        self.assertNotIn('Agent Workflow #149', row['remaining'])
+        for number in (187, 191, 193):
+            self.assertIn(f'Agent Workflow #{number}', row['remaining'])
+        qualification = (ROOT / 'docs' / 'qualification.md').read_text()
+        self.assertIn('Delivered source capabilities', qualification)
+        self.assertIn('[#149](https://github.com/dk-code-factory/agent-workflow/issues/149)', qualification)
         self.assertIn('#149', (ROOT / 'docs' / 'dk-pr-fix.md').read_text())
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
