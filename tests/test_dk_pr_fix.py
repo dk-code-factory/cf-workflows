@@ -206,14 +206,14 @@ class InstalledClosure(unittest.TestCase):
 
 
 class StateMountBlocker(unittest.TestCase):
-    """The helpers' state namespace has no engine mount yet, and every report says so."""
+    """The helper namespace requires declared persistent state and a released engine."""
 
     # Bind targets of the pinned engine's typed container launch
     # (pkg/runtimeexec/api_container.go and MountedGuardian at TOOLCHAIN_COMMIT).
     ENGINE_TARGETS = {'/workspace', '/state', '/engine-lifetime', '/engine-guardian/guardian', '/actions',
                       '/engine-task-state'}
 
-    def test_helpers_need_a_namespace_that_no_engine_target_provides(self):
+    def test_helpers_need_a_namespace_outside_fixed_engine_targets(self):
         values = set()
         for name, body in workflow_files().items():
             values |= set(re.findall(r'CF_WORKFLOWS_STATE: (\S+)', body))
@@ -229,8 +229,8 @@ class StateMountBlocker(unittest.TestCase):
     def test_blocker_is_named_in_package_prerequisites_and_matrix(self):
         from cf_workflows import package
         blockers = dict(package.UPSTREAM_BLOCKERS)
-        self.assertIn('agent-workflow#149', blockers['helper state mount'])
-        self.assertIn(dk_pr_fix.STATE_MOUNT, blockers['helper state mount'])
+        self.assertNotIn('helper state mount', blockers)
+        self.assertIn('#149-#152', blockers['engine release'])
         matrix = json.loads((ROOT / 'baselines' / 'acceptance-matrix.json').read_text())
         row = next(row for row in matrix['rows'] if row['skill'] == 'dk-pr-fix')
         self.assertEqual(row['status']['native_execution'], 'pending')
@@ -239,7 +239,7 @@ class StateMountBlocker(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
-    def test_pinned_engine_source_binds_only_its_fixed_targets(self):
+    def test_pinned_engine_source_supports_declared_persistent_state(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location('check_package_build', ROOT / 'scripts/check_package_build.py')
         build_check = importlib.util.module_from_spec(spec)
@@ -250,7 +250,11 @@ class StateMountBlocker(unittest.TestCase):
                                    f'{build_check.TOOLCHAIN_COMMIT}:{path}'],
                                   check=True, capture_output=True).stdout.decode()
         launch = show('pkg/runtimeexec/api_container.go')
-        # One bind helper appends every mount; its literal targets are the whole set.
+        # Fixed targets remain; admitted persistent state additionally supplies dynamic targets.
+        self.assertIn('for _, m := range o.PersistentState', launch)
+        persistent = show('pkg/workflows/persistent_state.go')
+        self.assertIn('runtimeexec.PersistentStateMount{Source: source, Target: binding.Target}', persistent)
+        self.assertIn('requires an admitted package', persistent)
         self.assertEqual(launch.count('q.Mounts = append('), 1)
         targets = set(re.findall(r'Target: "(/[^"]+)"', launch)) | set(re.findall(r'bind\([^,()]+, "(/[^"]+)"', launch))
         guardian = re.search(r'MountedGuardian = "(/[^"]+)"', show('pkg/runtimeexec/guardian.go')).group(1)

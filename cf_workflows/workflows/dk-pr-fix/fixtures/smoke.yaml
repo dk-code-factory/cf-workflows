@@ -1,0 +1,205 @@
+# Deterministic control flow only. No helpers, credentials or live providers execute.
+schema-version: 1
+cases:
+- name: dk-pr-fix-required-inputs
+  skill: dk-pr-fix
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-review-required-inputs
+  skill: dk-pr-review
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-iter-required-inputs
+  skill: dk-pr-iter
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-feedback-read-required-inputs
+  skill: dk-pr-feedback-read
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-feedback-address-required-inputs
+  skill: dk-pr-feedback-address
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-feedback-reply-required-inputs
+  skill: dk-pr-feedback-reply
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-publish-required-inputs
+  skill: dk-pr-publish
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-review-post-required-inputs
+  skill: dk-pr-review-post
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-plain-english-required-inputs
+  skill: dk-plain-english
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-asd-ste100-required-inputs
+  skill: dk-asd-ste100
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-decisions-required-inputs
+  skill: dk-pr-decisions
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-reviewers-run-required-inputs
+  skill: dk-pr-reviewers-run
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-code-simplify-required-inputs
+  skill: dk-code-simplify
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-approvers-required-inputs
+  skill: dk-pr-approvers
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-description-required-inputs
+  skill: dk-pr-description
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-commit-message-required-inputs
+  skill: dk-commit-message
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-issue-required-inputs
+  skill: dk-issue
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-commit-split-required-inputs
+  skill: dk-commit-split
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-split-required-inputs
+  skill: dk-pr-split
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-repo-onboard-required-inputs
+  skill: dk-repo-onboard
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-config-required-inputs
+  skill: dk-config
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-preferences-required-inputs
+  skill: dk-preferences
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-ci-required-inputs
+  skill: dk-ci
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-ci-approve-required-inputs
+  skill: dk-ci-approve
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-ci-flakes-required-inputs
+  skill: dk-ci-flakes
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-issue-alternatives-required-inputs
+  skill: dk-issue-alternatives
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-alternatives-required-inputs
+  skill: dk-pr-alternatives
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-alternatives-review-required-inputs
+  skill: dk-alternatives-review
+  expect:
+    error: required input
+    invocation-count: 0
+- name: dk-pr-review-alternatives-required-inputs
+  skill: dk-pr-review-alternatives
+  expect:
+    error: required input
+    invocation-count: 0
+- name: fix-required-secret
+  skill: dk-pr-fix
+  inputs:
+    request: requests/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json
+  expect:
+    error: required secret "github_token" is missing
+    invocation-count: 0
+- name: config-explain-codex-app-server
+  skill: dk-config
+  runtime: codex-app-server
+  inputs:
+    mode: explain
+    prompt: Explain fixture settings.
+    input:
+      assignment: {}
+      files: []
+  operations:
+  - uses: agent/run
+    result:
+      text: '{"explanation": "Fixture settings.", "citations": []}'
+  controls:
+  - action: reopen
+    invocation-count: 1
+  - action: resume
+    expect-state: succeeded
+    invocation-count: 1
+  expect:
+    state: succeeded
+    invocation-count: 1
+    sessions: 1
+    worker-remaining:
+    - 7
+- name: config-explain-claude-sdk
+  skill: dk-config
+  runtime: claude-sdk
+  inputs:
+    mode: explain
+    prompt: Explain fixture settings.
+    input:
+      assignment: {}
+      files: []
+  operations:
+  - uses: agent/run
+    result:
+      text: '{"explanation": "Fixture settings.", "citations": []}'
+  controls:
+  - action: reopen
+    invocation-count: 1
+  - action: resume
+    expect-state: succeeded
+    invocation-count: 1
+  expect:
+    state: succeeded
+    invocation-count: 1
+    sessions: 1
+    worker-remaining:
+    - 7
