@@ -4,22 +4,34 @@
 restores the suite's retained state. Like admission, it is a library operation:
 no installed workflow or command calls it yet.
 
-## Installed persistent-state boundary
+## State roots
 
-Installed helper state now uses the engine-selected `ledger` resource under
-`$XDG_STATE_HOME/agent-workflow/plugin-state/repositories/<workspace-sha256>/cf-workflows/ledger`
-([state namespace](dk-pr-fix.md#state-namespace)). The library catalog and
-`backup()` below still cover the separate `$XDG_STATE_HOME/cf-workflows` layout;
-they do not collect or restore the engine's mounted resource automatically.
-Until #37 integrates both roots, stop all writers and separately archive the
-mounted tree together with the engine bundle, preserving ownership and SQLite
-sidecars. Restore it into the engine-selected namespace before resuming. A
-backup of only the library state home is incomplete for an installed run.
+Pass `$XDG_STATE_HOME` (fallback `~/.local/state`) as `home`.
+`backup()` discovers both suite-owned layouts under that home:
+
+| Physical root | Backup path under `state/` | Identity |
+| --- | --- | --- |
+| `cf-workflows/` | unchanged relative paths | The library configuration/prose stores and `repositories/<32-hex repository id>/` namespaces |
+| `agent-workflow/plugin-state/repositories/<64-hex workspace hash>/cf-workflows/ledger/` | `mounted/<workspace hash>/` | The installed engine-selected resource, keyed by the canonical checkout path |
+
+All owned mounted namespaces are included, regardless of package version or
+logical run. Other packages' resources are outside the catalog. A nonempty
+mounted resource must have the suite ownership marker. Existing symlink or
+non-directory ancestors refuse, as they do during installed admission. The
+backup records symbolic paths, with no arbitrary external import locations.
+Restoring at another state home preserves the original namespace identities;
+the checkout's canonical path must still select that namespace before resuming.
+Restoring library state does not silently migrate it into a mounted resource.
+
+The current writer emits `cf-workflows-state-backup-v2`. This reader also
+accepts v1 library backups, which cannot contain mounted state or supplied-skill
+specializations. A v1 restorer cannot read a v2 backup; retain a compatible
+recovery implementation with the backup.
 
 ## What is retained
 
-The suite state home is `$XDG_STATE_HOME/cf-workflows` (fallback
-`~/.local/state/cf-workflows`). The saved configuration is
+The library state root is `$XDG_STATE_HOME/cf-workflows`. Namespace stores
+below also occur directly under each mounted `ledger/` resource. The saved configuration is
 `$XDG_CONFIG_HOME/cf-workflows/configuration.json`.
 
 | Store | Path under the state home | Rows ([inventory](inventory.md)) |
@@ -38,6 +50,14 @@ The suite state home is `$XDG_STATE_HOME/cf-workflows` (fallback
 
 Each namespace also holds its ownership marker and the content-addressed
 `artifacts/` and `requests/`, and the `preparations/` checkpoints.
+Supplied-skill occurrences also retain `specializations/<key>/` and the sibling
+`<key>.retained` receipt. The complete derived installation contains the
+original plugin source, specialized graph and agent definitions, and captured
+skill files. Its own verifier checks the exact closure and manifest; recovery
+never reopens the supplied-skill source or regenerates a graph. File modes are
+bound in the backup and restored, including executable helper files. Receipts
+for missing or empty original trees are retained, and those trees are reported
+`missing` after restore, preserving the guard against regenerating lost artifacts.
 dk-repo-onboard, dk-pr-approvers and dk-ci-flakes keep no state of their own.
 `recovery.ROWS` records this for every row.
 
@@ -52,31 +72,46 @@ pre-upgrade backups are skipped.
 ## Backup
 
 `backup(home, destination, engine=..., configuration=...)` writes a new
-directory:
+directory.
 
-1. With an engine adapter, it first takes the engine's database backup and
-   recovery bundle, which needs the controller stopped
-   (`agent-workflow stop`, `backup`, `bundle`). Their digests go into the
-   manifest. Without one, the backup holds this suite's state only. An unfinished
-   claim then needs its engine run or an explicit continuation, as
+For an engine-and-application recovery point, first stop every controller,
+foreground execution and helper writer associated with the captured state.
+`Engine.stop()` controls its one workspace. It does not stop other workspaces,
+and an owner-lock check is not a lock held across the entire backup. Keep those
+writers stopped until backup finishes. The engine bundle covers only the
+adapter's workspace; other mounted namespaces need their own engine recovery
+evidence before their unfinished executions can resume. A suite-only backup is
+also useful while application writers continue, with the snapshot checks below.
+
+1. With an engine adapter, it first checks that its controller is stopped and
+   takes the engine's database backup and recovery bundle (`backup`, `bundle`).
+   Their digests go into the same manifest. Without one, unfinished claims need
+   their original engine state or an explicit continuation, as
    [dk-pr-fix backup boundaries](dk-pr-fix.md#backup-boundaries) describe.
-2. It snapshots every SQLite store at one instant while writers may continue.
-   It opens a read transaction on each store and keeps the set only if no store
-   committed between the first and the last (`PRAGMA data_version` on separate
-   probe connections) and no store appeared. Otherwise it retries, up to
-   `attempts` times, and then fails. Committed WAL records are included, and an
-   uncommitted transaction is not. Stores are opened read-write (never
-   created) so SQLite rolls back the hot journal a writer killed mid-commit
-   leaves in a rollback-journal store; only reads are issued. Each copy is a
-   self-contained file.
-3. It copies the marker, the upgrade journal, the checkpoints and the requests,
-   and then the artifacts they reference. Each content-addressed file must match
-   its name.
+2. It opens probe connections and read transactions across every SQLite store
+   in both roots. It keeps the copies only if no store committed during that
+   interval (`PRAGMA data_version`), no store appeared or disappeared, and no
+   store file was replaced. Otherwise the whole snapshot retries, up to
+   `attempts` times. A first namespace marker still being written also retries;
+   its unowned staging files are never retained. Stale initialization exhausts
+   the same limit instead of producing an incomplete namespace backup. Committed WAL records are included; an uncommitted
+   transaction is not. Stores are opened read-write (never created) so SQLite
+   can recover a hot rollback journal. Each copy is self-contained.
+3. Hashes and inode/timestamp versions of every retained file bracket those
+   read transactions and all copies, including rewrites back to the old bytes.
+   A changed checkpoint, request, artifact, specialization mode or namespace
+   retries the complete snapshot. Each content-addressed file must match its
+   name. This establishes a stable application-state cut across the two roots;
+   it does not establish an atomic snapshot with a separately captured engine
+   database while its writers run. Writer-lease rows, including abandoned
+   owners, are copied without being cleared.
 4. It copies the saved configuration under its writer lock. The document must
-   be a cf-workflows configuration with schema version 1.
-5. It writes `manifest.json` last, with each file's kind, schema version and
-   SHA-256. A backup without a manifest is incomplete. A failed backup removes
-   its directory.
+   be a cf-workflows configuration with schema version 1. Configuration is a
+   separately locked document; a workflow-wide atomic configuration change
+   still needs the stopped-writer boundary.
+5. It writes `manifest.json` last, with each file's kind, schema version,
+   SHA-256 and, for derived installations, original permission bits. A backup
+   without a manifest is incomplete. A failed backup removes its directory.
 
 Backups are private: they hold exact requests, authorizations and evidence.
 
@@ -86,21 +121,31 @@ Backups are private: they hold exact requests, authorizations and evidence.
 verifies everything read-only: the manifest's format and suite, every digest,
 no extra or missing file, and each store's integrity, foreign keys, identity,
 justified tables and schema version. A store newer than this release refuses;
-install the newer release instead of downgrading. It never merges:
+install the newer release instead of downgrading. Keep all related controllers
+and helper writers stopped throughout restore.
 
-- the suite state home must be empty or absent;
-- the saved configuration is written only where none exists or an identical one
-  does;
-- a backup that holds the engine bundle needs the engine adapter, which restores
-  its database and bundle after the suite state is staged, so a failed copy of
-  the state changes nothing and the restore can be retried.
+Every library and mounted target named by the backup must be absent or empty.
+Ancestor links, a nonempty mounted target, an unrelated configuration, missing
+engine adapter, or invalid backup refuses before publication. A saved
+configuration can be written only where none exists or an identical one does.
+Other existing mounted namespaces are left alone.
+
+All roots are copied into private staging directories beside their respective
+targets, then checked against the verified digests. Derived-file permissions are
+restored from the manifest. Only after every copy succeeds are the roots
+published by rename. The engine database and bundle are restored last. If a
+publication or engine restore fails, recovery removes the application roots and
+new configuration it published, leaving originally empty targets empty, so the
+operation can be retried. The real engine adapter also removes bundle entries
+it created on failure; its database may already have been replaced after a lost
+CLI response, but remains quarantined and can be restored again.
 
 ## Engine binding
 
 `recovery.Engine(cli, workspace)` is the engine adapter bound to the
 `agent-workflow` CLI of one engine workspace. It uses the maintenance commands
-of Agent Workflow `main` at
-[`8758775`](https://github.com/dk-code-factory/agent-workflow/blob/87587758fdb3633db744aa54d0380f31774fb1e3/cmd/agent-workflow/maintenance.go).
+of the pinned Agent Workflow source at
+[`a234609`](https://github.com/dk-code-factory/agent-workflow/blob/a2346099c92b62249f5c9e672846922caeed90ee/cmd/agent-workflow/maintenance.go).
 No release has them yet.
 
 | Adapter call | Engine side |
@@ -122,19 +167,24 @@ controller then refuses to resume that run until `retry_uncertain=True`
 acknowledges that an uncertain effect can repeat. The engine checks a retained
 asset tree's identity again when it uses the tree.
 
-The state is then staged next to its final place and renamed into it. The
-report lists, per logical run:
+The restore report lists, per logical run:
 
 - unfinished original claims, unsettled publication intents and `applying`
-  local Git operations;
+  local Git operations and any original workspace-writer owner;
 - for each retained admitted plan, whether its helpers are `installed`,
   `retained` by the engine bundle, or `missing`.
+
+The per-run `assets` result checks the selected `install` and helpers verified
+from the engine bundle; the separate `specializations` report does not select a
+restored application tree for execution.
 
 A run with unfinished claims whose original helpers are missing is `blocked`.
 Its evidence is still restored, but it is never resumed with a replacement
 plugin's resources. The installed helpers already refuse a plan whose helper
 closure differs ("prepared helper closure differs before dispatch"). Stores
-that need a migration are listed under `upgrade`.
+that need a migration are listed under `upgrade`. The `specializations` report
+lists retained original derived installations and missing trees with retained
+receipts. Installed staging continues to refuse those missing originals.
 
 After a restore, nothing is replayed. An unsettled publication is reconciled
 read-only and never resent. An unfinished claim resumes only through its
@@ -146,7 +196,8 @@ session reuses completed work without a native session.
 ## Upgrade
 
 `upgrade(home, install=..., configuration=...)` moves every store to the
-installed release's schema:
+installed release's schema across both roots. Keep application writers stopped
+during the upgrade:
 
 1. Before changing anything, it checks every store and the saved configuration.
    A newer or unsupported version, a foreign store or a non-cf-workflows
@@ -191,16 +242,19 @@ adapters record native dispatches. The cases cover the following:
 - **Catalog.** The table catalog equals the tables each real store creates. An
   extra table, a foreign file or a link rejects. Every inventory row names its
   stores, and every store has a recovery case.
-- **Backup and restore.** A concurrent writer commits a parent to one ledger and
+- **Backup and restore (both roots).** A concurrent writer commits a parent to one ledger and
   its child to another between snapshots. The snapshot is retaken, and with the
-  check disabled the copies disagree. A writer that never pauses fails the
+  check disabled the copies disagree. Cross-root cases also change a checkpoint,
+  add a mounted namespace, and replace a store between read snapshots. Mounted
+  publication failure and engine restore failure roll back both published roots.
+  An abandoned writer keeps its original fence after restore. A writer that never pauses fails the
   backup without leaving a partial one. Committed WAL records are captured, and a
   writer killed mid-transaction is not; the hot journal of a rollback-journal
   writer killed mid-commit is rolled back by backup and upgrade. Tampered, extra, incomplete, foreign and
   newer backups and nonempty targets reject before any change. The saved
   configuration is restored only into an empty place, and dk-workflows settings
   reject. The engine bundle needs a stopped controller and is restored together.
-- **Partial recovery (both hosts, capacity one).** One sibling is complete, one
+- **Partial recovery (both hosts and both layouts, capacity one).** One sibling is complete, one
   has a lost result, and there are a review, a deadline, a continuation grant and
   a publication whose response was lost before its effect. After the backup,
   every local file and engine record is lost, and then restored. A fresh session
@@ -215,6 +269,12 @@ adapters record native dispatches. The cases cover the following:
   original plan in a separate interpreter. The engine-retained original helpers
   resume it and reuse its completed sibling. Without retained assets, the run is
   reported `blocked`, and its evidence is still restored.
+- **Supplied-skill originals.** The actual preparation and staging contract
+  creates a derived installation. Backup and restore preserve its full graph,
+  captured skill bytes, receipt and executable modes after the original source
+  is deleted. A missing or empty tree retains its receipt and continues to
+  refuse regeneration. Changed retained file bytes or unsafe recorded modes
+  refuse recovery.
 - **Upgrade.** Version 1 and 2 ledgers and a current store migrate under a
   journal interrupted after the first store. The resumed upgrade keeps the
   retained backup byte-identical. Windows, allowances and uncertain publications
@@ -231,7 +291,7 @@ adapters record native dispatches. The cases cover the following:
 - **Cost.** Proxies stay apart from reported cost, a later session's run is
   counted once, and unknown cost stays null.
 - **Engine binding.** `recovery.Engine` runs against a fail-closed fake of the
-  8758775 maintenance CLI. Synthetic bundles use the engine's own layout (both
+  pinned maintenance CLI. Synthetic bundles use the engine's own layout (both
   retained-asset formats). The installed helpers in a tree map to the installed
   helper digest. Tampered, unlisted, wrongly-moded, orphaned, stray, foreign,
   duplicate, escaping and linked entries refuse before any change. A restored
@@ -259,18 +319,25 @@ adapters record native dispatches. The cases cover the following:
 - No released engine has the maintenance commands or retained assets used here
   (Agent Workflow #130 and the release that ships it; the plugin pins `0.2.2`,
   which has no release). `recovery.Engine` is bound to unreleased `main`
-  (`8758775`). The opt-in integration test runs only on a source build, so no
+  (`a234609`). The opt-in integration test runs only on a source build, so no
   engine version is supported or verified.
 - The bundles with retained asset trees are synthetic: the tests build them in
-  the layout and modes of `pkg/workflows/bundle.go` at `8758775`. No bundle that
+  the layout and modes of `pkg/workflows/bundle.go` at `a234609`. No bundle that
   the real engine exported with an asset tree has been read or restored; the
-  opt-in integration bundle has none.
+  opt-in integration bundle has none. The source CLI used by that fixture does
+  not include the distributed Linux guardian and checksum manifest. That is a
+  packaging boundary; the host-only test does not qualify container admission
+  or replace the packaged-engine recovery checks.
 - No command or installed workflow calls these operations yet. No provider
   session or host restart has been exercised. The installed dk-pr-fix workflow
   has not been recovered on the engine either: its helpers run as `action-v1`
-  steps in container jobs, and `agent-workflow plugin test` at `8758775` refuses
-  container jobs. So per-row recovery on the engine waits for a released engine
-  that can run the installed workflow.
+  steps in container jobs, and the source-built fixture adapter still has gaps tracked by upstream
+  [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) (synthetic
+  secrets), [#188](https://github.com/dk-code-factory/agent-workflow/issues/188)
+  (read-only policy grants), and
+  [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) (selected
+  supplied-skill task admission). Source tests do not complete installed-row
+  recovery qualification.
 - Live dollar cost is not measured. It needs authorized live runs whose engine
   usage reports cost.
 - The entry-store cases cover each store's recovery path once through one
