@@ -79,7 +79,8 @@
         "test_dk_pr_fix_alignment.InstalledGate.test_verified_mismatch_at_the_current_head_keeps_a_fix_run_unready",
         "test_dk_pr_fix.RelocatedReadOnlyRun.test_helper_restart_reuses_preparation_from_engine_selected_state",
         "test_dk_pr_fix.Preflight.test_staging_refuses_a_changed_namespace_ancestor_before_writing",
-        "test_dk_pr_fix.Preflight.test_previous_repository_keyed_state_requires_explicit_migration"
+        "test_dk_pr_fix.Preflight.test_previous_repository_keyed_state_requires_explicit_migration",
+        "test_dk_pr_fix.Preflight.test_staging_rechecks_normalized_legacy_path_for_every_installed_entry"
       ],
       "status": {
         "parity": "not_implemented",

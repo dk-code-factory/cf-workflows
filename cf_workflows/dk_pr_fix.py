@@ -196,7 +196,11 @@ def previous_state_namespace(home, repository):
     """Former repository-keyed layout; never silently leave its retained work behind."""
     if not isinstance(repository, str) or not admission.REPOSITORY.fullmatch(repository):
         raise ValueError('canonical repository identity required')
-    return Path(home) / 'cf-workflows' / 'repositories' / hashlib.sha256(repository.encode()).hexdigest()[:32]
+    home = Path(home)
+    if not home.is_absolute():
+        raise ValueError('XDG_STATE_HOME must be absolute for persistent state')
+    home = Path(os.path.normpath(home))
+    return home / 'cf-workflows' / 'repositories' / hashlib.sha256(repository.encode()).hexdigest()[:32]
 
 
 def _refuse_previous_state(previous):

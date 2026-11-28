@@ -490,6 +490,39 @@ class Preflight(PreflightFixture):
         self.assertEqual(retained.read_bytes(), b'original retained request')
         self.assertFalse(Path(prepared['state']['namespace']).exists())
 
+    def test_staging_rechecks_normalized_legacy_path_for_every_installed_entry(self):
+        from cf_workflows import approvers, ci_flakes
+        common = {'request': self.request, 'deployment': self.deployment,
+                  'repository': self.repo, 'install': self.clean}
+        preflights = {
+            'fix': lambda home: dk_pr_fix.preflight(configuration=None, invocation=None, home=home,
+                                                   transport=FakeTransport(), **common),
+            'approvers': lambda home: approvers.installed_preflight(head=git(self.repo, 'rev-parse', 'HEAD'),
+                                                                   home=home, transport=FakeTransport(), **common),
+            'flakes': lambda home: ci_flakes.installed_preflight(home=home, transport=FakeTransport(), **common),
+        }
+        for entry, preflight in preflights.items():
+            with self.subTest(entry=entry):
+                normalized = self.base / (entry + ' state home')
+                raw = self.base / 'missing' / '..' / normalized.name
+                self.assertFalse((self.base / 'missing').exists())
+                prepared = preflight(raw)
+                self.assertEqual(prepared['preflight'], 'admitted', prepared)
+                previous = dk_pr_fix.previous_state_namespace(normalized, 'github.com/owner/repo')
+                previous.mkdir(parents=True)
+                retained = previous / 'pending-publication.json'
+                retained.write_bytes(b'original uncertain publication')
+                # A previous-version writer created state after admission. The
+                # staging check must inspect the same normalized path admission
+                # checked, despite the nonexistent segment before '..'.
+                with self.assertRaisesRegex(ValueError, 'explicitly migrate'):
+                    dk_pr_fix.stage_request(prepared)
+                self.assertEqual(Path(prepared['state']['previous_namespace']), previous)
+                self.assertFalse(Path(prepared['state']['namespace']).exists())
+                self.assertEqual(retained.read_bytes(), b'original uncertain publication')
+        with self.assertRaisesRegex(ValueError, 'absolute'):
+            dk_pr_fix.previous_state_namespace('relative', 'github.com/owner/repo')
+
     def test_staging_refuses_a_changed_namespace_ancestor_before_writing(self):
         prepared = self.preflight()
         unrelated = self.base / 'unrelated data'
