@@ -159,11 +159,12 @@ unsettled intents, so an uncertain write is still read back rather than reapplie
 
 ## Not established here
 
-- Real engine execution: the engine binding ([semantic.md](semantic.md#engine-binding))
-  admits nothing without an operation receipt, and no released Agent Workflow
-  contains #129/#130. The tests use scripted sessions, a fake gate store and a
-  fake engine port, so reuse through a real engine and live validator sessions
-  are not shown.
+- Real engine execution: the installed binding requires the pinned local Claude
+  controller policy receipt with an empty native-tool grant. Generic transports
+  may instead supply trusted engine-observed operation evidence
+  ([semantic.md](semantic.md#engine-binding)). No released Agent Workflow contains
+  #129/#130. The tests use scripted sessions, a fake gate store and a fake engine
+  port, so reuse through a real engine and live validator sessions are not shown.
 - Reuse of completed run work, budgets and the logical-run ledger: #15.
 - Supplied-skill units are exercised only with supplied-skill execution patched on
   ([skills.md](skills.md), Agent Workflow #139).
