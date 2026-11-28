@@ -7,13 +7,14 @@ which engine-observed evidence covers the occurrence. Agent Workflow
 [#139](https://github.com/dk-code-factory/agent-workflow/issues/139) owns the
 rest: capturing the admitted bytes, loading them into an engine-owned plugin,
 hiding host, repository and bundled skills, and retaining the provider events.
-Its documented profile ([`docs/AGENT_TASKS.md`](https://github.com/dk-code-factory/agent-workflow/blob/87587758fdb3633db744aa54d0380f31774fb1e3/docs/AGENT_TASKS.md))
-is on Agent Workflow main but in no release, and it admits a selection only in
-an entry workflow. Preflight therefore still rejects every plan that selects a
-supplied skill (see [What remains blocked](#what-remains-blocked)).
+Its documented profiles and reusable-workflow selection support are on
+[Agent Workflow main](https://github.com/dk-code-factory/agent-workflow/blob/a2346099c92b62249f5c9e672846922caeed90ee/docs/AGENT_TASKS.md),
+but in no published engine release. Source plans can specialize the installed
+graph with exact skill inputs. Runtime qualification stays pending.
 
-Admission accepts only the shapes that profile admits, so nothing passes here
-that the engine would reject later.
+Admission checks the shipped provider profiles. The installed specialization
+also requires a pinned model and rejects writing occurrences and replacement of
+the multi-session alternatives procedure, which the shipped path cannot run.
 
 ## Selecting a skill
 
@@ -84,11 +85,12 @@ is allowed) reject before the engine is queried. A missing profile rejects after
 The required profiles are recorded per runtime in the snapshot as
 `capabilities.skill_profiles`. Plans without supplied skills need none of this.
 
-Some upstream controls cannot be checked here, because the installed workflow
-does not choose them yet or the deployment cannot express them. These include
-the pinned model (`claude-sonnet-4-6` for the child profile), no reasoning-effort
-override and the Claude role ceiling (only the `Read` tool and no MCP grants).
-The engine enforces them when it admits the step.
+Structural admission validates an optional literal model declaration and includes
+it in the validator input and skill acceptance binding. Installed specialization
+requires that model and checks `claude-sonnet-4-6` for the child profile. Its
+checked-in role template has no reasoning-effort override. The engine then
+admits the effective model, the absence of an effort override and the Claude
+role ceiling (only the `Read` tool and no MCP grants).
 
 ## Session bindings
 
@@ -162,25 +164,96 @@ completing without the skill. Readiness keeps its own gate in
 [dk-pr-fix](dk-pr-fix.md#budgets-occurrences-and-continuation); coverage of a
 skill occurrence never implies it.
 
+## Installed graph specialization
+
+The source integration consumes Agent Workflow #152 at `a2346099c92b62249f5c9e672846922caeed90ee`.
+That engine admits selections inside reusable workflows and catalog-selected
+agents, and retains their binding on ordinary retries and checklist continuations.
+No published engine release or verified host/provider combination is implied.
+
+A selected skill must also declare `model`, an explicit pinned model name. The
+shipped Claude child profile requires `claude-sonnet-4-6`; neither selected
+profile accepts a reasoning-effort override. The source integration accepts
+read-only task occurrences only, matching the shipped profiles. A selected
+skill cannot replace the multi-session alternatives procedure. Unsupported
+shapes reject before staging or target execution.
+
+[`skill-specialization.yaml`](../cf_workflows/workflows/dk-pr-fix/skill-specialization.yaml)
+declares the selected initial job, exclusion and acceptance guards, dependencies,
+result routing, role definition and every reusable input-forwarding edge.
+[`skill_installation.py`](../cf_workflows/skill_installation.py) materializes that
+checked-in YAML during preflight using bounded literal substitutions and admitted
+list expansion. Python does not define branches, choose stages or discover edges.
+Agent Workflow requires literal
+skill input names, resources and child controls, and scans selections even in
+branches a run skips. Therefore the ordinary installed graph stays unchanged
+for plans without skills. A selected plan gets a separate content-addressed
+graph under its private state namespace, never in the target checkout or source
+installation. Development-time `skill-graph.json` templates contain parsed
+source documents and the declarative materialization recipe paired with their
+SHA-256 hashes. Preflight rejects a stale template. Changes to reusable callers
+must also update the recipe's explicit forwarding list, checked by tests.
+Maintainers regenerate them with:
+
+```sh
+python3 -B scripts/update_skill_graph.py
+python3 -B -m cf_workflows.dk_pr_fix
+```
+
+The derived graph is JSON serialized as YAML, using only the standard library
+at runtime. It declares each captured skill as an exact `type: skill` input,
+forwards it through the reusable graph, and instantiates the declared initial
+native branch for each selected occurrence with literal resources, child controls and a pinned model.
+Other occurrences retain the ordinary empty-skill branch. Findings still reach
+the independent baseline verifier. The helper plan includes the selected
+binding and definition digest in its occurrence's local helper projection.
+The engine's global runtime fingerprint also binds every task, as described below.
+A successful selected initial branch carries its binding outside the model's report;
+a report claiming skill success cannot supply that engine branch.
+
+`stage_request(prepared)` stages the request and derived installation and returns
+the request reference string. Read `prepared['installation']['root']` for the
+derived package path. Staging updates that installation metadata with its separate
+closure; `certified` stays `false` and the original package closure remains its
+provenance. The version 1 manifest (`schema_version: 1`) declares original files,
+every materialized graph and role, and every admitted source byte. Engine admission then captures those retained
+sources and owns skill loading, native consumption evidence, child permits,
+terminal checks, uncertainty and remaining turn allowances. Application helpers
+never launch providers or replace the engine's evidence checks.
+
+Resume the original engine execution using its retained snapshot. Do not repeat
+preflight against changed or deleted user skill sources. To inspect retained
+application resources, `skill_installation.verify(prepared['specialization'])`
+checks the original closure without consulting those sources. Missing or
+modified artifacts block. Staging an already retained specialization cannot
+recreate a deleted original directory; restore its original backup instead.
+
 ## What remains blocked
 
-- The installed workflow cannot carry a selection yet. #139 admits `with.skill`
-  only in the entry workflow and only on one literal agent definition. It
-  rejects selections in reusable workflows ("skill selections in reusable
-  workflows are not certified"). dk-pr-fix dispatches each occurrence through
-  the reusable `native.yml` with `agent: ${{ inputs.agent }}`. Wiring the
-  binding, and binding the skill digest in the occurrence fingerprint, needs
-  that upstream capability first
-  ([agent-workflow #152](https://github.com/dk-code-factory/agent-workflow/issues/152)). Until then
-  `admission.SUPPLIED_SKILL_EXECUTION` stays false, and preflight rejects a
-  selected skill after structural checks and before any claim. Budgets and
-  claims are keyed by the same occurrence IDs, so they are retained when a
-  skill's bytes change.
-- No released engine contains #139. The latest tag is v0.2.1, and the plugin
-  pins the unreleased 0.2.2.
-- The suite asks for at most one child. A coordinator with several required
-  passes needs a broader upstream child profile.
-
-The tests use fake provider gateways for both providers and a fail-closed fake
-engine transport. They do not show that a real provider loads, isolates or
-follows a supplied skill; that needs separately authorized live evidence.
+- Packaged host entry reachability remains pending under #36. The source
+  preflight and specialization modules are not yet part of the generated host
+  launcher's runtime closure; source tests do not establish that installed path.
+- Native execution and live adherence remain unverified. No released engine
+  contains the required capabilities; the plugin's released engine pin and
+  separate acceptance records still govern supported operation.
+- Engine `admittedFingerprint` hashes the entire admitted graph and every skill
+  admission (`pkg/workflows/integer_expression.go` at the source pin). Changing
+  one skill therefore changes the global helper execution fingerprint. Original
+  claims and consumed budgets remain retained. The helper fingerprints every
+  task with that global value, so a changed skill graph currently refreshes
+  unaffected siblings too. Local helper projection tests hold the runtime value
+  fixed and do not establish selective engine reuse. The global safety binding
+  stays intact; selective reuse remains an outstanding issue criterion.
+- The plugin fixture runner's native adapter has no `AdmitSkillTask` operation
+  (`pkg/plugins/fixture_ports.go` at the source pin), so its scripted native
+  transport cannot run selected-skill graphs. This is tracked by
+  [Agent Workflow #190](https://github.com/dk-code-factory/agent-workflow/issues/190):
+  at the exact source pin a synthetic plugin passes `plugin check`, while
+  `plugin test` reports `runtime does not support admitted skills` with zero
+  invocations. The reproduction needs no secrets or task-policy declaration.
+  Real-engine structural checks and
+  deterministic helper tests do not establish packaged native skill execution.
+- Broader Claude child shapes, Codex children and writing skill profiles need
+  upstream support. Multi-pass coordinators exceed the shipped one-child profile.
+- Real provider-session and user-supplied-skill adherence need separately
+  authorized live evidence. None was run for this source integration.

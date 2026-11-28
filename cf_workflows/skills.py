@@ -111,6 +111,8 @@ def session_plan(admitted):
             'findings': 'independent_verification' if task['kind'] == 'review' else None,
         }
         if skill is not None:
+            if 'model' in skill:
+                binding['model'] = skill['model']
             # The engine's `type: skill` input is the admitted directory, resolved against its root.
             binding['input'] = {'directory': {'root': skill['root'], 'path': skill['path']}}
             binding['selection'] = selection(skill)

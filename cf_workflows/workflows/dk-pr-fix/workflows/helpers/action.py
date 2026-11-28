@@ -4,6 +4,7 @@ Adapted from Agent Workflow's portable PR-fix example (MIT; see LICENSE).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -132,12 +133,17 @@ def native_result(inputs):
     mode = inputs.get("mode", "initial")
     modes = {"initial", "retry", "checklist"}
     results = inputs.get("results", {})
-    if mode not in modes or set(results) != modes:
+    extra = set(results) - modes
+    if mode not in modes or not modes <= set(results) or any(
+            not re.fullmatch(r"initial_[a-f0-9]{20}", key) for key in extra):
         raise ValueError("invalid declared native mode")
-    if any(value.get("status") != ("succeeded" if key == mode else "skipped")
-           for key, value in results.items()):
+    active = [key for key, value in results.items() if value.get("status") == "succeeded"]
+    if (len(active) != 1 or any(value.get("status") not in ("succeeded", "skipped")
+                                for value in results.values())
+            or (mode != "initial" and active[0] != mode)
+            or (mode == "initial" and active[0] not in {"initial", *extra})):
         raise ValueError("native turn branches did not select exactly one result")
-    return {**results[mode]["output"],
+    return {**results[active[0]]["output"],
             "accept_operation": "accept" if mode == "checklist" else "turn_result"}
 
 

@@ -128,10 +128,10 @@ class Routing(Semantic):
         self.deployment = self.skill_deployment()
         invocation = {'options': {'tasks': [{'task': 'review', 'skill': 'lint-skill'}], 'finalizers': []},
                       'skills': [self.skill()]}
-        result = self.run_semantic(verdict('accepted'), invocation=invocation, capabilities=offered)
+        with patch.object(admission, 'SUPPLIED_SKILL_EXECUTION', False):
+            result = self.run_semantic(verdict('accepted'), invocation=invocation, capabilities=offered)
         self.assertEqual((result['preflight'], result['structural']), ('rejected', 'accepted'))
         self.assertIn('session-scoped execution', result['error']['message'])
-        self.assertIn('agent-workflow #152', result['error']['message'])
         self.calls(gate_reads=0)
 
 

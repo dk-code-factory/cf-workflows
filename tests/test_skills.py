@@ -361,11 +361,11 @@ class Bindings(Fixture):
 
     def test_supplied_skills_stay_rejected_until_the_workflow_is_wired(self):
         invocation = {'options': {'tasks': TASKS, 'finalizers': []}, 'skills': [self.skill()]}
-        result = self.admit(invocation=invocation, transport=FakeTransport(offering(*CLAUDE)),
+        with patch.object(admission, 'SUPPLIED_SKILL_EXECUTION', False):
+            result = self.admit(invocation=invocation, transport=FakeTransport(offering(*CLAUDE)),
                             deployment=self.skill_deployment())
         self.assertEqual((result['preflight'], result['structural']), ('rejected', 'accepted'))
-        self.assertIn('Agent Workflow #139', result['error']['message'])
-        self.assertIn('reusable', result['error']['message'])
+        self.assertIn('session-scoped execution', result['error']['message'])
         self.assertEqual(self.transport.calls, Counter(capabilities=1))
 
     def test_admitted_digest_survives_source_change_and_removal(self):

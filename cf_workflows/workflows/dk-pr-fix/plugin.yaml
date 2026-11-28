@@ -103,3 +103,5 @@ resources:
   - closure.json
   - request.example.json
   - fixtures/
+  - skill-graph.json
+  - skill-specialization.yaml

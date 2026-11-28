@@ -841,6 +841,9 @@ def accept(root, provider, ledger, plan, inputs):
                                   (agent, task["id"])).fetchone()
         if other:
             raise ValueError("one native session cannot cover more than one review occurrence")
+    supplied = task.get("supplied_skill")
+    if supplied and round_number == 0 and not inputs.get("retried") and inputs.get("skill_binding") != supplied["binding"]:
+        raise ValueError("supplied-skill coverage needs its engine-selected initial branch")
     try:
         # Invalid evidence or findings cannot become immutable correction input.
         # Apply the report byte limit after removing wire-string escaping.

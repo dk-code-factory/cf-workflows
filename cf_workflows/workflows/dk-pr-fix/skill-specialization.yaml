@@ -1,0 +1,293 @@
+# Visible orchestration for supplied-skill occurrences (#16).
+# Preflight only instantiates these literal YAML fragments/paths. It does not
+# choose stages, define branches, discover graph edges or execute any workflow.
+# @@...@@ substitutes an admitted literal; $value retains its JSON type.
+# $each/$join expand bounded admitted lists; operations only set/append fields.
+# Keep forwarding complete when changing callers; tests verify the exact edges.
+schema_version: 1
+kind: supplied_skill_materialization
+role:
+  name: supplied-@@definition@@
+  description: Perform one admitted supplied-skill task occurrence.
+  instructions: Perform this occurrence using only its admitted supplied skill. Follow the exact task assignment and report contract. Never publish, commit, launch provider processes or coordinate workflow stages. Use child agents only under the engine-admitted declaration. Preserve original finding and source IDs.
+  model:
+    $value: model
+forwarding:
+- document: workflows/alternatives-review.yml
+  calls:
+  - alternatives
+- document: workflows/asd-ste100.yml
+  calls:
+  - cleanup
+- document: workflows/batch.yml
+  calls:
+  - groups
+  - verify
+  - fix
+- document: workflows/ci-approve.yml
+  calls:
+  - approve
+- document: workflows/ci-pass.yml
+  calls:
+  - diagnose
+  - recovery
+  - repair
+  - publish
+- document: workflows/ci.yml
+  calls:
+  - observe
+- document: workflows/code-simplify.yml
+  calls:
+  - simplify
+- document: workflows/commit-message.yml
+  calls:
+  - drafting
+- document: workflows/commit-split.yml
+  calls:
+  - splitting
+- document: workflows/cycle.yml
+  calls:
+  - stages
+- document: workflows/decisions.yml
+  calls:
+  - decisions
+- document: workflows/description.yml
+  calls:
+  - drafting
+- document: workflows/feedback-address.yml
+  calls:
+  - feedback
+- document: workflows/feedback-read.yml
+  calls:
+  - feedback
+- document: workflows/feedback-reply.yml
+  calls:
+  - feedback
+- document: workflows/group.yml
+  calls:
+  - tasks
+- document: workflows/issue-alternatives.yml
+  calls:
+  - alternatives
+- document: workflows/issue.yml
+  calls:
+  - drafting
+- document: workflows/iter.yml
+  calls:
+  - fix
+  - review
+- document: workflows/main.yml
+  calls:
+  - cycles
+  - findings
+  - approve
+  - fork_ci
+  - merge
+- document: workflows/native.yml
+  calls: []
+- document: workflows/plain-english.yml
+  calls:
+  - cleanup
+- document: workflows/pr-alternatives.yml
+  calls:
+  - alternatives
+- document: workflows/pr-review-alternatives.yml
+  calls:
+  - alternatives
+- document: workflows/pr-split.yml
+  calls:
+  - splitting
+- document: workflows/publication-barrier.yml
+  calls:
+  - publish
+- document: workflows/publication.yml
+  calls:
+  - audience
+- document: workflows/publish.yml
+  calls:
+  - changes
+  - merge
+- document: workflows/reconciliation.yml
+  calls:
+  - refresh
+- document: workflows/responses.yml
+  calls:
+  - responder
+  - reply
+  - resolve
+- document: workflows/review-post.yml
+  calls:
+  - post
+- document: workflows/review.yml
+  calls:
+  - review
+- document: workflows/reviewers-run.yml
+  calls:
+  - reviewers
+- document: workflows/stage.yml
+  calls:
+  - tasks
+  - decisions
+  - publication
+  - responses
+  - ci
+  - ci_final
+- document: workflows/task.yml
+  calls:
+  - native
+  - checklist
+  - retry
+operations:
+- action: set
+  document: workflows/native.yml
+  path:
+  - jobs
+  - initial
+  - if
+  value:
+    $join:
+      separator: ''
+      items:
+      - '${{ inputs.mode == ''initial'' and '
+      - $join:
+          separator: ' and '
+          items:
+            $each:
+              source: occurrences
+              as: occurrence
+              value: inputs.task_input.task.id != '@@occurrence.id@@'
+      - ' }}'
+- for_each: occurrences
+  as: occurrence
+  operations:
+  - action: set
+    document: workflows/native.yml
+    path:
+    - jobs
+    - '@@occurrence.job@@'
+    value:
+      if: ${{ inputs.mode == 'initial' and inputs.task_input.task.id == '@@occurrence.id@@' }}
+      steps:
+      - id: task
+        uses: agent/run
+        with:
+          agent:
+            select: ${{ inputs.definition }}
+            definitions:
+              '@@occurrence.definition@@': '@@occurrence.role@@'
+          turns: ${{ inputs.turns }}
+          prompt: ${{ inputs.prompt }}
+          input: ${{ inputs.task_input }}
+          output:
+            format: json
+            repair-attempts: 0
+            schema: task-report
+          skill:
+            $value: occurrence.selection
+        continue-on-error: true
+      outputs:
+        agent: ${{ steps.task.outputs.agent }}
+        report: ${{ steps.task.outputs.structured }}
+        status: ${{ steps.task.status }}
+        error: ${{ steps.task.error }}
+        failure_class: ${{ steps.task.failure_class }}
+        unsafe_failure_class: ${{ steps.task.unsafe_failure_class }}
+        skill_binding: '@@occurrence.binding@@'
+  - action: append
+    document: workflows/native.yml
+    path:
+    - jobs
+    - accept
+    - needs
+    value: '@@occurrence.job@@'
+  - action: set
+    document: workflows/native.yml
+    path:
+    - jobs
+    - accept
+    - steps
+    - 0
+    - with
+    - payload
+    - results
+    - '@@occurrence.job@@'
+    value:
+      status: ${{ needs.@@occurrence.job@@.status }}
+      output: ${{ needs.@@occurrence.job@@.outputs }}
+- action: set
+  document: workflows/native.yml
+  path:
+  - jobs
+  - accept
+  - if
+  value:
+    $join:
+      separator: ''
+      items:
+      - ${{ needs.initial.status != 'failed' and needs.initial.status != 'needs_attention' and needs.retry.status != 'failed' and needs.retry.status != 'needs_attention' and needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'
+      - $join:
+          separator: ''
+          items:
+            $each:
+              source: occurrences
+              as: occurrence
+              value: ' and needs.@@occurrence.job@@.status != ''failed'' and needs.@@occurrence.job@@.status != ''needs_attention'''
+      - ' }}'
+- for_each: forwarding
+  as: caller
+  operations:
+  - for_each: inputs
+    as: input
+    operations:
+    - action: set
+      document: '@@caller.document@@'
+      path:
+      - 'on'
+      - workflow_call
+      - inputs
+      - '@@input.name@@'
+      value:
+        type: skill
+        required: true
+  - action: set
+    document: '@@caller.document@@'
+    path:
+    - 'on'
+    - workflow_call
+    - inputs
+    - supplied_bindings
+    value:
+      type: object
+      required: true
+  - for_each: caller.calls
+    as: call
+    operations:
+    - for_each: inputs
+      as: input
+      operations:
+      - action: set
+        document: '@@caller.document@@'
+        path:
+        - jobs
+        - '@@call@@'
+        - with
+        - '@@input.name@@'
+        value: ${{ inputs.@@input.name@@ }}
+    - action: set
+      document: '@@caller.document@@'
+      path:
+      - jobs
+      - '@@call@@'
+      - with
+      - supplied_bindings
+      value: ${{ inputs.supplied_bindings }}
+- action: set
+  document: workflows/main.yml
+  path:
+  - jobs
+  - prepare
+  - with
+  - payload
+  - controls
+  - supplied_bindings
+  value: ${{ inputs.supplied_bindings }}
