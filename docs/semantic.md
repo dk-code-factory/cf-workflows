@@ -162,34 +162,60 @@ checked against its admitted digest, so the validator needs no file access. An
 input larger than the engine's 1 MiB task mailbox (less a 64 KiB reserve)
 blocks before any run. An answer whose evidence ID differs from its gate blocks.
 
-The observation fields `check_session` requires compare with what Agent
-Workflow `8758775` records as follows:
+The validator YAML adds `tool-policy: read-only` to the pinned bootstrap
+instructions. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151),
+whose contract was inspected at source `a2346099c92b62249f5c9e672846922caeed90ee`,
+implements this policy only for the local
+`claude-sdk@0.3.322/native-task-read-only-v1` profile. Codex and container
+provider runtimes reject it. The helper container used elsewhere in a workflow
+is separate from the native provider runtime.
 
-| Field | Source |
-| --- | --- |
-| `session_id` | Observed: the task's opaque `agent` reference |
-| `agent` | Observed provider, which must be the assigned agent's |
-| `role`, `definition_sha256` | Fixed by the admitted step: a literal definition whose bytes the binding pins |
-| `skills_loaded` | Fixed by the step and the engine: no `skill` selection, and managed sessions exclude discovered skills |
-| `operations` | Not recorded. Native tasks share the deployment's one runtime role and its tools, and only supplied-skill invocations get observed receipts |
+`assess.yml` exports the controller's `outputs.tool_policy` separately from the
+structured verdict. The binding compares the observed provider with the
+assigned provider and binds `tool_policy.agent` to the task's opaque agent
+reference. It checks the exact grant mode/provider/profile, nonempty original
+invocation and task-attempt identities, the session fingerprint and the
+structured-output formatting-tool flag. The evidence and verdict both enter
+the retained result reference. Model text, verdict fields and a claimed
+`operations` list cannot supply this proof.
 
-Without an operation receipt the binding reports `operations: null`, and
-`check_session` blocks the verdict: *the engine recorded no operation receipt for
-the validator session, so its read-only boundary is unverified*. So with this
-engine every custom input blocks at preflight. Admission needs an engine that
-records the task's tool operations, or that runs the validator under its own
-read-only tool policy.
+The upstream policy limits tools to the workspace role's intersection with
+`Read`, `Glob` and `Grep`; it does **not** restrict read paths or record operations.
+The validator's stricter proposal-only boundary therefore requires
+`grant.native_tools: []`. Configure the native runtime role without those three
+tools. The exact permitted file bytes already travel in `input.files`, checked
+again against admitted digests. The SDK's schema-only `StructuredOutput` tool
+is permitted for the verdict. A read-only grant containing even `Read` blocks:
+it cannot prove that only the proposal was read. Unsupported providers block
+before the assessment run. Default plans still run zero validator sessions.
+
+Generic test/host transports may instead provide a trusted engine-observed
+operation log, which `check_session` continues to validate against the readable
+paths. The installed Agent Workflow binding never invents that log. If a generic
+transport supplies a tool-free policy receipt alongside nonempty or malformed
+operation evidence, the verdict blocks: the receipt cannot hide contradictory
+observations, including reads that would otherwise be permitted by an operation
+log alone.
 
 ## Not established here
 
-- Reuse through a real engine: a blocked verdict is never retained, and every
-  validator task blocks without an operation receipt
+- Real-engine execution and reuse: fixtures exercise the new grant receipt, but
+  no live provider session has been run. A blocked verdict is never retained
   ([acceptance.md](acceptance.md#installed-preflight)).
 - Supplied-skill execution: preflight still rejects it ([skills.md](skills.md), Agent Workflow #139).
 - A real engine port. The binding runs nothing itself, and running an installed
   workflow needs Agent Workflow #130 in a released engine. The validator's
-  read-only boundary also needs an engine operation receipt (above).
+  read-only boundary requires the enforcing profile and empty native-tool grant
+  described above. Generic provider capability booleans still do not attest that
+  grant, so a real host port must supply validated suite capabilities.
 
 The tests use scripted sessions, a fake gate store and a fake engine port. They
 do not show that a real engine or provider session follows the validator
 definition.
+
+Configuration entry sessions (`dk-config`, `dk-preferences`, `dk-repo-onboard`)
+keep their existing operation-evidence check. Their #26 follow-on must introduce
+an admitted read-only definition used only by `configure.yml`, forward its
+controller policy receipt and verify the empty native-tool grant against each
+entry's typed input. The shared `leaf` definition also serves writable tasks;
+adding this policy there would deny their required authority.

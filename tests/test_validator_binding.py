@@ -21,11 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cf_workflows import acceptance, admission, semantic, validator_binding  # noqa: E402
 from test_admission import Fixture  # noqa: E402
-from test_semantic import UNCERTAIN, verdict  # noqa: E402
+from test_semantic import Semantic, UNCERTAIN, verdict  # noqa: E402
 
 PROMPT = 'invocation.prompts[0]'
 ENGINE = {'version': 'fixture-engine', 'capabilities': ['durable-task-state-v1', 'durable-external-input-v1'],
-          'providers': {'fixture-provider': ['admitted_roles', 'native_session']}}
+          'providers': {'fixture-provider': ['admitted_roles', 'native_session'],
+                        'claude-sdk': ['admitted_roles', 'native_session']}}
 
 
 class FakeEngine:
@@ -95,8 +96,10 @@ class Definition(unittest.TestCase):
         digest = validator_binding.check_definition()
         installed = (validator_binding.INSTALL / validator_binding.DEFINITION).read_bytes()
         self.assertEqual(digest, hashlib.sha256(installed).hexdigest())
-        # The engine's YAML agent contract: name, description and instructions only.
-        self.assertEqual(set(re.findall(r'^([a-z-]+):', installed.decode(), re.M)), {'name', 'description', 'instructions'})
+        # The installed validator adds the supported native policy to its pinned instructions.
+        self.assertEqual(set(re.findall(r'^([a-z-]+):', installed.decode(), re.M)),
+                         {'name', 'description', 'instructions', 'tool-policy'})
+        self.assertIn(b'tool-policy: "read-only"', installed)
         with tempfile.TemporaryDirectory() as temp:
             copy_root = Path(temp) / 'install'
             shutil.copytree(validator_binding.INSTALL, copy_root, ignore=shutil.ignore_patterns('__pycache__'))
@@ -111,6 +114,8 @@ class Definition(unittest.TestCase):
         self.assertEqual(re.findall(r'^\s+uses: (\S+)$', body, re.M), ['agent/run', 'input/wait'])
         self.assertNotRegex(body, r'^\s+skill:')
         self.assertIn('repair-attempts: 0', body)
+        self.assertIn('tool_policy: ${{ steps.validator.outputs.tool_policy }}', body)
+        self.assertIn('value: ${{ jobs.validate.outputs.tool_policy }}', body)
         self.assertIn('evidence-id: ${{ inputs.evidence_id }}', body)
         # The output schema requires exactly the verdict fields the semantic check accepts.
         self.assertIn('required: [verdict, summary, conflicts, uncertainties, resolved]', body)
@@ -184,9 +189,64 @@ class EngineVocabulary(unittest.TestCase):
         self.assertEqual(set(validator_binding.ENGINE_CAPABILITIES), {constants['DurableExternalInputV1']})
 
 
+def policy_receipt(**changes):
+    return {'grant': {'mode': 'read-only', 'provider': 'claude-sdk',
+                      'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
+            'agent': 'agent-ref-1', 'invocation_id': 'message-original', 'task_attempt_id': 'attempt-original',
+            'session_fingerprint': 'b' * 64, 'formatting_tool': True, **changes}
+
+
+class ValidatorPolicyContradictions(Semantic):
+    def test_policy_does_not_hide_simultaneous_operation_evidence(self):
+        self.deployment['agents']['codex']['provider'] = 'claude-sdk'
+        cases = [(None, 'admitted'), ([], 'admitted'),
+                 ([{'kind': 'read', 'target': 'repository:AGENTS.md'}], 'blocked'),
+                 ([{'kind': 'read', 'target': 'repository:private.env'}], 'blocked'),
+                 ([{'kind': 'command', 'target': 'make'}], 'blocked'),
+                 ([{'kind': 'publish', 'target': 'pr'}], 'blocked'),
+                 ({}, 'blocked')]
+        for operations, status in cases:
+            with self.subTest(operations=operations):
+                def session(task):
+                    result = verdict('accepted')(task)
+                    observed = result['observation']
+                    observed['tool_policy'] = policy_receipt(agent=observed['session_id'])
+                    observed['operations'] = operations
+                    return result
+                result = self.run_semantic(session)
+                self.assertEqual(result['preflight'], status, result)
+                self.calls(sessions=1)
+                if status == 'blocked':
+                    self.assertEqual(result['error']['path'], 'validator.observation.operations')
+                    self.assertIn('contradicts', result['error']['message'])
+                    self.assertEqual(result['admission']['evidence_refs'],
+                                     ['snapshot:' + result['snapshot_digest']])
+
+
 class ValidatorTask(Binding):
+    def setUp(self):
+        super().setUp()
+        self.deployment['agents']['codex']['provider'] = 'claude-sdk'
+
+    def engine(self, **outputs):
+        return FakeEngine(succeeded(ACCEPTED, provider='claude-sdk', **outputs))
+
+    def test_default_plan_needs_no_validator_or_policy_on_other_providers(self):
+        self.deployment['agents']['codex']['provider'] = 'fixture-provider'
+        engine = FakeEngine()
+        result = self.admit(engine, invocation=None)
+        self.assertEqual(result['preflight'], 'admitted')
+        self.assertEqual(engine.calls, Counter(capabilities=1))
+
+    def test_unsupported_validator_provider_blocks_before_dispatch(self):
+        self.deployment['agents']['codex']['provider'] = 'fixture-provider'
+        engine = FakeEngine()
+        result = self.admit(engine)
+        self.assertEqual(result['preflight'], 'blocked')
+        self.assertEqual(engine.runs, [])
+
     def test_the_task_carries_the_assignment_and_exact_readable_bytes(self):
-        engine = FakeEngine(succeeded(ACCEPTED))
+        engine = self.engine()
         self.admit(engine)
         [run] = engine.runs
         self.assertEqual(run['workflow'], validator_binding.ASSESSMENT)
@@ -201,7 +261,7 @@ class ValidatorTask(Binding):
 
     def test_without_an_operation_receipt_the_session_blocks(self):
         # The engine records agent, provider and structured output, not the session's tool use.
-        engine = FakeEngine(succeeded(ACCEPTED))
+        engine = self.engine()
         result = self.admit(engine)
         self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
         self.assertEqual(result['error']['path'], 'validator.observation.operations')
@@ -209,21 +269,55 @@ class ValidatorTask(Binding):
         self.assertEqual(engine.calls, Counter(capabilities=1, inputs=1, **{'run:validate': 1}))
         self.assertEqual(engine.gates, {})
 
-    def test_a_recorded_receipt_is_checked_like_any_observation(self):
-        for operations, outcome in (([], 'admitted'), ([{'kind': 'read', 'target': 'repository:AGENTS.md'}], 'admitted'),
-                                    ([{'kind': 'command', 'target': 'make'}], 'blocked')):
-            with self.subTest(operations=operations):
-                engine = FakeEngine(succeeded(ACCEPTED, operations=operations))
+    def test_engine_policy_admits_a_tool_free_validator(self):
+        engine = self.engine(tool_policy=policy_receipt())
+        result = self.admit(engine)
+        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
+        self.assertEqual(result['assessment']['validator']['session_id'], 'agent-ref-1')
+
+    def test_policy_evidence_does_not_replace_semantic_verdicts(self):
+        for body, status in [({'verdict': 'rejected', 'summary': 'Conflict.', 'conflicts': [
+                {'id': 'conflict', 'paths': [PROMPT], 'detail': 'Contradicts the requirement.'}],
+                'uncertainties': [], 'resolved': []}, 'rejected'),
+                ({**ACCEPTED, 'verdict': 'needs_clarification', 'uncertainties': UNCERTAIN}, 'waiting')]:
+            with self.subTest(status=status):
+                engine = FakeEngine(succeeded(body, provider='claude-sdk', tool_policy=policy_receipt()))
                 result = self.admit(engine)
-                self.assertEqual(result['preflight'], outcome, result.get('error'))
-                if outcome == 'admitted':
-                    session = result['assessment']['validator']
-                    self.assertEqual(session['session_id'], 'agent-ref-1')
-                    self.assertTrue(result['admission']['evidence_refs'][-1].startswith('native:agent-run:'))
+                self.assertEqual(result['preflight'], status, result.get('error'))
+                self.assertEqual(engine.calls['run:validate'], 1)
+
+    def test_result_reference_binds_the_original_policy_attempt(self):
+        first = self.admit(self.engine(tool_policy=policy_receipt()))
+        second = self.admit(self.engine(tool_policy=policy_receipt(task_attempt_id='attempt-other')))
+        self.assertNotEqual(first['assessment']['validator']['result_ref'],
+                            second['assessment']['validator']['result_ref'])
+
+    def test_broad_malformed_or_foreign_policy_blocks_even_with_self_attested_operations(self):
+        policies = [None, {}, policy_receipt(agent='other'), policy_receipt(formatting_tool=False),
+                    policy_receipt(invocation_id=''), policy_receipt(task_attempt_id=''),
+                    policy_receipt(session_fingerprint='not-a-fingerprint')]
+        for field, value in [('mode', 'write'), ('provider', 'codex-app-server'), ('profile', 'unknown'),
+                             ('native_tools', ['Read']), ('native_tools', ['Glob', 'Grep']),
+                             ('native_tools', ['Bash'])]:
+            changed = policy_receipt()
+            changed['grant'][field] = value
+            policies.append(changed)
+        for policy in policies:
+            with self.subTest(policy=policy):
+                engine = self.engine(tool_policy=policy, operations=[])
+                result = self.admit(engine)
+                self.assertEqual(result['preflight'], 'blocked', result)
+                self.assertEqual(engine.calls['run:validate'], 1)
+
+    def test_business_output_cannot_attest_the_controller_policy(self):
+        engine = FakeEngine(succeeded({**ACCEPTED, 'tool_policy': policy_receipt()},
+                                      provider='claude-sdk', operations=[]))
+        result = self.admit(engine)
+        self.assertEqual(result['preflight'], 'blocked')
 
     def test_a_blocked_task_is_never_retained_so_each_fresh_preflight_runs_one(self):
         for _ in range(2):
-            engine = FakeEngine(succeeded(ACCEPTED))
+            engine = self.engine()
             result = self.admit(engine, ledger=self.ledger())
             self.assertEqual(result['preflight'], 'blocked')
             self.assertEqual(engine.calls['run:validate'], 1)
@@ -231,8 +325,8 @@ class ValidatorTask(Binding):
         self.assertEqual(ledger.db.execute('SELECT count(*) FROM acceptances').fetchone()[0], 0)
 
     def test_with_a_recorded_receipt_the_agent_run_reference_is_the_reused_evidence(self):
-        # Hypothetical: assess.yml declares no operation receipt output and engine 8758775 records none.
-        engine = FakeEngine(succeeded(ACCEPTED, operations=[]))
+        # Fresh preflight reuses the original grant-bound reference and performs no validator run.
+        engine = self.engine(tool_policy=policy_receipt())
         first = self.admit(engine, ledger=self.ledger())
         self.assertEqual(first['preflight'], 'admitted', first.get('error'))
         reference = first['assessment']['validator']['result_ref']
@@ -245,7 +339,7 @@ class ValidatorTask(Binding):
         self.assertIn('native:' + reference, again['admission']['evidence_refs'])
 
     def test_other_provider_failed_task_or_drifted_file_blocks(self):
-        drift = FakeEngine(succeeded(ACCEPTED, operations=[]))
+        drift = self.engine(tool_policy=policy_receipt())
         cases = [('provider', FakeEngine(succeeded(ACCEPTED, provider='other', operations=[]))),
                  ('failed', FakeEngine(lambda inputs: {'status': 'failed', 'outputs': {}})),
                  ('no agent', FakeEngine(lambda inputs: {'status': 'succeeded', 'outputs': {'provider': 'fixture-provider'}})),
@@ -268,7 +362,7 @@ class ValidatorTask(Binding):
         self.assertEqual(drift.runs, [])
 
     def test_oversized_assignment_never_reaches_the_engine(self):
-        engine = FakeEngine(succeeded(ACCEPTED, operations=[]))
+        engine = self.engine(tool_policy=policy_receipt())
         with mock.patch.object(validator_binding, 'MAILBOX', validator_binding.MAILBOX_RESERVE + 1024):
             result = self.admit(engine)
         self.assertEqual(result['preflight'], 'blocked')

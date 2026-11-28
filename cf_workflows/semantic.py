@@ -31,6 +31,9 @@ from cf_workflows.admission import AdmissionError, fields, require, text
 VERDICTS = ('accepted', 'needs_clarification', 'rejected', 'blocked')
 PREFLIGHT = {'accepted': 'admitted', 'needs_clarification': 'waiting', 'rejected': 'rejected', 'blocked': 'blocked'}
 ANSWERS = ('supplement', 'remove', 'replace', 'reject')
+# Engine-enforced native policy, Agent Workflow #151. No filesystem tools are granted:
+# all permitted source bytes already travel in the typed assignment.
+VALIDATOR_POLICY_PROFILE = 'claude-sdk@0.3.322/native-task-read-only-v1'
 MAX_ITEMS = 64
 PATH = re.compile(r'[^.\[\]]+(?:\.[^.\[\]]+|\[(?:0|[1-9][0-9]*)\])*')
 PATH_TOKEN = re.compile(r'([^.\[\]]+)|\[([0-9]+)\]')
@@ -174,18 +177,51 @@ def check_validator(value, path):
     return value
 
 
+def check_tool_policy(policy, agent, task):
+    """Check controller evidence of a tool-free validator, never a model's account of tool use.
+
+    The engine read-only profile alone permits arbitrary filesystem reads. Requiring
+    an empty native-tool intersection preserves the proposal-only boundary: the
+    validator consumes the exact files embedded in its typed input instead.
+    """
+    at = 'validator.observation.tool_policy'
+    fields(policy, at, ('grant', 'agent', 'invocation_id', 'task_attempt_id',
+                        'session_fingerprint', 'formatting_tool'))
+    grant = fields(policy['grant'], at + '.grant', ('mode', 'provider', 'profile', 'native_tools'))
+    require(task['provider'] == admission.CLAUDE_PROVIDER and
+            grant == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
+                      'profile': VALIDATOR_POLICY_PROFILE, 'native_tools': []},
+            at + '.grant', 'validator requires the pinned local Claude read-only policy with no native tools')
+    require(policy['agent'] == agent, at + '.agent', 'policy belongs to another agent')
+    for key in ('invocation_id', 'task_attempt_id'):
+        text(policy[key], at + '.' + key, 512)
+    require(isinstance(policy['session_fingerprint'], str) and
+            admission.SHA256.fullmatch(policy['session_fingerprint']),
+            at + '.session_fingerprint', 'must be the controller session fingerprint')
+    require(policy['formatting_tool'] is True, at + '.formatting_tool',
+            'validator verdict requires the admitted structured-output formatting tool')
+
+
 def check_session(session, task, answers):
     """Check the engine-observed session, then its verdict. Any other operation discards the verdict."""
     fields(session, 'validator', ('result_ref', 'output', 'observation'))
     reference = text(session['result_ref'], 'validator.result_ref', 512)
     observed = fields(session['observation'], 'validator.observation',
-                      ('session_id', 'agent', 'role', 'definition_sha256', 'skills_loaded', 'operations'))
+                      ('session_id', 'agent', 'role', 'definition_sha256', 'skills_loaded', 'operations'),
+                      ('tool_policy',))
     text(observed['session_id'], 'validator.observation.session_id', 512)
     require(observed['role'] == admission.VALIDATOR_ROLE and observed['definition_sha256'] == admission.BOOTSTRAP_SHA256,
             'validator.observation', 'session did not run the fixed bundled validator role')
     require(observed['agent'] == task['agent'], 'validator.observation.agent', 'session ran on another agent')
     require(observed['skills_loaded'] == [], 'validator.observation.skills_loaded', 'the validator loads no skills')
-    # An engine that records no operations for the session leaves its read-only boundary unverified.
+    if observed.get('tool_policy') is not None:
+        check_tool_policy(observed['tool_policy'], observed['session_id'], task)
+        require(observed['operations'] is None or observed['operations'] == [],
+                'validator.observation.operations',
+                'operation evidence contradicts the validator tool-free grant')
+        verdict = check_verdict(session['output'], set(task['paths']), answers)
+        return reference, observed['session_id'], verdict
+    # A generic transport may supply an engine-observed operation log instead.
     require(observed['operations'] is not None, 'validator.observation.operations',
             'the engine recorded no operation receipt for the validator session, so its read-only boundary '
             'is unverified')
