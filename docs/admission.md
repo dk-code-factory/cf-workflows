@@ -163,7 +163,7 @@ records why for each:
 | Suite capability | Why no engine field stands for it |
 | --- | --- |
 | `native_session` | `sessions` reports conversation-session support only; nothing admits the suite's native task contract, and no released engine contains #129/#130 |
-| `admitted_roles` | Native tasks share the deployment's one runtime role and its tool policy; no per-task role or read-only policy is reported ([agent-workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151)) |
+| `admitted_roles` | The generic provider record contains no per-task grant. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151) now supplies a separate task-policy receipt; it is consumed for the [validator](semantic.md#engine-binding), not inferred from these booleans |
 | `merge_guard` | The #138 repository guard is a helper check, not a reported provider capability |
 | #139 skill profiles | Enforced when a skill selection is admitted, not reported; selections in reusable workflows reject ([agent-workflow #152](https://github.com/dk-code-factory/agent-workflow/issues/152)) |
 

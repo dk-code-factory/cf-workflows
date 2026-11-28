@@ -33,6 +33,8 @@ name: cf-workflows:dk-pr-fix assessment
         value: ${{ jobs.validate.outputs.verdict }}
       provider:
         value: ${{ jobs.validate.outputs.provider }}
+      tool_policy:
+        value: ${{ jobs.validate.outputs.tool_policy }}
       answer:
         value: ${{ jobs.clarify.outputs.answer }}
       answer_id:
@@ -99,6 +101,7 @@ jobs:
       agent: ${{ steps.validator.outputs.agent }}
       verdict: ${{ steps.validator.outputs.structured }}
       provider: ${{ steps.validator.outputs.provider }}
+      tool_policy: ${{ steps.validator.outputs.tool_policy }}
   clarify:
     if: ${{ inputs.mode == 'clarify' }}
     steps:

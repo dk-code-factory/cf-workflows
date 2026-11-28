@@ -125,11 +125,13 @@ the suite's own store and ledger at the XDG locations [below](#ledger).
 Preset entries over the shared workflow (`custom=False`) still reject custom
 inputs before any gate read and take neither argument.
 
-Through `validator_binding.EngineTransport`, every validator task still blocks:
-engine `8758775` records no operation receipt
-([semantic.md](semantic.md#engine-binding)). A blocked verdict is never
-retained, so each fresh preflight runs one task again. The tests that reuse an
-`agent-run:` reference feed the binding a hypothetical receipt.
+Engine `8758775` has neither the operation receipt nor the native task policy
+needed by `validator_binding.EngineTransport`. The #12 binding now consumes
+Agent Workflow #151's enforced grant instead, under the strict conditions in
+[semantic.md](semantic.md#engine-binding). A blocked verdict is never retained,
+so each fresh preflight assesses it again. The tests reuse an `agent-run:`
+reference bound to a scripted controller grant; real-provider reuse remains
+pending.
 
 ## Ledger
 
@@ -167,3 +169,10 @@ unsettled intents, so an uncertain write is still read back rather than reapplie
   ([skills.md](skills.md), Agent Workflow #139).
 - Backup, restore and upgrade of this ledger together with the rest of the
   suite's state: [recovery.md](recovery.md).
+
+The #12 policy binding now accepts Agent Workflow #151's controller grant
+receipt for the pinned local Claude profile only when its native-tool grant is
+empty. The receipt enters the result reference retained by acceptance reuse;
+fresh preflight reuses that original reference. This is deterministic fixture
+evidence; real-engine reuse and live validator acceptance remain pending. See
+[the policy checks and configuration-entry follow-on](semantic.md#engine-binding).

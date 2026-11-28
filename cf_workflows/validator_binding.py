@@ -25,12 +25,13 @@ interrupt, structured_output, managed_policy) maps to no suite provider
 capability, so against it admission rejects every provider; see
 UNMAPPED_PROVIDER_CAPABILITIES and docs/admission.md#engine-capability-vocabulary.
 
-The engine records the task's opaque agent reference, provider and structured
-output. It does not record which tools the session used: native tasks share the
-deployment's one runtime role and its tool policy, and only supplied-skill
-invocations get observed receipts. A session result without an operation receipt
-therefore reports `operations: None`, and semantic.check_session blocks it
-instead of assuming a read-only session.
+The validator definition requests Agent Workflow #151's `tool-policy: read-only`.
+The installed workflow forwards only the controller's tool_policy evidence.
+This is a grant receipt, not an operation log or path restriction: semantic
+assessment accepts only its pinned local Claude profile with an empty native
+read-tool intersection. Exact file bytes are in the typed input, so no native
+Read, Glob or Grep tool is needed. Other providers and broader grants block.
+No provider report or structured verdict can supply this controller evidence.
 """
 import hashlib
 import json
@@ -50,8 +51,8 @@ ENGINE_PROVIDER_FIELDS = ('sessions', 'resume', 'interrupt', 'structured_output'
 UNMAPPED_PROVIDER_CAPABILITIES = {
     'native_session': 'no engine field admits the suite\'s native task contract; `sessions` reports '
                       'conversation-session support only, and no released engine contains #129/#130',
-    'admitted_roles': 'native tasks share the deployment\'s one runtime role and its tool policy; no '
-                      'per-task role or read-only policy is reported (agent-workflow #151)',
+    'admitted_roles': 'the generic provider record reports no per-task grant; '
+                      '#151 supplies a separate task receipt rather than a provider capability',
     admission.MERGE_CAPABILITY: 'the #138 repository merge guard is a helper check, not a provider '
                                 'capability the engine reports',
     **{profile: 'the #139 skill profile is enforced when a skill selection is admitted, not reported; '
@@ -75,11 +76,11 @@ class BindingError(RuntimeError):
 
 
 def converted_definition(source):
-    """The engine's canonical YAML form of the bundled Codex TOML validator definition."""
+    """Convert the pinned validator instructions and add its required native read-only policy."""
     import tomllib
     value = tomllib.loads(source.decode('utf-8'))
     pairs = [('name', value['name']), ('description', value['description']),
-             ('instructions', value['developer_instructions'])]
+             ('instructions', value['developer_instructions']), ('tool-policy', 'read-only')]
     if 'model_reasoning_effort' in value:
         pairs.append(('reasoning-effort', value['model_reasoning_effort']))
     return ''.join(f'{key}: {json.dumps(text, ensure_ascii=False)}\n' for key, text in pairs).encode()
@@ -135,8 +136,8 @@ def session(task, outcome):
     empty skill set are fixed by the admitted step (a literal definition whose
     bytes check_definition pinned, no skill selection, and the engine's skill
     discovery isolation), not observed per session. The provider is observed and
-    must be the assigned agent's. operations comes only from an engine operation
-    receipt; without one it is None.
+    must be the assigned agent's. Only the separate controller tool_policy
+    field proves the grant; business output and hypothetical operations are ignored.
     """
     if not isinstance(outcome, dict) or outcome.get('status') != 'succeeded':
         raise BindingError('validator task did not succeed')
@@ -146,12 +147,14 @@ def session(task, outcome):
     if outputs.get('provider') != task['provider']:
         raise BindingError('validator task ran on another provider')
     reference = 'agent-run:' + admission.digest({'run': outcome.get('run_id'), 'agent': outputs['agent'],
-                                                 'verdict': outputs.get('verdict')})
+                                                 'verdict': outputs.get('verdict'),
+                                                 'tool_policy': outputs.get('tool_policy')})
     return {'result_ref': reference, 'output': outputs.get('verdict'),
             'observation': {'session_id': outputs['agent'], 'agent': task['agent'],
                             'role': admission.VALIDATOR_ROLE,
                             'definition_sha256': admission.BOOTSTRAP_SHA256,
-                            'skills_loaded': [], 'operations': outputs.get('operations')}}
+                            'skills_loaded': [], 'operations': None,
+                            'tool_policy': outputs.get('tool_policy')}}
 
 
 def gate(record, request_id):
@@ -214,6 +217,8 @@ class EngineTransport:
                 'providers': providers(raw['providers'])}
 
     def validator_session(self, task):
+        if task['provider'] != admission.CLAUDE_PROVIDER:
+            raise BindingError('validator policy requires the pinned local Claude SDK provider')
         check_definition(self.install)
         outcome = self.engine.run(ASSESSMENT, validate_inputs(task, self.roots), task['claim'])
         return session(task, outcome)
