@@ -97,6 +97,11 @@ ENGINE_BLOCKERS = {
     187: 'its workflow requires secrets that plugin fixtures cannot bind synthetically',
     188: 'its native definition requests a read-only policy that plugin fixtures cannot admit or evidence',
 }
+# These gaps apply to every installed entry, independently of its YAML graph.
+HOST_BLOCKERS = {
+    191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
+    193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
+}
 DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152)
 USES = re.compile(r'^\s*(?:- )?uses: (workflows/[A-Za-z0-9_./-]+\.ya?ml)\s*$', re.M)
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
@@ -331,6 +336,33 @@ def workflow_graph(root, workflow):
     return seen
 
 
+def _source_value(text):
+    """Remove a trailing YAML comment without truncating a quoted scalar."""
+    text = text.strip()
+    if text.startswith('#'):
+        return ''
+    if text.startswith('"'):
+        try:
+            _, end = json.JSONDecoder().raw_decode(text)
+            return text[:end] if not text[end:].strip() or text[end:].lstrip().startswith('#') else text
+        except ValueError:
+            return text  # Structural checking owns malformed YAML rejection.
+    if text.startswith("'"):
+        match = re.match(r"'(?:[^']|'')*'", text)
+        if match and (not text[match.end():].strip() or text[match.end():].lstrip().startswith('#')):
+            return match[0]
+    return re.split(r'\s+#', text, maxsplit=1)[0].strip()
+
+
+def _literal_scalar(value):
+    """Decode the quoted literal paths and policy names in checked source."""
+    if value.startswith('"'):
+        return json.loads(value)
+    if value.startswith("'") and value.endswith("'"):
+        return value[1:-1].replace("''", "'")
+    return value
+
+
 def _mapping_items(lines, start=None):
     """Direct mapping entries in the checked block-form YAML used by this package.
 
@@ -354,7 +386,7 @@ def _mapping_items(lines, start=None):
         match = MAPPING_KEY.fullmatch(line.strip())
         if match:
             key = match['key'].strip("'\"")
-            value = match['value'].split('#', 1)[0].strip()
+            value = _source_value(match['value'])
             yield key, value, number
 
 
@@ -377,17 +409,52 @@ def _required_secrets(lines):
 
 
 def _agent_definitions(lines):
-    """Literal agent files, including catalog choices, in this package's checked YAML style."""
+    """Literal `with.agent` files and catalog choices, excluding scalar text."""
+    scalar_depth = None
     for number, line in enumerate(lines):
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        depth = len(line) - len(line.lstrip(' '))
+        if scalar_depth is not None:
+            if depth > scalar_depth:
+                continue
+            scalar_depth = None
         match = MAPPING_KEY.fullmatch(line.strip().removeprefix('- '))
         if not match:
             continue
-        key, value = match['key'].strip("'\""), match['value'].split('#', 1)[0].strip()
-        if key == 'agent' and value and not value.startswith('${{'):
-            yield value
-        elif key == 'definitions' and not value:
-            for _, path, _ in _mapping_items(lines, number):
-                yield path
+        key, value = match['key'].strip("'\""), _source_value(match['value'])
+        if re.fullmatch(r'[|>][+-]?[0-9]?', value):
+            scalar_depth = depth
+            continue
+        if key != 'uses' or _literal_scalar(value) != 'agent/run':
+            continue
+        # The package puts `uses` before `with` in a step. Only its sibling
+        # with-map supplies this engine operation's agent; prompt/schema maps
+        # and another operation's with-map cannot stand in for it.
+        step_depth = depth + (2 if line.lstrip().startswith('- ') else 0)
+        for sibling in range(number + 1, len(lines)):
+            text = lines[sibling]
+            if not text.strip() or text.lstrip().startswith('#'):
+                continue
+            sibling_depth = len(text) - len(text.lstrip(' '))
+            if sibling_depth < step_depth:
+                break
+            match = MAPPING_KEY.fullmatch(text.strip())
+            if sibling_depth != step_depth or not match:
+                continue
+            if match['key'].strip("'\"") != 'with' or _source_value(match['value']):
+                continue
+            for key, value, agent in _mapping_items(lines, sibling):
+                if key != 'agent':
+                    continue
+                if value and not value.startswith('${{'):
+                    yield _literal_scalar(value)
+                elif not value:
+                    for key, value, definitions in _mapping_items(lines, agent):
+                        if key == 'definitions' and not value:
+                            for _, path, _ in _mapping_items(lines, definitions):
+                                yield _literal_scalar(path)
+            break
 
 
 def engine_blockers(root, workflow):
@@ -407,14 +474,14 @@ def engine_blockers(root, workflow):
             definition = root / PurePosixPath(path).parent / reference
             require(definition.resolve().is_relative_to(root.resolve()),
                     f'{path}: agent definition is outside the plugin root')
-            if any(key == 'tool-policy' and value == 'read-only'
+            if any(key == 'tool-policy' and _literal_scalar(value) == 'read-only'
                    for key, value, _ in _mapping_items(definition.read_text().splitlines())):
                 found.add(188)
     return found
 
 
 def check_engine_blockers(matrix, root, workflows):
-    """Unfinished installed rows name the release gap and their current graph-derived fixture gaps.
+    """Unfinished installed rows name release, host entry and graph-derived fixture gaps.
 
     Delivered upstream features belong in source provenance, not a row's list
     of missing engine capabilities. Current fixture issues cannot be blamed on
@@ -436,6 +503,9 @@ def check_engine_blockers(matrix, root, workflows):
         missing = sorted(needed - cited)
         require(not missing, f'{where}: remaining must cite '
                 + '; '.join(f'Agent Workflow #{n} ({ENGINE_BLOCKERS[n]})' for n in missing))
+        missing_host = sorted(set(HOST_BLOCKERS) - cited)
+        require(not missing_host, f'{where}: remaining must cite host admission/entry gaps '
+                + '; '.join(f'Agent Workflow #{n} ({HOST_BLOCKERS[n]})' for n in missing_host))
         stray = sorted((cited & set(ENGINE_BLOCKERS)) - needed)
         require(not stray, f'{where}: remaining cites Agent Workflow '
                 + ', '.join(f'#{n}' for n in stray) + ', which its installed workflow graph does not need')

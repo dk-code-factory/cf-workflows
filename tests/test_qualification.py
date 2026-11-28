@@ -330,6 +330,16 @@ class EngineBlockers(unittest.TestCase):
                 row(matrix, 'dk-ci')['remaining'] += f' Still needs Agent Workflow #{number}.'
                 self.rejects(matrix, rf'row dk-ci: remaining cites delivered engine capabilities Agent Workflow #{number}')
 
+    def test_every_installed_entry_names_host_admission_and_dispatch_gaps(self):
+        for name in WORKFLOWS:
+            for number in qualification.HOST_BLOCKERS:
+                with self.subTest(name=name, number=number):
+                    matrix = copy.deepcopy(MATRIX)
+                    text = row(matrix, name)['remaining']
+                    self.assertIn(f'Agent Workflow #{number}', text)
+                    row(matrix, name)['remaining'] = text.replace(f'Agent Workflow #{number}', 'an upstream issue')
+                    self.rejects(matrix, rf'row {name}: remaining must cite host admission/entry gaps Agent Workflow #{number} ')
+
     def test_a_row_must_name_the_missing_release(self):
         matrix = copy.deepcopy(MATRIX)
         for text in ('Blocked by Agent Workflow #187.',
@@ -363,6 +373,17 @@ class EngineBlockers(unittest.TestCase):
                                '      with:\n        agent:\n          select: ordinary\n'
                                '          definitions:\n            ordinary: agents/ordinary.yaml\n'
                                '            guarded: agents/neutral.yaml\n',
+                'prose.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n'
+                             '      with:\n        agent: agents/ordinary.yaml\n        prompt: |\n'
+                             '          with:\n            agent: agents/missing.yaml\n'
+                             '          definitions:\n            leaf: agents/missing.yaml\n'
+                             'schemas:\n  output:\n    properties:\n      definitions:\n'
+                             '        leaf: agents/missing.yaml\n'
+                             '      with:\n        agent: agents/missing.yaml\n'
+                             '      nested:\n        agent:\n          definitions:\n'
+                             '            leaf: agents/missing.yaml\n',
+                'non-native.yml': 'jobs:\n  session:\n    steps:\n    - uses: action/run\n'
+                                  '      with:\n        agent: agents/missing.yaml\n',
                 'entry.yml': 'jobs:\n  help:\n    uses: workflows/helper.yml\n  run:\n    uses: workflows/neutral.yml\n',
                 'cycle.yml': 'jobs:\n  again:\n    uses: workflows/cycle.yml\n  help:\n    uses: workflows/helper.yml\n',
             }
@@ -372,7 +393,7 @@ class EngineBlockers(unittest.TestCase):
             (root / 'workflows' / 'agents' / 'neutral.yaml').write_text(
                 'name: neutral\ntool-policy: read-only\n')
             for name, expected in (('plain.yml', set()), ('read-only.yml', set()), ('neutral.yml', {188}),
-                                   ('catalog.yml', {188}), ('entry.yml', {187, 188}), ('cycle.yml', {187})):
+                                   ('catalog.yml', {188}), ('prose.yml', set()), ('non-native.yml', set()), ('entry.yml', {187, 188}), ('cycle.yml', {187})):
                 with self.subTest(workflow=name):
                     self.assertEqual(qualification.engine_blockers(root, 'workflows/' + name), expected)
 
@@ -406,9 +427,13 @@ class EngineBlockers(unittest.TestCase):
             workflow = root / 'workflows' / 'entry.yml'
             workflow.write_text('jobs:\n  run:\n    steps:\n    - uses: agent/run\n'
                                 '      with:\n        agent: agents/configuration.yaml\n')
+            workflow.write_text(workflow.read_text().replace('agent: agents/configuration.yaml',
+                                                            'agent: \"agents/configuration.yaml\" # literal'))
             definition = root / 'workflows' / 'agents' / 'configuration.yaml'
             for text, expected in (('name: config\nmetadata:\n  tool-policy: read-only\n', set()),
-                                   ('name: config\ntool-policy: read-only # enforced grant\n', {188})):
+                                   ('name: config\ntool-policy: read-only # enforced grant\n', {188}),
+                                   ('name: config\ntool-policy: \"read-only\" # quoted policy\n', {188}),
+                                   ("name: config\ntool-policy: 'read-only'\n", {188})):
                 with self.subTest(text=text):
                     definition.write_text(text)
                     self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)

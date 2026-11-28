@@ -54,11 +54,11 @@ library and local Git only. It rejects:
   every listed merge commit or whose merge commit is not an ancestor of `HEAD`;
 - an admission-case list that is not exactly the required cases;
 - an installed, not yet implemented row whose `remaining` does not name the
-  missing engine release, omits a current [fixture blocker](#engine-blockers-per-row)
+  missing engine release or universal host admission/entry gap, omits a current [fixture blocker](#engine-blockers-per-row)
   its installed workflow graph has, cites a fixture blocker absent from that
   graph, or represents delivered engine features as current missing capabilities;
-- a missing implementing path or guide, a path outside the repository, and a
-  row names, composition or native statuses below that differ from the matrix.
+- a missing implementing path or guide, a path outside the repository, and row
+  names, composition or native statuses below that differ from the matrix.
 
 With `--run`, every referenced test runs once on its own and the report names
 each failing row, defect and case. A skipped, erroring, unloadable or not-run
@@ -68,7 +68,7 @@ row. The checker never contacts a network.
 ## Rows
 
 All 29 rows have deterministic direct, composed and recovery or denial
-scenarios. None runs as an engine-managed native session yet, so every row's
+scenarios. No row has qualifying native-session evidence from its installed host entry, so every row's
 native execution and live acceptance are `pending` and every parity status is
 `not_implemented`.
 
@@ -76,7 +76,7 @@ native execution and live acceptance are `pending` and every parity status is
 | --- | --- | --- | --- | --- | --- |
 | `cf-workflows:dk-pr-iter` | shared_workflow | pending | #24, #25 | listed | 4 / 2 / 4 |
 | `cf-workflows:dk-pr-fix` | shared_workflow | pending | #14, #15, #16, #23, #27 | listed | 13 / 4 / 22 |
-| `cf-workflows:dk-pr-review` | shared_workflow | pending | #23, #24, #25, #27 | listed | 3 / 4 / 5 |
+| `cf-workflows:dk-pr-review` | shared_workflow | pending | #23, #24, #25, #27 | listed | 4 / 7 / 7 |
 | `cf-workflows:dk-repo-onboard` | shared_workflow | pending | #26 | listed | 4 / 2 / 5 |
 | `cf-workflows:dk-config` | boundary | pending | #26 | listed | 5 / 2 / 7 |
 | `cf-workflows:dk-preferences` | shared_workflow | pending | #26 | listed | 4 / 3 / 4 |
@@ -95,7 +95,7 @@ native execution and live acceptance are `pending` and every parity status is
 | `cf-workflows:dk-pr-review-post` | shared_workflow | pending | #31 | listed | 4 / 1 / 3 |
 | `cf-workflows:dk-pr-description` | shared_workflow | pending | #32 | listed | 5 / 2 / 5 |
 | `cf-workflows:dk-pr-decisions` | shared_workflow | pending | #27, #28 | listed | 4 / 4 / 5 |
-| `cf-workflows:dk-commit-split` | shared_workflow | pending | #34 | listed | 4 / 2 / 6 |
+| `cf-workflows:dk-commit-split` | shared_workflow | pending | #34 | listed | 5 / 2 / 6 |
 | `cf-workflows:dk-pr-split` | shared_workflow | pending | #34 | listed | 4 / 2 / 5 |
 | `cf-workflows:dk-pr-publish` | shared_workflow | pending | #31 | listed | 3 / 1 / 3 |
 | `cf-workflows:dk-ci-approve` | boundary | pending | #35 | listed | 3 / 2 / 5 |
@@ -117,20 +117,38 @@ publication ([decisions](decisions.md#installed-workflow)), the three drafting
 entries preset one drafting occurrence ([drafting](drafting.md#installed-workflow)),
 the two splitting entries preset one assessment and its local operation
 ([splitting](splitting.md#installed-workflow)), the three configuration
-entries are presets over `configure.yml`, which runs only their native session
-for the host-side procedure ([configuration](configuration-skills.md#installed-workflow)),
+entries are presets over `configure.yml`, which defines their native session
+for the repository host-side procedure ([configuration](configuration-skills.md#installed-workflow)),
 and `dk-ci` and `dk-ci-approve` preset observation and fork approval while
 `dk-ci-flakes` runs its own evidence, report and check ([CI entries](ci-skills.md#installed-entries)),
 and the four alternatives entries are presets over the shared workflow
 ([alternatives](alternatives.md)).
-Listing a row claims no runtime support: none of them has run through a released
-engine.
+These are source workflow compositions. All 29 generated host launchers bypass
+the repository admission procedures: the runtime closure currently ships helper
+Python, while admission, configuration and specialization modules remain in the
+repository. The descriptor has no custom dispatch hook and its generated script
+is reserved. Listing a row establishes no runnable installed host procedure or
+released-engine compatibility.
 
 ### Engine blockers per row
 
 Every installed row still needs a published engine release and its own runtime
-and live evidence. Current deterministic fixture gaps are separate from engine
-features already delivered in the pinned development source. The checker follows
+and live evidence. Two additional gaps apply to all 29 host entries:
+
+- [Agent Workflow #191](https://github.com/dk-code-factory/agent-workflow/issues/191):
+  a side-effect-free structured native-plan admission report bound to each role
+  or occurrence, source and profile digests. Provider-wide doctor booleans can
+  combine incompatible role capabilities, and doctor can probe or change state.
+  Global health contracts and plaintext validation cannot attest an admitted plan.
+- [Agent Workflow #193](https://github.com/dk-code-factory/agent-workflow/issues/193):
+  an opt-in host dispatch hook, followed by packaging the suite runtime and routing
+  the generated launcher through its admission procedure. Source libraries and
+  successful workflow fixtures do not establish this installed entry path.
+
+The checker requires both citations on each unfinished installed row. It derives
+neither host gap from YAML and infers no runtime compatibility from source.
+
+Current deterministic fixture gaps are separate from engine features already delivered in the pinned development source. The checker follows
 each descriptor workflow through local `uses:` calls and examines declarations:
 
 | Graph feature | Current fixture gap | Rows |
@@ -155,9 +173,17 @@ A row must also name the missing release as `after a released engine ships` or
 `no release contains`; `never run through a released engine` alone does not
 qualify. Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
 (managed provider parity) stays capability-specific. Optional supplied-skill
-fixture execution and selective sibling reuse after changed skill bytes remain
-separate criteria where an entry admits such a selection. They do not become
-blanket blockers of the default no-skill path.
+fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190):
+the synthetic native runner cannot execute admitted skills, even in a minimal
+workflow without secrets or policies. It applies only to supplied-skill paths.
+
+Changing skill bytes changes the engine-wide execution fingerprint. The suite
+currently stamps that fingerprint on every task, so changed graphs rerun sibling
+tasks while retaining their budgets. Resuming the original retained graph can
+reuse its own evidence. Dropping the fingerprint would also discard actual model,
+policy, grant and provider changes; selective sibling reuse needs scoped attested
+bindings under #191. These supplied-skill criteria do not block the default
+no-skill path.
 
 ### Delivered source capabilities
 
@@ -225,10 +251,15 @@ and fail-closed unconfigured fixture operations.
   configuration entries instead need synthetic native policy admission and
   controller receipts under [#188](https://github.com/dk-code-factory/agent-workflow/issues/188).
   Admission-rejection fixtures are not successful native-session evidence.
+- All 29 installed host entries need structured per-role admission evidence
+  under [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) and
+  the packaged dispatch path under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
+  Releasing the current source would not supply either integration.
 - Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
   remains open and gates only capabilities a selected path needs. Supplied-skill
-  fixture execution and changed-skill selective reuse remain separately
-  unverified; default plans load no skill.
+  fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190).
+  Changed graphs currently rerun siblings because task identity includes the
+  global engine fingerprint; retained budgets survive. Default plans load no skill.
 
 A combination becomes verified only through an accepted `live_provider` record
 (below) for that exact host, provider and published engine release, bound to
@@ -348,11 +379,11 @@ accepted records for it.
 
 `python3 -B -m cf_workflows.package` reports `releasable: false`. This legacy
 field records runtime qualification, separately from [package publication](release.md).
-Its blockers come from three sources:
+Its reported blockers include the following. The matrix separately records the
+universal host admission and dispatch gaps (#191 and #193); a package check alone
+cannot prove either procedure runs.
 
-- the missing engine release, the helpers' state mount, the fixture
-  runner's container-job gap and the missing operation receipt for native
-  tasks;
+- the missing engine release and current required-secret/native-policy fixture gaps;
 - the non-runnable suite and every listed row without parity;
 - the matrix: each live procedure without an accepted record, the absence of
   any verified combination, and the rows without native-execution evidence.
@@ -377,6 +408,10 @@ not establish a verified combination or change the matrix status.
 
 ## What remains
 
+- Side-effect-free per-role native-plan admission evidence (Agent Workflow #191),
+  an opt-in host dispatch hook (Agent Workflow #193), and packaging the suite
+  admission, configuration and specialization runtime so all 29 host entries
+  actually invoke their required procedures.
 - Each row's native execution through its installed workflow on the exact
   released engine, with independent sessions, retained state, recovery and
   applicable permission boundaries evidenced for that row.
@@ -388,8 +423,9 @@ not establish a verified combination or change the matrix status.
   (Agent Workflow #187), and successful configuration-policy fixtures after
   native grant support (Agent Workflow #188). Existing rejection cases cannot
   substitute for either success path.
-- For admitted supplied-skill paths, actual native fixture execution, supported
-  profile coverage, retained resources and selective sibling reuse after skill
-  changes. Broad write or child profiles rejected by admission remain unsupported.
+- For admitted supplied-skill paths, actual native fixture execution (Agent Workflow
+  #190), supported profile coverage and retained resources. Changed graphs currently
+  rerun siblings; scoped attested task identities are needed to preserve unaffected
+  siblings without ignoring real runtime changes. Broad write or child profiles rejected by admission remain unsupported.
 - All three live procedures, each under its own explicit authorization, plus
   the open parent-criteria accounting in #37 and the other delivery issues.
