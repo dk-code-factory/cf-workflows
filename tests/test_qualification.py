@@ -286,7 +286,7 @@ CONFIGURATION_ROWS = ('dk-repo-onboard', 'dk-config', 'dk-preferences')
 
 
 class EngineBlockers(unittest.TestCase):
-    """Each installed row names the open Agent Workflow issues its own workflow graph needs."""
+    """Each installed row names current fixture gaps and keeps the release evidence boundary."""
 
     def rejects(self, matrix, message):
         with self.assertRaisesRegex(qualification.MatrixError, message):
@@ -296,15 +296,8 @@ class EngineBlockers(unittest.TestCase):
         qualification.check_engine_blockers(MATRIX, package.ROOT, WORKFLOWS)
         derived = {name: qualification.engine_blockers(package.ROOT, workflow) for name, workflow in WORKFLOWS.items()}
         self.assertEqual(set(derived), {item['skill'] for item in MATRIX['rows']})
-        for name in CONFIGURATION_ROWS:
-            # configure.yml runs only the entry's native session: no container job, so no state mount.
-            self.assertEqual(derived[name], {151}, name)
-        for name in ('dk-pr-approvers', 'dk-ci-flakes'):
-            # Their own agent/run step, not the reusable native.yml, runs the session.
-            self.assertEqual(derived[name], {149, 150}, name)
         for name, needed in derived.items():
-            if name not in CONFIGURATION_ROWS + ('dk-pr-approvers', 'dk-ci-flakes'):
-                self.assertEqual(needed, {149, 150, 152}, name)
+            self.assertEqual(needed, {188} if name in CONFIGURATION_ROWS else {187}, name)
 
     def test_package_lists_release_and_required_secret_fixture_gaps(self):
         blockers = dict(package.UPSTREAM_BLOCKERS)
@@ -314,8 +307,8 @@ class EngineBlockers(unittest.TestCase):
         status = package.inventory_status(DESCRIPTOR, ROOT, closure_digest=CHECKED['closure_digest'])
         self.assertIn('plugin test secrets', [item['prerequisite'] for item in status['blockers']])
 
-    def test_a_row_must_cite_each_blocker_of_its_graph(self):
-        for name, number in (('dk-pr-approvers', 149), ('dk-ci', 150), ('dk-pr-publish', 152), ('dk-config', 151)):
+    def test_a_row_must_cite_each_current_blocker_of_its_graph(self):
+        for name, number in (('dk-pr-approvers', 187), ('dk-ci', 187), ('dk-config', 188)):
             with self.subTest(name=name, number=number):
                 matrix = copy.deepcopy(MATRIX)
                 text = row(matrix, name)['remaining']
@@ -323,16 +316,24 @@ class EngineBlockers(unittest.TestCase):
                 row(matrix, name)['remaining'] = text.replace(f'Agent Workflow #{number}', 'an upstream issue')
                 self.rejects(matrix, rf'row {name}: remaining must cite Agent Workflow #{number} ')
 
-    def test_a_row_cannot_blame_a_blocker_its_graph_does_not_have(self):
-        matrix = copy.deepcopy(MATRIX)
-        row(matrix, 'dk-preferences')['remaining'] += ' Its helpers need a state mount (Agent Workflow #149).'
-        self.rejects(matrix, r'row dk-preferences: remaining cites Agent Workflow #149, which')
+    def test_a_row_cannot_blame_a_current_blocker_its_graph_does_not_have(self):
+        for name, number in (('dk-preferences', 187), ('dk-ci', 188)):
+            with self.subTest(name=name):
+                matrix = copy.deepcopy(MATRIX)
+                row(matrix, name)['remaining'] += f' Blocked by Agent Workflow #{number}.'
+                self.rejects(matrix, rf'row {name}: remaining cites Agent Workflow #{number}, which')
+
+    def test_delivered_features_are_not_current_missing_engine_capabilities(self):
+        for number in (149, 150, 151, 152):
+            with self.subTest(number=number):
+                matrix = copy.deepcopy(MATRIX)
+                row(matrix, 'dk-ci')['remaining'] += f' Still needs Agent Workflow #{number}.'
+                self.rejects(matrix, rf'row dk-ci: remaining cites delivered engine capabilities Agent Workflow #{number}')
 
     def test_a_row_must_name_the_missing_release(self):
         matrix = copy.deepcopy(MATRIX)
-        for text in ('Blocked by Agent Workflow #149, Agent Workflow #150 and Agent Workflow #152.',
-                     'It has never run through a released engine; blocked by Agent Workflow #149, '
-                     'Agent Workflow #150 and Agent Workflow #152.'):
+        for text in ('Blocked by Agent Workflow #187.',
+                     'It has never run through a released engine; blocked by Agent Workflow #187.'):
             with self.subTest(text=text):
                 row(matrix, 'dk-ci')['remaining'] = text
                 self.rejects(matrix, 'row dk-ci: remaining must name the missing engine release')
@@ -345,27 +346,75 @@ class EngineBlockers(unittest.TestCase):
                 row(matrix, 'dk-ci')['remaining'] = remaining
                 qualification.check_engine_blockers(matrix, package.ROOT, WORKFLOWS)
 
-    def test_blockers_follow_the_graph_not_the_row_name(self):
+    def test_blockers_follow_actual_declarations_through_calls_and_cycles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / 'workflows').mkdir()
+            (root / 'workflows' / 'agents').mkdir(parents=True)
             files = {
                 'plain.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n',
-                'helper.yml': 'jobs:\n  action:\n    container:\n      files:\n      - helpers/\n'
-                              '    steps:\n    - env:\n        CF_WORKFLOWS_STATE: /cf-workflows-state\n',
-                'native.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n',
-                'configure.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n',
-                'entry.yml': 'jobs:\n  help:\n    uses: workflows/helper.yml\n  run:\n    uses: workflows/native.yml\n',
-                'config.yml': 'jobs:\n  session:\n    uses: workflows/configure.yml\n',
+                'helper.yml': "'on':\n  workflow_call:\n    secrets:\n      synthetic:\n        required: true\n"
+                              'jobs:\n  action:\n    container:\n      files:\n      - helpers/\n',
+                # A name is not a policy: inspect definition bytes instead.
+                'read-only.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n'
+                                 '      with:\n        agent: agents/ordinary.yaml\n',
+                'neutral.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n'
+                               '      with:\n        agent: agents/neutral.yaml\n',
+                'catalog.yml': 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n'
+                               '      with:\n        agent:\n          select: ordinary\n'
+                               '          definitions:\n            ordinary: agents/ordinary.yaml\n'
+                               '            guarded: agents/neutral.yaml\n',
+                'entry.yml': 'jobs:\n  help:\n    uses: workflows/helper.yml\n  run:\n    uses: workflows/neutral.yml\n',
                 'cycle.yml': 'jobs:\n  again:\n    uses: workflows/cycle.yml\n  help:\n    uses: workflows/helper.yml\n',
             }
             for name, text in files.items():
                 (root / 'workflows' / name).write_text(text)
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/plain.yml'), set())
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), {149, 150, 152})
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/config.yml'), {151})
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/cycle.yml'), {149, 150})
+            (root / 'workflows' / 'agents' / 'ordinary.yaml').write_text('name: read-only\ninstructions: Inspect.\n')
+            (root / 'workflows' / 'agents' / 'neutral.yaml').write_text(
+                'name: neutral\ntool-policy: read-only\n')
+            for name, expected in (('plain.yml', set()), ('read-only.yml', set()), ('neutral.yml', {188}),
+                                   ('catalog.yml', {188}), ('entry.yml', {187, 188}), ('cycle.yml', {187})):
+                with self.subTest(workflow=name):
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/' + name), expected)
 
+    def test_secret_binding_uses_only_direct_workflow_declarations(self):
+        cases = (
+            ("'on':\n  workflow_call:\n    secrets:\n      token:\n        required: true\n", True),
+            ('"on":\n    workflow_call:\n        secrets: # only synthetic fixture bindings\n'
+             '            token:\n# A dedented comment does not terminate this declaration.\n'
+             '                required: true # required by production\n', True),
+            ('on:\n  workflow_call:\n    inputs:\n      request:\n        required: true\n'
+             '    secrets:\n      token:\n        required: false\n', False),
+            ('on:\n  workflow_call:\n    secrets:\n      token:\n        description: Optional.\n'
+             'jobs:\n  run:\n    secrets:\n      token: ${{ secrets.token }}\n', False),
+            ('on:\n  workflow_call:\n    inputs:\n      payload:\n        secrets:\n'
+             '          token:\n            required: true\n', False),
+            ('schemas:\n  config:\n    properties:\n      secrets:\n        token:\n          required: true\n', False),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows').mkdir()
+            for text, required in cases:
+                with self.subTest(text=text):
+                    (root / 'workflows' / 'entry.yml').write_text(text)
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'),
+                                     {187} if required else set())
+
+    def test_policy_is_a_root_definition_field_and_paths_stay_inside_plugin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            workflow = root / 'workflows' / 'entry.yml'
+            workflow.write_text('jobs:\n  run:\n    steps:\n    - uses: agent/run\n'
+                                '      with:\n        agent: agents/configuration.yaml\n')
+            definition = root / 'workflows' / 'agents' / 'configuration.yaml'
+            for text, expected in (('name: config\nmetadata:\n  tool-policy: read-only\n', set()),
+                                   ('name: config\ntool-policy: read-only # enforced grant\n', {188})):
+                with self.subTest(text=text):
+                    definition.write_text(text)
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+            workflow.write_text(workflow.read_text().replace('agents/configuration.yaml', '../../outside.yaml'))
+            with self.assertRaisesRegex(qualification.MatrixError, 'outside the plugin root'):
+                qualification.engine_blockers(root, 'workflows/entry.yml')
 
 class LiveEvidence(unittest.TestCase):
     def test_listed_records_must_exist_and_statuses_follow_them(self):

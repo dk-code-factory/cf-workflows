@@ -18,7 +18,7 @@ exact pinned engine release; deterministic success never promotes a capability.
 import ast
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 SUITE = 'cf-workflows'
@@ -90,24 +90,19 @@ EVIDENCE_REF = re.compile(r'(?:session|claim|receipt|intent|run|gate|usage):[A-Z
 RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/releases/tag/v?([0-9][^/\s]*)')
 
 
-# Open Agent Workflow issues that block an installed row, each with the feature of the row's installed
-# workflow graph that needs it. A row's `remaining` must cite each one its graph has ("Agent Workflow
-# #N"), and may cite the state-mount and container-job blockers only when its graph has them.
+# Current deterministic-fixture gaps, derived from the actual installed graph.
+# Agent Workflow #149-#152 are present in the pinned development source. Their
+# release and integration evidence stay pending; they are not absent features.
 ENGINE_BLOCKERS = {
-    149: 'a helper step uses the state namespace, which no engine mounts into container helpers',
-    150: 'a job runs in a container, which plugin test fixtures reject',
-    151: 'its configuration session needs an operation receipt that the engine does not record for native tasks',
-    152: 'its occurrences run through the reusable native.yml, where supplied skill selections reject',
+    187: 'its workflow requires secrets that plugin fixtures cannot bind synthetically',
+    188: 'its native definition requests a read-only policy that plugin fixtures cannot admit or evidence',
 }
-GRAPH_ONLY_BLOCKERS = (149, 150)
-NATIVE_WORKFLOW = 'workflows/native.yml'
-CONFIGURE_WORKFLOW = 'workflows/configure.yml'
+DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152)
 USES = re.compile(r'^\s*(?:- )?uses: (workflows/[A-Za-z0-9_./-]+\.ya?ml)\s*$', re.M)
-STATE_ENV = re.compile(r'^\s*CF_WORKFLOWS_STATE:', re.M)
-CONTAINER = re.compile(r'^\s+container:', re.M)
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".
 RELEASE_GAP = re.compile(r'after a released engine ships|no release contains')
+MAPPING_KEY = re.compile(r"(?P<key>[A-Za-z0-9_.-]+|'[^']+'|\"[^\"]+\"):\s*(?P<value>.*)")
 
 
 class MatrixError(ValueError):
@@ -336,28 +331,94 @@ def workflow_graph(root, workflow):
     return seen
 
 
+def _mapping_items(lines, start=None):
+    """Direct mapping entries in the checked block-form YAML used by this package.
+
+    This is a source consistency scanner, not a general YAML parser. Package
+    and engine structural checking own syntax admission. Comments do not end a
+    block, and nested mappings cannot stand in for its direct fields.
+    """
+    indent = -1 if start is None else len(lines[start]) - len(lines[start].lstrip(' '))
+    child_indent = None
+    for number in range(0 if start is None else start + 1, len(lines)):
+        line = lines[number]
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        depth = len(line) - len(line.lstrip(' '))
+        if depth <= indent:
+            break
+        if child_indent is None:
+            child_indent = depth
+        if depth != child_indent:
+            continue
+        match = MAPPING_KEY.fullmatch(line.strip())
+        if match:
+            key = match['key'].strip("'\"")
+            value = match['value'].split('#', 1)[0].strip()
+            yield key, value, number
+
+
+def _required_secrets(lines):
+    """Whether on.workflow_call declares a required secret, rather than forwarding one."""
+    for key, value, on in _mapping_items(lines):
+        if key != 'on' or value:
+            continue
+        for key, value, call in _mapping_items(lines, on):
+            if key != 'workflow_call' or value:
+                continue
+            for key, value, secrets in _mapping_items(lines, call):
+                if key != 'secrets' or value:
+                    continue
+                for _, value, declaration in _mapping_items(lines, secrets):
+                    if not value and any(key == 'required' and value == 'true'
+                                         for key, value, _ in _mapping_items(lines, declaration)):
+                        return True
+    return False
+
+
+def _agent_definitions(lines):
+    """Literal agent files, including catalog choices, in this package's checked YAML style."""
+    for number, line in enumerate(lines):
+        match = MAPPING_KEY.fullmatch(line.strip().removeprefix('- '))
+        if not match:
+            continue
+        key, value = match['key'].strip("'\""), match['value'].split('#', 1)[0].strip()
+        if key == 'agent' and value and not value.startswith('${{'):
+            yield value
+        elif key == 'definitions' and not value:
+            for _, path, _ in _mapping_items(lines, number):
+                yield path
+
+
 def engine_blockers(root, workflow):
-    """The ENGINE_BLOCKERS issue numbers the installed graph of `workflow` needs."""
-    graph = workflow_graph(root, workflow)
-    texts = [(Path(root) / path).read_text() for path in graph]
-    found = set()
-    if any(STATE_ENV.search(text) for text in texts):
-        found.add(149)
-    if any(CONTAINER.search(text) for text in texts):
-        found.add(150)
-    if CONFIGURE_WORKFLOW in graph:
-        found.add(151)
-    if NATIVE_WORKFLOW in graph:
-        found.add(152)
+    """Current fixture issue numbers required by the installed graph of `workflow`.
+
+    A required secret derives #187. A literal/catalog agent definition with the
+    root `tool-policy: read-only` field derives #188. The latter follows actual
+    definition bytes, never a workflow or role name. Optional supplied-skill
+    specialization and runtime/live evidence are separate remaining criteria.
+    """
+    root, found = Path(root), set()
+    for path in workflow_graph(root, workflow):
+        lines = (root / path).read_text().splitlines()
+        if _required_secrets(lines):
+            found.add(187)
+        for reference in _agent_definitions(lines):
+            definition = root / PurePosixPath(path).parent / reference
+            require(definition.resolve().is_relative_to(root.resolve()),
+                    f'{path}: agent definition is outside the plugin root')
+            if any(key == 'tool-policy' and value == 'read-only'
+                   for key, value, _ in _mapping_items(definition.read_text().splitlines())):
+                found.add(188)
     return found
 
 
 def check_engine_blockers(matrix, root, workflows):
-    """Each installed unfinished row's `remaining` names the release gap and exactly its graph's engine blockers.
+    """Unfinished installed rows name the release gap and their current graph-derived fixture gaps.
 
-    `workflows` maps a descriptor skill name to its workflow path under `root`.
-    A cited state-mount or container-job blocker that the row's graph does not
-    have rejects too, so a row cannot blame an issue that does not affect it.
+    Delivered upstream features belong in source provenance, not a row's list
+    of missing engine capabilities. Current fixture issues cannot be blamed on
+    a row whose graph does not require them. This scanner proves no execution.
     """
     for row in matrix['rows']:
         workflow = workflows.get(row['skill'])
@@ -368,10 +429,14 @@ def check_engine_blockers(matrix, root, workflows):
                 f'{where}: remaining must name the missing engine release')
         needed = engine_blockers(root, workflow)
         cited = {int(number) for number in CITED.findall(text)}
+        delivered = sorted(cited & set(DELIVERED_ENGINE_ISSUES))
+        require(not delivered, f'{where}: remaining cites delivered engine capabilities '
+                + ', '.join(f'Agent Workflow #{n}' for n in delivered)
+                + '; record their source provenance separately from current gaps')
         missing = sorted(needed - cited)
         require(not missing, f'{where}: remaining must cite '
                 + '; '.join(f'Agent Workflow #{n} ({ENGINE_BLOCKERS[n]})' for n in missing))
-        stray = sorted((cited & set(GRAPH_ONLY_BLOCKERS)) - needed)
+        stray = sorted((cited & set(ENGINE_BLOCKERS)) - needed)
         require(not stray, f'{where}: remaining cites Agent Workflow '
                 + ', '.join(f'#{n}' for n in stray) + ', which its installed workflow graph does not need')
 
