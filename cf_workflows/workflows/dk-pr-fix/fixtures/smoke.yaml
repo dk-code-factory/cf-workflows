@@ -1,4 +1,5 @@
-# Deterministic control flow only. No helpers, credentials or live providers execute.
+# Deterministic control flow only. Helper responses are scripted; no Python helper,
+# container, host credential or live provider executes.
 schema-version: 1
 cases:
 - name: dk-pr-fix-required-inputs
@@ -179,3 +180,65 @@ cases:
   expect:
     error: Claude SDK bridge dependencies unavailable
     invocation-count: 0
+# The unchanged approvers workflow forwards the synthetic required secret through
+# three reusable helper calls. The explicit empty override skips native selection.
+# Scripted helper data tests engine orchestration, not Python helper semantics.
+- name: approvers-override-helper-recovery
+  skill: dk-pr-approvers
+  inputs:
+    request: requests/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json
+    head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    override: {reviewers: [], team_reviewers: []}
+  secrets: {github_token: synthetic-cf-fixture-token-never-a-credential}
+  operations:
+  - {uses: action-v1, phase: bindings, call: 1, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 1, result: {snapshot: artifacts/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json}, evidence: {fixture: snapshot}, receipt: {id: snapshot}}
+  - {uses: action-v1, phase: bindings, call: 2, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 2, result: {session: false, evidence: null, result: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}}, evidence: {fixture: collect}, receipt: {id: collect}}
+  - {uses: action-v1, phase: bindings, call: 3, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 3, result: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}, evidence: {fixture: check}, receipt: {id: check}}
+  - {uses: action-v1, phase: bindings, call: 4, result: {target: fixture}}
+  - {uses: action-v1, phase: bindings, call: 5, result: {target: fixture}}
+  - {uses: action-v1, phase: bindings, call: 6, result: {target: fixture}}
+  - {uses: action-v1, phase: validate_checkpoint, call: 1}
+  - {uses: action-v1, phase: validate_checkpoint, call: 2}
+  - {uses: action-v1, phase: validate_checkpoint, call: 3}
+  controls:
+  - {action: reopen, expect-state: succeeded, invocation-count: 3}
+  - {action: resume, expect-state: succeeded, invocation-count: 3}
+  expect:
+    state: succeeded
+    invocation-count: 3
+    sessions: 0
+    outputs:
+      complete: true
+      selection: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}
+# A lost scripted response reconciles the retained snapshot instead of replaying it.
+- name: approvers-override-lost-response
+  skill: dk-pr-approvers
+  inputs:
+    request: requests/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json
+    head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    override: {reviewers: [], team_reviewers: []}
+  secrets: {github_token: synthetic-cf-fixture-token-never-a-credential}
+  operations:
+  - {uses: action-v1, phase: bindings, call: 1, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 1, error: lost scripted helper response}
+  - {uses: action-v1, phase: bindings, call: 2, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 2, result: {session: false, evidence: null, result: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}}, evidence: {fixture: collect}, receipt: {id: collect}}
+  - {uses: action-v1, phase: bindings, call: 3, result: {target: fixture}}
+  - {uses: action-v1, phase: execute, call: 3, result: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}, evidence: {fixture: check}, receipt: {id: check}}
+  - {uses: action-v1, phase: bindings, call: 4, result: {target: fixture}}
+  - {uses: action-v1, phase: bindings, call: 5, result: {target: fixture}}
+  - {uses: action-v1, phase: validate_checkpoint, call: 1}
+  - {uses: action-v1, phase: reconcile, outcome: completed, result: {snapshot: artifacts/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json}, evidence: {fixture: snapshot}, receipt: {id: snapshot}}
+  controls:
+  - {action: reopen, invocation-count: 1}
+  - {action: resume, retry: true, expect-state: succeeded, invocation-count: 3}
+  expect:
+    state: succeeded
+    invocation-count: 3
+    sessions: 0
+    outputs:
+      complete: true
+      selection: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}

@@ -331,9 +331,9 @@ adapters record native dispatches. The cases cover the following:
 - No command or installed workflow calls these operations yet. No provider
   session or host restart has been exercised. The installed dk-pr-fix workflow
   has not been recovered on the engine either: its helpers run as `action-v1`
-  steps in container jobs, and the source-built fixture adapter still has gaps tracked by upstream
-  [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) (synthetic
-  secrets), [#188](https://github.com/dk-code-factory/agent-workflow/issues/188)
+  steps in container jobs. The current source-built fixture adapter supports
+  synthetic secret bindings and scripted approvers recovery; it still has gaps
+  tracked by upstream [#188](https://github.com/dk-code-factory/agent-workflow/issues/188)
   (read-only policy grants), and
   [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) (selected
   supplied-skill task admission). Source tests do not complete installed-row

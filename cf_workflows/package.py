@@ -38,13 +38,11 @@ FIELDS = ('schema-version', 'name', 'version', 'engine-version', 'hosts', 'skill
 SKILL_FIELDS = ('name', 'path', 'workflow')
 # Host files the shared toolchain generates. A checked-in copy would be hand-maintained.
 GENERATED = ('.codex-plugin', '.claude-plugin', '.agents', 'plugin.json', 'marketplace.json', 'compatibility.json')
-# Upstream source now contains #149-#152. Supported runtime qualification still
-# needs their released engine; required-secret fixtures additionally need #187.
+# Upstream source now contains #149-#152 and #187. Supported runtime
+# qualification still needs their released engine.
 UPSTREAM_BLOCKERS = (
-    ('engine release', 'no published engine release contains agent-workflow #130-#133 and #149-#152, '
+    ('engine release', 'no published engine release contains agent-workflow #130-#133, #149-#152 and #187, '
      'so the pinned version has no verified download'),
-    ('plugin test secrets', 'agent-workflow fixtures cannot supply required synthetic secrets '
-     '(agent-workflow#187), so installed PR workflow helpers cannot dispatch in plugin test'),
     ('plugin test native policy', 'agent-workflow fixtures cannot admit the local Claude read-only task '
      'policy or supply its controller grant receipts (agent-workflow#188), so configuration policy '
      'sessions remain admission-rejection fixtures'),

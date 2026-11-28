@@ -297,18 +297,27 @@ class EngineBlockers(unittest.TestCase):
         derived = {name: qualification.engine_blockers(package.ROOT, workflow) for name, workflow in WORKFLOWS.items()}
         self.assertEqual(set(derived), {item['skill'] for item in MATRIX['rows']})
         for name, needed in derived.items():
-            self.assertEqual(needed, {188} if name in CONFIGURATION_ROWS else {187}, name)
+            self.assertEqual(needed, {188} if name in CONFIGURATION_ROWS else set(), name)
 
-    def test_package_lists_release_and_required_secret_fixture_gaps(self):
+    def test_package_lists_release_and_native_policy_fixture_gaps(self):
         blockers = dict(package.UPSTREAM_BLOCKERS)
-        self.assertIn('agent-workflow#187', blockers['plugin test secrets'])
+        self.assertNotIn('plugin test secrets', blockers)
         self.assertIn('#149-#152', blockers['engine release'])
         self.assertFalse({'helper state mount', 'plugin test container jobs', 'native operation receipt'} & blockers.keys())
         status = package.inventory_status(DESCRIPTOR, ROOT, closure_digest=CHECKED['closure_digest'])
-        self.assertIn('plugin test secrets', [item['prerequisite'] for item in status['blockers']])
+        self.assertIn('plugin test native policy', [item['prerequisite'] for item in status['blockers']])
+
+    def test_delivered_secret_capability_matches_the_source_actually_built(self):
+        from scripts import check_package_build
+        self.assertEqual(qualification.DEVELOPMENT_ENGINE_COMMIT, check_package_build.TOOLCHAIN_COMMIT)
+        self.assertIn(187, qualification.DELIVERED_ENGINE_ISSUES)
+        self.assertNotIn(187, qualification.ENGINE_BLOCKERS)
+        for workflow in WORKFLOWS.values():
+            required = qualification.engine_requirements(package.ROOT, workflow)
+            self.assertEqual(qualification.engine_blockers(package.ROOT, workflow), required - {187})
 
     def test_a_row_must_cite_each_current_blocker_of_its_graph(self):
-        for name, number in (('dk-pr-approvers', 187), ('dk-ci', 187), ('dk-config', 188)):
+        for name, number in (('dk-config', 188),):
             with self.subTest(name=name, number=number):
                 matrix = copy.deepcopy(MATRIX)
                 text = row(matrix, name)['remaining']
@@ -317,14 +326,14 @@ class EngineBlockers(unittest.TestCase):
                 self.rejects(matrix, rf'row {name}: remaining must cite Agent Workflow #{number} ')
 
     def test_a_row_cannot_blame_a_current_blocker_its_graph_does_not_have(self):
-        for name, number in (('dk-preferences', 187), ('dk-ci', 188)):
+        for name, number in (('dk-ci', 188),):
             with self.subTest(name=name):
                 matrix = copy.deepcopy(MATRIX)
                 row(matrix, name)['remaining'] += f' Blocked by Agent Workflow #{number}.'
                 self.rejects(matrix, rf'row {name}: remaining cites Agent Workflow #{number}, which')
 
     def test_delivered_features_are_not_current_missing_engine_capabilities(self):
-        for number in (149, 150, 151, 152):
+        for number in (149, 150, 151, 152, 187):
             with self.subTest(number=number):
                 matrix = copy.deepcopy(MATRIX)
                 row(matrix, 'dk-ci')['remaining'] += f' Still needs Agent Workflow #{number}.'
@@ -395,7 +404,7 @@ class EngineBlockers(unittest.TestCase):
             for name, expected in (('plain.yml', set()), ('read-only.yml', set()), ('neutral.yml', {188}),
                                    ('catalog.yml', {188}), ('prose.yml', set()), ('non-native.yml', set()), ('entry.yml', {187, 188}), ('cycle.yml', {187})):
                 with self.subTest(workflow=name):
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/' + name), expected)
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/' + name), expected)
 
     def test_schema_step_examples_never_open_agent_definitions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -411,7 +420,7 @@ class EngineBlockers(unittest.TestCase):
                         (root / 'workflows' / 'entry.yml').write_text(
                             'schemas:\n  result:\n    type: object\n    enum:\n' + example
                             + 'jobs:\n  check:\n    steps:\n    - run: echo ready\n')
-                        self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+                        self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), set())
 
     def test_native_step_fields_are_unordered_and_never_borrow_from_a_sibling(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -431,7 +440,7 @@ class EngineBlockers(unittest.TestCase):
             ):
                 with self.subTest(steps=steps):
                     (root / 'workflows' / 'entry.yml').write_text('jobs:\n  session:\n    steps:\n' + steps)
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), expected)
 
     def test_only_engine_control_and_lifecycle_lists_contain_nested_steps(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -446,13 +455,13 @@ class EngineBlockers(unittest.TestCase):
                     (root / 'workflows' / 'entry.yml').write_text(
                         'jobs:\n  session:\n    steps:\n' + parent + '      ' + key + ':\n'
                         '      - with:\n          agent: agents/guarded.yaml\n        uses: agent/run\n')
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), {188})
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), {188})
             # An input payload can use the same tokens without declaring execution.
             (root / 'workflows' / 'entry.yml').write_text(
                 'jobs:\n  session:\n    steps:\n    - uses: agent/run\n      with:\n'
                 '        agent: agents/ordinary.yaml\n        input:\n          sequence:\n'
                 '          - uses: agent/run\n            with:\n              agent: agents/guarded.yaml\n')
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+            self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), set())
 
     def test_local_workflow_edges_ignore_inert_examples_and_follow_real_calls(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -475,12 +484,12 @@ class EngineBlockers(unittest.TestCase):
                         '          uses: ' + target + '\n        input:\n          uses: ' + target + '\n')
                     self.assertEqual(qualification.workflow_graph(root, 'workflows/entry.yml'),
                                      {'workflows/entry.yml'})
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), set())
             (root / 'workflows' / 'entry.yml').write_text(
                 'jobs:\n  actual:\n    uses: workflows/blocked.yml\n')
             self.assertEqual(qualification.workflow_graph(root, 'workflows/entry.yml'),
                              {'workflows/entry.yml', 'workflows/blocked.yml'})
-            self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), {187, 188})
+            self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), {187, 188})
 
     def test_invoked_step_definitions_project_literal_agents_and_nested_controls(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -500,7 +509,7 @@ class EngineBlockers(unittest.TestCase):
                 with self.subTest(steps=steps):
                     (root / 'workflows' / 'entry.yml').write_text(
                         definitions + 'jobs:\n  check:\n    steps:\n' + steps)
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), expected)
 
     def test_step_definition_projection_rejects_unresolved_paths_cycles_and_missing_uses(self):
         cases = (
@@ -525,7 +534,7 @@ class EngineBlockers(unittest.TestCase):
                     (root / 'workflows' / 'entry.yml').write_text(
                         definitions + 'jobs:\n  check:\n    steps:\n    - id: session\n      use-definition: ' + name + '\n')
                     with self.assertRaisesRegex(qualification.MatrixError, message):
-                        qualification.engine_blockers(root, 'workflows/entry.yml')
+                        qualification.engine_requirements(root, 'workflows/entry.yml')
 
     def test_step_definition_use_overrides_the_original_lifecycle_list(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -540,7 +549,7 @@ class EngineBlockers(unittest.TestCase):
             for override, expected in (('', {188}), ('      onResult: []\n', set())):
                 with self.subTest(override=override):
                     (root / 'workflows' / 'entry.yml').write_text(source + override)
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), expected)
 
     def test_required_secret_true_spellings_match_the_pinned_typed_yaml_decoder(self):
         legacy_true = ('y', 'Y', 'yes', 'Yes', 'YES', 'on', 'On', 'ON')
@@ -560,7 +569,7 @@ class EngineBlockers(unittest.TestCase):
                     with self.subTest(required=value):
                         (root / 'workflows' / 'entry.yml').write_text(
                             'on:\n  workflow_call:\n    secrets:\n      token:\n        required: ' + value + '\n')
-                        self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+                        self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), expected)
 
     def test_secret_binding_uses_only_direct_workflow_declarations(self):
         cases = (
@@ -582,7 +591,7 @@ class EngineBlockers(unittest.TestCase):
             for text, required in cases:
                 with self.subTest(text=text):
                     (root / 'workflows' / 'entry.yml').write_text(text)
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'),
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'),
                                      {187} if required else set())
 
     def test_policy_is_a_root_definition_field_and_paths_stay_inside_plugin(self):
@@ -601,10 +610,10 @@ class EngineBlockers(unittest.TestCase):
                                    ("name: config\ntool-policy: 'read-only'\n", {188})):
                 with self.subTest(text=text):
                     definition.write_text(text)
-                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+                    self.assertEqual(qualification.engine_requirements(root, 'workflows/entry.yml'), expected)
             workflow.write_text(workflow.read_text().replace('agents/configuration.yaml', '../../outside.yaml'))
             with self.assertRaisesRegex(qualification.MatrixError, 'outside the plugin root'):
-                qualification.engine_blockers(root, 'workflows/entry.yml')
+                qualification.engine_requirements(root, 'workflows/entry.yml')
 
 class LiveEvidence(unittest.TestCase):
     def test_listed_records_must_exist_and_statuses_follow_them(self):
