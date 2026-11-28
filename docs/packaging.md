@@ -110,15 +110,17 @@ as JSON, and exits 1 on a diagnostic. The status:
   version that differs from the suite identity;
 - lists each skill with its inventory parity status (currently
   `not_implemented`);
-- reports runtime qualification as `releasable: false` with its blockers: the missing engine release,
-  the missing helper state mount, the fixture runner's missing container-job
-  support, the missing operation receipt for native tasks, the non-runnable
-  suite,
-  every listed row without implemented parity, and the
+- reports runtime qualification as `releasable: false` with its blockers: the
+  missing engine release, the fixture runner's missing synthetic-secret input
+  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)),
+  the non-runnable suite, every listed row without implemented parity, and the
   [acceptance matrix](qualification.md#release-readiness) blockers (pending live
-  procedures, no verified combination, rows without native evidence). The
-  upstream blockers stay listed until a released capability is actually
-  consumed here. Editing the inventory cannot remove them.
+  procedures, no verified combination, rows without native evidence). Package
+  blockers describe observed gaps against the pinned development source. A
+  capability shipped and consumed in that source leaves the package's missing
+  capability list; released-engine qualification stays a separate blocker.
+  Editing the inventory cannot establish qualification or remove that release
+  requirement.
 
 Adding a skill to the descriptor needs an inventory row and its installed
 workflow. Listing a skill does not claim parity or support.

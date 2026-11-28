@@ -596,6 +596,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/skills/dk-pr-review-alternatives/SKILL.md",
       "reason": "Manual alternatives review skill entry point (#27); no upstream counterpart (docs/alternatives.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml",
+      "reason": "Installed admission and native configuration recovery fixtures (#36); no upstream counterpart (docs/packaging.md)."
     }
   ],
   "corrections": [
