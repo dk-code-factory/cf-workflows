@@ -110,15 +110,17 @@ as JSON, and exits 1 on a diagnostic. The status:
   version that differs from the suite identity;
 - lists each skill with its inventory parity status (currently
   `not_implemented`);
-- reports runtime qualification as `releasable: false` with its blockers: the missing engine release,
-  the missing helper state mount, the fixture runner's missing container-job
-  support, the missing operation receipt for native tasks, the non-runnable
-  suite,
-  every listed row without implemented parity, and the
+- reports runtime qualification as `releasable: false` with its blockers: the
+  missing engine release, the fixture runner's missing synthetic-secret input
+  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)),
+  the non-runnable suite, every listed row without implemented parity, and the
   [acceptance matrix](qualification.md#release-readiness) blockers (pending live
-  procedures, no verified combination, rows without native evidence). The
-  upstream blockers stay listed until a released capability is actually
-  consumed here. Editing the inventory cannot remove them.
+  procedures, no verified combination, rows without native evidence). Package
+  blockers describe observed gaps against the pinned development source. A
+  capability shipped and consumed in that source leaves the package's missing
+  capability list; released-engine qualification stays a separate blocker.
+  Editing the inventory cannot establish qualification or remove that release
+  requirement.
 
 Adding a skill to the descriptor needs an inventory row and its installed
 workflow. Listing a skill does not claim parity or support.
@@ -197,15 +199,15 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`87587758fdb3`, Agent Workflow `main`
-with #129–#133, #138 and #139) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`a2346099c92b`, Agent Workflow `main`
+with #129–#133, #138, #139 and #149–#152) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. Then it:
 
 1. copies the plugin root twice, read-only, under different paths with spaces
    and with different timestamps;
-2. runs `plugin check --json` on each copy and requires no diagnostics;
+2. runs `plugin check --json` and `plugin test --json` on each copy and requires no diagnostics;
 3. runs `plugin build` on each copy, with the targets in different orders
    (`codex,claude` and `claude,codex`) and different umasks;
 4. requires `SHA256SUMS`, the ZIP, `build.json` and the whole output trees to be
@@ -220,14 +222,14 @@ must already be present. Then it:
    resource list of exactly the payload, and each `SKILL.md`, which must start
    with the developer instructions before the generated guidance.
 
-It prints a JSON summary with `released: false` and the package digest: the
+It prints a JSON summary with `released: false`, the fixture case count and the package digest: the
 toolchain source has no released engine. Add `--output /new/build/directory` to
 retain the verified output after both builds and all closure checks pass. CI
 retains it for version tags and the release job publishes its ZIP and build
 report as development assets. The
 `tests/test_package.py` case that builds the real CLI is skipped unless
 `CF_AGENT_WORKFLOW` names the clone. This verifies unreleased upstream source
-only. It is not a supported or released toolchain and installs and runs nothing.
+only. It is not a supported or released toolchain and installs nothing or runs any live operation.
 Publishing its package does not remove any runtime or acceptance
 blocker.
 
@@ -241,37 +243,30 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Four blockers remain:
+capabilities. Development source `a2346099c92b` also ships #149–#152.
+Package verification consumes its container-aware fixture runner; the related
+state, policy and supplied-skill integrations retain their own issue scopes.
+Two packaging gates remain:
 
-- **Engine release.** As of 2026-11-26 no published release contains them (the
-  newest tag is `v0.2.1`, which predates them), and the pinned `0.2.2` has no
-  verified download. Setup through `engine_bootstrap.py`, release validation
-  and supported package claims wait for it. Then replace the pin with that
-  release.
-- **Helper state mount.** No engine mounts a plugin-private persistent state
-  directory into helper containers
-  ([#149](https://github.com/dk-code-factory/agent-workflow/issues/149)). Every
-  helper step needs the [state namespace](dk-pr-fix.md#state-namespace) at
-  `/cf-workflows-state`, so even an unreleased-source `plugin run` would reject
-  at its first helper.
-- **Container jobs in `plugin test`.** The upstream fixture runner rejects jobs
-  with a container ("fixtures do not support job containers"); Agent Workflow
-  [#150](https://github.com/dk-code-factory/agent-workflow/issues/150) tracks
-  scripting them. The closure of every bound skill but the three
-  configuration presets has them (`helper.yml`, `publication.yml`), so `plugin test`
-  cannot run the suite (it requires a case for every bound skill), and no
-  deterministic packaged smoke execution exists. The three configuration
-  presets have no container job, but fixtures for them alone would not make
-  the suite pass, so none are added. A real `plugin run` needs Docker, the
-  pinned helper image, provider sessions and a released engine, which need
-  separate authorization.
-- **Operation receipt for native tasks.** The three configuration presets
-  (`onboard.yml`, `config.yml`, `preferences.yml`) run no helper container, but
-  the engine records no operation receipt or per-task read-only policy for a
-  native task
-  ([#151](https://github.com/dk-code-factory/agent-workflow/issues/151)), so
-  each of their sessions blocks before anything is reported or written
-  ([engine binding](configuration-skills.md#engine-binding)).
+- **Engine release.** No published release contains the toolchain and new
+  capabilities; the pinned `0.2.2` has no verified download. Setup through
+  `engine_bootstrap.py` and supported runtime qualification wait for a release.
+- **Synthetic fixture secrets.** The fixture schema has no secret bindings
+  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)).
+  PR entries require `github_token`, so they reject before helper dispatch.
+  The production secret requirement stays intact.
+
+The checked-in `fixtures/smoke.yaml` contains 32 narrowly scoped cases: required
+input rejection for all 29 entries, a valid PR request rejected for its missing
+secret with zero dispatches, and `dk-config` explanation sessions on each
+synthetic runtime (`codex-app-server` and `claude-sdk`). Each explanation case
+uses the installed reusable graph, validates structured output, reopens SQLite
+state, resumes with one total invocation and retains seven of eight worker turns.
+These are credential-free native-session control-flow tests. They execute no
+provider, helper binary, container or GitHub operation. Required-secret PR
+container/helper smoke and its recovery remain pending #187; input-rejection
+cases establish no entry parity. Helper implementations keep their separate
+Python tests. No native/live acceptance status is promoted.
 
 `scripts/check_acceptance.py` derives from each row's installed workflow graph
 which of #149, #150, #151 and #152 (supplied skill selections in the reusable

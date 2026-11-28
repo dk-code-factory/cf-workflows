@@ -4,7 +4,7 @@ Every case checks disposable copies of the plugin root, including read-only
 copies under paths with spaces. The build comparison runs against a scripted
 fake toolchain whose unconfigured commands fail; with CF_AGENT_WORKFLOW set to
 a local agent-workflow clone it also builds the real CLI from the pinned,
-unreleased source commit. Nothing is installed, downloaded or run; these
+unreleased source commit. No live providers, helpers, credentials or GitHub operations run; these
 results do not certify any engine, host, package or release.
 """
 import copy
@@ -323,7 +323,7 @@ class Closure(unittest.TestCase):
         self.assertNotEqual(package.check(root)['closure_digest'], before)
 
 
-# A scripted stand-in for `agent-workflow plugin check|build`: it records every
+# A scripted stand-in for `agent-workflow plugin check|test|build`: it records every
 # invocation, fails any other command, and injects one FAULT into its output.
 FAKE_TOOLCHAIN = r"""#!{python}
 import hashlib, io, json, os, sys, time, zipfile
@@ -336,6 +336,10 @@ if args[:3] == ['plugin', 'check', '--json']:
     print(json.dumps({{'schema-version': 1, 'kind': 'structure', 'passed': FAULT != 'check',
                       'diagnostics': [{{'code': 'fake'}}] if FAULT == 'check' else []}}))
     sys.exit(FAULT == 'check')
+if args[:3] == ['plugin', 'test', '--json']:
+    print(json.dumps({{'passed': FAULT != 'fixtures', 'diagnostics': [{{'code': 'fake'}}] if FAULT == 'fixtures' else [],
+                      'evidence': 'fixture-control-flow', 'cases': [{{'name': 'fake', 'passed': True}}]}}))
+    sys.exit(FAULT == 'fixtures')
 if args[:3] != ['plugin', 'build', '--target'] or args[4] != '--output' or len(args) != 7:
     sys.exit('unconfigured fake operation ' + json.dumps(args))
 targets, output, source = sorted(args[3].split(',')), Path(args[5]), Path(args[6])
@@ -424,7 +428,7 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['payload_files'], len(closure) + 1 + len(build_check.GENERATED))
         self.assertFalse(summary['released'])
         self.assertEqual(summary['closure_digest'], package.check(copy_root(self.base / 'copy'))['closure_digest'])
-        self.assertEqual(self.invocations(log), [['plugin', 'check'], ['plugin', 'build']] * 2)
+        self.assertEqual(self.invocations(log), [['plugin', 'check'], ['plugin', 'test'], ['plugin', 'build']] * 2)
         builds = [json.loads(line) for line in log.read_text().splitlines() if json.loads(line)[1] == 'build']
         # Different target order, paths with spaces and a different umask still yield the same bytes.
         self.assertEqual([args[3] for args in builds], ['codex,claude', 'claude,codex'])
@@ -440,7 +444,7 @@ class PackageBuild(unittest.TestCase):
             build_check.tree(output)
 
     def test_differences_and_undeclared_resources_reject(self):
-        cases = {'check': ('plugin check rejected', 1, 0), 'timestamp': ('SHA256SUMS differs between builds', 2, 2),
+        cases = {'check': ('plugin check rejected', 1, 0), 'fixtures': ('plugin test rejected', 1, 0), 'timestamp': ('SHA256SUMS differs between builds', 2, 2),
                  'undeclared': ("undeclared ['notes.txt']", 2, 2), 'dropped': ("missing ['request.example.json']", 2, 2),
                  'altered': ('LICENSE: shipped bytes differ', 2, 2),
                  'guidance': ('drops the developer instructions', 2, 2),
@@ -462,8 +466,8 @@ class PackageBuild(unittest.TestCase):
     def test_unconfigured_toolchain_operations_fail(self):
         cli, log = self.toolchain()
         with self.assertRaisesRegex(build_check.BuildCheckError, 'unconfigured fake operation'):
-            build_check.run([str(cli), 'plugin', 'test', '--json', str(self.base)], self.work('unconfigured'))
-        self.assertEqual(self.invocations(log), [['plugin', 'test']])
+            build_check.run([str(cli), 'plugin', 'run', str(self.base)], self.work('unconfigured'))
+        self.assertEqual(self.invocations(log), [['plugin', 'run']])
 
     def test_existing_output_rejects_before_building(self):
         with self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
@@ -475,6 +479,8 @@ class PackageBuild(unittest.TestCase):
         summary = build_check.main(Path(os.environ['CF_AGENT_WORKFLOW']))
         self.assertEqual(summary['toolchain_commit'], build_check.TOOLCHAIN_COMMIT)
         self.assertEqual(summary['targets'], ['claude', 'codex'])
+        self.assertEqual(summary['fixture_cases'], 32)
+        self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertFalse(summary['released'])
 
 
@@ -500,15 +506,14 @@ class InventoryStatus(unittest.TestCase):
         self.assertEqual(status['inventory_rows'], 29)
         self.assertFalse(status['releasable'])
         missing = {item['prerequisite'] for item in status['blockers']}
-        self.assertEqual([item['prerequisite'] for item in status['blockers'][:3]],
-                         ['engine release', 'helper state mount', 'plugin test container jobs'])
+        self.assertEqual([item['prerequisite'] for item in status['blockers'][:2]],
+                         ['engine release', 'plugin test secrets'])
         blockers = {item['prerequisite']: item['missing'] for item in status['blockers']}
-        self.assertIn('agent-workflow#149', blockers['helper state mount'])
-        self.assertIn('agent-workflow#150', blockers['plugin test container jobs'])
+        self.assertIn('agent-workflow#187', blockers['plugin test secrets'])
         # Merged upstream capabilities are not listed as missing; only their release is.
         self.assertFalse({'agent-workflow#130', 'agent-workflow#131', 'agent-workflow#132',
                           'agent-workflow#133'} & missing)
-        self.assertTrue({'engine release', 'helper state mount', 'plugin test container jobs', 'cf-workflows', 'cf-workflows:dk-pr-fix',
+        self.assertTrue({'engine release', 'plugin test secrets', 'cf-workflows', 'cf-workflows:dk-pr-fix',
                          'cf-workflows:dk-pr-review', 'cf-workflows:dk-pr-iter', 'cf-workflows:dk-pr-feedback-read',
                          'cf-workflows:dk-pr-feedback-address', 'cf-workflows:dk-pr-feedback-reply',
                          'cf-workflows:dk-plain-english', 'cf-workflows:dk-asd-ste100',

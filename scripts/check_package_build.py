@@ -4,7 +4,8 @@
 Development verification against exact, unreleased Agent Workflow source. It
 builds the CLI from TOOLCHAIN_COMMIT of a local source clone (never fetching,
 checking out or mutating it), runs `plugin check` on two read-only copies of
-the plugin root under different paths with spaces, builds both host targets
+the plugin root under different paths with spaces, runs credential-free engine
+fixtures on each copy, builds both host targets
 from each copy, and requires:
 
 - byte-identical SHA256SUMS, ZIP, build.json and marketplace trees;
@@ -17,7 +18,7 @@ from each copy, and requires:
 
 Passing establishes no released engine, supported host or certification. With
 --output, retain the verified build for development-package publication; nothing
-is installed or run.
+is installed and no live operation runs.
 """
 import argparse
 import hashlib
@@ -38,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
-# agent-workflow main with #129-#133, #138 and #139 merged; no release contains it.
-TOOLCHAIN_COMMIT = '87587758fdb3633db744aa54d0380f31774fb1e3'
+# Development source with #149-#152 merged; no released engine contains these capabilities.
+TOOLCHAIN_COMMIT = 'a2346099c92b62249f5c9e672846922caeed90ee'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -130,6 +131,20 @@ def check_plugin(cli, root, work):
         raise BuildCheckError('plugin check printed no JSON report') from None
     require(result.get('passed') is True and result.get('diagnostics') == [],
             f'plugin check rejected {root}: {json.dumps(result.get("diagnostics"))}')
+
+
+def test_plugin(cli, root, work):
+    """Run the real engine fixture runner; all boundaries remain scripted and credential free."""
+    output = run([str(cli), 'plugin', 'test', '--json', str(root)], work, accept=(0, 1))
+    try:
+        result = json.loads(output)
+    except ValueError:
+        raise BuildCheckError('plugin test printed no JSON report') from None
+    require(result.get('passed') is True and result.get('diagnostics') == []
+            and result.get('evidence') == 'fixture-control-flow' and result.get('cases'),
+            f'plugin test rejected {root}: {json.dumps(result.get("diagnostics"))}')
+    require(all(case.get('passed') is True for case in result['cases']), 'plugin test contains a failed case')
+    return result
 
 
 def build(cli, root, output, targets, work, umask):
@@ -225,6 +240,7 @@ def verify(cli, work, output=None):
                                                          (second, 'claude,codex', 0o077)), 1):
             require(package.check(root)['closure_digest'] == source['closure_digest'], 'relocated copy differs')
             check_plugin(cli, root, work)
+            fixtures = test_plugin(cli, root, work)
             outputs.append(build(cli, root, work / f'build output {number}', targets, work, umask))
         report = compare_builds(*outputs)
         _, payload = check_output(outputs[0], source['descriptor'], first)
@@ -238,7 +254,8 @@ def verify(cli, work, output=None):
             'released': False, 'targets': report['targets'], 'engine_version': report['engine_version'],
             'closure_digest': source['closure_digest'], 'source_digest': report['source_digest'],
             'package_digest': report['package_digest'], 'payload_files': len(payload),
-            'generated': list(GENERATED)}
+            'generated': list(GENERATED), 'fixture_cases': len(fixtures['cases']),
+            'fixture_evidence': fixtures['evidence']}
 
 
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):

@@ -306,15 +306,13 @@ class EngineBlockers(unittest.TestCase):
             if name not in CONFIGURATION_ROWS + ('dk-pr-approvers', 'dk-ci-flakes'):
                 self.assertEqual(needed, {149, 150, 152}, name)
 
-    def test_release_lists_each_upstream_blocker_a_listed_row_cannot_run_without(self):
+    def test_package_lists_release_and_required_secret_fixture_gaps(self):
         blockers = dict(package.UPSTREAM_BLOCKERS)
-        self.assertIn('agent-workflow#149', blockers['helper state mount'])
-        self.assertIn('agent-workflow#150', blockers['plugin test container jobs'])
-        self.assertIn('agent-workflow#151', blockers['native operation receipt'])
-        for name in CONFIGURATION_ROWS:
-            self.assertIn(name, blockers['native operation receipt'])
+        self.assertIn('agent-workflow#187', blockers['plugin test secrets'])
+        self.assertIn('#149-#152', blockers['engine release'])
+        self.assertFalse({'helper state mount', 'plugin test container jobs', 'native operation receipt'} & blockers.keys())
         status = package.inventory_status(DESCRIPTOR, ROOT, closure_digest=CHECKED['closure_digest'])
-        self.assertIn('native operation receipt', [item['prerequisite'] for item in status['blockers']])
+        self.assertIn('plugin test secrets', [item['prerequisite'] for item in status['blockers']])
 
     def test_a_row_must_cite_each_blocker_of_its_graph(self):
         for name, number in (('dk-pr-approvers', 149), ('dk-ci', 150), ('dk-pr-publish', 152), ('dk-config', 151)):

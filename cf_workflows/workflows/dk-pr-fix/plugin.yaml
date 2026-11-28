@@ -102,3 +102,4 @@ resources:
   - workflows/validator/configuration-validator.yaml
   - closure.json
   - request.example.json
+  - fixtures/
