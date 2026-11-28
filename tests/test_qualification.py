@@ -454,6 +454,114 @@ class EngineBlockers(unittest.TestCase):
                 '          - uses: agent/run\n            with:\n              agent: agents/guarded.yaml\n')
             self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
 
+    def test_local_workflow_edges_ignore_inert_examples_and_follow_real_calls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'guarded.yaml').write_text('tool-policy: read-only\n')
+            (root / 'workflows' / 'agents' / 'ordinary.yaml').write_text('name: ordinary\n')
+            (root / 'workflows' / 'blocked.yml').write_text(
+                'on:\n  workflow_call:\n    secrets:\n      token:\n        required: true\n'
+                'jobs:\n  session:\n    steps:\n    - uses: agent/run\n'
+                '      with:\n        agent: agents/guarded.yaml\n')
+            for target in ('workflows/blocked.yml', 'workflows/nonexistent.yml'):
+                with self.subTest(target=target):
+                    (root / 'workflows' / 'entry.yml').write_text(
+                        'on:\n  workflow_call:\n    inputs:\n      payload:\n        type: object\n'
+                        '        default:\n          uses: ' + target + '\n'
+                        'schemas:\n  result:\n    type: object\n    enum:\n    - uses: ' + target + '\n'
+                        'jobs:\n  session:\n    steps:\n    - uses: agent/run\n      with:\n'
+                        '        agent: agents/ordinary.yaml\n        prompt: |\n'
+                        '          uses: ' + target + '\n        input:\n          uses: ' + target + '\n')
+                    self.assertEqual(qualification.workflow_graph(root, 'workflows/entry.yml'),
+                                     {'workflows/entry.yml'})
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), set())
+            (root / 'workflows' / 'entry.yml').write_text(
+                'jobs:\n  actual:\n    uses: workflows/blocked.yml\n')
+            self.assertEqual(qualification.workflow_graph(root, 'workflows/entry.yml'),
+                             {'workflows/entry.yml', 'workflows/blocked.yml'})
+            self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), {187, 188})
+
+    def test_invoked_step_definitions_project_literal_agents_and_nested_controls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'configuration.yaml').write_text('tool-policy: read-only\n')
+            definitions = (
+                'step-definitions:\n  guarded:\n    step:\n      uses: agent/run\n      with:\n'
+                '        agent: agents/configuration.yaml\n'
+                '  wrapper:\n    step:\n      sequence:\n      - id: nested\n        use-definition: guarded\n'
+                '  unused:\n    step:\n      uses: agent/run\n      with:\n        agent: agents/nonexistent.yaml\n')
+            for steps, expected in (
+                ('    - run: echo ready\n', set()),
+                ('    - id: session\n      use-definition: guarded\n', {188}),
+                ('    - id: session\n      use-definition: wrapper\n', {188}),
+            ):
+                with self.subTest(steps=steps):
+                    (root / 'workflows' / 'entry.yml').write_text(
+                        definitions + 'jobs:\n  check:\n    steps:\n' + steps)
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+
+    def test_step_definition_projection_rejects_unresolved_paths_cycles_and_missing_uses(self):
+        cases = (
+            ('', 'absent', 'unknown step definition absent'),
+            ('step-definitions:\n  recursive:\n    step:\n      sequence:\n'
+             '      - id: again\n        use-definition: recursive\n',
+             'recursive', 'recursive step definition recursive'),
+            ('step-definitions:\n  guarded:\n    parameters:\n      path:\n        type: string\n'
+             '    step:\n      uses: agent/run\n      with:\n        agent: ${{ parameters.path }}\n',
+             'guarded', 'agent/run agent: unresolved parameter'),
+            ('step-definitions:\n  guarded:\n    parameters:\n      children:\n        type: array\n'
+             '    step:\n      sequence: ${{ parameters.children }}\n',
+             'guarded', 'sequence step list: unresolved parameter'),
+            ('step-definitions:\n  guarded:\n    step: {uses: agent/run}\n',
+             'guarded', 'qualification needs a block-form step'),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows').mkdir()
+            for definitions, name, message in cases:
+                with self.subTest(name=name, definitions=definitions):
+                    (root / 'workflows' / 'entry.yml').write_text(
+                        definitions + 'jobs:\n  check:\n    steps:\n    - id: session\n      use-definition: ' + name + '\n')
+                    with self.assertRaisesRegex(qualification.MatrixError, message):
+                        qualification.engine_blockers(root, 'workflows/entry.yml')
+
+    def test_step_definition_use_overrides_the_original_lifecycle_list(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows' / 'agents').mkdir(parents=True)
+            (root / 'workflows' / 'agents' / 'guarded.yaml').write_text('tool-policy: read-only\n')
+            (root / 'workflows' / 'agents' / 'ordinary.yaml').write_text('name: ordinary\n')
+            source = ('step-definitions:\n  lifecycle:\n    step:\n      uses: agent/run\n      with:\n'
+                      '        agent: agents/ordinary.yaml\n      onResult:\n      - uses: agent/run\n'
+                      '        with:\n          agent: agents/guarded.yaml\n'
+                      'jobs:\n  check:\n    steps:\n    - id: session\n      use-definition: lifecycle\n')
+            for override, expected in (('', {188}), ('      onResult: []\n', set())):
+                with self.subTest(override=override):
+                    (root / 'workflows' / 'entry.yml').write_text(source + override)
+                    self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+
+    def test_required_secret_true_spellings_match_the_pinned_typed_yaml_decoder(self):
+        legacy_true = ('y', 'Y', 'yes', 'Yes', 'YES', 'on', 'On', 'ON')
+        legacy_false = ('n', 'N', 'no', 'No', 'NO', 'off', 'Off', 'OFF')
+        positives = ['true', 'True', 'TRUE']
+        negatives = ['false', 'False', 'FALSE', 'tRuE', 'yEs', 'oN', '1', 'null', '']
+        for quote in ('', "'", '"'):
+            positives.extend(quote + text + quote for text in legacy_true)
+            negatives.extend(quote + text + quote for text in legacy_false)
+        for quote in ("'", '"'):
+            negatives.extend(quote + text + quote for text in ('true', 'True', 'TRUE', 'false', 'False', 'FALSE'))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'workflows').mkdir()
+            for values, expected in ((positives, {187}), (negatives, set())):
+                for value in values:
+                    with self.subTest(required=value):
+                        (root / 'workflows' / 'entry.yml').write_text(
+                            'on:\n  workflow_call:\n    secrets:\n      token:\n        required: ' + value + '\n')
+                        self.assertEqual(qualification.engine_blockers(root, 'workflows/entry.yml'), expected)
+
     def test_secret_binding_uses_only_direct_workflow_declarations(self):
         cases = (
             ("'on':\n  workflow_call:\n    secrets:\n      token:\n        required: true\n", True),

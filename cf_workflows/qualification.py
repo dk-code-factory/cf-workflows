@@ -103,7 +103,7 @@ HOST_BLOCKERS = {
     193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
 }
 DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152)
-USES = re.compile(r'^\s*(?:- )?uses: (workflows/[A-Za-z0-9_./-]+\.ya?ml)\s*$', re.M)
+LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".
 RELEASE_GAP = re.compile(r'after a released engine ships|no release contains')
@@ -332,7 +332,7 @@ def workflow_graph(root, workflow):
         if current in seen:
             continue
         seen.add(current)
-        pending.extend(USES.findall((root / current).read_text()))
+        pending.extend(_workflow_calls((root / current).read_text().splitlines()))
     return seen
 
 
@@ -390,6 +390,16 @@ def _mapping_items(lines, start=None):
             yield key, value, number
 
 
+def _required_true(value):
+    """yaml.v3 v3.0.1's resolved booleans and typed-bool legacy true strings.
+
+    Quoted true/True/TRUE stay strings and are not accepted by its bool decoder.
+    The legacy y/yes/on spellings are accepted as strings, including quotes.
+    """
+    return value in ('true', 'True', 'TRUE') or _literal_scalar(value) in {
+        'y', 'Y', 'yes', 'Yes', 'YES', 'on', 'On', 'ON'}
+
+
 def _required_secrets(lines):
     """Whether on.workflow_call declares a required secret, rather than forwarding one."""
     for key, value, on in _mapping_items(lines):
@@ -402,7 +412,7 @@ def _required_secrets(lines):
                 if key != 'secrets' or value:
                     continue
                 for _, value, declaration in _mapping_items(lines, secrets):
-                    if not value and any(key == 'required' and value == 'true'
+                    if not value and any(key == 'required' and _required_true(value)
                                          for key, value, _ in _mapping_items(lines, declaration)):
                         return True
     return False
@@ -453,46 +463,132 @@ STEP_CHILDREN = {'onResult', 'onComplete', 'onIncomplete', 'onError', 'onFailure
                  'finally', 'parallel', 'sequence'}
 
 
-def _executable_steps(lines):
-    """Only jobs.*.steps and the engine's nested control/lifecycle step lists."""
-    def walk(sequence, start):
-        for step in _step_sequence(sequence, start):
-            fields = list(_mapping_items(step))
-            yield step, fields
-            for key, value, number in fields:
-                if key in STEP_CHILDREN and not value:
-                    yield from walk(step, number)
-
+def _job_fields(lines):
     for key, value, jobs in _mapping_items(lines):
-        if key != 'jobs' or value:
+        if key == 'jobs' and not value:
+            for _, value, job in _mapping_items(lines, jobs):
+                if not value:
+                    yield list(_mapping_items(lines, job))
+
+
+def _literal_binding(value, where):
+    value = _literal_scalar(value)
+    require('${{' not in value, f'{where}: unresolved parameter or dynamic binding; '
+            'qualification needs a literal source projection')
+    return value
+
+
+def _definition_steps(lines):
+    definitions = {}
+    for key, value, root in _mapping_items(lines):
+        if key != 'step-definitions':
             continue
-        for _, value, job in _mapping_items(lines, jobs):
-            if value:
-                continue
-            for key, value, steps in _mapping_items(lines, job):
-                if key == 'steps' and not value:
-                    yield from walk(lines, steps)
+        require(not value, 'step-definitions: qualification needs a block-form mapping')
+        for name, value, definition in _mapping_items(lines, root):
+            require(not value, f'step definition {name}: qualification needs a block-form mapping')
+            for key, value, body in _mapping_items(lines, definition):
+                if key == 'step':
+                    require(not value, f'step definition {name}: qualification needs a block-form step')
+                    definitions[name] = _mapping_projection(lines, list(_mapping_items(lines, body)))
+    return definitions
+
+
+def _mapping_projection(lines, fields):
+    """Direct field blocks, dedented for a bounded source-only definition projection."""
+    result = {}
+    for index, (key, _, start) in enumerate(fields):
+        end = fields[index + 1][2] if index + 1 < len(fields) else len(lines)
+        # Stop the last field at its containing mapping boundary.
+        depth = len(lines[start]) - len(lines[start].lstrip(' '))
+        for number in range(start + 1, end):
+            if lines[number].strip() and not lines[number].lstrip().startswith('#'):
+                if len(lines[number]) - len(lines[number].lstrip(' ')) < depth:
+                    end = number
+                    break
+        result[key] = [line[depth:] if line.startswith(' ' * depth) else line
+                       for line in lines[start:end]]
+    return result
+
+
+def _executable_steps(lines):
+    """Actual steps with referenced literal definitions and lifecycle overrides projected.
+
+    This is bounded source traversal, not scheduling or parameter evaluation.
+    Only classification-relevant literals are consumed by callers; unresolved
+    bindings there reject explicitly. Unused definition bodies are never walked.
+    """
+    definitions, count = _definition_steps(lines), 0
+
+    def walk_step(step, stack):
+        nonlocal count
+        count += 1
+        require(count <= 4096, 'qualification step projection exceeds 4096 steps')
+        fields = list(_mapping_items(step))
+        uses = [value for key, value, _ in fields if key == 'use-definition']
+        if uses:
+            name = _literal_binding(uses[0], 'use-definition')
+            require(name not in stack, f'recursive step definition {name}')
+            require(len(stack) < 16, 'qualification step definition nesting exceeds 16')
+            require(name in definitions, f'unknown step definition {name}')
+            body = dict(definitions[name])
+            require('use-definition' not in body, f'step definition {name}: root aliases are unsupported')
+            # expandUse overlays every authored use field except these three.
+            body.update({key: block for key, block in _mapping_projection(step, fields).items()
+                         if key not in ('id', 'with', 'use-definition')})
+            yield from walk_step([line for block in body.values() for line in block], (*stack, name))
+            return
+        yield step, fields
+        for key, value, number in fields:
+            if key in STEP_CHILDREN:
+                if value:
+                    _literal_binding(value, f'{key} step list')
+                    require(value in ('[]', 'null', '~'), f'{key}: qualification needs block-form steps')
+                else:
+                    for child in _step_sequence(step, number):
+                        yield from walk_step(child, stack)
+
+    for fields in _job_fields(lines):
+        for key, value, steps in fields:
+            if key == 'steps' and not value:
+                for step in _step_sequence(lines, steps):
+                    yield from walk_step(step, ())
+
+
+def _workflow_calls(lines):
+    """Local edges only from actual jobs and executable (including projected) steps."""
+    mappings = [*_job_fields(lines), *(fields for _, fields in _executable_steps(lines))]
+    for fields in mappings:
+        for key, value, _ in fields:
+            if key == 'uses':
+                target = _literal_binding(value, 'uses')
+                if LOCAL_WORKFLOW.fullmatch(target):
+                    yield target
 
 
 def _agent_definitions(lines):
     """Literal agent paths from complete executable agent/run step mappings."""
     for step, fields in _executable_steps(lines):
-        if not any(key == 'uses' and _literal_scalar(value) == 'agent/run'
+        if not any(key == 'uses' and _literal_binding(value, 'uses') == 'agent/run'
                    for key, value, _ in fields):
             continue
         for key, value, number in fields:
-            if key != 'with' or value:
+            if key != 'with':
                 continue
+            require(not value, 'agent/run with: qualification needs a literal block-form mapping')
             for key, value, agent in _mapping_items(step, number):
                 if key != 'agent':
                     continue
-                if value and not value.startswith('${{'):
-                    yield _literal_scalar(value)
+                if value:
+                    literal = _literal_scalar(value)
+                    if '${{' in literal and not re.search(r'\$\{\{\s*parameters[.\[]', literal):
+                        continue  # Runtime conversation references are not definition paths.
+                    yield _literal_binding(value, 'agent/run agent')
                 elif not value:
                     for key, value, definitions in _mapping_items(step, agent):
-                        if key == 'definitions' and not value:
+                        if key == 'definitions':
+                            require(not value, 'agent catalog: qualification needs literal block-form definitions')
                             for _, path, _ in _mapping_items(step, definitions):
-                                yield _literal_scalar(path)
+                                yield _literal_binding(path, 'agent catalog definition')
 
 
 def engine_blockers(root, workflow):
