@@ -360,7 +360,8 @@ class Preflight(PreflightFixture):
         offered = copy.deepcopy(CAPABILITIES)
         offered['providers']['claude-sdk'] = ['admitted_roles', 'native_session', admission.CLAUDE_SKILL_PROFILE]
         # Rejected structurally, before any gate read or validator session (asserted by preflight()).
-        result = self.preflight(invocation={'options': {'tasks': [{'task': 'review', 'skill': 'lint-skill'}],
+        with patch.object(admission, 'SUPPLIED_SKILL_EXECUTION', False):
+            result = self.preflight(invocation={'options': {'tasks': [{'task': 'review', 'skill': 'lint-skill'}],
                                                         'finalizers': []}, 'skills': [skill]},
                                 transport=FakeTransport(offered), roots={'skills': skills}, deployment=skilled)
         self.assertEqual((result['preflight'], result['structural'], result['semantic']),

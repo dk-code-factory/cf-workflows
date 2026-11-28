@@ -350,7 +350,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     pr = identity(request["pr"])
     instructions = text(request.get("instructions"), "exact original instruction")
     execution_fingerprint = text(execution_fingerprint, "admitted execution fingerprint")
-    if not isinstance(controls, dict) or set(controls) - {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method", "settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry", "prompts", "policy"}:
+    if not isinstance(controls, dict) or set(controls) - {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method", "settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry", "prompts", "policy", "supplied_bindings"}:
         raise ValueError("unsupported YAML preparation input")
     mode = controls.get("mode", "fix")
     if mode not in MODES:
@@ -409,7 +409,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         raise ValueError("five explicit native definitions required")
     options = {key: value for key, value in controls.items()
                if key not in {"settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry",
-                              "prompts", "policy"}}
+                              "prompts", "policy", "supplied_bindings"}}
     prompts = custom_prompts(controls.get("prompts", []))
     policy = custom_policy(controls.get("policy", {}))
     allowed_options = {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method",
@@ -700,6 +700,20 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         for task in tasks:
             if task["kind"] == "fix" and task["id"] != "ci_repair":
                 task["alternatives_handoff"] = analyzed[0]["id"]
+    supplied = controls.get("supplied_bindings", {})
+    if not isinstance(supplied, dict) or set(supplied) - {task["id"] for task in tasks}:
+        raise ValueError("supplied skills must bind exact selected task occurrences")
+    for task in tasks:
+        if task["id"] not in supplied:
+            continue
+        binding = supplied[task["id"]]
+        if (not isinstance(binding, dict) or set(binding) != {"binding", "sha256", "name", "definition_digest"}
+                or any(not isinstance(binding[key], str) or not re.fullmatch(r"[a-f0-9]{64}", binding[key])
+                       for key in ("binding", "sha256", "definition_digest"))
+                or not isinstance(binding["name"], str) or not binding["name"]):
+            raise ValueError("malformed admitted supplied-skill binding")
+        task["supplied_skill"] = binding
+        task["definition_digest"] = binding["definition_digest"]
     options_of({"settings": controls.get("settings", {})})
     plan = {"format": FORMAT, "mode": mode, "logical_run": logical_run, "pr": pr, "instructions": instructions,
             "options": options, "settings": controls.get("settings", {}),

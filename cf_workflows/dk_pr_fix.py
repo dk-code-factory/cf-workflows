@@ -378,7 +378,9 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                             deployment=deployment, roles=role_catalog(install),
                             roots={**roots, 'repository': repository, INSTALL_ROOT: install}, transport=transport,
                             ledger=ledger, defaults=defaults,
-                            check=lambda admitted: _constraints(admitted, mode, workflow) if custom else (
+                            check=lambda admitted: _constraints(admitted, mode, workflow)
+                            if custom or not any(value for key, value in admitted['snapshot']['custom'].items()
+                                                 if key != 'skills') else (
                                 'custom', 'custom configuration inputs are not supported by the installed ' + workflow
                                 + ' entry; run them through cf-workflows:dk-pr-fix or cf-workflows:dk-pr-review'))
     if recovered is not None:
@@ -431,12 +433,25 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     request_bytes = admission.canonical(staged)
     reference = 'requests/' + hashlib.sha256(request_bytes).hexdigest() + '.json'
     inputs['request'] = reference
-    return {**result, 'workflow': workflow, 'installation': {'root': str(Path(install).resolve()),
+    prepared = {**result, 'workflow': workflow, 'installation': {'root': str(Path(install).resolve()),
                                                              'entry': entry, 'closure_digest': closure},
             'inputs': inputs,
             'state': {'namespace': str(namespace), 'mount': STATE_MOUNT, 'request': reference,
                       'previous_namespace': str(previous_state_namespace(home, snapshot['request']['pr']['repository'])),
                       'request_document': staged}}
+    from . import skill_installation
+    try:
+        specialized = skill_installation.prepare(result, install, namespace, roots, inputs, entry)
+    except (ValueError, OSError, KeyError) as error:
+        return _reject(result, 'custom.skills', str(error))
+    if specialized is not None:
+        prepared['specialization'] = specialized
+        prepared['inputs'] = specialized['inputs']
+        prepared['installation'] = {'root': specialized['root'], 'entry': entry,
+                                    'source_closure_digest': closure,
+                                    'specialization_digest': specialized['manifest']['key'],
+                                    'certified': False}
+    return prepared
 
 
 def _atomic_write(path, data):
@@ -491,6 +506,9 @@ def stage_request(prepared):
             raise ValueError('staged request conflict')
     else:
         _atomic_write(path, data)
+    if 'specialization' in prepared:
+        from .skill_installation import stage
+        prepared['installation']['closure_digest'] = stage(prepared['specialization'])
     return reference
 
 

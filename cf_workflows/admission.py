@@ -96,10 +96,10 @@ MAX_SKILL_RESOURCES = 128
 MAX_SKILL_CHILD_RESOURCES = 32
 MERGE_CAPABILITY = 'merge_guard'
 INPUT_CAPABILITY = 'durable_input'  # Engine-level: request-bound clarification gates.
-# Agent Workflow #139 admits skill selections only in an entry workflow with one literal agent; the
-# installed workflow dispatches occurrences through a reusable workflow, which needs agent-workflow #152,
-# and no release contains #139.
-SUPPLIED_SKILL_EXECUTION = False
+# Agent Workflow #152 supports reusable/catalog selections on its unreleased main.
+# Installed runs specialize a verified graph with exact literal skill controls; runtime support
+# and live acceptance remain pending a released engine.
+SUPPLIED_SKILL_EXECUTION = True
 
 VALIDATOR_ROLE = 'configuration-validator'
 BOOTSTRAP_DEFINITION = Path(__file__).resolve().parent / 'bootstrap' / 'configuration-validator.toml'
@@ -565,7 +565,7 @@ def resolve_skill(record, roots, path):
     for field in ('host', 'installed_version', 'qualified_name'):
         require(not isinstance(record, dict) or field not in record, path,
                 'host-installed skills are never discovered or supported; supply files pinned by digest')
-    fields(record, path, ('id', 'name', 'root', 'path', 'sha256', 'files'), ('entry', 'arguments', 'children'))
+    fields(record, path, ('id', 'name', 'root', 'path', 'sha256', 'files'), ('entry', 'arguments', 'children', 'model'))
     require(isinstance(record['id'], str) and IDENT.fullmatch(record['id']), path + '.id', 'invalid identifier')
     require(isinstance(record['name'], str) and len(record['name']) <= 64 and SKILL_NAME.fullmatch(record['name']),
             path + '.name', 'must be an unqualified portable skill name')
@@ -624,9 +624,13 @@ def resolve_skill(record, roots, path):
     require(isinstance(arguments, str) and '\0' not in arguments and len(arguments.encode('utf-8', 'surrogatepass'))
             <= MAX_TEXT, path + '.arguments', 'must be a string of at most 64 KiB without NUL')
     require('${{' not in arguments, path + '.arguments', 'skill arguments are literal; expressions are not admitted')
+    if 'model' in record:
+        require('${{' not in text(record['model'], path + '.model', 128), path + '.model',
+                'supplied skill model is a literal pinned model name')
     return {'id': record['id'], 'name': record['name'], 'root': record['root'], 'path': base,
             'entry': entry, 'sha256': tree, 'files': files, 'resources': resources, 'arguments': arguments,
-            'children': skill_children(record.get('children', []), resources, path + '.children')}
+            'children': skill_children(record.get('children', []), resources, path + '.children'),
+            **({'model': text(record['model'], path + '.model', 128)} if 'model' in record else {})}
 
 
 FRONTMATTER_KEY = re.compile(r'(name|description):(?: (.*))?')
@@ -1587,9 +1591,7 @@ def _admit(request, configuration, invocation, deployment, roles, roots, transpo
     if custom['skills'] and not SUPPLIED_SKILL_EXECUTION:
         result['preflight'] = 'rejected'
         result['error'] = {'path': 'custom.skills', 'message': 'supplied skills need session-scoped execution: '
-                           'Agent Workflow #139 does not admit skill selections in reusable workflows, '
-                           'which the installed workflow dispatches occurrences through (agent-workflow '
-                           '#152), and no released engine contains it'}
+                           'the installed graph and engine must admit occurrence-scoped skills'}
     elif semantic_required:
         # Structural success never substitutes for semantic acceptance of custom inputs.
         result['preflight'] = 'semantic_required'

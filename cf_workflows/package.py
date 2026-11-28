@@ -313,10 +313,51 @@ def _block(lines, start, indent):
 BUILTIN_STEPS = ('agent/run', 'input/wait')
 
 
+def _json_workflow(root, ref, document, closure, visited, active):
+    """Read generated JSON-as-YAML graphs with the same literal closure boundary."""
+    if ref in active:
+        raise PackageError(ref, 'workflow dependency cycle')
+    if ref in visited:
+        if active and not visited[ref]:
+            raise PackageError(ref, 'a called plugin workflow requires on.workflow_call')
+        return
+    visited[ref] = isinstance(document.get('on', {}).get('workflow_call'), dict)
+    if active and not visited[ref]:
+        raise PackageError(ref, 'a called plugin workflow requires on.workflow_call')
+    closure.add(ref)
+    base = PurePosixPath(ref).parent
+
+    def walk(value):
+        if isinstance(value, list):
+            for item in value:
+                walk(item)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key == 'uses' and item not in BUILTIN_STEPS:
+                    _workflow(root, workflow_ref(item, ref), closure, visited, (*active, ref))
+                elif key == 'files':
+                    if not isinstance(item, list) or any(not isinstance(path, str) for path in item):
+                        raise PackageError(ref, 'helper files must be literal paths')
+                    for path in item:
+                        _expand(root, local_path(str(base / path), ref), closure)
+                elif key == 'agent':
+                    if isinstance(item, str) and not item.startswith('${{'):
+                        _agent(root, local_path(str(base / item), ref), closure, ref)
+                    elif isinstance(item, dict):
+                        for path in item.get('definitions', {}).values():
+                            _agent(root, local_path(str(base / path), ref), closure, ref)
+                else:
+                    walk(item)
+    walk(document.get('jobs', {}))
+
+
 def _workflow(root, ref, closure, visited, active=()):
     """Add the local reusable-workflow closure of ref and its declared helper and agent paths."""
     if ref in active:
         raise PackageError(ref, 'workflow dependency cycle')
+    raw = _text(root, ref)
+    if raw.lstrip().startswith('{'):
+        return _json_workflow(root, ref, admission.load_json(raw), closure, visited, active)
     lines = None
     if ref not in visited:  # Scanned once; every call, even a later one, checks on.workflow_call.
         closure.add(ref)
