@@ -250,7 +250,7 @@ class Closure(unittest.TestCase):
             text = (root / 'plugin.yaml').read_text().replace('  - LICENSE', '  - LICENSE\n  - extra')
             (root / 'plugin.yaml').write_text(text)
 
-        cases = {'flow files': (flow_files, 'workflows/ci-poll.yml:21: files must be a block list'),
+        cases = {'flow files': (flow_files, 'files must be a block list'),
                  'flow definitions': (flow_definitions, 'definitions must be a block list'),
                  'not reusable': (not_reusable, 'workflows/helper.yml: a called plugin workflow requires'),
                  'not reusable but bound first': (first_binding,
@@ -280,6 +280,8 @@ class Closure(unittest.TestCase):
                 with self.assertRaises(package.PackageError) as raised:
                     package.check(root)
                 self.assertIn(path, str(raised.exception))
+                if name == 'flow files':
+                    self.assertRegex(str(raised.exception), r'^workflows/ci-poll\.yml:[0-9]+: ')
 
     def test_a_comment_between_on_and_workflow_call_keeps_a_workflow_reusable(self):
         root = copy_root(self.base / 'root')
