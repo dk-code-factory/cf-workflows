@@ -97,7 +97,10 @@
         "test_recovery.MountedBackup.test_publish_failure_rolls_back_all_roots_before_engine_restore",
         "test_recovery.SuppliedSkillRecovery.test_original_graph_skill_sources_receipt_and_modes_survive_total_loss",
         "test_recovery.SuppliedSkillRecovery.test_missing_original_tree_keeps_receipt_and_blocks_regeneration_after_restore",
-        "test_recovery.SuppliedSkillRecovery.test_changed_original_tree_or_unsafe_recorded_mode_refuses"
+        "test_recovery.SuppliedSkillRecovery.test_changed_original_tree_or_unsafe_recorded_mode_refuses",
+        "test_recovery.NamespaceInitialization.test_marker_initialization_retries_initial_and_final_collection_before_retaining_state",
+        "test_recovery.NamespaceInitialization.test_stale_initialization_exhausts_attempts_without_adopting_or_backing_up_namespace",
+        "test_recovery.NamespaceInitialization.test_ownerless_foreign_entries_and_bad_markers_refuse_without_retry"
       ],
       "status": {
         "parity": "not_implemented",

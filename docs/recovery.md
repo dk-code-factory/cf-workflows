@@ -92,7 +92,9 @@ also useful while application writers continue, with the snapshot checks below.
    in both roots. It keeps the copies only if no store committed during that
    interval (`PRAGMA data_version`), no store appeared or disappeared, and no
    store file was replaced. Otherwise the whole snapshot retries, up to
-   `attempts` times. Committed WAL records are included; an uncommitted
+   `attempts` times. A first namespace marker still being written also retries;
+   its unowned staging files are never retained. Stale initialization exhausts
+   the same limit instead of producing an incomplete namespace backup. Committed WAL records are included; an uncommitted
    transaction is not. Stores are opened read-write (never created) so SQLite
    can recover a hot rollback journal. Each copy is self-contained.
 3. Hashes and inode/timestamp versions of every retained file bracket those

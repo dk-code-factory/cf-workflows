@@ -177,6 +177,10 @@ class RecoveryError(ValueError):
     """The state, backup or upgrade cannot be used as it is."""
 
 
+class _InitializingNamespace(RecoveryError):
+    """An admissible first-marker write is incomplete; retry the whole snapshot."""
+
+
 def _sha256(path):
     digest = hashlib.sha256()
     with open(path, 'rb') as stream:
@@ -355,7 +359,20 @@ def mounted_namespaces(home):
             raise RecoveryError(str(error)) from error
         if not resource.exists():
             continue
-        if any(resource.iterdir()) and not (resource / MARKER).is_file():
+        marker = resource / MARKER
+        if not os.path.lexists(marker):
+            entries = list(resource.iterdir())
+            if not entries:
+                continue  # An empty, still unowned resource has no retained state.
+            if all(item.name.startswith('.staged-') and not item.is_symlink() and item.is_file()
+                   for item in entries):
+                # stage_request permits exactly this intermediate/leftover state
+                # while its first ownership marker is written atomically. Never
+                # adopt or back up those bytes before the marker is published.
+                raise _InitializingNamespace('mounted ownership marker is being initialized: ' + workspace.name)
+            if not os.path.lexists(marker):
+                raise RecoveryError('mounted state has no suite ownership marker: ' + workspace.name)
+        if not marker.is_file():
             raise RecoveryError('mounted state has no suite ownership marker: ' + workspace.name)
         found[workspace.name] = resource
     return found
@@ -409,23 +426,23 @@ def _snapshot(home, target, attempts, *, allow_upgrade=False):
 
 def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
     for _ in range(attempts):
-        collected = _collect(home)
-        stores, paths = collected['stores'], collected['paths']
-        files = {relative: name for relative, name in collected['files'].items()
-                 if not allow_upgrade or name != 'journal'}
-        # File hashes bracket all read transactions and copies. A changed checkpoint,
-        # new namespace or new artifact causes the whole cross-root snapshot to retry.
-        file_versions = {relative: _file_version(paths[relative]) for relative in files}
-        fingerprints = {relative: _sha256(paths[relative]) for relative in files}
-        modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
-                 if files[relative].startswith('specialization')}
-        if any(mode > 0o777 for mode in modes.values()):
-            raise RecoveryError('specialization files must not have setuid, setgid or sticky permission bits')
-        identities = {relative: (paths[relative].stat().st_dev, paths[relative].stat().st_ino)
-                      for relative in stores}
-        relatives = sorted(stores)
         probes, sources = [], []
         try:
+            collected = _collect(home)
+            stores, paths = collected['stores'], collected['paths']
+            files = {relative: name for relative, name in collected['files'].items()
+                     if not allow_upgrade or name != 'journal'}
+            # File hashes bracket all read transactions and copies. A changed checkpoint,
+            # new namespace or new artifact causes the whole cross-root snapshot to retry.
+            file_versions = {relative: _file_version(paths[relative]) for relative in files}
+            fingerprints = {relative: _sha256(paths[relative]) for relative in files}
+            modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
+                     if files[relative].startswith('specialization')}
+            if any(mode > 0o777 for mode in modes.values()):
+                raise RecoveryError('specialization files must not have setuid, setgid or sticky permission bits')
+            identities = {relative: (paths[relative].stat().st_dev, paths[relative].stat().st_ino)
+                          for relative in stores}
+            relatives = sorted(stores)
             probes = [_connect(paths[relative]) for relative in relatives]
             before = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
             for index, relative in enumerate(relatives):
@@ -470,6 +487,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                            for relative, value in file_versions.items())):
                 continue
             return versions, files, modes
+        except _InitializingNamespace:
+            continue
         finally:
             for connection in sources + probes:
                 connection.close()

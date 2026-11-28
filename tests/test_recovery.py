@@ -11,6 +11,7 @@ Unconfigured operations fail without a live fallback. Counts are fixture proxies
 no case measures or claims live cost, and none certifies an engine, provider or host.
 """
 from collections import Counter
+from contextlib import contextmanager, ExitStack
 import copy
 import hashlib
 import json
@@ -23,6 +24,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -49,6 +51,7 @@ import test_drafting as drafting_tests  # noqa: E402
 import test_prose as prose_tests  # noqa: E402
 import test_splitting as splitting_tests  # noqa: E402
 from test_publication import BASE, GRANTS, HEAD  # noqa: E402
+from test_dk_pr_fix import PreflightFixture as InstalledPreflightFixture  # noqa: E402
 
 INVENTORY = [row['name'] for row in json.loads((ROOT / 'baselines/inventory.json').read_text())['skills']]
 DRIVER = ROOT / 'tests' / 'fixtures' / 'dk_pr_fix_driver.py'
@@ -536,6 +539,124 @@ class Backup(unittest.TestCase):
         self.assertTrue(all(Path(path).is_absolute() for path in seen), seen)
 
 # -- Installed mounted roots and cross-root consistency ----------------------------------------------
+
+class NamespaceInitialization(InstalledPreflightFixture):
+    """A real first stage_request write racing either snapshot inventory window."""
+
+    def setUp(self):
+        super().setUp()
+        self.prepared = self.preflight()
+        self.assertEqual(self.prepared['preflight'], 'admitted', self.prepared.get('error'))
+        self.namespace = Path(self.prepared['state']['namespace'])
+        legacy = namespace(self.home)
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(legacy)}):
+            core.Ledger(self.repo, 'existing', PUBLISHED_PR).close()
+
+    @contextmanager
+    def paused_writer(self):
+        """Pause after the actual marker temporary is durable; always release and join."""
+        paused, release = threading.Event(), threading.Event()
+        errors = []
+        replace = os.replace
+
+        def marker_replace(source, target):
+            if Path(target) == self.namespace / dk_pr_fix.STATE_MARKER:
+                paused.set()
+                if not release.wait(5):
+                    raise AssertionError('backup did not release the paused marker writer')
+            return replace(source, target)
+
+        def write():
+            try:
+                dk_pr_fix.stage_request(self.prepared)
+            except BaseException as error:
+                errors.append(error)
+
+        writer = threading.Thread(target=write, name='recovery-marker-writer')
+
+        def finish():
+            release.set()
+            writer.join(5)
+            self.assertFalse(writer.is_alive(), 'marker writer did not finish')
+            if errors:
+                raise errors[0]
+
+        with patch.object(dk_pr_fix.os, 'replace', marker_replace):
+            writer.start()
+            try:
+                self.assertTrue(paused.wait(5), 'writer did not reach the marker publication')
+                self.assertFalse((self.namespace / dk_pr_fix.STATE_MARKER).exists())
+                yield finish
+            finally:
+                finish()
+
+    def test_marker_initialization_retries_initial_and_final_collection_before_retaining_state(self):
+        for window in (1, 2):
+            with self.subTest(collection_window=window), ExitStack() as stack:
+                shutil.rmtree(self.namespace, ignore_errors=True)
+                collect = recovery._collect
+                calls = Counter()
+                finish = None
+
+                def observe(home):
+                    nonlocal finish
+                    calls['collections'] += 1
+                    if calls['collections'] == window:
+                        finish = stack.enter_context(self.paused_writer())
+                    try:
+                        return collect(home)
+                    except recovery._InitializingNamespace:
+                        calls['initializations'] += 1
+                        finish()
+                        raise
+
+                target = self.base / ('backup-window-' + str(window))
+                with patch.object(recovery, '_collect', observe):
+                    manifest = recovery.backup(self.home, target, attempts=2)
+                self.assertEqual(calls, {'collections': window + 2, 'initializations': 1})
+                prefix = 'mounted/' + self.namespace.parents[1].name + '/'
+                self.assertEqual(manifest['files'][prefix + dk_pr_fix.STATE_MARKER]['file'], 'marker')
+                request = prefix + self.prepared['state']['request']
+                self.assertEqual(manifest['files'][request]['file'], 'request')
+                self.assertEqual((target / 'state' / request).read_bytes(),
+                                 admission.canonical(self.prepared['state']['request_document']))
+                self.assertEqual(recovery.verify(target), manifest)
+
+    def test_stale_initialization_exhausts_attempts_without_adopting_or_backing_up_namespace(self):
+        self.namespace.mkdir(parents=True)
+        staged = self.namespace / '.staged-interrupted'
+        staged.write_bytes(b'partial marker')
+        target = self.base / 'stale backup'
+        with patch.object(recovery, '_collect', wraps=recovery._collect) as collect, \
+                self.assertRaisesRegex(recovery.RecoveryError, 'kept changing'):
+            recovery.backup(self.home, target, attempts=3)
+        self.assertEqual(collect.call_count, 3)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.namespace.iterdir()), [staged])
+        self.assertEqual(staged.read_bytes(), b'partial marker')
+
+    def test_ownerless_foreign_entries_and_bad_markers_refuse_without_retry(self):
+        for kind in ('foreign', 'staged-directory', 'staged-link', 'bad-marker'):
+            with self.subTest(kind=kind):
+                shutil.rmtree(self.namespace, ignore_errors=True)
+                self.namespace.mkdir(parents=True)
+                staged = self.namespace / '.staged-interrupted'
+                if kind == 'foreign':
+                    (self.namespace / 'foreign.json').write_text('{}')
+                elif kind == 'staged-directory':
+                    staged.mkdir()
+                elif kind == 'staged-link':
+                    staged.symlink_to(self.repo / 'AGENTS.md')
+                else:
+                    (self.namespace / dk_pr_fix.STATE_MARKER).write_bytes(b'wrong owner')
+                    staged.write_bytes(b'partial marker')
+                target = self.base / (kind + ' backup')
+                with patch.object(recovery, '_collect', wraps=recovery._collect) as collect, \
+                        self.assertRaisesRegex(recovery.RecoveryError, 'ownership marker'):
+                    recovery.backup(self.home, target, attempts=3)
+                self.assertEqual(collect.call_count, 1)
+                self.assertFalse(target.exists())
+
 
 class MountedBackup(unittest.TestCase):
     """Cross-root recovery in addition to the existing library-path boundary checks."""
