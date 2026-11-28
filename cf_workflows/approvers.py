@@ -386,7 +386,11 @@ def installed_preflight(*, request, head, deployment, repository, transport, ove
         return {**admitted, 'preflight': 'rejected',
                 'error': {'path': 'request.pr', 'message': 'approvers need a pull request'}}
     home = Path(home) if home is not None else dk_pr_fix.state_home()
-    namespace = dk_pr_fix.state_namespace(home, pr['repository'])
+    try:
+        namespace = dk_pr_fix.state_namespace(home, repository, repository=pr['repository'])
+    except (OSError, ValueError) as error:
+        return {**admitted, 'preflight': 'rejected',
+                'error': {'path': 'state', 'message': str(error)}}
     for other, name in ((repository, 'repository'), (install, 'installation')):
         if not dk_pr_fix._disjoint(namespace, other):
             return {**admitted, 'preflight': 'rejected',
@@ -400,4 +404,5 @@ def installed_preflight(*, request, head, deployment, repository, transport, ove
             'inputs': {'request': reference, 'head': head, 'override': {} if checked is None else checked,
                        'turns': snapshot['options']['turns']['value']},
             'state': {'namespace': str(namespace), 'mount': dk_pr_fix.STATE_MOUNT, 'request': reference,
+                      'previous_namespace': str(dk_pr_fix.previous_state_namespace(home, pr['repository'])),
                       'request_document': staged}}

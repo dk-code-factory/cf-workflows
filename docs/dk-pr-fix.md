@@ -1,9 +1,10 @@
 # Installed dk-pr-fix workflow
 
 `cf-workflows:dk-pr-fix` is Agent Workflow's portable PR-fix example, extracted
-into an installed resource closure. It is not runnable yet: no released engine
-runs an installed package against a separate checkout, and no engine mounts the
-state namespace into its helpers (see [What remains blocked](#what-remains-blocked)).
+into an installed resource closure. The helper workflows declare the engine
+persistent-state resource and preflight stages requests at its host namespace.
+Supported execution still needs a released engine and verified native-session
+evidence (see [What remains blocked](#what-remains-blocked)).
 
 ## Installed closure
 
@@ -198,38 +199,73 @@ configuration-validator task and durable input gates ([semantic assessment](sema
 
 ## State namespace
 
-Application state lives in
-`$XDG_STATE_HOME/cf-workflows/repositories/<sha256(repository)[:32]>` (fallback
-`~/.local/state`). It is outside the plugin installation and every target
-checkout. Helper containers receive it at `/cf-workflows-state` through
-`CF_WORKFLOWS_STATE`. Helpers reject a missing or relative path, a symlink, and
-a directory that overlaps the checkout.
+Application state uses Agent Workflow's package-private `persistent-state`
+resource `ledger`. Every reusable workflow containing helper containers
+(`helper.yml`, `native.yml`, `ci-poll.yml`, `cycle.yml` and `publication.yml`)
+declares it explicitly:
+
+```yaml
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
+```
+
+The helper environment sets `CF_WORKFLOWS_STATE: /cf-workflows-state`.
+The engine chooses the host directory; workflow YAML contains no host path:
+
+```text
+${XDG_STATE_HOME:-$HOME/.local/state}/agent-workflow/plugin-state/repositories/<workspace-sha256>/cf-workflows/ledger
+```
+
+`workspace-sha256` is the full lowercase SHA-256 of the UTF-8 bytes of the
+canonical absolute target checkout path. Preflight uses that same derivation
+when it stages the private request. Relative `XDG_STATE_HOME` and existing
+symlink or non-directory ancestors reject before staging. The engine repeats
+its location and mount checks before creating a container, including separation
+from the workspace, engine state and reserved mounts. Helpers also reject a
+missing or relative mounted path, a symlink, and overlap with the target checkout.
+
+A different checkout path gets a different namespace, even for the same GitHub
+repository. A symlink naming the same checkout resolves to the same namespace.
+Package versions, selected skills and engine run IDs do not change the path;
+fresh and replacement runs share the ledger resource and repository writer
+lease. The package name and resource name are persistent storage identities.
+Agent Workflow #149 supplies this contract on unreleased source; its merge alone
+does not establish a supported release or native-provider behavior.
 
 Each logical run has its own SQLite ledger, `runs/<sha256(logical_run)>.sqlite`,
 which holds claims, submissions, reservations, deadlines, operations, publication
 intents and local commits. Run text never forms a path, and runs that differ only
-by case stay separate. The repository namespace also holds the writer lease and
-the content-addressed `artifacts/`, `preparations/` and `requests/` stores. This
-is a deliberate refinement of the contract's per-run partitioning. The lease
-fences the shared Git index across runs, so it must be visible to every run.
-Content-addressed records are immutable and named by digest, so sharing them
-cannot mix two runs' state. The marker `.owned-by-cf-workflows-dk-pr-fix`
-(format `cf-workflows-dk-pr-fix-v1`) claims a directory only while it is empty
-apart from the marker's own `.staged-*` files. So dk-workflows settings,
-`.pr-fix-state` and other existing state are never adopted or imported. Back up
-the namespace together with the engine's recovery bundle.
+by case stay separate. The shared resource also holds the writer lease and
+content-addressed `artifacts/`, `preparations/` and `requests/` stores. The marker
+`.owned-by-cf-workflows-dk-pr-fix` (format `cf-workflows-dk-pr-fix-v1`) claims a
+directory only while empty apart from the marker's own `.staged-*` files.
+Existing dk-workflows, portable-example and prior unmounted cf-workflows state
+is never adopted or imported automatically. If the former
+`$XDG_STATE_HOME/cf-workflows/repositories/<repository-hash[:32]>` namespace
+contains any retained data, installed preflight and request staging refuse to
+start. Stop all writers, back it up and explicitly migrate the applicable
+namespace to the engine-selected resource; do not create a fresh ledger while
+old claims or publication intents remain elsewhere. Old repository-keyed state
+cannot be assigned to a checkout automatically when several clones exist.
 
-No engine can mount this namespace yet. Agent Workflow `8758775` binds only
-`/workspace`, a fresh per-launch `/state`, `/engine-lifetime`, its guardian,
-`/actions` and, for grouped runs, `/engine-task-state` into a helper container,
-and no workflow, package or `agents.yml` field adds another bind
-([Agent Workflow #149](https://github.com/dk-code-factory/agent-workflow/issues/149)).
-The per-launch `/state` does not survive the step, and the workspace is the
-target checkout the namespace must stay outside of, so neither stands in.
-`StateMountBlocker` in `tests/test_dk_pr_fix.py` pins this: every helper names
-`/cf-workflows-state`, the package status and runtime prerequisites report the
-missing mount, and, with `CF_AGENT_WORKFLOW` set, the pinned engine source binds
-exactly those fixed targets.
+For backup, stop all controllers and other writers using the target, take the
+engine recovery bundle and separately archive the corresponding
+`plugin-state/repositories/<workspace-sha256>/` tree. Preserve modes, ownership
+and SQLite sidecars; the engine bundle does not include mutable package state.
+Keep both backups together privately. Restore the application tree into the
+engine-selected namespace before restoring/resuming the engine, with compatible
+container UID/GID ownership. Moving the checkout, changing state home, renaming
+the package or resource selects another location: migrate state explicitly while
+writers are stopped. A package upgrade under the same name reuses state, so suite
+schema migration and uncertain effects remain application responsibilities.
+The engine does not lock or garbage-collect application records.
+
+`PersistentState` in `tests/test_dk_pr_fix.py` checks the declarations, namespace
+partitioning and canonical-path behavior. The relocated helper restart test
+reopens the same resource in a fresh interpreter and reuses the original request
+snapshot and preparation with zero new GitHub reads. These tests exercise the
+Python helpers and source contract; they do not certify a real container mount.
 
 **Engine task state.** The engine's `durable-task-state-v1` service (grouped
 runs, `/engine-task-state`) retains claims, allowance reservations and absolute
@@ -386,41 +422,33 @@ references and admitted assets) and
 [#139](https://github.com/dk-code-factory/agent-workflow/issues/139)
 (sessions with host and repository skill and plugin discovery disabled, and
 observed evidence of the session's plugin set) are merged on its `main`
-(`8758775`). They are no longer missing capabilities. What still blocks each
-acceptance criterion:
+along with persistent-state support from
+[#149](https://github.com/dk-code-factory/agent-workflow/issues/149). The
+installed YAML now consumes that declaration. Remaining acceptance gates:
 
-- **State mount**
-  ([Agent Workflow #149](https://github.com/dk-code-factory/agent-workflow/issues/149)).
-  No engine mounts the [state namespace](#state-namespace) into helper
-  containers, so every helper step would reject and the graph cannot run even
-  from unreleased source. This blocks the relocated read-only run against a
-  separate target and the end-to-end proof that instructions, identities and
-  resource references reach every stage.
-- **Engine release.** No published release contains #129, #130 or #139 (the
-  newest tag is `v0.2.1`; the plugin pins the unreleased `0.2.2`). A supported
-  run, and with it the separate verifier engine session and the session
-  isolation evidence, needs that release and the state mount.
-- **Packaged fixture execution**
-  ([Agent Workflow #150](https://github.com/dk-code-factory/agent-workflow/issues/150)).
-  `plugin test` rejects container jobs, so the installed graph has no
-  deterministic engine-side smoke run ([packaging](packaging.md#what-remains-blocked)).
-  Whether a failing mandatory helper call blocks its YAML dependents is
-  therefore not exercised on any engine.
+- **Engine release.** No published release contains the installed package,
+  isolated native sessions and persistent-state capabilities. The newest tag is
+  `v0.2.1`; the plugin pins the unreleased `0.2.2`. A supported relocated run and
+  separate verifier engine session need that release.
+- **Packaged fixture execution.** The toolchain integration and scripted
+  container/action-v1 fixtures belong to #36. Mandatory `github_token` bindings
+  need synthetic fixture secrets
+  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)).
+  Python helper tests alone do not prove the YAML graph's dependency, failure
+  and recovery behavior.
 - **Live acceptance.** Session isolation probes, real provider sessions and
   GitHub publication each need separately authorized live evidence
   ([qualification](qualification.md)).
 - Every publication kind, merge included, is helper-side only until the
   workflow runs ([exact-intent publication](publication.md#what-remains)).
 - Proof that budgets, occurrences and continuation hold across real engine runs
-  and native sessions needs the state mount and a release. The fixtures
+  and native sessions needs an engine run and a release. The Python fixtures
   exercise only the helpers.
 - Semantic admission of custom inputs through a real engine: the validator task
-  needs an engine operation receipt or a validator-only read-only tool policy
-  ([Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151);
-  [engine binding](semantic.md#engine-binding)).
-- Supplied-skill bindings ([skills.md](skills.md)): #139 admits a selection
-  only in the entry workflow, and each occurrence runs through the reusable
-  `native.yml`
-  ([Agent Workflow #152](https://github.com/dk-code-factory/agent-workflow/issues/152)).
+  consumes the engine receipt/read-only policy contract in #12
+  ([engine binding](semantic.md#engine-binding)).
+- Supplied-skill bindings ([skills.md](skills.md)) consume the engine
+  reusable-workflow selection contract in #16; that integration and its native
+  evidence are separate from the state resource.
 
 No local launcher, controller or second agent loop stands in for these.

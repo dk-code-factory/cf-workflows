@@ -61,7 +61,9 @@
         "test_dk_pr_fix.RelocatedReadOnlyRun.test_preparation_and_first_claim_from_installed_resources",
         "test_dk_pr_fix.Preflight.test_default_plan_maps_admitted_options_to_declared_inputs",
         "dk_pr_fix.test_app.AppTests.test_independent_verifier_must_account_for_every_original_finding",
-        "test_dk_pr_fix_continuation.Continuation.test_relevant_changes_refresh_only_affected_occurrences"
+        "test_dk_pr_fix_continuation.Continuation.test_relevant_changes_refresh_only_affected_occurrences",
+        "test_dk_pr_fix.PersistentState.test_every_helper_container_declares_the_same_resource",
+        "test_dk_pr_fix.PersistentState.test_namespace_matches_engine_workspace_package_and_resource_contract"
       ],
       "composed": [
         "test_dk_pr_fix_responses.BeforeReview.test_dk_workflows_255_replies_settle_before_a_failing_review_and_survive_resume",
@@ -73,7 +75,10 @@
         "test_recovery.Helpers.test_codex_host_partial_run_survives_backup_and_restore",
         "test_recovery.Helpers.test_claude_host_partial_run_survives_backup_and_restore",
         "test_dk_pr_fix.Preflight.test_publication_needs_enabled_permission_and_explicit_authorization",
-        "test_dk_pr_fix_alignment.InstalledGate.test_verified_mismatch_at_the_current_head_keeps_a_fix_run_unready"
+        "test_dk_pr_fix_alignment.InstalledGate.test_verified_mismatch_at_the_current_head_keeps_a_fix_run_unready",
+        "test_dk_pr_fix.RelocatedReadOnlyRun.test_helper_restart_reuses_preparation_from_engine_selected_state",
+        "test_dk_pr_fix.Preflight.test_staging_refuses_a_changed_namespace_ancestor_before_writing",
+        "test_dk_pr_fix.Preflight.test_previous_repository_keyed_state_requires_explicit_migration"
       ],
       "status": {
         "parity": "not_implemented",
@@ -82,7 +87,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed in the plugin descriptor, but the installed workflow has never run through an engine. Agent Workflow #129/#130 are on its main but no release contains them, and no engine mounts the state namespace that every helper step needs into helper containers (Agent Workflow #149), so the graph cannot run even from unreleased source; plugin test cannot exercise it until the fixture runner accepts container jobs (Agent Workflow #150). Retained allowances, scoped refresh and failing mandatory helper calls (#15) are therefore fixture-verified only at the helpers, and whether the YAML blocks their dependents is not exercised on any engine. Supplied skills (#16) stay rejected at preflight: #139 admits a skill selection only in the entry workflow, and each occurrence runs through the reusable native.yml (Agent Workflow #152). No host/provider/engine combination is verified and live acceptance needs separate authorization."
+      "remaining": "Listed in the plugin descriptor with ledger persistent-state declarations on every helper-containing reusable workflow. Preflight stages requests at the engine-selected namespace keyed by the canonical checkout path, package cf-workflows and resource ledger; Agent Workflow #149 is consumed from unreleased source. Helper and source-contract tests do not establish real container mounts or installed YAML execution. Packaged deterministic fixture integration belongs to #36, semantic validator transport to #12 and supplied-skill integration to #16. Supported relocated runtime, retained budgets across real sessions, session isolation and separate verifier evidence still require a released engine and separately authorized live acceptance. No host/provider/engine combination is verified. Agent Workflow #149, Agent Workflow #150 and Agent Workflow #152 are merged upstream, but no release contains them; packaged fixture integration consumes #150 and supplied-skill integration consumes #152. The required github_token binding additionally waits for synthetic fixture secrets (Agent Workflow #187), so successful installed control-flow evidence is still pending."
     },
     {
       "skill": "dk-pr-review",
