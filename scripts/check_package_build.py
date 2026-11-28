@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
-# Development source with #149-#152 merged; no released engine contains these capabilities.
-TOOLCHAIN_COMMIT = 'a2346099c92b62249f5c9e672846922caeed90ee'
+# Development source with #149-#152 and #187 merged; no released engine contains these capabilities.
+TOOLCHAIN_COMMIT = '58eaf676154448e26e0e599ec19b0a2d5b0f8170'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -255,7 +255,14 @@ def verify(cli, work, output=None):
             'closure_digest': source['closure_digest'], 'source_digest': report['source_digest'],
             'package_digest': report['package_digest'], 'payload_files': len(payload),
             'generated': list(GENERATED), 'fixture_cases': len(fixtures['cases']),
-            'fixture_evidence': fixtures['evidence']}
+            'fixture_evidence': fixtures['evidence'],
+            'fixture_helpers': [
+                {'case': case['name'], 'executions': case['invocation-count'],
+                 'operations': [call['input']['operation'] for call in case.get('invocations', [])
+                                if call['uses'] == 'action-v1' and call['phase'] == 'execute'],
+                 'recovery': [call['phase'] for call in case.get('invocations', [])
+                              if call['phase'] in ('reconcile', 'validate_checkpoint')]}
+                for case in fixtures['cases'] if case.get('invocation-count', 0)]}
 
 
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):

@@ -153,13 +153,13 @@ each descriptor workflow through local `uses:` calls and examines declarations:
 
 | Graph feature | Current fixture gap | Rows |
 | --- | --- | --- |
-| `on.workflow_call.secrets` declares a required secret | [Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187): fixtures cannot bind synthetic required secrets | all but the three configuration entries |
 | A literal or catalog-selected agent definition contains the root `tool-policy: read-only` field | [Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188): the synthetic native runner cannot admit the policy and supply controller grant evidence | `dk-repo-onboard`, `dk-config`, `dk-preferences` |
 
-The second check reads the referenced definition bytes. A role or workflow named
-"read-only" is no evidence of a policy. Optional secrets and forwarded secret
-values are not required-secret declarations. Each row's `remaining` must name
-its applicable issue as `Agent Workflow #N`, and cannot cite either current
+The policy check reads the referenced definition bytes. A role or workflow named
+"read-only" is no evidence of a policy. Required-secret declarations remain graph requirements. The pinned source now
+supplies that fixture capability through #187; they do not derive a current blocker.
+Optional secrets and forwarded values are not required-secret declarations. Each row's `remaining` must name
+its applicable issue as `Agent Workflow #N`, and cannot cite the current
 fixture gap when its graph does not require it. These are deterministic test
 limitations; they do not prove that the corresponding live runtime is broken.
 
@@ -188,16 +188,17 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`a2346099c92b62249f5c9e672846922caeed90ee`. That source contains:
+`58eaf676154448e26e0e599ec19b0a2d5b0f8170`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
 | [#149](https://github.com/dk-code-factory/agent-workflow/issues/149) | Declared persistent package state mounted in helper containers | Local declarations and namespace staging still need installed execution and recovery evidence |
-| [#150](https://github.com/dk-code-factory/agent-workflow/issues/150) | Scripted container and action-v1 helper boundaries in plugin fixtures | Required-secret binding is a separate fixture gap (#187) |
+| [#150](https://github.com/dk-code-factory/agent-workflow/issues/150) | Scripted container and action-v1 helper boundaries in plugin fixtures | Installed approvers fixtures exercise scripted dispatch and recovery; helper Python does not execute |
 | [#151](https://github.com/dk-code-factory/agent-workflow/issues/151) | Controller evidence for `tool-policy: read-only` in the pinned local Claude SDK profile | Suite bindings require an empty native-tool grant because all permitted source bytes arrive in typed input; Codex and broader grants reject |
 | [#152](https://github.com/dk-code-factory/agent-workflow/issues/152) | Admitted skill selections through reusable workflows and catalog agents | Optional skill profiles, native fixture support, retained artifacts and changed-skill reuse still need their own evidence |
+| [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) | Explicit synthetic fixture secret bindings, forwarded to reusable calls and reopen/resume, with report redaction | Installed approvers fixtures exercise the unchanged graph with scripted action-v1 responses; no host credentials or helper process |
 
-Those four issue numbers are source provenance, not current missing engine
+Those five issue numbers are source provenance, not current missing engine
 features, so the row checker rejects them in `remaining`. No engine release
 contains these capabilities yet. Source availability, integration tests and
 structural checks cannot establish released-engine compatibility, native
@@ -246,9 +247,9 @@ and fail-closed unconfigured fixture operations.
   include persistent package state, container fixtures, the restricted native
   policy and reusable skill selections. A reproducible development build
   verifies none of these as a supported released combination.
-- [Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)
-  prevents required-secret PR helper fixtures from dispatching. The
-  configuration entries instead need synthetic native policy admission and
+- Required-secret PR helper fixtures can dispatch scripted action-v1 boundaries
+  using explicit synthetic bindings from the pinned source (#187). The
+  configuration entries still need synthetic native policy admission and
   controller receipts under [#188](https://github.com/dk-code-factory/agent-workflow/issues/188).
   Admission-rejection fixtures are not successful native-session evidence.
 - All 29 installed host entries need structured per-role admission evidence
@@ -419,10 +420,10 @@ not establish a verified combination or change the matrix status.
   check, test and release validation from that release. Reproducible packages
   for both hosts are shown only against development source
   ([build check](packaging.md#reproducible-builds-against-unreleased-source)).
-- Installed PR helper/container smoke after synthetic secret bindings
-  (Agent Workflow #187), and successful configuration-policy fixtures after
-  native grant support (Agent Workflow #188). Existing rejection cases cannot
-  substitute for either success path.
+- Broader installed PR orchestration beyond the scripted approvers override
+  success and recovery paths, and successful configuration-policy fixtures after
+  native grant support (Agent Workflow #188). Scripted helper responses do not
+  execute Python helpers, containers or native sessions.
 - For admitted supplied-skill paths, actual native fixture execution (Agent Workflow
   #190), supported profile coverage and retained resources. Changed graphs currently
   rerun siblings; scoped attested task identities are needed to preserve unaffected

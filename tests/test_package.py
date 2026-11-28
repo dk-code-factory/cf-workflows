@@ -481,8 +481,16 @@ class PackageBuild(unittest.TestCase):
         summary = build_check.main(Path(os.environ['CF_AGENT_WORKFLOW']))
         self.assertEqual(summary['toolchain_commit'], build_check.TOOLCHAIN_COMMIT)
         self.assertEqual(summary['targets'], ['claude', 'codex'])
-        self.assertEqual(summary['fixture_cases'], 32)
+        self.assertEqual(summary['fixture_cases'], 34)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
+        self.assertEqual(summary['fixture_helpers'], [
+            {'case': 'approvers-override-helper-recovery', 'executions': 3,
+             'operations': ['snapshot_request', 'approvers_collect', 'approvers_check'],
+             'recovery': ['validate_checkpoint'] * 3},
+            {'case': 'approvers-override-lost-response', 'executions': 3,
+             'operations': ['snapshot_request', 'approvers_collect', 'approvers_check'],
+             'recovery': ['reconcile', 'validate_checkpoint']},
+        ])
         self.assertFalse(summary['released'])
 
 
@@ -508,15 +516,15 @@ class InventoryStatus(unittest.TestCase):
         self.assertEqual(status['inventory_rows'], 29)
         self.assertFalse(status['releasable'])
         missing = {item['prerequisite'] for item in status['blockers']}
-        self.assertEqual([item['prerequisite'] for item in status['blockers'][:3]],
-                         ['engine release', 'plugin test secrets', 'plugin test native policy'])
+        self.assertEqual([item['prerequisite'] for item in status['blockers'][:2]],
+                         ['engine release', 'plugin test native policy'])
         blockers = {item['prerequisite']: item['missing'] for item in status['blockers']}
-        self.assertIn('agent-workflow#187', blockers['plugin test secrets'])
+        self.assertNotIn('plugin test secrets', blockers)
         self.assertIn('agent-workflow#188', blockers['plugin test native policy'])
         # Merged upstream capabilities are not listed as missing; only their release is.
         self.assertFalse({'agent-workflow#130', 'agent-workflow#131', 'agent-workflow#132',
                           'agent-workflow#133'} & missing)
-        self.assertTrue({'engine release', 'plugin test secrets', 'plugin test native policy', 'cf-workflows', 'cf-workflows:dk-pr-fix',
+        self.assertTrue({'engine release', 'plugin test native policy', 'cf-workflows', 'cf-workflows:dk-pr-fix',
                          'cf-workflows:dk-pr-review', 'cf-workflows:dk-pr-iter', 'cf-workflows:dk-pr-feedback-read',
                          'cf-workflows:dk-pr-feedback-address', 'cf-workflows:dk-pr-feedback-reply',
                          'cf-workflows:dk-plain-english', 'cf-workflows:dk-asd-ste100',

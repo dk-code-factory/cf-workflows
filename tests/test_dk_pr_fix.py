@@ -262,7 +262,7 @@ class PersistentState(unittest.TestCase):
         row = next(row for row in matrix['rows'] if row['skill'] == 'dk-pr-fix')
         self.assertEqual(row['status']['native_execution'], 'pending')
         self.assertNotIn('Agent Workflow #149', row['remaining'])
-        for number in (187, 191, 193):
+        for number in (191, 193):
             self.assertIn(f'Agent Workflow #{number}', row['remaining'])
         qualification = (ROOT / 'docs' / 'qualification.md').read_text()
         self.assertIn('Delivered source capabilities', qualification)

@@ -599,7 +599,7 @@
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml",
-      "reason": "Installed input, policy and secret admission rejection fixtures (#36/#26); no upstream counterpart (docs/packaging.md)."
+      "reason": "Installed admission rejections and scripted helper dispatch/recovery fixtures (#36/#26); no upstream counterpart (docs/packaging.md)."
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/configuration.yaml",

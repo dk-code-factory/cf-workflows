@@ -432,9 +432,10 @@ installed YAML now consumes that declaration. Remaining acceptance gates:
   `v0.2.1`; the plugin pins the unreleased `0.2.2`. A supported relocated run and
   separate verifier engine session need that release.
 - **Packaged fixture execution.** The toolchain integration and scripted
-  container/action-v1 fixtures belong to #36. Mandatory `github_token` bindings
-  need synthetic fixture secrets
-  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)).
+  container/action-v1 fixtures belong to #36. The pinned source supplies synthetic `github_token` bindings
+  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187));
+  installed approvers fixtures exercise scripted helper dispatch and recovery.
+  Full dk-pr-fix orchestration remains unverified.
   Python helper tests alone do not prove the YAML graph's dependency, failure
   and recovery behavior.
 - **Live acceptance.** Session isolation probes, real provider sessions and

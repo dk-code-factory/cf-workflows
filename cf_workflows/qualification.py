@@ -91,10 +91,14 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
 
 
 # Current deterministic-fixture gaps, derived from the actual installed graph.
-# Agent Workflow #149-#152 are present in the pinned development source. Their
+# Agent Workflow #149-#152 and #187 are present in this exact development source. Their
 # release and integration evidence stay pending; they are not absent features.
+DEVELOPMENT_ENGINE_COMMIT = '58eaf676154448e26e0e599ec19b0a2d5b0f8170'
+ENGINE_REQUIREMENTS = {
+    187: 'its workflow requires synthetic fixture secret bindings',
+    188: 'its native definition requests controller-evidenced read-only policy',
+}
 ENGINE_BLOCKERS = {
-    187: 'its workflow requires secrets that plugin fixtures cannot bind synthetically',
     188: 'its native definition requests a read-only policy that plugin fixtures cannot admit or evidence',
 }
 # These gaps apply to every installed entry, independently of its YAML graph.
@@ -102,7 +106,7 @@ HOST_BLOCKERS = {
     191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
     193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
 }
-DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152)
+DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187)
 LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".
@@ -591,13 +595,14 @@ def _agent_definitions(lines):
                                 yield _literal_binding(path, 'agent catalog definition')
 
 
-def engine_blockers(root, workflow):
-    """Current fixture issue numbers required by the installed graph of `workflow`.
+def engine_requirements(root, workflow):
+    """Fixture capability issue numbers required by the installed graph of `workflow`.
 
     A required secret derives #187. A literal/catalog agent definition with the
     root `tool-policy: read-only` field derives #188. The latter follows actual
     definition bytes, never a workflow or role name. Optional supplied-skill
     specialization and runtime/live evidence are separate remaining criteria.
+    A requirement stays present after its capability ships; it is not a blocker.
     """
     root, found = Path(root), set()
     for path in workflow_graph(root, workflow):
@@ -612,6 +617,16 @@ def engine_blockers(root, workflow):
                    for key, value, _ in _mapping_items(definition.read_text().splitlines())):
                 found.add(188)
     return found
+
+
+def engine_blockers(root, workflow):
+    """Required fixture capabilities still absent from DEVELOPMENT_ENGINE_COMMIT.
+
+    The pinned source and real package fixture check exercise #187's bindings,
+    reusable forwarding and SQLite recovery. Required production secrets remain
+    graph requirements; they no longer imply a missing fixture API.
+    """
+    return engine_requirements(root, workflow) & set(ENGINE_BLOCKERS)
 
 
 def check_engine_blockers(matrix, root, workflows):

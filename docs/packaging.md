@@ -111,8 +111,8 @@ as JSON, and exits 1 on a diagnostic. The status:
 - lists each skill with its inventory parity status (currently
   `not_implemented`);
 - reports runtime qualification as `releasable: false` with its blockers: the
-  missing engine release, the fixture runner's missing synthetic-secret input
-  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)),
+  missing engine release and native-policy fixture evidence
+  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)),
   the non-runnable suite, every listed row without implemented parity, and the
   [acceptance matrix](qualification.md#release-readiness) blockers (pending live
   procedures, no verified combination, rows without native evidence). Package
@@ -199,7 +199,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`a2346099c92b`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`58eaf6761544`, Agent Workflow `main`
 with #129–#133, #138, #139 and #149–#152) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
@@ -243,46 +243,49 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `a2346099c92b` also ships #149–#152.
+capabilities. Development source `58eaf6761544` also ships #149–#152 and synthetic fixture secret bindings (#187).
 Package verification consumes its container-aware fixture runner; the related
 state, policy and supplied-skill integrations retain their own issue scopes.
-Three packaging gates remain:
+Two packaging gates remain:
 
 - **Engine release.** No published release contains the toolchain and new
   capabilities; the pinned `0.2.2` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
-- **Synthetic fixture secrets.** The fixture schema has no secret bindings
-  ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)).
-  PR entries require `github_token`, so they reject before helper dispatch.
-  The production secret requirement stays intact.
-
 - **Native policy fixtures.** The synthetic native runner cannot admit the
   dedicated read-only configuration policy or emit its controller grant receipts
   ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)).
   The production policy stays required; its supported runtime is the pinned
   local Claude SDK with no native file tools.
 
-The checked-in `fixtures/smoke.yaml` contains 32 rejection cases: required-input
-rejection for 26 entries, policy admission rejection for the three configuration
-entries, a valid PR request rejected for its missing secret, and valid
-`dk-config` explanation inputs rejected on each synthetic runtime. The Codex
-case rejects the unsupported production profile; the Claude case rejects the
-fixture runner's unavailable SDK policy boundary. Every case asserts zero
-dispatches. Policy admission occurs before required-input validation for the
-configuration graph, so its empty-input cases establish that earlier rejection.
+The checked-in `fixtures/smoke.yaml` contains 34 cases. It retains 32 admission
+rejections: required-input rejection for 26 entries, policy admission rejection
+for the three configuration entries, a valid PR request rejected for its missing
+secret, and valid `dk-config` explanation inputs rejected on each synthetic
+runtime. The production required secret and native policy stay unchanged.
 
-These credential-free tests execute no native session, provider, helper binary,
-container or GitHub operation. The former synthetic configuration-session
-reopen/resume cases cannot exercise the new required policy and are replaced
-with honest admission rejections. Successful native policy fixture execution
-and its recovery remain pending #188; required-secret PR helper/container
-smoke and its recovery remain pending #187. No rejection case establishes entry
-parity. Helper implementations keep their separate Python tests. No native/live
-acceptance status is promoted.
+Two success cases execute the unchanged installed `approvers.yml` graph with
+its supported explicit empty recipient override. Each supplies an authored fake
+`github_token` and scripts three action-v1 helper responses: `snapshot_request`,
+`approvers_collect` and `approvers_check`. The override skips native selection.
+The first case reopens SQLite and resumes the completed graph, validates all
+three retained checkpoints and keeps the execute count at three. The second
+loses the first scripted helper response, reopens the store and reconciles that
+completed effect before the remaining calls; the execute count stays three.
+The engine performs actual admission, secret forwarding through reusable calls,
+workflow data flow, dependency/condition evaluation and action-journal recovery.
 
-`scripts/check_acceptance.py` derives from each row's installed workflow graph
-which of #149, #150, #151 and #152 (supplied skill selections in the reusable
-`native.yml`) it needs, and requires the row's `remaining` to cite them
+The fixture runner supplies response data at the declared container boundary.
+It executes no Python helper, container, host credential discovery, provider or
+GitHub operation. These are `fixture-control-flow` results, not installed host
+entry reachability, helper implementation conformance or native/live acceptance.
+All 29 host entries still need #191 and #193 plus the actual suite runtime bundle.
+Successful configuration-policy fixture execution and recovery remain pending
+#188; optional native supplied-skill fixtures remain pending #190. Helper
+implementations keep their separate Python tests. No runtime status is promoted.
+
+`scripts/check_acceptance.py` follows each installed workflow graph to derive
+fixture requirements and subtracts capabilities delivered in the exact pinned
+source. Required secrets still derive #187 as a requirement, but #187 is no
+longer a missing capability. The remaining native-policy gap #188 must be cited
+where its graph requires it; the release and host-entry gaps apply to every row
 ([qualification](qualification.md#engine-blockers-per-row)).
-
-None needs a change to the descriptor format.
