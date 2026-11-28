@@ -15,6 +15,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
+import tempfile
+from types import SimpleNamespace
 import sys
 import unittest
 
@@ -25,7 +28,7 @@ sys.dont_write_bytecode = True  # Never add caches to the installed closure.
 from cf_workflows import admission, configuration, configuration_binding, dk_pr_fix, entries, package  # noqa: E402
 from cf_workflows import validator_binding  # noqa: E402
 from test_configuration_skills import REPOSITORY, Fixture, report  # noqa: E402
-from test_validator_binding import ENGINE  # noqa: E402
+from test_validator_binding import ACCEPTED, ENGINE, policy_receipt  # noqa: E402
 
 INSTALL = dk_pr_fix.INSTALL
 ENABLE = ({'op': 'add_scope', 'scope': 'repo', 'selector': {'kind': 'repository', 'id': REPOSITORY}},
@@ -35,9 +38,11 @@ ENABLE = ({'op': 'add_scope', 'scope': 'repo', 'selector': {'kind': 'repository'
 class Port:
     """Agent Workflow engine port: installed-workflow runs, one retained run per key, and durable gates."""
 
-    def __init__(self, sessions=(), receipt=False, model=None, lose=0):
+    def __init__(self, sessions=(), receipt=False, model=None, lose=0, provider=admission.CLAUDE_PROVIDER, policy_change=None, validators=()):
         self.runs, self.retained, self.gates, self.calls = [], {}, {}, Counter()
         self.script, self.receipt, self.model, self.lose = list(sessions), receipt, model, lose
+        self.provider, self.policy_change = provider, policy_change
+        self.validators = list(validators)
 
     def capabilities(self):
         self.calls['capabilities'] += 1
@@ -55,19 +60,31 @@ class Port:
                 'payload': copy.deepcopy(inputs['payload']), 'state': 'pending', 'answer': None})
             return {'run_id': run_id, 'status': 'waiting'}
         if inputs['mode'] == 'validate':
-            raise AssertionError('unscripted validator run')
+            if not self.validators:
+                raise AssertionError('unscripted validator run')
+            run_id = f'run-{len(self.runs) + 1}'
+            self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
+            outputs = {'agent': 'validator-' + run_id, 'provider': self.provider,
+                       'verdict': self.validators.pop(0)}
+            if self.receipt:
+                outputs['tool_policy'] = policy_receipt(agent=outputs['agent'], invocation_id='message-' + run_id,
+                                                        task_attempt_id='attempt-' + run_id)
+            return {'run_id': run_id, 'status': 'succeeded', 'outputs': outputs}
         if key not in self.retained:  # The engine admits one run per correlation key.
             if not self.script:
                 raise AssertionError('unscripted configuration session')
             run_id = f'run-{len(self.runs) + 1}'
             self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
             task = inputs['input']['assignment']
-            step = {'agent': 'agent-' + run_id, 'provider': 'fixture-provider',
+            step = {'agent': 'agent-' + run_id, 'provider': self.provider,
                     'structured': self.script.pop(0)(task)}
             if self.model is not None:
                 step['model'] = self.model
-            if self.receipt:  # Hypothetical: engine 8758775 records no tool operations for native tasks.
-                step['operations'] = [{'kind': 'read', 'target': name} for name in task['readable']]
+            if self.receipt:
+                step['tool_policy'] = policy_receipt(agent=step['agent'], invocation_id='message-' + run_id,
+                                                      task_attempt_id='attempt-' + run_id)
+                if self.policy_change:
+                    self.policy_change(step['tool_policy'])
             self.retained[key] = {'run_id': run_id, 'status': 'succeeded', 'outputs': {inputs['mode']: step}}
         if self.lose:  # The run finished, but its response is lost.
             self.lose -= 1
@@ -105,6 +122,7 @@ class Binding(Fixture):
     def setUp(self):
         super().setUp()
         self.roots = {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: INSTALL}
+        self.deployment['agents']['codex']['provider'] = admission.CLAUDE_PROVIDER
 
     def transport(self, port):
         self.port = port
@@ -153,7 +171,11 @@ class InstalledEntries(unittest.TestCase):
             job = shared.split(f'\n  {mode}:\n    if:', 1)[1]
             self.assertIn(f"${{{{ inputs.mode == '{mode}' }}}}", job.split('\n', 1)[0])
             self.assertIn(f'schema: {mode}\n', job)
-        self.assertEqual(shared.count('leaf: agents/leaf.yaml'), 3)
+        self.assertEqual(shared.count('leaf: agents/configuration.yaml'), 3)
+        leaf = (INSTALL / configuration_binding.ADMITTED_DEFINITION).read_bytes()
+        self.assertNotIn(b'tool-policy:', leaf)
+        self.assertEqual((INSTALL / configuration_binding.DEFINITION).read_bytes(),
+                         leaf + configuration_binding.POLICY)
         self.assertEqual(shared.count('repair-attempts: 0'), 3)
         self.assertEqual(shared.count('model: ${{ inputs.model }}'), 3)
         for absent in ('container', 'skill:', 'helper.yml', 'main.yml', 'input/wait', 'secrets', 'request'):
@@ -162,6 +184,18 @@ class InstalledEntries(unittest.TestCase):
         self.assertEqual(re.findall(r'^      (\w+):\n        (?:#.*\n        )?type:', shared.split('schemas:')[0], re.M),
                          ['mode', 'prompt', 'model', 'input', 'turns'])
         self.assertEqual(set(re.findall(r'^  (\w+):\n    type: object', shared, re.M)), {'onboard', 'explain', 'change'})
+
+    def test_package_accepts_only_the_exact_configuration_policy_wrapper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'install'
+            shutil.copytree(INSTALL, root)
+            _, closure = package.declared_closure(root)
+            self.assertIn(configuration_binding.DEFINITION, closure)
+            self.assertIn(configuration_binding.ADMITTED_DEFINITION, closure)
+            policy = root / configuration_binding.DEFINITION
+            policy.write_bytes(policy.read_bytes().replace(b'read-only', b'write'))
+            with self.assertRaisesRegex(package.PackageError, 'configuration policy definition differs'):
+                package.declared_closure(root)
 
 
 class EngineBound(Binding):
@@ -175,7 +209,7 @@ class EngineBound(Binding):
         self.assertEqual(self.port.calls, Counter({'capabilities': 1, 'run:workflows/onboard.yml': 1}))
         self.nothing_saved()
 
-    def test_onboarding_with_a_hypothetical_receipt_reports_from_exact_bytes_and_saves_nothing(self):
+    def test_onboarding_with_controller_policy_reports_from_exact_bytes_and_saves_nothing(self):
         result = self.onboard(Port([onboarding], receipt=True))
         self.assertEqual(result['status'], 'complete', result)
         [run] = self.port.runs
@@ -189,9 +223,100 @@ class EngineBound(Binding):
         self.assertEqual(set(inputs['input']['files']), {'repository:' + path for path in (
             'AGENTS.md', 'docs/guide.md', 'sub/AGENTS.md', 'CONTRIBUTING.md', '.github/copilot-instructions.md')})
         self.assertEqual(result['evidence_refs'], ['native:agent-run:' + admission.digest(
-            {'run': 'run-1', 'agent': 'agent-run-1', 'result': onboarding(task)})])
+            {'run': 'run-1', 'agent': 'agent-run-1', 'result': onboarding(task), 'tool_policy': self.port.retained[task['claim']]['outputs']['onboard']['tool_policy']})])
         self.assertEqual(result['report']['outcome']['saved'], [])
         self.nothing_saved()
+
+    def test_unsupported_provider_blocks_before_native_dispatch(self):
+        self.deployment['agents']['codex']['provider'] = 'fixture-provider'
+        result = self.onboard(Port([onboarding], receipt=True, provider='fixture-provider'))
+        self.assertEqual((result['status'], result['error']['path']), ('blocked', 'session'), result)
+        self.assertEqual(self.port.runs, [])
+        self.nothing_saved()
+
+    def test_broad_malformed_and_foreign_controller_policies_cannot_authorize_reports_or_writes(self):
+        changes = [lambda value: value.clear(),
+                   lambda value: value.update(agent='foreign-agent'),
+                   lambda value: value.update(invocation_id=''),
+                   lambda value: value.update(task_attempt_id=''),
+                   lambda value: value.update(session_fingerprint='invalid'),
+                   lambda value: value.update(formatting_tool=False),
+                   lambda value: value['grant'].update(profile='unknown'),
+                   lambda value: value['grant'].update(provider='codex-app-server'),
+                   lambda value: value['grant'].update(native_tools=['Read']),
+                   lambda value: value['grant'].update(native_tools=['Bash'])]
+        for number, mutate in enumerate(changes):
+            with self.subTest(case=number):
+                result = self.onboard(Port([onboarding], receipt=True, policy_change=mutate))
+                self.assertEqual(result['status'], 'blocked', result)
+                self.assertTrue(result['error']['path'].startswith('session.observation.tool_policy'), result)
+                self.assertEqual(len(self.port.sessions()), 1)
+                self.nothing_saved()
+        result = self.configure(Port([change(*ENABLE)], receipt=True,
+                                     policy_change=lambda value: value['grant'].update(native_tools=['Read'])))
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertFalse(self.paths['configuration'].exists())
+
+    def test_business_output_and_hypothetical_operations_cannot_attest_controller_policy(self):
+        for body in (lambda task: {**onboarding(task), 'tool_policy': policy_receipt()}, onboarding):
+            with self.subTest(body=body):
+                port = Port([body])
+                original = port.run
+                def spoof(workflow, inputs, key):
+                    result = original(workflow, inputs, key)
+                    result['outputs'][inputs['mode']]['operations'] = []
+                    return result
+                port.run = spoof
+                result = self.onboard(port)
+                self.assertEqual((result['status'], result['error']['path']),
+                                 ('blocked', 'session.observation.operations'), result)
+                self.nothing_saved()
+
+    def test_generic_policy_receipt_rejects_contradictory_observed_operations(self):
+        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
+                                     repository=self.repo, transport=self.transport(Port()))
+        task = configuration.assignment(admitted, mode='explain', claim='claim-1', context={}, readable={})
+        observation = {'session_id': 'agent-ref-1', 'agent': task['agent'], 'role': task['role'],
+                       'definition_sha256': task['definition_sha256'], 'skills_loaded': [],
+                       'operations': None, 'claim': task['claim'], 'tool_policy': policy_receipt()}
+        raw = {'result_ref': 'native-1', 'output': {}, 'observation': observation}
+        for operations in (None, []):
+            observation['operations'] = operations
+            self.assertEqual(configuration.run_session(SimpleNamespace(native_session=lambda task: raw), task),
+                             ('native-1', 'agent-ref-1', {}))
+        for operations in ([{'kind': 'read', 'target': 'repository:AGENTS.md'}],
+                           [{'kind': 'command', 'target': 'make'}], {}):
+            observation['operations'] = operations
+            with self.subTest(operations=operations):
+                with self.assertRaisesRegex(configuration.Blocked, 'contradicts'):
+                    configuration.run_session(SimpleNamespace(native_session=lambda task: raw), task)
+
+    def test_policy_definition_is_fixed_without_changing_the_writable_leaf(self):
+        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
+                                     repository=self.repo, transport=self.transport(Port()))
+        task = configuration.assignment(admitted, mode='change', claim='claim-1', context={}, readable={})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'install'
+            shutil.copytree(INSTALL, root)
+            original_leaf = (root / configuration_binding.ADMITTED_DEFINITION).read_bytes()
+            policy = root / configuration_binding.DEFINITION
+            policy.write_bytes(original_leaf)  # A policy-free copy cannot be dispatched.
+            port = Port([change(*ENABLE)], receipt=True)
+            with self.assertRaisesRegex(validator_binding.BindingError, 'policy definition differs'):
+                configuration_binding.EngineTransport(port, self.roots, install=root).native_session(task)
+            self.assertEqual(port.runs, [])
+            self.assertEqual((root / configuration_binding.ADMITTED_DEFINITION).read_bytes(), original_leaf)
+
+    def test_retained_reference_binds_original_policy_attempt(self):
+        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
+                                     repository=self.repo, transport=self.transport(Port()))
+        task = configuration.assignment(admitted, mode='change', claim='claim-1', context={}, readable={})
+        step = {'agent': 'agent-ref-1', 'provider': task['provider'], 'structured': change(*ENABLE)(task),
+                'tool_policy': policy_receipt()}
+        outcome = {'run_id': 'run-1', 'status': 'succeeded', 'outputs': {'change': step}}
+        first = configuration_binding.session(task, outcome)['result_ref']
+        step['tool_policy']['task_attempt_id'] = 'another-original-attempt'
+        self.assertNotEqual(configuration_binding.session(task, outcome)['result_ref'], first)
 
     def test_saved_change_runs_one_session_and_writes_once_on_the_host(self):
         result = self.configure(Port([change(*ENABLE)], receipt=True))
@@ -244,11 +369,11 @@ class EngineBound(Binding):
             {'op': 'add_scope', 'scope': 'me', 'selector': {'kind': 'personal', 'id': 'me'}},
             {'op': 'set_preference', 'scope': 'me', 'record': record})], receipt=True),
             name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
-        # A preference is custom input. This fixture provider cannot enforce the validator policy,
-        # so semantic admission blocks before dispatch and writes no configuration.
+        # A preference is custom input: its revision uses the shared validator, which
+        # this port does not script. No configuration is written.
         self.assertEqual((preferred['status'], preferred['assessment']['error']['path']), ('blocked', 'validator'))
         self.assertEqual([run['workflow'] for run in self.port.sessions()], ['workflows/preferences.yml'])
-        self.assertEqual(self.port.calls['run:' + validator_binding.ASSESSMENT], 0)
+        self.assertEqual(self.port.calls['run:' + validator_binding.ASSESSMENT], 1)
         self.assertFalse(self.paths['configuration'].exists())
         self.store.write(None, configuration.empty_configuration())
         explained = configuration.explain(
@@ -259,6 +384,24 @@ class EngineBound(Binding):
         self.assertEqual(explained['status'], 'complete', explained)
         [run] = self.port.runs
         self.assertEqual((run['workflow'], run['inputs']['mode']), ('workflows/config.yml', 'explain'))
+
+    def test_saved_preference_uses_both_policy_bound_sessions_before_single_host_write(self):
+        record = {'text': 'Prefer pytest fixtures.', 'include': [{'type': 'directory', 'path': 'tests'}],
+                  'applies_to': ['review']}
+        port = Port([change({'op': 'add_scope', 'scope': 'me', 'selector': {'kind': 'personal', 'id': 'me'}},
+                            {'op': 'set_preference', 'scope': 'me', 'record': record})],
+                    receipt=True, validators=[ACCEPTED])
+        applied = self.configure(port, name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
+        self.assertEqual(applied['status'], 'applied', applied)
+        self.assertEqual([run['workflow'] for run in port.sessions()],
+                         ['workflows/preferences.yml', validator_binding.ASSESSMENT])
+        self.assertEqual(port.calls['run:' + validator_binding.ASSESSMENT], 1)
+        self.assertEqual(self.store.read()['scopes'][0]['preferences'][0]['text'], record['text'])
+        repeated = self.configure(Port(receipt=True), name='dk-preferences',
+                                  instructions='Prefer pytest fixtures in tests.')
+        self.assertEqual(repeated['status'], 'applied', repeated)
+        self.assertEqual(repeated['write']['intent_id'], applied['write']['intent_id'])
+        self.assertEqual(self.port.runs, [])
 
     def test_model_control_is_the_step_model_and_must_be_reported(self):
         controls = {'model': 'gpt-5.1-codex'}
@@ -271,7 +414,7 @@ class EngineBound(Binding):
                 self.assertEqual((result['status'], result['error']['path']), ('blocked', 'session'), result)
         # A per-run reasoning effort has no engine parameter: it blocks before any run.
         effort = self.onboard(Port([onboarding], receipt=True), controls={'reasoning_effort': 'high'})
-        self.assertEqual((effort['status'], effort['error']['path']), ('blocked', 'session'))
+        self.assertEqual((effort['status'], effort['admission']['error']['path']), ('rejected', 'controls.reasoning_effort'))
         self.assertEqual(self.port.runs, [])
         self.nothing_saved()
 
@@ -281,7 +424,7 @@ class EngineBound(Binding):
         task = configuration.assignment(admitted, mode='change', claim='claim-1', context={}, readable={})
         binding = configuration_binding
         self.assertEqual(task['definition_sha256'],
-                         hashlib.sha256((INSTALL / binding.DEFINITION).read_bytes()).hexdigest())
+                         hashlib.sha256((INSTALL / binding.ADMITTED_DEFINITION).read_bytes()).hexdigest())
         cases = [
             ('another definition', {**task, 'definition_sha256': '0' * 64}, 'leaf definition differs'),
             ('another role', {**task, 'role': 'fixer'}, 'leaf role only'),
@@ -298,7 +441,7 @@ class EngineBound(Binding):
                     binding.EngineTransport(port, self.roots).native_session(changed)
                 self.assertEqual(port.runs, [])
         outcome = {'run_id': 'run-1', 'status': 'succeeded',
-                   'outputs': {'change': {'agent': 'agent-1', 'provider': 'fixture-provider',
+                   'outputs': {'change': {'agent': 'agent-1', 'provider': admission.CLAUDE_PROVIDER,
                                           'structured': change(*ENABLE)(task)}}}
         self.assertEqual(binding.session(task, outcome)['output']['operations'], list(ENABLE))
         self.assertIsNone(binding.session(task, outcome)['observation']['operations'])

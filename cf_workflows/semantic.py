@@ -177,21 +177,20 @@ def check_validator(value, path):
     return value
 
 
-def check_tool_policy(policy, agent, task):
+def check_tool_policy(policy, agent, task, *, at='validator.observation.tool_policy', subject='validator'):
     """Check controller evidence of a tool-free validator, never a model's account of tool use.
 
     The engine read-only profile alone permits arbitrary filesystem reads. Requiring
     an empty native-tool intersection preserves the proposal-only boundary: the
     validator consumes the exact files embedded in its typed input instead.
     """
-    at = 'validator.observation.tool_policy'
     fields(policy, at, ('grant', 'agent', 'invocation_id', 'task_attempt_id',
                         'session_fingerprint', 'formatting_tool'))
     grant = fields(policy['grant'], at + '.grant', ('mode', 'provider', 'profile', 'native_tools'))
     require(task['provider'] == admission.CLAUDE_PROVIDER and
             grant == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
                       'profile': VALIDATOR_POLICY_PROFILE, 'native_tools': []},
-            at + '.grant', 'validator requires the pinned local Claude read-only policy with no native tools')
+            at + '.grant', subject + ' requires the pinned local Claude read-only policy with no native tools')
     require(policy['agent'] == agent, at + '.agent', 'policy belongs to another agent')
     for key in ('invocation_id', 'task_attempt_id'):
         text(policy[key], at + '.' + key, 512)
@@ -199,7 +198,7 @@ def check_tool_policy(policy, agent, task):
             admission.SHA256.fullmatch(policy['session_fingerprint']),
             at + '.session_fingerprint', 'must be the controller session fingerprint')
     require(policy['formatting_tool'] is True, at + '.formatting_tool',
-            'validator verdict requires the admitted structured-output formatting tool')
+            subject + ' result requires the admitted structured-output formatting tool')
 
 
 def check_session(session, task, answers):

@@ -96,20 +96,20 @@ cases:
   expect:
     error: required input
     invocation-count: 0
-- name: dk-repo-onboard-required-inputs
+- name: dk-repo-onboard-policy-admission
   skill: dk-repo-onboard
   expect:
-    error: required input
+    error: native task read-only policy requires the pinned local Claude SDK runtime
     invocation-count: 0
-- name: dk-config-required-inputs
+- name: dk-config-policy-admission
   skill: dk-config
   expect:
-    error: required input
+    error: native task read-only policy requires the pinned local Claude SDK runtime
     invocation-count: 0
-- name: dk-preferences-required-inputs
+- name: dk-preferences-policy-admission
   skill: dk-preferences
   expect:
-    error: required input
+    error: native task read-only policy requires the pinned local Claude SDK runtime
     invocation-count: 0
 - name: dk-ci-required-inputs
   skill: dk-ci
@@ -153,7 +153,9 @@ cases:
   expect:
     error: required secret "github_token" is missing
     invocation-count: 0
-- name: config-explain-codex-app-server
+# Agent Workflow #188: fixture native admission cannot exercise the policy grant.
+# Keep production policy intact and prove admission rejection before any dispatch.
+- name: config-explain-codex-policy-rejected
   skill: dk-config
   runtime: codex-app-server
   inputs:
@@ -162,23 +164,10 @@ cases:
     input:
       assignment: {}
       files: []
-  operations:
-  - uses: agent/run
-    result:
-      text: '{"explanation": "Fixture settings.", "citations": []}'
-  controls:
-  - action: reopen
-    invocation-count: 1
-  - action: resume
-    expect-state: succeeded
-    invocation-count: 1
   expect:
-    state: succeeded
-    invocation-count: 1
-    sessions: 1
-    worker-remaining:
-    - 7
-- name: config-explain-claude-sdk
+    error: native task read-only policy requires the pinned local Claude SDK runtime
+    invocation-count: 0
+- name: config-explain-claude-policy-fixture-unavailable
   skill: dk-config
   runtime: claude-sdk
   inputs:
@@ -187,19 +176,6 @@ cases:
     input:
       assignment: {}
       files: []
-  operations:
-  - uses: agent/run
-    result:
-      text: '{"explanation": "Fixture settings.", "citations": []}'
-  controls:
-  - action: reopen
-    invocation-count: 1
-  - action: resume
-    expect-state: succeeded
-    invocation-count: 1
   expect:
-    state: succeeded
-    invocation-count: 1
-    sessions: 1
-    worker-remaining:
-    - 7
+    error: Claude SDK bridge dependencies unavailable
+    invocation-count: 0

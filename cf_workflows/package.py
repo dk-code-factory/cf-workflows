@@ -45,6 +45,9 @@ UPSTREAM_BLOCKERS = (
      'so the pinned version has no verified download'),
     ('plugin test secrets', 'agent-workflow fixtures cannot supply required synthetic secrets '
      '(agent-workflow#187), so installed PR workflow helpers cannot dispatch in plugin test'),
+    ('plugin test native policy', 'agent-workflow fixtures cannot admit the local Claude read-only task '
+     'policy or supply its controller grant receipts (agent-workflow#188), so configuration policy '
+     'sessions remain admission-rejection fixtures'),
 )
 IDENTITY = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
@@ -360,10 +363,23 @@ def _workflow(root, ref, closure, visited, active=()):
 def _agent(root, name, closure, where):
     if not name.endswith(('.yaml', '.yml')):
         raise PackageError(where, 'agent definitions must be YAML: ' + name)
+    from . import configuration_binding
     try:
-        admission.role_definition(_read(root, name), name)
+        if name == configuration_binding.DEFINITION:
+            # This one fixed policy wrapper derives from the logical admitted leaf;
+            # other roles keep the canonical definition contract unchanged.
+            leaf = configuration_binding.ADMITTED_DEFINITION
+            content = _read(root, leaf)
+            admission.role_definition(content, leaf)
+            configuration_binding.check_definition(
+                {'role': 'leaf', 'definition_sha256': hashlib.sha256(content).hexdigest()}, install=root)
+            closure.add(leaf)
+        else:
+            admission.role_definition(_read(root, name), name)
     except admission.AdmissionError as error:
         raise PackageError(error.path, error.message) from None
+    except configuration_binding.BindingError as error:
+        raise PackageError(name, str(error)) from None
     closure.add(name)
 
 

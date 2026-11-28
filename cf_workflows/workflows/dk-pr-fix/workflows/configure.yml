@@ -2,7 +2,7 @@
 # The shared graph of the configuration entries (onboard.yml, config.yml and
 # preferences.yml). The host-side procedure (cf_workflows.configuration through
 # cf_workflows.configuration_binding) discovers, admits, checks and writes; this
-# graph runs only its one native session: one agent/run on the admitted leaf role
+# graph runs only its one native session: one agent/run on the policy-bound leaf role
 # with no skill, a fixed JSON schema per mode and no output repair. It has no
 # helper container, PR capture or publication stage, and targets no PR.
 name: cf-workflows:configuration entry
@@ -156,7 +156,7 @@ jobs:
         agent:
           select: leaf
           definitions:
-            leaf: agents/leaf.yaml
+            leaf: agents/configuration.yaml
         model: ${{ inputs.model }}
         turns: ${{ inputs.turns }}
         prompt: ${{ inputs.prompt }}
@@ -176,7 +176,7 @@ jobs:
         agent:
           select: leaf
           definitions:
-            leaf: agents/leaf.yaml
+            leaf: agents/configuration.yaml
         model: ${{ inputs.model }}
         turns: ${{ inputs.turns }}
         prompt: ${{ inputs.prompt }}
@@ -196,7 +196,7 @@ jobs:
         agent:
           select: leaf
           definitions:
-            leaf: agents/leaf.yaml
+            leaf: agents/configuration.yaml
         model: ${{ inputs.model }}
         turns: ${{ inputs.turns }}
         prompt: ${{ inputs.prompt }}

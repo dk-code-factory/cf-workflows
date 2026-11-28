@@ -255,7 +255,7 @@ def run_session(transport, task):
         reference = text(session['result_ref'], 'session.result_ref', 512)
         observed = fields(session['observation'], 'session.observation',
                           ('session_id', 'agent', 'role', 'definition_sha256', 'skills_loaded', 'operations', 'claim'),
-                          ('native',))
+                          ('native', 'tool_policy'))
         text(observed['session_id'], 'session.observation.session_id', 512)
     except AdmissionError as error:
         raise Blocked(error.path, error.message) from None
@@ -268,6 +268,16 @@ def run_session(transport, task):
         raise Blocked('session.observation.native', 'session did not run with the admitted model and reasoning effort')
     if observed['skills_loaded'] != []:
         raise Blocked('session.observation.skills_loaded', 'entry sessions load no skills')
+    if observed.get('tool_policy') is not None:
+        try:
+            semantic.check_tool_policy(observed['tool_policy'], observed['session_id'], task,
+                                       at='session.observation.tool_policy', subject='configuration entry')
+            require(observed['operations'] is None or observed['operations'] == [],
+                    'session.observation.operations',
+                    'operation evidence contradicts the entry tool-free grant')
+        except AdmissionError as error:
+            raise Blocked(error.path, error.message) from None
+        return reference, observed['session_id'], session['output']
     if observed['operations'] is None:
         # The engine binding reports no operations without an engine operation receipt.
         raise Blocked('session.observation.operations', 'the engine recorded no operation receipt for the entry '
