@@ -72,7 +72,7 @@ pre-upgrade backups are skipped.
 ## Backup
 
 `backup(home, destination, engine=..., configuration=...)` writes a new
-directory:
+directory.
 
 For an engine-and-application recovery point, first stop every controller,
 foreground execution and helper writer associated with the captured state.
