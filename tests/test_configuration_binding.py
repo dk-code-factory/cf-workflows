@@ -28,7 +28,7 @@ sys.dont_write_bytecode = True  # Never add caches to the installed closure.
 from cf_workflows import admission, configuration, configuration_binding, dk_pr_fix, entries, package  # noqa: E402
 from cf_workflows import validator_binding  # noqa: E402
 from test_configuration_skills import REPOSITORY, Fixture, report  # noqa: E402
-from test_validator_binding import ENGINE, policy_receipt  # noqa: E402
+from test_validator_binding import ACCEPTED, ENGINE, policy_receipt  # noqa: E402
 
 INSTALL = dk_pr_fix.INSTALL
 ENABLE = ({'op': 'add_scope', 'scope': 'repo', 'selector': {'kind': 'repository', 'id': REPOSITORY}},
@@ -38,10 +38,11 @@ ENABLE = ({'op': 'add_scope', 'scope': 'repo', 'selector': {'kind': 'repository'
 class Port:
     """Agent Workflow engine port: installed-workflow runs, one retained run per key, and durable gates."""
 
-    def __init__(self, sessions=(), receipt=False, model=None, lose=0, provider=admission.CLAUDE_PROVIDER, policy_change=None):
+    def __init__(self, sessions=(), receipt=False, model=None, lose=0, provider=admission.CLAUDE_PROVIDER, policy_change=None, validators=()):
         self.runs, self.retained, self.gates, self.calls = [], {}, {}, Counter()
         self.script, self.receipt, self.model, self.lose = list(sessions), receipt, model, lose
         self.provider, self.policy_change = provider, policy_change
+        self.validators = list(validators)
 
     def capabilities(self):
         self.calls['capabilities'] += 1
@@ -59,7 +60,16 @@ class Port:
                 'payload': copy.deepcopy(inputs['payload']), 'state': 'pending', 'answer': None})
             return {'run_id': run_id, 'status': 'waiting'}
         if inputs['mode'] == 'validate':
-            raise AssertionError('unscripted validator run')
+            if not self.validators:
+                raise AssertionError('unscripted validator run')
+            run_id = f'run-{len(self.runs) + 1}'
+            self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
+            outputs = {'agent': 'validator-' + run_id, 'provider': self.provider,
+                       'verdict': self.validators.pop(0)}
+            if self.receipt:
+                outputs['tool_policy'] = policy_receipt(agent=outputs['agent'], invocation_id='message-' + run_id,
+                                                        task_attempt_id='attempt-' + run_id)
+            return {'run_id': run_id, 'status': 'succeeded', 'outputs': outputs}
         if key not in self.retained:  # The engine admits one run per correlation key.
             if not self.script:
                 raise AssertionError('unscripted configuration session')
@@ -374,6 +384,24 @@ class EngineBound(Binding):
         self.assertEqual(explained['status'], 'complete', explained)
         [run] = self.port.runs
         self.assertEqual((run['workflow'], run['inputs']['mode']), ('workflows/config.yml', 'explain'))
+
+    def test_saved_preference_uses_both_policy_bound_sessions_before_single_host_write(self):
+        record = {'text': 'Prefer pytest fixtures.', 'include': [{'type': 'directory', 'path': 'tests'}],
+                  'applies_to': ['review']}
+        port = Port([change({'op': 'add_scope', 'scope': 'me', 'selector': {'kind': 'personal', 'id': 'me'}},
+                            {'op': 'set_preference', 'scope': 'me', 'record': record})],
+                    receipt=True, validators=[ACCEPTED])
+        applied = self.configure(port, name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
+        self.assertEqual(applied['status'], 'applied', applied)
+        self.assertEqual([run['workflow'] for run in port.sessions()],
+                         ['workflows/preferences.yml', validator_binding.ASSESSMENT])
+        self.assertEqual(port.calls['run:' + validator_binding.ASSESSMENT], 1)
+        self.assertEqual(self.store.read()['scopes'][0]['preferences'][0]['text'], record['text'])
+        repeated = self.configure(Port(receipt=True), name='dk-preferences',
+                                  instructions='Prefer pytest fixtures in tests.')
+        self.assertEqual(repeated['status'], 'applied', repeated)
+        self.assertEqual(repeated['write']['intent_id'], applied['write']['intent_id'])
+        self.assertEqual(self.port.runs, [])
 
     def test_model_control_is_the_step_model_and_must_be_reported(self):
         controls = {'model': 'gpt-5.1-codex'}
