@@ -282,8 +282,8 @@ def check_file(path, name, relative=None):
 
 def _check_specializations(suite, files, prefix):
     """Keep complete original derived installs; their own verifier binds every captured byte."""
-    roots = {relative.rsplit('/specializations/', 1)[0] + '/specializations/'
-             + relative.rsplit('/specializations/', 1)[1].split('/')[0]
+    roots = {relative.split('/specializations/', 1)[0] + '/specializations/'
+             + relative.split('/specializations/', 1)[1].split('/')[0]
              for relative, name in files.items() if name == 'specialization'}
     if not roots:
         return
@@ -392,6 +392,13 @@ def _changed(before, after):
     return before != after
 
 
+def _file_version(path):
+    """Detect replacements and rewrites even when a checkpoint returns to its old bytes."""
+    value = Path(path).stat()
+    return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns,
+            stat.S_IMODE(value.st_mode))
+
+
 def _snapshot(home, target, attempts, *, allow_upgrade=False):
     """Copy every store and retained file at one stable cross-root cut."""
     try:
@@ -408,6 +415,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                  if not allow_upgrade or name != 'journal'}
         # File hashes bracket all read transactions and copies. A changed checkpoint,
         # new namespace or new artifact causes the whole cross-root snapshot to retry.
+        file_versions = {relative: _file_version(paths[relative]) for relative in files}
         fingerprints = {relative: _sha256(paths[relative]) for relative in files}
         modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
                  if files[relative].startswith('specialization')}
@@ -458,8 +466,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                            != identity for relative, identity in identities.items())
                     or any(_sha256(current['paths'][relative]) != value
                            or _sha256(target / relative) != value for relative, value in fingerprints.items())
-                    or any(stat.S_IMODE(current['paths'][relative].stat().st_mode) != mode
-                           for relative, mode in modes.items())):
+                    or any(_file_version(current['paths'][relative]) != value
+                           for relative, value in file_versions.items())):
                 continue
             return versions, files, modes
         finally:
@@ -1111,7 +1119,12 @@ def upgrade(home, *, install=dk_pr_fix.INSTALL, configuration=None):
     if journal is not None and journal.get('format') != UPGRADE_FORMAT:
         raise RecoveryError('unsupported upgrade journal')
     if journal is not None and journal['status'] == 'applied' and journal['to'] == target:
-        return journal
+        collected = _collect(home)
+        versions = {relative: check_store(collected['paths'][relative], name, relative)
+                    for relative, name in collected['stores'].items()}
+        if all(version == STORES[collected['stores'][relative]]['version']
+               for relative, version in versions.items()):
+            return journal
     if journal is None or journal['status'] == 'applied':
         collected = _collect(home)
         stores = collected['stores']

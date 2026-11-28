@@ -664,6 +664,21 @@ class MountedBackup(unittest.TestCase):
             self.assertEqual(database.execute("SELECT amount FROM reservations WHERE name='replacement'").fetchall(),
                              [(1,)])
 
+    def test_rewritten_checkpoint_retries_even_when_its_original_bytes_return(self):
+        checkpoint = self.mounted / 'preparations' / ('a' * 64 + '.json')
+        checkpoint.parent.mkdir()
+        checkpoint.write_bytes(b'{"revision":1}')
+        calls = Counter()
+
+        def writer(index):
+            calls['snapshots'] += 1
+            if calls['snapshots'] == 1:
+                checkpoint.write_bytes(b'{"revision":2}')
+                checkpoint.write_bytes(b'{"revision":1}')
+        with patch.object(recovery, '_acquired', writer):
+            manifest = recovery.backup(self.home, self.destination())
+        self.assertGreater(calls['snapshots'], len(manifest['stores']))
+
     def test_abandoned_writer_lease_remains_fenced_after_restore(self):
         with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
             core.writer_lease(self.root, 'mounted', 'original-writer', acquire=True)
@@ -763,7 +778,7 @@ class MountedBackup(unittest.TestCase):
         self.assertTrue((target / recovery.SUITE_DIR / NAMESPACE).is_dir())
         self.assertFalse((target / recovery.MOUNTED_PARENT).exists())
 
-    def test_mounted_store_upgrade_resumes_with_the_original_backup(self):
+    def version_one_mounted(self):
         path = core.ledger_path(self.mounted, 'mounted')
         self.mounted_ledger.close()
         for entry in self.mounted.glob('runs/*'):
@@ -780,6 +795,21 @@ class MountedBackup(unittest.TestCase):
             PRAGMA user_version=1;
         """)
         database.close()
+
+    def test_later_old_mounted_store_is_not_hidden_by_an_applied_upgrade_journal(self):
+        first = recovery.upgrade(self.home)
+        retained = self.home / recovery.SUITE_DIR / first['backup']
+        original = helper_files(retained)
+        self.version_one_mounted()
+        second = recovery.upgrade(self.home)
+        self.assertNotEqual(first['backup'], second['backup'])
+        self.assertEqual(helper_files(retained), original)
+        with sqlite3.connect(core.ledger_path(self.mounted, 'mounted')) as database:
+            self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 3)
+
+    def test_mounted_store_upgrade_resumes_with_the_original_backup(self):
+        self.version_one_mounted()
+        path = core.ledger_path(self.mounted, 'mounted')
         with patch.object(recovery, '_migrated', side_effect=KeyboardInterrupt('interrupted')), \
                 self.assertRaises(KeyboardInterrupt):
             recovery.upgrade(self.home)
@@ -954,6 +984,79 @@ class Helpers(HelperFixture):
         with self.assertRaisesRegex(ValueError, 'exhausted'):
             self.run_claim(host, plan, self.ledger(plan), keys['ruled-review'])
         self.assertEqual(host.sessions['native'], 3)
+
+
+class SuppliedSkillRecovery(unittest.TestCase):
+    """Original derived graph/source recovery, through the real supplied-skill staging contract."""
+
+    def setUp(self):
+        from test_skill_installation import Specialization
+        self.fixture = Specialization('runTest')
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.home = self.fixture.home
+        self.destination = self.fixture.base / 'supplied-skill backup'
+        # Source helper executability is retained separately from generated assets.
+        (self.fixture.install / 'workflows/helpers/action.py').chmod(0o700)
+        self.prepared = self.fixture.prepared()
+        self.assertEqual(self.prepared['preflight'], 'admitted', self.prepared.get('error'))
+        dk_pr_fix.stage_request(self.prepared)
+        self.root = Path(self.prepared['installation']['root'])
+        self.namespace = Path(self.prepared['state']['namespace'])
+        self.key = 'mounted/' + self.namespace.parents[1].name + '/' + self.root.name
+
+    def files(self):
+        return {path.relative_to(self.root).as_posix(): (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+                for path in self.root.rglob('*') if path.is_file()}
+
+    def test_original_graph_skill_sources_receipt_and_modes_survive_total_loss(self):
+        from cf_workflows import skill_installation
+        original = self.files()
+        self.assertEqual(original['workflows/helpers/action.py'][1], 0o700)
+        self.assertIn(0o644, {mode for _, mode in original.values()})
+        manifest = recovery.backup(self.home, self.destination)
+        modes = {row['mode'] for row in manifest['files'].values() if row['file'] == 'specialization'}
+        self.assertTrue({0o600, 0o644, 0o700} <= modes)
+        shutil.rmtree(self.home)
+        shutil.rmtree(self.fixture.skills_root)
+        shutil.rmtree(self.fixture.install)
+        report = recovery.restore(self.destination, self.home, install=None)
+        self.assertEqual(self.files(), original)
+        self.assertEqual(report['specializations'], {self.key: 'retained'})
+        self.assertEqual(self.root.with_name(self.root.name + '.retained').read_text(), self.root.name)
+        self.assertEqual(skill_installation.stage(self.prepared['specialization']),
+                         skill_installation.verify(self.prepared['specialization']))
+        for directory, _, _ in os.walk(self.namespace):
+            self.assertEqual(stat.S_IMODE(Path(directory).stat().st_mode), 0o700)
+
+    def test_missing_original_tree_keeps_receipt_and_blocks_regeneration_after_restore(self):
+        from cf_workflows import skill_installation
+        shutil.rmtree(self.root)
+        recovery.backup(self.home, self.destination)
+        shutil.rmtree(self.home)
+        report = recovery.restore(self.destination, self.home)
+        self.assertEqual(report['specializations'], {self.key: 'missing'})
+        with self.assertRaisesRegex(ValueError, 'original.*unavailable'):
+            skill_installation.stage(self.prepared['specialization'])
+
+    def test_changed_original_tree_or_unsafe_recorded_mode_refuses(self):
+        source = next((self.root / 'skill-inputs').rglob('SKILL.md'))
+        original = source.read_bytes()
+        source.write_bytes(original + b'changed')
+        with self.assertRaisesRegex(recovery.RecoveryError, 'original specialization'):
+            recovery.backup(self.home, self.destination)
+        self.assertFalse(self.destination.exists())
+        source.write_bytes(original)
+        recovery.backup(self.home, self.destination)
+        path = self.destination / 'manifest.json'
+        manifest = json.loads(path.read_bytes())
+        record = next(row for row in manifest['files'].values() if row['file'] == 'specialization')
+        record['mode'] = 0o4700
+        path.write_bytes(admission.canonical(manifest))
+        target = self.fixture.base / 'unsafe restore target'
+        with self.assertRaisesRegex(recovery.RecoveryError, 'safe original permission'):
+            recovery.restore(self.destination, target)
+        self.assertFalse(target.exists())
 
 
 class MountedHelpers(Helpers):

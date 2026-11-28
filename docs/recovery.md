@@ -95,7 +95,8 @@ also useful while application writers continue, with the snapshot checks below.
    `attempts` times. Committed WAL records are included; an uncommitted
    transaction is not. Stores are opened read-write (never created) so SQLite
    can recover a hot rollback journal. Each copy is self-contained.
-3. Hashes of every retained file bracket those read transactions and all copies.
+3. Hashes and inode/timestamp versions of every retained file bracket those
+   read transactions and all copies, including rewrites back to the old bytes.
    A changed checkpoint, request, artifact, specialization mode or namespace
    retries the complete snapshot. Each content-addressed file must match its
    name. This establishes a stable application-state cut across the two roots;
@@ -189,7 +190,8 @@ session reuses completed work without a native session.
 ## Upgrade
 
 `upgrade(home, install=..., configuration=...)` moves every store to the
-installed release's schema across both roots:
+installed release's schema across both roots. Keep application writers stopped
+during the upgrade:
 
 1. Before changing anything, it checks every store and the saved configuration.
    A newer or unsupported version, a foreign store or a non-cf-workflows
@@ -261,6 +263,11 @@ adapters record native dispatches. The cases cover the following:
   original plan in a separate interpreter. The engine-retained original helpers
   resume it and reuse its completed sibling. Without retained assets, the run is
   reported `blocked`, and its evidence is still restored.
+- **Supplied-skill originals.** The actual preparation and staging contract
+  creates a derived installation. Backup and restore preserve its full graph,
+  captured skill bytes, receipt and executable modes after the original source
+  is deleted. A missing tree retains its receipt and continues to refuse
+  regeneration. A changed tree or unsafe recorded mode refuses recovery.
 - **Upgrade.** Version 1 and 2 ledgers and a current store migrate under a
   journal interrupted after the first store. The resumed upgrade keeps the
   retained backup byte-identical. Windows, allowances and uncertain publications
