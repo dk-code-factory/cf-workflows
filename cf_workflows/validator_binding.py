@@ -56,7 +56,8 @@ UNMAPPED_PROVIDER_CAPABILITIES = {
     admission.MERGE_CAPABILITY: 'the #138 repository merge guard is a helper check, not a provider '
                                 'capability the engine reports',
     **{profile: 'the #139 skill profile is enforced when a skill selection is admitted, not reported; '
-                'selections in reusable workflows reject (agent-workflow #152)'
+                'reusable selection support is present in source, but synthetic native fixtures cannot execute '
+                'admitted skills (agent-workflow #190); no provider-level grant proves selection admission'
        for profile in (admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE,
                        admission.CODEX_SKILL_PROFILE)},
 }

@@ -54,11 +54,11 @@ library and local Git only. It rejects:
   every listed merge commit or whose merge commit is not an ancestor of `HEAD`;
 - an admission-case list that is not exactly the required cases;
 - an installed, not yet implemented row whose `remaining` does not name the
-  missing engine release, omits an [engine blocker](#engine-blockers-per-row)
-  its installed workflow graph has, or blames the state mount or container jobs
-  on a graph without them;
-- a missing implementing path or guide, a path outside the repository, and a
-  row table below that differs from the matrix.
+  missing engine release or universal host admission/entry gap, omits a current [fixture blocker](#engine-blockers-per-row)
+  its installed workflow graph has, cites a fixture blocker absent from that
+  graph, or represents delivered engine features as current missing capabilities;
+- a missing implementing path or guide, a path outside the repository, and row
+  names, composition or native statuses below that differ from the matrix.
 
 With `--run`, every referenced test runs once on its own and the report names
 each failing row, defect and case. A skipped, erroring, unloadable or not-run
@@ -68,7 +68,7 @@ row. The checker never contacts a network.
 ## Rows
 
 All 29 rows have deterministic direct, composed and recovery or denial
-scenarios. None runs as an engine-managed native session yet, so every row's
+scenarios. No row has qualifying native-session evidence from its installed host entry, so every row's
 native execution and live acceptance are `pending` and every parity status is
 `not_implemented`.
 
@@ -76,7 +76,7 @@ native execution and live acceptance are `pending` and every parity status is
 | --- | --- | --- | --- | --- | --- |
 | `cf-workflows:dk-pr-iter` | shared_workflow | pending | #24, #25 | listed | 4 / 2 / 4 |
 | `cf-workflows:dk-pr-fix` | shared_workflow | pending | #14, #15, #16, #23, #27 | listed | 13 / 4 / 22 |
-| `cf-workflows:dk-pr-review` | shared_workflow | pending | #23, #24, #25, #27 | listed | 3 / 4 / 5 |
+| `cf-workflows:dk-pr-review` | shared_workflow | pending | #23, #24, #25, #27 | listed | 4 / 7 / 7 |
 | `cf-workflows:dk-repo-onboard` | shared_workflow | pending | #26 | listed | 4 / 2 / 5 |
 | `cf-workflows:dk-config` | boundary | pending | #26 | listed | 5 / 2 / 7 |
 | `cf-workflows:dk-preferences` | shared_workflow | pending | #26 | listed | 4 / 3 / 4 |
@@ -95,7 +95,7 @@ native execution and live acceptance are `pending` and every parity status is
 | `cf-workflows:dk-pr-review-post` | shared_workflow | pending | #31 | listed | 4 / 1 / 3 |
 | `cf-workflows:dk-pr-description` | shared_workflow | pending | #32 | listed | 5 / 2 / 5 |
 | `cf-workflows:dk-pr-decisions` | shared_workflow | pending | #27, #28 | listed | 4 / 4 / 5 |
-| `cf-workflows:dk-commit-split` | shared_workflow | pending | #34 | listed | 4 / 2 / 6 |
+| `cf-workflows:dk-commit-split` | shared_workflow | pending | #34 | listed | 5 / 2 / 6 |
 | `cf-workflows:dk-pr-split` | shared_workflow | pending | #34 | listed | 4 / 2 / 5 |
 | `cf-workflows:dk-pr-publish` | shared_workflow | pending | #31 | listed | 3 / 1 / 3 |
 | `cf-workflows:dk-ci-approve` | boundary | pending | #35 | listed | 3 / 2 / 5 |
@@ -117,41 +117,91 @@ publication ([decisions](decisions.md#installed-workflow)), the three drafting
 entries preset one drafting occurrence ([drafting](drafting.md#installed-workflow)),
 the two splitting entries preset one assessment and its local operation
 ([splitting](splitting.md#installed-workflow)), the three configuration
-entries are presets over `configure.yml`, which runs only their native session
-for the host-side procedure ([configuration](configuration-skills.md#installed-workflow)),
+entries are presets over `configure.yml`, which defines their native session
+for the repository host-side procedure ([configuration](configuration-skills.md#installed-workflow)),
 and `dk-ci` and `dk-ci-approve` preset observation and fork approval while
 `dk-ci-flakes` runs its own evidence, report and check ([CI entries](ci-skills.md#installed-entries)),
 and the four alternatives entries are presets over the shared workflow
 ([alternatives](alternatives.md)).
-Listing a row claims no runtime support: none of them has run through a released
-engine.
+These are source workflow compositions. All 29 generated host launchers bypass
+the repository admission procedures: the runtime closure currently ships helper
+Python, while admission, configuration and specialization modules remain in the
+repository. The descriptor has no custom dispatch hook and its generated script
+is reserved. Listing a row establishes no runnable installed host procedure or
+released-engine compatibility.
 
 ### Engine blockers per row
 
-Besides the missing engine release, each installed row is blocked by the open
-Agent Workflow issues its own installed workflow graph needs. The checker
-follows the row's descriptor workflow through every local `uses:` call and
-derives them:
+Every installed row still needs a published engine release and its own runtime
+and live evidence. Two additional gaps apply to all 29 host entries:
 
-| Graph feature | Agent Workflow issue | Rows |
+- [Agent Workflow #191](https://github.com/dk-code-factory/agent-workflow/issues/191):
+  a side-effect-free structured native-plan admission report bound to each role
+  or occurrence, source and profile digests. Provider-wide doctor booleans can
+  combine incompatible role capabilities, and doctor can probe or change state.
+  Global health contracts and plaintext validation cannot attest an admitted plan.
+- [Agent Workflow #193](https://github.com/dk-code-factory/agent-workflow/issues/193):
+  an opt-in host dispatch hook, followed by packaging the suite runtime and routing
+  the generated launcher through its admission procedure. Source libraries and
+  successful workflow fixtures do not establish this installed entry path.
+
+The checker requires both citations on each unfinished installed row. It derives
+neither host gap from YAML and infers no runtime compatibility from source.
+
+Current deterministic fixture gaps are separate from engine features already delivered in the pinned development source. The checker follows
+each descriptor workflow through local `uses:` calls and examines declarations:
+
+| Graph feature | Current fixture gap | Rows |
 | --- | --- | --- |
-| A helper step sets `CF_WORKFLOWS_STATE` | [#149](https://github.com/dk-code-factory/agent-workflow/issues/149): no engine mounts the state namespace into container helpers | all but the three configuration entries |
-| A job runs in a `container` | [#150](https://github.com/dk-code-factory/agent-workflow/issues/150): `plugin test` fixtures reject container jobs | all but the three configuration entries |
-| It calls `configure.yml` | [#151](https://github.com/dk-code-factory/agent-workflow/issues/151): no operation receipt or per-task read-only policy for native tasks | `dk-repo-onboard`, `dk-config`, `dk-preferences` |
-| It calls the reusable `native.yml` | [#152](https://github.com/dk-code-factory/agent-workflow/issues/152): supplied skill selections reject in reusable workflows, which matters where a `native.yml` occurrence would select a supplied skill | all but the configuration entries, `dk-pr-approvers` and `dk-ci-flakes` |
+| `on.workflow_call.secrets` declares a required secret | [Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187): fixtures cannot bind synthetic required secrets | all but the three configuration entries |
+| A literal or catalog-selected agent definition contains the root `tool-policy: read-only` field | [Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188): the synthetic native runner cannot admit the policy and supply controller grant evidence | `dk-repo-onboard`, `dk-config`, `dk-preferences` |
 
-Each row's `remaining` must cite each of its issues as `Agent Workflow #N` and
-must not cite #149 or #150 when its graph has no such step. Agent Workflow
-[#134](https://github.com/dk-code-factory/agent-workflow/issues/134) (managed
-provider parity) is cited only by rows whose selected options need it. #152
-follows only a call to `native.yml`, whose occurrences may select a supplied
-skill; the configuration and `dk-ci-flakes` sessions also run inside reusable
-workflows with a catalog agent, but they select no skill, so #152 does not
-block them, and the check would need to model those sessions if one ever did.
-A row names the missing release as `after a released engine ships` or `no
-release contains`; `never run through a released engine` alone does not
-qualify. The derivation reads the installed YAML as text; it runs no engine,
-and it is no evidence that the graph runs once these issues are closed.
+The second check reads the referenced definition bytes. A role or workflow named
+"read-only" is no evidence of a policy. Optional secrets and forwarded secret
+values are not required-secret declarations. Each row's `remaining` must name
+its applicable issue as `Agent Workflow #N`, and cannot cite either current
+fixture gap when its graph does not require it. These are deterministic test
+limitations; they do not prove that the corresponding live runtime is broken.
+
+The scanner reads the package's structurally checked block-form YAML with the
+standard library. It follows direct declarations and literal definition paths,
+including catalog choices, and ignores comments. Package and engine structural
+checks own YAML admission; this scanner is not a general YAML parser and runs no
+engine. A passed scan proves only consistent recording of current fixture gaps.
+
+A row must also name the missing release as `after a released engine ships` or
+`no release contains`; `never run through a released engine` alone does not
+qualify. Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
+(managed provider parity) stays capability-specific. Optional supplied-skill
+fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190):
+the synthetic native runner cannot execute admitted skills, even in a minimal
+workflow without secrets or policies. It applies only to supplied-skill paths.
+
+Changing skill bytes changes the engine-wide execution fingerprint. The suite
+currently stamps that fingerprint on every task, so changed graphs rerun sibling
+tasks while retaining their budgets. Resuming the original retained graph can
+reuse its own evidence. Dropping the fingerprint would also discard actual model,
+policy, grant and provider changes; selective sibling reuse needs scoped attested
+bindings under #191. These supplied-skill criteria do not block the default
+no-skill path.
+
+### Delivered source capabilities
+
+The development build pins Agent Workflow
+`a2346099c92b62249f5c9e672846922caeed90ee`. That source contains:
+
+| Delivered upstream issue | Capability in the pinned source | Evidence boundary |
+| --- | --- | --- |
+| [#149](https://github.com/dk-code-factory/agent-workflow/issues/149) | Declared persistent package state mounted in helper containers | Local declarations and namespace staging still need installed execution and recovery evidence |
+| [#150](https://github.com/dk-code-factory/agent-workflow/issues/150) | Scripted container and action-v1 helper boundaries in plugin fixtures | Required-secret binding is a separate fixture gap (#187) |
+| [#151](https://github.com/dk-code-factory/agent-workflow/issues/151) | Controller evidence for `tool-policy: read-only` in the pinned local Claude SDK profile | Suite bindings require an empty native-tool grant because all permitted source bytes arrive in typed input; Codex and broader grants reject |
+| [#152](https://github.com/dk-code-factory/agent-workflow/issues/152) | Admitted skill selections through reusable workflows and catalog agents | Optional skill profiles, native fixture support, retained artifacts and changed-skill reuse still need their own evidence |
+
+Those four issue numbers are source provenance, not current missing engine
+features, so the row checker rejects them in `remaining`. No engine release
+contains these capabilities yet. Source availability, integration tests and
+structural checks cannot establish released-engine compatibility, native
+adherence or any live acceptance record.
 
 ## Inherited defects
 
@@ -186,24 +236,30 @@ and fail-closed unconfigured fixture operations.
 ## Verified combinations
 
 **None.** No host, provider and engine combination has been verified, and
-`verified_combinations` is empty. Status on 2026-11-26:
+`verified_combinations` is empty. Status on 2026-11-28:
 
 - The plugin pins `engine-version: 0.2.2`. Agent Workflow has no published
-  GitHub release. Its newest tag, `v0.2.1` (2026-11-14), predates the plugin
-  toolchain.
-- Agent Workflow #127–#133 (the plugin toolchain, provider-neutral sessions
-  and relocated packages), #138 (the portable merge guard) and #139
-  (session-scoped supplied skills) are closed upstream. No release contains
-  them. The engine release, the helpers' missing state mount (Agent Workflow
-  #149) and the fixture runner's missing container-job support (#150) stay
-  listed as [packaging](packaging.md#what-remains-blocked) blockers. A development check builds identical packages from the unreleased
-  source; it verifies no combination.
-- Agent Workflow #151 (an operation receipt for native tasks) is open, so every
-  session of the three configuration entries blocks, and it is listed as a
-  packaging blocker too. #152 (supplied skill selections in reusable
-  workflows) is open, so supplied skills stay rejected at preflight.
-- Agent Workflow #134 (managed provider parity) is open. It gates only the
-  capabilities that a selected path needs.
+  GitHub release. Its newest tag, `v0.2.1`, predates the plugin toolchain.
+- The plugin toolchain, provider-neutral sessions, relocated packages, portable
+  merge guard and supplied-skill admission are present in development source.
+  The [delivered source capabilities](#delivered-source-capabilities) also
+  include persistent package state, container fixtures, the restricted native
+  policy and reusable skill selections. A reproducible development build
+  verifies none of these as a supported released combination.
+- [Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187)
+  prevents required-secret PR helper fixtures from dispatching. The
+  configuration entries instead need synthetic native policy admission and
+  controller receipts under [#188](https://github.com/dk-code-factory/agent-workflow/issues/188).
+  Admission-rejection fixtures are not successful native-session evidence.
+- All 29 installed host entries need structured per-role admission evidence
+  under [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) and
+  the packaged dispatch path under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
+  Releasing the current source would not supply either integration.
+- Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
+  remains open and gates only capabilities a selected path needs. Supplied-skill
+  fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190).
+  Changed graphs currently rerun siblings because task identity includes the
+  global engine fingerprint; retained budgets survive. Default plans load no skill.
 
 A combination becomes verified only through an accepted `live_provider` record
 (below) for that exact host, provider and published engine release, bound to
@@ -323,18 +379,19 @@ accepted records for it.
 
 `python3 -B -m cf_workflows.package` reports `releasable: false`. This legacy
 field records runtime qualification, separately from [package publication](release.md).
-Its blockers come from three sources:
+Its reported blockers include the following. The matrix separately records the
+universal host admission and dispatch gaps (#191 and #193); a package check alone
+cannot prove either procedure runs.
 
-- the missing engine release, the helpers' state mount, the fixture
-  runner's container-job gap and the missing operation receipt for native
-  tasks;
+- the missing engine release and current required-secret/native-policy fixture gaps;
 - the non-runnable suite and every listed row without parity;
 - the matrix: each live procedure without an accepted record, the absence of
   any verified combination, and the rows without native-execution evidence.
 
 Editing the inventory, the descriptor or the matrix status fields cannot remove
-these blockers. A changed status fails the checker unless the evidence supports
-it, and the upstream blockers stay until a released capability is consumed.
+these evidence requirements. A changed status fails the checker unless the
+recorded evidence supports it. Removing a delivered source feature from the list
+of current fixture gaps does not waive released-engine or live qualification.
 
 Runtime qualification follows Agent Workflow's supported pipeline:
 
@@ -351,16 +408,24 @@ not establish a verified combination or change the matrix status.
 
 ## What remains
 
-- Every row's native execution through an installed workflow on a released
-  engine. Each needs Agent Workflow #129/#130 in a release and the
-  [engine blockers](#engine-blockers-per-row) of its graph: a state mount for
-  the helper containers (#149) for 26 rows, an operation receipt for native
-  tasks (#151) for the three configuration entries, and, for supplied skills,
-  #139 in a release with selections in reusable workflows (#152).
-- All three live procedures, each under its own explicit authorization.
-- A published engine release equal to the pin, and the shared toolchain's
-  build, check, test and release validation from it. Reproducible packages for
-  both hosts are shown only against unreleased source
-  ([build check](packaging.md#reproducible-builds-against-unreleased-source)),
-  and `plugin test` cannot run the bound skills until the fixture runner
-  supports container jobs (Agent Workflow #150).
+- Side-effect-free per-role native-plan admission evidence (Agent Workflow #191),
+  an opt-in host dispatch hook (Agent Workflow #193), and packaging the suite
+  admission, configuration and specialization runtime so all 29 host entries
+  actually invoke their required procedures.
+- Each row's native execution through its installed workflow on the exact
+  released engine, with independent sessions, retained state, recovery and
+  applicable permission boundaries evidenced for that row.
+- A published engine release equal to the pin and the shared toolchain's build,
+  check, test and release validation from that release. Reproducible packages
+  for both hosts are shown only against development source
+  ([build check](packaging.md#reproducible-builds-against-unreleased-source)).
+- Installed PR helper/container smoke after synthetic secret bindings
+  (Agent Workflow #187), and successful configuration-policy fixtures after
+  native grant support (Agent Workflow #188). Existing rejection cases cannot
+  substitute for either success path.
+- For admitted supplied-skill paths, actual native fixture execution (Agent Workflow
+  #190), supported profile coverage and retained resources. Changed graphs currently
+  rerun siblings; scoped attested task identities are needed to preserve unaffected
+  siblings without ignoring real runtime changes. Broad write or child profiles rejected by admission remain unsupported.
+- All three live procedures, each under its own explicit authorization, plus
+  the open parent-criteria accounting in #37 and the other delivery issues.

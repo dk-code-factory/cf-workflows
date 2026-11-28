@@ -18,7 +18,7 @@ exact pinned engine release; deterministic success never promotes a capability.
 import ast
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 SUITE = 'cf-workflows'
@@ -90,24 +90,24 @@ EVIDENCE_REF = re.compile(r'(?:session|claim|receipt|intent|run|gate|usage):[A-Z
 RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/releases/tag/v?([0-9][^/\s]*)')
 
 
-# Open Agent Workflow issues that block an installed row, each with the feature of the row's installed
-# workflow graph that needs it. A row's `remaining` must cite each one its graph has ("Agent Workflow
-# #N"), and may cite the state-mount and container-job blockers only when its graph has them.
+# Current deterministic-fixture gaps, derived from the actual installed graph.
+# Agent Workflow #149-#152 are present in the pinned development source. Their
+# release and integration evidence stay pending; they are not absent features.
 ENGINE_BLOCKERS = {
-    149: 'a helper step uses the state namespace, which no engine mounts into container helpers',
-    150: 'a job runs in a container, which plugin test fixtures reject',
-    151: 'its configuration session needs an operation receipt that the engine does not record for native tasks',
-    152: 'its occurrences run through the reusable native.yml, where supplied skill selections reject',
+    187: 'its workflow requires secrets that plugin fixtures cannot bind synthetically',
+    188: 'its native definition requests a read-only policy that plugin fixtures cannot admit or evidence',
 }
-GRAPH_ONLY_BLOCKERS = (149, 150)
-NATIVE_WORKFLOW = 'workflows/native.yml'
-CONFIGURE_WORKFLOW = 'workflows/configure.yml'
-USES = re.compile(r'^\s*(?:- )?uses: (workflows/[A-Za-z0-9_./-]+\.ya?ml)\s*$', re.M)
-STATE_ENV = re.compile(r'^\s*CF_WORKFLOWS_STATE:', re.M)
-CONTAINER = re.compile(r'^\s+container:', re.M)
+# These gaps apply to every installed entry, independently of its YAML graph.
+HOST_BLOCKERS = {
+    191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
+    193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
+}
+DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152)
+LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".
 RELEASE_GAP = re.compile(r'after a released engine ships|no release contains')
+MAPPING_KEY = re.compile(r"(?P<key>[A-Za-z0-9_.-]+|'[^']+'|\"[^\"]+\"):\s*(?P<value>.*)")
 
 
 class MatrixError(ValueError):
@@ -332,32 +332,294 @@ def workflow_graph(root, workflow):
         if current in seen:
             continue
         seen.add(current)
-        pending.extend(USES.findall((root / current).read_text()))
+        pending.extend(_workflow_calls((root / current).read_text().splitlines()))
     return seen
 
 
+def _source_value(text):
+    """Remove a trailing YAML comment without truncating a quoted scalar."""
+    text = text.strip()
+    if text.startswith('#'):
+        return ''
+    if text.startswith('"'):
+        try:
+            _, end = json.JSONDecoder().raw_decode(text)
+            return text[:end] if not text[end:].strip() or text[end:].lstrip().startswith('#') else text
+        except ValueError:
+            return text  # Structural checking owns malformed YAML rejection.
+    if text.startswith("'"):
+        match = re.match(r"'(?:[^']|'')*'", text)
+        if match and (not text[match.end():].strip() or text[match.end():].lstrip().startswith('#')):
+            return match[0]
+    return re.split(r'\s+#', text, maxsplit=1)[0].strip()
+
+
+def _literal_scalar(value):
+    """Decode the quoted literal paths and policy names in checked source."""
+    if value.startswith('"'):
+        return json.loads(value)
+    if value.startswith("'") and value.endswith("'"):
+        return value[1:-1].replace("''", "'")
+    return value
+
+
+def _mapping_items(lines, start=None):
+    """Direct mapping entries in the checked block-form YAML used by this package.
+
+    This is a source consistency scanner, not a general YAML parser. Package
+    and engine structural checking own syntax admission. Comments do not end a
+    block, and nested mappings cannot stand in for its direct fields.
+    """
+    indent = -1 if start is None else len(lines[start]) - len(lines[start].lstrip(' '))
+    child_indent = None
+    for number in range(0 if start is None else start + 1, len(lines)):
+        line = lines[number]
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        depth = len(line) - len(line.lstrip(' '))
+        if depth <= indent:
+            break
+        if child_indent is None:
+            child_indent = depth
+        if depth != child_indent:
+            continue
+        match = MAPPING_KEY.fullmatch(line.strip())
+        if match:
+            key = match['key'].strip("'\"")
+            value = _source_value(match['value'])
+            yield key, value, number
+
+
+def _required_true(value):
+    """yaml.v3 v3.0.1's resolved booleans and typed-bool legacy true strings.
+
+    Quoted true/True/TRUE stay strings and are not accepted by its bool decoder.
+    The legacy y/yes/on spellings are accepted as strings, including quotes.
+    """
+    return value in ('true', 'True', 'TRUE') or _literal_scalar(value) in {
+        'y', 'Y', 'yes', 'Yes', 'YES', 'on', 'On', 'ON'}
+
+
+def _required_secrets(lines):
+    """Whether on.workflow_call declares a required secret, rather than forwarding one."""
+    for key, value, on in _mapping_items(lines):
+        if key != 'on' or value:
+            continue
+        for key, value, call in _mapping_items(lines, on):
+            if key != 'workflow_call' or value:
+                continue
+            for key, value, secrets in _mapping_items(lines, call):
+                if key != 'secrets' or value:
+                    continue
+                for _, value, declaration in _mapping_items(lines, secrets):
+                    if not value and any(key == 'required' and _required_true(value)
+                                         for key, value, _ in _mapping_items(lines, declaration)):
+                        return True
+    return False
+
+
+def _step_sequence(lines, start):
+    """Each complete mapping in a block-form executable step sequence.
+
+    YAML permits an indentless sequence below `steps` (and control-step keys).
+    Normalize its leading dash into mapping indentation so `_mapping_items`
+    sees all of a step's fields, independently of their order.
+    """
+    parent_depth = len(lines[start]) - len(lines[start].lstrip(' '))
+    sequence_depth, first = None, None
+    for number in range(start + 1, len(lines)):
+        line = lines[number]
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        depth = len(line) - len(line.lstrip(' '))
+        item = line.strip() == '-' or line.lstrip().startswith('- ')
+        if sequence_depth is None:
+            if depth < parent_depth or not item:
+                return
+            sequence_depth = depth
+        if depth < sequence_depth or (depth == sequence_depth and not item):
+            if first is not None:
+                yield _step_mapping(lines[first:number])
+            return
+        if depth == sequence_depth and item:
+            if first is not None:
+                yield _step_mapping(lines[first:number])
+            first = number
+    if first is not None:
+        yield _step_mapping(lines[first:])
+
+
+def _step_mapping(lines):
+    lines = list(lines)
+    first = lines[0]
+    depth = len(first) - len(first.lstrip(' '))
+    lines[0] = ' ' * (depth + 2) + first.lstrip()[1:].lstrip()
+    return lines
+
+
+# The nested Step lists at the pinned engine's pkg/workflows/types.go and
+# lifecycle.go. Payload maps, defaults, schemas and prompts are never steps.
+STEP_CHILDREN = {'onResult', 'onComplete', 'onIncomplete', 'onError', 'onFailure',
+                 'finally', 'parallel', 'sequence'}
+
+
+def _job_fields(lines):
+    for key, value, jobs in _mapping_items(lines):
+        if key == 'jobs' and not value:
+            for _, value, job in _mapping_items(lines, jobs):
+                if not value:
+                    yield list(_mapping_items(lines, job))
+
+
+def _literal_binding(value, where):
+    value = _literal_scalar(value)
+    require('${{' not in value, f'{where}: unresolved parameter or dynamic binding; '
+            'qualification needs a literal source projection')
+    return value
+
+
+def _definition_steps(lines):
+    definitions = {}
+    for key, value, root in _mapping_items(lines):
+        if key != 'step-definitions':
+            continue
+        require(not value, 'step-definitions: qualification needs a block-form mapping')
+        for name, value, definition in _mapping_items(lines, root):
+            require(not value, f'step definition {name}: qualification needs a block-form mapping')
+            for key, value, body in _mapping_items(lines, definition):
+                if key == 'step':
+                    require(not value, f'step definition {name}: qualification needs a block-form step')
+                    definitions[name] = _mapping_projection(lines, list(_mapping_items(lines, body)))
+    return definitions
+
+
+def _mapping_projection(lines, fields):
+    """Direct field blocks, dedented for a bounded source-only definition projection."""
+    result = {}
+    for index, (key, _, start) in enumerate(fields):
+        end = fields[index + 1][2] if index + 1 < len(fields) else len(lines)
+        # Stop the last field at its containing mapping boundary.
+        depth = len(lines[start]) - len(lines[start].lstrip(' '))
+        for number in range(start + 1, end):
+            if lines[number].strip() and not lines[number].lstrip().startswith('#'):
+                if len(lines[number]) - len(lines[number].lstrip(' ')) < depth:
+                    end = number
+                    break
+        result[key] = [line[depth:] if line.startswith(' ' * depth) else line
+                       for line in lines[start:end]]
+    return result
+
+
+def _executable_steps(lines):
+    """Actual steps with referenced literal definitions and lifecycle overrides projected.
+
+    This is bounded source traversal, not scheduling or parameter evaluation.
+    Only classification-relevant literals are consumed by callers; unresolved
+    bindings there reject explicitly. Unused definition bodies are never walked.
+    """
+    definitions, count = _definition_steps(lines), 0
+
+    def walk_step(step, stack):
+        nonlocal count
+        count += 1
+        require(count <= 4096, 'qualification step projection exceeds 4096 steps')
+        fields = list(_mapping_items(step))
+        uses = [value for key, value, _ in fields if key == 'use-definition']
+        if uses:
+            name = _literal_binding(uses[0], 'use-definition')
+            require(name not in stack, f'recursive step definition {name}')
+            require(len(stack) < 16, 'qualification step definition nesting exceeds 16')
+            require(name in definitions, f'unknown step definition {name}')
+            body = dict(definitions[name])
+            require('use-definition' not in body, f'step definition {name}: root aliases are unsupported')
+            # expandUse overlays every authored use field except these three.
+            body.update({key: block for key, block in _mapping_projection(step, fields).items()
+                         if key not in ('id', 'with', 'use-definition')})
+            yield from walk_step([line for block in body.values() for line in block], (*stack, name))
+            return
+        yield step, fields
+        for key, value, number in fields:
+            if key in STEP_CHILDREN:
+                if value:
+                    _literal_binding(value, f'{key} step list')
+                    require(value in ('[]', 'null', '~'), f'{key}: qualification needs block-form steps')
+                else:
+                    for child in _step_sequence(step, number):
+                        yield from walk_step(child, stack)
+
+    for fields in _job_fields(lines):
+        for key, value, steps in fields:
+            if key == 'steps' and not value:
+                for step in _step_sequence(lines, steps):
+                    yield from walk_step(step, ())
+
+
+def _workflow_calls(lines):
+    """Local edges only from actual jobs and executable (including projected) steps."""
+    mappings = [*_job_fields(lines), *(fields for _, fields in _executable_steps(lines))]
+    for fields in mappings:
+        for key, value, _ in fields:
+            if key == 'uses':
+                target = _literal_binding(value, 'uses')
+                if LOCAL_WORKFLOW.fullmatch(target):
+                    yield target
+
+
+def _agent_definitions(lines):
+    """Literal agent paths from complete executable agent/run step mappings."""
+    for step, fields in _executable_steps(lines):
+        if not any(key == 'uses' and _literal_binding(value, 'uses') == 'agent/run'
+                   for key, value, _ in fields):
+            continue
+        for key, value, number in fields:
+            if key != 'with':
+                continue
+            require(not value, 'agent/run with: qualification needs a literal block-form mapping')
+            for key, value, agent in _mapping_items(step, number):
+                if key != 'agent':
+                    continue
+                if value:
+                    literal = _literal_scalar(value)
+                    if '${{' in literal and not re.search(r'\$\{\{\s*parameters[.\[]', literal):
+                        continue  # Runtime conversation references are not definition paths.
+                    yield _literal_binding(value, 'agent/run agent')
+                elif not value:
+                    for key, value, definitions in _mapping_items(step, agent):
+                        if key == 'definitions':
+                            require(not value, 'agent catalog: qualification needs literal block-form definitions')
+                            for _, path, _ in _mapping_items(step, definitions):
+                                yield _literal_binding(path, 'agent catalog definition')
+
+
 def engine_blockers(root, workflow):
-    """The ENGINE_BLOCKERS issue numbers the installed graph of `workflow` needs."""
-    graph = workflow_graph(root, workflow)
-    texts = [(Path(root) / path).read_text() for path in graph]
-    found = set()
-    if any(STATE_ENV.search(text) for text in texts):
-        found.add(149)
-    if any(CONTAINER.search(text) for text in texts):
-        found.add(150)
-    if CONFIGURE_WORKFLOW in graph:
-        found.add(151)
-    if NATIVE_WORKFLOW in graph:
-        found.add(152)
+    """Current fixture issue numbers required by the installed graph of `workflow`.
+
+    A required secret derives #187. A literal/catalog agent definition with the
+    root `tool-policy: read-only` field derives #188. The latter follows actual
+    definition bytes, never a workflow or role name. Optional supplied-skill
+    specialization and runtime/live evidence are separate remaining criteria.
+    """
+    root, found = Path(root), set()
+    for path in workflow_graph(root, workflow):
+        lines = (root / path).read_text().splitlines()
+        if _required_secrets(lines):
+            found.add(187)
+        for reference in _agent_definitions(lines):
+            definition = root / PurePosixPath(path).parent / reference
+            require(definition.resolve().is_relative_to(root.resolve()),
+                    f'{path}: agent definition is outside the plugin root')
+            if any(key == 'tool-policy' and _literal_scalar(value) == 'read-only'
+                   for key, value, _ in _mapping_items(definition.read_text().splitlines())):
+                found.add(188)
     return found
 
 
 def check_engine_blockers(matrix, root, workflows):
-    """Each installed unfinished row's `remaining` names the release gap and exactly its graph's engine blockers.
+    """Unfinished installed rows name release, host entry and graph-derived fixture gaps.
 
-    `workflows` maps a descriptor skill name to its workflow path under `root`.
-    A cited state-mount or container-job blocker that the row's graph does not
-    have rejects too, so a row cannot blame an issue that does not affect it.
+    Delivered upstream features belong in source provenance, not a row's list
+    of missing engine capabilities. Current fixture issues cannot be blamed on
+    a row whose graph does not require them. This scanner proves no execution.
     """
     for row in matrix['rows']:
         workflow = workflows.get(row['skill'])
@@ -368,10 +630,17 @@ def check_engine_blockers(matrix, root, workflows):
                 f'{where}: remaining must name the missing engine release')
         needed = engine_blockers(root, workflow)
         cited = {int(number) for number in CITED.findall(text)}
+        delivered = sorted(cited & set(DELIVERED_ENGINE_ISSUES))
+        require(not delivered, f'{where}: remaining cites delivered engine capabilities '
+                + ', '.join(f'Agent Workflow #{n}' for n in delivered)
+                + '; record their source provenance separately from current gaps')
         missing = sorted(needed - cited)
         require(not missing, f'{where}: remaining must cite '
                 + '; '.join(f'Agent Workflow #{n} ({ENGINE_BLOCKERS[n]})' for n in missing))
-        stray = sorted((cited & set(GRAPH_ONLY_BLOCKERS)) - needed)
+        missing_host = sorted(set(HOST_BLOCKERS) - cited)
+        require(not missing_host, f'{where}: remaining must cite host admission/entry gaps '
+                + '; '.join(f'Agent Workflow #{n} ({HOST_BLOCKERS[n]})' for n in missing_host))
+        stray = sorted((cited & set(ENGINE_BLOCKERS)) - needed)
         require(not stray, f'{where}: remaining cites Agent Workflow '
                 + ', '.join(f'#{n}' for n in stray) + ', which its installed workflow graph does not need')
 
