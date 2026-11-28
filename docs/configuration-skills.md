@@ -61,7 +61,7 @@ session graph [`workflows/configure.yml`](../cf_workflows/workflows/dk-pr-fix/wo
 | `dk-preferences` | `workflows/preferences.yml` | `change` | `change` |
 
 `configure.yml` has one job per mode. Each job runs one `agent/run` on the
-literal `agents/leaf.yaml`, with no `skill` selection, the mode's named schema,
+literal `agents/configuration.yaml`, with no `skill` selection, the mode's named schema,
 `repair-attempts: 0` and `with.model` from the `model` input. The graph has no
 helper container, PR capture, publication stage, gate or secret, and no
 request or PR input: the target (a repository or a PR) travels in the typed
@@ -86,8 +86,11 @@ use `workflows/assess.yml` as before. `native_session(task)` runs the entry's
 preset:
 
 - The preset is chosen by the assignment's entry and mode. Another mode, another
-  entry or another role blocks, and so does a `workflows/agents/leaf.yaml` whose
-  SHA-256 differs from the admitted definition digest.
+  entry or another role blocks. The logical `leaf` definition is still admitted
+  by its original SHA-256. The dedicated `workflows/agents/configuration.yaml`
+  must equal those exact leaf bytes plus `tool-policy: "read-only"`; a changed
+  leaf or policy definition blocks before dispatch. Writable tasks continue to
+  use the original leaf definition.
 - The typed input holds the assignment and the exact text of every readable
   file, read again and checked against its admitted digest, so the session needs
   no file access. An input larger than the engine's task mailbox (1 MiB less a
@@ -105,18 +108,33 @@ preset:
 | --- | --- |
 | `session_id` | Observed: the step's opaque `agent` reference |
 | `agent` | Observed provider, which must be the assigned agent's |
-| `role`, `definition_sha256` | Fixed by the admitted step: the literal leaf definition whose bytes the binding pins |
+| `role`, `definition_sha256` | The admitted logical leaf role and digest; the binding verifies the dedicated policy definition is exactly those bytes plus the fixed policy |
 | `skills_loaded` | Fixed by the step and the engine: no `skill` selection, and managed sessions exclude discovered skills |
 | `claim` | The correlation key of the run |
 | `native` | Observed `model`, when a model was chosen |
-| `operations` | Not recorded by engine `8758775` for native tasks |
+| `tool_policy` | Controller-issued grant receipt, forwarded separately from structured output |
+| `operations` | No operation log is inferred from the grant; the installed binding returns `null` |
 
-Without an operation receipt the binding reports `operations: null`, and the
-procedure blocks: *the engine recorded no operation receipt for the entry
-session, so its read-only boundary is unverified*. So, with this engine, every
-onboarding, explanation and saved change blocks before anything is reported or
-written. It needs an engine that records the task's tool operations, as the
-validator binding does.
+The binding requests Agent Workflow #151's `tool-policy: read-only`, supported
+by the pinned local Claude SDK profile only. This policy permits arbitrary
+native reads when the workspace role grants `Read`, `Glob` or `Grep`. To
+preserve the entry's assignment-only boundary, the host accepts only the exact
+`claude-sdk@0.3.322/native-task-read-only-v1` grant with `native_tools: []`.
+Configure that runtime role without native file tools: all permitted source text
+already arrives in typed input. The schema formatting tool is required; shell,
+network, writes, delegation, MCP tools and supplied skills remain excluded.
+
+The shared policy checker validates the controller receipt's exact profile,
+empty native grant, opaque agent binding, original invocation and task-attempt
+identities, session fingerprint and formatting-tool flag. The receipt is included
+in the retained result reference. Missing, malformed, foreign or broader grants
+block before a report or configuration proposal is used. A structured business
+result or hypothetical operations list cannot supply this receipt. Unsupported
+providers reject in the binding before `engine.run`; generic host transports may
+still supply a separately observed read-only operations log.
+
+This integration uses unreleased source. It establishes no supported host,
+provider adherence or released-engine qualification.
 
 ## Per-task preference handoff
 
@@ -155,8 +173,11 @@ Every procedure builds one typed assignment and calls the engine transport's
 `native_session(task)`. The assignment holds the exact ask, the role prompt, the
 admitted role and digest, `skills: []`, read-only tools, no writes or
 publication, the files the session may read and a claim. The engine's observation
-must show that claim, role, digest and agent, no loaded skill and only reads of
-the listed files. Anything else blocks the procedure, and nothing is applied. A
+must show that claim, role, digest and agent, no loaded skill and either the
+verified tool-free controller policy or only observed reads of listed files.
+Any operation evidence accompanying a tool-free grant must be absent or empty;
+contradictory evidence blocks. Anything else blocks the procedure, and nothing
+is applied. A
 known claim is reconciled to its original result, so a lost response never starts
 a second session.
 
@@ -394,9 +415,9 @@ runs the same procedures through `configuration_binding.EngineTransport` over a
 fake engine port. The port records every installed-workflow run, keeps one run
 per correlation key and keeps gate records; an unscripted session or validator
 run fails. It covers the descriptor rows, `SKILL.md` files and the preset and
-`configure.yml` shapes; onboarding that blocks without an operation receipt and
-saves nothing; with a **hypothetical** receipt (engine `8758775` records none),
-onboarding from the exact source text, a saved change written once on the host
+`configure.yml` shapes and its dedicated policy definition; onboarding that
+blocks without controller evidence and saves nothing; with the pinned tool-free
+controller grant, onboarding from exact source text, a saved change written once on the host
 and settled again with no run, a lost response reconciled to the retained run,
 questions through one engine gate resumed with a new claim, and the
 `dk-preferences` and explanation presets; the model control and a blocked
@@ -417,16 +438,20 @@ one with none, and no review preference.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). Both are
   closed on upstream main, but no release contains them. No local controller or
   launcher stands in for either.
-- Through engine `8758775` every entry session blocks: the engine records no
-  operation receipt for native tasks
-  ([Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151);
-  see [Engine binding](#engine-binding)).
+- Agent Workflow [#151](https://github.com/dk-code-factory/agent-workflow/issues/151)
+  is implemented on upstream main. Its local Claude SDK policy is integrated
+  here; Codex, container native sessions and broader read grants are unsupported
+  by this binding. An actual engine host port must attest suite capabilities
+  separately; generic provider booleans do not establish them.
 - A per-run `reasoning_effort` blocks in the binding: the engine takes it only
   from an agent definition. A `model` is passed and must be reported back; no
   provider is shown to honor either.
-- `plugin test` fixtures are not added: the upstream fixture runner needs a
-  case for every bound skill, and the other skills' container jobs are
-  unsupported ([packaging](packaging.md#what-remains-blocked)).
+- Package fixtures cannot admit the dedicated native policy yet
+  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)).
+  The synthetic runner needs explicit policy admission and controller grant
+  receipts; it must not discover a real SDK or contact a provider. Current
+  policy fixtures establish rejection before dispatch only. Their exact
+  boundaries are tracked in [packaging](packaging.md#what-remains-blocked).
 - Saved instruction-source overrides have no equivalent yet. Admission consumes
   the root guidance closure for every run, so an override changes what governs
   all runs and needs its own admission design.

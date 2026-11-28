@@ -158,7 +158,7 @@
         "test_configuration_skills.Onboarding.test_fresh_discovery_reports_every_source_and_saves_nothing",
         "test_configuration_skills.Onboarding.test_unreadable_unsafe_and_uninspected_sources_leave_discovery_incomplete",
         "test_configuration_skills.NativeControls.test_controls_are_admitted_assigned_and_observed",
-        "test_configuration_binding.EngineBound.test_onboarding_with_a_hypothetical_receipt_reports_from_exact_bytes_and_saves_nothing"
+        "test_configuration_binding.EngineBound.test_onboarding_with_controller_policy_reports_from_exact_bytes_and_saves_nothing"
       ],
       "composed": [
         "test_configuration_skills.Presets.test_composed_onboarding_task_runs_in_the_shared_pr_workflow",

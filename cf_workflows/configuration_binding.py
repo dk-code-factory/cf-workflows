@@ -10,8 +10,8 @@ nothing else:
 - dk-repo-onboard runs `workflows/onboard.yml`, dk-config `workflows/config.yml`
   and dk-preferences `workflows/preferences.yml`. Each is a preset over the
   shared `workflows/configure.yml`, which runs one `agent/run` on the admitted
-  literal `agents/leaf.yaml` with no `skill` selection, the mode's JSON schema
-  and no output repair. There is no helper container, PR capture, publication
+  literal `agents/configuration.yaml` with no `skill` selection, the mode's JSON
+  schema and no output repair. There is no helper container, PR capture, publication
   stage or invented PR: the target travels in the typed assignment.
 - The typed input carries the assignment and the exact text of every readable
   file, read again and checked against its admitted digest, so the session
@@ -25,11 +25,11 @@ nothing else:
 - Clarification gates and the shared validator use the inherited
   validator_binding transport (`workflows/assess.yml`).
 
-Like the validator binding, the engine records the task's opaque agent
-reference, provider and structured output, but no tool operations. Without an
-operation receipt the observation reports `operations: None`, and
-configuration.run_session blocks the result instead of assuming that the session
-only read its files.
+The dedicated definition adds only `tool-policy: read-only` to the admitted
+logical leaf role. The installed step forwards the controller grant receipt;
+configuration.run_session checks the exact local Claude profile and an empty
+native-tool intersection. Exact permitted file bytes are already in typed input,
+so arbitrary native reads are unnecessary. No operation log is fabricated.
 """
 import hashlib
 import json
@@ -44,7 +44,9 @@ SHARED = 'workflows/configure.yml'
 WORKFLOWS = {'cf-workflows:dk-repo-onboard': ('workflows/onboard.yml', ('onboard',)),
              'cf-workflows:dk-config': ('workflows/config.yml', ('explain', 'change')),
              'cf-workflows:dk-preferences': ('workflows/preferences.yml', ('change',))}
-DEFINITION = 'workflows/agents/leaf.yaml'
+ADMITTED_DEFINITION = 'workflows/agents/leaf.yaml'
+DEFINITION = 'workflows/agents/configuration.yaml'
+POLICY = b'tool-policy: "read-only"\n'
 PROMPTS = {
     'onboard': 'Return the onboarding report for input.assignment as its configuration entry. input.files holds '
                'the exact text of every source you may inspect, keyed as in assignment.readable; do not read, run '
@@ -58,13 +60,18 @@ PROMPTS = {
 
 
 def check_definition(task, install=INSTALL):
-    """The installed leaf definition is the admitted one: its bytes match the assignment's digest."""
-    path = Path(install) / DEFINITION
+    """Bind the policy definition to the admitted logical leaf bytes, without changing writable tasks."""
+    leaf = Path(install) / ADMITTED_DEFINITION
+    policy = Path(install) / DEFINITION
     if task.get('role') != 'leaf':
         raise BindingError('configuration entries run the admitted leaf role only')
-    if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != task.get(
-            'definition_sha256'):
+    if leaf.is_symlink() or not leaf.is_file():
         raise BindingError('installed leaf definition differs from the admitted definition')
+    content = leaf.read_bytes()
+    if hashlib.sha256(content).hexdigest() != task.get('definition_sha256'):
+        raise BindingError('installed leaf definition differs from the admitted definition')
+    if policy.is_symlink() or not policy.is_file() or policy.read_bytes() != content + POLICY:
+        raise BindingError('installed configuration policy definition differs from the admitted leaf plus policy')
 
 
 def workflow(task):
@@ -108,7 +115,8 @@ def session(task, outcome):
     bytes check_definition pinned, no skill selection, and the engine's skill
     discovery isolation), not observed per session. The provider must be the
     assigned agent's, and a chosen model must be the one the engine reports.
-    operations comes only from an engine operation receipt; without one it is None.
+    The controller tool_policy is separate from structured business output. No
+    operations list is inferred from its grant.
     """
     if not isinstance(outcome, dict) or outcome.get('status') != 'succeeded':
         raise BindingError('configuration session did not succeed')
@@ -125,11 +133,13 @@ def session(task, outcome):
         observed['native'] = {'model': outputs['model']}
     result = output(task, outputs.get('structured'))
     reference = 'agent-run:' + admission.digest({'run': outcome.get('run_id'), 'agent': outputs['agent'],
-                                                 'result': outputs.get('structured')})
+                                                 'result': outputs.get('structured'),
+                                                 'tool_policy': outputs.get('tool_policy')})
     return {'result_ref': reference, 'output': result,
             'observation': {'session_id': outputs['agent'], 'agent': task['agent'], 'role': task['role'],
                             'definition_sha256': task['definition_sha256'], 'skills_loaded': [],
-                            'operations': outputs.get('operations'), 'claim': task['claim'], **observed}}
+                            'operations': None, 'tool_policy': outputs.get('tool_policy'),
+                            'claim': task['claim'], **observed}}
 
 
 class EngineTransport(validator_binding.EngineTransport):
@@ -137,6 +147,8 @@ class EngineTransport(validator_binding.EngineTransport):
 
     def native_session(self, task):
         target = workflow(task)
+        if task.get('provider') != admission.CLAUDE_PROVIDER:
+            raise BindingError('configuration policy requires the local Claude SDK provider')
         check_definition(task, self.install)
         outcome = self.engine.run(target, session_inputs(task, self.roots), task['claim'])
         return session(task, outcome)
