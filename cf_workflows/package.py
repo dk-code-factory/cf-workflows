@@ -45,6 +45,9 @@ UPSTREAM_BLOCKERS = (
      'so the pinned version has no verified download'),
     ('plugin test secrets', 'agent-workflow fixtures cannot supply required synthetic secrets '
      '(agent-workflow#187), so installed PR workflow helpers cannot dispatch in plugin test'),
+    ('plugin test native policy', 'agent-workflow fixtures cannot admit the local Claude read-only task '
+     'policy or supply its controller grant receipts (agent-workflow#188), so configuration policy '
+     'sessions remain admission-rejection fixtures'),
 )
 IDENTITY = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'

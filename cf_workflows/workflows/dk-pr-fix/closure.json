@@ -7,7 +7,7 @@
   "files": {
     "LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "fixtures/smoke.yaml": "8d7c41e82eb6d239b4276dfcebedcaee38ab159588f008bfbc50678e8103689f",
+    "fixtures/smoke.yaml": "8000657ff8438d45c1080c9068ca1d517bb7664a7c6d3152b28dfb76c4245077",
     "plugin.yaml": "55565c323f8ba01f9737f120b85691e49188faa9e7f9f9d93f5a3b4da8af993a",
     "request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
     "skills/dk-alternatives-review/SKILL.md": "94128734b229645ebe7f862346af7132ba22115876bfc3619b58b29aab1a0ce4",

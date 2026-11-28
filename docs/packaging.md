@@ -246,7 +246,7 @@ validation) are merged on its `main`, so they are no longer listed as missing
 capabilities. Development source `a2346099c92b` also ships #149–#152.
 Package verification consumes its container-aware fixture runner; the related
 state, policy and supplied-skill integrations retain their own issue scopes.
-Two packaging gates remain:
+Three packaging gates remain:
 
 - **Engine release.** No published release contains the toolchain and new
   capabilities; the pinned `0.2.2` has no verified download. Setup through
@@ -256,17 +256,29 @@ Two packaging gates remain:
   PR entries require `github_token`, so they reject before helper dispatch.
   The production secret requirement stays intact.
 
-The checked-in `fixtures/smoke.yaml` contains 32 narrowly scoped cases: required
-input rejection for all 29 entries, a valid PR request rejected for its missing
-secret with zero dispatches, and `dk-config` explanation sessions on each
-synthetic runtime (`codex-app-server` and `claude-sdk`). Each explanation case
-uses the installed reusable graph, validates structured output, reopens SQLite
-state, resumes with one total invocation and retains seven of eight worker turns.
-These are credential-free native-session control-flow tests. They execute no
-provider, helper binary, container or GitHub operation. Required-secret PR
-container/helper smoke and its recovery remain pending #187; input-rejection
-cases establish no entry parity. Helper implementations keep their separate
-Python tests. No native/live acceptance status is promoted.
+- **Native policy fixtures.** The synthetic native runner cannot admit the
+  dedicated read-only configuration policy or emit its controller grant receipts
+  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)).
+  The production policy stays required; its supported runtime is the pinned
+  local Claude SDK with no native file tools.
+
+The checked-in `fixtures/smoke.yaml` contains 32 rejection cases: required-input
+rejection for 26 entries, policy admission rejection for the three configuration
+entries, a valid PR request rejected for its missing secret, and valid
+`dk-config` explanation inputs rejected on each synthetic runtime. The Codex
+case rejects the unsupported production profile; the Claude case rejects the
+fixture runner's unavailable SDK policy boundary. Every case asserts zero
+dispatches. Policy admission occurs before required-input validation for the
+configuration graph, so its empty-input cases establish that earlier rejection.
+
+These credential-free tests execute no native session, provider, helper binary,
+container or GitHub operation. The former synthetic configuration-session
+reopen/resume cases cannot exercise the new required policy and are replaced
+with honest admission rejections. Successful native policy fixture execution
+and its recovery remain pending #188; required-secret PR helper/container
+smoke and its recovery remain pending #187. No rejection case establishes entry
+parity. Helper implementations keep their separate Python tests. No native/live
+acceptance status is promoted.
 
 `scripts/check_acceptance.py` derives from each row's installed workflow graph
 which of #149, #150, #151 and #152 (supplied skill selections in the reusable

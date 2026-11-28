@@ -599,7 +599,7 @@
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml",
-      "reason": "Installed admission and native configuration recovery fixtures (#36); no upstream counterpart (docs/packaging.md)."
+      "reason": "Installed input, policy and secret admission rejection fixtures (#36/#26); no upstream counterpart (docs/packaging.md)."
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/configuration.yaml",
