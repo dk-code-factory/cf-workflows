@@ -90,7 +90,14 @@
         "test_dk_pr_fix.Preflight.test_staging_rechecks_normalized_legacy_path_for_every_installed_entry",
         "test_skill_installation.Specialization.test_original_bytes_survive_source_removal_and_missing_retained_artifacts_block",
         "test_skill_installation.Specialization.test_interruption_after_install_rename_repairs_guard_before_return",
-        "test_skill_installation.Specialization.test_revised_saved_configuration_is_not_written_when_specialization_rejects"
+        "test_skill_installation.Specialization.test_revised_saved_configuration_is_not_written_when_specialization_rejects",
+        "test_recovery.MountedBackup.test_cross_root_writes_force_one_common_snapshot_retry",
+        "test_recovery.MountedBackup.test_abandoned_writer_lease_remains_fenced_after_restore",
+        "test_recovery.MountedBackup.test_mounted_store_upgrade_resumes_with_the_original_backup",
+        "test_recovery.MountedBackup.test_publish_failure_rolls_back_all_roots_before_engine_restore",
+        "test_recovery.SuppliedSkillRecovery.test_original_graph_skill_sources_receipt_and_modes_survive_total_loss",
+        "test_recovery.SuppliedSkillRecovery.test_missing_original_tree_keeps_receipt_and_blocks_regeneration_after_restore",
+        "test_recovery.SuppliedSkillRecovery.test_changed_original_tree_or_unsafe_recorded_mode_refuses"
       ],
       "status": {
         "parity": "not_implemented",
