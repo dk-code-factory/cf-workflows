@@ -374,9 +374,10 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
             recovered, configuration = writes.recover(store, ledger)
         except Exception as error:
             return writes.unavailable(error)
+    effective_roots = {**roots, 'repository': repository, INSTALL_ROOT: install}
     result = semantic.admit(request=request, configuration=configuration, invocation=invocation,
                             deployment=deployment, roles=role_catalog(install),
-                            roots={**roots, 'repository': repository, INSTALL_ROOT: install}, transport=transport,
+                            roots=effective_roots, transport=transport,
                             ledger=ledger, defaults=defaults,
                             check=lambda admitted: _constraints(admitted, mode, workflow)
                             if custom or not any(value for key, value in admitted['snapshot']['custom'].items()
@@ -401,11 +402,6 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     for other, name in ((repository, 'repository'), (install, 'installation')):
         if not _disjoint(namespace, other):
             return _reject(result, 'state', 'state namespace must be disjoint from the ' + name)
-    if store is not None:
-        # The exact admitted revision of the saved configuration, once; a lost response settles by readback.
-        write = writes.write_back(store, ledger, configuration, result)
-        if write is not None:
-            result['configuration_write'] = write
     options = {key: value['value'] for key, value in snapshot['options'].items()}
     selected = {task['adapter'] for task in snapshot['plan']['tasks']}
     prompts, policy = _custom_inputs(snapshot)
@@ -441,7 +437,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                       'request_document': staged}}
     from . import skill_installation
     try:
-        specialized = skill_installation.prepare(result, install, namespace, roots, inputs, entry)
+        specialized = skill_installation.prepare(result, install, namespace, effective_roots, inputs, entry)
     except (ValueError, OSError, KeyError) as error:
         return _reject(result, 'custom.skills', str(error))
     if specialized is not None:
@@ -451,6 +447,11 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                                     'source_closure_digest': closure,
                                     'specialization_digest': specialized['manifest']['key'],
                                     'certified': False}
+    if store is not None:
+        # The exact admitted revision of the saved configuration, once; a lost response settles by readback.
+        write = writes.write_back(store, ledger, configuration, result)
+        if write is not None:
+            prepared['configuration_write'] = write
     return prepared
 
 

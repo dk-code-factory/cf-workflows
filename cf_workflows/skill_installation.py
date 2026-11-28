@@ -1,7 +1,7 @@
 """Immutable graph specialization for engine-owned supplied-skill execution.
 
-Only admitted literal controls differ from the installed YAML. The parsed
-source templates are generated at development time, hash-bound to the verified
+The checked-in YAML recipe defines all materialized orchestration. Only its
+literal placeholders are expanded here. Parsed source templates are generated at development time, hash-bound to the verified
 source closure, and need no YAML dependency at runtime. JSON is valid YAML for
 the engine. This module never runs a workflow, controller or provider.
 """
@@ -10,6 +10,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -18,6 +19,7 @@ from . import admission, skills
 
 TEMPLATE = 'skill-graph.json'
 MANIFEST = 'specialization.json'
+MATERIALIZATION = 'skill-specialization.yaml'
 
 
 def _json(value):
@@ -34,6 +36,87 @@ def _selected(raw):
             for key, value in raw.items() if key != 'skill' or 'task' not in raw}
 
 
+def _lookup(values, name):
+    value = values
+    for part in name.split('.'):
+        value = value[part]
+    return value
+
+
+def _literal(node, values):
+    """Expand only data placeholders; templates contain no executable expressions."""
+    if isinstance(node, dict):
+        if set(node) == {'$value'}:
+            return copy.deepcopy(_lookup(values, node['$value']))
+        if set(node) == {'$each'}:
+            spec = node['$each']
+            return [_literal(spec['value'], {**values, spec['as']: item})
+                    for item in _lookup(values, spec['source'])]
+        if set(node) == {'$join'}:
+            spec = node['$join']
+            return spec['separator'].join(_literal(spec['items'], values))
+        return {_literal(key, values): _literal(value, values) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_literal(value, values) for value in node]
+    if isinstance(node, str):
+        def substitute(match):
+            value = _lookup(values, match.group(1))
+            if not isinstance(value, str):
+                raise ValueError('materialization text placeholder requires a literal string')
+            return value
+        return re.sub(r'@@([A-Za-z_][A-Za-z0-9_.]*)@@', substitute, node)
+    return node
+
+
+def _materialize(documents, operations, values):
+    """Apply checked-in declarative field substitutions; never define graph topology."""
+    changed = set()
+    for operation in operations:
+        if 'for_each' in operation:
+            for item in _lookup(values, operation['for_each']):
+                changed.update(_materialize(documents, operation['operations'],
+                                           {**values, operation['as']: item}))
+            continue
+        patch = _literal(operation, values)
+        target = documents[patch['document']]
+        for part in patch['path'][:-1]:
+            target = target[part]
+        key = patch['path'][-1]
+        if patch['action'] == 'set':
+            target[key] = patch['value']
+        elif patch['action'] == 'append':
+            target[key].append(patch['value'])
+        else:
+            raise ValueError('unsupported supplied-skill materialization action')
+        changed.add(patch['document'])
+    return changed
+
+
+def _manifest(specialization):
+    manifest = specialization['manifest']
+    if (not isinstance(manifest, dict) or set(manifest) != {
+            'schema_version', 'kind', 'source_closure', 'key', 'entry', 'bindings', 'source_files', 'assets'}
+            or type(manifest.get('schema_version')) is not int or manifest['schema_version'] != 1
+            or manifest.get('kind') != 'supplied_skill_specialization'):
+        raise ValueError('unsupported supplied-skill specialization schema')
+    return manifest
+
+
+def _retain(receipt, key):
+    """Persist the no-recapture guard even after interruption following rename."""
+    from .dk_pr_fix import _atomic_write
+    if os.path.lexists(receipt):
+        if receipt.is_symlink() or not receipt.is_file() or receipt.read_text() != key:
+            raise ValueError('original supplied-skill retained receipt differs')
+    else:
+        _atomic_write(receipt, key.encode())
+    descriptor = os.open(receipt.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def prepare(admitted, install, namespace, roots, inputs, entry):
     """Return a content-addressed derived install plus its exact staged bytes; no writes."""
     from .dk_pr_fix import closure_digests, verify_installation
@@ -48,7 +131,11 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
         if source_files.get(path) != record['sha256']:
             raise ValueError('stale supplied-skill graph template: ' + path)
     documents = {path: copy.deepcopy(record['document']) for path, record in templates.items()}
-    selected = {}
+    recipe = documents.pop(MATERIALIZATION)
+    if (type(recipe.get('schema_version')) is not int or recipe['schema_version'] != 1
+            or recipe.get('kind') != 'supplied_skill_materialization'):
+        raise ValueError('unsupported supplied-skill materialization schema')
+    selected = []
     assets = {}
     metadata = {}
     skill_inputs = {}
@@ -81,17 +168,7 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
                 raise ValueError('supplied skill source changed after admission: ' + path)
             assets['skill-inputs/' + name + '/' + path] = data
         skill_inputs[name] = 'skill-inputs/' + name
-        # The selected definition has the role's reporting boundary, without
-        # unsupported effort overrides or a blanket child prohibition.
-        definition = {
-            'name': 'supplied-' + binding['definition'],
-            'description': 'Perform one admitted supplied-skill task occurrence.',
-            'instructions': ('Perform this occurrence using only its admitted supplied skill. '
-                             'Follow the exact task assignment and report contract. Never publish, commit, '
-                             'launch provider processes or coordinate workflow stages. Use child agents only '
-                             'under the engine-admitted declaration. Preserve original finding and source IDs.'),
-            'model': model,
-        }
+        definition = _literal(recipe['role'], {'definition': binding['definition'], 'model': model})
         role_path = 'workflows/agents/' + name + '_' + admission.digest(binding['definition'])[:12] + '.yaml'
         role_bytes = ''.join(key + ': ' + json.dumps(value, ensure_ascii=False) + '\n'
                              for key, value in definition.items()).encode()
@@ -99,53 +176,22 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
         control = {**binding, 'model': model, 'input_name': name,
                    'definition_digest': hashlib.sha256(role_bytes).hexdigest()}
         control['binding'] = admission.digest(control)
-        selected[binding['occurrence']] = (name, control, role_path)
+        selected.append({'id': binding['occurrence'],
+                         'job': 'initial_' + admission.digest(binding['occurrence'])[:20],
+                         'definition': binding['definition'], 'role': role_path.removeprefix('workflows/'),
+                         'binding': control['binding'], 'selection': {**binding['selection'], 'input': name}})
         metadata[binding['occurrence']] = {
             'binding': control['binding'], 'sha256': skill['sha256'], 'name': skill['name'],
             'definition_digest': control['definition_digest'],
         }
-    native = documents['workflows/native.yml']
-    initial = native['jobs']['initial']
-    checks = ['inputs.task_input.task.id != ' + repr(ident) for ident in selected]
-    initial['if'] = "${{ inputs.mode == 'initial' and " + ' and '.join(checks) + ' }}'
-    result_map = native['jobs']['accept']['steps'][0]['with']['payload']['results']
-    for ident, (name, binding, role_path) in selected.items():
-        job_name = 'initial_' + admission.digest(ident)[:20]
-        branch = copy.deepcopy(initial)
-        branch['if'] = "${{ inputs.mode == 'initial' and inputs.task_input.task.id == '" + ident + "' }}"
-        step = branch['steps'][0]['with']
-        step['agent']['definitions'] = {binding['definition']: role_path.removeprefix('workflows/')}
-        step['skill'] = {**binding['selection'], 'input': name}
-        branch['outputs']['skill_binding'] = binding['binding']
-        native['jobs'][job_name] = branch
-        native['jobs']['accept']['needs'].append(job_name)
-        result_map[job_name] = {'status': '${{ needs.' + job_name + '.status }}',
-                                'output': '${{ needs.' + job_name + '.outputs }}'}
-        native['jobs']['accept']['if'] = native['jobs']['accept']['if'][:-3] + (
-            " and needs." + job_name + ".status != 'failed' and needs." + job_name + ".status != 'needs_attention' }}")
-    # Propagate literal input names along every reusable call that can reach native.yml.
-    reaches = {'workflows/native.yml'}
-    while True:
-        more = {path for path, document in documents.items()
-                if any(job.get('uses') in reaches for job in document.get('jobs', {}).values())}
-        if more <= reaches:
-            break
-        reaches |= more
-    if entry not in reaches:
-        raise ValueError('selected entry has no native occurrence path')
-    for path in reaches:
-        document = documents[path]
-        call = document['on']['workflow_call']
-        for name in skill_inputs:
-            call.setdefault('inputs', {})[name] = {'type': 'skill', 'required': True}
-        call['inputs']['supplied_bindings'] = {'type': 'object', 'required': True}
-        for job in document['jobs'].values():
-            if job.get('uses') in reaches:
-                job.setdefault('with', {}).update({name: '${{ inputs.' + name + ' }}' for name in skill_inputs})
-                job['with']['supplied_bindings'] = '${{ inputs.supplied_bindings }}'
-        if path == 'workflows/main.yml':
-            document['jobs']['prepare']['with']['payload']['controls']['supplied_bindings'] = '${{ inputs.supplied_bindings }}'
-        assets[path] = _json(document)
+    # All branch topology, guards, dependencies, result maps and forwarding
+    # paths are visible in the checked-in YAML. This is literal materialization.
+    if entry not in {caller['document'] for caller in recipe['forwarding']}:
+        raise ValueError('selected entry has no declared supplied-skill materialization')
+    changed = _materialize(documents, recipe['operations'], {
+        'occurrences': selected, 'inputs': [{'name': name} for name in skill_inputs],
+        'forwarding': recipe['forwarding']})
+    assets.update({path: _json(documents[path]) for path in changed})
     # Generated sources and provenance are explicit resources of the derived package.
     descriptor = (install / 'plugin.yaml').read_text()
     descriptor += '  - skill-inputs/\n  - ' + MANIFEST + '\n'
@@ -159,7 +205,7 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
     root = namespace / 'specializations' / key
     for name, relative in skill_inputs.items():
         outputs[name] = {'directory': str(root / relative)}
-    manifest = {'kind': 'supplied_skill_specialization', 'source_closure': source_digest,
+    manifest = {'schema_version': 1, 'kind': 'supplied_skill_specialization', 'source_closure': source_digest,
                 'key': key, 'entry': entry, 'bindings': metadata,
                 'source_files': source_files,
                 'assets': {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()}}
@@ -174,7 +220,7 @@ def verify(specialization):
     root = Path(specialization['root'])
     if root.is_symlink() or not root.is_dir():
         raise ValueError('original supplied-skill specialization is unavailable')
-    manifest = specialization['manifest']
+    manifest = _manifest(specialization)
     if admission.load_json((root / MANIFEST).read_bytes()) != manifest:
         raise ValueError('original supplied-skill manifest differs')
     actual = closure_digests(root)
@@ -192,8 +238,11 @@ def stage(specialization):
     receipt = root.parent / (root.name + '.retained')
     if root.parent.is_symlink() or receipt.is_symlink():
         raise ValueError('supplied-skill state must not traverse a symlink')
+    _manifest(specialization)
     if os.path.lexists(root):
-        return verify(specialization)
+        result = verify(specialization)
+        _retain(receipt, specialization['manifest']['key'])
+        return result
     if receipt.exists():
         raise ValueError('original supplied-skill specialization is unavailable; restore its original artifacts')
     source = Path(specialization['source_root'])
@@ -226,7 +275,7 @@ def stage(specialization):
             if not root.is_dir():
                 raise
         result = verify(specialization)
-        receipt.write_text(specialization['manifest']['key'])
+        _retain(receipt, specialization['manifest']['key'])
         return result
     finally:
         if temporary.exists():

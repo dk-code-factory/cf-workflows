@@ -65,7 +65,10 @@
         "test_dk_pr_fix.PersistentState.test_every_helper_container_declares_the_same_resource",
         "test_dk_pr_fix.PersistentState.test_namespace_matches_engine_workspace_package_and_resource_contract",
         "test_dk_pr_review_findings.EventsAndAuthority.test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers",
-        "test_skill_installation.Specialization.test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier"
+        "test_skill_installation.Specialization.test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier",
+        "test_skill_installation.Specialization.test_preflight_uses_the_same_builtin_roots_for_admission_and_capture",
+        "test_skill_installation.Specialization.test_retained_manifest_requires_exact_v1_schema",
+        "test_skill_installation.GraphTemplates.test_checked_in_materialization_declares_all_current_call_edges"
       ],
       "composed": [
         "test_dk_pr_fix_responses.BeforeReview.test_dk_workflows_255_replies_settle_before_a_failing_review_and_survive_resume",
@@ -83,7 +86,9 @@
         "test_dk_pr_fix.Preflight.test_staging_refuses_a_changed_namespace_ancestor_before_writing",
         "test_dk_pr_fix.Preflight.test_previous_repository_keyed_state_requires_explicit_migration",
         "test_dk_pr_fix.Preflight.test_staging_rechecks_normalized_legacy_path_for_every_installed_entry",
-        "test_skill_installation.Specialization.test_original_bytes_survive_source_removal_and_missing_retained_artifacts_block"
+        "test_skill_installation.Specialization.test_original_bytes_survive_source_removal_and_missing_retained_artifacts_block",
+        "test_skill_installation.Specialization.test_interruption_after_install_rename_repairs_guard_before_return",
+        "test_skill_installation.Specialization.test_revised_saved_configuration_is_not_written_when_specialization_rejects"
       ],
       "status": {
         "parity": "not_implemented",
@@ -92,7 +97,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed in the plugin descriptor with ledger persistent-state declarations on every helper-containing reusable workflow. Preflight stages requests at the engine-selected namespace keyed by the canonical checkout path, package cf-workflows and resource ledger; Agent Workflow #149 is consumed from unreleased source. Helper and source-contract tests do not establish real container mounts or installed YAML execution. Packaged deterministic fixture integration belongs to #36, semantic validator transport to #12 and supplied-skill integration to #16. Supported relocated runtime, retained budgets across real sessions, session isolation and separate verifier evidence still require a released engine and separately authorized live acceptance. No host/provider/engine combination is verified. Agent Workflow #149, Agent Workflow #150 and Agent Workflow #152 are merged upstream, but no release contains them; packaged fixture integration consumes #150 and supplied-skill integration consumes #152. The required github_token binding additionally waits for synthetic fixture secrets (Agent Workflow #187), so successful installed control-flow evidence is still pending. Supplied-skill source integration consumes #152 through a private, uncertified graph specialization. Positive selected-skill plugin fixtures wait for Agent Workflow #190; selective sibling reuse across a changed engine graph remains unverified."
+      "remaining": "Listed in the plugin descriptor with ledger persistent-state declarations on every helper-containing reusable workflow. Preflight stages requests at the engine-selected namespace keyed by the canonical checkout path, package cf-workflows and resource ledger; Agent Workflow #149 is consumed from unreleased source. Helper and source-contract tests do not establish real container mounts or installed YAML execution. Packaged deterministic fixture integration belongs to #36, semantic validator transport to #12 and supplied-skill integration to #16. Supported relocated runtime, retained budgets across real sessions, session isolation and separate verifier evidence still require a released engine and separately authorized live acceptance. No host/provider/engine combination is verified. Agent Workflow #149, Agent Workflow #150 and Agent Workflow #152 are merged upstream, but no release contains them; packaged fixture integration consumes #150 and supplied-skill integration consumes #152. The required github_token binding additionally waits for synthetic fixture secrets (Agent Workflow #187), so successful installed control-flow evidence is still pending. Supplied-skill source integration consumes #152 through a private, uncertified graph specialization. Positive selected-skill plugin fixtures wait for Agent Workflow #190; a changed engine graph currently refreshes unaffected siblings too because every helper task retains the global execution fingerprint. Selective engine reuse and packaged host entry reachability remain outstanding."
     },
     {
       "skill": "dk-pr-review",

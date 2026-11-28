@@ -177,15 +177,22 @@ read-only task occurrences only, matching the shipped profiles. A selected
 skill cannot replace the multi-session alternatives procedure. Unsupported
 shapes reject before staging or target execution.
 
-[`skill_installation.py`](../cf_workflows/skill_installation.py) specializes the
-verified installed graph during preflight. Agent Workflow requires literal
+[`skill-specialization.yaml`](../cf_workflows/workflows/dk-pr-fix/skill-specialization.yaml)
+declares the selected initial job, exclusion and acceptance guards, dependencies,
+result routing, role definition and every reusable input-forwarding edge.
+[`skill_installation.py`](../cf_workflows/skill_installation.py) materializes that
+checked-in YAML during preflight using bounded literal substitutions and admitted
+list expansion. Python does not define branches, choose stages or discover edges.
+Agent Workflow requires literal
 skill input names, resources and child controls, and scans selections even in
 branches a run skips. Therefore the ordinary installed graph stays unchanged
 for plans without skills. A selected plan gets a separate content-addressed
 graph under its private state namespace, never in the target checkout or source
 installation. Development-time `skill-graph.json` templates contain parsed
-source documents paired with their SHA-256 hashes. Preflight rejects a stale
-template. Maintainers regenerate them with:
+source documents and the declarative materialization recipe paired with their
+SHA-256 hashes. Preflight rejects a stale template. Changes to reusable callers
+must also update the recipe's explicit forwarding list, checked by tests.
+Maintainers regenerate them with:
 
 ```sh
 python3 -B scripts/update_skill_graph.py
@@ -194,19 +201,21 @@ python3 -B -m cf_workflows.dk_pr_fix
 
 The derived graph is JSON serialized as YAML, using only the standard library
 at runtime. It declares each captured skill as an exact `type: skill` input,
-forwards it through the reusable graph, and adds one initial native branch per
-selected occurrence with literal resources, child controls and a pinned model.
+forwards it through the reusable graph, and instantiates the declared initial
+native branch for each selected occurrence with literal resources, child controls and a pinned model.
 Other occurrences retain the ordinary empty-skill branch. Findings still reach
 the independent baseline verifier. The helper plan includes the selected
-binding and definition digest in only its occurrence's fingerprint. A successful
-selected initial branch carries its binding outside the model's report;
+binding and definition digest in its occurrence's local helper projection.
+The engine's global runtime fingerprint also binds every task, as described below.
+A successful selected initial branch carries its binding outside the model's report;
 a report claiming skill success cannot supply that engine branch.
 
-`stage_request(prepared)` stages the request and derived installation. Its
-returned `installation.root` names the derived package, with a separate closure
-and `certified: false`; the original package closure remains its provenance.
-The generated manifest declares original files, every changed graph and role,
-and every admitted source byte. Engine admission then captures those retained
+`stage_request(prepared)` stages the request and derived installation and returns
+the request reference string. Read `prepared['installation']['root']` for the
+derived package path. Staging updates that installation metadata with its separate
+closure; `certified` stays `false` and the original package closure remains its
+provenance. The version 1 manifest (`schema_version: 1`) declares original files,
+every materialized graph and role, and every admitted source byte. Engine admission then captures those retained
 sources and owns skill loading, native consumption evidence, child permits,
 terminal checks, uncertainty and remaining turn allowances. Application helpers
 never launch providers or replace the engine's evidence checks.
@@ -220,15 +229,20 @@ recreate a deleted original directory; restore its original backup instead.
 
 ## What remains blocked
 
+- Packaged host entry reachability remains pending under #36. The source
+  preflight and specialization modules are not yet part of the generated host
+  launcher's runtime closure; source tests do not establish that installed path.
 - Native execution and live adherence remain unverified. No released engine
   contains the required capabilities; the plugin's released engine pin and
   separate acceptance records still govern supported operation.
 - Engine `admittedFingerprint` hashes the entire admitted graph and every skill
   admission (`pkg/workflows/integer_expression.go` at the source pin). Changing
   one skill therefore changes the global helper execution fingerprint. Original
-  claims, completed siblings and consumed budgets remain retained, but reuse of
-  unaffected siblings across that new engine graph is not established. A scoped
-  engine execution identity is needed before advertising that selective reuse.
+  claims and consumed budgets remain retained. The helper fingerprints every
+  task with that global value, so a changed skill graph currently refreshes
+  unaffected siblings too. Local helper projection tests hold the runtime value
+  fixed and do not establish selective engine reuse. The global safety binding
+  stays intact; selective reuse remains an outstanding issue criterion.
 - The plugin fixture runner's native adapter has no `AdmitSkillTask` operation
   (`pkg/plugins/fixture_ports.go` at the source pin), so its scripted native
   transport cannot run selected-skill graphs. This is tracked by

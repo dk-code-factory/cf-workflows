@@ -1,5 +1,6 @@
 """Admitted graph specialization; fake semantic session, real engine structural check opt-in."""
 import json
+import copy
 import hashlib
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cf_workflows import admission, dk_pr_fix, package, skill_installation
@@ -21,8 +23,9 @@ class Specialization(Fixture):
         shutil.copytree(dk_pr_fix.INSTALL, self.install)
         self.home = self.base / 'state home'
 
-    def prepared(self, model='claude-sonnet-4-6', children=None, tasks=None, extra_skills=(), custom=True):
+    def prepared(self, model='claude-sonnet-4-6', children=None, tasks=None, extra_skills=(), custom=True, skill_root='skills', skill_path='lint'):
         skill = self.skill(**({'model': model} if model is not None else {}))
+        skill.update(root=skill_root, path=skill_path)
         if children is not None:
             skill['children'] = children
         transport = Transport(Engine(), [verdict('accepted')], skill_offering(
@@ -75,6 +78,82 @@ class Specialization(Fixture):
         shutil.rmtree(root)
         with self.assertRaisesRegex(ValueError, 'original.*unavailable'):
             skill_installation.stage(result['specialization'])
+
+    def test_preflight_uses_the_same_builtin_roots_for_admission_and_capture(self):
+        for name, root in (('repository', self.repo), (dk_pr_fix.INSTALL_ROOT, self.install)):
+            with self.subTest(root=name):
+                shutil.copytree(self.skills_root / 'lint', root / 'supplied/lint')
+                if root == self.install:
+                    with (root / 'plugin.yaml').open('a') as descriptor:
+                        descriptor.write('  - supplied/\n')
+                    dk_pr_fix.write_closure(root)
+                result = self.prepared(skill_root=name, skill_path='supplied/lint')
+                self.assertEqual(result['preflight'], 'admitted', result.get('error'))
+                dk_pr_fix.stage_request(result)
+                self.assertTrue(skill_installation.verify(result['specialization']))
+
+    def test_interruption_after_install_rename_repairs_guard_before_return(self):
+        result = self.prepared()
+        root = Path(result['installation']['root'])
+        receipt = root.parent / (root.name + '.retained')
+        with patch.object(skill_installation, '_retain', side_effect=InterruptedError('after rename')):
+            with self.assertRaises(InterruptedError):
+                dk_pr_fix.stage_request(result)
+        self.assertTrue(root.is_dir())
+        self.assertFalse(receipt.exists())
+        skill_installation.stage(result['specialization'])
+        self.assertEqual(receipt.read_text(), root.name)
+        shutil.rmtree(root)
+        with self.assertRaisesRegex(ValueError, 'original.*unavailable'):
+            skill_installation.stage(result['specialization'])
+
+    def test_retained_manifest_requires_exact_v1_schema(self):
+        result = self.prepared()
+        dk_pr_fix.stage_request(result)
+        self.assertEqual(result['specialization']['manifest']['schema_version'], 1)
+        for version in (None, 2, True):
+            changed = copy.deepcopy(result['specialization'])
+            changed['manifest']['schema_version'] = version
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'schema'):
+                skill_installation.verify(changed)
+        changed = copy.deepcopy(result['specialization'])
+        changed['manifest']['unknown'] = True
+        with self.assertRaisesRegex(ValueError, 'schema'):
+            skill_installation.verify(changed)
+
+    def test_revised_saved_configuration_is_not_written_when_specialization_rejects(self):
+        from cf_workflows import acceptance
+        from test_acceptance import Store
+        path = 'configuration.scopes[0].options.tasks[0].instructions'
+        for name, task, model in (('model', 'review', None), ('writing', 'address-feedback', 'claude-sonnet-4-6')):
+            with self.subTest(rejection=name):
+                store = Store(self.base / name / 'configuration.json')
+                ledger = acceptance.Ledger(self.base / name / 'ledger.sqlite3')
+                self.addCleanup(ledger.close)
+                saved = self.configuration([self.scope('repo', 'repository', 'github.com/owner/repo', options={
+                    'tasks': [{'task': task, 'skill': 'lint-skill', 'instructions': 'Rewrite everything.'}],
+                    'finalizers': []})])
+                store.inner.write(None, {key: value for key, value in saved.items() if key != 'revision'})
+                original = store.inner.path.read_bytes()
+                skill = self.skill(**({'model': model} if model else {}))
+                engine = Engine()
+                def admit(response):
+                    store.calls.clear()
+                    return dk_pr_fix.preflight(request=self.request, configuration=None,
+                        invocation={'skills': [skill]}, deployment=self.skill_deployment(),
+                        repository=self.repo, install=self.install, roots={'skills': self.skills_root},
+                        home=self.home, ledger=ledger, store=store,
+                        transport=Transport(engine, [response], skill_offering('claude-sdk')))
+                question = [{'id': 'u1', 'paths': [path, 'request.instructions'], 'question': 'Everything?'}]
+                first = admit(verdict('needs_clarification', uncertainties=question))
+                self.assertEqual(first['preflight'], 'waiting', first.get('error'))
+                engine.answer('gate-1', 'answer-1', {'action': 'replace', 'path': path, 'text': 'Only the flaky test.'})
+                rejected = admit(verdict('accepted'))
+                self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', 'custom.skills'))
+                self.assertNotIn('configuration_write', rejected)
+                self.assertEqual(store.calls['write'], 0)
+                self.assertEqual(store.inner.path.read_bytes(), original)
+                self.assertEqual(ledger.writes(), [])
 
     def test_pinned_model_and_supported_child_controls(self):
         self.assertIn('pinned model', self.prepared(model=None)['error']['message'])
@@ -150,6 +229,8 @@ class InstalledHelpers(unittest.TestCase):
         Continuation.setUp(self)
 
     def test_selected_binding_changes_only_its_fingerprint_and_needs_engine_branch(self):
+        # Local helper projection with one fixed runtime fingerprint; changed engine
+        # admission refreshes siblings too and is not selective native reuse.
         from test_dk_pr_fix_continuation import Continuation, AGENTS
         from prfix import app
         from prfix.capture import fingerprint
@@ -193,10 +274,38 @@ class GraphTemplates(unittest.TestCase):
     def test_templates_match_verified_source_yaml(self):
         import yaml
         records = json.loads((dk_pr_fix.INSTALL / skill_installation.TEMPLATE).read_text())
-        paths = {path.relative_to(dk_pr_fix.INSTALL).as_posix()
+        paths = {skill_installation.MATERIALIZATION} | {path.relative_to(dk_pr_fix.INSTALL).as_posix()
                  for path in (dk_pr_fix.INSTALL / 'workflows').glob('*.yml')}
         self.assertEqual(set(records), paths)
         for path, record in records.items():
             body = (dk_pr_fix.INSTALL / path).read_bytes()
             self.assertEqual(record['sha256'], hashlib.sha256(body).hexdigest(), path)
             self.assertEqual(record['document'], yaml.safe_load(body), path)
+
+    def test_checked_in_materialization_declares_all_current_call_edges(self):
+        import yaml
+        documents = {path.relative_to(dk_pr_fix.INSTALL).as_posix(): yaml.safe_load(path.read_text())
+                     for path in (dk_pr_fix.INSTALL / 'workflows').glob('*.yml')}
+        reaches = {'workflows/native.yml'}
+        while True:
+            more = {path for path, document in documents.items()
+                    if any(job.get('uses') in reaches for job in document['jobs'].values())}
+            if more <= reaches:
+                break
+            reaches |= more
+        expected = [{'document': path, 'calls': [name for name, job in documents[path]['jobs'].items()
+                                               if job.get('uses') in reaches]} for path in sorted(reaches)]
+        recipe = yaml.safe_load((dk_pr_fix.INSTALL / skill_installation.MATERIALIZATION).read_text())
+        self.assertEqual(recipe['forwarding'], expected)
+        # The selected initial job is the same visible native job contract, with
+        # only literal admission/selection fields materialized from the YAML recipe.
+        context = {'occurrence': {'id': 'x', 'job': 'initial_x', 'definition': 'reviewer',
+                                 'role': 'agents/supplied.yaml', 'binding': 'b', 'selection': {'input': 'selected'}}}
+        operation = recipe['operations'][1]['operations'][0]
+        branch = skill_installation._literal(operation['value'], context)
+        original = copy.deepcopy(documents['workflows/native.yml']['jobs']['initial'])
+        original['if'] = branch['if']
+        original['steps'][0]['with']['agent']['definitions'] = {'reviewer': 'agents/supplied.yaml'}
+        original['steps'][0]['with']['skill'] = {'input': 'selected'}
+        original['outputs']['skill_binding'] = 'b'
+        self.assertEqual(branch, original)

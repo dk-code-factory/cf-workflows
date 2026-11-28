@@ -75,7 +75,7 @@ native execution and live acceptance are `pending` and every parity status is
 | Skill | Composition | Native execution | Delivery | Plugin descriptor | Direct / composed / recovery |
 | --- | --- | --- | --- | --- | --- |
 | `cf-workflows:dk-pr-iter` | shared_workflow | pending | #24, #25 | listed | 4 / 2 / 4 |
-| `cf-workflows:dk-pr-fix` | shared_workflow | pending | #14, #15, #16, #23, #27 | listed | 8 / 4 / 10 |
+| `cf-workflows:dk-pr-fix` | shared_workflow | pending | #14, #15, #16, #23, #27 | listed | 11 / 4 / 12 |
 | `cf-workflows:dk-pr-review` | shared_workflow | pending | #23, #24, #25, #27 | listed | 3 / 4 / 5 |
 | `cf-workflows:dk-repo-onboard` | shared_workflow | pending | #26 | listed | 4 / 2 / 5 |
 | `cf-workflows:dk-config` | boundary | pending | #26 | listed | 5 / 2 / 7 |

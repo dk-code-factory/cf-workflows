@@ -12,7 +12,7 @@ def generated():
     return {path.relative_to(ROOT).as_posix(): {
         'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
         'document': yaml.safe_load(path.read_text()),
-    } for path in sorted((ROOT / 'workflows').glob('*.yml'))}
+    } for path in sorted([*(ROOT / 'workflows').glob('*.yml'), ROOT / 'skill-specialization.yaml'])}
 
 if __name__ == '__main__':
     path = ROOT / 'skill-graph.json'
