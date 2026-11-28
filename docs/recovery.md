@@ -317,7 +317,10 @@ adapters record native dispatches. The cases cover the following:
 - The bundles with retained asset trees are synthetic: the tests build them in
   the layout and modes of `pkg/workflows/bundle.go` at `a234609`. No bundle that
   the real engine exported with an asset tree has been read or restored; the
-  opt-in integration bundle has none.
+  opt-in integration bundle has none. The source CLI used by that fixture does
+  not include the distributed Linux guardian and checksum manifest. That is a
+  packaging boundary; the host-only test does not qualify container admission
+  or replace the packaged-engine recovery checks.
 - No command or installed workflow calls these operations yet. No provider
   session or host restart has been exercised. The installed dk-pr-fix workflow
   has not been recovered on the engine either: its helpers run as `action-v1`
