@@ -23,7 +23,7 @@ class Specialization(Fixture):
         shutil.copytree(dk_pr_fix.INSTALL, self.install)
         self.home = self.base / 'state home'
 
-    def prepared(self, model='claude-sonnet-4-6', children=None, tasks=None, extra_skills=(), custom=True, skill_root='skills', skill_path='lint'):
+    def prepared(self, model='claude-sonnet-4-6', children=None, tasks=None, extra_skills=(), custom=True, skill_root='skills', skill_path='lint', roots=None, repository=None):
         skill = self.skill(**({'model': model} if model is not None else {}))
         skill.update(root=skill_root, path=skill_path)
         if children is not None:
@@ -33,8 +33,8 @@ class Specialization(Fixture):
         return dk_pr_fix.preflight(request=self.request, configuration=None,
             invocation={'skills': [skill, *extra_skills], 'options': {'tasks': tasks or [
                 {'stage': 'reviews', 'reviewers': [[{'task': 'review', 'skill': 'lint-skill'}, 'review']]}],
-                'finalizers': []}}, deployment=self.skill_deployment(), repository=self.repo,
-            install=self.install, roots={'skills': self.skills_root}, home=self.home, transport=transport, custom=custom)
+                'finalizers': []}}, deployment=self.skill_deployment(), repository=repository or self.repo,
+            install=self.install, roots=roots or {'skills': self.skills_root}, home=self.home, transport=transport, custom=custom)
 
     def test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier(self):
         result = self.prepared()
@@ -91,6 +91,37 @@ class Specialization(Fixture):
                 self.assertEqual(result['preflight'], 'admitted', result.get('error'))
                 dk_pr_fix.stage_request(result)
                 self.assertTrue(skill_installation.verify(result['specialization']))
+
+    def test_canonical_root_aliases_work_but_links_inside_the_root_reject(self):
+        alias = self.base / 'alias'
+        alias.symlink_to(self.base, target_is_directory=True)
+        named = self.base / 'named-root'
+        shutil.copytree(self.skills_root / 'lint', named / 'nested/supplied/lint')
+        external = self.prepared(skill_root='external', skill_path='nested/supplied/lint',
+                                 roots={'external': alias / 'named-root'})
+        self.assertEqual(external['preflight'], 'admitted', external.get('error'))
+        dk_pr_fix.stage_request(external)
+        self.assertTrue(skill_installation.verify(external['specialization']))
+        shutil.copytree(self.skills_root / 'lint', self.repo / 'supplied/lint')
+        repository = self.prepared(skill_root='repository', skill_path='supplied/lint',
+                                   repository=alias / self.repo.name)
+        self.assertEqual(repository['preflight'], 'admitted', repository.get('error'))
+        dk_pr_fix.stage_request(repository)
+        self.assertTrue(skill_installation.verify(repository['specialization']))
+        # A real link below the admitted root is rejected by structural admission.
+        (named / 'linked').symlink_to(named / 'nested', target_is_directory=True)
+        rejected = self.prepared(skill_root='external', skill_path='linked/supplied/lint',
+                                 roots={'external': alias / 'named-root'})
+        self.assertEqual(rejected['preflight'], 'rejected')
+        self.assertIn('symlink', rejected['error']['message'])
+        # Capture repeats the same boundary if a previously admitted component changes.
+        admitted = self.prepared(skill_root='external', skill_path='nested/supplied/lint',
+                                 roots={'external': alias / 'named-root'})
+        (named / 'nested/supplied').rename(named / 'nested/original')
+        (named / 'nested/supplied').symlink_to(named / 'nested/original', target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            skill_installation.prepare(admitted, self.install, Path(admitted['state']['namespace']),
+                {'external': alias / 'named-root'}, admitted['inputs'], admitted['installation']['entry'])
 
     def test_interruption_after_install_rename_repairs_guard_before_return(self):
         result = self.prepared()

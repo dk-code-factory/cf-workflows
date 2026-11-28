@@ -152,14 +152,12 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
         if admitted['snapshot']['adapters'][binding['adapter']]['kind'] == admission.ALTERNATIVES_KIND:
             raise ValueError('supplied skills cannot replace the multi-session alternatives procedure')
         name = 'supplied_' + admission.digest(skill['id'])[:20]
-        source = Path(roots[skill['root']]) / skill['path']
+        # Match structural admission's authoritative root boundary. Aliases above
+        # that canonical root are allowed; every component inside it stays link-free.
+        root = Path(roots[skill['root']]).resolve()
         captured_bytes = 0
         for path, expected in skill['files'].items():
-            candidate = source / path
-            # Repeat admission's no-link boundary while taking the exact bytes to stage.
-            if candidate.is_symlink() or any(p.is_symlink() for p in candidate.parents if p != source.parent):
-                raise ValueError('supplied skill source traverses a symlink')
-            data = admission.read_file(source, path, 'supplied skill ' + skill['id'])
+            data = admission.read_file(root, skill['path'] + '/' + path, 'supplied skill ' + skill['id'])
             captured_bytes += len(data)
             # Agent Workflow helper_assets.go/skill.go bounds each captured skill at 32 MiB.
             if captured_bytes > 32 << 20:

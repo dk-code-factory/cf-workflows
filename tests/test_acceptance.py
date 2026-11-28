@@ -14,7 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cf_workflows import acceptance, admission, semantic, writes  # noqa: E402
-from test_admission import CAPABILITIES  # noqa: E402
+from test_admission import CAPABILITIES, skill_offering  # noqa: E402
 from test_semantic import Engine, Semantic, Transport, verdict  # noqa: E402
 
 SAVED = 'configuration.scopes[0].prompts[0]'
@@ -237,6 +237,40 @@ class Reuse(Ledgered):
         self.assertIn('invocation.options.requirements[0]', self.transport.assignments[0]['subjects'])
         self.invocation['options']['requirements'] = ['Every fix needs two regression tests.']
         self.assertEqual(len(self.run_ledgered(verdict('accepted'))['reuse']['subjects']), 4)
+
+    def test_skill_model_is_visible_and_only_its_acceptance_is_reassessed(self):
+        self.deployment = self.skill_deployment()
+        self.invocation = {'options': {'tasks': [{'task': 'review', 'skill': 'lint-skill'},
+                                                 {'task': 'review', 'skill': 'sibling'}], 'finalizers': []},
+                           'skills': [self.skill(), self.skill(id='sibling', arguments='Inspect sibling.', model='fixed')]}
+        offered = skill_offering()
+        omitted = admission.admit(request=self.request, configuration=None, invocation=self.invocation,
+            deployment=self.deployment, roles=self.roles, roots=self.roots,
+            transport=Transport(self.engine, capabilities=offered))
+        self.assertEqual(omitted['structural'], 'accepted', omitted.get('error'))
+        assigned = omitted['admission_input']['custom']['skills']['lint-skill']
+        self.assertNotIn('model', assigned)
+        unit = next(item for item in acceptance.units(omitted) if item['identity'] == 'skill:lint-skill')
+        self.assertEqual(unit['components']['content'], admission.digest({
+            key: assigned[key] for key in ('name', 'sha256', 'files', 'arguments', 'children')}))
+        self.invocation['skills'][0]['model'] = 'model-a'
+        first = self.run_ledgered(verdict('accepted'), configuration=None, capabilities=offered)
+        self.assertEqual(first['preflight'], 'admitted', first.get('error'))
+        self.assertEqual(self.transport.calls['validator_session'], 1)
+        self.assertEqual(self.transport.assignments[0]['input']['custom']['skills']['lint-skill']['model'], 'model-a')
+        self.assertEqual(set(first['reuse']['subjects']), {'skill:lint-skill', 'skill:sibling'})
+        self.assertEqual(first['reuse']['reused'], {})
+        unchanged = self.run_ledgered(configuration=None, capabilities=offered)
+        self.assertEqual(unchanged['preflight'], 'admitted', unchanged.get('error'))
+        self.assertEqual(self.transport.calls['validator_session'], 0)
+        self.invocation['skills'][0]['model'] = 'model-b'
+        changed = self.run_ledgered(verdict('accepted'), configuration=None, capabilities=offered)
+        self.assertEqual(changed['preflight'], 'admitted', changed.get('error'))
+        self.assertEqual(self.transport.calls['validator_session'], 1)
+        self.assertEqual(self.transport.assignments[0]['input']['custom']['skills']['lint-skill']['model'], 'model-b')
+        self.assertEqual(changed['reuse']['subjects'], ['skill:lint-skill'])
+        self.assertEqual(set(changed['reuse']['reused']), {'skill:sibling'})
+        self.assertEqual(changed['reuse']['invalidated'], {'skill:lint-skill': ['content']})
 
     def test_skill_arguments_are_bound_into_the_skill_unit(self):
         result = self.accept_all()

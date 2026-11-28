@@ -85,11 +85,12 @@ is allowed) reject before the engine is queried. A missing profile rejects after
 The required profiles are recorded per runtime in the snapshot as
 `capabilities.skill_profiles`. Plans without supplied skills need none of this.
 
-Some upstream controls cannot be checked here, because the installed workflow
-does not choose them yet or the deployment cannot express them. These include
-the pinned model (`claude-sonnet-4-6` for the child profile), no reasoning-effort
-override and the Claude role ceiling (only the `Read` tool and no MCP grants).
-The engine enforces them when it admits the step.
+Structural admission validates an optional literal model declaration and includes
+it in the validator input and skill acceptance binding. Installed specialization
+requires that model and checks `claude-sonnet-4-6` for the child profile. Its
+checked-in role template has no reasoning-effort override. The engine then
+admits the effective model, the absence of an effort override and the Claude
+role ceiling (only the `Read` tool and no MCP grants).
 
 ## Session bindings
 

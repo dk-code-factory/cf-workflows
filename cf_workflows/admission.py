@@ -1568,6 +1568,7 @@ def _admit(request, configuration, invocation, deployment, roles, roots, transpo
                          for name in custom['adapters']},
             'skills': {key: {**{k: skills[key][k] for k in ('name', 'root', 'path', 'entry', 'sha256', 'files',
                                                             'resources', 'arguments', 'children', 'source')},
+                             **({'model': skills[key]['model']} if 'model' in skills[key] else {}),
                              'record': skills[key]['path_ref'],
                              'references': [entry['path'] + '.skill' for entry in tasks if entry['skill'] == key]}
                        for key in custom['skills']},

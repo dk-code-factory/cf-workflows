@@ -68,7 +68,9 @@
         "test_skill_installation.Specialization.test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier",
         "test_skill_installation.Specialization.test_preflight_uses_the_same_builtin_roots_for_admission_and_capture",
         "test_skill_installation.Specialization.test_retained_manifest_requires_exact_v1_schema",
-        "test_skill_installation.GraphTemplates.test_checked_in_materialization_declares_all_current_call_edges"
+        "test_skill_installation.GraphTemplates.test_checked_in_materialization_declares_all_current_call_edges",
+        "test_acceptance.Reuse.test_skill_model_is_visible_and_only_its_acceptance_is_reassessed",
+        "test_skill_installation.Specialization.test_canonical_root_aliases_work_but_links_inside_the_root_reject"
       ],
       "composed": [
         "test_dk_pr_fix_responses.BeforeReview.test_dk_workflows_255_replies_settle_before_a_failing_review_and_survive_resume",
