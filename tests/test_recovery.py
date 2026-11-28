@@ -154,7 +154,10 @@ def recover(test, home, engine, *, configuration=None, wipe_configuration=False,
     destination = Path(tempfile.mkdtemp(prefix='cfw backup ')) / 'backup'
     test.addCleanup(shutil.rmtree, destination.parent, True)
     recovery.backup(home, destination, engine=engine, configuration=configuration, install=install)
+    mounted = list(recovery.mounted_namespaces(home).values())
     shutil.rmtree(Path(home) / recovery.SUITE_DIR)
+    for resource in mounted:
+        shutil.rmtree(resource)
     engine.lose()
     if wipe_configuration:
         Path(configuration).unlink()
@@ -532,6 +535,267 @@ class Backup(unittest.TestCase):
         self.assertEqual(len(seen), 4)
         self.assertTrue(all(Path(path).is_absolute() for path in seen), seen)
 
+# -- Installed mounted roots and cross-root consistency ----------------------------------------------
+
+class MountedBackup(unittest.TestCase):
+    """Cross-root recovery in addition to the existing library-path boundary checks."""
+
+    destination = Backup.destination
+
+    def setUp(self):
+        Backup.setUp(self)
+        self.mounted = dk_pr_fix.state_namespace(self.home.absolute(), self.root)
+        self.mounted.mkdir(parents=True)
+        (self.mounted / dk_pr_fix.STATE_MARKER).write_bytes(
+            admission.canonical({'format': dk_pr_fix.STATE_FORMAT}))
+        self.key = 'mounted/' + self.mounted.parents[1].name
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
+            self.mounted_ledger = core.Ledger(self.root, 'mounted', PUBLISHED_PR)
+            self.mounted_ledger.reserve('review_cycles', 'original', 2)
+        self.addCleanup(self.mounted_ledger.close)
+
+    def wipe(self):
+        self.ledger.close()
+        self.other.close()
+        self.feedback.close()
+        self.mounted_ledger.close()
+        shutil.rmtree(self.home / recovery.SUITE_DIR)
+        shutil.rmtree(self.mounted)
+
+    def restored(self, destination):
+        self.wipe()
+        return recovery.restore(destination, self.home, install=dk_pr_fix.INSTALL)
+
+    def pair_rows(self):
+        found = {}
+        for namespace_, run in ((self.ns, 'run'), (self.mounted, 'mounted')):
+            database = sqlite3.connect(core.ledger_path(namespace_, run))
+            try:
+                for name, key in database.execute("SELECT name, operation FROM reservations "
+                                                  "WHERE name IN ('parent', 'child')"):
+                    found.setdefault(name, []).append(key)
+            finally:
+                database.close()
+        return found
+
+    def cross_root_pair(self, key):
+        for ledger, name in ((self.mounted_ledger, 'parent'), (self.ledger, 'child')):
+            with ledger.transaction():
+                ledger.db.execute('INSERT INTO reservations VALUES (?, ?, 1, 5)', (name, key))
+
+    def test_cross_root_writes_force_one_common_snapshot_retry(self):
+        calls = Counter()
+
+        def writer(index):
+            calls['snapshots'] += 1
+            if calls['snapshots'] == 1:
+                self.cross_root_pair('cross-root')
+        with patch.object(recovery, '_acquired', writer):
+            manifest = recovery.backup(self.home, self.destination())
+        self.assertEqual(manifest['format'], recovery.FORMAT)
+        self.assertIn(self.key + '/runs/' + hashlib.sha256(b'mounted').hexdigest() + '.sqlite', manifest['stores'])
+        self.assertGreater(calls['snapshots'], len(manifest['stores']))
+        self.restored(self.destination())
+        self.assertEqual(self.pair_rows(), {'parent': ['cross-root'], 'child': ['cross-root']})
+        self.assertFalse((self.home / recovery.SUITE_DIR / 'mounted').exists())
+
+    def test_disabled_cross_root_change_guard_demonstrates_split_state(self):
+        calls = Counter()
+
+        def writer(index):
+            calls['snapshots'] += 1
+            if calls['snapshots'] == 1:
+                self.cross_root_pair('cross-root')
+        with patch.object(recovery, '_acquired', writer), patch.object(recovery, '_changed', return_value=False):
+            recovery.backup(self.home, self.destination())
+        self.restored(self.destination())
+        self.assertEqual(self.pair_rows(), {'child': ['cross-root']})
+
+    def test_checkpoint_change_and_new_namespace_retry_the_whole_snapshot(self):
+        checkpoint = self.mounted / 'preparations' / ('a' * 64 + '.json')
+        checkpoint.parent.mkdir()
+        checkpoint.write_bytes(b'{"revision":1}')
+        other_checkout = self.base / 'another checkout'
+        other_checkout.mkdir()
+        other_namespace = dk_pr_fix.state_namespace(self.home.absolute(), other_checkout)
+        calls = Counter()
+
+        def writer(index):
+            calls['snapshots'] += 1
+            if calls['snapshots'] == 1:
+                checkpoint.write_bytes(b'{"revision":2}')
+                other_namespace.mkdir(parents=True)
+                (other_namespace / dk_pr_fix.STATE_MARKER).write_bytes(
+                    admission.canonical({'format': dk_pr_fix.STATE_FORMAT}))
+                with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(other_namespace)}):
+                    core.Ledger(other_checkout, 'new', PUBLISHED_PR).close()
+        with patch.object(recovery, '_acquired', writer):
+            manifest = recovery.backup(self.home, self.destination())
+        relative = self.key + '/preparations/' + checkpoint.name
+        self.assertEqual((self.destination() / 'state' / relative).read_bytes(), b'{"revision":2}')
+        self.assertTrue(any(path.startswith('mounted/' + other_namespace.parents[1].name + '/')
+                            for path in manifest['stores']))
+        self.assertGreater(calls['snapshots'], len(manifest['stores']))
+
+    def test_replaced_store_retries_instead_of_copying_an_unlinked_old_database(self):
+        calls = Counter()
+        path = core.ledger_path(self.mounted, 'mounted')
+        self.mounted_ledger.db.execute('PRAGMA journal_mode=DELETE')
+        self.mounted_ledger.close()
+
+        def replace(index):
+            calls['snapshots'] += 1
+            if calls['snapshots'] != 1:
+                return
+            staged = self.base / 'replacement.sqlite'
+            database = sqlite3.connect(staged)
+            original = sqlite3.connect(path)
+            original.backup(database)
+            original.close()
+            database.execute("INSERT INTO reservations VALUES ('replacement', 'new', 1, 5)")
+            database.commit()
+            database.close()
+            os.replace(staged, path)
+        with patch.object(recovery, '_acquired', replace):
+            manifest = recovery.backup(self.home, self.destination())
+        self.assertGreater(calls['snapshots'], len(manifest['stores']))
+        self.restored(self.destination())
+        with sqlite3.connect(path) as database:
+            self.assertEqual(database.execute("SELECT amount FROM reservations WHERE name='replacement'").fetchall(),
+                             [(1,)])
+
+    def test_abandoned_writer_lease_remains_fenced_after_restore(self):
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
+            core.writer_lease(self.root, 'mounted', 'original-writer', acquire=True)
+        recovery.backup(self.home, self.destination())
+        report = self.restored(self.destination())
+        self.assertEqual(report['runs'][self.key + '/mounted']['writer'], 'original-writer')
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
+            core.verify_writer_lease(self.root, 'mounted', 'original-writer')
+            with self.assertRaisesRegex(ValueError, 'unfinished original writer'):
+                core.writer_lease(self.root, 'mounted', 'replacement', acquire=True)
+
+    def test_publish_failure_rolls_back_all_roots_before_engine_restore(self):
+        engine = EngineAdapter(Host('claude'), helpers=dk_pr_fix.INSTALL / 'workflows' / 'helpers')
+        recovery.backup(self.home, self.destination(), engine=engine)
+        self.wipe()
+        real = os.rename
+
+        def fail_second(source, target):
+            if Path(target) == self.mounted:
+                raise OSError('interrupted mounted publication')
+            return real(source, target)
+        with patch.object(recovery.os, 'rename', fail_second), self.assertRaisesRegex(OSError, 'interrupted'):
+            recovery.restore(self.destination(), self.home, engine=engine)
+        self.assertFalse((self.home / recovery.SUITE_DIR).exists())
+        self.assertFalse(self.mounted.exists())
+        self.assertEqual(engine.calls['restore'], 0)
+        recovery.restore(self.destination(), self.home, engine=engine)
+        self.assertTrue(self.mounted.is_dir())
+        self.assertEqual(engine.calls['restore'], 1)
+
+    def test_engine_failure_rolls_back_both_published_roots_and_new_configuration(self):
+        engine = EngineAdapter(Host('codex'), helpers=dk_pr_fix.INSTALL / 'workflows' / 'helpers')
+        config = self.base / 'config.json'
+        config.write_bytes(admission.canonical(configuration_tests.configuration.empty_configuration()))
+        recovery.backup(self.home, self.destination(), engine=engine, configuration=config)
+        self.wipe()
+        config.unlink()
+        with patch.object(engine, 'restore', side_effect=ConnectionError('lost restore result')), \
+                self.assertRaisesRegex(ConnectionError, 'lost restore'):
+            recovery.restore(self.destination(), self.home, engine=engine, configuration=config)
+        self.assertFalse((self.home / recovery.SUITE_DIR).exists())
+        self.assertFalse(self.mounted.exists())
+        self.assertFalse(config.exists())
+        recovery.restore(self.destination(), self.home, engine=engine, configuration=config)
+        self.assertTrue(config.exists())
+        self.assertTrue(self.mounted.is_dir())
+
+    def test_nonempty_mounted_target_refuses_before_library_or_engine_changes(self):
+        engine = EngineAdapter(Host('codex'))
+        recovery.backup(self.home, self.destination(), engine=engine)
+        self.ledger.close()
+        self.other.close()
+        self.feedback.close()
+        shutil.rmtree(self.home / recovery.SUITE_DIR)
+        before = core.ledger_path(self.mounted, 'mounted').read_bytes()
+        with self.assertRaisesRegex(recovery.RecoveryError, 'not empty'):
+            recovery.restore(self.destination(), self.home, engine=engine)
+        self.assertFalse((self.home / recovery.SUITE_DIR).exists())
+        self.assertEqual(core.ledger_path(self.mounted, 'mounted').read_bytes(), before)
+        self.assertEqual(engine.calls['restore'], 0)
+
+    def test_mounted_catalog_requires_owned_real_namespaces_and_ignores_other_packages(self):
+        other = self.mounted.parent.parent / 'another-package' / 'ledger'
+        other.mkdir(parents=True)
+        (other / 'foreign.json').write_text('{}')
+        manifest = recovery.backup(self.home, self.destination())
+        self.assertFalse(any('another-package' in path for path in manifest['files']))
+        marker = self.mounted / dk_pr_fix.STATE_MARKER
+        marker.unlink()
+        with self.assertRaisesRegex(recovery.RecoveryError, 'ownership marker'):
+            recovery.backup(self.home, self.destination('missing marker'))
+        marker.write_bytes(admission.canonical({'format': dk_pr_fix.STATE_FORMAT}))
+        link = self.mounted / 'requests'
+        link.symlink_to(other, target_is_directory=True)
+        with self.assertRaisesRegex(recovery.RecoveryError, 'links'):
+            recovery.backup(self.home, self.destination('linked'))
+        self.assertFalse(self.destination('linked').exists())
+
+    def test_legacy_format_remains_readable_but_cannot_claim_mounted_state(self):
+        recovery.backup(self.home, self.destination())
+        manifest_path = self.destination() / 'manifest.json'
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest['format'] = recovery.LEGACY_FORMAT
+        manifest_path.write_bytes(admission.canonical(manifest))
+        with self.assertRaisesRegex(recovery.RecoveryError, 'legacy backup format'):
+            recovery.verify(self.destination())
+        self.mounted_ledger.close()
+        shutil.rmtree(self.mounted)
+        legacy = self.destination('legacy')
+        recovery.backup(self.home, legacy)
+        manifest = json.loads((legacy / 'manifest.json').read_bytes())
+        manifest['format'] = recovery.LEGACY_FORMAT
+        (legacy / 'manifest.json').write_bytes(admission.canonical(manifest))
+        self.assertEqual(recovery.verify(legacy)['format'], recovery.LEGACY_FORMAT)
+        target = self.base / 'restored legacy'
+        recovery.restore(legacy, target)
+        self.assertTrue((target / recovery.SUITE_DIR / NAMESPACE).is_dir())
+        self.assertFalse((target / recovery.MOUNTED_PARENT).exists())
+
+    def test_mounted_store_upgrade_resumes_with_the_original_backup(self):
+        path = core.ledger_path(self.mounted, 'mounted')
+        self.mounted_ledger.close()
+        for entry in self.mounted.glob('runs/*'):
+            entry.unlink()
+        database = sqlite3.connect(path)
+        database.executescript("""
+            CREATE TABLE groups(id TEXT PRIMARY KEY, pr TEXT NOT NULL, created REAL NOT NULL);
+            CREATE TABLE reservations(name TEXT NOT NULL, operation TEXT NOT NULL, amount INTEGER NOT NULL,
+                                      limit_value INTEGER NOT NULL, PRIMARY KEY(name,operation));
+            CREATE TABLE deadlines(name TEXT PRIMARY KEY, value REAL NOT NULL);
+            INSERT INTO groups VALUES('mounted', 'https://github.com/o/r/pull/7', 1);
+            INSERT INTO reservations VALUES('review_cycles', 'original', 1, 1);
+            INSERT INTO deadlines VALUES('ci:mounted', 4102444800);
+            PRAGMA user_version=1;
+        """)
+        database.close()
+        with patch.object(recovery, '_migrated', side_effect=KeyboardInterrupt('interrupted')), \
+                self.assertRaises(KeyboardInterrupt):
+            recovery.upgrade(self.home)
+        journal = json.loads((self.home / recovery.SUITE_DIR / recovery.JOURNAL).read_bytes())
+        self.assertEqual(journal['status'], 'migrating')
+        backup = self.home / recovery.SUITE_DIR / journal['backup']
+        original = (backup / 'manifest.json').read_bytes()
+        self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
+        self.assertEqual((backup / 'manifest.json').read_bytes(), original)
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}), \
+                core.Ledger(self.root, 'mounted', PUBLISHED_PR) as ledger:
+            self.assertEqual(ledger.deadline('ci:mounted', 1), 4102444800)
+            with self.assertRaisesRegex(ValueError, 'exhausted'):
+                ledger.reserve('review_cycles', 'replacement', 5)
+
+
 # -- Partial recovery and fresh-session reuse through the installed helpers -------------------------
 
 class HelperFixture(unittest.TestCase):
@@ -617,10 +881,11 @@ class Helpers(HelperFixture):
         # Controller restart after losing every local file and engine record, then restore.
         self.close()
         report = recover(self, self.home, engine)
-        run = NAMESPACE.split('/')[1] + '/' + plan['logical_run']
+        key = getattr(self, 'state_key', NAMESPACE.split('/')[1])
+        run = key + '/' + plan['logical_run']
         self.assertEqual(report['runs'][run]['claims'], [lost['claim']])
         self.assertEqual(set(report['runs'][run]['assets'].values()), {'installed'})
-        self.assertEqual(report['runs'][NAMESPACE.split('/')[1] + '/publish']['publications'], [prepared['id']])
+        self.assertEqual(report['runs'][key + '/publish']['publications'], [prepared['id']])
         self.assertEqual((report['blocked'], report['upgrade']), ([], []))
         self.assertIn(lost['claim'], report['engine']['quarantined'])
 
@@ -689,6 +954,21 @@ class Helpers(HelperFixture):
         with self.assertRaisesRegex(ValueError, 'exhausted'):
             self.run_claim(host, plan, self.ledger(plan), keys['ruled-review'])
         self.assertEqual(host.sessions['native'], 3)
+
+
+class MountedHelpers(Helpers):
+    """The same real-helper recovery scenarios in the installed engine-selected resource."""
+
+    def setUp(self):
+        super().setUp()
+        self.ns = dk_pr_fix.state_namespace(self.home.absolute(), self.root)
+        self.ns.mkdir(parents=True)
+        (self.ns / dk_pr_fix.STATE_MARKER).write_bytes(admission.canonical({'format': dk_pr_fix.STATE_FORMAT}))
+        self.state_key = 'mounted/' + self.ns.parents[1].name
+        context = patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.ns)})
+        context.start()
+        self.addCleanup(context.stop)
+
 
 
 class PluginReplacement(HelperFixture):
@@ -1153,7 +1433,17 @@ class EngineIntegration(unittest.TestCase):
         self.addCleanup(self.engine.stop)
         self.dispatches = self.base / 'dispatches.log'
         self.home = self.base / 'xdg state'
+        self.environment['XDG_STATE_HOME'] = str(self.home)
         namespace(self.home)
+        self.mounted = dk_pr_fix.state_namespace(self.home, self.workspace)
+        self.mounted.mkdir(parents=True)
+        (self.mounted / dk_pr_fix.STATE_MARKER).write_bytes(
+            admission.canonical({'format': dk_pr_fix.STATE_FORMAT}))
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
+            with core.Ledger(self.workspace, 'engine-fixture', PUBLISHED_PR) as ledger:
+                ledger.reserve('review_cycles', 'original', 1)
+                ledger.deadline('ci:engine-fixture', 120, start=100)
+            core.writer_lease(self.workspace, 'engine-fixture', 'original-writer', acquire=True)
 
     def until(self, run, status):
         import time
@@ -1175,8 +1465,16 @@ class EngineIntegration(unittest.TestCase):
         self.assertEqual(manifest['engine']['version'], '0.2.2')
         # Total loss of the suite state and of the engine's own state, then restore.
         shutil.rmtree(self.home / recovery.SUITE_DIR)
+        shutil.rmtree(self.mounted)
         remove_tree(self.workspace / recovery.ENGINE_STATE)
         report = recovery.restore(destination, self.home, engine=self.engine)
+        self.assertEqual(report['runs']['mounted/' + self.mounted.parents[1].name + '/engine-fixture']['writer'],
+                         'original-writer')
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
+            with core.Ledger(self.workspace, 'engine-fixture') as ledger:
+                self.assertEqual(ledger.reserve('review_cycles', 'original', 1), 1)
+                self.assertEqual(ledger.deadline('ci:engine-fixture', 86400, start=900), 220)
+            core.verify_writer_lease(self.workspace, 'engine-fixture', 'original-writer')
         self.assertEqual(report['engine']['recovery'],
                          'restored runnable work requires explicit uncertain-retry acknowledgement')
         quarantined = self.engine.command('status', run)

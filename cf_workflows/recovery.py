@@ -1,30 +1,18 @@
-"""Upgrade, backup and restore of the suite's retained state (contract v1, #37).
+"""Upgrade, backup and restore of both suite-owned state roots (contract v2, #37).
 
-The suite state home is `$XDG_STATE_HOME/cf-workflows`. It holds the configuration
-ledger, the prose ledgers and one namespace per repository with the logical-run,
-feedback, decision, alignment and drafting ledgers, the writer lease and the
-content-addressed artifacts, requests and preparation checkpoints. The saved
-configuration is `$XDG_CONFIG_HOME/cf-workflows/configuration.json`.
+Both the library `$XDG_STATE_HOME/cf-workflows` root and engine-selected
+`agent-workflow/plugin-state/repositories/<workspace hash>/cf-workflows/ledger`
+resources are retained. The catalog refuses foreign files and unjustified
+store tables. Read transactions, data versions and file fingerprints establish
+one stable application-state snapshot. Engine-and-application recovery requires
+all related controllers and helper writers stopped: the engine maintenance
+commands are separate snapshots, not a shared transaction with helper stores.
 
-- `audit()` classifies every retained file against the catalog below. Each table
-  of each store has a stated retention purpose; anything else is refused, so no
-  transcript, rendered copy or foreign state enters a backup unnoticed.
-- `backup()` takes one consistent snapshot of every SQLite store while writers
-  may continue: read transactions are opened on all stores and kept only if no
-  store changed between the first and the last, so the copies show one instant.
-  The engine's database backup and recovery bundle are taken first, while its
-  controller is stopped, and named by digest in the same manifest.
-- `restore()` verifies the whole backup before it changes anything, never merges
-  into existing state and never imports another suite's settings or state. It
-  reports which logical runs can resume with their original admitted assets.
-- `upgrade()` migrates every store under a journal with one retained pre-upgrade
-  backup; an interrupted upgrade resumes and never replaces that backup.
-- `cost()` keeps fixture proxies apart from provider-reported dollar cost.
-
-The engine side is reached through an adapter. `Engine` binds it to the
-`agent-workflow stop|backup|bundle|restore|resume` CLI of Agent Workflow main
-8758775 and reads the retained admitted helpers from the bundle's `assets` trees;
-no released engine has these commands yet.
+Restore verifies and stages every root before publication, never merges, and
+retains original allowances, claims, uncertain effects, writer fences and
+admitted resources. Upgrade journals one pre-upgrade backup of both roots.
+The real engine adapter uses the maintenance CLI at source pin a234609; no
+released engine or live provider recovery is qualified here.
 """
 import hashlib
 import json
@@ -43,12 +31,16 @@ import time
 from cf_workflows import admission, dk_pr_fix
 
 SUITE_DIR = 'cf-workflows'
-FORMAT = 'cf-workflows-state-backup-v1'
+LEGACY_FORMAT = 'cf-workflows-state-backup-v1'
+FORMAT = 'cf-workflows-state-backup-v2'
 UPGRADE_FORMAT = 'cf-workflows-upgrade-v1'
 JOURNAL = 'upgrade.json'
 UPGRADES = 'upgrades'
 MARKER = dk_pr_fix.STATE_MARKER
-NAMESPACE = r'repositories/[0-9a-f]{32}/'
+LIBRARY_NAMESPACE = r'repositories/[0-9a-f]{32}/'
+MOUNTED_NAMESPACE = r'mounted/[0-9a-f]{64}/'
+NAMESPACE = r'(?:' + LIBRARY_NAMESPACE + '|' + MOUNTED_NAMESPACE + ')'
+MOUNTED_PARENT = Path('agent-workflow/plugin-state/repositories')
 RUN = NAMESPACE + r'runs/[0-9a-f]{64}'
 IDENTITY = 'identity: suite, kind and binding of this record'
 
@@ -134,12 +126,15 @@ FILES = {
     'artifact': NAMESPACE + r'artifacts/[0-9a-f]{64}\.json',
     'request': NAMESPACE + r'requests/[0-9a-f]{64}\.json',
     'preparation': NAMESPACE + r'preparations/[0-9a-f]{64}(?:\.request)?\.json',
+    'specialization': NAMESPACE + r'specializations/[0-9a-f]{64}/.+',
+    'specialization_receipt': NAMESPACE + r'specializations/[0-9a-f]{64}\.retained',
     'journal': re.escape(JOURNAL),
 }
 ADDRESSED = ('artifact', 'request')
 # Not retained state: SQLite sidecars (the snapshot includes committed WAL),
 # staging files an interrupted atomic write left behind, and pre-upgrade backups.
-SKIPPED = re.compile(r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADES + r'/.*')
+SKIPPED = re.compile(r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADES + r'/.*|'
+                     + NAMESPACE + r'specializations/\.specializing-[^/]+/.*')
 
 # Where each inventory row retains state. Rows without stores keep none of their own:
 # their runs report, route or read only.
@@ -228,6 +223,10 @@ def classify(relative):
     for name, spec in STORES.items():
         if re.fullmatch(spec['path'], relative):
             return 'store', name
+    # An interrupted specialization can contain arbitrary source filenames,
+    # including names which normally identify retained database sidecars.
+    if re.fullmatch(NAMESPACE + r'specializations/\.specializing-[^/]+/.*', relative):
+        return 'skipped', None
     for name, pattern in FILES.items():
         if re.fullmatch(pattern, relative):
             return 'file', name
@@ -277,9 +276,31 @@ def check_file(path, name, relative=None):
         raise RecoveryError('content-addressed file differs from its name: ' + str(relative or path))
     if name == 'marker' and Path(path).read_bytes() != admission.canonical({'format': dk_pr_fix.STATE_FORMAT}):
         raise RecoveryError('state namespace ownership marker differs: ' + str(relative or path))
+    if name == 'specialization_receipt' and Path(path).read_text() != Path(path).stem:
+        raise RecoveryError('specialization receipt differs from its name: ' + str(relative or path))
 
 
-def audit(suite):
+def _check_specializations(suite, files, prefix):
+    """Keep complete original derived installs; their own verifier binds every captured byte."""
+    roots = {relative.rsplit('/specializations/', 1)[0] + '/specializations/'
+             + relative.rsplit('/specializations/', 1)[1].split('/')[0]
+             for relative, name in files.items() if name == 'specialization'}
+    if not roots:
+        return
+    from cf_workflows import skill_installation
+    for relative in sorted(roots):
+        root = suite / relative[len(prefix):]
+        manifest = _json(root / skill_installation.MANIFEST)
+        if (not isinstance(manifest, dict) or manifest.get('kind') != 'supplied_skill_specialization'
+                or manifest.get('key') != root.name):
+            raise RecoveryError('specialization identity differs from its namespace: ' + relative)
+        try:
+            skill_installation.verify({'root': str(root), 'manifest': manifest})
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            raise RecoveryError('original specialization is unavailable or changed: ' + relative) from error
+
+
+def audit(suite, *, prefix='', archive=False):
     """Every retained file under the suite state home, classified; unknown or linked entries reject."""
     suite = Path(suite)
     found = {'stores': {}, 'files': {}, 'skipped': []}
@@ -291,7 +312,9 @@ def audit(suite):
         names.sort()
         for entry in names + sorted(files):
             path = Path(directory) / entry
-            relative = path.relative_to(suite).as_posix()
+            relative = prefix + path.relative_to(suite).as_posix()
+            if not archive and not prefix and relative.startswith('mounted/'):
+                raise RecoveryError('mounted state must come from the engine-selected namespace')
             try:
                 mode = os.lstat(path).st_mode
             except FileNotFoundError:
@@ -307,6 +330,54 @@ def audit(suite):
                 found['skipped'].append(relative)
             else:
                 found[kind + 's'][relative] = name
+    _check_specializations(suite, found['files'], prefix)
+    return found
+
+
+def mounted_namespaces(home):
+    """Existing cf-workflows resources in the engine-selected XDG tree, never arbitrary paths."""
+    home = Path(os.path.normpath(Path(home).absolute()))
+    parent = home / MOUNTED_PARENT
+    try:
+        dk_pr_fix._state_directory_chain(parent)
+    except ValueError as error:
+        raise RecoveryError(str(error)) from error
+    found = {}
+    if not parent.exists():
+        return found
+    for workspace in sorted(parent.iterdir()):
+        if not re.fullmatch(r'[0-9a-f]{64}', workspace.name):
+            continue  # Other engine state is outside this suite's ownership.
+        resource = workspace / dk_pr_fix.PACKAGE_NAME / dk_pr_fix.STATE_RESOURCE
+        try:
+            dk_pr_fix._state_directory_chain(resource)
+        except ValueError as error:
+            raise RecoveryError(str(error)) from error
+        if not resource.exists():
+            continue
+        if any(resource.iterdir()) and not (resource / MARKER).is_file():
+            raise RecoveryError('mounted state has no suite ownership marker: ' + workspace.name)
+        found[workspace.name] = resource
+    return found
+
+
+def _collect(home):
+    """The two physical roots as one symbolic catalog; no source absolute paths enter a backup."""
+    home = Path(os.path.normpath(Path(home).absolute()))
+    suite = home / SUITE_DIR
+    try:
+        dk_pr_fix._state_directory_chain(suite)
+    except ValueError as error:
+        raise RecoveryError(str(error)) from error
+    found = audit(suite)
+    found['paths'] = {relative: suite / relative for kind in ('stores', 'files') for relative in found[kind]}
+    for ident, namespace in mounted_namespaces(home).items():
+        prefix = 'mounted/' + ident + '/'
+        entries = audit(namespace, prefix=prefix)
+        for kind in ('stores', 'files'):
+            found[kind].update(entries[kind])
+            found['paths'].update({relative: namespace / relative[len(prefix):] for relative in entries[kind]})
+        found['skipped'].extend(entries['skipped'])
     return found
 
 
@@ -321,31 +392,44 @@ def _changed(before, after):
     return before != after
 
 
-def _snapshot(suite, target, attempts):
-    """Copy every store as of one instant; returns {relative: version}."""
+def _snapshot(home, target, attempts, *, allow_upgrade=False):
+    """Copy every store and retained file at one stable cross-root cut."""
     try:
-        return _snapshot_once(suite, target, attempts)
+        return _snapshot_once(home, target, attempts, allow_upgrade=allow_upgrade)
     except sqlite3.DatabaseError as error:
         raise RecoveryError('a store could not be snapshotted: ' + str(error)) from error
 
 
-def _snapshot_once(suite, target, attempts):
+def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
     for _ in range(attempts):
-        stores = audit(suite)['stores']
+        collected = _collect(home)
+        stores, paths = collected['stores'], collected['paths']
+        files = {relative: name for relative, name in collected['files'].items()
+                 if not allow_upgrade or name != 'journal'}
+        # File hashes bracket all read transactions and copies. A changed checkpoint,
+        # new namespace or new artifact causes the whole cross-root snapshot to retry.
+        fingerprints = {relative: _sha256(paths[relative]) for relative in files}
+        modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
+                 if files[relative].startswith('specialization')}
+        if any(mode > 0o777 for mode in modes.values()):
+            raise RecoveryError('specialization files must not have setuid, setgid or sticky permission bits')
+        identities = {relative: (paths[relative].stat().st_dev, paths[relative].stat().st_ino)
+                      for relative in stores}
         relatives = sorted(stores)
         probes, sources = [], []
         try:
-            probes = [_connect(suite / relative) for relative in relatives]
+            probes = [_connect(paths[relative]) for relative in relatives]
             before = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
             for index, relative in enumerate(relatives):
-                source = _connect(suite / relative)
+                source = _connect(paths[relative])
                 sources.append(source)
                 source.execute('BEGIN')
                 source.execute('SELECT count(*) FROM sqlite_master').fetchone()
                 _acquired(index)
-            after = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
-            if _changed(before, after) or sorted(audit(suite)['stores']) != relatives:
-                continue
+            # A rejected attempt never leaves files from an older inventory in the next one.
+            if target.exists():
+                shutil.rmtree(target)
+            target.mkdir(mode=0o700)
             versions = {}
             for relative, source in zip(relatives, sources):
                 path = target / relative
@@ -353,13 +437,31 @@ def _snapshot_once(suite, target, attempts):
                 copy = sqlite3.connect(path)
                 try:
                     source.backup(copy)
-                    # A self-contained file: no WAL sidecar travels with the backup.
                     copy.execute('PRAGMA journal_mode=DELETE')
                 finally:
                     copy.close()
                 os.chmod(path, 0o600)
                 versions[relative] = check_store(path, stores[relative], relative)
-            return versions
+            order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt')
+            for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
+                path = target / relative
+                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                shutil.copyfile(paths[relative], path)
+                os.chmod(path, 0o600)
+                check_file(path, files[relative], relative)
+            after = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
+            current = _collect(home)
+            current_files = {relative: name for relative, name in current['files'].items()
+                             if not allow_upgrade or name != 'journal'}
+            if (_changed(before, after) or current['stores'] != stores or current_files != files
+                    or any((current['paths'][relative].stat().st_dev, current['paths'][relative].stat().st_ino)
+                           != identity for relative, identity in identities.items())
+                    or any(_sha256(current['paths'][relative]) != value
+                           or _sha256(target / relative) != value for relative, value in fingerprints.items())
+                    or any(stat.S_IMODE(current['paths'][relative].stat().st_mode) != mode
+                           for relative, mode in modes.items())):
+                continue
+            return versions, files, modes
         finally:
             for connection in sources + probes:
                 connection.close()
@@ -369,7 +471,7 @@ def _snapshot_once(suite, target, attempts):
 # -- Engine ------------------------------------------------------------------------------------
 
 ENGINE_STATE = '.agent-workflow'
-# A recovery bundle of `agent-workflow bundle` (Agent Workflow main 8758775, pkg/workflows/bundle.go):
+# A recovery bundle of `agent-workflow bundle` (Agent Workflow source a234609, pkg/workflows/bundle.go):
 # a gzip tar of manifest.json, state.db and these engine-owned trees.
 BUNDLE_TREES = ('workspaces', 'providers', 'invocations', 'assets')
 BUNDLE_ROOT = ('manifest.json', 'state.db')
@@ -509,7 +611,7 @@ def _remove(root, names):
 class Engine:
     """The engine adapter bound to the `agent-workflow` CLI of one workspace.
 
-    It reaches the maintenance commands of Agent Workflow main 8758775 (`stop`,
+    It reaches the maintenance commands of Agent Workflow source a234609 (`stop`,
     `backup`, `bundle`, `restore`, `resume`); no released engine has them yet.
     status() reports the controller stopped only when the workspace's execution
     owner lock is free, the same lock `backup`, `bundle` and `restore` take.
@@ -682,36 +784,21 @@ def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_
             manifest['engine'] = {'version': status.get('version'),
                                   **{name: _sha256(destination / 'engine' / name) for name in ('database', 'bundle')}}
         state = destination / 'state'
-        state.mkdir(mode=0o700)
-        versions = _snapshot(suite, state, attempts) if suite.exists() else {}
+        versions, files, modes = _snapshot(home, state, attempts, allow_upgrade=_allow_upgrade)
         for relative, version in versions.items():
             manifest['stores'][relative] = {'store': classify(relative)[1], 'schema_version': version,
                                             'sha256': _sha256(state / relative)}
-        # Checkpoints before the immutable artifacts they reference, which are written first.
-        files = audit(suite)['files'] if suite.exists() else {}
-        if _allow_upgrade:
-            # The pre-upgrade backup is the state before this upgrade: never its in-progress journal.
-            files = {relative: name for relative, name in files.items() if name != 'journal'}
-        order = ('marker', 'journal', 'preparation', 'request', 'artifact')
-        for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
-            source, target = suite / relative, state / relative
-            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            shutil.copyfile(source, target)
-            os.chmod(target, 0o600)
-            check_file(target, files[relative], relative)
-            manifest['files'][relative] = {'file': files[relative], 'sha256': _sha256(target)}
-        for relative, name in audit(suite)['files'].items() if suite.exists() else ():
-            if name == 'artifact' and relative not in manifest['files']:
-                (state / relative).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                shutil.copyfile(suite / relative, state / relative)
-                os.chmod(state / relative, 0o600)
-                check_file(state / relative, name, relative)
-                manifest['files'][relative] = {'file': name, 'sha256': _sha256(state / relative)}
+        for relative, name in files.items():
+            manifest['files'][relative] = {'file': name, 'sha256': _sha256(state / relative)}
+            if relative in modes:
+                manifest['files'][relative]['mode'] = modes[relative]
         if configuration is not None:
             data = _configuration(configuration)
             if data is not None:
                 _atomic(destination / 'configuration.json', data)
                 manifest['configuration'] = {'sha256': hashlib.sha256(data).hexdigest()}
+        if isinstance(engine, Engine) and engine.owned():
+            raise RecoveryError('the engine restarted during backup; stop related writers and retry')
         # The manifest is written last: a backup without one is incomplete.
         _atomic(destination / 'manifest.json', admission.canonical(manifest))
         return manifest
@@ -728,11 +815,16 @@ def verify(source):
     if not (source / 'manifest.json').is_file():
         raise RecoveryError('incomplete backup: no manifest')
     manifest = _json(source / 'manifest.json')
-    if not isinstance(manifest, dict) or (manifest.get('format'), manifest.get('suite')) != (FORMAT, admission.SUITE):
+    if (not isinstance(manifest, dict) or manifest.get('format') not in (LEGACY_FORMAT, FORMAT)
+            or manifest.get('suite') != admission.SUITE):
         raise RecoveryError('not a cf-workflows state backup; another suite\'s state is never imported')
     state = source / 'state'
     listed = {**manifest['stores'], **manifest['files']}
-    found = audit(state)
+    found = audit(state, archive=True)
+    if manifest['format'] == LEGACY_FORMAT and (
+            any(path.startswith('mounted/') for path in listed)
+            or any(name.startswith('specialization') for name in found['files'].values())):
+        raise RecoveryError('legacy backup format cannot contain mounted state or specializations')
     present = set(found['stores']) | set(found['files'])
     if present != set(listed) or found['skipped']:
         raise RecoveryError('backup files differ from its manifest: '
@@ -749,7 +841,16 @@ def verify(source):
             if check_store(copy, record['store'], relative) != record['schema_version']:
                 raise RecoveryError('backup store version differs from its manifest: ' + relative)
     for relative, record in manifest['files'].items():
+        if found['files'][relative] != record['file']:
+            raise RecoveryError('backup file kind differs: ' + relative)
         check_file(state / relative, record['file'], relative)
+        if record['file'].startswith('specialization') and (
+                type(record.get('mode')) is not int or record['mode'] < 0 or record['mode'] > 0o777):
+            raise RecoveryError('specialization file needs safe original permission bits: ' + relative)
+    mounted = {relative.split('/')[1] for relative in listed if relative.startswith('mounted/')}
+    for ident in mounted:
+        if manifest['files'].get('mounted/' + ident + '/' + MARKER, {}).get('file') != 'marker':
+            raise RecoveryError('mounted backup has no suite ownership marker: ' + ident)
     if manifest['configuration'] is not None:
         data = (source / 'configuration.json').read_bytes()
         if hashlib.sha256(data).hexdigest() != manifest['configuration']['sha256']:
@@ -762,58 +863,95 @@ def verify(source):
     return manifest
 
 
+def _namespaces(state):
+    """The namespace identity and root of each library or archived mounted resource."""
+    state = Path(state)
+    for parent, pattern, prefix in (('repositories', r'[0-9a-f]{32}', ''),
+                                    ('mounted', r'[0-9a-f]{64}', 'mounted/')):
+        for namespace in sorted((state / parent).glob('*')):
+            if re.fullmatch(pattern, namespace.name):
+                yield prefix + namespace.name, namespace
+
+
 def _plans(state):
     """Admitted plans in the retained artifacts: logical run, execution and helper-manifest digest."""
     plans = []
-    for path in sorted(Path(state).glob('repositories/*/artifacts/*.json')):
-        value = admission.load_json(path.read_bytes())
-        if isinstance(value, dict) and {'logical_run', 'execution_fingerprint', 'helper_manifest'} <= set(value):
-            plans.append({'namespace': path.parents[1].name, 'logical_run': value['logical_run'],
-                          'execution': value['execution_fingerprint'],
-                          'helpers': admission.digest(value['helper_manifest'])})
+    for namespace, root in _namespaces(state):
+        for path in sorted((root / 'artifacts').glob('*.json')):
+            value = admission.load_json(path.read_bytes())
+            if isinstance(value, dict) and {'logical_run', 'execution_fingerprint', 'helper_manifest'} <= set(value):
+                plans.append({'namespace': namespace, 'logical_run': value['logical_run'],
+                              'execution': value['execution_fingerprint'],
+                              'helpers': admission.digest(value['helper_manifest'])})
     return plans
 
 
 def unsettled(state):
     """Unfinished original work per logical run: open claims and unsettled publications."""
     result = {}
-    for path in sorted(Path(state).glob('repositories/*/runs/*.sqlite')):
-        if classify(path.relative_to(state).as_posix())[1] != 'run':
-            continue
-        with tempfile.TemporaryDirectory() as scratch:
-            copy = Path(scratch) / path.name
-            shutil.copyfile(path, copy)
-            db = _connect(copy)
-            try:
-                tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                [run] = [row[0] for row in db.execute('SELECT id FROM groups')]
-                marks = ', '.join('?' * len(UNSETTLED_CLAIMS))
-                claims = [row[0] for row in db.execute(f'SELECT id FROM claims WHERE state IN ({marks}) ORDER BY id',
-                                                       UNSETTLED_CLAIMS)] if 'claims' in tables else []
-                states = ('prepared', 'pending', 'uncertain')
-                marks = ', '.join('?' * len(states))
-                intents = [row[0] for row in db.execute(
-                    f'SELECT id FROM publication_intents WHERE state IN ({marks}) ORDER BY id',
-                    states)] if 'publication_intents' in tables else []
-            finally:
-                db.close()
-        if claims or intents:
-            result[(path.parents[1].name, run)] = {'claims': claims, 'publications': intents, 'operations': []}
-    for path in sorted([*Path(state).glob('repositories/*/runs/*.splitting.sqlite'),
-                        *Path(state).glob('repositories/*/runs/*.split-operations.sqlite')]):
-        with tempfile.TemporaryDirectory() as scratch:
-            copy = Path(scratch) / path.name
-            shutil.copyfile(path, copy)
-            db = _connect(copy)
-            try:
-                run = dict(db.execute('SELECT key, value FROM meta').fetchall())['logical_run']
-                # A built installed operation has not moved a ref yet; an applying one resumes.
-                applying = [row[0] for row in db.execute("SELECT id FROM operations WHERE state = 'applying'")]
-            finally:
-                db.close()
-        if applying:
-            entry = result.setdefault((path.parents[1].name, run), {'claims': [], 'publications': [], 'operations': []})
-            entry['operations'] = sorted(entry['operations'] + applying)
+    for namespace, root in _namespaces(state):
+        for path in sorted((root / 'runs').glob('*.sqlite')):
+            if classify(path.relative_to(state).as_posix())[1] != 'run':
+                continue
+            with tempfile.TemporaryDirectory() as scratch:
+                copy = Path(scratch) / path.name
+                shutil.copyfile(path, copy)
+                db = _connect(copy)
+                try:
+                    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                    [run] = [row[0] for row in db.execute('SELECT id FROM groups')]
+                    marks = ', '.join('?' * len(UNSETTLED_CLAIMS))
+                    claims = [row[0] for row in db.execute(f'SELECT id FROM claims WHERE state IN ({marks}) ORDER BY id',
+                                                           UNSETTLED_CLAIMS)] if 'claims' in tables else []
+                    states = ('prepared', 'pending', 'uncertain')
+                    marks = ', '.join('?' * len(states))
+                    intents = [row[0] for row in db.execute(
+                        f'SELECT id FROM publication_intents WHERE state IN ({marks}) ORDER BY id',
+                        states)] if 'publication_intents' in tables else []
+                finally:
+                    db.close()
+            if claims or intents:
+                result[(namespace, run)] = {'claims': claims, 'publications': intents, 'operations': []}
+        for path in sorted([*(root / 'runs').glob('*.splitting.sqlite'),
+                            *(root / 'runs').glob('*.split-operations.sqlite')]):
+            with tempfile.TemporaryDirectory() as scratch:
+                copy = Path(scratch) / path.name
+                shutil.copyfile(path, copy)
+                db = _connect(copy)
+                try:
+                    run = dict(db.execute('SELECT key, value FROM meta').fetchall())['logical_run']
+                    applying = [row[0] for row in db.execute("SELECT id FROM operations WHERE state = 'applying'")]
+                finally:
+                    db.close()
+            if applying:
+                entry = result.setdefault((namespace, run), {'claims': [], 'publications': [], 'operations': []})
+                entry['operations'] = sorted(entry['operations'] + applying)
+        writer = root / 'workspace-writer.sqlite'
+        if writer.exists():
+            with tempfile.TemporaryDirectory() as scratch:
+                copy = Path(scratch) / writer.name
+                shutil.copyfile(writer, copy)
+                db = _connect(copy)
+                try:
+                    owner = db.execute('SELECT logical_run, claim_id FROM writer WHERE singleton=1').fetchone()
+                finally:
+                    db.close()
+            if owner:
+                entry = result.setdefault((namespace, owner[0]), {'claims': [], 'publications': [], 'operations': []})
+                entry['writer'] = owner[1]
+    return result
+
+
+def specializations(state):
+    """Original derived roots and missing roots whose receipts must keep blocking regeneration."""
+    result = {}
+    for namespace, root in _namespaces(state):
+        parent = root / 'specializations'
+        keys = {path.name for path in parent.glob('*') if path.is_dir()}
+        keys.update(path.stem for path in parent.glob('*.retained'))
+        for key in sorted(keys):
+            if SHA256.fullmatch(key):
+                result[namespace + '/' + key] = 'retained' if (parent / key).is_dir() else 'missing'
     return result
 
 
@@ -838,9 +976,20 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
     """
     source = Path(source).absolute()  # The engine CLI resolves relative paths against its own workspace.
     manifest = verify(source)
-    suite = Path(home) / SUITE_DIR
-    if os.path.lexists(suite) and (suite.is_symlink() or not suite.is_dir() or any(suite.iterdir())):
-        raise RecoveryError('the suite state home is not empty; move it aside first, restore never merges')
+    home = Path(os.path.normpath(Path(home).absolute()))
+    suite = home / SUITE_DIR
+    targets = {'': suite}
+    mounted = {relative.split('/')[1] for relative in (*manifest['stores'], *manifest['files'])
+               if relative.startswith('mounted/')}
+    targets.update({'mounted/' + ident: home / MOUNTED_PARENT / ident / dk_pr_fix.PACKAGE_NAME
+                    / dk_pr_fix.STATE_RESOURCE for ident in sorted(mounted)})
+    for target in targets.values():
+        try:
+            dk_pr_fix._state_directory_chain(target)
+        except ValueError as error:
+            raise RecoveryError(str(error)) from error
+        if target.exists() and any(target.iterdir()):
+            raise RecoveryError('a state target is not empty; move it aside first, restore never merges: ' + str(target))
     saved = source / 'configuration.json'
     if manifest['configuration'] is not None:
         if configuration is None:
@@ -853,7 +1002,7 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
     database, bundle = source / 'engine' / 'database', source / 'engine' / 'bundle'
     retained = set(engine.retained(bundle)) if manifest['engine'] is not None else set()
     report = {'installation': manifest['installation'], 'current': installation(install) if install else None,
-              'engine': None, 'runs': {}, 'blocked': [],
+              'engine': None, 'runs': {}, 'blocked': [], 'specializations': specializations(source / 'state'),
               'upgrade': sorted(relative for relative, record in manifest['stores'].items()
                                 if record['schema_version'] != STORES[record['store']]['version'])}
     open_work = unsettled(source / 'state')
@@ -865,21 +1014,54 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
         report['runs'][namespace + '/' + run] = entry
         if entry['claims'] and 'missing' in executions.values():
             report['blocked'].append(namespace + '/' + run)
-    suite.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    staging = Path(tempfile.mkdtemp(prefix='.cf-workflows-restore-', dir=suite.parent))
+    # Stage each root beside its own destination. Nothing is published until all
+    # state copies are complete and their digests still match the verified backup.
+    staged, published, created_configuration = {}, [], False
+    empty_targets = {key for key, target in targets.items() if target.exists()}
     try:
-        # The suite state is staged before the engine or configuration changes, so a failed copy
-        # leaves nothing restored and a retry starts again.
-        shutil.copytree(source / 'state', staging / SUITE_DIR)
-        if manifest['engine'] is not None:
-            report['engine'] = engine.restore(database, bundle)
+        for key, target in targets.items():
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            staging = Path(tempfile.mkdtemp(prefix='.cf-workflows-restore-', dir=target.parent))
+            staged[key] = staging
+            origin = source / 'state' / key
+            ignore = (lambda directory, names: ['mounted'] if Path(directory) == source / 'state' else []) if not key else None
+            shutil.copytree(origin, staging / 'state', ignore=ignore)
+            for directory, _, _ in os.walk(staging / 'state'):
+                os.chmod(directory, 0o700)
+        for relative, record in {**manifest['stores'], **manifest['files']}.items():
+            parts = relative.split('/')
+            key = '/'.join(parts[:2]) if parts[0] == 'mounted' else ''
+            local = '/'.join(parts[2:]) if key else relative
+            if _sha256(staged[key] / 'state' / local) != record['sha256']:
+                raise RecoveryError('backup changed while staging restore: ' + relative)
+            os.chmod(staged[key] / 'state' / local,
+                     record['mode'] if record.get('file', '').startswith('specialization') else 0o600)
+        if isinstance(engine, Engine) and engine.owned():
+            raise RecoveryError('stop the engine controller before restoring state')
+        for key, target in targets.items():
+            # A concurrent writer cannot be overwritten: rename refuses a nonempty directory.
+            if os.path.lexists(target):
+                target.rmdir()
+            os.rename(staged[key] / 'state', target)
+            published.append(key)
         if manifest['configuration'] is not None and not Path(configuration).exists():
             _atomic(Path(configuration), saved.read_bytes())
-        if os.path.lexists(suite):
-            suite.rmdir()
-        os.rename(staging / SUITE_DIR, suite)
+            created_configuration = True
+        # Engine restore is last: no later application-state publication can fail
+        # after an engine restore succeeds. Its adapter quarantines unfinished runs.
+        if manifest['engine'] is not None:
+            report['engine'] = engine.restore(database, bundle)
+    except BaseException:
+        if created_configuration:
+            Path(configuration).unlink(missing_ok=True)
+        for key in reversed(published):
+            shutil.rmtree(targets[key])
+        for key in empty_targets:
+            targets[key].mkdir(mode=0o700, exist_ok=True)
+        raise
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        for staging in staged.values():
+            shutil.rmtree(staging, ignore_errors=True)
     return report
 
 
@@ -931,8 +1113,10 @@ def upgrade(home, *, install=dk_pr_fix.INSTALL, configuration=None):
     if journal is not None and journal['status'] == 'applied' and journal['to'] == target:
         return journal
     if journal is None or journal['status'] == 'applied':
-        stores = audit(suite)['stores']
-        versions = {relative: check_store(suite / relative, name, relative) for relative, name in stores.items()}
+        collected = _collect(home)
+        stores = collected['stores']
+        versions = {relative: check_store(collected['paths'][relative], name, relative)
+                    for relative, name in stores.items()}
         if configuration is not None and Path(configuration).exists():
             _check_configuration(Path(configuration).read_bytes())
         previous = journal['to'] if journal else None
@@ -952,9 +1136,12 @@ def upgrade(home, *, install=dk_pr_fix.INSTALL, configuration=None):
         _atomic(path, admission.canonical(journal))
     for relative, version in sorted(journal['stores'].items()):
         name = classify(relative)[1]
-        if check_store(suite / relative, name, relative) != STORES[name]['version']:
-            _migrate_run(suite / relative, install)
-            if check_store(suite / relative, name, relative) != STORES[name]['version']:
+        source = _collect(home)['paths'].get(relative)
+        if source is None:
+            raise RecoveryError('an upgrade source is missing: ' + relative)
+        if check_store(source, name, relative) != STORES[name]['version']:
+            _migrate_run(source, install)
+            if check_store(source, name, relative) != STORES[name]['version']:
                 raise RecoveryError('store did not reach this release\'s schema: ' + relative)
         _migrated(relative)
     journal['status'] = 'applied'
