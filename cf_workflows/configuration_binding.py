@@ -7,23 +7,24 @@ operation is native_session(task). EngineTransport maps that operation onto the
 entry's installed workflow, so the installed graph holds the session and
 nothing else:
 
-- dk-repo-onboard runs `workflows/onboard.yml`, dk-config `workflows/config.yml`
-  and dk-preferences `workflows/preferences.yml`. Each is a preset over the
-  shared `workflows/configure.yml`, which runs one `agent/run` on the admitted
-  literal `agents/configuration.yaml` with no `skill` selection, the mode's JSON
-  schema and no output repair. There is no helper container, PR capture, publication
-  stage or invented PR: the target travels in the typed assignment.
+- Each admitted entry mode runs a static internal workflow directly:
+  `workflows/configure-onboard.yml`, `workflows/configure-explain.yml` or
+  `workflows/configure-change.yml`. Each runs one `agent/run` on the admitted
+  `agents/configuration.yaml` with no skill, the original JSON schema and no
+  output repair. The public presets and shared `configure.yml` retain their
+  original bytes and remain available for old admitted runs.
 - The typed input carries the assignment and the exact text of every readable
   file, read again and checked against its admitted digest, so the session
   needs no file access. An input larger than the engine's task mailbox blocks
   before any run.
-- The run is correlated by the assignment's claim, so a replayed claim returns
-  the engine's retained run and never starts a second session.
+- The run is correlated by the assignment's claim. The engine port must reconcile
+  that key to its original admitted workflow before admitting a new static path;
+  replay returns the retained run and never starts a replacement session.
 - The `model` control is the step's `with.model`. The engine must report the
   same model, or the binding blocks. A per-run reasoning effort has no engine
   parameter (it is a definition field), so it blocks before any run.
 - Clarification gates and the shared validator use the inherited
-  validator_binding transport (`workflows/assess.yml`).
+  validator_binding transport (static validation and clarification graphs).
 
 The dedicated definition adds only `tool-policy: read-only` to the admitted
 logical leaf role. The installed step forwards the controller grant receipt;
@@ -40,10 +41,12 @@ from cf_workflows.validator_binding import BindingError
 
 INSTALL = validator_binding.INSTALL
 SHARED = 'workflows/configure.yml'
-# The installed preset of each entry and the session modes it runs.
+# Public descriptor presets and their permitted modes stay compatible with retained runs.
 WORKFLOWS = {'cf-workflows:dk-repo-onboard': ('workflows/onboard.yml', ('onboard',)),
              'cf-workflows:dk-config': ('workflows/config.yml', ('explain', 'change')),
              'cf-workflows:dk-preferences': ('workflows/preferences.yml', ('change',))}
+# New host-bound calls dispatch directly; never recurse through a conditional public job.
+SESSION_WORKFLOWS = {mode: f'workflows/configure-{mode}.yml' for mode in ('onboard', 'explain', 'change')}
 ADMITTED_DEFINITION = 'workflows/agents/leaf.yaml'
 DEFINITION = 'workflows/agents/configuration.yaml'
 POLICY = b'tool-policy: "read-only"\n'
@@ -78,18 +81,18 @@ def check_definition(task, install=INSTALL, *, read_asset=None):
 
 
 def workflow(task):
-    """The entry's installed preset for this session mode."""
+    """Validate the public entry/mode pair, then select its static internal session."""
     if task.get('skill') not in WORKFLOWS or task.get('mode') not in WORKFLOWS[task['skill']][1]:
         raise BindingError('no installed configuration workflow for this entry and mode')
-    return WORKFLOWS[task['skill']][0]
+    return SESSION_WORKFLOWS[task['mode']]
 
 
 def session_inputs(task, roots):
-    """The preset's inputs; the whole task must fit the engine's task mailbox."""
+    """The static leaf inputs; the mode remains in the admitted typed assignment."""
     native = task.get('native') or {}
     if 'reasoning_effort' in native:
         raise BindingError('the engine takes no per-run reasoning effort; it is an agent definition field')
-    inputs = {'mode': task['mode'], 'prompt': PROMPTS[task['mode']], 'model': native.get('model', ''),
+    inputs = {'prompt': PROMPTS[task['mode']], 'model': native.get('model', ''),
               'input': {'assignment': task, 'files': validator_binding.files(task, roots)}}
     if len(admission.canonical(inputs)) > validator_binding.MAILBOX - validator_binding.MAILBOX_RESERVE:
         raise BindingError('configuration assignment exceeds the engine task mailbox')

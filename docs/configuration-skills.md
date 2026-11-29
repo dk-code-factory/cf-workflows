@@ -82,10 +82,14 @@ back configuration on the host ([acceptance reuse](acceptance.md#installed-prefl
 implements the procedures' transport over an engine port. It extends the
 [validator binding](semantic.md#engine-binding), so `capabilities()`, the
 shared validator and the clarification gates (`input_gates`, `open_input_gate`)
-use `workflows/assess.yml` as before. `native_session(task)` runs the entry's
-preset:
+use the static assessment graphs described below. New `native_session(task)`
+calls run a static internal mode workflow directly:
 
-- The preset is chosen by the assignment's entry and mode. Another mode, another
+- The assignment's entry and mode select `workflows/configure-onboard.yml`,
+  `workflows/configure-explain.yml` or `workflows/configure-change.yml`. Each has
+  one unconditional job and one native task, with the exact original mode schema,
+  model forwarding, eight-turn default and zero output repairs. There is no
+  reusable-workflow call into the conditional public graphs. Another mode, another
   entry or another role blocks. The logical `leaf` definition is still admitted
   by its original SHA-256. The dedicated `workflows/agents/configuration.yaml`
   must equal those exact leaf bytes plus `tool-policy: "read-only"`; a changed
@@ -95,8 +99,11 @@ preset:
   file, read again and checked against its admitted digest, so the session needs
   no file access. An input larger than the engine's task mailbox (1 MiB less a
   64 KiB reserve) blocks before any run.
-- The run is correlated by the assignment's claim. A replayed claim returns the
-  engine's retained run, so a lost response never starts a second session.
+- The run is correlated by the assignment's unchanged claim. The host engine
+  port must reconcile that key to its original admitted workflow before admitting
+  the new static reference. A replay returns the old receipt and result with their
+  original identities; it never starts a replacement session. The four public
+  graphs and their descriptor bindings remain byte-identical for retained runs.
 - The `model` control is the step's `with.model`, and the engine must report the
   same model. A per-run `reasoning_effort` has no engine parameter (it is an
   agent definition field), so it blocks before any run.
@@ -422,6 +429,21 @@ and settled again with no run, a lost response reconciled to the retained run,
 questions through one engine gate resumed with a new claim, and the
 `dk-preferences` and explanation presets; the model control and a blocked
 reasoning effort; and definition, mode, mailbox, provider and output checks.
+It also checks exact public graph hashes, static-job/schema equivalence and
+reconciliation of each permitted entry/mode pair to its original legacy run.
+
+[`tests/test_configuration_engine.py`](../tests/test_configuration_engine.py)
+uses the pinned development CLI with temporary descriptor bindings of the three
+unchanged static leaves. Four cases use inputs prepared by the actual host
+binding: onboarding, explanation, a configuration proposal and a preference
+proposal. Each scripts a separate typed synthetic receipt, reopens the completed
+run and resumes with exactly one invocation and one session. Recovered outputs
+retain the original worker, invocation, session fingerprint and schema result.
+The synthetic fixture profile still rejects at production host policy checking.
+These cases are a required package-build gate before output retention; they do
+not change the 41 shipped fixtures or create public internal skills. They do not
+verify assignment delivery from the native transcript, interrupted continuation,
+provider adherence or the generated host dispatch route.
 
 `tests/test_dk_pr_fix.py` covers the [handoff](#per-task-preference-handoff):
 the verbatim selectors, agreement with `resolve()`, a writer keeping a
@@ -473,3 +495,10 @@ custom inputs use `workflows/assess-validate.yml`. Both preserve the existing
 request/evidence identities. Legacy `assess.yml` remains unchanged for retained
 runs; the host port must reconcile original correlation keys before admitting
 new work. See [assessment recovery and verification limits](semantic.md#engine-binding).
+
+The static configuration route avoids conditional-job admission only for the
+repository host binding's new internal calls. The public presets still contain
+`job.If` and call the historical shared graph. Their public inspection contract
+(Agent Workflow #218), per-role admission evidence (#191), packaged host dispatch
+(#193) and released/native/live qualification remain pending. No new engine-port
+method or local launcher substitutes for those contracts.

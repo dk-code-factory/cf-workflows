@@ -354,7 +354,8 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             # source preflight, then run their unchanged entry graphs. Fixtures
             # are added only to disposable copies, never release payloads.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
-                           'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli)}
+                           'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
+                           'CF_CONFIG_ENGINE': str(cli)}
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
                 'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
@@ -369,6 +370,13 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'internal assessment fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['internal_assessment_fixture_cases'] = 4
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_configuration_engine.EngineFixtures.test_static_configuration_modes_retain_original_controller_receipts'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            require(completed.returncode == 0, 'internal configuration fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            summary['internal_configuration_fixture_cases'] = 4
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

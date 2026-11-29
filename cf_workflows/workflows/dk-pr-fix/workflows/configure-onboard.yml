@@ -1,0 +1,177 @@
+# Static configuration onboard session; public presets/configure.yml remain for retained runs.
+name: cf-workflows:configuration onboard
+'on':
+  workflow_call:
+    inputs:
+      prompt:
+        type: string
+        required: true
+      model:
+        type: string
+        default: ''
+      input:
+        type: object
+        required: true
+      turns:
+        type: number
+        default: 8
+    outputs:
+      onboard:
+        value: ${{ jobs.onboard.outputs.session }}
+schemas:
+  onboard:
+    type: object
+    required:
+    - sources
+    - rules
+    - facts
+    - configuration
+    - conflicts
+    - gaps
+    - outcome
+    properties:
+      sources:
+        type: array
+        items:
+          type: object
+          required:
+          - path
+          - status
+          - reason
+          properties:
+            path:
+              type: string
+            status:
+              type: string
+              enum:
+              - inspected
+              - uninspected
+            reason:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+      rules:
+        type: array
+        items:
+          type: object
+          required:
+          - text
+          - source
+          - line
+          - scope
+          - authority
+          properties:
+            text:
+              type: string
+            source:
+              type: string
+            line:
+              type:
+              - integer
+              - 'null'
+            scope:
+              type: string
+            authority:
+              type: string
+              enum:
+              - selected repository rule
+              - evidence only
+              - saved preference
+          additionalProperties: false
+      facts:
+        type: array
+        items:
+          type: object
+          required:
+          - fact
+          - source
+          - line
+          - documented
+          properties:
+            fact:
+              type: string
+            source:
+              type:
+              - string
+              - 'null'
+            line:
+              type:
+              - integer
+              - 'null'
+            documented:
+              type: boolean
+          additionalProperties: false
+      configuration:
+        type: array
+        items:
+          type: object
+          required:
+          - path
+          - status
+          properties:
+            path:
+              type: string
+            status:
+              type: string
+              enum:
+              - active
+              - overridden
+              - inactive
+          additionalProperties: false
+      conflicts:
+        type: array
+        items:
+          type: object
+          required:
+          - summary
+          - paths
+          - resolution
+          properties:
+            summary:
+              type: string
+            paths:
+              type: array
+              items:
+                type: string
+            resolution:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+      gaps:
+        type: array
+        items:
+          type: object
+          required:
+          - subject
+          - impact
+          properties:
+            subject:
+              type: string
+            impact:
+              type: string
+          additionalProperties: false
+      outcome:
+        type: string
+    additionalProperties: false
+jobs:
+  onboard:
+    steps:
+    - id: session
+      uses: agent/run
+      with:
+        agent:
+          select: leaf
+          definitions:
+            leaf: agents/configuration.yaml
+        model: ${{ inputs.model }}
+        turns: ${{ inputs.turns }}
+        prompt: ${{ inputs.prompt }}
+        input: ${{ inputs.input }}
+        output:
+          format: json
+          repair-attempts: 0
+          schema: onboard
+    outputs:
+      session: ${{ steps.session.outputs }}

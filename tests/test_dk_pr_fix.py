@@ -23,7 +23,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tests'))
-from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, validator_binding, writes  # noqa: E402
+from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, configuration_binding, validator_binding, writes  # noqa: E402
 from test_acceptance import Interrupted, Store  # noqa: E402
 from test_semantic import Engine, verdict  # noqa: E402
 
@@ -115,9 +115,10 @@ class InstalledClosure(unittest.TestCase):
                                    'flakes.yml',
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
-        # Preflight runs the semantic assessment workflow itself, before any entry dispatches.
+        # Host procedures dispatch assessment and configuration mode roots directly, outside public presets.
         reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
-            validator_binding.VALIDATION, validator_binding.CLARIFICATION))]
+            validator_binding.VALIDATION, validator_binding.CLARIFICATION,
+            *configuration_binding.SESSION_WORKFLOWS.values()))]
         while pending:
             name = pending.pop()
             if name in reachable:
