@@ -41,10 +41,11 @@ class FakeEngine:
         return copy.deepcopy(self.offered)
 
     def run(self, workflow, inputs, key):
-        self.calls['run:' + inputs['mode']] += 1
+        mode = {validator_binding.VALIDATION: 'validate', validator_binding.CLARIFICATION: 'clarify'}[workflow]
+        self.calls['run:' + mode] += 1
         run_id = f'run-{len(self.runs) + 1}'
         self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
-        if inputs['mode'] == 'validate':
+        if mode == 'validate':
             return {'run_id': run_id, **self.validate(inputs)}
         number = sum(map(len, self.gates.values())) + 1
         self.gates.setdefault(key, []).append({'gate_id': f'gate-{number}', 'origin_run_id': run_id,
@@ -107,19 +108,32 @@ class Definition(unittest.TestCase):
             with self.assertRaisesRegex(validator_binding.BindingError, 'pinned bootstrap'):
                 validator_binding.check_definition(copy_root)
 
+    def test_legacy_assessment_asset_keeps_its_original_bytes(self):
+        self.assertEqual(validator_binding.ASSESSMENT, 'workflows/assess.yml')
+        self.assertEqual(hashlib.sha256((validator_binding.INSTALL / validator_binding.ASSESSMENT).read_bytes()).hexdigest(),
+                         '0ffc1c80b404b10826dc323f032ffe3d7d7352ade7e3fa5da35039d508ef902d')
+
     def test_assessment_workflow_runs_the_literal_definition_without_skills(self):
-        body = (validator_binding.INSTALL / validator_binding.ASSESSMENT).read_text()
-        definition = validator_binding.DEFINITION.split('/', 1)[1]
-        self.assertEqual(re.findall(r'^\s+agent: (\S+)$', body, re.M), [definition])
-        self.assertEqual(re.findall(r'^\s+uses: (\S+)$', body, re.M), ['agent/run', 'input/wait'])
-        self.assertNotRegex(body, r'^\s+skill:')
-        self.assertIn('repair-attempts: 0', body)
-        self.assertIn('tool_policy: ${{ steps.validator.outputs.tool_policy }}', body)
-        self.assertIn('value: ${{ jobs.validate.outputs.tool_policy }}', body)
-        self.assertIn('evidence-id: ${{ inputs.evidence_id }}', body)
-        # The output schema requires exactly the verdict fields the semantic check accepts.
-        self.assertIn('required: [verdict, summary, conflicts, uncertainties, resolved]', body)
-        self.assertIn('enum: [' + ', '.join(semantic.VERDICTS) + ']', body)
+        import yaml
+        legacy = yaml.safe_load((validator_binding.INSTALL / validator_binding.ASSESSMENT).read_text())
+        validation = yaml.safe_load((validator_binding.INSTALL / validator_binding.VALIDATION).read_text())
+        clarification = yaml.safe_load((validator_binding.INSTALL / validator_binding.CLARIFICATION).read_text())
+        for mode, document in [('validate', validation), ('clarify', clarification)]:
+            self.assertEqual(set(document['jobs']), {mode})
+            self.assertNotIn('if', document['jobs'][mode])
+            original = {key: value for key, value in legacy['jobs'][mode].items() if key != 'if'}
+            self.assertEqual(document['jobs'][mode], original)
+            call = document['on']['workflow_call']
+            self.assertNotIn('mode', call['inputs'])
+            for spec in call['outputs'].values():
+                self.assertIn('jobs.' + mode + '.', spec['value'])
+        self.assertEqual(validation['schemas'], legacy['schemas'])
+        step = validation['jobs']['validate']['steps'][0]
+        self.assertEqual(step['uses'], 'agent/run')
+        self.assertEqual(step['with']['agent'], validator_binding.DEFINITION.split('/', 1)[1])
+        self.assertNotIn('skill', step['with'])
+        self.assertEqual(step['with']['output'], {'format': 'json', 'repair-attempts': 0, 'schema': 'verdict'})
+
 
 
 class Capabilities(Binding):
@@ -249,7 +263,7 @@ class ValidatorTask(Binding):
         engine = self.engine()
         self.admit(engine)
         [run] = engine.runs
-        self.assertEqual(run['workflow'], validator_binding.ASSESSMENT)
+        self.assertEqual(run['workflow'], validator_binding.VALIDATION)
         task = run['inputs']['input']['assignment']
         self.assertEqual(run['key'], task['claim'])
         self.assertEqual((task['role'], task['skills'], task['tools']), (admission.VALIDATOR_ROLE, [], 'read-only'))
@@ -338,6 +352,47 @@ class ValidatorTask(Binding):
         self.assertEqual(set(again['reuse']['reused'].values()), {reference})
         self.assertIn('native:' + reference, again['admission']['evidence_refs'])
 
+    def test_original_claim_reconciles_its_retained_legacy_run_without_replacement(self):
+        engine = self.engine()
+        transport = validator_binding.EngineTransport(engine, self.roots)
+        structural = admission.admit(request=copy.deepcopy(self.request), configuration=None,
+            invocation=copy.deepcopy(self.invocation), deployment=self.deployment, roles=self.roles,
+            roots=self.roots, transport=transport)
+        self.assertEqual(structural['preflight'], 'semantic_required')
+        task = semantic.assignment(structural, structural['admission']['request_id'], [],
+                                   acceptance.plan(structural, None))
+        legacy_inputs = {'mode': 'validate', **validator_binding.validate_inputs(task, self.roots)}
+        original = {'workflow': validator_binding.ASSESSMENT, 'inputs': legacy_inputs,
+                    'key': task['claim'], 'run_id': 'retained-legacy-run'}
+        outcome = {'run_id': original['run_id'], **succeeded(ACCEPTED, provider='claude-sdk',
+                                                          tool_policy=policy_receipt())(legacy_inputs)}
+        retained = {original['key']: {'admission': original, 'outcome': outcome}}
+        engine.runs.append(original)
+        before = copy.deepcopy(retained)
+        expected = validator_binding.session(task, outcome)
+        # Fake-port contract only: the key selects an explicitly retained legacy
+        # admission before the port considers a new workflow reference.
+        def reconcile(workflow, inputs, key):
+            self.assertIn(key, retained, 'unknown claim would require a forbidden replacement run')
+            record = retained[key]
+            self.assertEqual(workflow, validator_binding.VALIDATION)
+            self.assertEqual(key, record['admission']['key'])
+            self.assertEqual(record['admission']['workflow'], validator_binding.ASSESSMENT)
+            self.assertEqual(record['admission']['inputs']['mode'], 'validate')
+            self.assertEqual(inputs, {name: value for name, value in record['admission']['inputs'].items()
+                                      if name != 'mode'})
+            engine.calls['reconcile:legacy-assess'] += 1
+            return copy.deepcopy(record['outcome'])
+        engine.run = reconcile
+        engine.calls.clear()
+        result = self.admit(engine)
+        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
+        self.assertEqual(result['assessment']['validator']['result_ref'], expected['result_ref'])
+        self.assertEqual(result['assessment']['validator']['session_id'], expected['observation']['session_id'])
+        self.assertEqual(retained, before)
+        self.assertEqual(engine.runs, [before[task['claim']]['admission']])
+        self.assertEqual(engine.calls, Counter(capabilities=1, inputs=1, **{'reconcile:legacy-assess': 1}))
+
     def test_other_provider_failed_task_or_drifted_file_blocks(self):
         drift = self.engine(tool_policy=policy_receipt())
         cases = [('provider', FakeEngine(succeeded(ACCEPTED, provider='other', operations=[]))),
@@ -384,7 +439,7 @@ class Gates(Binding):
                                                                             uncertainties=UNCERTAIN)))
         self.assertEqual((result['preflight'], result['gate']['gate_id']), ('waiting', 'gate-1'))
         [run] = engine.runs
-        self.assertEqual((run['inputs']['mode'], run['key']), ('clarify', result['admission']['request_id']))
+        self.assertEqual((run['workflow'], run['key']), (validator_binding.CLARIFICATION, result['admission']['request_id']))
         self.assertEqual(run['inputs']['evidence_id'], result['assessment']['evidence_id'])
         self.assertEqual(run['inputs']['payload']['request_id'], result['admission']['request_id'])
         self.assertEqual(run['inputs']['payload']['assessment']['verdict']['uncertainties'], UNCERTAIN)
@@ -415,7 +470,7 @@ class Gates(Binding):
         # A fresh preflight reads the engine's pending gate back: no validator task and no second gate.
         again = self.admit(engine, ledger=self.ledger(), transport=self.scripted(engine))
         self.assertEqual((again['preflight'], again['gate']['gate_id']), ('waiting', 'gate-1'))
-        self.assertEqual([item['inputs']['mode'] for item in engine.runs], ['clarify'])
+        self.assertEqual([item['workflow'] for item in engine.runs], [validator_binding.CLARIFICATION])
         engine.answer('gate-1', 'delivery-1', {'action': 'replace', 'path': PROMPT + '.text',
                                                'text': 'Keep the diff small; tests still apply.'})
         revised = self.admit(engine, ledger=self.ledger(), transport=self.scripted(engine, verdict('accepted')))

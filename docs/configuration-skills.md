@@ -466,3 +466,10 @@ one with none, and no review preference.
   to the paths it changes; nothing checks that. A condition is passed to the
   session, never evaluated.
 - Real configuration-agent and validator adherence needs separate authorization.
+
+Clarification now uses the static `workflows/assess-clarify.yml` graph inherited
+from `validator_binding.EngineTransport`. New semantic assessments of proposed
+custom inputs use `workflows/assess-validate.yml`. Both preserve the existing
+request/evidence identities. Legacy `assess.yml` remains unchanged for retained
+runs; the host port must reconcile original correlation keys before admitting
+new work. See [assessment recovery and verification limits](semantic.md#engine-binding).

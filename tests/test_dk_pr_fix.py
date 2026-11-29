@@ -116,7 +116,8 @@ class InstalledClosure(unittest.TestCase):
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
         # Preflight runs the semantic assessment workflow itself, before any entry dispatches.
-        reachable, pending = set(), [*entries, validator_binding.ASSESSMENT.split('/', 1)[1]]
+        reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
+            validator_binding.VALIDATION, validator_binding.CLARIFICATION))]
         while pending:
             name = pending.pop()
             if name in reachable:
