@@ -170,10 +170,11 @@ engine. A passed scan proves only consistent recording of current fixture gaps.
 A row must also name the missing release as `after a released engine ships` or
 `no release contains`; `never run through a released engine` alone does not
 qualify. Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
-(managed provider parity) stays capability-specific. Optional supplied-skill
-fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190):
-the synthetic native runner cannot execute admitted skills, even in a minimal
-workflow without secrets or policies. It applies only to supplied-skill paths.
+(managed provider parity) stays capability-specific. Supplied-skill fixture support under
+[#190](https://github.com/dk-code-factory/agent-workflow/issues/190) is consumed
+by a specialized Codex PR-fix graph with an ordinary sibling and completed-run
+recovery. Claude catalog admission still rejects its reasoning-effort controls;
+broader profiles and per-entry coverage remain pending.
 
 Changing skill bytes changes the engine-wide execution fingerprint. The suite
 currently stamps that fingerprint on every task, so changed graphs rerun sibling
@@ -186,7 +187,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`c9d2304b8c4600bae535ede3592040c2a89e7fc0`. That source contains:
+`dca466ca6c935fb420402eb30fabf43fb2b77774`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -196,8 +197,9 @@ The development build pins Agent Workflow
 | [#152](https://github.com/dk-code-factory/agent-workflow/issues/152) | Admitted skill selections through reusable workflows and catalog agents | Optional skill profiles, native fixture support, retained artifacts and changed-skill reuse still need their own evidence |
 | [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) | Explicit synthetic fixture secret bindings, forwarded to reusable calls and reopen/resume, with report redaction | Installed approvers fixtures exercise the unchanged graph with scripted action-v1 responses; no host credentials or helper process |
 | [#188](https://github.com/dk-code-factory/agent-workflow/issues/188) | Explicit synthetic read-only task policy with separate typed controller receipts | Four installed configuration success fixtures verify original receipt identities after completed-run recovery; three receipt failures reject; the production Python host procedure and provider do not execute |
+| [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) | Explicit synthetic skill profiles, typed skill observations and durable child fixture evidence | Consumer fixtures cover a selected Codex occurrence, an ordinary sibling, completed recovery and three rejected evidence variants; Claude catalog effort and broader profiles remain gaps |
 
-Those six issue numbers are source provenance, not current missing engine
+Those seven issue numbers are source provenance, not current missing engine
 features, so the row checker rejects them in `remaining`. No engine release
 contains these capabilities yet. Source availability, integration tests and
 structural checks cannot establish released-engine compatibility, native
@@ -257,7 +259,9 @@ and fail-closed unconfigured fixture operations.
   Releasing the current source would not supply either integration.
 - Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
   remains open and gates only capabilities a selected path needs. Supplied-skill
-  fixture execution needs [#190](https://github.com/dk-code-factory/agent-workflow/issues/190).
+  fixture APIs are present under [#190](https://github.com/dk-code-factory/agent-workflow/issues/190);
+  Codex PR-fix control flow is exercised, while Claude catalog effort and broader
+  profiles remain consumer gaps.
   Changed graphs currently rerun siblings because task identity includes the
   global engine fingerprint; retained budgets survive. Default plans load no skill.
 
@@ -423,8 +427,8 @@ not establish a verified combination or change the matrix status.
   success and recovery paths and the synthetic configuration-policy fixtures.
   Scripted responses do not execute Python helpers, the configuration host
   procedure, containers or native provider sessions.
-- For admitted supplied-skill paths, actual native fixture execution (Agent Workflow
-  #190), supported profile coverage and retained resources. Changed graphs currently
+- For admitted supplied-skill paths, broader per-entry/profile fixture coverage,
+  compatible Claude catalog controls and retained-resource recovery evidence. Changed graphs currently
   rerun siblings; scoped attested task identities are needed to preserve unaffected
   siblings without ignoring real runtime changes. Broad write or child profiles rejected by admission remain unsupported.
 - All three live procedures, each under its own explicit authorization, plus

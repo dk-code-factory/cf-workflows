@@ -91,9 +91,9 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
 
 
 # Current deterministic-fixture gaps, derived from the actual installed graph.
-# Agent Workflow #149-#152, #187 and #188 are present in this exact development source. Their
+# Agent Workflow #149-#152, #187, #188 and #190 are present in this exact development source. Their
 # release and integration evidence stay pending; they are not absent features.
-DEVELOPMENT_ENGINE_COMMIT = 'c9d2304b8c4600bae535ede3592040c2a89e7fc0'
+DEVELOPMENT_ENGINE_COMMIT = 'dca466ca6c935fb420402eb30fabf43fb2b77774'
 ENGINE_REQUIREMENTS = {
     187: 'its workflow requires synthetic fixture secret bindings',
     188: 'its native definition requests controller-evidenced read-only policy',
@@ -104,7 +104,7 @@ HOST_BLOCKERS = {
     191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
     193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
 }
-DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187, 188)
+DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187, 188, 190)
 LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".

@@ -332,7 +332,7 @@ class EngineBlockers(unittest.TestCase):
             self.rejects(matrix, r'row dk-ci: remaining cites Agent Workflow #188, which')
 
     def test_delivered_features_are_not_current_missing_engine_capabilities(self):
-        for number in (149, 150, 151, 152, 187, 188):
+        for number in (149, 150, 151, 152, 187, 188, 190):
             with self.subTest(number=number):
                 matrix = copy.deepcopy(MATRIX)
                 row(matrix, 'dk-ci')['remaining'] += f' Still needs Agent Workflow #{number}.'

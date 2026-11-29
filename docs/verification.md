@@ -248,3 +248,12 @@ publication conformance and release certification stay separate and pending
 until explicitly authorized and verified. The
 [live acceptance procedures](qualification.md#live-acceptance-procedures)
 define them and their evidence records.
+
+The source-enabled package check also runs the supplied-skill engine test in
+`tests/test_skill_installation.py` with `CF_SKILL_ENGINE` bound to that exact CLI.
+It adds five scripted cases only to a disposable copy of a real specialization:
+one Codex selected-occurrence/sibling success with completed reopen/resume, three
+skill-evidence rejections, and Claude catalog-effort rejection before dispatch.
+The original specialization remains byte-identical and verifies. The public
+report exposes durable skill summaries, not raw child/tool/usage records; no
+provider, helper implementation or generated host launcher executes.

@@ -244,15 +244,29 @@ recreate a deleted original directory; restore its original backup instead.
   unaffected siblings too. Local helper projection tests hold the runtime value
   fixed and do not establish selective engine reuse. The global safety binding
   stays intact; selective reuse remains an outstanding issue criterion.
-- The plugin fixture runner's native adapter has no `AdmitSkillTask` operation
-  (`pkg/plugins/fixture_ports.go` at the source pin), so its scripted native
-  transport cannot run selected-skill graphs. This is tracked by
-  [Agent Workflow #190](https://github.com/dk-code-factory/agent-workflow/issues/190):
-  at the exact source pin a synthetic plugin passes `plugin check`, while
-  `plugin test` reports `runtime does not support admitted skills` with zero
-  invocations. The reproduction needs no secrets or task-policy declaration.
-  Real-engine structural checks and
-  deterministic helper tests do not establish packaged native skill execution.
+- Supplied-skill fixture admission and typed observations are available under
+  [Agent Workflow #190](https://github.com/dk-code-factory/agent-workflow/issues/190).
+  `test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery`
+  stages a real specialization and adds fixture stimuli only to a disposable copy.
+  Its actual `dk-pr-fix` entry traverses the unchanged reusable graph: eleven
+  scripted helpers and two Codex native responses finish with one selected worker
+  and one ordinary sibling. The selected worker's complete observation binds its
+  original session, plan and source digest. Completed reopen/resume keeps thirteen
+  dispatches and the original two sessions. Missing observations, a foreign
+  session and a wrong entry hash stop after five dispatches with incomplete skill
+  evidence; successful business text cannot replace it.
+- Claude's synthetic no-child profile exists, but the unchanged shared graph
+  rejects before dispatch: catalog definitions declare `reasoning-effort`, which
+  the Claude native-task adapter does not support. The test preserves this
+  zero-dispatch rejection. Broader profile and per-entry fixture coverage remain
+  pending. No alternate graph or changed production role is used to claim success.
+- These results remain `fixture-control-flow`. Helper responses and native
+  observations are scripted, not Python helper or provider executions. Public
+  fixture summaries expose worker/session/plan/source identities and evidence
+  completeness, not raw child output, tool rows or usage records. Source-removal
+  and child accounting recovery have upstream Go tests; they are not established
+  by this consumer's completed-run fixture. Package verification explicitly runs
+  the consumer test with its exact source-built CLI.
 - Broader Claude child shapes, Codex children and writing skill profiles need
   upstream support. Multi-pass coordinators exceed the shipped one-child profile.
 - Real provider-session and user-supplied-skill adherence need separately
