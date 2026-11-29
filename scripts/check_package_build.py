@@ -349,7 +349,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
         work = Path(temp)
         try:
             cli = build_cli(engine, work, commit)
-            summary = verify(cli, work, output)
+            summary = verify(cli, work)
             # These cases derive real supplied-skill specializations through
             # source preflight, then run their unchanged entry graphs. Fixtures
             # are added only to disposable copies, never release payloads.
@@ -362,6 +362,8 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'supplied-skill fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['supplied_skill_fixture_cases'] = 5
+            if output is not None:
+                shutil.copytree(work / 'build output 1', output)
             return summary
         finally:
             writable(work)
