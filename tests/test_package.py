@@ -8,6 +8,7 @@ unreleased source commit. No live providers, helpers, credentials or GitHub oper
 results do not certify any engine, host, package or release.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -325,6 +326,70 @@ class Closure(unittest.TestCase):
         self.assertNotEqual(package.check(root)['closure_digest'], before)
 
 
+def policy_report_cases():
+    """Authored controller/report fixture for testing the verifier, never native evidence."""
+    cases = []
+    grant = {'mode': 'read-only', 'provider': 'claude-sdk',
+             'profile': build_check.FIXTURE_POLICY_PROFILE, 'native_tools': []}
+    for name, mode in build_check.POLICY_CASES.items():
+        call = {'uses': 'agent/run', 'phase': 'execute', 'call': 1, 'runtime': 'claude-sdk',
+                'native-policy': copy.deepcopy(grant), 'worker': 'original-worker',
+                'invocation': 'original-message', 'session': 'original-session'}
+        policy = {'grant': copy.deepcopy(grant), 'agent': call['worker'], 'invocation_id': call['invocation'],
+                  'task_attempt_id': 'original-attempt', 'session_fingerprint': hashlib.sha256(
+                      call['session'].encode()).hexdigest(), 'formatting_tool': True}
+        structured = {'explain': {'explanation': 'Fixture settings are transient.', 'citations': []},
+                      'change': {'outcome': 'proposal', 'summary': 'Propose the exact setting.',
+                                 'operations': [], 'questions': [], 'resolutions': []},
+                      'onboard': {'sources': [], 'rules': [], 'facts': [], 'configuration': [],
+                                  'conflicts': [], 'gaps': [], 'outcome': 'Fixture discovery report.'}}[mode]
+        cases.append({'name': name, 'passed': True, 'state': 'succeeded', 'invocation-count': 1,
+                      'invocations': [call], 'outputs': {mode: {'agent': call['worker'],
+                      'tool_policy': policy, 'structured': structured, 'text': json.dumps(structured),
+                      'schema_repair_count': 0}}})
+    for name in build_check.POLICY_REJECTIONS:
+        cases.append({'name': name, 'passed': True, 'state': 'needs_attention', 'invocation-count': 1,
+                      'invocations': [{'native-policy': copy.deepcopy(grant)}]})
+    return cases
+
+
+class PolicyFixtureEvidence(unittest.TestCase):
+    def test_recovered_receipts_bind_original_controller_turns_and_business_output(self):
+        evidence = build_check.policy_fixture_evidence(policy_report_cases())
+        self.assertEqual([item['case'] for item in evidence], list(build_check.POLICY_CASES))
+        self.assertTrue(all(item['receipt_verified'] for item in evidence))
+
+    def test_missing_replayed_broader_and_business_only_receipts_reject(self):
+        def change_receipt(cases, field, value):
+            cases[0]['outputs']['explain']['tool_policy'][field] = value
+        mutations = [
+            lambda c: c.pop(0),
+            lambda c: c.append(copy.deepcopy(c[0])),
+            lambda c: c[0].update({'invocation-count': 2}),
+            lambda c: c[0]['invocations'][0].update({'requested-session': 'new-session'}),
+            lambda c: change_receipt(c, 'agent', 'foreign-worker'),
+            lambda c: change_receipt(c, 'invocation_id', 'foreign-message'),
+            lambda c: change_receipt(c, 'task_attempt_id', ''),
+            lambda c: change_receipt(c, 'session_fingerprint', '0' * 64),
+            lambda c: change_receipt(c, 'formatting_tool', False),
+            lambda c: c[0]['outputs']['explain']['tool_policy']['grant'].update({'native_tools': ['Read']}),
+            lambda c: c[0]['outputs']['explain']['tool_policy']['grant'].update(
+                {'profile': 'claude-sdk@0.3.322/native-task-read-only-v1'}),
+            lambda c: c[0]['outputs']['explain'].update({'tool_policy': None}),
+            lambda c: c[0]['outputs']['explain']['structured'].update({'tool_policy': {'grant': 'forged'}}),
+            lambda c: c[0]['outputs'].update({'change': {'structured': {}}}),
+            lambda c: c[0]['outputs']['explain'].update({'schema_repair_count': 1}),
+            lambda c: c[0]['outputs']['explain'].update({'text': '{}'}),
+            lambda c: c[-1].update({'outputs': {'explain': {'tool_policy': {'grant': 'forged'}}}}),
+        ]
+        for index, mutate in enumerate(mutations):
+            with self.subTest(index=index):
+                cases = policy_report_cases()
+                mutate(cases)
+                with self.assertRaises(build_check.BuildCheckError):
+                    build_check.policy_fixture_evidence(cases)
+
+
 # A scripted stand-in for `agent-workflow plugin check|test|build`: it records every
 # invocation, fails any other command, and injects one FAULT into its output.
 FAKE_TOOLCHAIN = r"""#!{python}
@@ -340,7 +405,7 @@ if args[:3] == ['plugin', 'check', '--json']:
     sys.exit(FAULT == 'check')
 if args[:3] == ['plugin', 'test', '--json']:
     print(json.dumps({{'passed': FAULT != 'fixtures', 'diagnostics': [{{'code': 'fake'}}] if FAULT == 'fixtures' else [],
-                      'evidence': 'fixture-control-flow', 'cases': [{{'name': 'fake', 'passed': True}}]}}))
+                      'evidence': 'fixture-control-flow', 'cases': {policy_cases!r}}}))
     sys.exit(FAULT == 'fixtures')
 if args[:3] != ['plugin', 'build', '--target'] or args[4] != '--output' or len(args) != 7:
     sys.exit('unconfigured fake operation ' + json.dumps(args))
@@ -407,7 +472,8 @@ class PackageBuild(unittest.TestCase):
         log.unlink(missing_ok=True)
         cli = self.base / 'fake bin' / 'agent-workflow'
         cli.parent.mkdir(exist_ok=True)
-        cli.write_text(FAKE_TOOLCHAIN.format(python=sys.executable, fault=fault, log=str(log)))
+        cli.write_text(FAKE_TOOLCHAIN.format(python=sys.executable, fault=fault, log=str(log),
+                                             policy_cases=policy_report_cases()))
         cli.chmod(0o755)
         return cli, log
 
@@ -481,8 +547,9 @@ class PackageBuild(unittest.TestCase):
         summary = build_check.main(Path(os.environ['CF_AGENT_WORKFLOW']))
         self.assertEqual(summary['toolchain_commit'], build_check.TOOLCHAIN_COMMIT)
         self.assertEqual(summary['targets'], ['claude', 'codex'])
-        self.assertEqual(summary['fixture_cases'], 34)
+        self.assertEqual(summary['fixture_cases'], 41)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
+        self.assertEqual([item['case'] for item in summary['fixture_policy']], list(build_check.POLICY_CASES))
         self.assertEqual(summary['fixture_helpers'], [
             {'case': 'approvers-override-helper-recovery', 'executions': 3,
              'operations': ['snapshot_request', 'approvers_collect', 'approvers_check'],
@@ -516,15 +583,15 @@ class InventoryStatus(unittest.TestCase):
         self.assertEqual(status['inventory_rows'], 29)
         self.assertFalse(status['releasable'])
         missing = {item['prerequisite'] for item in status['blockers']}
-        self.assertEqual([item['prerequisite'] for item in status['blockers'][:2]],
-                         ['engine release', 'plugin test native policy'])
+        self.assertEqual([item['prerequisite'] for item in status['blockers'][:1]],
+                         ['engine release'])
         blockers = {item['prerequisite']: item['missing'] for item in status['blockers']}
         self.assertNotIn('plugin test secrets', blockers)
-        self.assertIn('agent-workflow#188', blockers['plugin test native policy'])
+        self.assertNotIn('plugin test native policy', blockers)
         # Merged upstream capabilities are not listed as missing; only their release is.
         self.assertFalse({'agent-workflow#130', 'agent-workflow#131', 'agent-workflow#132',
                           'agent-workflow#133'} & missing)
-        self.assertTrue({'engine release', 'plugin test native policy', 'cf-workflows', 'cf-workflows:dk-pr-fix',
+        self.assertTrue({'engine release', 'cf-workflows', 'cf-workflows:dk-pr-fix',
                          'cf-workflows:dk-pr-review', 'cf-workflows:dk-pr-iter', 'cf-workflows:dk-pr-feedback-read',
                          'cf-workflows:dk-pr-feedback-address', 'cf-workflows:dk-pr-feedback-reply',
                          'cf-workflows:dk-plain-english', 'cf-workflows:dk-asd-ste100',

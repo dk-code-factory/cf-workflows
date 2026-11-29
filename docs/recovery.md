@@ -332,11 +332,10 @@ adapters record native dispatches. The cases cover the following:
   session or host restart has been exercised. The installed dk-pr-fix workflow
   has not been recovered on the engine either: its helpers run as `action-v1`
   steps in container jobs. The current source-built fixture adapter supports
-  synthetic secret bindings and scripted approvers recovery; it still has gaps
-  tracked by upstream [#188](https://github.com/dk-code-factory/agent-workflow/issues/188)
-  (read-only policy grants), and
-  [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) (selected
-  supplied-skill task admission). Source tests do not complete installed-row
+  synthetic secret bindings, scripted approvers recovery, and synthetic read-only
+  configuration receipts through completed-run recovery (#188). Selected
+  supplied-skill task admission remains pending
+  [#190](https://github.com/dk-code-factory/agent-workflow/issues/190). Source tests do not complete installed-row
   recovery qualification.
 - Live dollar cost is not measured. It needs authorized live runs whose engine
   usage reports cost.

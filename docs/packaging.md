@@ -111,8 +111,7 @@ as JSON, and exits 1 on a diagnostic. The status:
 - lists each skill with its inventory parity status (currently
   `not_implemented`);
 - reports runtime qualification as `releasable: false` with its blockers: the
-  missing engine release and native-policy fixture evidence
-  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)),
+  missing engine release,
   the non-runnable suite, every listed row without implemented parity, and the
   [acceptance matrix](qualification.md#release-readiness) blockers (pending live
   procedures, no verified combination, rows without native evidence). Package
@@ -199,8 +198,8 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`58eaf6761544`, Agent Workflow `main`
-with #129–#133, #138, #139 and #149–#152) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`c9d2304b8c46`, Agent Workflow `main`
+with #129–#133, #138, #139, #149–#152, #187 and #188) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. Then it:
@@ -243,25 +242,40 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `58eaf6761544` also ships #149–#152 and synthetic fixture secret bindings (#187).
-Package verification consumes its container-aware fixture runner; the related
-state, policy and supplied-skill integrations retain their own issue scopes.
-Two packaging gates remain:
+capabilities. Development source `c9d2304b8c46` also ships #149–#152 and synthetic fixture secret bindings (#187).
+It also ships synthetic read-only task admission and typed controller receipts
+(#188). Package verification consumes these fixture boundaries; supplied-skill
+integration retains its own issue scope. One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
   capabilities; the pinned `0.2.2` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
-- **Native policy fixtures.** The synthetic native runner cannot admit the
-  dedicated read-only configuration policy or emit its controller grant receipts
-  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)).
-  The production policy stays required; its supported runtime is the pinned
-  local Claude SDK with no native file tools.
+The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior
+cases: 32 admission rejections and two helper recovery successes. Rejections
+cover required inputs for 26 entries, policy admission for three configuration
+entries, a valid PR request with no required secret, and valid explanation inputs
+on two runtimes without the explicit synthetic profile. Admission now
+requires that profile even for a Claude fixture; it discovers no SDK.
 
-The checked-in `fixtures/smoke.yaml` contains 34 cases. It retains 32 admission
-rejections: required-input rejection for 26 entries, policy admission rejection
-for the three configuration entries, a valid PR request rejected for its missing
-secret, and valid `dk-config` explanation inputs rejected on each synthetic
-runtime. The production required secret and native policy stay unchanged.
+Four added success cases execute the unchanged configuration presets under
+`runtime: claude-sdk` and
+`native-policy-profile: fixture-local-claude-read-only-v1`: configuration explain,
+configuration proposal, preference proposal and onboarding. Each scripts one
+schema-valid business result and a separate `task-policy` receipt with an exact
+empty native-tool grant. Model output includes forged `tool_policy` metadata to
+prove that only the separate typed receipt can reach verified workflow output.
+Each case reopens SQLite and resumes the completed graph with one execution and
+one retained session. The package verifier checks the recovered mode output's
+receipt against the original transcript's worker, invocation and session hash,
+plus a nonempty durable task-attempt ID and its formatting flag. Three rejection
+cases supply no receipt, a broader grant or a foreign session and reach `needs_attention`.
+
+The synthetic profile is never accepted by the production Python policy checker.
+These cases execute engine control flow without the configuration host procedure,
+semantic validator, configuration writer or any provider process. Completed-run
+recovery establishes no interrupted two-turn continuation. The upstream runner
+separately tests that continuation; its native transcript does not expose typed
+input, so these fixture reports cannot attest delivery of the assignment bytes.
 
 Two success cases execute the unchanged installed `approvers.yml` graph with
 its supported explicit empty recipient override. Each supplies an authored fake
@@ -279,13 +293,13 @@ It executes no Python helper, container, host credential discovery, provider or
 GitHub operation. These are `fixture-control-flow` results, not installed host
 entry reachability, helper implementation conformance or native/live acceptance.
 All 29 host entries still need #191 and #193 plus the actual suite runtime bundle.
-Successful configuration-policy fixture execution and recovery remain pending
-#188; optional native supplied-skill fixtures remain pending #190. Helper
+Configuration-policy fixture execution and completed-run recovery are now
+covered; optional native supplied-skill fixtures remain pending #190. Helper
 implementations keep their separate Python tests. No runtime status is promoted.
 
 `scripts/check_acceptance.py` follows each installed workflow graph to derive
 fixture requirements and subtracts capabilities delivered in the exact pinned
-source. Required secrets still derive #187 as a requirement, but #187 is no
-longer a missing capability. The remaining native-policy gap #188 must be cited
-where its graph requires it; the release and host-entry gaps apply to every row
+source. Required secrets still derive #187 and read-only definitions derive
+#188 as requirements. Both capabilities are consumed from this pin and imply no
+missing fixture API. The release and host-entry gaps apply to every row
 ([qualification](qualification.md#engine-blockers-per-row)).

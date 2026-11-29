@@ -7,7 +7,7 @@
   "files": {
     "LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "fixtures/smoke.yaml": "952b1e50772679184e4d34f9e982bee17970df72839cf2b90f38e120b25ea042",
+    "fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "plugin.yaml": "777c97f23118cd4e750570cca36bf27a67219e52700e3c911ea88deb1350f750",
     "request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
     "skill-graph.json": "b43e0b76e1ad0799b57e1fb929a8b0064653d1fc29d4b488d3fc19d5ebffb258",

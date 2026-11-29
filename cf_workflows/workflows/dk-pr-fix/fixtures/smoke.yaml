@@ -100,17 +100,17 @@ cases:
 - name: dk-repo-onboard-policy-admission
   skill: dk-repo-onboard
   expect:
-    error: native task read-only policy requires the pinned local Claude SDK runtime
+    error: fixture native read-only policy requires claude-sdk and the explicit fixture-local-claude-read-only-v1 synthetic profile
     invocation-count: 0
 - name: dk-config-policy-admission
   skill: dk-config
   expect:
-    error: native task read-only policy requires the pinned local Claude SDK runtime
+    error: fixture native read-only policy requires claude-sdk and the explicit fixture-local-claude-read-only-v1 synthetic profile
     invocation-count: 0
 - name: dk-preferences-policy-admission
   skill: dk-preferences
   expect:
-    error: native task read-only policy requires the pinned local Claude SDK runtime
+    error: fixture native read-only policy requires claude-sdk and the explicit fixture-local-claude-read-only-v1 synthetic profile
     invocation-count: 0
 - name: dk-ci-required-inputs
   skill: dk-ci
@@ -154,8 +154,7 @@ cases:
   expect:
     error: required secret "github_token" is missing
     invocation-count: 0
-# Agent Workflow #188: fixture native admission cannot exercise the policy grant.
-# Keep production policy intact and prove admission rejection before any dispatch.
+# Without the explicit synthetic profile, native policy admission rejects before dispatch.
 - name: config-explain-codex-policy-rejected
   skill: dk-config
   runtime: codex-app-server
@@ -166,7 +165,7 @@ cases:
       assignment: {}
       files: []
   expect:
-    error: native task read-only policy requires the pinned local Claude SDK runtime
+    error: fixture native read-only policy requires claude-sdk and the explicit fixture-local-claude-read-only-v1 synthetic profile
     invocation-count: 0
 - name: config-explain-claude-policy-fixture-unavailable
   skill: dk-config
@@ -178,7 +177,7 @@ cases:
       assignment: {}
       files: []
   expect:
-    error: Claude SDK bridge dependencies unavailable
+    error: fixture native read-only policy requires claude-sdk and the explicit fixture-local-claude-read-only-v1 synthetic profile
     invocation-count: 0
 # The unchanged approvers workflow forwards the synthetic required secret through
 # three reusable helper calls. The explicit empty override skips native selection.
@@ -242,3 +241,159 @@ cases:
     outputs:
       complete: true
       selection: {status: complete, complete: true, pr: 'https://github.com/fixture-owner/fixture-repo/pull/1', head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, authority: none, requested: false, source: override, reviewers: [], team_reviewers: [], reasons: [], evidence: {}, evidence_refs: [], blockers: []}
+# Explicit synthetic policy admission exercises the unchanged installed presets.
+# The typed controller receipt is separate from scripted model output. Reopening
+# the completed one-turn graph proves retained-result recovery, not continuation.
+- name: config-explain-policy-recovery
+  skill: dk-config
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: explain
+    prompt: Return the fixture explain result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"explanation\":\"Fixture settings are transient.\",\"citations\":[]}"
+      tool_policy: {grant: {mode: MODEL_FORGED}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: []}
+      agent: current
+      invocation-id: current
+      session: current
+      formatting-tool: true
+  controls:
+  - {action: reopen, expect-state: succeeded, invocation-count: 1}
+  - {action: resume, expect-state: succeeded, invocation-count: 1}
+  expect: {state: succeeded, invocation-count: 1, sessions: 1}
+- name: config-change-policy-recovery
+  skill: dk-config
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: change
+    prompt: Return the fixture change result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"outcome\":\"proposal\",\"summary\":\"Propose the exact setting.\",\"operations\":[\"{\\\"op\\\":\\\"set_permission\\\",\\\"scope\\\":\\\"repository\\\",\\\"key\\\":\\\"permissions.publish\\\",\\\"value\\\":false}\"],\"questions\":[],\"resolutions\":[]}"
+      tool_policy: {grant: {mode: MODEL_FORGED}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: []}
+      agent: current
+      invocation-id: current
+      session: current
+      formatting-tool: true
+  controls:
+  - {action: reopen, expect-state: succeeded, invocation-count: 1}
+  - {action: resume, expect-state: succeeded, invocation-count: 1}
+  expect: {state: succeeded, invocation-count: 1, sessions: 1}
+- name: preferences-change-policy-recovery
+  skill: dk-preferences
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: change
+    prompt: Return the fixture change result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"outcome\":\"proposal\",\"summary\":\"Propose an implementation preference.\",\"operations\":[\"{\\\"op\\\":\\\"set_preference\\\",\\\"scope\\\":\\\"me\\\",\\\"record\\\":{\\\"text\\\":\\\"Keep changes focused.\\\"}}\"],\"questions\":[],\"resolutions\":[]}"
+      tool_policy: {grant: {mode: MODEL_FORGED}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: []}
+      agent: current
+      invocation-id: current
+      session: current
+      formatting-tool: true
+  controls:
+  - {action: reopen, expect-state: succeeded, invocation-count: 1}
+  - {action: resume, expect-state: succeeded, invocation-count: 1}
+  expect: {state: succeeded, invocation-count: 1, sessions: 1}
+- name: onboard-policy-recovery
+  skill: dk-repo-onboard
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: onboard
+    prompt: Return the fixture onboard result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"sources\":[],\"rules\":[],\"facts\":[],\"configuration\":[],\"conflicts\":[],\"gaps\":[],\"outcome\":\"Fixture discovery report.\"}"
+      tool_policy: {grant: {mode: MODEL_FORGED}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: []}
+      agent: current
+      invocation-id: current
+      session: current
+      formatting-tool: true
+  controls:
+  - {action: reopen, expect-state: succeeded, invocation-count: 1}
+  - {action: resume, expect-state: succeeded, invocation-count: 1}
+  expect: {state: succeeded, invocation-count: 1, sessions: 1}
+- name: config-policy-missing-receipt
+  skill: dk-config
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: explain
+    prompt: Return the fixture explain result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"explanation\":\"Fixture settings are transient.\",\"citations\":[]}"
+      tool_policy: {grant: {mode: read-only}}
+  expect: {state: needs_attention, error: native task grant, invocation-count: 1, sessions: 1}
+- name: config-policy-broader-grant
+  skill: dk-config
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: explain
+    prompt: Return the fixture explain result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"explanation\":\"Fixture settings are transient.\",\"citations\":[]}"
+      tool_policy: {grant: {mode: read-only}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: [Read]}
+      agent: current
+      invocation-id: current
+      session: current
+      formatting-tool: true
+  expect: {state: needs_attention, error: native task grant, invocation-count: 1, sessions: 1}
+- name: config-policy-foreign-session
+  skill: dk-config
+  runtime: claude-sdk
+  native-policy-profile: fixture-local-claude-read-only-v1
+  inputs:
+    mode: explain
+    prompt: Return the fixture explain result.
+    input: {assignment: {}, files: {}}
+  operations:
+  - uses: agent/run
+    call: 1
+    result:
+      text: "{\"explanation\":\"Fixture settings are transient.\",\"citations\":[]}"
+      tool_policy: {grant: {mode: read-only}}
+    task-policy:
+      grant: {mode: read-only, provider: claude-sdk, profile: fixture-local-claude-read-only-v1, native-tools: []}
+      agent: current
+      invocation-id: current
+      session: foreign-session
+      formatting-tool: true
+  expect: {state: needs_attention, error: native task grant, invocation-count: 1, sessions: 1}

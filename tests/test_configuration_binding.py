@@ -242,6 +242,7 @@ class EngineBound(Binding):
                    lambda value: value.update(session_fingerprint='invalid'),
                    lambda value: value.update(formatting_tool=False),
                    lambda value: value['grant'].update(profile='unknown'),
+                   lambda value: value['grant'].update(profile='fixture-local-claude-read-only-v1'),
                    lambda value: value['grant'].update(provider='codex-app-server'),
                    lambda value: value['grant'].update(native_tools=['Read']),
                    lambda value: value['grant'].update(native_tools=['Bash'])]
