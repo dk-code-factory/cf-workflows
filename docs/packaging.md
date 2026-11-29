@@ -316,3 +316,13 @@ skills or release payloads. This gate runs after the five supplied-skill cases
 and before retained build output is copied. It checks internal schema, controller
 receipt and durable-gate recovery, while installed host dispatch and independent
 assessment API qualification remain pending.
+
+Four additional internal configuration cases exercise the three static mode
+leaves using host-binding inputs, synthetic controller receipts and completed-run
+recovery. Their temporary descriptor bindings exist only in a disposable copy,
+which still runs all 41 shipped cases. This gate follows the five supplied-skill
+and four internal assessment cases and must succeed before retained build output
+is copied. Static configuration resources ship in the checked closure, while
+public skill bindings and the four legacy graph bytes remain unchanged. These
+checks establish no public-route inspection, installed host dispatch, per-role
+admission attestation or native/live qualification.

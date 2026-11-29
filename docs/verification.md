@@ -268,3 +268,13 @@ with `CF_ASSESS_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest dis
 -s tests -p test_assessment_engine.py`. It proves internal graph control flow;
 independent assessment API, installed host entry, per-role admission and live
 provider evidence remain pending.
+
+The same package check requires four internal configuration scenarios from
+`tests/test_configuration_engine.py`. Run them directly with
+`CF_CONFIG_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest
+tests.test_configuration_engine`. Temporary descriptor bindings expose the
+unchanged static mode leaves without editing public workflow presets or the
+source descriptor. Host-binding inputs and original controller receipt identities
+are checked after completed-run reopen/resume. No fixture-only skill is shipped;
+production policy never accepts the synthetic fixture profile. Public inspection,
+host dispatch and native/live qualification remain separate pending evidence.

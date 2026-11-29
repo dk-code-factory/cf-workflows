@@ -3,7 +3,7 @@
 The host-side procedures (cf_workflows.configuration) run unchanged with
 configuration_binding.EngineTransport: discovery, the configuration view, the
 checks, admission and the single configuration writer stay on the host, and
-each native session is one run of the entry's installed preset. The fake port
+each native session is one run of its static internal mode workflow. The fake port
 records every installed-workflow run, retains one run per correlation key and
 keeps ExternalInputGate records the way the engine journal does. A session or
 validator run it has no script for fails. No engine, provider or network is
@@ -50,8 +50,9 @@ class Port:
 
     def run(self, workflow, inputs, key):
         self.calls['run:' + workflow] += 1
-        mode = {validator_binding.VALIDATION: 'validate', validator_binding.CLARIFICATION: 'clarify'}.get(
-            workflow, inputs.get('mode'))
+        mode = {validator_binding.VALIDATION: 'validate', validator_binding.CLARIFICATION: 'clarify',
+                **{path: mode for mode, path in configuration_binding.SESSION_WORKFLOWS.items()}}.get(
+                    workflow, inputs.get('mode'))
         if mode == 'clarify':
             run_id = f'run-{len(self.runs) + 1}'
             self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
@@ -87,7 +88,7 @@ class Port:
                                                       task_attempt_id='attempt-' + run_id)
                 if self.policy_change:
                     self.policy_change(step['tool_policy'])
-            self.retained[key] = {'run_id': run_id, 'status': 'succeeded', 'outputs': {inputs['mode']: step}}
+            self.retained[key] = {'run_id': run_id, 'status': 'succeeded', 'outputs': {mode: step}}
         if self.lose:  # The run finished, but its response is lost.
             self.lose -= 1
             raise ConnectionError('response lost')
@@ -187,6 +188,32 @@ class InstalledEntries(unittest.TestCase):
                          ['mode', 'prompt', 'model', 'input', 'turns'])
         self.assertEqual(set(re.findall(r'^  (\w+):\n    type: object', shared, re.M)), {'onboard', 'explain', 'change'})
 
+    def test_public_configuration_graphs_keep_original_bytes(self):
+        expected = {
+            'config.yml': '4f9df3ead62aaf9c5d162e70abf226dfd6268ae740d41b8decd0f5abbabf7eff',
+            'onboard.yml': 'bbcc0f7e7510c99f6fa222a56762114786bfae254c0d4dfc6aa2338801d5fe1d',
+            'preferences.yml': '46a67e788a326364cec43ff5f479420555c68d57e59c8b370c0b56b9002979a7',
+            'configure.yml': '5e26917bdbfdd1e6291b20324fa1801e3eeed20f2537cd7157ce1788c811df45',
+        }
+        for name, digest in expected.items():
+            self.assertEqual(hashlib.sha256((INSTALL / 'workflows' / name).read_bytes()).hexdigest(), digest)
+
+    def test_internal_modes_copy_the_original_job_schema_and_controls_without_conditions(self):
+        import yaml
+        legacy = yaml.safe_load((INSTALL / configuration_binding.SHARED).read_text())
+        for mode, workflow in configuration_binding.SESSION_WORKFLOWS.items():
+            with self.subTest(mode=mode):
+                document = yaml.safe_load((INSTALL / workflow).read_text())
+                original = {key: value for key, value in legacy['jobs'][mode].items() if key != 'if'}
+                self.assertEqual(document['jobs'], {mode: original})
+                self.assertEqual(document['schemas'], {mode: legacy['schemas'][mode]})
+                call = document['on']['workflow_call']
+                self.assertEqual(call['inputs'], {key: value for key, value in
+                    legacy['on']['workflow_call']['inputs'].items() if key != 'mode'})
+                self.assertEqual(call['outputs'], {mode: legacy['on']['workflow_call']['outputs'][mode]})
+                self.assertEqual([step['uses'] for step in original['steps']], ['agent/run'])
+                self.assertEqual(call['inputs']['turns']['default'], 8)
+
     def test_package_accepts_only_the_exact_configuration_policy_wrapper(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'install'
@@ -207,8 +234,8 @@ class EngineBound(Binding):
         self.assertEqual(result['error']['path'], 'session.observation.operations')
         self.assertIn('no operation receipt', result['error']['message'])
         [run] = self.port.runs
-        self.assertEqual(run['workflow'], 'workflows/onboard.yml')
-        self.assertEqual(self.port.calls, Counter({'capabilities': 1, 'run:workflows/onboard.yml': 1}))
+        self.assertEqual(run['workflow'], configuration_binding.SESSION_WORKFLOWS['onboard'])
+        self.assertEqual(self.port.calls, Counter({'capabilities': 1, 'run:' + configuration_binding.SESSION_WORKFLOWS['onboard']: 1}))
         self.nothing_saved()
 
     def test_onboarding_with_controller_policy_reports_from_exact_bytes_and_saves_nothing(self):
@@ -217,7 +244,7 @@ class EngineBound(Binding):
         [run] = self.port.runs
         inputs = run['inputs']
         task = inputs['input']['assignment']
-        self.assertEqual((inputs['mode'], inputs['model'], run['key']), ('onboard', '', task['claim']))
+        self.assertEqual((inputs['model'], run['key']), ('', task['claim']))
         self.assertEqual(inputs['prompt'], configuration_binding.PROMPTS['onboard'])
         # Every readable source is passed as its exact text, read again and checked against its digest.
         self.assertEqual(inputs['input']['files'], {key: (self.repo / key.split(':', 1)[1]).read_text()
@@ -267,7 +294,7 @@ class EngineBound(Binding):
                 original = port.run
                 def spoof(workflow, inputs, key):
                     result = original(workflow, inputs, key)
-                    result['outputs'][inputs['mode']]['operations'] = []
+                    result['outputs'][inputs['input']['assignment']['mode']]['operations'] = []
                     return result
                 port.run = spoof
                 result = self.onboard(port)
@@ -325,8 +352,8 @@ class EngineBound(Binding):
         result = self.configure(Port([change(*ENABLE)], receipt=True))
         self.assertEqual(result['status'], 'applied', result)
         [run] = self.port.runs
-        self.assertEqual((run['workflow'], run['inputs']['mode'], run['inputs']['input']['files']),
-                         ('workflows/config.yml', 'change', {}))
+        self.assertEqual((run['workflow'], run['inputs']['input']['files']),
+                         (configuration_binding.SESSION_WORKFLOWS['change'], {}))
         self.assertEqual(self.store.read()['scopes'][0]['permissions'], {'push': True})
         self.assertEqual(result['readback']['values']['permissions.push']['path'],
                          'configuration.scopes[0].permissions.push')
@@ -346,7 +373,30 @@ class EngineBound(Binding):
         self.assertEqual(resumed['status'], 'applied', resumed)
         # One session: the replayed claim returned the engine's retained run.
         self.assertEqual(len(port.sessions()), 1)
-        self.assertEqual(port.calls['run:workflows/config.yml'], 2)
+        self.assertEqual(port.calls['run:' + configuration_binding.SESSION_WORKFLOWS['change']], 2)
+
+    def test_original_claim_reconciles_its_legacy_preset_run_without_replacement(self):
+        for skill, (legacy, modes) in configuration_binding.WORKFLOWS.items():
+            for mode in modes:
+                with self.subTest(skill=skill, mode=mode):
+                    admitted = entries.preflight(skill.split(':')[1], request=self.request('Inspect this entry.'),
+                        deployment=self.deployment, repository=self.repo, transport=self.transport(Port()))
+                    task = configuration.assignment(admitted, mode=mode, claim='legacy-' + skill + '-' + mode,
+                                                     context={}, readable={})
+                    body = {'change': change(outcome='cancelled'),
+                            'explain': lambda task: {'explanation': 'Retained explanation.', 'citations': []},
+                            'onboard': lambda task: {'sources': [], 'rules': [], 'facts': [],
+                                'configuration': [], 'conflicts': [], 'gaps': [], 'outcome': 'Retained report.'}}[mode]
+                    port = Port([body], receipt=True)
+                    old_inputs = {**configuration_binding.session_inputs(task, self.roots), 'mode': mode}
+                    original = port.run(legacy, old_inputs, task['claim'])
+                    expected = configuration_binding.session(task, original)
+                    actual = self.transport(port).native_session(task)
+                    self.assertEqual(actual, expected)
+                    self.assertEqual(len(port.runs), 1)
+                    self.assertEqual((port.runs[0]['workflow'], port.runs[0]['inputs']), (legacy, old_inputs))
+                    self.assertEqual(port.calls['run:' + configuration_binding.SESSION_WORKFLOWS[mode]], 1)
+                    self.assertEqual(port.calls['run:' + legacy], 1)
 
     def test_questions_open_one_engine_gate_and_the_answer_resumes_with_a_new_claim(self):
         port = Port([change(outcome='questions', questions=['Which repository?']), change(*ENABLE)], receipt=True)
@@ -375,7 +425,7 @@ class EngineBound(Binding):
         # A preference is custom input: its revision uses the shared validator, which
         # this port does not script. No configuration is written.
         self.assertEqual((preferred['status'], preferred['assessment']['error']['path']), ('blocked', 'validator'))
-        self.assertEqual([run['workflow'] for run in self.port.sessions()], ['workflows/preferences.yml'])
+        self.assertEqual([run['workflow'] for run in self.port.sessions()], [configuration_binding.SESSION_WORKFLOWS['change']])
         self.assertEqual(self.port.calls['run:' + validator_binding.VALIDATION], 1)
         self.assertFalse(self.paths['configuration'].exists())
         self.store.write(None, configuration.empty_configuration())
@@ -386,7 +436,7 @@ class EngineBound(Binding):
                 receipt=True)))
         self.assertEqual(explained['status'], 'complete', explained)
         [run] = self.port.runs
-        self.assertEqual((run['workflow'], run['inputs']['mode']), ('workflows/config.yml', 'explain'))
+        self.assertEqual((run['workflow'], run['inputs']['input']['assignment']['mode']), (configuration_binding.SESSION_WORKFLOWS['explain'], 'explain'))
 
     def test_saved_preference_uses_both_policy_bound_sessions_before_single_host_write(self):
         record = {'text': 'Prefer pytest fixtures.', 'include': [{'type': 'directory', 'path': 'tests'}],
@@ -397,7 +447,7 @@ class EngineBound(Binding):
         applied = self.configure(port, name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
         self.assertEqual(applied['status'], 'applied', applied)
         self.assertEqual([run['workflow'] for run in port.sessions()],
-                         ['workflows/preferences.yml', validator_binding.VALIDATION])
+                         [configuration_binding.SESSION_WORKFLOWS['change'], validator_binding.VALIDATION])
         self.assertEqual(port.calls['run:' + validator_binding.VALIDATION], 1)
         self.assertEqual(self.store.read()['scopes'][0]['preferences'][0]['text'], record['text'])
         repeated = self.configure(Port(receipt=True), name='dk-preferences',

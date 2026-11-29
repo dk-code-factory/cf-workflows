@@ -620,6 +620,18 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/assess-clarify.yml",
       "reason": "Static semantic clarification graph (#12); retains the original policy/schema or durable input gate without conditional jobs; legacy assess.yml remains for old admitted runs (docs/semantic.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/configure-onboard.yml",
+      "reason": "Static internal configuration onboard session (#26), retaining public preset graphs for compatibility; no upstream counterpart (docs/configuration-skills.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/configure-explain.yml",
+      "reason": "Static internal configuration explain session (#26), retaining public preset graphs for compatibility; no upstream counterpart (docs/configuration-skills.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/configure-change.yml",
+      "reason": "Static internal configuration change session (#26), retaining public preset graphs for compatibility; no upstream counterpart (docs/configuration-skills.md)."
     }
   ],
   "corrections": [
