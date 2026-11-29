@@ -835,18 +835,51 @@ def bootstrap_definition(content, path):
             path, 'unsupported bootstrap definition')
 
 
-def bootstrap():
+def definition_bytes(root, name, path, *, read_asset=None):
+    """Read one bounded definition from disk or an explicit captured-asset reader.
+
+    The reader accepts exact canonical package-relative names, as in the engine's
+    read_asset interface. It must return immutable bytes. A supplied reader owns
+    the source completely: failures never fall back to the filesystem.
+    """
+    name = relative(name, path)
+    if read_asset is None:
+        return read_file(Path(root), name, path)
+    require(callable(read_asset), path, 'declared asset reader must be callable')
+    try:
+        content = read_asset(name)
+    except (KeyError, OSError, ValueError):
+        raise AdmissionError(path, 'cannot read declared asset ' + name) from None
+    require(type(content) is bytes, path, 'declared asset must contain immutable bytes: ' + name)
+    require(len(content) <= MAX_FILE, path, 'resource exceeds byte bound: ' + name)
+    return content
+
+
+def bootstrap_bytes(*, read_asset=None):
+    """Return the one source snapshot whose pinned digest and TOML shape passed.
+
+    Captured readers use the exact key bootstrap/configuration-validator.toml.
+    The filesystem default retains BOOTSTRAP_DEFINITION's explicit source path.
+    """
+    if read_asset is None:
+        content = definition_bytes(BOOTSTRAP_DEFINITION.parent, BOOTSTRAP_DEFINITION.name, 'bootstrap')
+    else:
+        content = definition_bytes(None, 'bootstrap/configuration-validator.toml', 'bootstrap', read_asset=read_asset)
+    actual = hashlib.sha256(content).hexdigest()
+    require(actual == BOOTSTRAP_SHA256, 'bootstrap', 'bundled validator definition differs from its pin')
+    bootstrap_definition(content, 'bootstrap')
+    return content
+
+
+def bootstrap(*, read_asset=None):
     """Admit the bundled configuration-validator definition structurally, never semantically.
 
     This is the bootstrap boundary: its digest is pinned in code, it accepts no
     configuration, prompts or skills, and nothing assesses it, so validation of
     any proposal terminates after one level.
     """
-    content = read_file(BOOTSTRAP_DEFINITION.parent, BOOTSTRAP_DEFINITION.name, 'bootstrap')
-    actual = hashlib.sha256(content).hexdigest()
-    require(actual == BOOTSTRAP_SHA256, 'bootstrap', 'bundled validator definition differs from its pin')
-    bootstrap_definition(content, 'bootstrap')
-    return {'role': VALIDATOR_ROLE, 'sha256': actual, 'structural': 'accepted',
+    content = bootstrap_bytes(read_asset=read_asset)
+    return {'role': VALIDATOR_ROLE, 'sha256': hashlib.sha256(content).hexdigest(), 'structural': 'accepted',
             'semantic': None, 'bootstrap': True, 'skills': [], 'prompts': []}
 
 

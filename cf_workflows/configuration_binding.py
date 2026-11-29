@@ -59,18 +59,21 @@ PROMPTS = {
 }
 
 
-def check_definition(task, install=INSTALL):
-    """Bind the policy definition to the admitted logical leaf bytes, without changing writable tasks."""
-    leaf = Path(install) / ADMITTED_DEFINITION
-    policy = Path(install) / DEFINITION
+def check_definition(task, install=INSTALL, *, read_asset=None):
+    """Bind policy bytes to the admitted logical leaf, from disk or exact captured assets."""
     if task.get('role') != 'leaf':
         raise BindingError('configuration entries run the admitted leaf role only')
-    if leaf.is_symlink() or not leaf.is_file():
-        raise BindingError('installed leaf definition differs from the admitted definition')
-    content = leaf.read_bytes()
+    try:
+        content = admission.definition_bytes(install, ADMITTED_DEFINITION, 'leaf_definition', read_asset=read_asset)
+    except (admission.AdmissionError, OSError):
+        raise BindingError('installed leaf definition differs from the admitted definition') from None
     if hashlib.sha256(content).hexdigest() != task.get('definition_sha256'):
         raise BindingError('installed leaf definition differs from the admitted definition')
-    if policy.is_symlink() or not policy.is_file() or policy.read_bytes() != content + POLICY:
+    try:
+        policy = admission.definition_bytes(install, DEFINITION, 'configuration_definition', read_asset=read_asset)
+    except (admission.AdmissionError, OSError):
+        raise BindingError('installed configuration policy definition differs from the admitted leaf plus policy') from None
+    if policy != content + POLICY:
         raise BindingError('installed configuration policy definition differs from the admitted leaf plus policy')
 
 

@@ -87,12 +87,19 @@ def converted_definition(source):
     return ''.join(f'{key}: {json.dumps(text, ensure_ascii=False)}\n' for key, text in pairs).encode()
 
 
-def check_definition(install=INSTALL):
-    """The installed YAML definition is exactly the conversion of the pinned bootstrap; returns its digest."""
-    admission.bootstrap()  # Pinned digest and structural shape of the bundled TOML.
-    expected = converted_definition(admission.BOOTSTRAP_DEFINITION.read_bytes())
-    path = Path(install) / DEFINITION
-    if path.is_symlink() or not path.is_file() or path.read_bytes() != expected:
+def check_definition(install=INSTALL, *, read_asset=None):
+    """Verify the installed YAML against the same immutable bootstrap bytes that passed admission.
+
+    An explicit read_asset reads exact declared names; it never falls back to
+    repository files. The filesystem default uses the same byte checks.
+    """
+    source = admission.bootstrap_bytes(read_asset=read_asset)
+    expected = converted_definition(source)
+    try:
+        actual = admission.definition_bytes(install, DEFINITION, 'validator_definition', read_asset=read_asset)
+    except (admission.AdmissionError, OSError):
+        raise BindingError('installed validator definition is not the conversion of the pinned bootstrap') from None
+    if actual != expected:
         raise BindingError('installed validator definition is not the conversion of the pinned bootstrap')
     return hashlib.sha256(expected).hexdigest()
 
