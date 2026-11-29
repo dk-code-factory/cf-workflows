@@ -146,14 +146,27 @@ preflight assesses again.
 ## Engine binding
 
 `validator_binding.EngineTransport` implements the transport over an engine
-port with the installed workflow [`workflows/assess.yml`](../cf_workflows/workflows/dk-pr-fix/workflows/assess.yml):
+port with two installed static graphs:
+[`workflows/assess-validate.yml`](../cf_workflows/workflows/dk-pr-fix/workflows/assess-validate.yml)
+and [`workflows/assess-clarify.yml`](../cf_workflows/workflows/dk-pr-fix/workflows/assess-clarify.yml):
 
 | Transport operation | Engine primitive |
 | --- | --- |
 | `capabilities()` | The engine's contract list; `durable-external-input-v1` maps to `durable_input`. An engine `ProviderCapabilities` record maps to no suite provider capability ([admission.md](admission.md#engine-capability-vocabulary)) |
-| `validator_session(assignment)` | `assess.yml` `validate`: one `agent/run` on the literal `workflows/validator/configuration-validator.yaml`, no `skill`, the verdict schema and `repair-attempts: 0`, correlated by the assignment's claim |
-| `open_input_gate(request)` | `assess.yml` `clarify`: one `input/wait` with the proposal's evidence ID; the payload holds the request ID and the semantic payload |
+| `validator_session(assignment)` | `assess-validate.yml`: one `agent/run` on the literal `workflows/validator/configuration-validator.yaml`, no `skill`, the verdict schema and `repair-attempts: 0`, correlated by the assignment's claim |
+| `open_input_gate(request)` | `assess-clarify.yml`: one `input/wait` with the proposal's evidence ID; the payload holds the request ID and the semantic payload |
 | `input_gates(request_id)` | The engine's `ExternalInputGate` records for the request: `pending` is waiting, `accepted` and `consumed` are answered, `canceled` and `replaced` are skipped |
+
+New dispatch has one unconditional job per graph and exposes only that mode's
+outputs; it never calls the conditional legacy graph. The mode is selected by
+`EngineTransport`, not an evaluated YAML job condition. Validator claim IDs,
+clarification request IDs, payloads and evidence IDs remain unchanged.
+`ASSESSMENT` retains its historical `workflows/assess.yml` value and that asset's
+bytes remain unchanged for previously admitted runs. A host engine port must
+reconcile an existing correlation key to its original retained admission before
+considering a new workflow reference. No conversion, replacement dispatch or
+migration of old resources is performed here. Existing durable gate records
+remain readable through `input_gates` regardless of which graph created them.
 
 The validator definition is the engine's canonical YAML conversion of the
 pinned bootstrap TOML; any other bytes block the task. The task input carries
@@ -170,7 +183,7 @@ implements this policy only for the local
 provider runtimes reject it. The helper container used elsewhere in a workflow
 is separate from the native provider runtime.
 
-`assess.yml` exports the controller's `outputs.tool_policy` separately from the
+`assess-validate.yml` exports the controller's `outputs.tool_policy` separately from the
 structured verdict. The binding compares the observed provider with the
 assigned provider and binds `tool_policy.agent` to the task's opaque agent
 reference. It checks the exact grant mode/provider/profile, nonempty original
@@ -209,13 +222,26 @@ log alone.
   described above. Generic provider capability booleans still do not attest that
   grant, so a real host port must supply validated suite capabilities.
 
-The tests use scripted sessions, a fake gate store and a fake engine port. They
-do not show that a real engine or provider session follows the validator
-definition.
+The Python transport tests use scripted sessions and a fake engine port. A
+separate source-enabled engine test binds the unchanged internal static leaves
+to temporary descriptor entries, adds four cases only to that disposable copy,
+and executes all 41 shipped cases alongside them. It checks a schema-valid
+validator verdict with a separate controller receipt, completed-run reopen and
+resume with one original native invocation, schema failure without repair,
+missing controller evidence, and a real `input/wait` gate with stale/current
+answers and reopen/resume. Its policy profile is synthetic and is deliberately
+rejected by the production semantic checker. Scripted provider identity and
+business data do not establish provider adherence.
+
+This demonstrates internal graph control flow on pinned development source,
+not an installed host entry, independent assessment API, per-role plan
+inspection, or live validator support. The clarification-only graph has no
+native occurrence and does not itself supply native-plan admission evidence.
+Agent Workflow #191 and #193 integration remains pending at this source pin;
+#193's later upstream merge does not change the pinned contract.
 
 Configuration entry sessions (`dk-config`, `dk-preferences`, `dk-repo-onboard`)
-keep their existing operation-evidence check. Their #26 follow-on must introduce
-an admitted read-only definition used only by `configure.yml`, forward its
-controller policy receipt and verify the empty native-tool grant against each
-entry's typed input. The shared `leaf` definition also serves writable tasks;
-adding this policy there would deny their required authority.
+use their dedicated read-only definition and the same grant checks
+([configuration-skills.md](configuration-skills.md#engine-binding)). Their
+clarification calls inherit the static `assess-clarify.yml` route. The shared
+`leaf` definition remains available to writable task occurrences.

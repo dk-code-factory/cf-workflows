@@ -1,0 +1,34 @@
+# Static semantic clarify graph; legacy assess.yml remains for retained runs.
+name: cf-workflows:dk-pr-fix assessment clarify
+'on':
+  workflow_call:
+    inputs:
+      prompt:
+        type: string
+        required: true
+      evidence_id:
+        type: string
+        default: ''
+      payload:
+        type: object
+        default: {}
+    outputs:
+      answer:
+        value: ${{ jobs.clarify.outputs.answer }}
+      answer_id:
+        value: ${{ jobs.clarify.outputs.answer_id }}
+      gate_id:
+        value: ${{ jobs.clarify.outputs.gate_id }}
+jobs:
+  clarify:
+    steps:
+    - id: question
+      uses: input/wait
+      with:
+        prompt: ${{ inputs.prompt }}
+        evidence-id: ${{ inputs.evidence_id }}
+        payload: ${{ inputs.payload }}
+    outputs:
+      answer: ${{ steps.question.outputs.answer }}
+      answer_id: ${{ steps.question.outputs.answer_id }}
+      gate_id: ${{ steps.question.outputs.gate_id }}

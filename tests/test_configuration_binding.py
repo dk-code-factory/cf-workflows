@@ -50,7 +50,9 @@ class Port:
 
     def run(self, workflow, inputs, key):
         self.calls['run:' + workflow] += 1
-        if inputs['mode'] == 'clarify':
+        mode = {validator_binding.VALIDATION: 'validate', validator_binding.CLARIFICATION: 'clarify'}.get(
+            workflow, inputs.get('mode'))
+        if mode == 'clarify':
             run_id = f'run-{len(self.runs) + 1}'
             self.runs.append({'run_id': run_id, 'workflow': workflow, 'inputs': copy.deepcopy(inputs), 'key': key})
             number = sum(map(len, self.gates.values())) + 1
@@ -59,7 +61,7 @@ class Port:
                 'evidence_id': inputs['evidence_id'], 'prompt': inputs['prompt'],
                 'payload': copy.deepcopy(inputs['payload']), 'state': 'pending', 'answer': None})
             return {'run_id': run_id, 'status': 'waiting'}
-        if inputs['mode'] == 'validate':
+        if mode == 'validate':
             if not self.validators:
                 raise AssertionError('unscripted validator run')
             run_id = f'run-{len(self.runs) + 1}'
@@ -101,7 +103,7 @@ class Port:
                                               'evidence_id': gate['evidence_id']})
 
     def sessions(self):
-        return [run for run in self.runs if run['inputs']['mode'] != 'clarify']
+        return [run for run in self.runs if run['workflow'] != validator_binding.CLARIFICATION]
 
 
 def change(*operations, outcome='proposal', questions=(), summary='Exact change as asked.'):
@@ -351,7 +353,7 @@ class EngineBound(Binding):
         asked = self.configure(port)
         self.assertEqual(asked['status'], 'waiting', asked)
         [gate] = port.gates[asked['request_id']]
-        self.assertEqual(port.runs[-1]['workflow'], validator_binding.ASSESSMENT)
+        self.assertEqual(port.runs[-1]['workflow'], validator_binding.CLARIFICATION)
         self.assertEqual(gate['payload']['assessment']['questions'], [{'question': 'Which repository?', 'paths': []}])
         # Waiting again opens nothing and runs nothing.
         self.assertEqual(self.configure(port)['status'], 'waiting')
@@ -374,7 +376,7 @@ class EngineBound(Binding):
         # this port does not script. No configuration is written.
         self.assertEqual((preferred['status'], preferred['assessment']['error']['path']), ('blocked', 'validator'))
         self.assertEqual([run['workflow'] for run in self.port.sessions()], ['workflows/preferences.yml'])
-        self.assertEqual(self.port.calls['run:' + validator_binding.ASSESSMENT], 1)
+        self.assertEqual(self.port.calls['run:' + validator_binding.VALIDATION], 1)
         self.assertFalse(self.paths['configuration'].exists())
         self.store.write(None, configuration.empty_configuration())
         explained = configuration.explain(
@@ -395,8 +397,8 @@ class EngineBound(Binding):
         applied = self.configure(port, name='dk-preferences', instructions='Prefer pytest fixtures in tests.')
         self.assertEqual(applied['status'], 'applied', applied)
         self.assertEqual([run['workflow'] for run in port.sessions()],
-                         ['workflows/preferences.yml', validator_binding.ASSESSMENT])
-        self.assertEqual(port.calls['run:' + validator_binding.ASSESSMENT], 1)
+                         ['workflows/preferences.yml', validator_binding.VALIDATION])
+        self.assertEqual(port.calls['run:' + validator_binding.VALIDATION], 1)
         self.assertEqual(self.store.read()['scopes'][0]['preferences'][0]['text'], record['text'])
         repeated = self.configure(Port(receipt=True), name='dk-preferences',
                                   instructions='Prefer pytest fixtures in tests.')

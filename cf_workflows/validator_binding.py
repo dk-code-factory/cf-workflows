@@ -3,20 +3,21 @@
 cf_workflows.semantic asks a transport for capabilities(), one
 validator_session(assignment), input_gates(request_id) and
 open_input_gate(request). EngineTransport maps them onto Agent Workflow
-primitives through the installed workflow `workflows/assess.yml`:
+primitives through separate installed static assessment workflows:
 
-- validator_session runs its `validate` job: one `agent/run` native task on the
+- validator_session runs `workflows/assess-validate.yml`: one `agent/run` native task on the
   literal bundled definition `workflows/validator/configuration-validator.yaml`,
   with no `skill` selection, a fixed JSON verdict schema and no output repair. The
   typed input carries the assignment and the exact bytes of every readable file,
   so the validator needs no file access.
-- open_input_gate runs its `clarify` job: one `input/wait` gate whose evidence ID
+- open_input_gate runs `workflows/assess-clarify.yml`: one `input/wait` gate whose evidence ID
   is the proposal's evidence ID and whose payload carries the request ID.
 - input_gates reads the engine's durable gate records (`agent-workflow inputs`)
   for the request and maps pending, accepted and consumed gates.
 
 The engine is a host port, never a local launcher: run(workflow, inputs, key)
-admits one run of an installed workflow under a correlation key and returns its
+reconciles an existing correlation key against its original admitted workflow
+before admitting a new run, and returns its
 status, run ID and outputs; inputs(key) returns the ExternalInputGate records of
 the runs under that key; capabilities() reports the engine contract list and
 the providers' capabilities. Only `durable-external-input-v1` maps to a suite
@@ -40,7 +41,10 @@ from pathlib import Path
 from cf_workflows import admission
 
 INSTALL = Path(__file__).resolve().parent / 'workflows' / 'dk-pr-fix'
+# Historical public reference; keep the original graph available for admitted old runs.
 ASSESSMENT = 'workflows/assess.yml'
+VALIDATION = 'workflows/assess-validate.yml'
+CLARIFICATION = 'workflows/assess-clarify.yml'
 DEFINITION = 'workflows/validator/configuration-validator.yaml'
 # Engine contract names mapped to the suite's engine-level capability names.
 ENGINE_CAPABILITIES = {'durable-external-input-v1': admission.INPUT_CAPABILITY}
@@ -131,7 +135,7 @@ def files(task, roots):
 
 def validate_inputs(task, roots):
     """The `validate` job inputs; the whole task must fit the engine's task mailbox."""
-    inputs = {'mode': 'validate', 'prompt': PROMPT, 'input': {'assignment': task, 'files': files(task, roots)}}
+    inputs = {'prompt': PROMPT, 'input': {'assignment': task, 'files': files(task, roots)}}
     if len(admission.canonical(inputs)) > MAILBOX - MAILBOX_RESERVE:
         raise BindingError('validator assignment exceeds the engine task mailbox')
     return inputs
@@ -228,7 +232,7 @@ class EngineTransport:
         if task['provider'] != admission.CLAUDE_PROVIDER:
             raise BindingError('validator policy requires the pinned local Claude SDK provider')
         check_definition(self.install)
-        outcome = self.engine.run(ASSESSMENT, validate_inputs(task, self.roots), task['claim'])
+        outcome = self.engine.run(VALIDATION, validate_inputs(task, self.roots), task['claim'])
         return session(task, outcome)
 
     def input_gates(self, request_id):
@@ -240,9 +244,9 @@ class EngineTransport:
         return result
 
     def open_input_gate(self, request):
-        inputs = {'mode': 'clarify', 'prompt': request['prompt'], 'evidence_id': request['evidence_id'],
+        inputs = {'prompt': request['prompt'], 'evidence_id': request['evidence_id'],
                   'payload': {'request_id': request['request_id'], 'assessment': request['payload']}}
-        outcome = self.engine.run(ASSESSMENT, inputs, request['request_id'])
+        outcome = self.engine.run(CLARIFICATION, inputs, request['request_id'])
         if not isinstance(outcome, dict) or outcome.get('status') != 'waiting':
             raise BindingError('clarification run did not wait for input')
         opened = [record for record in self.engine.inputs(request['request_id'])

@@ -308,3 +308,11 @@ source. Required secrets still derive #187 and read-only definitions derive
 #188 as requirements. Both capabilities are consumed from this pin and imply no
 missing fixture API. The release and host-entry gaps apply to every row
 ([qualification](qualification.md#engine-blockers-per-row)).
+
+Package verification additionally runs four internal assessment cases against
+the static validation/clarification graphs. Temporary descriptor bindings live
+only in a disposable copy, alongside all 41 shipped cases; they are not public
+skills or release payloads. This gate runs after the five supplied-skill cases
+and before retained build output is copied. It checks internal schema, controller
+receipt and durable-gate recovery, while installed host dispatch and independent
+assessment API qualification remain pending.

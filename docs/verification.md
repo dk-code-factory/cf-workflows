@@ -257,3 +257,14 @@ skill-evidence rejections, and Claude catalog-effort rejection before dispatch.
 The original specialization remains byte-identical and verifies. The public
 report exposes durable skill summaries, not raw child/tool/usage records; no
 provider, helper implementation or generated host launcher executes.
+
+The source-enabled package gate also runs four internal assessment cases from
+`tests/test_assessment_engine.py`, through disposable descriptor bindings of the
+unchanged static validation/clarification graphs. Its copy retains all 41 shipped
+cases; the source package gains no fixture-only skills. Schema/receipt failure,
+one-invocation native recovery and stale/current gate answers across reopen are
+checked. The gate must pass before build output is retained. Run it directly
+with `CF_ASSESS_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest discover
+-s tests -p test_assessment_engine.py`. It proves internal graph control flow;
+independent assessment API, installed host entry, per-role admission and live
+provider evidence remain pending.

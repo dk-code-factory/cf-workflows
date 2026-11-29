@@ -558,7 +558,9 @@ class PackageBuild(unittest.TestCase):
                     # but publication-intended output must still be absent.
                     self.assertFalse(destination.exists())
                     self.assertEqual(kwargs['env']['CF_SKILL_ENGINE'], str(cli))
-                    self.assertIn('test_skill_installation.Specialization.', argv[-1])
+                    self.assertEqual(kwargs['env']['CF_ASSESS_ENGINE'], str(cli))
+                    self.assertTrue(argv[-1].startswith(('test_skill_installation.Specialization.',
+                                                        'test_assessment_engine.EngineFixtures.')))
                     gates.append(argv)
                     if len(gates) == 1:
                         if fault == 'timeout':
@@ -573,8 +575,9 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 2)
+                self.assertEqual(len(gates), 3)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
+                self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 build_check.check_output(destination, package.check()['descriptor'], package.ROOT)
                 before = build_check.tree(destination)
                 with patch.object(build_check, 'build_cli') as build_cli, \
@@ -583,6 +586,31 @@ class PackageBuild(unittest.TestCase):
                 build_cli.assert_not_called()
                 self.assertEqual(build_check.tree(destination), before)
 
+    def test_internal_assessment_gate_must_pass_before_output_is_retained(self):
+        for fault in ('failure', 'timeout'):
+            with self.subTest(fault=fault):
+                cli, _ = self.toolchain()
+                destination = self.base / (fault + ' assessment output')
+                real_run = subprocess.run
+                gates = []
+                def gate(argv, **kwargs):
+                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                        return real_run(argv, **kwargs)
+                    self.assertFalse(destination.exists())
+                    gates.append(argv[-1])
+                    if argv[-1].startswith('test_assessment_engine.'):
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
+                    return subprocess.CompletedProcess(argv, 0, b'', b'')
+                with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check.subprocess, 'run', side_effect=gate):
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error):
+                        build_check.main(self.base / 'unused source', output=destination)
+                self.assertEqual(len(gates), 2)
+                self.assertFalse(destination.exists())
+
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
     def test_pinned_unreleased_toolchain_builds_identical_packages(self):
@@ -590,6 +618,7 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['toolchain_commit'], build_check.TOOLCHAIN_COMMIT)
         self.assertEqual(summary['targets'], ['claude', 'codex'])
         self.assertEqual(summary['fixture_cases'], 41)
+        self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual([item['case'] for item in summary['fixture_policy']], list(build_check.POLICY_CASES))
         self.assertEqual(summary['fixture_helpers'], [

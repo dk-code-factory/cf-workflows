@@ -612,6 +612,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/skill-specialization.yaml",
       "reason": "Checked-in declarative supplied-skill branch topology and literal materialization recipe (#16); no upstream counterpart (docs/skills.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/assess-validate.yml",
+      "reason": "Static semantic validation graph (#12); retains the original policy/schema or durable input gate without conditional jobs; legacy assess.yml remains for old admitted runs (docs/semantic.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/assess-clarify.yml",
+      "reason": "Static semantic clarification graph (#12); retains the original policy/schema or durable input gate without conditional jobs; legacy assess.yml remains for old admitted runs (docs/semantic.md)."
     }
   ],
   "corrections": [
