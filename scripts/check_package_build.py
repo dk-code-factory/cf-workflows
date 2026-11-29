@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
-# Development source with #149-#152, #187 and #188 merged; no released engine contains these capabilities.
-TOOLCHAIN_COMMIT = 'c9d2304b8c4600bae535ede3592040c2a89e7fc0'
+# Development source with #149-#152, #187, #188 and #190 merged; no released engine contains these capabilities.
+TOOLCHAIN_COMMIT = 'dca466ca6c935fb420402eb30fabf43fb2b77774'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -348,7 +348,23 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
     with tempfile.TemporaryDirectory(prefix='cf package build ') as temp:
         work = Path(temp)
         try:
-            return verify(build_cli(engine, work, commit), work, output)
+            cli = build_cli(engine, work, commit)
+            summary = verify(cli, work)
+            # These cases derive real supplied-skill specializations through
+            # source preflight, then run their unchanged entry graphs. Fixtures
+            # are added only to disposable copies, never release payloads.
+            environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
+                           'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli)}
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            require(completed.returncode == 0, 'supplied-skill fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            summary['supplied_skill_fixture_cases'] = 5
+            if output is not None:
+                shutil.copytree(work / 'build output 1', output)
+            return summary
         finally:
             writable(work)
 

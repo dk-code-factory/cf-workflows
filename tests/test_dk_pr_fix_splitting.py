@@ -686,7 +686,7 @@ class Failures(unittest.TestCase):
         def alive(pid):
             try:
                 return Path(f'/proc/{pid}/stat').read_text().split(')')[-1].split()[0] != 'Z'
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
                 return False
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(splitting, 'VALIDATION_TIMEOUT', 1):
             result = splitting._run(['sh', '-c', 'sleep 60 & echo $! > child; wait'], directory)

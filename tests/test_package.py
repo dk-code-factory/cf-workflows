@@ -15,10 +15,12 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unicodedata
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -540,6 +542,46 @@ class PackageBuild(unittest.TestCase):
     def test_existing_output_rejects_before_building(self):
         with self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
             build_check.main(self.base / 'missing engine', output=self.base)
+
+    def test_required_skill_gate_must_pass_before_retaining_output_and_retry_uses_same_path(self):
+        for fault in ('failure', 'timeout'):
+            with self.subTest(fault=fault):
+                cli, _ = self.toolchain()
+                destination = self.base / (fault + ' retained output')
+                real_run = subprocess.run
+                gates = []
+
+                def gate(argv, **kwargs):
+                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                        return real_run(argv, **kwargs)
+                    # Verification really built and checked both package copies,
+                    # but publication-intended output must still be absent.
+                    self.assertFalse(destination.exists())
+                    self.assertEqual(kwargs['env']['CF_SKILL_ENGINE'], str(cli))
+                    self.assertIn('test_skill_installation.Specialization.', argv[-1])
+                    gates.append(argv)
+                    if len(gates) == 1:
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
+                    return subprocess.CompletedProcess(argv, 0, b'', b'')
+
+                with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check.subprocess, 'run', side_effect=gate):
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error):
+                        build_check.main(self.base / 'unused source', output=destination)
+                    self.assertFalse(destination.exists())
+                    summary = build_check.main(self.base / 'unused source', output=destination)
+                self.assertEqual(len(gates), 2)
+                self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
+                build_check.check_output(destination, package.check()['descriptor'], package.ROOT)
+                before = build_check.tree(destination)
+                with patch.object(build_check, 'build_cli') as build_cli, \
+                     self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
+                    build_check.main(self.base / 'unused source', output=destination)
+                build_cli.assert_not_called()
+                self.assertEqual(build_check.tree(destination), before)
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')

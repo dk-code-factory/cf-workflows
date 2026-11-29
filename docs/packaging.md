@@ -198,7 +198,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`c9d2304b8c46`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`dca466ca6c93`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187 and #188) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
@@ -242,10 +242,11 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `c9d2304b8c46` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `dca466ca6c93` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
-(#188). Package verification consumes these fixture boundaries; supplied-skill
-integration retains its own issue scope. One packaging gate remains:
+(#188), plus supplied-skill admission and durable evidence (#190). Package
+verification consumes these fixture boundaries; broader supplied-skill profiles
+and per-entry qualification retain their own issue scope. One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
   capabilities; the pinned `0.2.2` has no verified download. Setup through
@@ -294,8 +295,12 @@ GitHub operation. These are `fixture-control-flow` results, not installed host
 entry reachability, helper implementation conformance or native/live acceptance.
 All 29 host entries still need #191 and #193 plus the actual suite runtime bundle.
 Configuration-policy fixture execution and completed-run recovery are now
-covered; optional native supplied-skill fixtures remain pending #190. Helper
-implementations keep their separate Python tests. No runtime status is promoted.
+covered. Package verification also runs five generated supplied-skill cases over
+a disposable copy of a real specialization: Codex selected/sibling success with
+completed recovery, three rejected evidence variants, and Claude catalog-effort
+rejection before dispatch. These cases preserve the original graph and
+content-addressed specialization; only the disposable fixture inputs change.
+Helper implementations keep their separate Python tests. No runtime status is promoted.
 
 `scripts/check_acceptance.py` follows each installed workflow graph to derive
 fixture requirements and subtracts capabilities delivered in the exact pinned

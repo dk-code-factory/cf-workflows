@@ -343,10 +343,12 @@ publication helpers list only verified findings and the final merge there.
   operations ([engine binding](semantic.md#engine-binding)). A profile that
   pins the code-review-ad package files as adapter resources rejects until the
   installed workflow mounts configured resources. Supplied reviewer skills need
-  #16. Agent Workflow #139 is closed on its `main`, but reviewers run through
-  the reusable `native.yml` with a catalog-selected definition, where the
-  engine still rejects a supplied skill
-  ([agent-workflow#152](https://github.com/dk-code-factory/agent-workflow/issues/152)).
+  #16. The pinned development source supports reusable, catalog-selected skill
+  bindings under [agent-workflow#152](https://github.com/dk-code-factory/agent-workflow/issues/152)
+  and scripted skill observations under #190. The source-enabled PR-fix fixture
+  exercises a selected Codex reviewer and an ordinary sibling; this does not
+  qualify incoming-review entries or provider adherence. Claude still rejects
+  the unchanged catalog's reasoning-effort controls before dispatch.
 - Finding publication has never run through the installed graph. Besides the
   engine release, three upstream gaps stand in the way:
   - The findings job's helpers keep the run's ledger, and with it the

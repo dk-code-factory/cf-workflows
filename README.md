@@ -33,9 +33,11 @@ libraries remain repository code outside the generated package launcher's path.
 Synthetic required-secret bindings and read-only controller receipts
 ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
 by deterministic installed-workflow fixtures from the pinned source. Their
-synthetic profile establishes control flow and recovery only. Optional
-supplied-skill fixture execution needs
-[#190](https://github.com/dk-code-factory/agent-workflow/issues/190). Changed skill
+synthetic profiles establish control flow and recovery only. Supplied-skill fixture
+support ([#190](https://github.com/dk-code-factory/agent-workflow/issues/190)) now
+exercises a selected Codex occurrence and ordinary sibling through the specialized
+PR-fix graph. Claude still rejects the shared catalog's reasoning-effort controls
+before dispatch. Broader skill-profile and per-entry coverage remain pending. Changed skill
 bytes currently change the engine-wide execution fingerprint and rerun sibling
 tasks while preserving retained budgets; scoped reuse needs attested task
 bindings. Source pins establish provenance and do not establish runtime support.

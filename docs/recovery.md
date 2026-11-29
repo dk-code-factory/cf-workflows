@@ -333,10 +333,12 @@ adapters record native dispatches. The cases cover the following:
   has not been recovered on the engine either: its helpers run as `action-v1`
   steps in container jobs. The current source-built fixture adapter supports
   synthetic secret bindings, scripted approvers recovery, and synthetic read-only
-  configuration receipts through completed-run recovery (#188). Selected
-  supplied-skill task admission remains pending
-  [#190](https://github.com/dk-code-factory/agent-workflow/issues/190). Source tests do not complete installed-row
-  recovery qualification.
+  configuration receipts through completed-run recovery (#188). Selected supplied-skill
+  admission and completed-run reuse are exercised with the Codex synthetic profile
+  under [#190](https://github.com/dk-code-factory/agent-workflow/issues/190). Broader
+  profile and removed-source engine recovery evidence remain separate; the public
+  fixture controls never delete caller-owned sources. These fixtures do not
+  complete installed-row recovery qualification.
 - Live dollar cost is not measured. It needs authorized live runs whose engine
   usage reports cost.
 - The entry-store cases cover each store's recovery path once through one
