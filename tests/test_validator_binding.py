@@ -353,24 +353,45 @@ class ValidatorTask(Binding):
         self.assertIn('native:' + reference, again['admission']['evidence_refs'])
 
     def test_original_claim_reconciles_its_retained_legacy_run_without_replacement(self):
-        first = self.engine(tool_policy=policy_receipt())
-        admitted = self.admit(first)
-        [original] = first.runs
-        retained_key = original['key']
-        retained = {'run_id': original['run_id'], **first.validate(original['inputs'])}
-        # A real host port must reconcile the key to its original admission before
-        # considering the new static workflow reference, never rewrite old assets.
         engine = self.engine()
+        transport = validator_binding.EngineTransport(engine, self.roots)
+        structural = admission.admit(request=copy.deepcopy(self.request), configuration=None,
+            invocation=copy.deepcopy(self.invocation), deployment=self.deployment, roles=self.roles,
+            roots=self.roots, transport=transport)
+        self.assertEqual(structural['preflight'], 'semantic_required')
+        task = semantic.assignment(structural, structural['admission']['request_id'], [],
+                                   acceptance.plan(structural, None))
+        legacy_inputs = {'mode': 'validate', **validator_binding.validate_inputs(task, self.roots)}
+        original = {'workflow': validator_binding.ASSESSMENT, 'inputs': legacy_inputs,
+                    'key': task['claim'], 'run_id': 'retained-legacy-run'}
+        outcome = {'run_id': original['run_id'], **succeeded(ACCEPTED, provider='claude-sdk',
+                                                          tool_policy=policy_receipt())(legacy_inputs)}
+        retained = {original['key']: {'admission': original, 'outcome': outcome}}
+        engine.runs.append(original)
+        before = copy.deepcopy(retained)
+        expected = validator_binding.session(task, outcome)
+        # Fake-port contract only: the key selects an explicitly retained legacy
+        # admission before the port considers a new workflow reference.
         def reconcile(workflow, inputs, key):
-            self.assertEqual((workflow, key), (validator_binding.VALIDATION, retained_key))
+            self.assertIn(key, retained, 'unknown claim would require a forbidden replacement run')
+            record = retained[key]
+            self.assertEqual(workflow, validator_binding.VALIDATION)
+            self.assertEqual(key, record['admission']['key'])
+            self.assertEqual(record['admission']['workflow'], validator_binding.ASSESSMENT)
+            self.assertEqual(record['admission']['inputs']['mode'], 'validate')
+            self.assertEqual(inputs, {name: value for name, value in record['admission']['inputs'].items()
+                                      if name != 'mode'})
             engine.calls['reconcile:legacy-assess'] += 1
-            return copy.deepcopy(retained)
+            return copy.deepcopy(record['outcome'])
         engine.run = reconcile
+        engine.calls.clear()
         result = self.admit(engine)
         self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertEqual(result['assessment']['validator'], admitted['assessment']['validator'])
-        self.assertEqual(engine.runs, [])
-        self.assertEqual(engine.calls['reconcile:legacy-assess'], 1)
+        self.assertEqual(result['assessment']['validator']['result_ref'], expected['result_ref'])
+        self.assertEqual(result['assessment']['validator']['session_id'], expected['observation']['session_id'])
+        self.assertEqual(retained, before)
+        self.assertEqual(engine.runs, [before[task['claim']]['admission']])
+        self.assertEqual(engine.calls, Counter(capabilities=1, inputs=1, **{'reconcile:legacy-assess': 1}))
 
     def test_other_provider_failed_task_or_drifted_file_blocks(self):
         drift = self.engine(tool_policy=policy_receipt())
