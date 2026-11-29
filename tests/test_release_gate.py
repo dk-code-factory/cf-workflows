@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from cf_workflows import package
 from scripts import check_package_build as build_check
-from tests.test_package import FAKE_TOOLCHAIN
+from tests.test_package import FAKE_TOOLCHAIN, policy_report_cases
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('release_gate', ROOT / 'scripts/release_gate.py')
@@ -91,7 +91,7 @@ class ReleaseAssets(unittest.TestCase):
         self.addCleanup(build_check.writable, self.base)
         cli = self.base / 'toolchain'
         cli.write_text(FAKE_TOOLCHAIN.format(python=sys.executable, fault=None,
-                                           log=str(self.base / 'calls.jsonl')))
+                                           log=str(self.base / 'calls.jsonl'), policy_cases=policy_report_cases()))
         cli.chmod(0o755)
         work = self.base / 'work'
         work.mkdir()

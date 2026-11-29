@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
-# Development source with #149-#152 and #187 merged; no released engine contains these capabilities.
-TOOLCHAIN_COMMIT = '58eaf676154448e26e0e599ec19b0a2d5b0f8170'
+# Development source with #149-#152, #187 and #188 merged; no released engine contains these capabilities.
+TOOLCHAIN_COMMIT = 'c9d2304b8c4600bae535ede3592040c2a89e7fc0'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -133,6 +133,79 @@ def check_plugin(cli, root, work):
             f'plugin check rejected {root}: {json.dumps(result.get("diagnostics"))}')
 
 
+# This synthetic profile is a fixture contract, never a production policy allowlist.
+FIXTURE_POLICY_PROFILE = 'fixture-local-claude-read-only-v1'
+POLICY_CASES = {
+    'config-explain-policy-recovery': 'explain',
+    'config-change-policy-recovery': 'change',
+    'preferences-change-policy-recovery': 'change',
+    'onboard-policy-recovery': 'onboard',
+}
+POLICY_REJECTIONS = ('config-policy-missing-receipt', 'config-policy-broader-grant',
+                     'config-policy-foreign-session')
+
+
+def policy_fixture_evidence(cases):
+    """Verify original controller identities in recovered installed-workflow outputs.
+
+    Fixture data supplies the native response; the real engine must retain its
+    typed receipt and expose it through the unchanged reusable workflow. This
+    proves fixture control flow only, outside the Python host entry procedure.
+    """
+    indexed = {case['name']: case for case in cases}
+    require(len(indexed) == len(cases), 'duplicate fixture case names')
+    evidence = []
+    grant = {'mode': 'read-only', 'provider': 'claude-sdk', 'profile': FIXTURE_POLICY_PROFILE,
+             'native_tools': []}
+    for name, mode in POLICY_CASES.items():
+        case = indexed.get(name, {})
+        calls = case.get('invocations', [])
+        require(case.get('state') == 'succeeded' and case.get('invocation-count') == 1 and len(calls) == 1,
+                f'{name}: policy recovery must retain one successful original turn')
+        call = calls[0]
+        require(call.get('uses') == 'agent/run' and call.get('phase') == 'execute' and call.get('call') == 1
+                and call.get('runtime') == 'claude-sdk' and call.get('native-policy') == grant
+                and call.get('requested-session', '') == '', f'{name}: original admitted native turn differs')
+        for key in ('worker', 'invocation', 'session'):
+            require(isinstance(call.get(key), str) and bool(call[key]), f'{name}: missing original {key}')
+        outputs = case.get('outputs', {})
+        active = outputs.get(mode)
+        require(isinstance(active, dict) and all(value is None for key, value in outputs.items() if key != mode),
+                f'{name}: wrong active mode output')
+        policy = active.get('tool_policy')
+        require(isinstance(policy, dict) and set(policy) == {'grant', 'agent', 'invocation_id',
+                'task_attempt_id', 'session_fingerprint', 'formatting_tool'}, f'{name}: missing typed receipt')
+        require(policy['grant'] == grant and policy['agent'] == call['worker']
+                and active.get('agent') == call['worker'] and policy['invocation_id'] == call['invocation']
+                and isinstance(policy['task_attempt_id'], str) and bool(policy['task_attempt_id'])
+                and policy['session_fingerprint'] == hashlib.sha256(call['session'].encode()).hexdigest()
+                and policy['formatting_tool'] is True, f'{name}: recovered controller receipt differs')
+        structured = active.get('structured')
+        required = {'explain': {'explanation', 'citations'},
+                    'change': {'outcome', 'summary', 'operations', 'questions', 'resolutions'},
+                    'onboard': {'sources', 'rules', 'facts', 'configuration', 'conflicts', 'gaps', 'outcome'}}[mode]
+        require(isinstance(structured, dict) and set(structured) == required,
+                f'{name}: business output is not separate from the receipt')
+        try:
+            original = json.loads(active.get('text', ''))
+        except (TypeError, ValueError):
+            raise BuildCheckError(f'{name}: missing original schema result') from None
+        require(original == structured and active.get('schema_repair_count') == 0,
+                f'{name}: schema result changed or was repaired')
+        evidence.append({'case': name, 'mode': mode, 'executions': 1, 'profile': FIXTURE_POLICY_PROFILE,
+                         'receipt_verified': True})
+    for name in POLICY_REJECTIONS:
+        case = indexed.get(name, {})
+        calls = case.get('invocations', [])
+        require(case.get('state') == 'needs_attention' and case.get('invocation-count') == 1
+                and len(calls) == 1 and calls[0].get('native-policy') == grant,
+                f'{name}: invalid receipt did not reach its original admitted turn')
+        require(not any(isinstance(value, dict) and value.get('tool_policy') is not None
+                        for value in case.get('outputs', {}).values()),
+                f'{name}: invalid receipt escaped as verified policy')
+    return evidence
+
+
 def test_plugin(cli, root, work):
     """Run the real engine fixture runner; all boundaries remain scripted and credential free."""
     output = run([str(cli), 'plugin', 'test', '--json', str(root)], work, accept=(0, 1))
@@ -144,6 +217,7 @@ def test_plugin(cli, root, work):
             and result.get('evidence') == 'fixture-control-flow' and result.get('cases'),
             f'plugin test rejected {root}: {json.dumps(result.get("diagnostics"))}')
     require(all(case.get('passed') is True for case in result['cases']), 'plugin test contains a failed case')
+    policy_fixture_evidence(result['cases'])
     return result
 
 
@@ -256,13 +330,15 @@ def verify(cli, work, output=None):
             'package_digest': report['package_digest'], 'payload_files': len(payload),
             'generated': list(GENERATED), 'fixture_cases': len(fixtures['cases']),
             'fixture_evidence': fixtures['evidence'],
+            'fixture_policy': policy_fixture_evidence(fixtures['cases']),
             'fixture_helpers': [
                 {'case': case['name'], 'executions': case['invocation-count'],
                  'operations': [call['input']['operation'] for call in case.get('invocations', [])
                                 if call['uses'] == 'action-v1' and call['phase'] == 'execute'],
                  'recovery': [call['phase'] for call in case.get('invocations', [])
                               if call['phase'] in ('reconcile', 'validate_checkpoint')]}
-                for case in fixtures['cases'] if case.get('invocation-count', 0)]}
+                for case in fixtures['cases'] if any(call.get('uses') == 'action-v1'
+                                                   for call in case.get('invocations', []))]}
 
 
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):

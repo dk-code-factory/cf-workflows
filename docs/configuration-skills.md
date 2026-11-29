@@ -446,12 +446,18 @@ one with none, and no review preference.
 - A per-run `reasoning_effort` blocks in the binding: the engine takes it only
   from an agent definition. A `model` is passed and must be reported back; no
   provider is shown to honor either.
-- Package fixtures cannot admit the dedicated native policy yet
-  ([Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188)).
-  The synthetic runner needs explicit policy admission and controller grant
-  receipts; it must not discover a real SDK or contact a provider. Current
-  policy fixtures establish rejection before dispatch only. Their exact
-  boundaries are tracked in [packaging](packaging.md#what-remains-blocked).
+- Package fixtures now admit the unchanged configuration workflow under an
+  explicit synthetic local-Claude profile from
+  [Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188).
+  Four success cases cover explanation, configuration proposal, preference
+  proposal and onboarding. Their typed controller receipts are separate from
+  scripted business output; reopening and resuming each completed one-turn graph
+  retains the original invocation with no redispatch. Missing receipts, broader
+  grants and foreign sessions reject. This profile is deliberately different
+  from the production SDK profile accepted by the Python host binding; it is
+  not added to that allowlist. The fixtures run neither the host procedure nor
+  its validator or writer, and establish no provider adherence or live session.
+  See [packaging](packaging.md#what-remains-blocked) for the exact evidence limits.
 - Saved instruction-source overrides have no equivalent yet. Admission consumes
   the root guidance closure for every run, so an override changes what governs
   all runs and needs its own admission design.

@@ -30,9 +30,11 @@ evidence ([#191](https://github.com/dk-code-factory/agent-workflow/issues/191))
 and a dispatch hook for the suite runtime bundle
 ([#193](https://github.com/dk-code-factory/agent-workflow/issues/193)); its admission
 libraries remain repository code outside the generated package launcher's path.
-Synthetic required-secret fixture bindings are consumed from the pinned source;
-native policy fixture evidence ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188))
-remains a separate test gap. Optional supplied-skill fixture execution needs
+Synthetic required-secret bindings and read-only controller receipts
+([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
+by deterministic installed-workflow fixtures from the pinned source. Their
+synthetic profile establishes control flow and recovery only. Optional
+supplied-skill fixture execution needs
 [#190](https://github.com/dk-code-factory/agent-workflow/issues/190). Changed skill
 bytes currently change the engine-wide execution fingerprint and rerun sibling
 tasks while preserving retained budgets; scoped reuse needs attested task

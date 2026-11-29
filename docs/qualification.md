@@ -148,20 +148,18 @@ and live evidence. Two additional gaps apply to all 29 host entries:
 The checker requires both citations on each unfinished installed row. It derives
 neither host gap from YAML and infers no runtime compatibility from source.
 
-Current deterministic fixture gaps are separate from engine features already delivered in the pinned development source. The checker follows
-each descriptor workflow through local `uses:` calls and examines declarations:
-
-| Graph feature | Current fixture gap | Rows |
-| --- | --- | --- |
-| A literal or catalog-selected agent definition contains the root `tool-policy: read-only` field | [Agent Workflow #188](https://github.com/dk-code-factory/agent-workflow/issues/188): the synthetic native runner cannot admit the policy and supply controller grant evidence | `dk-repo-onboard`, `dk-config`, `dk-preferences` |
-
-The policy check reads the referenced definition bytes. A role or workflow named
-"read-only" is no evidence of a policy. Required-secret declarations remain graph requirements. The pinned source now
-supplies that fixture capability through #187; they do not derive a current blocker.
-Optional secrets and forwarded values are not required-secret declarations. Each row's `remaining` must name
-its applicable issue as `Agent Workflow #N`, and cannot cite the current
-fixture gap when its graph does not require it. These are deterministic test
-limitations; they do not prove that the corresponding live runtime is broken.
+Fixture requirements remain separate from current missing capabilities. The
+checker follows each descriptor workflow through local `uses:` calls and reads
+required-secret declarations (#187) and literal or catalog-selected definitions
+with a root `tool-policy: read-only` field (#188). The policy check reads actual
+definition bytes; a role or workflow name alone establishes no policy.
+Both fixture capabilities are consumed from the exact pinned development source,
+so none of the installed graphs currently derives a missing fixture API. Their
+issue numbers belong in delivered source provenance, not unfinished rows' lists
+of absent capabilities. Optional secrets and forwarded values are not required
+secret declarations. Future missing fixture capabilities must still be cited
+only on the rows whose graphs require them. These are deterministic boundaries,
+not evidence of live runtime behavior.
 
 The scanner reads the package's structurally checked block-form YAML with the
 standard library. It follows direct declarations and literal definition paths,
@@ -188,7 +186,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`58eaf676154448e26e0e599ec19b0a2d5b0f8170`. That source contains:
+`c9d2304b8c4600bae535ede3592040c2a89e7fc0`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -197,8 +195,9 @@ The development build pins Agent Workflow
 | [#151](https://github.com/dk-code-factory/agent-workflow/issues/151) | Controller evidence for `tool-policy: read-only` in the pinned local Claude SDK profile | Suite bindings require an empty native-tool grant because all permitted source bytes arrive in typed input; Codex and broader grants reject |
 | [#152](https://github.com/dk-code-factory/agent-workflow/issues/152) | Admitted skill selections through reusable workflows and catalog agents | Optional skill profiles, native fixture support, retained artifacts and changed-skill reuse still need their own evidence |
 | [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) | Explicit synthetic fixture secret bindings, forwarded to reusable calls and reopen/resume, with report redaction | Installed approvers fixtures exercise the unchanged graph with scripted action-v1 responses; no host credentials or helper process |
+| [#188](https://github.com/dk-code-factory/agent-workflow/issues/188) | Explicit synthetic read-only task policy with separate typed controller receipts | Four installed configuration success fixtures verify original receipt identities after completed-run recovery; three receipt failures reject; the production Python host procedure and provider do not execute |
 
-Those five issue numbers are source provenance, not current missing engine
+Those six issue numbers are source provenance, not current missing engine
 features, so the row checker rejects them in `remaining`. No engine release
 contains these capabilities yet. Source availability, integration tests and
 structural checks cannot establish released-engine compatibility, native
@@ -248,10 +247,10 @@ and fail-closed unconfigured fixture operations.
   policy and reusable skill selections. A reproducible development build
   verifies none of these as a supported released combination.
 - Required-secret PR helper fixtures can dispatch scripted action-v1 boundaries
-  using explicit synthetic bindings from the pinned source (#187). The
-  configuration entries still need synthetic native policy admission and
-  controller receipts under [#188](https://github.com/dk-code-factory/agent-workflow/issues/188).
-  Admission-rejection fixtures are not successful native-session evidence.
+  using explicit synthetic bindings from the pinned source (#187). Configuration
+  presets also admit synthetic read-only tasks and retain verified controller
+  receipts through completed-run recovery (#188). Their fixture-only profile
+  establishes neither Python host admission nor actual native-session evidence.
 - All 29 installed host entries need structured per-role admission evidence
   under [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) and
   the packaged dispatch path under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
@@ -421,9 +420,9 @@ not establish a verified combination or change the matrix status.
   for both hosts are shown only against development source
   ([build check](packaging.md#reproducible-builds-against-unreleased-source)).
 - Broader installed PR orchestration beyond the scripted approvers override
-  success and recovery paths, and successful configuration-policy fixtures after
-  native grant support (Agent Workflow #188). Scripted helper responses do not
-  execute Python helpers, containers or native sessions.
+  success and recovery paths and the synthetic configuration-policy fixtures.
+  Scripted responses do not execute Python helpers, the configuration host
+  procedure, containers or native provider sessions.
 - For admitted supplied-skill paths, actual native fixture execution (Agent Workflow
   #190), supported profile coverage and retained resources. Changed graphs currently
   rerun siblings; scoped attested task identities are needed to preserve unaffected

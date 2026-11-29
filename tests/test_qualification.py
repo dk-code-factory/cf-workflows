@@ -16,6 +16,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -297,7 +298,9 @@ class EngineBlockers(unittest.TestCase):
         derived = {name: qualification.engine_blockers(package.ROOT, workflow) for name, workflow in WORKFLOWS.items()}
         self.assertEqual(set(derived), {item['skill'] for item in MATRIX['rows']})
         for name, needed in derived.items():
-            self.assertEqual(needed, {188} if name in CONFIGURATION_ROWS else set(), name)
+            self.assertEqual(needed, set(), name)
+            self.assertEqual(qualification.engine_requirements(package.ROOT, WORKFLOWS[name]),
+                             {188} if name in CONFIGURATION_ROWS else {187}, name)
 
     def test_package_lists_release_and_native_policy_fixture_gaps(self):
         blockers = dict(package.UPSTREAM_BLOCKERS)
@@ -305,35 +308,31 @@ class EngineBlockers(unittest.TestCase):
         self.assertIn('#149-#152', blockers['engine release'])
         self.assertFalse({'helper state mount', 'plugin test container jobs', 'native operation receipt'} & blockers.keys())
         status = package.inventory_status(DESCRIPTOR, ROOT, closure_digest=CHECKED['closure_digest'])
-        self.assertIn('plugin test native policy', [item['prerequisite'] for item in status['blockers']])
+        self.assertNotIn('plugin test native policy', [item['prerequisite'] for item in status['blockers']])
 
     def test_delivered_secret_capability_matches_the_source_actually_built(self):
         from scripts import check_package_build
         self.assertEqual(qualification.DEVELOPMENT_ENGINE_COMMIT, check_package_build.TOOLCHAIN_COMMIT)
-        self.assertIn(187, qualification.DELIVERED_ENGINE_ISSUES)
-        self.assertNotIn(187, qualification.ENGINE_BLOCKERS)
+        self.assertTrue({187, 188} <= set(qualification.DELIVERED_ENGINE_ISSUES))
+        self.assertFalse({187, 188} & set(qualification.ENGINE_BLOCKERS))
         for workflow in WORKFLOWS.values():
             required = qualification.engine_requirements(package.ROOT, workflow)
-            self.assertEqual(qualification.engine_blockers(package.ROOT, workflow), required - {187})
+            self.assertEqual(qualification.engine_blockers(package.ROOT, workflow), required - {187, 188})
 
-    def test_a_row_must_cite_each_current_blocker_of_its_graph(self):
-        for name, number in (('dk-config', 188),):
-            with self.subTest(name=name, number=number):
-                matrix = copy.deepcopy(MATRIX)
-                text = row(matrix, name)['remaining']
-                self.assertIn(f'Agent Workflow #{number}', text)
-                row(matrix, name)['remaining'] = text.replace(f'Agent Workflow #{number}', 'an upstream issue')
-                self.rejects(matrix, rf'row {name}: remaining must cite Agent Workflow #{number} ')
-
-    def test_a_row_cannot_blame_a_current_blocker_its_graph_does_not_have(self):
-        for name, number in (('dk-ci', 188),):
-            with self.subTest(name=name):
-                matrix = copy.deepcopy(MATRIX)
-                row(matrix, name)['remaining'] += f' Blocked by Agent Workflow #{number}.'
-                self.rejects(matrix, rf'row {name}: remaining cites Agent Workflow #{number}, which')
+    def test_future_current_blockers_must_match_the_installed_graph(self):
+        # Keep graph-specific enforcement covered even when every known fixture API ships.
+        with patch.dict(qualification.ENGINE_BLOCKERS, {188: 'fixture policy unavailable'}), \
+             patch.object(qualification, 'DELIVERED_ENGINE_ISSUES', (149, 150, 151, 152, 187)):
+            self.rejects(MATRIX, r'row dk-repo-onboard: remaining must cite Agent Workflow #188')
+            matrix = copy.deepcopy(MATRIX)
+            for name in CONFIGURATION_ROWS:
+                row(matrix, name)['remaining'] += ' Needs Agent Workflow #188.'
+            qualification.check_engine_blockers(matrix, package.ROOT, WORKFLOWS)
+            row(matrix, 'dk-ci')['remaining'] += ' Needs Agent Workflow #188.'
+            self.rejects(matrix, r'row dk-ci: remaining cites Agent Workflow #188, which')
 
     def test_delivered_features_are_not_current_missing_engine_capabilities(self):
-        for number in (149, 150, 151, 152, 187):
+        for number in (149, 150, 151, 152, 187, 188):
             with self.subTest(number=number):
                 matrix = copy.deepcopy(MATRIX)
                 row(matrix, 'dk-ci')['remaining'] += f' Still needs Agent Workflow #{number}.'

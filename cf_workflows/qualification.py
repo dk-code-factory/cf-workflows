@@ -91,22 +91,20 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
 
 
 # Current deterministic-fixture gaps, derived from the actual installed graph.
-# Agent Workflow #149-#152 and #187 are present in this exact development source. Their
+# Agent Workflow #149-#152, #187 and #188 are present in this exact development source. Their
 # release and integration evidence stay pending; they are not absent features.
-DEVELOPMENT_ENGINE_COMMIT = '58eaf676154448e26e0e599ec19b0a2d5b0f8170'
+DEVELOPMENT_ENGINE_COMMIT = 'c9d2304b8c4600bae535ede3592040c2a89e7fc0'
 ENGINE_REQUIREMENTS = {
     187: 'its workflow requires synthetic fixture secret bindings',
     188: 'its native definition requests controller-evidenced read-only policy',
 }
-ENGINE_BLOCKERS = {
-    188: 'its native definition requests a read-only policy that plugin fixtures cannot admit or evidence',
-}
+ENGINE_BLOCKERS = {}
 # These gaps apply to every installed entry, independently of its YAML graph.
 HOST_BLOCKERS = {
     191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
     193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
 }
-DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187)
+DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187, 188)
 LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
 # A release gap is stated as what must ship, not only as "never ran on a released engine".
@@ -622,9 +620,10 @@ def engine_requirements(root, workflow):
 def engine_blockers(root, workflow):
     """Required fixture capabilities still absent from DEVELOPMENT_ENGINE_COMMIT.
 
-    The pinned source and real package fixture check exercise #187's bindings,
-    reusable forwarding and SQLite recovery. Required production secrets remain
-    graph requirements; they no longer imply a missing fixture API.
+    The pinned source and real package fixture check exercise #187's secret
+    bindings and #188's synthetic read-only receipts through reusable calls and
+    SQLite recovery. Those declarations remain graph requirements without
+    implying a missing fixture API or native/live qualification.
     """
     return engine_requirements(root, workflow) & set(ENGINE_BLOCKERS)
 
