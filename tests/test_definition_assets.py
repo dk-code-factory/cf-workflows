@@ -111,11 +111,21 @@ class DefinitionAssets(unittest.TestCase):
                 self.assertEqual(self.calls[failed_name], 1)
 
     def test_captured_assets_must_be_bounded_immutable_bytes(self):
-        for value in ('text', bytearray(b'mutable'), memoryview(b'view'), None, 42,
-                      b'x' * (admission.MAX_FILE + 1)):
+        for value in ('text', bytearray(self.assets[BOOTSTRAP]), memoryview(self.assets[BOOTSTRAP]), None, 42):
             with self.subTest(type=type(value).__name__):
-                with self.assertRaises(admission.AdmissionError):
-                    admission.bootstrap(read_asset=lambda name: value)
+                with self.assertRaisesRegex(admission.AdmissionError, 'declared asset must contain immutable bytes'):
+                    admission.definition_bytes(None, BOOTSTRAP, 'bootstrap', read_asset=lambda name: value)
+        # These bytes pass the pin: rejecting this mutable representation must
+        # depend on the type guard rather than an unrelated digest mismatch.
+        with self.assertRaisesRegex(admission.AdmissionError, 'declared asset must contain immutable bytes'):
+            admission.bootstrap(read_asset=lambda name: bytearray(self.assets[BOOTSTRAP]))
+        # Exercise the byte reader itself so bootstrap's digest cannot mask a
+        # missing size guard. The inclusive limit remains accepted unchanged.
+        boundary = b'x' * admission.MAX_FILE
+        self.assertIs(admission.definition_bytes(None, BOOTSTRAP, 'bootstrap',
+                                                read_asset=lambda name: boundary), boundary)
+        with self.assertRaisesRegex(admission.AdmissionError, 'resource exceeds byte bound'):
+            admission.definition_bytes(None, BOOTSTRAP, 'bootstrap', read_asset=lambda name: boundary + b'x')
         with self.assertRaisesRegex(admission.AdmissionError, 'must be callable'):
             admission.bootstrap(read_asset={})
 
