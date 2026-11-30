@@ -278,3 +278,15 @@ source descriptor. Host-binding inputs and original controller receipt identitie
 are checked after completed-run reopen/resume. No fixture-only skill is shipped;
 production policy never accepts the synthetic fixture profile. Public inspection,
 host dispatch and native/live qualification remain separate pending evidence.
+
+The final source-enabled package gate adds four incoming-review supplied-skill
+cases from `tests/test_review_skill_installation.py`. Run it directly with
+`CF_REVIEW_SKILL_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest
+tests.test_review_skill_installation`. A real incoming-review preflight selects
+the specialized `review.yml` graph. Scripted boundaries exercise review mode,
+two independent reviewers, a separate verifier, selected-only skill evidence,
+completed reopen/resume and missing/foreign/wrong-digest evidence rejection.
+No fix claim or publication operation is dispatched. This gate must pass before
+output retention and adds no fixture-only skill to the package. Helpers and
+providers remain fake; installed dispatch and native/live qualification remain
+pending.

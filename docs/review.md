@@ -319,6 +319,16 @@ publication helpers list only verified findings and the final merge there.
   assessments, package resources rejected before any gate read, one session
   per pass with its original report, missing passes kept `incomplete`, and an
   unchanged rerun with no new session.
+- [`tests/test_review_skill_installation.py`](../tests/test_review_skill_installation.py)
+  uses the pinned development CLI to run a real incoming-review specialization
+  through `review.yml` and the shared graph with scripted helper/native ports.
+  The prepare input retains review mode; two reviewers and a separate verifier
+  use distinct workers/sessions, with skill evidence only on the selected
+  reviewer. Completed reopen/resume retains seventeen dispatches. Missing,
+  foreign-session and wrong-digest evidence stops before the sibling or verifier.
+  The fixture checks no fix claim or publication dispatch; it does not execute
+  the Python helper policy, provider or generated host launcher. All four cases
+  must pass in the source-enabled package gate before build output is retained.
 - `tests/test_skills.py` (`IncomingReviewCoordinator`) checks a supplied
   coordinator skill with its one required child pass on the review preset
   (Agent Workflow #139 admits exactly one required child, on Claude only).

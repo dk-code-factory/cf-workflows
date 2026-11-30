@@ -355,7 +355,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             # are added only to disposable copies, never release payloads.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
                            'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
-                           'CF_CONFIG_ENGINE': str(cli)}
+                           'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli)}
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
                 'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
@@ -377,6 +377,13 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'internal configuration fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['internal_configuration_fixture_cases'] = 4
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_review_skill_installation.ReviewFixtures.test_engine_review_keeps_selected_reviewer_and_independent_verifier_on_reopen'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            require(completed.returncode == 0, 'incoming-review supplied-skill fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            summary['incoming_review_skill_fixture_cases'] = 4
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary
