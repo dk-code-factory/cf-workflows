@@ -317,7 +317,7 @@ fixture requirements and subtracts capabilities delivered in the exact pinned
 source. Required secrets still derive #187 and read-only definitions derive
 #188 as requirements. Both capabilities are consumed from this pin and imply no
 missing fixture API. The release and host-entry gaps apply to every row
-([qualification](qualification.md#engine-blockers-per-row)).
+([qualification](qualification.md#consumer-integration-blockers-per-row)).
 
 Package verification additionally runs four internal assessment cases against
 the static validation/clarification graphs. Temporary descriptor bindings live

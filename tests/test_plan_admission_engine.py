@@ -77,7 +77,7 @@ class SourceFingerprint(unittest.TestCase):
             self.assertEqual(original, expected.hexdigest())
             (repo / 'a.txt').write_bytes(b'dirty checkout is not archived source\n')
             self.assertEqual(build_check.source_fingerprint(repo, commit, source), original)
-            for fault in ('bytes', 'mode', 'extra', 'missing'):
+            for fault in ('bytes', 'mode', 'group_execute', 'other_execute', 'extra', 'missing'):
                 with self.subTest(fault=fault):
                     trial = base / fault
                     shutil.copytree(source, trial)
@@ -85,6 +85,10 @@ class SourceFingerprint(unittest.TestCase):
                         (trial / 'a.txt').write_bytes(b'changed\n')
                     elif fault == 'mode':
                         (trial / 'run.sh').chmod(0o644)
+                    elif fault == 'group_execute':
+                        (trial / 'a.txt').chmod(0o654)
+                    elif fault == 'other_execute':
+                        (trial / 'a.txt').chmod(0o645)
                     elif fault == 'extra':
                         (trial / 'extra').write_bytes(b'undeclared\n')
                     else:

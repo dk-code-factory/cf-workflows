@@ -54,7 +54,8 @@ library and local Git only. It rejects:
   every listed merge commit or whose merge commit is not an ancestor of `HEAD`;
 - an admission-case list that is not exactly the required cases;
 - an installed, not yet implemented row whose `remaining` does not name the
-  missing engine release or universal host admission/entry gap, omits a current [fixture blocker](#engine-blockers-per-row)
+  missing engine release or universal host admission/entry gap, omits a current
+  [fixture blocker](#consumer-integration-blockers-per-row)
   its installed workflow graph has, cites a fixture blocker absent from that
   graph, or represents delivered engine features as current missing capabilities;
 - a missing implementing path or guide, a path outside the repository, and row

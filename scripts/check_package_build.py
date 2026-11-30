@@ -112,7 +112,8 @@ def source_fingerprint(engine, commit, source):
     require(set(contents) == {name.decode() for _, name, _, _ in tracked}, 'archived source paths differ from Git tree')
     value = hashlib.sha256()
     for _, name, mode, oid in sorted(tracked):
-        data, executable = contents[name.decode()]
+        data, _ = contents[name.decode()]
+        executable = bool((source / name.decode()).stat().st_mode & 0o111)
         actual_mode = b'100755' if executable else b'100644'
         blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest().encode()
         require(actual_mode == mode and blob == oid, 'archived source bytes or mode differ from Git tree')
