@@ -1,7 +1,8 @@
 """The existing definition checks over filesystem and explicit immutable asset bytes.
 
-Captured readers model the exact-name read_asset API, not an engine admission or
-execution port. No dispatcher, provider, engine or target operation runs here.
+Captured readers model the exact-name read_asset API. Active transport checks use
+a fake engine port with scripted results; no dispatcher, provider, real engine or
+target operation runs here.
 """
 from collections import Counter
 import hashlib
@@ -175,6 +176,99 @@ class DefinitionAssets(unittest.TestCase):
                 with self.subTest(name=name):
                     with self.assertRaises(admission.AdmissionError):
                         admission.definition_bytes(root, name, 'definition')
+
+    def transport_case(self, kind):
+        """One scripted transport call with no proposal files to read from disk."""
+        provider = admission.CLAUDE_PROVIDER
+        task = {'provider': provider, 'agent': 'configured-agent', 'claim': 'original-claim',
+                'readable': {}}
+        if kind == 'configuration':
+            task.update(self.task, skill='cf-workflows:dk-config', mode='explain')
+            workflow = configuration_binding.SESSION_WORKFLOWS['explain']
+            assets = (configuration_binding.ADMITTED_DEFINITION, configuration_binding.DEFINITION)
+            outputs = {'explain': {'agent': 'original-agent', 'provider': provider,
+                                   'structured': {'summary': 'Current configuration.'}}}
+            transport_type = configuration_binding.EngineTransport
+            method = 'native_session'
+        else:
+            workflow = validator_binding.VALIDATION
+            assets = (BOOTSTRAP, validator_binding.DEFINITION)
+            outputs = {'agent': 'original-agent', 'provider': provider,
+                       'verdict': {'verdict': 'accepted', 'summary': 'Compatible.',
+                                   'conflicts': [], 'uncertainties': [], 'resolved': []}}
+            transport_type = (validator_binding.EngineTransport if kind == 'validator'
+                              else configuration_binding.EngineTransport)
+            method = 'validator_session'
+        engine = mock.Mock(spec=['run'])
+        engine.run.return_value = {'run_id': 'original-run', 'status': 'succeeded', 'outputs': outputs}
+        return transport_type, method, task, engine, workflow, assets
+
+    def test_active_transports_use_captured_definitions_without_an_installation(self):
+        for kind in ('validator', 'configuration', 'inherited validator'):
+            with self.subTest(transport=kind), tempfile.TemporaryDirectory() as directory:
+                self.calls.clear()
+                transport_type, method, task, engine, workflow, assets = self.transport_case(kind)
+                absent = Path(directory) / 'absent installation'
+                with mock.patch.object(admission, 'read_file', side_effect=AssertionError('filesystem read')):
+                    transport = transport_type(engine, {}, absent, read_asset=self.read_asset)
+                    result = getattr(transport, method)(task)
+                self.assertFalse(absent.exists())
+                self.assertEqual(self.calls, Counter({name: 1 for name in assets}))
+                engine.run.assert_called_once()
+                target, inputs, claim = engine.run.call_args.args
+                self.assertEqual((target, claim), (workflow, 'original-claim'))
+                self.assertEqual(inputs['input'], {'assignment': task, 'files': {}})
+                self.assertEqual(result['observation']['session_id'], 'original-agent')
+                self.assertEqual(result['observation']['skills_loaded'], [])
+                self.assertTrue(result['result_ref'].startswith('agent-run:'))
+
+    def test_active_transports_keep_the_positional_filesystem_install_default(self):
+        for kind in ('validator', 'configuration', 'inherited validator'):
+            with self.subTest(transport=kind):
+                transport_type, method, task, engine, workflow, _ = self.transport_case(kind)
+                transport = transport_type(engine, {}, validator_binding.INSTALL)
+                result = getattr(transport, method)(task)
+                engine.run.assert_called_once()
+                self.assertEqual(engine.run.call_args.args[0], workflow)
+                self.assertEqual(result['observation']['session_id'], 'original-agent')
+
+    def test_active_transports_reject_bad_captured_assets_before_dispatch_without_fallback(self):
+        for kind in ('validator', 'configuration', 'inherited validator'):
+            transport_type, method, task, _, _, assets = self.transport_case(kind)
+            for name in assets:
+                original = self.assets[name]
+                for failure in ('missing', 'mutable', 'tampered'):
+                    with self.subTest(transport=kind, asset=name, failure=failure):
+                        self.calls.clear()
+                        engine = mock.Mock(spec=['run'])
+
+                        def reader(requested):
+                            self.calls[requested] += 1
+                            if requested == name:
+                                if failure == 'missing':
+                                    raise KeyError(requested)
+                                if failure == 'mutable':
+                                    return bytearray(original)
+                                return original + b'# changed captured definition\n'
+                            return self.assets[requested]
+
+                        # Valid filesystem assets exist, but cannot rescue the explicit reader.
+                        with mock.patch.object(admission, 'read_file', side_effect=AssertionError('disk fallback')):
+                            transport = transport_type(engine, {}, read_asset=reader)
+                            with self.assertRaises((admission.AdmissionError, validator_binding.BindingError)):
+                                getattr(transport, method)(task)
+                        engine.run.assert_not_called()
+                        self.assertEqual(self.calls[name], 1)
+
+    def test_active_transports_reject_an_invalid_reader_before_dispatch(self):
+        for kind in ('validator', 'configuration', 'inherited validator'):
+            with self.subTest(transport=kind):
+                transport_type, method, task, engine, _, _ = self.transport_case(kind)
+                with mock.patch.object(admission, 'read_file', side_effect=AssertionError('disk fallback')):
+                    transport = transport_type(engine, {}, read_asset={})
+                    with self.assertRaises((admission.AdmissionError, validator_binding.BindingError)):
+                        getattr(transport, method)(task)
+                engine.run.assert_not_called()
 
 
 if __name__ == '__main__':

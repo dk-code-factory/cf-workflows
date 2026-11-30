@@ -155,6 +155,6 @@ class EngineTransport(validator_binding.EngineTransport):
         target = workflow(task)
         if task.get('provider') != admission.CLAUDE_PROVIDER:
             raise BindingError('configuration policy requires the local Claude SDK provider')
-        check_definition(task, self.install)
+        check_definition(task, self.install, read_asset=self.read_asset)
         outcome = self.engine.run(target, session_inputs(task, self.roots), task['claim'])
         return session(task, outcome)

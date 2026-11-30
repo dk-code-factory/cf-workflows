@@ -111,6 +111,14 @@ calls run a static internal mode workflow directly:
   asks for operation objects. The binding decodes them before the procedure
   applies them; a string that is not JSON blocks.
 
+The inherited optional keyword-only `read_asset(name)` reader supplies captured
+leaf and policy definition bytes to the active configuration check, and supplies
+bootstrap and validator bytes to inherited semantic validation. Explicit reader
+failures block before dispatch without filesystem fallback. With no reader,
+the existing filesystem definition checks remain. Readable proposal files
+continue to use their declared roots and admitted digests; this reader adds no
+host dispatch or admission authority.
+
 | Observation field | Source |
 | --- | --- |
 | `session_id` | Observed: the step's opaque `agent` reference |

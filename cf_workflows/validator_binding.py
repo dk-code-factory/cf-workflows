@@ -215,8 +215,9 @@ def providers(offered):
 class EngineTransport:
     """The semantic transport over an Agent Workflow engine port; see the module docstring."""
 
-    def __init__(self, engine, roots, install=INSTALL):
+    def __init__(self, engine, roots, install=INSTALL, *, read_asset=None):
         self.engine, self.roots, self.install = engine, dict(roots), Path(install)
+        self.read_asset = read_asset
 
     def capabilities(self):
         raw = self.engine.capabilities()
@@ -231,7 +232,7 @@ class EngineTransport:
     def validator_session(self, task):
         if task['provider'] != admission.CLAUDE_PROVIDER:
             raise BindingError('validator policy requires the pinned local Claude SDK provider')
-        check_definition(self.install)
+        check_definition(self.install, read_asset=self.read_asset)
         outcome = self.engine.run(VALIDATION, validate_inputs(task, self.roots), task['claim'])
         return session(task, outcome)
 

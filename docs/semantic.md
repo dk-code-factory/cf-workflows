@@ -175,6 +175,15 @@ checked against its admitted digest, so the validator needs no file access. An
 input larger than the engine's 1 MiB task mailbox (less a 64 KiB reserve)
 blocks before any run. An answer whose evidence ID differs from its gate blocks.
 
+The transport accepts an optional keyword-only `read_asset(name)` reader for
+captured definition bytes. It passes that reader to the bootstrap and validator
+definition checks before dispatch; missing, invalid or changed captured assets
+block without falling back to the installation directory. Omitting the reader
+keeps filesystem definition verification. This changes only definition reads:
+the proposal's readable files are still read from their declared roots and
+checked against their admitted digests. The reader supplies bytes, not admission
+or execution authority; an installed host route remains separate work.
+
 The validator YAML adds `tool-policy: read-only` to the pinned bootstrap
 instructions. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151),
 whose contract was inspected at source `a2346099c92b62249f5c9e672846922caeed90ee`,
