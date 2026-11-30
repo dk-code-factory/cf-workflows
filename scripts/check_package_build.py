@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
-# Development source with #149-#152, #187, #188 and #190 merged; no released engine contains these capabilities.
-TOOLCHAIN_COMMIT = 'dca466ca6c935fb420402eb30fabf43fb2b77774'
+# Development source with fixture APIs, #191 bound native plans and #193 dispatch merged; no published release.
+TOOLCHAIN_COMMIT = '58f472be388bb5baed4856facb9edcad089622ae'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -82,13 +82,43 @@ def build_cli(engine, work, commit=TOOLCHAIN_COMMIT):
     source = work / 'agent-workflow source'
     with tarfile.open(fileobj=io.BytesIO(archive)) as stream:
         stream.extractall(source, filter='data')
+    fingerprint = source_fingerprint(engine, commit, source)
     cli = work / 'bin' / 'agent-workflow'
     environment = {**os.environ, 'HOME': os.environ.get('HOME', str(work)), **GO_ENV}
-    completed = subprocess.run(['go', 'build', '-o', str(cli), './cmd/agent-workflow'], cwd=source,
+    metadata = 'github.com/dk-code-factory/agent-workflow/internal/buildinfo.'
+    ldflags = f'-X {metadata}Commit={commit} -X {metadata}Dirty=false -X {metadata}SourceFingerprint={fingerprint}'
+    completed = subprocess.run(['go', 'build', '-ldflags', ldflags, '-o', str(cli), './cmd/agent-workflow'], cwd=source,
                                env=environment, capture_output=True, timeout=600)
     require(completed.returncode == 0, 'go build failed (module cache and Go toolchain must be available '
             'offline): ' + completed.stderr.decode(errors='replace').strip())
+    require(source_fingerprint(engine, commit, source) == fingerprint, 'archived source changed during build')
     return cli
+
+
+def source_fingerprint(engine, commit, source):
+    """Verify the archived Git tree and hash it in upstream release_lib's index order."""
+    require(re.fullmatch(r'[0-9a-f]{40}', commit) is not None, 'build commit must be a full Git object ID')
+    entries = subprocess.run(['git', '-C', str(engine), 'ls-tree', '-r', '-z', commit],
+                             capture_output=True, check=True, timeout=60).stdout
+    tracked = []
+    for entry in entries.split(b'\0'):
+        if not entry:
+            continue
+        metadata, name = entry.split(b'\t', 1)
+        mode, kind, oid = metadata.split()
+        require(kind == b'blob' and mode in (b'100644', b'100755'), 'unsupported archived source entry')
+        tracked.append((mode + b' ' + oid + b' 0\t' + name, name, mode, oid))
+    contents = tree(source)
+    require(set(contents) == {name.decode() for _, name, _, _ in tracked}, 'archived source paths differ from Git tree')
+    value = hashlib.sha256()
+    for _, name, mode, oid in sorted(tracked):
+        data, _ = contents[name.decode()]
+        executable = bool((source / name.decode()).stat().st_mode & 0o111)
+        actual_mode = b'100755' if executable else b'100644'
+        blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest().encode()
+        require(actual_mode == mode and blob == oid, 'archived source bytes or mode differ from Git tree')
+        value.update(actual_mode + b'\0' + name + b'\0' + data + b'\0')
+    return value.hexdigest()
 
 
 def relocate(destination, mtime=None):
@@ -355,7 +385,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             # are added only to disposable copies, never release payloads.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
                            'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
-                           'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli)}
+                           'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli), 'CF_PLAN_ENGINE': str(cli)}
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
                 'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
@@ -384,6 +414,13 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'incoming-review supplied-skill fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['incoming_review_skill_fixture_cases'] = 4
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_plan_admission_engine.EngineFixtures.test_recorded_cli_admits_literal_capture_and_rejects_suite_expressions'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            require(completed.returncode == 0, 'captured native-plan fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            summary['native_plan_fixture_cases'] = 7
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

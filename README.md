@@ -25,11 +25,13 @@ compatibility. Runtime qualification needs a released engine and an installed ro
 suite's admission procedures. The pinned development source contains persistent
 helper state, container fixtures, read-only native policy and reusable
 supplied-skill selections (Agent Workflow #149–#152). No engine release contains
-them yet. Every host entry also lacks structured per-role native-plan admission
-evidence ([#191](https://github.com/dk-code-factory/agent-workflow/issues/191))
-and a dispatch hook for the suite runtime bundle
-([#193](https://github.com/dk-code-factory/agent-workflow/issues/193)); its admission
-libraries remain repository code outside the generated package launcher's path.
+them yet. The pinned source now includes native-plan inspection and bound
+execution ([#191](https://github.com/dk-code-factory/agent-workflow/issues/191))
+and the dispatcher hook ([#193](https://github.com/dk-code-factory/agent-workflow/issues/193)).
+The suite has not integrated those routes: its graphs exceed the supported
+static bound envelope, and the dispatcher bridge lacks the capability, result
+and gate operations its runtime bundle needs. Admission libraries remain
+repository code outside the generated package launcher's path.
 Synthetic required-secret bindings and read-only controller receipts
 ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
 by deterministic installed-workflow fixtures from the pinned source. Their

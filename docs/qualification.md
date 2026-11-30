@@ -54,7 +54,8 @@ library and local Git only. It rejects:
   every listed merge commit or whose merge commit is not an ancestor of `HEAD`;
 - an admission-case list that is not exactly the required cases;
 - an installed, not yet implemented row whose `remaining` does not name the
-  missing engine release or universal host admission/entry gap, omits a current [fixture blocker](#engine-blockers-per-row)
+  missing engine release or universal host admission/entry gap, omits a current
+  [fixture blocker](#consumer-integration-blockers-per-row)
   its installed workflow graph has, cites a fixture blocker absent from that
   graph, or represents delivered engine features as current missing capabilities;
 - a missing implementing path or guide, a path outside the repository, and row
@@ -130,20 +131,21 @@ repository. The descriptor has no custom dispatch hook and its generated script
 is reserved. Listing a row establishes no runnable installed host procedure or
 released-engine compatibility.
 
-### Engine blockers per row
+### Consumer integration blockers per row
 
 Every installed row still needs a published engine release and its own runtime
 and live evidence. Two additional gaps apply to all 29 host entries:
 
 - [Agent Workflow #191](https://github.com/dk-code-factory/agent-workflow/issues/191):
-  a side-effect-free structured native-plan admission report bound to each role
-  or occurrence, source and profile digests. Provider-wide doctor booleans can
-  combine incompatible role capabilities, and doctor can probe or change state.
-  Global health contracts and plaintext validation cannot attest an admitted plan.
+  integrate the delivered captured-plan report and identity-bound execution
+  contract. Current suite parameter expressions, conditions, containers and
+  application action hosts exceed its static native envelope. Provider-wide
+  doctor booleans still cannot stand in for exact role/occurrence evidence.
 - [Agent Workflow #193](https://github.com/dk-code-factory/agent-workflow/issues/193):
-  an opt-in host dispatch hook, followed by packaging the suite runtime and routing
-  the generated launcher through its admission procedure. Source libraries and
-  successful workflow fixtures do not establish this installed entry path.
+  package the suite runtime and connect its generated dispatcher route to
+  admission, results and durable gates. The delivered bridge currently exposes
+  asset reads and identity/lookup/start/inspect, with no result outputs or
+  capability/gate operations. Its start operation remains unbound.
 
 The checker requires both citations on each unfinished installed row. It derives
 neither host gap from YAML and infers no runtime compatibility from source.
@@ -187,7 +189,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`dca466ca6c935fb420402eb30fabf43fb2b77774`. That source contains:
+`58f472be388bb5baed4856facb9edcad089622ae`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -197,13 +199,24 @@ The development build pins Agent Workflow
 | [#152](https://github.com/dk-code-factory/agent-workflow/issues/152) | Admitted skill selections through reusable workflows and catalog agents | Optional skill profiles, native fixture support, retained artifacts and changed-skill reuse still need their own evidence |
 | [#187](https://github.com/dk-code-factory/agent-workflow/issues/187) | Explicit synthetic fixture secret bindings, forwarded to reusable calls and reopen/resume, with report redaction | Installed approvers fixtures exercise the unchanged graph with scripted action-v1 responses; no host credentials or helper process |
 | [#188](https://github.com/dk-code-factory/agent-workflow/issues/188) | Explicit synthetic read-only task policy with separate typed controller receipts | Four installed configuration success fixtures verify original receipt identities after completed-run recovery; three receipt failures reject; the production Python host procedure and provider do not execute |
-| [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) | Explicit synthetic skill profiles, typed skill observations and durable child fixture evidence | Consumer fixtures cover a selected Codex occurrence, an ordinary sibling, completed recovery and three rejected evidence variants; Claude catalog effort and broader profiles remain gaps |
+| [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) | Explicit synthetic skill profiles, typed skill observations and durable child fixture evidence | Consumer fixtures cover selected Codex occurrences in PR-fix and incoming review, ordinary siblings, completed recovery and rejected evidence variants; Claude catalog effort and broader profiles remain gaps |
+| [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) | Side-effect-free captured-plan CLI reports and identity-bound execution/recovery | Supports a static native subset; existing assessment/configuration parameter expressions, PR graph conditions, containers and application action hosts remain outside that envelope. The suite has not integrated the execution route |
+| [#193](https://github.com/dk-code-factory/agent-workflow/issues/193) | Generated host dispatcher hook with captured asset reads and identity/lookup/start/inspect bridge | The suite runtime bundle is not packaged or connected; capability, result and durable-gate bridge operations remain absent |
 
-Those seven issue numbers are source provenance, not current missing engine
-features, so the row checker rejects them in `remaining`. No engine release
+The seven fixture issue numbers (#149–#152, #187, #188 and #190) are source
+provenance, not current missing engine features, so the row checker rejects
+them in `remaining`. The host issue numbers #191 and #193 identify consumer
+integration gaps in those rows, rather than absent upstream APIs. No engine release
 contains these capabilities yet. Source availability, integration tests and
 structural checks cannot establish released-engine compatibility, native
 adherence or any live acceptance record.
+
+The source package check includes a recorded-build captured-plan gate. It admits
+one literal read-only occurrence through `plan-admission --request -`, checks
+its actual commit/source identity and exact native-tool intersection, and rejects
+the unchanged assessment/configuration leaves with `unresolved_parameters`.
+Neither a plan report nor this deterministic gate grants execution authority;
+local runtime availability and live conformance remain `not_checked`.
 
 ## Inherited defects
 
@@ -238,10 +251,10 @@ and fail-closed unconfigured fixture operations.
 ## Verified combinations
 
 **None.** No host, provider and engine combination has been verified, and
-`verified_combinations` is empty. Status on 2026-11-28:
+`verified_combinations` is empty. Status on 2026-11-30:
 
-- The plugin pins `engine-version: 0.2.2`. Agent Workflow has no published
-  GitHub release. Its newest tag, `v0.2.1`, predates the plugin toolchain.
+- The plugin pins `engine-version: 0.2.3`. Agent Workflow has no published
+  GitHub release. Its newest tag is `v0.2.3`; a tag does not establish a published release.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
   merge guard and supplied-skill admission are present in development source.
   The [delivered source capabilities](#delivered-source-capabilities) also
@@ -253,12 +266,16 @@ and fail-closed unconfigured fixture operations.
   presets also admit synthetic read-only tasks and retain verified controller
   receipts through completed-run recovery (#188). Their fixture-only profile
   establishes neither Python host admission nor actual native-session evidence.
-- All 29 installed host entries need structured per-role admission evidence
-  under [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) and
-  the packaged dispatch path under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
-  Releasing the current source would not supply either integration.
+- All 29 installed host entries need consumer integration of native-plan
+  admission and bound execution under [#191](https://github.com/dk-code-factory/agent-workflow/issues/191)
+  and the dispatcher hook under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
+  Both upstream contracts are in the pin. The suite graphs exceed the static
+  native envelope, while the bridge lacks the capability, result and gate
+  operations its host procedures require. A release alone supplies neither
+  consumer integration.
 - Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
-  remains open and gates only capabilities a selected path needs. Supplied-skill
+  is closed upstream managed-parity provenance; this suite's exact provider,
+  host and live qualification remains pending. Supplied-skill
   fixture APIs are present under [#190](https://github.com/dk-code-factory/agent-workflow/issues/190);
   Codex PR-fix control flow is exercised, while Claude catalog effort and broader
   profiles remain consumer gaps.
@@ -387,7 +404,7 @@ Its reported blockers include the following. The matrix separately records the
 universal host admission and dispatch gaps (#191 and #193); a package check alone
 cannot prove either procedure runs.
 
-- the missing engine release and current required-secret/native-policy fixture gaps;
+- the missing engine release; required-secret/native-policy fixture APIs are delivered;
 - the non-runnable suite and every listed row without parity;
 - the matrix: each live procedure without an accepted record, the absence of
   any verified combination, and the rows without native-execution evidence.
@@ -412,10 +429,10 @@ not establish a verified combination or change the matrix status.
 
 ## What remains
 
-- Side-effect-free per-role native-plan admission evidence (Agent Workflow #191),
-  an opt-in host dispatch hook (Agent Workflow #193), and packaging the suite
-  admission, configuration and specialization runtime so all 29 host entries
-  actually invoke their required procedures.
+- Consumer integration of the delivered native-plan admission/bound-execution
+  API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193), including
+  the current graph-envelope and bridge-operation limits, plus packaging the
+  admission, configuration and specialization runtime for all 29 host entries.
 - Each row's native execution through its installed workflow on the exact
   released engine, with independent sessions, retained state, recovery and
   applicable permission boundaries evidenced for that row.

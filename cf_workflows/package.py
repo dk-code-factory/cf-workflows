@@ -38,10 +38,10 @@ FIELDS = ('schema-version', 'name', 'version', 'engine-version', 'hosts', 'skill
 SKILL_FIELDS = ('name', 'path', 'workflow')
 # Host files the shared toolchain generates. A checked-in copy would be hand-maintained.
 GENERATED = ('.codex-plugin', '.claude-plugin', '.agents', 'plugin.json', 'marketplace.json', 'compatibility.json')
-# Upstream source now contains #149-#152, #187 and #188. Supported runtime
-# qualification still needs their released engine.
+# Upstream source contains the fixture APIs, bound plans and dispatcher hook.
+# Supported runtime qualification still needs their published engine release.
 UPSTREAM_BLOCKERS = (
-    ('engine release', 'no published engine release contains agent-workflow #130-#133, #149-#152, #187 and #188, '
+    ('engine release', 'no published engine release contains agent-workflow #130-#133, #149-#152, #187, #188, #190, #191 and #193, '
      'so the pinned version has no verified download'),
 )
 IDENTITY = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')

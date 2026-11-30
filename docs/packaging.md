@@ -24,8 +24,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.2` is the exact engine version that upstream `plugin init`
-  pins. That version has no published release (the latest tag is `v0.2.1`), and
+- `engine-version: 0.2.3` is the exact engine version that upstream `plugin init`
+  pins. That version has no published release (the latest tag is `v0.2.3`), and
   neither has any engine with the plugin toolchain. Replace the pin with the
   first release that ships agent-workflow #130–#133. The pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -198,11 +198,16 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`dca466ca6c93`, Agent Workflow `main`
-with #129–#133, #138, #139, #149–#152, #187 and #188) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`58f472be388b`, Agent Workflow `main`
+with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191 and #193) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
-must already be present. Then it:
+must already be present. The check verifies every archived path, Git blob and
+executable mode against that commit, hashes them in upstream release-builder
+index order, and records the exact commit, clean archive and source fingerprint
+through the engine's own build metadata fields. It repeats source verification
+after compilation. This is an intentionally recorded development build, not a
+published release or certified artifact. Then it:
 
 1. copies the plugin root twice, read-only, under different paths with spaces
    and with different timestamps;
@@ -242,14 +247,18 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `dca466ca6c93` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `58f472be388b` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles
-and per-entry qualification retain their own issue scope. One packaging gate remains:
+and per-entry qualification retain their own issue scope. Native-plan reports
+and bound execution (#191), plus the generated dispatcher hook (#193), are now
+source capabilities too. Existing suite graphs remain outside the static
+bound envelope, and the bridge lacks the capability, result and gate operations
+needed to connect the suite runtime bundle. One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
-  capabilities; the pinned `0.2.2` has no verified download. Setup through
+  capabilities; the pinned `0.2.3` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior
 cases: 32 admission rejections and two helper recovery successes. Rejections
@@ -293,7 +302,8 @@ The fixture runner supplies response data at the declared container boundary.
 It executes no Python helper, container, host credential discovery, provider or
 GitHub operation. These are `fixture-control-flow` results, not installed host
 entry reachability, helper implementation conformance or native/live acceptance.
-All 29 host entries still need #191 and #193 plus the actual suite runtime bundle.
+All 29 host entries still need consumer integration of #191 and #193 plus the
+actual suite runtime bundle.
 Configuration-policy fixture execution and completed-run recovery are now
 covered. Package verification also runs five generated supplied-skill cases over
 a disposable copy of a real specialization: Codex selected/sibling success with
@@ -307,7 +317,7 @@ fixture requirements and subtracts capabilities delivered in the exact pinned
 source. Required secrets still derive #187 and read-only definitions derive
 #188 as requirements. Both capabilities are consumed from this pin and imply no
 missing fixture API. The release and host-entry gaps apply to every row
-([qualification](qualification.md#engine-blockers-per-row)).
+([qualification](qualification.md#consumer-integration-blockers-per-row)).
 
 Package verification additionally runs four internal assessment cases against
 the static validation/clarification graphs. Temporary descriptor bindings live
@@ -327,7 +337,7 @@ public skill bindings and the four legacy graph bytes remain unchanged. These
 checks establish no public-route inspection, installed host dispatch, per-role
 admission attestation or native/live qualification.
 
-Four incoming-review supplied-skill cases are the last source-enabled gate,
+The fourth source-enabled gate runs four incoming-review supplied-skill cases,
 after the five PR-fix supplied-skill, four assessment and four configuration
 cases. They stage the real incoming-review specialization, then script two
 reviewer sessions and an independent verifier through its unchanged entry graph.
@@ -338,3 +348,14 @@ unverified. Invalid selected evidence stops before the sibling and verifier.
 Failure or timeout of this gate prevents build-output retention. The source
 payload and its 41 shipped cases stay unchanged; scripted helper/provider
 responses establish no installed-host or live-review support.
+
+The fifth and final source-enabled gate runs seven captured native-plan
+inspections on that recorded CLI: a supported literal read-only plan, deterministic replay before
+and after source changes, definition-change invalidation, same-provider reader
+and writer selection, and the unchanged static assessment/configuration leaves.
+The literal plan receives source/build-bound
+structural evidence with no execution authority or checked runtime. The suite
+leaves reject `unresolved_parameters`; supplying their inputs does not make
+expression-valued native controls part of the supported static subset. Inspection
+uses stdin with absent workspace/home/state roots and no executable search path.
+This gate runs before output retention, with failure and timeout coverage.
