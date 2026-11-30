@@ -337,7 +337,7 @@ public skill bindings and the four legacy graph bytes remain unchanged. These
 checks establish no public-route inspection, installed host dispatch, per-role
 admission attestation or native/live qualification.
 
-Four incoming-review supplied-skill cases are the last source-enabled gate,
+The fourth source-enabled gate runs four incoming-review supplied-skill cases,
 after the five PR-fix supplied-skill, four assessment and four configuration
 cases. They stage the real incoming-review specialization, then script two
 reviewer sessions and an independent verifier through its unchanged entry graph.
@@ -348,8 +348,9 @@ unverified. Invalid selected evidence stops before the sibling and verifier.
 Failure or timeout of this gate prevents build-output retention. The source
 payload and its 41 shipped cases stay unchanged; scripted helper/provider
 responses establish no installed-host or live-review support.
-The last source-enabled gate runs seven captured native-plan inspections on that
-recorded CLI: a supported literal read-only plan, deterministic replay before
+
+The fifth and final source-enabled gate runs seven captured native-plan
+inspections on that recorded CLI: a supported literal read-only plan, deterministic replay before
 and after source changes, definition-change invalidation, same-provider reader
 and writer selection, and the unchanged static assessment/configuration leaves.
 The literal plan receives source/build-bound

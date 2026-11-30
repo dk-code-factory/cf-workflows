@@ -279,7 +279,7 @@ are checked after completed-run reopen/resume. No fixture-only skill is shipped;
 production policy never accepts the synthetic fixture profile. Public inspection,
 host dispatch and native/live qualification remain separate pending evidence.
 
-The final source-enabled package gate adds four incoming-review supplied-skill
+The fourth source-enabled package gate adds four incoming-review supplied-skill
 cases from `tests/test_review_skill_installation.py`. Run it directly with
 `CF_REVIEW_SKILL_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest
 tests.test_review_skill_installation`. A real incoming-review preflight selects
@@ -292,8 +292,9 @@ remain unverified. No fix claim or publication operation is dispatched. This
 gate must pass before output retention and adds no fixture-only skill to the package. Helpers and
 providers remain fake; installed dispatch and native/live qualification remain
 pending.
-The source-enabled package check also requires seven read-only captured-plan
-inspections in `tests/test_plan_admission_engine.py`. Run directly with
+
+The fifth and final source-enabled package gate requires seven read-only
+captured-plan inspections in `tests/test_plan_admission_engine.py`. Run directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_plan_admission_engine`. The recorded build must carry the exact
 reviewed source commit and upstream source fingerprint. A literal native plan
