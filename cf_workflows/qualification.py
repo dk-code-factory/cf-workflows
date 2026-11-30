@@ -91,19 +91,22 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
 
 
 # Current deterministic-fixture gaps, derived from the actual installed graph.
-# Agent Workflow #149-#152, #187, #188 and #190 are present in this exact development source. Their
-# release and integration evidence stay pending; they are not absent features.
-DEVELOPMENT_ENGINE_COMMIT = 'dca466ca6c935fb420402eb30fabf43fb2b77774'
+# Fixture capabilities #149-#152, #187, #188 and #190 are present in this exact source.
+# Their release and integration evidence stay pending; they are not absent features.
+DEVELOPMENT_ENGINE_COMMIT = '58f472be388bb5baed4856facb9edcad089622ae'
 ENGINE_REQUIREMENTS = {
     187: 'its workflow requires synthetic fixture secret bindings',
     188: 'its native definition requests controller-evidenced read-only policy',
 }
 ENGINE_BLOCKERS = {}
-# These gaps apply to every installed entry, independently of its YAML graph.
+# These consumer gaps apply to every installed entry. The upstream APIs exist;
+# this is not a list of missing engine features.
 HOST_BLOCKERS = {
-    191: 'side-effect-free, per-role native-plan admission evidence is unavailable',
-    193: 'the installed host entry cannot invoke the suite admission dispatcher and runtime bundle',
+    191: 'the suite has not integrated exact native-plan admission and bound execution for its graphs',
+    193: 'the suite runtime bundle is not wired through the dispatcher bridge with admission, results and gates',
 }
+# Fixture-only provenance may not be cited as a missing capability. The separately
+# listed host issue numbers identify consumer integration of already delivered APIs.
 DELIVERED_ENGINE_ISSUES = (149, 150, 151, 152, 187, 188, 190)
 LOCAL_WORKFLOW = re.compile(r'workflows/[A-Za-z0-9_./-]+\.ya?ml')
 CITED = re.compile(r'Agent Workflow #([0-9]+)')
