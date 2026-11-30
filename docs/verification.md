@@ -286,7 +286,9 @@ tests.test_review_skill_installation`. A real incoming-review preflight selects
 the specialized `review.yml` graph. Scripted boundaries exercise review mode,
 two independent reviewers, a separate verifier, selected-only skill evidence,
 completed reopen/resume and missing/foreign/wrong-digest evidence rejection.
-No fix claim or publication operation is dispatched. This gate must pass before
-output retention and adds no fixture-only skill to the package. Helpers and
+Recovery checks session cardinality, remaining budgets, dispatch count and the
+selected skill identity; ordinary-reviewer/verifier retained identity mappings
+remain unverified. No fix claim or publication operation is dispatched. This
+gate must pass before output retention and adds no fixture-only skill to the package. Helpers and
 providers remain fake; installed dispatch and native/live qualification remain
 pending.

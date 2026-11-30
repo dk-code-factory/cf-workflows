@@ -260,9 +260,13 @@ recreate a deleted original directory; restore its original backup instead.
   `review.yml` entry. The review-mode prepare input reaches the scripted helper;
   a review stage with fixes disabled runs a selected reviewer, an ordinary
   reviewer and a separate verifier. Fourteen helper responses and three native
-  responses finish with three distinct worker/session identities. Only the
-  selected reviewer has a skill observation. Completed reopen/resume retains
-  seventeen dispatches; no fix claim or publication operation is dispatched.
+  responses have three distinct worker/session identities in the initial
+  invocation records. Only the selected reviewer has a skill observation.
+  Completed reopen/resume checks seventeen dispatches, three stored sessions
+  and remaining budgets; the recovered skill summary binds the selected
+  reviewer identity. The ordinary reviewer and verifier's retained
+  worker-to-session mappings are unverified. No fix claim or publication
+  operation is dispatched.
   Missing, foreign-session and wrong-digest observations stop after five
   dispatches, before the sibling or verifier starts. These are additional
   scripted graph checks, not execution of the Python review policy or providers.

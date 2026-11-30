@@ -322,10 +322,13 @@ publication helpers list only verified findings and the final merge there.
 - [`tests/test_review_skill_installation.py`](../tests/test_review_skill_installation.py)
   uses the pinned development CLI to run a real incoming-review specialization
   through `review.yml` and the shared graph with scripted helper/native ports.
-  The prepare input retains review mode; two reviewers and a separate verifier
-  use distinct workers/sessions, with skill evidence only on the selected
-  reviewer. Completed reopen/resume retains seventeen dispatches. Missing,
-  foreign-session and wrong-digest evidence stops before the sibling or verifier.
+  The prepare input retains review mode; initial invocation records show
+  distinct reviewer/verifier workers and sessions, with skill evidence only on
+  the selected reviewer. Completed reopen/resume checks seventeen dispatches,
+  three stored sessions, remaining budgets and the selected skill identity.
+  Retained session mappings for the ordinary reviewer and verifier remain
+  unverified. Missing, foreign-session and wrong-digest evidence stops before
+  the sibling or verifier.
   The fixture checks no fix claim or publication dispatch; it does not execute
   the Python helper policy, provider or generated host launcher. All four cases
   must pass in the source-enabled package gate before build output is retained.

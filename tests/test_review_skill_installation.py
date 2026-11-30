@@ -57,7 +57,7 @@ class ReviewFixtures(Fixture):
         operations.extend(native + [{**copy.deepcopy(native[1]), 'call': 3}])
         return operations
 
-    def test_engine_review_keeps_selected_reviewer_and_independent_verifier_on_reopen(self):
+    def test_engine_review_checks_independent_dispatch_and_selected_skill_recovery(self):
         engine = os.environ.get('CF_REVIEW_SKILL_ENGINE')
         if not engine:
             self.skipTest('set CF_REVIEW_SKILL_ENGINE to pinned development CLI for incoming-review skill fixtures')
@@ -121,11 +121,15 @@ class ReviewFixtures(Fixture):
         self.assertEqual(len(report['cases']), 45)  # All 41 shipped cases plus four incoming-review cases.
         native = [item for item in actual['invocations'] if item['uses'] == 'agent/run']
         self.assertEqual(len(native), 3)
+        # Historical invocations establish initial dispatch independence. Public
+        # recovery checks expose session cardinality and remaining budgets, not
+        # the retained ordinary-reviewer/verifier worker-to-session mapping.
         self.assertEqual(len({item['worker'] for item in native}), 3)
         self.assertEqual(len({item['session'] for item in native}), 3)
         self.assertTrue(native[2]['prompt'].startswith('Verify the reviewers independently.'))
         self.assertEqual(actual['invocation-count'], 17)
         self.assertEqual(actual['worker-remaining'], [1, 1, 1])
+        # The recovered skill summary separately binds the selected identity.
         [observation] = actual['skills']
         self.assertEqual((observation['worker'], observation['session']),
                          (native[0]['worker'], native[0]['session']))

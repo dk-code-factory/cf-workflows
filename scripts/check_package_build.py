@@ -379,7 +379,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             summary['internal_configuration_fixture_cases'] = 4
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_review_skill_installation.ReviewFixtures.test_engine_review_keeps_selected_reviewer_and_independent_verifier_on_reopen'],
+                'test_review_skill_installation.ReviewFixtures.test_engine_review_checks_independent_dispatch_and_selected_skill_recovery'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'incoming-review supplied-skill fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
