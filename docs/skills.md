@@ -255,10 +255,25 @@ recreate a deleted original directory; restore its original backup instead.
   dispatches and the original two sessions. Missing observations, a foreign
   session and a wrong entry hash stop after five dispatches with incomplete skill
   evidence; successful business text cannot replace it.
+- Four incoming-review cases in `tests/test_review_skill_installation.py` stage
+  a real `dk_pr_review.preflight` specialization and execute its unchanged
+  `review.yml` entry. The review-mode prepare input reaches the scripted helper;
+  a review stage with fixes disabled runs a selected reviewer, an ordinary
+  reviewer and a separate verifier. Fourteen helper responses and three native
+  responses have three distinct worker/session identities in the initial
+  invocation records. Only the selected reviewer has a skill observation.
+  Completed reopen/resume checks seventeen dispatches, three stored sessions
+  and remaining budgets; the recovered skill summary binds the selected
+  reviewer identity. The ordinary reviewer and verifier's retained
+  worker-to-session mappings are unverified. No fix claim or publication
+  operation is dispatched.
+  Missing, foreign-session and wrong-digest observations stop after five
+  dispatches, before the sibling or verifier starts. These are additional
+  scripted graph checks, not execution of the Python review policy or providers.
 - Claude's synthetic no-child profile exists, but the unchanged shared graph
   rejects before dispatch: catalog definitions declare `reasoning-effort`, which
   the Claude native-task adapter does not support. The test preserves this
-  zero-dispatch rejection. Broader profile and per-entry fixture coverage remain
+  zero-dispatch rejection. Other profile and per-entry fixture coverage remain
   pending. No alternate graph or changed production role is used to claim success.
 - These results remain `fixture-control-flow`. Helper responses and native
   observations are scripted, not Python helper or provider executions. Public

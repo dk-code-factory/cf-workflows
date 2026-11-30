@@ -326,3 +326,15 @@ is copied. Static configuration resources ship in the checked closure, while
 public skill bindings and the four legacy graph bytes remain unchanged. These
 checks establish no public-route inspection, installed host dispatch, per-role
 admission attestation or native/live qualification.
+
+Four incoming-review supplied-skill cases are the last source-enabled gate,
+after the five PR-fix supplied-skill, four assessment and four configuration
+cases. They stage the real incoming-review specialization, then script two
+reviewer sessions and an independent verifier through its unchanged entry graph.
+Only the selected reviewer receives skill evidence. Recovery checks three
+stored sessions, remaining budgets, seventeen dispatches and the selected
+reviewer identity; ordinary-reviewer/verifier retained identity mappings remain
+unverified. Invalid selected evidence stops before the sibling and verifier.
+Failure or timeout of this gate prevents build-output retention. The source
+payload and its 41 shipped cases stay unchanged; scripted helper/provider
+responses establish no installed-host or live-review support.
