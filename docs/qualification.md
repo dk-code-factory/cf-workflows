@@ -147,8 +147,10 @@ and live evidence. Two additional gaps apply to all 29 host entries:
   admission, results and durable gates. The scoped sessions, bound start,
   independent result receipts and gate reads delivered by
   [#227](https://github.com/dk-code-factory/agent-workflow/issues/227) need consumer
-  wiring. Installed inspection can start the shared controller; the effect-free
-  installed preflight path remains [#237](https://github.com/dk-code-factory/agent-workflow/issues/237).
+  wiring. The effect-free installed inspection API from
+  [#237](https://github.com/dk-code-factory/agent-workflow/issues/237) is delivered
+  by [#239](https://github.com/dk-code-factory/agent-workflow/pull/239); its
+  consumer integration and installed-entry qualification remain pending.
 
 The checker requires both citations on each unfinished installed row. It derives
 neither host gap from YAML and infers no runtime compatibility from source.
@@ -192,7 +194,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`08280e8baefd0009140c66c727e3b8425fb0659e`. That source contains:
+`2e291a69a782e2de1d2693fed9d60bb44d79d348`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -204,7 +206,7 @@ The development build pins Agent Workflow
 | [#188](https://github.com/dk-code-factory/agent-workflow/issues/188) | Explicit synthetic read-only task policy with separate typed controller receipts | Four installed configuration success fixtures verify original receipt identities after completed-run recovery; three receipt failures reject; the production Python host procedure and provider do not execute |
 | [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) | Explicit synthetic skill profiles, typed skill observations and durable child fixture evidence | Consumer fixtures cover selected Codex occurrences in PR-fix and incoming review, ordinary siblings, completed recovery and rejected evidence variants; Claude catalog effort and broader profiles remain gaps |
 | [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) | Side-effect-free captured-plan CLI reports and identity-bound execution/recovery | Parameterized controls and explicit orchestration boundaries are delivered by #226; runtime-dependent work remains pending, and the suite has not integrated bound execution |
-| [#193](https://github.com/dk-code-factory/agent-workflow/issues/193) | Generated host dispatcher hook with captured asset reads and identity/lookup/start/inspect bridge | Scoped bound sessions, narrow results/receipts and gate reads are delivered by #227; the suite runtime bundle is not connected and effect-free installed inspection remains #237 |
+| [#193](https://github.com/dk-code-factory/agent-workflow/issues/193) | Generated host dispatcher hook with captured asset reads and identity/lookup/start/inspect bridge | Scoped bound sessions, narrow results/receipts and gate reads are delivered by #227, and pure inspection by #237/#239; the suite runtime bundle is not connected |
 
 The seven fixture issue numbers (#149–#152, #187, #188 and #190) are source
 provenance, not current missing engine features, so the row checker rejects
@@ -259,8 +261,8 @@ and fail-closed unconfigured fixture operations.
 **None.** No host, provider and engine combination has been verified, and
 `verified_combinations` is empty. Status on 2026-11-30:
 
-- The plugin pins `engine-version: 0.2.5`. Agent Workflow has no published
-  GitHub release. Its newest tag is `v0.2.5`; a tag does not establish a published release.
+- The plugin pins `engine-version: 0.2.7`. Agent Workflow has no published
+  GitHub release. Its newest tag is `v0.2.7`; a tag does not establish a published release.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
   merge guard and supplied-skill admission are present in development source.
   The [delivered source capabilities](#delivered-source-capabilities) also
@@ -277,8 +279,9 @@ and fail-closed unconfigured fixture operations.
   and the dispatcher hook under [#193](https://github.com/dk-code-factory/agent-workflow/issues/193).
   Both upstream contracts and their #226/#227 extensions are in the pin.
   Parameterized leaves now admit, and scoped dispatcher sessions/results/gates
-  are available. Consumer wiring and effect-free installed inspection (#237)
-  remain pending; a release alone does not supply those integrations.
+  and pure installed inspection (#237/#239) are available. Consumer wiring
+  and installed-entry qualification remain pending; a release alone does not
+  supply those integrations.
 - Agent Workflow [#134](https://github.com/dk-code-factory/agent-workflow/issues/134)
   is closed upstream managed-parity provenance; this suite's exact provider,
   host and live qualification remains pending. Supplied-skill
@@ -439,8 +442,8 @@ not establish a verified combination or change the matrix status.
   API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193), including
   the selected runtime/control and scoped session evidence, plus packaging the
   admission, configuration and specialization runtime for all 29 host entries.
-- Effect-free installed plan inspection (Agent Workflow #237); the current
-  installed bridge can start the shared controller on its first inspection.
+- Consumer qualification of the delivered effect-free installed plan inspection
+  API (Agent Workflow #237/#239).
 - Each row's native execution through its installed workflow on the exact
   released engine, with independent sessions, retained state, recovery and
   applicable permission boundaries evidenced for that row.

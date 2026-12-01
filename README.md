@@ -33,10 +33,11 @@ The pin also contains parameterized captured-plan admission
 dispatcher sessions, results and gate reads
 ([#227](https://github.com/dk-code-factory/agent-workflow/issues/227)). The suite
 has not integrated those routes. Admission libraries remain repository code
-outside the generated package launcher's path. Installed inspection may start
-the shared controller; an effect-free installed inspection path remains
-[#237](https://github.com/dk-code-factory/agent-workflow/issues/237), while the
-standalone plan-admission CLI already remains effect-free.
+outside the generated package launcher's path. The pin delivers the effect-free
+installed inspection API from
+[#237](https://github.com/dk-code-factory/agent-workflow/issues/237) through
+[#239](https://github.com/dk-code-factory/agent-workflow/pull/239).
+Consumer integration and installed-entry qualification remain pending.
 Synthetic required-secret bindings and read-only controller receipts
 ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
 by deterministic installed-workflow fixtures from the pinned source. Their

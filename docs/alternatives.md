@@ -420,8 +420,8 @@ would return and counts every dispatch per stage:
   sessions and `input/wait` gates need Agent Workflow
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130), which
-  are on its `main` but in no release (newest v0.2.5; the descriptor pins
-  0.2.5). Its `plugin test` runner rejects container jobs
+  are on its `main` but in no release (newest v0.2.7; the descriptor pins
+  0.2.7). Its `plugin test` runner rejects container jobs
   ([packaging](packaging.md#what-remains-blocked)), so no packaged fixture runs
   the YAML graph. The tests above call the helpers in-process. No local
   controller or launcher stands in for the engine.

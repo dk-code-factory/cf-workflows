@@ -510,6 +510,6 @@ repository host binding's new internal calls. The public presets still contain
 and per-role admission/packaged host dispatch integration remain pending. The
 pin includes the #226 parameterized-control contract and #227 scoped session,
 result and gate bridge; the suite must connect its actual procedures to them.
-Released/native/live qualification remains separate. Installed bridge inspection
-may start the shared controller; an effect-free installed preflight path remains
-#237, distinct from the existing standalone effect-free inspector.
+Released/native/live qualification remains separate. The effect-free installed
+preflight API from #237/#239 is delivered, while its consumer integration and
+installed-entry qualification remain pending.
