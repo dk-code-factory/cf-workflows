@@ -71,11 +71,8 @@ class InstalledSessionEngine(unittest.TestCase):
         self.assertEqual(identity['commit'], build_check.TOOLCHAIN_COMMIT)
         self.assertEqual(identity['dirty'], 'false')
         self.assertRegex(identity['source_fingerprint'], r'^[0-9a-f]{64}$')
-        node = shutil.which('node')
-        self.assertIsNotNone(node, 'the explicitly selected SDK protocol fixture requires Node')
         self.tools = self.base / 'tools'
         self.tools.mkdir()
-        (self.tools / 'node').symlink_to(Path(node).resolve())
         self.forbidden = self.base / 'forbidden-effect'
         for name in ('probe', 'codex', 'claude', 'gh', 'docker', 'podman', 'curl', 'wget'):
             tool = self.tools / name
@@ -118,6 +115,10 @@ class InstalledSessionEngine(unittest.TestCase):
         return installed
 
     def workspace(self, host):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'the explicitly selected SDK protocol fixture requires Node')
+        if not (self.tools / 'node').exists():
+            (self.tools / 'node').symlink_to(Path(node).resolve())
         workspace = self.base / ('target repository ' + host)
         workspace.mkdir()
         bridge = workspace / 'bridge/bridge.mjs'
@@ -155,12 +156,13 @@ class InstalledSessionEngine(unittest.TestCase):
             time.sleep(0.05)
 
     def stop_controller(self, workspace, process):
-        if process.poll() is not None:
-            return
         try:
+            # The CLI can replace an exited tracked process with a detached
+            # controller. Always stop the unique workspace's current owner.
             subprocess.run([self.cli, 'stop', '--workspace', str(workspace)], cwd=workspace,
                 env=self.environment, capture_output=True, timeout=5)
-            process.wait(timeout=10)
+            if process.poll() is None:
+                process.wait(timeout=10)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -169,6 +171,15 @@ class InstalledSessionEngine(unittest.TestCase):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+            # The stop response precedes shutdown. Serve removes this address
+            # only after joining its supervised executions; an exited Popen
+            # alone says nothing about a detached replacement's workers.
+            address = workspace / '.agent-workflow/controller.address'
+            deadline = time.monotonic() + 10
+            while address.exists():
+                self.assertLess(time.monotonic(), deadline,
+                                'workspace controller did not finish shutdown')
+                time.sleep(0.05)
 
     def request(self):
         original = 'Explain the saved configuration without changing it.'
@@ -207,6 +218,50 @@ class InstalledSessionEngine(unittest.TestCase):
         [run] = self.command(workspace, 'list')['items']
         self.assertEqual(run['status'], 'succeeded')
         return run['id']
+
+    def test_assertion_cleanup_stops_cold_started_replacement_after_tracked_process_exits(self):
+        workspace = self.base / 'replacement cleanup repository'
+        workspace.mkdir()
+        (workspace / 'agents.yml').write_text('agents:\n  unused:\n'
+            '    provider: codex-app-server\n    sandbox: read-only\n'
+            '    authentication: {mode: native}\n')
+        workflows = workspace / 'workflows'
+        workflows.mkdir()
+        (workflows / 'wait.yml').write_text('jobs:\n  wait:\n    steps:\n'
+            '      - uses: input/wait\n        with:\n'
+            '          prompt: Synthetic cleanup fixture\n'
+            '          evidence-id: cleanup-fixture-v1\n')
+        controller = self.start_controller(workspace)
+        controller.terminate()
+        controller.wait(timeout=10)
+        self.assertIsNotNone(controller.poll())
+        self.assertFalse((workspace / '.agent-workflow/controller.address').exists())
+
+        started = subprocess.run([self.cli, 'run', '--workspace', str(workspace), '--detach',
+            'workflows/wait.yml'], cwd=workspace, env=self.environment, capture_output=True,
+            text=True, timeout=30)
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertIn('Starting workspace controller', started.stderr)
+        run = json.loads(started.stdout)
+        self.assertEqual([item['id'] for item in self.command(workspace, 'list')['items']], [run['id']])
+        self.assertTrue((workspace / '.agent-workflow/controller.address').is_file())
+
+        # Run a real failing unittest body so its registered cleanup, rather
+        # than an explicit normal-path stop, must stop the detached owner.
+        def fail_after_cold_start():
+            self.fail('synthetic assertion after replacement cold start')
+        failed = unittest.FunctionTestCase(fail_after_cold_start)
+        failed.addCleanup(self.stop_controller, workspace, controller)
+        outcome = unittest.TestResult()
+        failed.run(outcome)
+        self.assertEqual(len(outcome.failures), 1)
+        self.assertEqual(outcome.errors, [])
+        self.assertFalse((workspace / '.agent-workflow/controller.address').exists())
+        # A fresh foreground owner proves the old owner released the workspace.
+        successor = self.start_controller(workspace)
+        self.stop_controller(workspace, successor)
+        self.assertFalse(self.forbidden.exists())
+        self.assertFalse((workspace / 'provider-effects').exists())
 
     def test_both_hosts_complete_reopen_and_restart_without_another_provider_turn(self):
         try:

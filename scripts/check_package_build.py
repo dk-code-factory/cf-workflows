@@ -463,10 +463,10 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'installed session fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             evidence = (completed.stderr + completed.stdout).decode(errors='replace')
-            require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
-                    'installed session fixtures must execute both hosts without skips: ' + evidence)
-            summary['installed_session_tests'] = 1
-            summary['installed_session_fixture_cases'] = 2
+            require(re.search(r'^Ran 2 tests in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed session fixtures must execute both tests without skips: ' + evidence)
+            summary['installed_session_tests'] = 2
+            summary['installed_session_fixture_cases'] = 3
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

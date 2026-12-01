@@ -327,7 +327,10 @@ checks completion, unchanged re-entry and a stopped/joined controller followed
 by restart, retaining one original run and one scripted provider turn per host.
 Installed file bytes and modes stay unchanged; suite recovery state is external
 to the checkout. Public commands and polling have local deadlines, and owned
-controllers are stopped and joined on failure. This gate must pass without
+controllers are stopped and joined on failure. A separate regression kills the
+tracked controller, lets the public CLI start a detached replacement, and checks
+workspace cleanup after an assertion failure. Cleanup waits for the controller
+address to disappear after supervised work has stopped. This gate must pass without
 skips before output retention. Lost acknowledgements remain covered by the
 separate fake-port tests; this fixture establishes no live-provider, real SDK
 adherence or released-engine qualification.

@@ -404,7 +404,8 @@ This structural fixture adds no native/live or released-engine qualification.
 A seventh required gate runs installed explanation sessions through both host
 packages, the production controller and a scripted SDK protocol bridge. It
 checks completion, unchanged re-entry and controller restart with the original
-run and one provider turn per host. Node is required; the bridge imports only
+run and one provider turn per host, plus cleanup of an automatically restarted
+controller after a fixture failure. Node is required; the bridge imports only
 standard modules and uses synthetic authentication. Failure, timeout, missing
 tests or skips prevent output retention. This adds deterministic session and
 recovery evidence, without real SDK/provider or released-engine qualification.
