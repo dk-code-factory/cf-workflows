@@ -315,3 +315,27 @@ rejecting loopback gateway check that no controller/provider/helper effects
 occur. The final output remains unavailable unless this gate passes. The
 [installed route](installed-dispatch.md) documents the separate fake-port
 asynchronous/reconciliation evidence and remaining runtime qualification.
+
+The seventh source-enabled package gate runs
+`tests/test_installed_session_engine.py`. Run it directly with
+`CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
+tests.test_installed_session_engine`. Node must be available. The bridge uses only Node standard modules,
+synthetic authentication and a fixed explanation result; no SDK is installed
+or loaded. Both generated host packages use the actual public dispatch route,
+production controller and retained session/result implementation. The fixture
+checks completion, unchanged re-entry and a stopped/joined controller followed
+by restart, retaining one original run and one scripted provider turn per host.
+Installed file bytes and modes stay unchanged; suite recovery state is external
+to the checkout. Public commands and polling have local deadlines, and owned
+controllers are stopped and joined on failure. A separate regression kills the
+tracked controller, lets the public CLI start a detached replacement, and checks
+workspace cleanup after an assertion failure. Cleanup waits for the controller
+address to disappear after supervised work has stopped. This gate must pass without
+skips before output retention. The seventh gate runs its two test methods in
+separate subprocesses, each with a 480-second outer bound around its own
+300-second local deadline and controller cleanups. The two-host method registers
+at most four controller cleanups; each has at most 35 seconds of bounded stop,
+wait and fallback work. Its 300 + 4 × 35 = 440-second bound fits within 480
+seconds. The replacement-cleanup method registers at most two such cleanups. Lost acknowledgements remain covered by the
+separate fake-port tests; this fixture establishes no live-provider, real SDK
+adherence or released-engine qualification.

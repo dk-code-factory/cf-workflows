@@ -398,5 +398,14 @@ the toolchain's normalized file and directory modes.
 A sixth required gate invokes the [bounded installed route](installed-dispatch.md)
 through both generated host packages with the recorded engine. It performs 14
 public dispatch scenarios across three tests, including supported inspection,
-broader-tool rejection, duplicate-key rejection and valid JSON neighbors. No build is retained before all six source-enabled gates pass.
+broader-tool rejection, duplicate-key rejection and valid JSON neighbors. No build is retained before all seven source-enabled gates pass.
 This structural fixture adds no native/live or released-engine qualification.
+
+A seventh required gate runs installed explanation sessions through both host
+packages, the production controller and a scripted SDK protocol bridge. It
+checks completion, unchanged re-entry and controller restart with the original
+run and one provider turn per host, plus cleanup of an automatically restarted
+controller after a fixture failure. Node is required; the bridge imports only
+standard modules and uses synthetic authentication. Failure, timeout, missing
+tests or skips prevent output retention. This adds deterministic session and
+recovery evidence, without real SDK/provider or released-engine qualification.
