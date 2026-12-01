@@ -456,6 +456,17 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                     'installed pure-entry fixtures must execute all three tests without skips: ' + evidence)
             summary['installed_dispatch_tests'] = 3
             summary['installed_dispatch_fixture_cases'] = 14
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_installed_session_engine.InstalledSessionEngine'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=480)
+            require(completed.returncode == 0, 'installed session fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+            require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed session fixtures must execute both hosts without skips: ' + evidence)
+            summary['installed_session_tests'] = 1
+            summary['installed_session_fixture_cases'] = 2
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

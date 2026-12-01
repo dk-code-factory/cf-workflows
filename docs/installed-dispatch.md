@@ -114,7 +114,25 @@ sessions, lost acknowledgements, original-claim recovery, missing retained
 packages and forged independent evidence. These tests establish application
 control flow; they do not establish real provider execution or adherence.
 
+`tests/test_installed_session_engine.py` adds actual installed `phase: run`
+execution for both generated hosts. A Node standard-library script implements
+the pinned provider protocol with synthetic authentication; the SDK itself is
+never loaded. The production controller executes and retains the session. The
+fixture checks completion, unchanged re-entry and controller restart with the
+same run and public evidence reference, one scripted provider turn, unchanged
+installed bytes/modes and external suite state. This is the seventh mandatory
+source-enabled build gate. It supplements the fake-port uncertainty cases with
+actual deterministic session/restart evidence. It adds no live-provider or
+native skill-adherence claim.
+
 The development build remains pinned to unreleased engine source. All 29 skill
 rows retain their unfinished qualification status, and no host/provider/engine
 combination is verified. Released-engine, complete installed-runtime recovery
 and separately authorized native/live/publication qualification remain pending.
+
+The current pinned engine can reject session preparation after its own
+admission lock stalls the scheduler heartbeat. This is tracked in
+[Agent Workflow #247](https://github.com/dk-code-factory/agent-workflow/issues/247).
+The seventh gate remains blocking until that failure is fixed and the complete
+fixture passes again. An earlier successful run does not waive the later
+readiness failure or establish completed runtime qualification.
