@@ -79,12 +79,22 @@ controller state, session, provider call, helper operation or configuration
 write. `inspected` is a structural result, not completion of the explanation.
 
 `phase: run` enters the configured controller only after pure admission. It
-preserves the original claim and durably records intent before session start.
+reserves the enclosing request before configured inspection and durably records
+the original intent before session start. The reservation uses the canonical
+workspace, selected skill and enclosing request ID; changed configuration,
+instructions or assignment claims cannot select a fresh session for that request.
 Pending native work returns `status: waiting`; reopening reconciles the original
 session. A lost acknowledgement or a receipt with missing lookup never permits
 a replacement start. Missing or changed retained derived bytes hold rather
 than regenerate an original. The configured controller independently checks the
 pure binding and its own execution identity before current-request work.
+
+Retained state uses `$XDG_STATE_HOME/cf-workflows` (fallback
+`~/.local/state/cf-workflows`). Encoded canonical workspace and enclosing request
+identities partition this repository and run namespace. Neither mutable request
+content nor the derived assignment claim chooses the namespace. State roots
+must be absolute, free of symlink components and disjoint from both the installed
+package and target checkout. Selecting a root creates no files.
 
 Results require independent retained definition, model, agent, attempt,
 invocation and tool-policy evidence. Structured business output cannot supply

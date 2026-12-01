@@ -13,17 +13,44 @@ from .configuration import SessionPending
 from .validator_binding import BindingError
 
 
+def _directory_path(value, name):
+    """Validate an absolute canonical directory path without creating it."""
+    path = Path(value)
+    if not path.is_absolute() or path != path.resolve():
+        raise admission.AdmissionError(name, 'requires an absolute canonical path without symlinks')
+    for component in [*reversed(path.parents), path]:
+        if component.is_symlink() or (component.exists() and not component.is_dir()):
+            raise admission.AdmissionError(name, 'cannot traverse a symlink or non-directory')
+    return path
+
+
+def _overlap(first, second):
+    return first == second or first in second.parents or second in first.parents
+
+
 class EngineTransport:
     admission_mode = 'explain'
 
     def __init__(self, context, engine, *, roots, install, retained_root=None, read_asset=None,
                  inspect_only=False, controls=None):
         self.context, self.engine = copy.deepcopy(context), engine
-        self.roots, self.install = dict(roots), Path(install)
+        self.roots = dict(roots)
+        self.install = _directory_path(install, 'installation')
+        workspace = _directory_path(context['scope']['workspace'], 'workspace')
+        # Neither mutable assignment claims nor caller-supplied repository/run
+        # values can select another reservation for the same enclosing request.
+        self.request_key = admission.digest({'workspace': str(workspace),
+            'request_id': context['scope']['request_id'], 'skill': context['skill']})
+        if retained_root is None:
+            base = os.environ.get('XDG_STATE_HOME')
+            base = _directory_path(base if base else Path.home() / '.local/state', 'state home')
+            retained_root = base / 'cf-workflows/installed-sessions' / self.request_key
+        self.retained_root = _directory_path(retained_root, 'retained state')
+        if _overlap(self.retained_root, workspace) or _overlap(self.retained_root, self.install):
+            raise admission.AdmissionError('retained state',
+                                           'must be separate from the workspace and installation')
         self.read_asset, self.inspect_only = read_asset, inspect_only
         self.controls = dict(controls or {})
-        self.retained_root = Path(retained_root or Path(context['scope']['workspace']) /
-                                  '.agent-workflow/cf-workflows/installed-sessions')
         self._binding = None
         self._derived = None
         self.admission_scope = {}
@@ -146,17 +173,27 @@ class EngineTransport:
         session['expected_pure_identity'] = report['identity']
         if self.inspect_only:
             raise SessionPending('inspected', {'phase': 'pure', 'plan': report})
-        key = admission.digest({'request': self.context['scope']['request_id'], 'claim': task['claim']})
         parent = derived_package.safe_directory(self.retained_root / 'sessions')
-        path = parent / (key + '.json')
-        with derived_package.lock(parent / (key + '.lock')):
+        path = parent / (self.request_key + '.json')
+        with derived_package.lock(parent / (self.request_key + '.lock')):
             if os.path.lexists(path):
                 record = derived_package.read(path)
+                admission.fields(record, 'session_reservation', ('schema_version', 'kind', 'session', 'attempted'))
+                if (type(record['schema_version']) is not int or record['schema_version'] != 1
+                        or record['kind'] != 'installed_session_request' or type(record['attempted']) is not bool):
+                    raise BindingError('invalid original request reservation')
                 retained = record['session']
                 comparable = {k: v for k, v in retained.items() if k != 'expected_identity'}
                 if comparable != session:
-                    raise BindingError('session claim was reused with different original content')
+                    raise BindingError('enclosing request was reused with different original content')
                 session = retained
+            else:
+                # Reserve the enclosing request before configured inspection,
+                # which can enter the existing controller lifecycle on a cold call.
+                record = {'schema_version': 1, 'kind': 'installed_session_request',
+                          'session': session, 'attempted': False}
+                derived_package.write(path, record)
+            if record['attempted']:
                 found = self.engine.lookup_session(session=copy.deepcopy(session))
                 if not found.get('found'):
                     raise SessionPending('waiting', {'phase': 'reconciliation', 'uncertain': True})
@@ -169,9 +206,9 @@ class EngineTransport:
                         or plan.get('selected_runtime') != report['selected_runtime']):
                     raise BindingError('configured controller did not bind the admitted session')
                 session['expected_identity'] = plan['identity']
-                # This receipt is authoritative even if a POST never acknowledges.
-                # Absence on lookup after this point never authorizes another POST.
-                derived_package.write(path, {'schema_version': 1, 'session': session})
+                # An attempted original remains authoritative even if its POST
+                # never acknowledges. Missing lookup never authorizes replacement.
+                derived_package.write(path, {**record, 'session': session, 'attempted': True})
                 try:
                     run = self.engine.start_session(session=copy.deepcopy(session))
                 except Exception:

@@ -12,32 +12,52 @@ class ClosedEngine:
 
 
 class RejectedRequest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.workspace = Path(temporary.name) / 'workspace'
+        self.workspace.mkdir()
+
     def context(self):
-        return {'version': 1, 'skill': 'dk-config', 'scope': {'skill': 'dk-config'},
+        return {'version': 1, 'skill': 'dk-config', 'scope': {
+                    'version': 1, 'skill': 'dk-config', 'request_id': 'request-1',
+                    'original_root': str(package.ROOT), 'workspace': str(self.workspace),
+                    'original_digest': '1' * 64, 'host_digest': '2' * 64, 'request_digest': '3' * 64},
                 'request': {'inputs': {'mode': 'explain', 'prompt': 'Explain.',
                                        'input': {'schema_version': 1, 'request': {'instructions': 'Explain.',
                                                   'repository': 'github.com/owner/repo'},
-                                                 'deployment': {}, 'configuration': None}}}}
+                                                 'deployment': {
+                                                     'controller': {'run-timeout': '2h'},
+                                                     'execution': {'mode': 'container', 'image':
+                                                         'ghcr.io/fixture/helper@sha256:' + 'a' * 64},
+                                                     'agents': {'native': {'provider': admission.CLAUDE_PROVIDER,
+                                                                           'sandbox': 'read-only'}}},
+                                                 'configuration': None}}}}
 
     def test_unsupported_modes_and_envelopes_reject_without_engine_calls(self):
-        for name, update in (
-                ('other skill', lambda c: c.update(skill='dk-pr-fix')),
-                ('other scope', lambda c: c['scope'].update(skill='dk-pr-fix')),
-                ('write mode', lambda c: c['request']['inputs'].update(mode='change')),
-                ('new turn allowance', lambda c: c['request']['inputs'].update(turns=9)),
-                ('invalid model type', lambda c: c['request']['inputs'].update(model=None)),
-                ('unknown input', lambda c: c['request']['inputs'].update(command='anything')),
-                ('unknown payload', lambda c: c['request']['inputs']['input'].update(configuration_path='/secret')),
-                ('schema boolean', lambda c: c['request']['inputs']['input'].update(schema_version=True)),
-                ('changed instruction', lambda c: c['request']['inputs'].update(prompt='Other.')),
-                ('invalid phase', lambda c: c['request']['inputs']['input'].update(phase='retry')),
-                ('missing deployment', lambda c: c['request']['inputs']['input'].update(deployment={})),
+        for name, expected_path, update in (
+                ('other skill', 'dispatcher', lambda c: c.update(skill='dk-pr-fix')),
+                ('other scope', 'dispatcher.scope', lambda c: c['scope'].update(skill='dk-pr-fix')),
+                ('write mode', 'inputs.mode', lambda c: c['request']['inputs'].update(mode='change')),
+                ('new turn allowance', 'inputs.turns', lambda c: c['request']['inputs'].update(turns=9)),
+                ('invalid model type', 'inputs.model', lambda c: c['request']['inputs'].update(model=None)),
+                ('unknown input', 'inputs', lambda c: c['request']['inputs'].update(command='anything')),
+                ('unknown payload', 'inputs.input', lambda c: c['request']['inputs']['input'].update(configuration_path='/secret')),
+                ('schema boolean', 'inputs.input.schema_version', lambda c: c['request']['inputs']['input'].update(schema_version=True)),
+                ('changed instruction', 'inputs.prompt', lambda c: c['request']['inputs'].update(prompt='Other.')),
+                ('invalid phase', 'inputs.input.phase', lambda c: c['request']['inputs']['input'].update(phase='retry')),
+                ('missing deployment', 'deployment', lambda c: c['request']['inputs']['input'].update(deployment={})),
         ):
             with self.subTest(name=name):
                 context = self.context()
                 update(context)
                 result = installed_dispatch.dispatch(context, ClosedEngine())
                 self.assertEqual(result['status'], 'rejected', result)
+                self.assertEqual(result['error']['path'], expected_path, result)
+
+    def test_valid_envelope_reaches_installation_verification(self):
+        with self.assertRaisesRegex(AssertionError, 'unexpected engine operation: read_asset'):
+            installed_dispatch.dispatch(self.context(), ClosedEngine())
 
     def test_snapshot_store_cannot_change_original_document_or_supply_a_revision(self):
         original = {'schema_version': 1, 'revision': 'caller-value', 'scopes': []}
