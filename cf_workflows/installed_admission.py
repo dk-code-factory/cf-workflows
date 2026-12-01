@@ -46,11 +46,6 @@ def dispatch(context, engine, *, retained_root=None):
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])
     entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls'))
-    # Routing requires actual PR-author/account observations. The admission
-    # protocol cannot turn request data into that authority or guess a branch.
-    if name == 'dk-pr-iter':
-        return {'status': 'blocked', 'error': {'path': 'target.routing',
-                'message': 'installed author routing requires its verified GitHub identity procedure'}}
     module_name, named = PROCEDURES[name]
     module = importlib.import_module('cf_workflows.' + module_name)
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
@@ -64,6 +59,18 @@ def dispatch(context, engine, *, retained_root=None):
     transport = SemanticTransport(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
                                   retained_root=retained_root)
+    if name == 'dk-pr-iter':
+        # Validate the unrouted shared input contract locally. This prepares no
+        # routed target and never substitutes caller data for GitHub identities.
+        admission.fields(entry_inputs.get('options', {}), 'entry_inputs.options', (), ())
+        admission.fields(entry_inputs.get('controls', {}), 'entry_inputs.controls', (), ())
+        local = admission.prepare(request=inputs['request'], configuration=inputs['configuration'],
+            invocation=invocation, deployment=inputs['deployment'], roles=dk_pr_fix.role_catalog(install),
+            roots=transport.roots, read_asset=transport.read_asset)
+        if local['preflight'] != 'prepared':
+            return {'status': local['preflight'], 'admission': local, 'target_execution': 'not_requested'}
+        return {'status': 'blocked', 'error': {'path': 'target.routing',
+                'message': 'installed author routing requires its verified GitHub identity procedure'}}
     kwargs = dict(request=copy.deepcopy(inputs['request']), deployment=copy.deepcopy(inputs['deployment']),
                   repository=repository, transport=transport, install=install, invocation=invocation)
     if module_name != 'entries':

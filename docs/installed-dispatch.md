@@ -136,6 +136,10 @@ sessions. Answers are proposal context, distinct from original native result
 references. Each revised proposal repeats structural target/validator/question
 admission. Validator slot identity includes the verified answered-gate lifecycle;
 returning to a previous proposal cannot reuse a different assessment's intent.
+While a known question is queued or its receipt is unavailable, every waiting
+response keeps its needs-clarification verdict, concrete paths, original validator
+reference, exact current proposal and accumulated answers. Verified earlier gates
+are replayed before reporting a later pending question; no gate is invented.
 No lost start acknowledgement permits a second start. A missing original session
 or changed scope/intent holds for reconciliation.
 
@@ -193,7 +197,7 @@ rules, including existing option validation and source provenance:
 | `dk-config`, `dk-preferences`, `dk-repo-onboard` | Existing entry options; invocation prompts only, with onboarding's no-prompt rule; `configuration` must be null here ([configuration](configuration-skills.md)) |
 | `dk-pr-approvers`, `dk-ci-flakes` | Existing entry options and invocation prompts; `configuration` must be null ([reviewers](reviewer-skills.md), [CI](ci-skills.md)) |
 | `dk-issue-alternatives`, `dk-pr-alternatives`, `dk-alternatives-review`, `dk-pr-review-alternatives` | Existing alternatives options and invocation prompts; `configuration` must be null ([alternatives](alternatives.md)) |
-| `dk-pr-iter` | Requires the verified author/account routing procedure; request-supplied identities cannot select it |
+| `dk-pr-iter` | No direct options or controls; shared invocation/configuration inputs are checked locally before the verified author/account routing blocker; request-supplied identities cannot select a route |
 
 `controls` is permitted only for configuration-family entries that declare those
 controls; other entries reject it. The existing `dk-config` explanation envelope
@@ -209,14 +213,25 @@ never replaced with a generic main assignment or configuration session.
 [Agent Workflow #258](https://github.com/dk-code-factory/agent-workflow/issues/258)
 tracks an honestly identified bound enclosing-workflow start/completion contract.
 This blocks main execution and full installed semantic qualification for those
-targets; it does not make every pending or multi-node graph unsupported.
+targets, alongside the consumer's current target and selected-runtime/profile
+support. Generic pure inspection exists; pending or multi-node structure alone
+does not make a graph unsupported.
 
 `phase: inspect` uses a temporary derived package removed before return and no
 ledger or subordinate index. `admit` may create durable semantic sessions only
 for a supported procedure. Phase and input changes require a fresh enclosing
-request ID. Re-entry of an existing durable request must preserve its exact raw
-request digest; removing a phase or changing proposal content cannot bypass a
-pending validator/question.
+request ID. A common immutable `outer-request.json` record checks the original
+raw scope before structural/default/acceptance-reuse shortcuts and before each
+semantic or target effect. It also reads prior target reservations and semantic
+SQLite scopes created before this guard existed. Re-entry must preserve the exact
+raw request digest, so removing prompts, selecting an already accepted proposal,
+changing phase or switching envelopes under the same ID blocks. Inspection reads
+existing guards/reservations without creating or changing durable state. Authorized
+answers revise the internal proposal while keeping the original raw scope and
+remain supported; a changed raw digest is never treated as an authorized answer.
+The v1 session index uses rollback journals. A foreign WAL-mode index holds for
+explicit recovery rather than allowing a read-only SQLite connection to create
+WAL/shared-memory files during inspection.
 
 ### Subordinate index and recovery boundary
 
@@ -239,7 +254,16 @@ is committed with `attempted: false` before controller admission; attempted beco
 true before start; the original returned run ID is retained. Response loss is
 reconciled through the original correlation and exact session, never a replacement.
 `index.lock` serializes reserve/reconcile operations, SQLite transactions persist
-them, and file/companion links or foreign/unversioned schemas reject.
+them, and file/companion links or foreign/unversioned schemas reject. Validation
+checks the actual v1 column types, primary keys, NOT NULL fields, unique
+correlation index and singleton CHECK constraint before any index mutation. A
+matching current row set cannot make a weaker foreign schema valid.
+
+`outer-request.json` has exactly `schema_version: 1`,
+`kind: installed_outer_request` and the canonical original `scope`.
+`outer-request.lock` serializes creation; the guard remains immutable. Pure
+inspection only reads it. Existing semantic/target reservations remain unchanged
+when they establish the original scope during migration to the common guard.
 
 The existing backup/restore catalog does not yet classify `installed-sessions`
 and its derived packages/index. Installed recovery integration remains pending

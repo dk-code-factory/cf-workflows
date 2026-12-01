@@ -25,6 +25,12 @@ SEMANTIC_BRIDGE = SEMANTIC_BRIDGE.replace(
     "    uncertainties: clarify ? [{id:'u1',paths:['invocation.prompts[0]'],question:'Clarify the prompt.'}] : [], resolved: []};\n"
     "}")
 
+SEMANTIC_BRIDGE = SEMANTIC_BRIDGE.replace("lines.once('line', line => {", "lines.once('line', async line => {")
+SEMANTIC_BRIDGE = SEMANTIC_BRIDGE.replace(
+    "  send({type: 'result'", "  if (validation && JSON.stringify(request).includes('SUBJECT_PENDING')) {\n"
+    "    while (!fs.existsSync('release-validator')) await new Promise(resolve => setTimeout(resolve, 25));\n"
+    "  }\n  send({type: 'result'")
+
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'set CF_PLAN_ENGINE to the recorded pinned CLI')
 class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
@@ -54,8 +60,13 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
 
     def request(self):
         document = super().request()
-        document['inputs']['input']['invocation'] = {'prompts': [
-            {'id': 'custom', 'slot': 'task', 'text': getattr(self, 'subject', 'SUBJECT_ACCEPT')}]}
+        subject = getattr(self, 'subject', 'SUBJECT_ACCEPT')
+        if subject is not None:
+            document['inputs']['input']['invocation'] = {'prompts': [
+                {'id': 'custom', 'slot': 'task', 'text': subject}]}
+        document['inputs']['input']['phase'] = getattr(self, 'phase', 'run')
+        if getattr(self, 'admission_only', False):
+            return {'inputs': {**document['inputs']['input'], 'kind': 'cf-workflows-admission', 'phase': 'admit'}}
         return document
 
     def settle(self, installed, workspace, request_id, expected):
@@ -67,6 +78,22 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
             self.assertEqual(result['status'], 'waiting', result)
             self.assertLess(time.monotonic(), deadline, result)
             time.sleep(.05)
+
+    def reject_scope_bypasses(self, installed, workspace, request_id):
+        original = self.subject
+        original_runs = {run['id'] for run in self.command(workspace, 'list')['items']}
+        try:
+            for subject, phase, admission_only in ((None, 'run', False), ('SUBJECT_ACCEPT', 'run', False),
+                                                    (original, 'inspect', False), (None, 'run', True)):
+                self.subject, self.phase, self.admission_only = subject, phase, admission_only
+                changed = self.dispatch(installed, workspace, request_id)
+                self.assertEqual(changed['status'], 'blocked', changed)
+                error = changed.get('error', changed.get('admission', {}).get('error'))
+                self.assertIn('scope', error['message'])
+                self.assertEqual({run['id'] for run in self.command(workspace, 'list')['items']}, original_runs)
+        finally:
+            self.subject, self.phase, self.admission_only = original, 'run', False
+        return original_runs
 
     def test_actual_acceptance_reuse_and_restart_codex_host(self):
         installed, workspace = self.installed('codex'), self.workspace('codex')
@@ -82,6 +109,17 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
         reused = self.settle(installed, workspace, 'semantic-reused', {'complete'})
         self.assertEqual(reused['admission']['semantic'], 'accepted')
         self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\ntarget\ntarget\n')
+        self.subject = 'SUBJECT_PENDING'
+        waiting = self.dispatch(installed, workspace, 'semantic-pending-validator')
+        self.assertEqual(waiting['status'], 'waiting', waiting)
+        self.assertEqual(waiting['admission']['pending']['phase'], 'validator', waiting)
+        original_runs = self.reject_scope_bypasses(installed, workspace, 'semantic-pending-validator')
+        self.assertEqual((workspace / 'provider-effects').read_text().count('target\n'), 2)
+        self.assertEqual(self.dispatch(installed, workspace, 'semantic-pending-validator')['status'], 'waiting')
+        self.assertEqual({run['id'] for run in self.command(workspace, 'list')['items']}, original_runs)
+        (workspace / 'release-validator').write_text('Release the original synthetic validator.\n')
+        self.settle(installed, workspace, 'semantic-pending-validator', {'complete'})
+        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\ntarget\ntarget\nvalidator\ntarget\n')
         self.stop_controller(workspace, controller)
 
     def test_actual_rejection_has_no_target_claude_host(self):
@@ -97,24 +135,32 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
         self.stop_controller(workspace, controller)
 
     def test_actual_question_revised_proposal_claude_host(self):
-        self.subject = 'SUBJECT_CLARIFY'
         installed, workspace = self.installed('claude'), self.workspace('claude')
         controller = self.start_controller(workspace)
+        self.subject, self.admission_only = 'SUBJECT_ACCEPT', True
+        cached = self.settle(installed, workspace, 'semantic-cached-admission', {'admitted'})
+        self.assertEqual(cached['admission']['semantic'], 'accepted')
+        self.subject, self.admission_only = 'SUBJECT_CLARIFY', False
         deadline = time.monotonic() + 120
         while True:
             result = self.dispatch(installed, workspace, 'semantic-question')
             self.assertEqual(result['status'], 'waiting', result)
+            if result.get('admission', {}).get('pending', {}).get('phase') == 'question':
+                self.assertEqual(result['admission']['semantic'], 'needs_clarification')
+                self.assertTrue(result['admission']['assessment']['uncertainties'])
+                self.assertIsNotNone(result['admission']['assessment']['validator'])
             if result.get('admission', {}).get('gate'):
                 break
             self.assertLess(time.monotonic(), deadline, result)
             time.sleep(.05)
         question = result['admission']['gate']
+        self.reject_scope_bypasses(installed, workspace, 'semantic-question')
         self.assertEqual(self.dispatch(installed, workspace, 'semantic-question')['admission']['gate'], question)
-        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\n')
+        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\nvalidator\n')
         self.stop_controller(workspace, controller)
         controller = self.start_controller(workspace)
         self.assertEqual(self.dispatch(installed, workspace, 'semantic-question')['admission']['gate'], question)
-        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\n')
+        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\nvalidator\n')
         answer = self.base / 'answer.json'
         answer.write_text(json.dumps({'action': 'replace', 'path': 'invocation.prompts[0].text',
                                      'text': 'ANSWER_SETTLED'}))
@@ -127,7 +173,7 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
         self.assertEqual(final['status'], 'complete')
         self.assertEqual(final['admission']['proposal']['invocation']['prompts'][0]['text'], 'ANSWER_SETTLED')
         self.assertEqual(final['admission']['clarifications'][0]['answer_id'], 'answer-1')
-        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\nvalidator\ntarget\n')
+        self.assertEqual((workspace / 'provider-effects').read_text(), 'validator\nvalidator\nvalidator\ntarget\n')
         self.assertEqual(self.settle(installed, workspace, 'semantic-question', {'complete'}), final)
         self.stop_controller(workspace, controller)
 

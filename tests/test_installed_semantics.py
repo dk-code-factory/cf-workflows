@@ -260,6 +260,24 @@ class AdmissionProtocol(RejectedRequest):
                 if name == 'bootstrap/configuration-validator.toml':
                     return admission.bootstrap_bytes()
                 return admission.read_file(self.install, name, 'definition')
+        expected_tasks = {
+            'dk-pr-fix': ['read-feedback', 'reconcile-decisions', 'address-feedback', 'reply-feedback',
+                          'assess-scope', 'describe-pr', 'review', 'inspect-commits', 'sync-guidance'],
+            'dk-pr-review': ['read-feedback', 'review', 'simplify'], 'dk-ci': [],
+            'dk-pr-decisions': ['reconcile-decisions'], 'dk-repo-onboard': ['onboard-repository'],
+            'dk-preferences': ['admit-preferences'], 'dk-pr-approvers': ['discover-approvers'],
+            'dk-ci-flakes': ['inspect-flakes'], 'dk-issue-alternatives': ['issue-alternatives'],
+            'dk-pr-alternatives': ['pr-alternatives'], 'dk-alternatives-review': ['issue-alternatives'],
+            'dk-pr-review-alternatives': ['pr-alternatives'], 'dk-pr-description': ['describe-pr'],
+            'dk-commit-message': ['draft-commit-message'], 'dk-issue': ['draft-issue'],
+            'dk-plain-english': ['plain-english'], 'dk-asd-ste100': ['asd-ste100'],
+            'dk-commit-split': ['inspect-commits'], 'dk-pr-split': ['assess-scope'],
+            'dk-code-simplify': ['simplify'], 'dk-pr-feedback-read': ['read-feedback'],
+            'dk-pr-feedback-address': ['read-feedback', 'reconcile-decisions', 'address-feedback'],
+            'dk-pr-feedback-reply': ['reply-feedback'],
+        }
+        rejected = {'dk-pr-reviewers-run': 'options.tasks[0]', 'dk-pr-publish': 'request.authorizations',
+                    'dk-pr-review-post': 'request.authorizations', 'dk-ci-approve': 'request.authorizations'}
         for name in installed_admission.PROCEDURES:
             if name == 'dk-config':
                 continue  # Its supported pure engine path has the recorded CLI gate.
@@ -272,8 +290,65 @@ class AdmissionProtocol(RejectedRequest):
                 self.assertIn(result['status'], ('blocked', 'rejected'), result)
                 failure = result.get('error', result.get('admission', {}).get('error'))
                 self.assertIsNotNone(failure, result)
-                self.assertNotEqual(failure['path'], 'dispatcher', result)
+                if name in rejected:
+                    self.assertEqual((result['status'], failure['path']), ('rejected', rejected[name]), result)
+                elif name == 'dk-pr-iter':
+                    self.assertEqual((result['status'], failure['path']), ('blocked', 'target.routing'), result)
+                else:
+                    self.assertEqual((result['status'], failure['path']), ('blocked', 'target.procedure'), result)
+                    prepared = result['admission']['target_preparation']
+                    self.assertEqual([task['adapter'] for task in prepared['tasks']], expected_tasks[name], name)
+                    if name in ('dk-pr-fix', 'dk-pr-review'):
+                        projection = prepared['declared_input_projection']
+                        self.assertEqual(projection['request_document']['instructions'], 'The exact original request.')
+                        self.assertEqual(projection['inputs']['request'], projection['request_reference'])
+                        if name == 'dk-pr-review':
+                            self.assertEqual(projection['inputs']['tasks'], ['read-feedback', {'stage': 'reviews'}])
+                            self.assertEqual(projection['inputs']['finalizers'], [])
+                            self.assertTrue(projection['request_document']['logical_run'].startswith('review_'))
+                        else:
+                            self.assertFalse(projection['request_document']['logical_run'].startswith('review_'))
+                    if name == 'dk-commit-message':
+                        self.assertEqual(result['admission']['entry']['options']['subject_target_length'],
+                                         {'value': 72, 'source': 'default'})
+                    if name == 'dk-pr-feedback-address':
+                        self.assertEqual(result['admission']['entry']['options']['additional_validation_commands'],
+                                         {'value': [], 'source': 'default'})
+                    if name == 'dk-code-simplify':
+                        self.assertEqual(result['admission']['entry']['options']['priority'],
+                                         {'value': 'change-first', 'source': 'default'})
+        for name, option, value in (
+                ('dk-commit-message', 'subject_target_length', 60),
+                ('dk-pr-feedback-address', 'additional_validation_commands', [['make', 'verify']]),
+                ('dk-code-simplify', 'allow_untouched_code', True)):
+            with self.subTest(name=name, option=option), patch.object(installed_admission, 'SemanticTransport', LocalPort):
+                context = self.envelope(name)
+                context['scope']['original_root'] = str(dk_pr_fix.INSTALL)
+                context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
+                                                          'instructions': 'The exact original request.'}
+                context['request']['inputs']['entry_inputs'] = {'options': {option: value}}
+                result = installed_dispatch.dispatch(context, ClosedEngine())
+                self.assertEqual(result['admission']['entry']['options'][option],
+                                 {'value': value, 'source': 'invocation'})
+                self.assertEqual([task['adapter'] for task in result['admission']['target_preparation']['tasks']],
+                                 ['simplify-related-code'] if name == 'dk-code-simplify' else expected_tasks[name])
         self.assertFalse((self.workspace / '.agent-workflow').exists())
+
+    def test_routing_validates_nested_contract_before_its_identity_blocker(self):
+        for change in ({'invocation': {'unknown': 1}},
+                       {'invocation': {'options': {'unknown': True}}},
+                       {'invocation': {'prompts': [{'id': 'custom', 'slot': 'task', 'text': 'Text.', 'unknown': 1}]}},
+                       {'entry_inputs': {'options': {'unknown': 1}}},
+                       {'entry_inputs': {'controls': {'model': 'caller-selected'}}}):
+            with self.subTest(change=change):
+                context = self.envelope('dk-pr-iter')
+                context['request']['inputs'].update(change)
+                result = installed_dispatch.dispatch(context, ClosedEngine())
+                self.assertEqual(result['status'], 'rejected', result)
+                self.assertNotEqual(result.get('error', result.get('admission', {}).get('error'))['path'],
+                                    'target.routing')
+        result = installed_dispatch.dispatch(self.envelope('dk-pr-iter'), ClosedEngine())
+        self.assertEqual(result['error']['path'], 'target.routing')
 
     def test_inspection_gets_only_temporary_retained_directory_and_no_ledger(self):
         retained = []

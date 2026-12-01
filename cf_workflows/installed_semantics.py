@@ -6,6 +6,7 @@ retains immutable subordinate intents and never retries an uncertain start.
 """
 import copy
 import hashlib
+import re
 import sqlite3
 from pathlib import Path
 
@@ -15,6 +16,15 @@ from .validator_binding import BindingError
 
 VALIDATION = validator_binding.VALIDATION
 CLARIFICATION = validator_binding.CLARIFICATION
+INDEX_SCHEMA = {
+    'request_scope': 'CREATE TABLE request_scope (singleton INTEGER PRIMARY KEY CHECK(singleton=1), content TEXT NOT NULL)',
+    'session_slots': 'CREATE TABLE session_slots (sequence INTEGER PRIMARY KEY, correlation TEXT UNIQUE NOT NULL, content TEXT NOT NULL)',
+}
+INDEX_COLUMNS = {
+    'request_scope': [(0, 'singleton', 'INTEGER', 0, None, 1), (1, 'content', 'TEXT', 1, None, 0)],
+    'session_slots': [(0, 'sequence', 'INTEGER', 0, None, 1), (1, 'correlation', 'TEXT', 1, None, 0),
+                      (2, 'content', 'TEXT', 1, None, 0)],
+}
 
 
 class DeferredLedger:
@@ -115,6 +125,7 @@ class SemanticTransport(EngineTransport):
             if prepared['preflight'] != 'prepared':
                 return prepared
             record = prepared['prepared']
+            self.check_enclosing_scope()
             admission.require(not record['custom']['skills'], 'custom.skills',
                               'installed supplied-skill dispatch remains pending its separate admission')
             if (self.context['skill'] != 'dk-config' or len(record['tasks']) != 1 or
@@ -152,7 +163,9 @@ class SemanticTransport(EngineTransport):
             capability_record = {'engine': self.admission_engine, 'engine_required': [], 'required': [],
                                  'bindings': {selected: {'provider': admission.CLAUDE_PROVIDER,
                                                          'scoped_evidence': scoped}}}
-            return admission._finish(record, capability_record)
+            result = admission._finish(record, capability_record)
+            self.check_enclosing_scope(reserve=not self.inspect_only)
+            return result
         except admission.AdmissionError as error:
             return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None,
                     'error': {'path': error.path, 'message': error.message}}
@@ -170,15 +183,102 @@ class SemanticTransport(EngineTransport):
             result['declared_input_projection'] = dk_pr_fix.prepared_projection(record)
         return result
 
+    def check_enclosing_scope(self, *, reserve=False):
+        """Guard all shortcuts with the immutable raw enclosing request, not a claim.
+
+        Inspect only reads prior records. Compatibility checks cover reservations
+        made before the common outer guard existed, without changing them.
+        """
+        root = self.enclosing_root
+        path = root / 'outer-request.json'
+        def check():
+            if path.exists() or path.is_symlink():
+                record = derived_package.read(path)
+                admission.fields(record, 'outer_request', ('schema_version', 'kind', 'scope'))
+                if (type(record['schema_version']) is not int or record['schema_version'] != 1 or
+                        record['kind'] != 'installed_outer_request' or record['scope'] != self.context['scope']):
+                    raise BindingError('enclosing request was reused with different original scope')
+            if (root / 'sessions').is_symlink():
+                raise BindingError('original target reservations cannot traverse linked directories')
+            target = root / 'sessions' / (self.request_key + '.json')
+            if target.exists() or target.is_symlink():
+                record = derived_package.read(target)
+                admission.fields(record, 'session_reservation', ('schema_version', 'kind', 'session', 'attempted'))
+                if (type(record['schema_version']) is not int or record['schema_version'] != 1 or
+                        record['kind'] != 'installed_session_request' or type(record['attempted']) is not bool or
+                        record['session']['intent']['scope'] != self.context['scope']):
+                    raise BindingError('original target reservation has another enclosing scope')
+            index = root / 'semantic' / 'sessions.sqlite3'
+            self._database_path(index)
+            if index.exists():
+                # SQLite mode=ro may still create WAL/SHM files. Our v1 index
+                # uses rollback journals; hold foreign WAL state for explicit
+                # recovery rather than writing auxiliaries during inspection.
+                with index.open('rb') as stream:
+                    header = stream.read(20)
+                if header[:16] != b'SQLite format 3\x00' or header[18:20] != b'\x01\x01':
+                    raise BindingError('original semantic index needs supported rollback-journal recovery')
+                try:
+                    with sqlite3.connect(index.as_uri() + '?mode=ro', uri=True) as database:
+                        self._validate_index_schema(database)
+                        self._check_index_scope(database)
+                except sqlite3.Error:
+                    raise BindingError('original semantic reservation is unreadable') from None
+        if reserve:
+            if self.inspect_only:
+                raise BindingError('pure inspection cannot reserve an enclosing request')
+            check()  # Reject foreign state before creating any new lock or guard.
+            derived_package.safe_directory(root)
+            with derived_package.lock(root / 'outer-request.lock'):
+                check()
+                if not path.exists():
+                    derived_package.write(path, {'schema_version': 1, 'kind': 'installed_outer_request',
+                                                 'scope': self.context['scope']})
+        else:
+            check()
+
+    def native_session(self, task):
+        self.check_enclosing_scope(reserve=not self.inspect_only)
+        return super().native_session(task)
+
     def _index(self):
         parent = derived_package.safe_directory(self.retained_root / 'semantic')
         return parent, parent / 'sessions.sqlite3'
 
     @staticmethod
     def _database_path(path):
+        if any(parent.is_symlink() for parent in path.parents):
+            raise BindingError('database cannot traverse linked directories')
         for candidate in (path, *(Path(str(path) + suffix) for suffix in ('-journal', '-wal', '-shm'))):
             if candidate.is_symlink() or (candidate.exists() and not candidate.is_file()):
                 raise BindingError('database and companions cannot be linked or special files')
+
+    @staticmethod
+    def _validate_index_schema(database):
+        if database.execute('PRAGMA user_version').fetchone()[0] != 1:
+            raise BindingError('unsupported semantic database version')
+        objects = database.execute("SELECT type, name, sql FROM sqlite_master").fetchall()
+        tables = {name: sql for kind, name, sql in objects if kind == 'table'}
+        if set(tables) != set(INDEX_SCHEMA) or any(kind not in ('table', 'index') for kind, _, _ in objects):
+            raise BindingError('semantic database schema differs')
+        normalize = lambda sql: re.sub(r'\s+', '', sql).lower()
+        for name, statement in INDEX_SCHEMA.items():
+            if (normalize(tables[name]) != normalize(statement) or
+                    database.execute('PRAGMA table_info(' + name + ')').fetchall() != INDEX_COLUMNS[name]):
+                raise BindingError('semantic database types or constraints differ')
+        if database.execute('PRAGMA index_list(request_scope)').fetchall():
+            raise BindingError('semantic database has foreign scope indexes')
+        indexes = database.execute('PRAGMA index_list(session_slots)').fetchall()
+        if (len(indexes) != 1 or indexes[0][2:] != (1, 'u', 0) or
+                database.execute('PRAGMA index_info(' + indexes[0][1] + ')').fetchall() != [(0, 1, 'correlation')]):
+            raise BindingError('semantic database correlation must be uniquely constrained')
+
+    def _check_index_scope(self, database):
+        if database.execute('SELECT count(*) FROM request_scope').fetchone()[0] != 1:
+            raise BindingError('semantic database has multiple scopes')
+        stored = database.execute('SELECT content FROM request_scope WHERE singleton=1').fetchone()
+        if stored is None or admission.load_json(stored[0]) != self.context['scope']:
+            raise BindingError('original semantic request scope differs')
 
     def _load_index(self, path):
         self._database_path(path)
@@ -188,26 +288,15 @@ class SemanticTransport(EngineTransport):
             if version == 0:
                 if database.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
                     raise BindingError('unversioned semantic database')
-                database.execute('CREATE TABLE request_scope (singleton INTEGER PRIMARY KEY CHECK(singleton=1), content TEXT NOT NULL)')
-                database.execute('CREATE TABLE session_slots (sequence INTEGER PRIMARY KEY, correlation TEXT UNIQUE NOT NULL, content TEXT NOT NULL)')
+                for statement in INDEX_SCHEMA.values():
+                    database.execute(statement)
                 database.execute('INSERT INTO request_scope VALUES (1, ?)',
                                  (admission.canonical(self.context['scope']).decode(),))
                 database.execute('PRAGMA user_version=1')
             elif version != 1:
                 raise BindingError('unsupported semantic database version')
-            tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            if tables != {'request_scope', 'session_slots'}:
-                raise BindingError('semantic database schema differs')
-            expected_columns = {'request_scope': ('singleton', 'content'),
-                                'session_slots': ('sequence', 'correlation', 'content')}
-            for table, columns in expected_columns.items():
-                if tuple(row[1] for row in database.execute('PRAGMA table_info(' + table + ')')) != columns:
-                    raise BindingError('semantic database columns differ')
-            if database.execute('SELECT count(*) FROM request_scope').fetchone()[0] != 1:
-                raise BindingError('semantic database has multiple scopes')
-            stored = database.execute('SELECT content FROM request_scope WHERE singleton=1').fetchone()
-            if stored is None or admission.load_json(stored[0]) != self.context['scope']:
-                raise BindingError('original semantic request scope differs')
+            self._validate_index_schema(database)
+            self._check_index_scope(database)
             rows = database.execute('SELECT sequence, correlation, content FROM session_slots ORDER BY sequence').fetchall()
             slots = [admission.load_json(row[2]) for row in rows]
             if any(row[0] != number or row[1] != slot.get('session', {}).get('correlation_key')
@@ -232,6 +321,8 @@ class SemanticTransport(EngineTransport):
         self._database_path(path)
         with sqlite3.connect(path) as database:
             database.execute('PRAGMA synchronous=FULL')
+            self._validate_index_schema(database)
+            self._check_index_scope(database)
             for sequence, slot in enumerate(index['slots']):
                 correlation = slot['session']['correlation_key']
                 current = database.execute('SELECT correlation FROM session_slots WHERE sequence=?',
@@ -246,6 +337,7 @@ class SemanticTransport(EngineTransport):
         """Reserve one immutable subordinate intent before entering controller lifecycle."""
         session = copy.deepcopy(session)
         session['expected_pure_identity'] = report['identity']
+        self.check_enclosing_scope(reserve=not self.inspect_only)
         if self.inspect_only:
             raise semantic.SessionPending('inspected', {'phase': 'pure', 'plan': report})
         parent, path = self._index()
@@ -338,7 +430,8 @@ class SemanticTransport(EngineTransport):
         session = slot['session']
         found = self.engine.lookup_session(session=copy.deepcopy(session))
         if not found.get('found'):
-            raise semantic.SessionPending('waiting', {'phase': 'reconciliation', 'uncertain': True})
+            raise semantic.SessionPending('waiting', {'phase': 'reconciliation', 'uncertain': True,
+                                                      'question': copy.deepcopy(session['intent']['inputs'])})
         run = found['retained']
         if slot['run_id'] is not None and run['run_id'] != slot['run_id']:
             raise BindingError('question belongs to another retained run')
@@ -361,7 +454,8 @@ class SemanticTransport(EngineTransport):
             status = result['session'].get('status')
             if status not in ('queued', 'running', 'waiting'):
                 raise BindingError('question session has no gate: ' + str(status))
-            raise semantic.SessionPending('waiting', {'phase': 'question', 'run_id': run['run_id']})
+            raise semantic.SessionPending('waiting', {'phase': 'question', 'run_id': run['run_id'],
+                                                      'question': copy.deepcopy(inputs)})
         return mapped, result['gates']
 
     def input_gates(self, request_id):
@@ -375,7 +469,12 @@ class SemanticTransport(EngineTransport):
                 if slot['application_request'] == request_id and slot['session']['purpose'] == 'clarification':
                     if not slot['attempted']:
                         continue
-                    mapped, _ = self._read_slot(slot)
+                    try:
+                        mapped, _ = self._read_slot(slot)
+                    except semantic.SessionPending as failure:
+                        raise semantic.SessionPending(failure.status, {**failure.evidence,
+                            'gates': copy.deepcopy(records),
+                            'question': copy.deepcopy(slot['session']['intent']['inputs'])}) from None
                     records.extend(mapped)
             self._answered_gates = {(item['gate_id'], item['answer']['answer_id']): {
                 'gate_id': item['gate_id'], 'evidence_id': item['evidence_id'],

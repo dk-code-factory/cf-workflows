@@ -305,10 +305,11 @@ pending runtime controls retain their distinct admission outcomes.
 The request, workspace, home and state remain untouched. This is source contract
 qualification, not provider execution, installed admission or a released engine.
 
-The sixth source-enabled package gate runs three tests in
+The sixth source-enabled package gate runs four tests in
 `tests/test_installed_dispatch_engine.py`: supported and rejected configuration
 inspection, duplicate-key rejection and valid JSON neighbors through the
-generated public route for each host, 14 dispatches in total. It uses staged canonical Python and captured bootstrap data, exact
+generated public route for each host, plus custom inspection through both
+envelopes on both hosts: 18 dispatches in total. It uses staged canonical Python and captured bootstrap data, exact
 generated host manifests, relocated packages and the real pure engine operation.
 Workspace/package snapshots, isolated imports, executable sentinels and a
 rejecting loopback gateway check that no controller/provider/helper effects
@@ -350,3 +351,14 @@ checked through both installed envelopes on both hosts with zero controller,
 provider, acceptance-ledger or configuration effects. These are deterministic
 control-flow/recovery cases; all 29 acceptance statuses and live/native/provider/
 GitHub-publication qualification remain unchanged.
+
+Installed request-guard regressions retain pending validator and question runs
+while trying default inputs, a previously accepted proposal, another phase and
+another envelope under the same enclosing ID. The actual engine must return the
+scope blocker with the original run set and provider/target counts unchanged;
+the unchanged original still completes or accepts its recorded gate answer.
+Focused transient-gate tests keep known verdict paths, validator references,
+revised proposals and earlier answers before a gate materializes. Hostile SQLite
+fixtures remove each v1 type/constraint while keeping populated rows valid and
+assert rejection before mutation. Per-entry fixtures pin actual task presets,
+fix/review request projections and representative specialized option provenance.

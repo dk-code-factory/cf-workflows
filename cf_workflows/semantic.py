@@ -52,7 +52,7 @@ class SessionPending(Exception):
 
 
 def pending(admitted, failure):
-    return {**copy.deepcopy(admitted), 'preflight': failure.status, 'semantic': 'blocked',
+    return {**copy.deepcopy(admitted), 'preflight': failure.status,
             'pending': copy.deepcopy(failure.evidence)}
 
 
@@ -385,7 +385,7 @@ def ask(admitted, proposal, request_id, verdict, validator, clarifications, tran
         fields(opened, 'gate', ('gate_id',))
         gate_id = text(opened['gate_id'], 'gate.gate_id', 256)
     except SessionPending as failure:
-        return pending(admitted, failure)
+        return pending(outcome(admitted, proposal, request_id, verdict, clarifications, validator, split=split), failure)
     except Exception as failure:  # The verdict stands, but nothing durable asks the user yet.
         error = {'path': 'gate', 'message': 'input gate could not be opened: ' + type(failure).__name__}
         return outcome(admitted, proposal, request_id, None, clarifications, validator, error=error, split=split)
@@ -425,7 +425,7 @@ def assess(admitted, proposal, request_id, clarifications, transport, ledger=Non
     try:
         session = transport.validator_session(copy.deepcopy(task))
     except SessionPending as failure:
-        return pending(admitted, failure)
+        return pending(outcome(admitted, proposal, request_id, None, clarifications, split=split), failure)
     except Exception as failure:
         error = {'path': 'validator', 'message': 'validator session failed: ' + type(failure).__name__}
         return outcome(admitted, proposal, request_id, None, clarifications, error=error, split=split)
@@ -447,6 +447,35 @@ def assess(admitted, proposal, request_id, clarifications, transport, ledger=Non
         ledger.accept(split['subjects'], split['reused'], evidence_id=identity, request_id=request_id, validator=validator,
                       clarifications=clarifications)
     return outcome(admitted, proposal, request_id, verdict, clarifications, validator, split=split)
+
+
+def pending_question(admitted, proposal, request_id, clarifications, failure, ledger):
+    """Report a known question before its gate exists, without inventing a gate."""
+    identity = evidence_id(admitted)
+    stored = ledger.question(identity) if ledger is not None else None
+    question = failure.evidence.get('question')
+    if question is not None:
+        try:
+            fields(question, 'pending_question', ('prompt', 'evidence_id', 'payload'))
+            payload = fields(question['payload'], 'pending_question.payload', ('request_id', 'assessment'))
+            require(question['evidence_id'] == identity and payload['request_id'] == request_id,
+                    'pending_question', 'question belongs to another proposal')
+            stored = payload['assessment']
+        except (AdmissionError, TypeError, KeyError) as error:
+            return outcome(admitted, proposal, request_id, None, clarifications,
+                           error={'path': 'pending_question', 'message': str(error)})
+    verdict, validator = None, None
+    if stored is not None:
+        try:
+            verdict = check_verdict(stored['verdict'], set(locations(admitted)),
+                                    {item['answer_id'] for item in clarifications})
+            require(verdict['verdict'] == 'needs_clarification', 'pending_question',
+                    'pending question requires its original clarification verdict')
+            validator = check_validator(stored['validator'], 'pending_question.validator')
+        except (AdmissionError, TypeError, KeyError) as error:
+            return outcome(admitted, proposal, request_id, None, clarifications,
+                           error={'path': 'pending_question', 'message': str(error)})
+    return pending(outcome(admitted, proposal, request_id, verdict, clarifications, validator), failure)
 
 
 def admit(*, request, configuration, invocation, deployment, roles, roots, transport, ledger=None, defaults=None,
@@ -484,10 +513,14 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
         split = acceptance.plan(admitted, ledger)
         if not split['subjects']:
             return outcome(admitted, proposal, request_id, REUSED, [], split=split)
+    gate_pending = None
     try:
-        gates = check_gates(transport.input_gates(request_id), request_id)
-    except SessionPending as failure:
-        return pending(admitted, failure)
+        try:
+            raw_gates = transport.input_gates(request_id)
+        except SessionPending as failure:
+            gate_pending = failure
+            raw_gates = failure.evidence.get('gates', [])
+        gates = check_gates(raw_gates, request_id)
     except Exception as failure:
         message = failure.message if isinstance(failure, AdmissionError) else type(failure).__name__
         return outcome(admitted, proposal, request_id, None, [],
@@ -499,6 +532,8 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
         position = next((number for number in range(cursor, len(gates))
                          if gates[number]['evidence_id'] == identity), None)
         if position is None:
+            if gate_pending is not None:
+                return pending_question(admitted, proposal, request_id, clarifications, gate_pending, ledger)
             # Nothing unconsumed asks about this proposal, including one that a revision returned to.
             return assess(admitted, proposal, request_id, clarifications, transport, ledger)
         gate, cursor = gates[position], position + 1
