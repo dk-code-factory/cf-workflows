@@ -305,10 +305,10 @@ pending runtime controls retain their distinct admission outcomes.
 The request, workspace, home and state remain untouched. This is source contract
 qualification, not provider execution, installed admission or a released engine.
 
-The sixth source-enabled package gate runs both tests in
+The sixth source-enabled package gate runs three tests in
 `tests/test_installed_dispatch_engine.py`: supported and rejected configuration
-inspection through the generated public route for each host, four dispatches in
-total. It uses staged canonical Python and captured bootstrap data, exact
+inspection, duplicate-key rejection and valid JSON neighbors through the
+generated public route for each host, 14 dispatches in total. It uses staged canonical Python and captured bootstrap data, exact
 generated host manifests, relocated packages and the real pure engine operation.
 Workspace/package snapshots, isolated imports, executable sentinels and a
 rejecting loopback gateway check that no controller/provider/helper effects

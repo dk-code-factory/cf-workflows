@@ -452,10 +452,10 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'installed pure-entry fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             evidence = (completed.stderr + completed.stdout).decode(errors='replace')
-            require(re.search(r'^Ran 2 tests in ', evidence, re.M) and 'skipped' not in evidence,
-                    'installed pure-entry fixtures must execute both tests without skips: ' + evidence)
-            summary['installed_dispatch_tests'] = 2
-            summary['installed_dispatch_fixture_cases'] = 4
+            require(re.search(r'^Ran 3 tests in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed pure-entry fixtures must execute all three tests without skips: ' + evidence)
+            summary['installed_dispatch_tests'] = 3
+            summary['installed_dispatch_fixture_cases'] = 14
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

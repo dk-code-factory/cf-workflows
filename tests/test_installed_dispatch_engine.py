@@ -154,16 +154,21 @@ class InstalledDispatcherEngine(unittest.TestCase):
                                                                           'sandbox': 'read-only'}}},
                                      'configuration': None, 'phase': 'inspect'}}}
 
-    def dispatch(self, installed, workspace, request, request_id):
+    def dispatch(self, installed, workspace, request, request_id, *, raw=None, duplicate=False):
         document = self.base / (request_id + '.json')
-        document.write_text(json.dumps(request))
+        document.write_text(json.dumps(request) if raw is None else raw)
         before_install, before_workspace = snapshot(installed), snapshot(workspace)
         environment = {**self.environment, 'PYTHONPATH': str(workspace), 'PYTHONHOME': str(workspace)}
         completed = subprocess.run([self.cli, 'plugin', 'dispatch', '--plugin-root', str(installed),
                                     '--workspace', str(workspace), '--request-id', request_id,
                                     '--request-file', str(document), 'dk-config'],
                                    cwd=workspace, env=environment, capture_output=True, text=True, timeout=30)
-        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        if duplicate:
+            self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn('duplicate dispatcher JSON key', completed.stderr)
+            self.assertEqual(completed.stdout, '')
+        else:
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertNotIn(self.environment['INSTALLED_FIXTURE_TOKEN'], completed.stdout + completed.stderr)
         self.assertEqual(snapshot(installed), before_install, 'inspection changed read-only installed resources')
         self.assertEqual(snapshot(workspace), before_workspace, 'inspection initialized controller or suite state')
@@ -172,7 +177,7 @@ class InstalledDispatcherEngine(unittest.TestCase):
             self.assertFalse((self.base / absent).exists(), absent)
         self.assertFalse(self.marker.exists(), 'inspection called a configured process/provider/helper')
         self.assertEqual(self.network, [], 'inspection contacted the configured gateway')
-        return json.loads(completed.stdout)
+        return None if duplicate else json.loads(completed.stdout)
 
     def test_actual_public_dual_host_route_purely_inspects_the_scoped_configuration_leaf(self):
         for host in ('codex', 'claude'):
@@ -206,6 +211,27 @@ class InstalledDispatcherEngine(unittest.TestCase):
                 for private in (self.environment['INSTALLED_FIXTURE_TOKEN'], 'INSTALLED_FIXTURE_TOKEN',
                                 self.endpoint, str(workspace), str(installed), self.request()['inputs']['prompt']):
                     self.assertNotIn(private, encoded)
+
+    def test_duplicate_keys_reject_before_dispatch_and_valid_json_neighbors_still_inspect(self):
+        for host in ('codex', 'claude'):
+            installed = self.installed(host)
+            workspace = self.workspace(host)
+            request = self.request()
+            raw = json.dumps(request)
+            mutations = (
+                ('root', raw[:-1] + ', "inputs": ' + json.dumps(request['inputs']) + '}'),
+                ('nested', raw.replace('"schema_version": 1', '"schema_version": 2, "schema_version": 1', 1)),
+                ('array', raw.replace('"configuration": null', '"configuration": [{"x": 1, "x": 2}]', 1)),
+                ('escaped', raw.replace('"mode": "explain"', r'"mode": "change", "mo\u0064e": "explain"', 1)),
+            )
+            for kind, malformed in mutations:
+                with self.subTest(host=host, duplicate=kind):
+                    self.dispatch(installed, workspace, request, 'duplicate-' + kind + '-' + host,
+                                  raw=malformed, duplicate=True)
+            # Raw-byte provenance permits ordinary formatting and escaped names.
+            valid = json.dumps(request, indent=2).replace('"mode"', r'"mo\u0064e"', 1) + '\n'
+            result = self.dispatch(installed, workspace, request, 'valid-neighbor-' + host, raw=valid)
+            self.assertEqual(result['status'], 'inspected', result)
 
     def test_selected_broader_read_grant_rejects_without_controller_or_provider_effects(self):
         for host in ('codex', 'claude'):

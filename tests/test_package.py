@@ -801,7 +801,7 @@ class PackageBuild(unittest.TestCase):
                         if fault == 'timeout':
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
-                    report = b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
+                    report = b'Ran 3 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
                 with patch.object(build_check, 'build_cli', return_value=cli), \
@@ -817,8 +817,8 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
                 self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
                 self.assertEqual(summary['native_plan_fixture_cases'], 11)
-                self.assertEqual(summary['installed_dispatch_tests'], 2)
-                self.assertEqual(summary['installed_dispatch_fixture_cases'], 4)
+                self.assertEqual(summary['installed_dispatch_tests'], 3)
+                self.assertEqual(summary['installed_dispatch_fixture_cases'], 14)
                 expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
                 build_check.check_output(destination, package.check(expected)['descriptor'], expected)
                 before = build_check.tree(destination)
@@ -945,7 +945,7 @@ class PackageBuild(unittest.TestCase):
                         if fault == 'timeout':
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         if fault == 'skipped':
-                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 2 tests in 0.01s\n\nOK (skipped=2)\n')
+                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 3 tests in 0.01s\n\nOK (skipped=2)\n')
                         return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
@@ -967,8 +967,8 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
         self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
         self.assertEqual(summary['native_plan_fixture_cases'], 11)
-        self.assertEqual(summary['installed_dispatch_tests'], 2)
-        self.assertEqual(summary['installed_dispatch_fixture_cases'], 4)
+        self.assertEqual(summary['installed_dispatch_tests'], 3)
+        self.assertEqual(summary['installed_dispatch_fixture_cases'], 14)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual(summary['fixture_project'], 'source-workflows')
         self.assertEqual([item['case'] for item in summary['fixture_policy']], list(build_check.POLICY_CASES))
