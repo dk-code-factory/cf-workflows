@@ -456,15 +456,20 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                     'installed pure-entry fixtures must execute all three tests without skips: ' + evidence)
             summary['installed_dispatch_tests'] = 3
             summary['installed_dispatch_fixture_cases'] = 14
-            completed = subprocess.run([
-                sys.executable, '-B', '-m', 'unittest',
-                'test_installed_session_engine.InstalledSessionEngine'],
-                cwd=ROOT, env=environment, capture_output=True, timeout=480)
-            require(completed.returncode == 0, 'installed session fixtures failed: '
-                    + (completed.stderr + completed.stdout).decode(errors='replace'))
-            evidence = (completed.stderr + completed.stdout).decode(errors='replace')
-            require(re.search(r'^Ran 2 tests in ', evidence, re.M) and 'skipped' not in evidence,
-                    'installed session fixtures must execute both tests without skips: ' + evidence)
+            # Each method owns a fresh local deadline and its controller cleanup.
+            # Give each a separate outer process bound, never a shared remainder.
+            for method in (
+                    'test_both_hosts_complete_reopen_and_restart_without_another_provider_turn',
+                    'test_assertion_cleanup_stops_cold_started_replacement_after_tracked_process_exits'):
+                completed = subprocess.run([
+                    sys.executable, '-B', '-m', 'unittest',
+                    'test_installed_session_engine.InstalledSessionEngine.' + method],
+                    cwd=ROOT, env=environment, capture_output=True, timeout=480)
+                require(completed.returncode == 0, 'installed session fixture failed: '
+                        + (completed.stderr + completed.stdout).decode(errors='replace'))
+                evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+                require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                        'installed session fixture must execute without skips: ' + evidence)
             summary['installed_session_tests'] = 2
             summary['installed_session_fixture_cases'] = 3
             if output is not None:

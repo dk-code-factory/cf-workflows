@@ -331,6 +331,11 @@ controllers are stopped and joined on failure. A separate regression kills the
 tracked controller, lets the public CLI start a detached replacement, and checks
 workspace cleanup after an assertion failure. Cleanup waits for the controller
 address to disappear after supervised work has stopped. This gate must pass without
-skips before output retention. Lost acknowledgements remain covered by the
+skips before output retention. The seventh gate runs its two test methods in
+separate subprocesses, each with a 480-second outer bound around its own
+300-second local deadline and controller cleanups. The two-host method registers
+at most four controller cleanups; each has at most 35 seconds of bounded stop,
+wait and fallback work. Its 300 + 4 × 35 = 440-second bound fits within 480
+seconds. The replacement-cleanup method registers at most two such cleanups. Lost acknowledgements remain covered by the
 separate fake-port tests; this fixture establishes no live-provider, real SDK
 adherence or released-engine qualification.

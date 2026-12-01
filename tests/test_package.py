@@ -804,7 +804,7 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
                     report = (b'Ran 3 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
-                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_session_engine.')
+                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_session_engine.')
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
@@ -815,7 +815,7 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 8)
+                self.assertEqual(len(gates), 9)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
@@ -963,36 +963,42 @@ class PackageBuild(unittest.TestCase):
                 self.assertFalse(destination.exists())
 
     def test_installed_session_gate_must_pass_without_skips_before_retaining_output(self):
-        for fault in ('failure', 'timeout', 'skipped', 'missing'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' installed session output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
+        for target in (0, 1):
+            for fault in ('failure', 'timeout', 'skipped', 'missing'):
+                with self.subTest(target=target, fault=fault):
+                    cli, _ = self.toolchain()
+                    destination = self.base / (str(target) + fault + ' installed session output')
+                    real_run = subprocess.run
+                    gates, sessions = [], []
+                    def gate(argv, **kwargs):
+                        if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                            return real_run(argv, **kwargs)
+                        self.assertFalse(destination.exists())
+                        gates.append(argv[-1])
+                        if argv[-1].startswith('test_installed_session_engine.'):
+                            self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                            self.assertEqual(kwargs['timeout'], 480)
+                            self.assertNotIn(argv[-1], sessions)
+                            sessions.append(argv[-1])
+                            if len(sessions) - 1 == target:
+                                if fault == 'timeout':
+                                    raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                                if fault == 'skipped':
+                                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n')
+                                if fault == 'missing':
+                                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 0 tests in 0.01s\n\nOK\n')
+                                return subprocess.CompletedProcess(argv, 1, b'', b'installed session fixture failure')
+                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK\n')
+                        report = b'Ran 3 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
+                        return subprocess.CompletedProcess(argv, 0, b'', report)
+                    with patch.object(build_check, 'build_cli', return_value=cli), \
+                         patch.object(build_check.subprocess, 'run', side_effect=gate):
+                        error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                        with self.assertRaises(error):
+                            build_check.main(self.base / 'unused source', output=destination)
+                    self.assertEqual(len(gates), 7 + target)
+                    self.assertEqual(len(sessions), target + 1)
                     self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_installed_session_engine.'):
-                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
-                        self.assertEqual(kwargs['timeout'], 480)
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        if fault == 'skipped':
-                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 2 tests in 0.01s\n\nOK (skipped=2)\n')
-                        if fault == 'missing':
-                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 0 tests in 0.01s\n\nOK\n')
-                        return subprocess.CompletedProcess(argv, 1, b'', b'installed session fixture failure')
-                    report = b'Ran 3 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
-                    return subprocess.CompletedProcess(argv, 0, b'', report)
-                with patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 7)
-                self.assertFalse(destination.exists())
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
