@@ -255,11 +255,16 @@ and per-entry qualification retain their own issue scope. Native-plan reports
 and bound execution (#191), plus the generated dispatcher hook (#193), are now
 source capabilities too. Their #226/#227 extensions admit classified native
 input controls and expose scoped bound sessions, narrow results/receipts and
-durable gate reads. The suite runtime bundle still needs actual consumer wiring.
+durable gate reads. Development builds stage the canonical runtime and wire the
+bounded public `dk-config` explanation procedure through the generated host
+dispatcher; other entry procedures retain their own integration requirements.
 The pin also delivers effect-free installed preflight
 ([#237](https://github.com/dk-code-factory/agent-workflow/issues/237),
-[#239](https://github.com/dk-code-factory/agent-workflow/pull/239)); the suite has
-not yet integrated or qualified that installed-entry route.
+[#239](https://github.com/dk-code-factory/agent-workflow/pull/239)). The
+[bounded installed route](installed-dispatch.md) consumes it before configured
+controller inspection. Its real-package fixtures establish pure structural
+inspection; real native execution and broader installed qualification remain
+pending.
 One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
@@ -354,7 +359,7 @@ Failure or timeout of this gate prevents build-output retention. The source
 payload and its 41 shipped cases stay unchanged; scripted helper/provider
 responses establish no installed-host or live-review support.
 
-The fifth and final source-enabled gate runs eleven captured native-plan
+The fifth source-enabled gate runs eleven captured native-plan
 inspections on that recorded CLI: a literal read-only plan and its replays,
 definition-change invalidation, same-provider reader/writer selection, unchanged
 parameterized assessment/configuration leaves, model/turn overrides, invalid
@@ -366,3 +371,24 @@ explicitly pending runtime branch without admitting its future occurrence;
 missing that envelope rejects the same unresolved controls. Inspection
 uses stdin with absent workspace/home/state roots and no executable search path.
 This gate runs before output retention, with failure and timeout coverage.
+
+### Staged host runtime
+
+The standard build stages the canonical `cf_workflows/*.py` sources and pinned
+bootstrap data beneath the declared host dependency root, with a captured source
+record for local installation checks. It adds the public `dk-config` host binding
+and regenerates the staged resource closure. The repository project remains
+checkable without generated runtime files, and workflow bytes stay unchanged.
+Legacy workflow fixtures retain their exact bytes under
+`testdata/workflow-fixtures` in staged packages. Their 41 synthetic control-flow
+cases run on the original project separately: direct admission of a
+host-controlled skill correctly rejects. Both relocated build copies derive
+from the same staged inputs. Generated
+`dispatchers/dk-config.json` must exactly match the expected host manifest with
+the toolchain's normalized file and directory modes.
+
+A sixth required gate invokes the [bounded installed route](installed-dispatch.md)
+through both generated host packages with the recorded engine. It performs four
+pure public dispatch scenarios across two tests, including a broader-tool
+rejection. No build is retained before all six source-enabled gates pass.
+This structural fixture adds no native/live or released-engine qualification.

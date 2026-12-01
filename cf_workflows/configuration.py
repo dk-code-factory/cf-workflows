@@ -51,6 +51,16 @@ class Blocked(Exception):
         self.path, self.message = path, message
 
 
+class SessionPending(Exception):
+    """A retained asynchronous session or a completed inspection without dispatch."""
+
+    def __init__(self, status, evidence):
+        if status not in ('inspected', 'waiting'):
+            raise ValueError('unsupported installed session state')
+        super().__init__(status)
+        self.status, self.evidence = status, copy.deepcopy(evidence)
+
+
 def _failure(error):
     if isinstance(error, (AdmissionError, Blocked)):
         return {'path': error.path, 'message': error.message}
@@ -248,6 +258,8 @@ def run_session(transport, task):
     """Dispatch (or reconcile, by claim) one native session and check what the engine observed."""
     try:
         session = transport.native_session(copy.deepcopy(task))
+    except SessionPending:
+        raise
     except Exception as failure:
         raise Blocked('session', 'native session failed: ' + type(failure).__name__) from failure
     try:
@@ -443,6 +455,8 @@ def explain(*, request, store, deployment, repository, transport, invocation=Non
         require(isinstance(output['citations'], list) and all(isinstance(item, str) for item in output['citations'])
                 and set(output['citations']) <= set(current['paths']),
                 'explanation.citations', 'cite configuration paths that exist')
+    except SessionPending as pending:
+        return {'status': pending.status, 'session': pending.evidence, 'configuration': current}
     except (AdmissionError, Blocked) as error:
         return {'status': 'blocked', 'error': _failure(error)}
     return {'status': 'complete', 'explanation': output['explanation'], 'citations': output['citations'],

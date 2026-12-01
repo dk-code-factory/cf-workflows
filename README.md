@@ -31,13 +31,16 @@ and the dispatcher hook ([#193](https://github.com/dk-code-factory/agent-workflo
 The pin also contains parameterized captured-plan admission
 ([#226](https://github.com/dk-code-factory/agent-workflow/issues/226)) and scoped
 dispatcher sessions, results and gate reads
-([#227](https://github.com/dk-code-factory/agent-workflow/issues/227)). The suite
-has not integrated those routes. Admission libraries remain repository code
-outside the generated package launcher's path. The pin delivers the effect-free
-installed inspection API from
-[#237](https://github.com/dk-code-factory/agent-workflow/issues/237) through
+([#227](https://github.com/dk-code-factory/agent-workflow/issues/227)). The pin also
+delivers pure installed inspection through
+[#237](https://github.com/dk-code-factory/agent-workflow/issues/237) and
 [#239](https://github.com/dk-code-factory/agent-workflow/pull/239).
-Consumer integration and installed-entry qualification remain pending.
+Development builds now stage the canonical Python runtime and connect the
+[bounded installed configuration inspection route](docs/installed-dispatch.md)
+to the existing admission and explanation procedure. It accepts only
+`dk-config` explanation, retains exact scoped control bindings and separates
+pure inspection from asynchronous execution. Broader entry integration,
+real native execution and installed-runtime qualification remain pending.
 Synthetic required-secret bindings and read-only controller receipts
 ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
 by deterministic installed-workflow fixtures from the pinned source. Their

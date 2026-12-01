@@ -36,6 +36,8 @@ DESCRIPTOR = 'plugin.yaml'
 HOSTS = ('codex', 'claude')
 FIELDS = ('schema-version', 'name', 'version', 'engine-version', 'hosts', 'skills', 'resources')
 SKILL_FIELDS = ('name', 'path', 'workflow')
+DISPATCHER_FIELDS = ('protocol-version', 'entrypoint', 'dependencies')
+COMPILED_DEPENDENCIES = ('.pyc', '.pyo', '.so', '.pyd', '.dll', '.dylib')
 # Host files the shared toolchain generates. A checked-in copy would be hand-maintained.
 GENERATED = ('.codex-plugin', '.claude-plugin', '.agents', 'plugin.json', 'marketplace.json', 'compatibility.json')
 # Upstream source contains the fixture APIs, bound plans and dispatcher hook.
@@ -86,7 +88,8 @@ def parse_descriptor(data):
     """Parse the block-style subset of plugin.yaml; anything else rejects.
 
     Supported: full-line comments, top-level `key: value`, flow lists of plain
-    scalars, block lists of scalars and the `skills` list of flat mappings.
+    scalars, block lists of scalars and the `skills` list of mappings with an
+    optional nested `host-dispatcher` declaration.
     """
     where = DESCRIPTOR
     if len(data) > 1 << 20:
@@ -97,7 +100,7 @@ def parse_descriptor(data):
         raise PackageError(where, 'must be UTF-8') from None
     if '\t' in text or '\r' in text:
         raise PackageError(where, 'tabs and carriage returns are unsupported')
-    result, key, item = {}, None, None
+    result, key, item, dispatcher, dispatcher_key, sequence_indent = {}, None, None, None, None, None
     for number, line in enumerate(text.split('\n'), 1):
         at = f'{where}:{number}'
         if not line.strip() or line.lstrip().startswith('#'):
@@ -110,12 +113,17 @@ def parse_descriptor(data):
             match = re.fullmatch(r'([a-z-]+):(?: (.+))?', body)
             if not match or match[1] in result:
                 raise PackageError(at, 'unsupported or duplicate top-level entry')
-            key, item = match[1], None
+            key, item, dispatcher, dispatcher_key, sequence_indent = match[1], None, None, None, None
             result[key] = _flow(match[2], at) if match[2] is not None else []
             continue
         if key is None or not isinstance(result[key], list):
             raise PackageError(at, 'unexpected indentation')
-        if indent == 2 and body.startswith('- '):
+        # Authored descriptors use two spaces; the shared Go builder emits
+        # four-space sequences. Keep one consistent style within each list.
+        if (indent in (2, 4) and body.startswith('- ')
+                and sequence_indent in (None, indent)):
+            sequence_indent = indent
+            dispatcher, dispatcher_key = None, None
             entry = body[2:]
             match = re.fullmatch(r'([a-z-]+): (.+)', entry)
             if match:
@@ -125,9 +133,28 @@ def parse_descriptor(data):
                 item = None
                 result[key].append(_scalar(entry, at))
             continue
+        if key == 'skills' and item is not None:
+            if (indent == sequence_indent + 2 and body == 'host-dispatcher:'
+                    and 'host-dispatcher' not in item):
+                dispatcher = item['host-dispatcher'] = {}
+                dispatcher_key = None
+                continue
+            if indent == sequence_indent + 4 and dispatcher is not None:
+                match = re.fullmatch(r'([a-z-]+):(?: (.+))?', body)
+                if match and match[1] not in dispatcher:
+                    dispatcher[match[1]] = _flow(match[2], at) if match[2] is not None else []
+                    dispatcher_key = match[1]
+                    continue
+            if (indent == 2 * sequence_indent + 4 and dispatcher is not None and dispatcher_key == 'dependencies'
+                    and body.startswith('- ')):
+                dependencies = dispatcher.get('dependencies')
+                if isinstance(dependencies, list):
+                    dependencies.append(_scalar(body[2:], at))
+                    continue
         match = re.fullmatch(r'([a-z-]+): (.+)', body)
-        if indent == 4 and item is not None and match and match[1] not in item:
+        if (item is not None and indent == sequence_indent + 2 and match and match[1] not in item):
             item[match[1]] = _scalar(match[2], at)
+            dispatcher, dispatcher_key = None, None
             continue
         raise PackageError(at, 'unsupported YAML structure')
     return result
@@ -173,8 +200,9 @@ def validate_descriptor(descriptor):
         raise PackageError(where, 'skills must be nonempty')
     seen, normalized = set(), []
     for skill in skills:
-        if not isinstance(skill, dict) or sorted(skill) != sorted(SKILL_FIELDS):
-            raise PackageError(where, 'each skill has exactly name, path and workflow')
+        if (not isinstance(skill, dict) or not set(SKILL_FIELDS) <= set(skill)
+                or set(skill) - set(SKILL_FIELDS) - {'host-dispatcher'}):
+            raise PackageError(where, 'each skill requires name, path and workflow, with optional host-dispatcher')
         name = skill['name']
         if not isinstance(name, str) or not IDENTITY.fullmatch(name):
             raise PackageError(where, 'invalid skill identity ' + json.dumps(name))
@@ -186,7 +214,10 @@ def validate_descriptor(descriptor):
             if key in seen:
                 raise PackageError(where, f'skill {name} duplicates a {key[0]}')
             seen.add(key)
-        normalized.append({'name': name, 'path': path, 'workflow': workflow})
+        binding = {'name': name, 'path': path, 'workflow': workflow}
+        if 'host-dispatcher' in skill:
+            binding['host-dispatcher'] = validate_dispatcher(skill['host-dispatcher'], name)
+        normalized.append(binding)
     resources = descriptor.get('resources', [])
     if not isinstance(resources, list):
         raise PackageError(where, 'resources must be a list')
@@ -194,6 +225,39 @@ def validate_descriptor(descriptor):
         local_path(resource, f'{where}: resource')
     # Accepted spellings (./x, a//b) resolve to the paths the closure and installed files use.
     return {**descriptor, 'skills': normalized}
+
+
+def dispatcher_path(value, where):
+    """Dispatcher identities require canonical package-relative paths."""
+    canonical = local_path(value, where)
+    if canonical != value:
+        raise PackageError(where, 'requires a canonical package-relative path')
+    if canonical == DESCRIPTOR:
+        raise PackageError(where, 'the generated descriptor cannot be a dispatcher dependency')
+    return canonical
+
+
+def validate_dispatcher(value, skill):
+    """The optional upstream protocol-1 declaration; module root derives from entrypoint."""
+    where = f'{DESCRIPTOR}: skill {skill} host-dispatcher'
+    if (not isinstance(value, dict) or not {'protocol-version', 'entrypoint'} <= set(value)
+            or set(value) - set(DISPATCHER_FIELDS)):
+        raise PackageError(where, 'requires protocol-version and entrypoint, with optional dependencies')
+    if type(value['protocol-version']) is not int or value['protocol-version'] != 1:
+        raise PackageError(where, 'unsupported protocol-version; expected 1')
+    entrypoint = dispatcher_path(value['entrypoint'], where)
+    if not entrypoint.endswith('.py'):
+        raise PackageError(where, 'entrypoint must name a Python .py source file')
+    dependencies = value.get('dependencies', [])
+    if not isinstance(dependencies, list):
+        raise PackageError(where, 'dependencies must be an array')
+    seen = {entrypoint}
+    for dependency in dependencies:
+        path = dispatcher_path(dependency, where)
+        if path in seen:
+            raise PackageError(where, 'duplicate dependency ' + path)
+        seen.add(path)
+    return dict(value)
 
 
 def workflow_ref(value, where):
@@ -419,17 +483,78 @@ def _agent(root, name, closure, where):
     closure.add(name)
 
 
+def dispatcher_manifest(root, skill, *, build_modes=False):
+    """Return the upstream version-1 host manifest for one validated skill binding.
+
+    Only explicitly selected host dependencies contribute directories. The
+    engine does not infer the entrypoint's parent directories into its capture.
+    This helper never imports or executes the declared Python. build_modes uses
+    the shared builder's normalized permission bits for generated-record checks.
+    """
+    declaration = skill.get('host-dispatcher')
+    if declaration is None:
+        return None
+    root = Path(root)
+    validate_dispatcher(declaration, skill['name'])
+    entrypoint = declaration['entrypoint']
+    _read(root, entrypoint)  # An entrypoint must be a regular file, never a tree.
+    paths = {entrypoint}
+    for dependency in declaration.get('dependencies', []):
+        _check_path(root, dependency)
+        path = root / dependency
+        paths.add(dependency)
+        if path.is_dir():
+            def failed(error):
+                raise PackageError(dependency, 'dispatcher dependency is unreadable') from error
+
+            for directory, names, files in os.walk(path, onerror=failed):
+                for name in names + files:
+                    child = Path(directory) / name
+                    relative = child.relative_to(root).as_posix()
+                    _check_path(root, relative)
+                    paths.add(relative)
+    entries = []
+    for name in sorted(paths):
+        path = root / name
+        mode = os.lstat(path).st_mode
+        entry = {'path': name, 'kind': 'directory' if stat.S_ISDIR(mode) else 'file',
+                 'mode': mode & 0o777, 'size': 0}
+        if build_modes:
+            entry['mode'] = 0o755 if stat.S_ISDIR(mode) or mode & 0o111 else 0o644
+        if stat.S_ISREG(mode):
+            if path.suffix.lower() in COMPILED_DEPENDENCIES:
+                raise PackageError(name, 'compiled dispatcher dependencies are unsupported; declare Python source and data')
+            data = path.read_bytes()
+            entry.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+        elif not stat.S_ISDIR(mode):
+            raise PackageError(name, 'dispatcher dependencies require regular files or directories')
+        entries.append(entry)
+    return {'version': 1, 'protocol_version': declaration['protocol-version'], 'skill': skill['name'],
+            'entrypoint': entrypoint, 'module_root': str(PurePosixPath(entrypoint).parent), 'entries': entries}
+
+
 def declared_closure(root=ROOT):
     """(descriptor, sorted declared file paths). Every reference must resolve inside root."""
     root = Path(root)
     descriptor = validate_descriptor(parse_descriptor(_read(root, DESCRIPTOR)))
     closure, visited = {DESCRIPTOR}, {}
+    generated_records = {f'dispatchers/{skill["name"]}.json' for skill in descriptor['skills']
+                         if 'host-dispatcher' in skill}
     for skill in descriptor['skills']:
         metadata = skill_metadata(_read(root, skill['path']), skill['path'])
         if metadata['name'] != skill['name']:
             raise PackageError(skill['path'], f'name {metadata["name"]!r} does not match binding {skill["name"]!r}')
         closure.add(skill['path'])
         _workflow(root, skill['workflow'], closure, visited)
+        manifest = dispatcher_manifest(root, skill)
+        if manifest is not None:
+            for record in generated_records:
+                if os.path.lexists(root / record):
+                    raise PackageError(record, 'dispatcher records are generated by the shared toolchain, never checked in')
+            for dependency in skill['host-dispatcher'].get('dependencies', []):
+                if any(record == dependency or record.startswith(dependency + '/') for record in generated_records):
+                    raise PackageError(dependency, 'dispatcher dependency contains a generated host record')
+            closure.update(entry['path'] for entry in manifest['entries'] if entry['kind'] == 'file')
     for resource in descriptor.get('resources', []):
         _expand(root, local_path(resource, DESCRIPTOR), closure)
     return descriptor, sorted(closure)

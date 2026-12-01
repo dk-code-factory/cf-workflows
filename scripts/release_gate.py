@@ -15,12 +15,13 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from cf_workflows import package  # noqa: E402
+from cf_workflows import package, runtime_package  # noqa: E402
 from scripts import check_package_build as build_check  # noqa: E402
 
 
@@ -92,11 +93,18 @@ def assemble(tag, out, repository=ROOT, package_dir=None):
         f'{name}-package-check.json': (json.dumps(report, indent=2) + '\n').encode(),
     }
     if package_dir is not None:
-        checked = package.check(Path(repository) / package.ROOT.relative_to(ROOT))
-        built, _ = build_check.check_output(Path(package_dir), checked['descriptor'],
-                                           Path(repository) / package.ROOT.relative_to(ROOT))
+        # Compare the distribution with the same canonical runtime staging that
+        # the builder used, rather than the workflow-only developer project.
+        with tempfile.TemporaryDirectory(prefix='cf release source ') as temporary:
+            source = runtime_package.stage(Path(temporary) / 'project',
+                                           source=Path(repository) / package.ROOT.relative_to(ROOT),
+                                           modules=Path(repository) / 'cf_workflows')
+            checked = package.check(source)
+            built, _ = build_check.check_output(Path(package_dir), checked['descriptor'], source)
+            report = package.report(root=source, repository=repository)
         assets[built['archive']] = (Path(package_dir) / built['archive']).read_bytes()
         assets[f'{name}-build.json'] = (Path(package_dir) / 'build.json').read_bytes()
+        assets[f'{name}-package-check.json'] = (json.dumps(report, indent=2) + '\n').encode()
     out = Path(out)
     if out.exists() and any(out.iterdir()):
         raise ReleaseError(f'{out}: release output must be empty')

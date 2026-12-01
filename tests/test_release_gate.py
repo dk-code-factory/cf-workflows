@@ -91,12 +91,13 @@ class ReleaseAssets(unittest.TestCase):
         self.addCleanup(build_check.writable, self.base)
         cli = self.base / 'toolchain'
         cli.write_text(FAKE_TOOLCHAIN.format(python=sys.executable, fault=None,
-                                           log=str(self.base / 'calls.jsonl'), policy_cases=policy_report_cases()))
+                                           log=str(self.base / 'calls.jsonl'), policy_cases=policy_report_cases(),
+                                           runtime_source=str(ROOT)))
         cli.chmod(0o755)
         work = self.base / 'work'
         work.mkdir()
         self.built = self.base / 'packages'
-        build_check.verify(cli, work, output=self.built)
+        self.build_summary = build_check.verify(cli, work, output=self.built)
         self.version = package.report()['version']
 
     def assemble(self, out, package_dir=None):
@@ -117,6 +118,8 @@ class ReleaseAssets(unittest.TestCase):
         self.assertEqual((out / archive).read_bytes(), (self.built / archive).read_bytes())
         self.assertEqual(json.loads((out / build_report).read_bytes()),
                          json.loads((self.built / 'build.json').read_bytes()))
+        checked = json.loads((out / f'cf-workflows-{self.version}-package-check.json').read_bytes())
+        self.assertEqual(checked['closure_digest'], self.build_summary['closure_digest'])
         sums = dict(line.split('  ')[::-1] for line in (out / 'SHA256SUMS').read_text().splitlines())
         self.assertEqual(set(sums), set(summary['assets']) - {'SHA256SUMS'})
         for name, digest in sums.items():

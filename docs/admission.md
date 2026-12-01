@@ -173,3 +173,19 @@ of calling it unavailable. A record with any other field or a non-boolean
 value blocks preflight as a failed capability query. A binding that infers
 suite names from an engine version is meaningful only against a released
 engine the plugin pins; until one exists, nothing here claims support.
+
+## Scoped installed admission
+
+The [installed configuration inspection route](installed-dispatch.md) has a
+separate typed boundary. `admission.prepare` performs the same local checks
+without querying an engine or accepting a run. `scoped_admission` then validates
+engine-owned pure evidence for the exact selected configuration leaf. It binds
+the configuration/source identities, actual selected role/runtime, raw definition
+bytes, controls, tool policy and output contract. No generic provider capability
+booleans are synthesized. Unselected deployment roles acquire no authority.
+
+The final assignment is inspected again before controller startup, and its full
+pure identity is carried into configured inspection/start. Only a stable,
+nonrecursive control projection enters the capability snapshot. The existing
+`admit(..., transport.capabilities())` API retains its original behavior; the
+new path neither relaxes it nor grants unrelated tasks.

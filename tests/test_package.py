@@ -120,6 +120,200 @@ class Descriptor(unittest.TestCase):
                 package.validate_descriptor(package.parse_descriptor(text.encode()))
 
 
+class HostDispatcherDescriptor(unittest.TestCase):
+    def descriptor(self, declaration):
+        return DESCRIPTOR.replace('    workflow: workflows/config.yml\n',
+                                  '    workflow: workflows/config.yml\n' + declaration)
+
+    def test_optional_protocol_one_flow_and_block_dependencies(self):
+        for dependencies in ('      dependencies: [host/library, host/data/settings.json]\n',
+                             '      dependencies:\n        - host/library\n        - host/data/settings.json\n'):
+            text = self.descriptor('    host-dispatcher:\n      protocol-version: 1\n'
+                                   '      entrypoint: host/main.py\n' + dependencies)
+            parsed = package.validate_descriptor(package.parse_descriptor(text.encode()))
+            selected = next(skill for skill in parsed['skills'] if skill['name'] == 'dk-config')
+            self.assertEqual(selected['host-dispatcher'], {
+                'protocol-version': 1, 'entrypoint': 'host/main.py',
+                'dependencies': ['host/library', 'host/data/settings.json']})
+            self.assertTrue(all('host-dispatcher' not in skill for skill in parsed['skills']
+                                if skill['name'] != 'dk-config'))
+        text = self.descriptor('    host-dispatcher:\n      protocol-version: 1\n'
+                               '      entrypoint: host/main.py\n')
+        parsed = package.validate_descriptor(package.parse_descriptor(text.encode()))
+        self.assertNotIn('dependencies', next(skill for skill in parsed['skills']
+                                             if skill['name'] == 'dk-config')['host-dispatcher'])
+
+    def test_shared_builder_four_space_sequences_and_nested_host_mapping(self):
+        # Exact yaml.v3 indentation emitted by the recorded upstream builder.
+        text = b'''schema-version: 1
+name: cf-workflows
+version: 0.1.1
+engine-version: 0.2.7
+hosts:
+    - codex
+    - claude
+skills:
+    - name: dk-config
+      path: skills/dk-config/SKILL.md
+      workflow: workflows/config.yml
+      host-dispatcher:
+        protocol-version: 1
+        entrypoint: host/main.py
+        dependencies:
+            - host/cf_workflows
+resources:
+    - LICENSE
+'''
+        descriptor = package.validate_descriptor(package.parse_descriptor(text))
+        self.assertEqual(descriptor['skills'][0]['host-dispatcher'], {
+            'protocol-version': 1, 'entrypoint': 'host/main.py', 'dependencies': ['host/cf_workflows']})
+        self.assertEqual(descriptor['hosts'], ['codex', 'claude'])
+        self.assertEqual(descriptor['resources'], ['LICENSE'])
+        for altered in (text.replace(b'    - claude', b'  - claude'),
+                        text.replace(b'            - host/cf_workflows', b'          - host/cf_workflows')):
+            with self.subTest(altered=altered), self.assertRaises(package.PackageError):
+                package.parse_descriptor(altered)
+
+    def test_invalid_protocol_declarations_reject(self):
+        valid = {'protocol-version': 1, 'entrypoint': 'host/main.py', 'dependencies': ['host/library']}
+        cases = {
+            'protocol': {**valid, 'protocol-version': 2},
+            'bool protocol': {**valid, 'protocol-version': True},
+            'missing protocol': {'entrypoint': 'host/main.py'},
+            'missing entry': {'protocol-version': 1},
+            'unknown field': {**valid, 'command': 'python3'},
+            'invented module root': {**valid, 'module-root': 'host'},
+            'absolute entry': {**valid, 'entrypoint': '/host/main.py'},
+            'alias entry': {**valid, 'entrypoint': './host/main.py'},
+            'empty component': {**valid, 'entrypoint': 'host//main.py'},
+            'traversal': {**valid, 'dependencies': ['host/../library']},
+            'expression': {**valid, 'entrypoint': '${{ inputs.path }}.py'},
+            'shell entry': {**valid, 'entrypoint': 'host/main.sh'},
+            'root dependency': {**valid, 'dependencies': ['.']},
+            'descriptor dependency': {**valid, 'dependencies': ['plugin.yaml']},
+            'duplicate entry': {**valid, 'dependencies': ['host/main.py']},
+            'duplicate dependency': {**valid, 'dependencies': ['host/library', 'host/library']},
+            'mapping dependencies': {**valid, 'dependencies': {'host/library': True}},
+            'numeric dependency': {**valid, 'dependencies': [1]},
+        }
+        for name, value in cases.items():
+            with self.subTest(name), self.assertRaises(package.PackageError):
+                descriptor = package.parse_descriptor(DESCRIPTOR.encode())
+                descriptor['skills'][0]['host-dispatcher'] = value
+                package.validate_descriptor(descriptor)
+
+    def test_duplicate_nested_fields_reject(self):
+        for declaration in ('    host-dispatcher:\n      protocol-version: 1\n      protocol-version: 1\n'
+                            '      entrypoint: host/main.py\n',
+                            '    host-dispatcher:\n      protocol-version: 1\n      entrypoint: host/main.py\n'
+                            '    host-dispatcher:\n      protocol-version: 1\n      entrypoint: host/main.py\n'):
+            with self.subTest(declaration), self.assertRaises(package.PackageError):
+                package.parse_descriptor(self.descriptor(declaration).encode())
+
+
+class HostDispatcherClosure(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(writable, self.base)
+
+    def fixture(self, name='root'):
+        root = copy_root(self.base / name)
+        host = root / 'host'
+        (host / 'library' / 'empty').mkdir(parents=True)
+        (host / 'data').mkdir()
+        (host / 'main.py').write_text('raise RuntimeError("manifest capture never imports this")\n')
+        (host / 'library' / '__init__.py').write_text('value = "captured"\n')
+        (host / 'data' / 'settings.json').write_text('{"configured":true}\n')
+        declaration = ('    host-dispatcher:\n      protocol-version: 1\n      entrypoint: host/main.py\n'
+                       '      dependencies: [host/library, host/data/settings.json]\n')
+        descriptor = DESCRIPTOR.replace('    workflow: workflows/config.yml\n',
+                                        '    workflow: workflows/config.yml\n' + declaration)
+        (root / 'plugin.yaml').write_text(descriptor)
+        regenerate(root)
+        return root
+
+    def binding(self, root):
+        descriptor = package.validate_descriptor(package.parse_descriptor((root / 'plugin.yaml').read_bytes()))
+        return next(skill for skill in descriptor['skills'] if skill['name'] == 'dk-config')
+
+    def test_manifest_matches_raw_declared_paths_modes_and_bytes(self):
+        root = self.fixture()
+        modes = {'host/main.py': 0o640, 'host/library': 0o750, 'host/library/empty': 0o700,
+                 'host/library/__init__.py': 0o654, 'host/data/settings.json': 0o600}
+        for name, mode in modes.items():
+            (root / name).chmod(mode)
+        binding = self.binding(root)
+        manifest = package.dispatcher_manifest(root, binding)
+        expected = []
+        for name in sorted(modes):
+            path = root / name
+            item = {'path': name, 'kind': 'directory' if path.is_dir() else 'file',
+                    'mode': modes[name], 'size': 0}
+            if path.is_file():
+                data = path.read_bytes()
+                item.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            expected.append(item)
+        self.assertEqual(manifest, {'version': 1, 'protocol_version': 1, 'skill': 'dk-config',
+                                    'entrypoint': 'host/main.py', 'module_root': 'host', 'entries': expected})
+        built = package.dispatcher_manifest(root, binding, build_modes=True)
+        self.assertEqual(built, {**manifest, 'entries': [
+            {**entry, 'mode': 0o755 if entry['kind'] == 'directory' or entry['mode'] & 0o111 else 0o644}
+            for entry in expected]})
+        self.assertNotIn('host', {item['path'] for item in manifest['entries']})
+        self.assertNotIn('host/data', {item['path'] for item in manifest['entries']})
+        _, closure = package.declared_closure(root)
+        self.assertTrue({'host/main.py', 'host/library/__init__.py', 'host/data/settings.json'} <= set(closure))
+        self.assertNotIn('host/library/empty', closure)  # File closure remains a file digest map.
+        self.assertIsNone(package.dispatcher_manifest(root, {'name': 'ordinary'}))
+
+    def test_relocated_read_only_dispatcher_copies_have_identical_manifests(self):
+        first, second = self.fixture('first install'), self.fixture('second install')
+        for root in (first, second):
+            read_only(root)
+        manifests = [package.dispatcher_manifest(root, self.binding(root)) for root in (first, second)]
+        self.assertEqual(manifests[0], manifests[1])
+        self.assertEqual(package.check(first)['closure_digest'], package.check(second)['closure_digest'])
+        self.assertEqual(manifests[0], package.dispatcher_manifest(first, self.binding(first)))
+
+    def test_invalid_host_files_and_generated_records_reject(self):
+        def missing_entry(root):
+            (root / 'host/main.py').unlink()
+
+        def directory_entry(root):
+            (root / 'host/main.py').unlink()
+            (root / 'host/main.py').mkdir()
+
+        def missing_dependency(root):
+            (root / 'host/data/settings.json').unlink()
+
+        def linked_dependency(root):
+            (root / 'host/library/linked.py').symlink_to(root / 'host/main.py')
+
+        def generated_record(root):
+            (root / 'dispatchers').mkdir()
+            (root / 'dispatchers/dk-config.json').write_text('{}')
+
+        def generated_directory_dependency(root):
+            (root / 'dispatchers').mkdir()
+            descriptor = (root / 'plugin.yaml').read_text().replace(
+                'dependencies: [host/library, host/data/settings.json]', 'dependencies: [host/library, dispatchers]')
+            (root / 'plugin.yaml').write_text(descriptor)
+
+        cases = {'missing entry': missing_entry, 'directory entry': directory_entry,
+                 'missing dependency': missing_dependency, 'linked dependency': linked_dependency,
+                 'generated record': generated_record, 'generated directory dependency': generated_directory_dependency}
+        cases.update({suffix: lambda root, suffix=suffix: (root / ('host/library/compiled' + suffix)).write_bytes(b'bad')
+                      for suffix in ('.pyc', '.pyo', '.SO', '.pyd', '.dll', '.dylib')})
+        for number, (name, mutate) in enumerate(cases.items()):
+            with self.subTest(name):
+                root = self.fixture('invalid-' + str(number))
+                mutate(root)
+                with self.assertRaises(package.PackageError):
+                    package.declared_closure(root)
+
+
 class Closure(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -412,6 +606,9 @@ if args[:3] == ['plugin', 'test', '--json']:
 if args[:3] != ['plugin', 'build', '--target'] or args[4] != '--output' or len(args) != 7:
     sys.exit('unconfigured fake operation ' + json.dumps(args))
 targets, output, source = sorted(args[3].split(',')), Path(args[5]), Path(args[6])
+sys.path.insert(0, {runtime_source!r})
+from cf_workflows import package
+descriptor = package.validate_descriptor(package.parse_descriptor((source/'plugin.yaml').read_bytes()))
 name, version = 'cf-workflows', '0.1.1'
 files = {{}}
 for directory, _, entries in os.walk(source):
@@ -424,6 +621,13 @@ generated = {{'.claude-plugin/plugin.json': b'{{}}', '.codex-plugin/plugin.json'
              'compatibility.json': b'{{}}', 'scripts/agent-workflow': b'#!/bin/sh\n',
              'scripts/engine_bootstrap.py': b'# bootstrap\n'}}
 files.update(generated)
+for binding in descriptor['skills']:
+    if 'host-dispatcher' in binding:
+        record = package.dispatcher_manifest(source, binding, build_modes=True)
+        if FAULT == 'dispatcher':
+            record['digest'] = '0' * 64
+        if FAULT != 'missing dispatcher':
+            files['dispatchers/' + binding['name'] + '.json'] = json.dumps(record, sort_keys=True).encode()
 if FAULT == 'undeclared':
     files['notes.txt'] = b'scratch'
 if FAULT == 'dropped':
@@ -475,7 +679,7 @@ class PackageBuild(unittest.TestCase):
         cli = self.base / 'fake bin' / 'agent-workflow'
         cli.parent.mkdir(exist_ok=True)
         cli.write_text(FAKE_TOOLCHAIN.format(python=sys.executable, fault=fault, log=str(log),
-                                             policy_cases=policy_report_cases()))
+                                             policy_cases=policy_report_cases(), runtime_source=str(ROOT)))
         cli.chmod(0o755)
         return cli, log
 
@@ -493,16 +697,38 @@ class PackageBuild(unittest.TestCase):
         work = self.work('clean run')
         summary = build_check.verify(cli, work, output=retained)
         self.assertEqual(build_check.tree(retained), build_check.tree(work / 'build output 1'))
-        build_check.check_output(retained, package.check()['descriptor'], package.ROOT)
-        closure = json.loads((package.ROOT / dk_pr_fix.CLOSURE).read_text())['files']
-        self.assertEqual(summary['payload_files'], len(closure) + 1 + len(build_check.GENERATED))
+        staged = work / 'staged source'
+        checked = package.check(staged)
+        build_check.check_output(retained, checked['descriptor'], staged)
+        closure = json.loads((staged / dk_pr_fix.CLOSURE).read_text())['files']
+        generated = build_check.generated_assets(checked['descriptor'])
+        self.assertEqual(summary['payload_files'], len(closure) + 1 + len(generated))
+        self.assertIn('dispatchers/dk-config.json', summary['generated'])
+        canonical = ROOT / 'cf_workflows'
+        self.assertEqual((staged / 'host/cf_workflows/admission.py').read_bytes(),
+                         (canonical / 'admission.py').read_bytes())
+        self.assertEqual((staged / 'host/cf_workflows/installed_dispatch.py').read_bytes(),
+                         (canonical / 'installed_dispatch.py').read_bytes())
+        self.assertFalse((package.ROOT / 'host').exists())
         self.assertFalse(summary['released'])
-        self.assertEqual(summary['closure_digest'], package.check(copy_root(self.base / 'copy'))['closure_digest'])
+        self.assertEqual(summary['fixture_project'], 'source-workflows')
+        self.assertEqual(summary['closure_digest'], checked['closure_digest'])
         self.assertEqual(self.invocations(log), [['plugin', 'check'], ['plugin', 'test'], ['plugin', 'build']] * 2)
         builds = [json.loads(line) for line in log.read_text().splitlines() if json.loads(line)[1] == 'build']
         # Different target order, paths with spaces and a different umask still yield the same bytes.
         self.assertEqual([args[3] for args in builds], ['codex,claude', 'claude,codex'])
         self.assertTrue(all(' ' in args[-1] and ' ' in args[5] for args in builds))
+        fixture_calls = [json.loads(line) for line in log.read_text().splitlines()
+                         if json.loads(line)[1] == 'test']
+        self.assertEqual(len(fixture_calls), 2)
+        for fixture, build in zip(fixture_calls, builds):
+            root = Path(fixture[-1])
+            self.assertNotEqual(root, Path(build[-1]))
+            self.assertEqual((root / 'fixtures/smoke.yaml').read_bytes(),
+                             (package.ROOT / 'fixtures/smoke.yaml').read_bytes())
+            self.assertFalse((root / 'host').exists())
+            self.assertNotIn('host-dispatcher:', (root / 'plugin.yaml').read_text())
+            self.assertEqual(package.check(root)['closure_digest'], package.check()['closure_digest'])
 
     def test_build_tree_rejects_links_to_directories(self):
         output = self.base / 'output'
@@ -519,6 +745,8 @@ class PackageBuild(unittest.TestCase):
                  'altered': ('LICENSE: shipped bytes differ', 2, 2),
                  'guidance': ('drops the developer instructions', 2, 2),
                  'descriptor': ('generated resources differ', 2, 2),
+                 'dispatcher': ('generated dispatcher record differs', 2, 2),
+                 'missing dispatcher': ("generated assets missing from the payload: ['dispatchers/dk-config.json']", 2, 2),
                  'checksum': ('SHA256SUMS does not cover exactly', 2, 2),
                  'zip': ('ZIP does not hold exactly the marketplace', 2, 2)}
         for fault, (message, checks, builds) in cases.items():
@@ -566,13 +794,15 @@ class PackageBuild(unittest.TestCase):
                                                         'test_assessment_engine.EngineFixtures.',
                                                         'test_configuration_engine.EngineFixtures.',
                                                         'test_review_skill_installation.ReviewFixtures.',
-                                                        'test_plan_admission_engine.EngineFixtures.')))
+                                                        'test_plan_admission_engine.EngineFixtures.',
+                                                        'test_installed_dispatch_engine.InstalledDispatcherEngine')))
                     gates.append(argv)
                     if len(gates) == 1:
                         if fault == 'timeout':
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
+                    report = b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
+                    return subprocess.CompletedProcess(argv, 0, b'', report)
 
                 with patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
@@ -581,13 +811,16 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 6)
+                self.assertEqual(len(gates), 7)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
                 self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
                 self.assertEqual(summary['native_plan_fixture_cases'], 11)
-                build_check.check_output(destination, package.check()['descriptor'], package.ROOT)
+                self.assertEqual(summary['installed_dispatch_tests'], 2)
+                self.assertEqual(summary['installed_dispatch_fixture_cases'], 4)
+                expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
+                build_check.check_output(destination, package.check(expected)['descriptor'], expected)
                 before = build_check.tree(destination)
                 with patch.object(build_check, 'build_cli') as build_cli, \
                      self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
@@ -695,6 +928,34 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(len(gates), 5)
                 self.assertFalse(destination.exists())
 
+    def test_installed_pure_entry_gate_must_pass_before_output_is_retained(self):
+        for fault in ('failure', 'timeout', 'skipped'):
+            with self.subTest(fault=fault):
+                cli, _ = self.toolchain()
+                destination = self.base / (fault + ' installed entry output')
+                real_run = subprocess.run
+                gates = []
+                def gate(argv, **kwargs):
+                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                        return real_run(argv, **kwargs)
+                    self.assertFalse(destination.exists())
+                    gates.append(argv[-1])
+                    if argv[-1].startswith('test_installed_dispatch_engine.'):
+                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        if fault == 'skipped':
+                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 2 tests in 0.01s\n\nOK (skipped=2)\n')
+                        return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
+                    return subprocess.CompletedProcess(argv, 0, b'', b'')
+                with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check.subprocess, 'run', side_effect=gate):
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error):
+                        build_check.main(self.base / 'unused source', output=destination)
+                self.assertEqual(len(gates), 6)
+                self.assertFalse(destination.exists())
+
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
     def test_pinned_unreleased_toolchain_builds_identical_packages(self):
@@ -706,7 +967,10 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
         self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
         self.assertEqual(summary['native_plan_fixture_cases'], 11)
+        self.assertEqual(summary['installed_dispatch_tests'], 2)
+        self.assertEqual(summary['installed_dispatch_fixture_cases'], 4)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
+        self.assertEqual(summary['fixture_project'], 'source-workflows')
         self.assertEqual([item['case'] for item in summary['fixture_policy']], list(build_check.POLICY_CASES))
         self.assertEqual(summary['fixture_helpers'], [
             {'case': 'approvers-override-helper-recovery', 'executions': 3,

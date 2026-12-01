@@ -293,7 +293,7 @@ gate must pass before output retention and adds no fixture-only skill to the pac
 providers remain fake; installed dispatch and native/live qualification remain
 pending.
 
-The fifth and final source-enabled package gate requires eleven read-only
+The fifth source-enabled package gate requires eleven read-only
 captured-plan inspections in `tests/test_plan_admission_engine.py`. Run directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_plan_admission_engine`. The recorded build must carry the exact
@@ -304,3 +304,14 @@ classified inputs. Effective overrides, invalid fractional turns and bound
 pending runtime controls retain their distinct admission outcomes.
 The request, workspace, home and state remain untouched. This is source contract
 qualification, not provider execution, installed admission or a released engine.
+
+The sixth source-enabled package gate runs both tests in
+`tests/test_installed_dispatch_engine.py`: supported and rejected configuration
+inspection through the generated public route for each host, four dispatches in
+total. It uses staged canonical Python and captured bootstrap data, exact
+generated host manifests, relocated packages and the real pure engine operation.
+Workspace/package snapshots, isolated imports, executable sentinels and a
+rejecting loopback gateway check that no controller/provider/helper effects
+occur. The final output remains unavailable unless this gate passes. The
+[installed route](installed-dispatch.md) documents the separate fake-port
+asynchronous/reconciliation evidence and remaining runtime qualification.
