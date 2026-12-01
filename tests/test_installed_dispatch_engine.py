@@ -232,6 +232,8 @@ class InstalledDispatcherEngine(unittest.TestCase):
             valid = json.dumps(request, indent=2).replace('"mode"', r'"mo\u0064e"', 1) + '\n'
             result = self.dispatch(installed, workspace, request, 'valid-neighbor-' + host, raw=valid)
             self.assertEqual(result['status'], 'inspected', result)
+            self.assertEqual(result['session']['plan']['request_digest'],
+                             hashlib.sha256(valid.encode('utf-8')).hexdigest())
 
     def test_selected_broader_read_grant_rejects_without_controller_or_provider_effects(self):
         for host in ('codex', 'claude'):
