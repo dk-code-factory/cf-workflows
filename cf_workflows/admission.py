@@ -1446,7 +1446,28 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
     return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None, 'error': failure}
 
 
-def _admit(request, configuration, invocation, deployment, roles, roots, transport, defaults=None):
+def prepare(*, request, configuration, invocation, deployment, roles, roots, defaults=None, read_asset=None):
+    """Resolve all local inputs without querying an engine or accepting a run.
+
+    The private prepared record must pass a separately typed engine binding before
+    _finish can create an accepted snapshot. A captured reader owns bootstrap
+    reads completely, including failure; no filesystem fallback is performed.
+    """
+    try:
+        require(defaults is None or isinstance(defaults, dict) and not set(defaults) - set(DEFAULTS)
+                and not set(defaults) & set(ACCUMULATED), 'defaults', 'unsupported preset defaults')
+        record = _prepare(request, configuration, invocation, deployment, roles, roots, defaults,
+                          read_asset=read_asset)
+        return {'preflight': 'prepared', 'structural': 'pending', 'semantic': None,
+                'prepared': record, 'prepared_digest': digest(record)}
+    except AdmissionError as error:
+        failure = {'path': error.path, 'message': error.message}
+    except (TypeError, KeyError, AttributeError, ValueError, OSError, RecursionError) as error:
+        failure = {'path': '$', 'message': 'malformed input: ' + type(error).__name__}
+    return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None, 'error': failure}
+
+
+def _prepare(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
     require(isinstance(roots, dict) and 'repository' in roots, 'roots', 'repository root required')
     for name, path in roots.items():
         require(isinstance(name, str) and Path(path).is_dir(), 'roots.' + str(name), 'must be an existing directory')
@@ -1524,9 +1545,41 @@ def _admit(request, configuration, invocation, deployment, roles, roots, transpo
     semantic_required = any(custom.values())
     engine_required = {INPUT_CAPABILITY} if semantic_required else set()
     # The bundled validator check is local and structural, so it also precedes the engine query.
-    validator = bootstrap() if semantic_required else None
+    validator = bootstrap(read_asset=read_asset) if semantic_required else None
 
-    # Every local structural check has passed; only now consult the engine (read-only).
+    return {
+        'original': original,
+        'config': config,
+        'runtime': runtime,
+        'catalog': catalog,
+        'resources': resources,
+        'options': options,
+        'effective_permissions': effective_permissions,
+        'tasks': tasks,
+        'stages': stages,
+        'prompts': prompts,
+        'preferences': preferences,
+        'custom_adapters': custom_adapters,
+        'adapters': adapters,
+        'limits': limits,
+        'custom': custom,
+        'profiles': profiles,
+        'validator': validator,
+        'invocation': invocation,
+        'locations': locations,
+        'guidance': guidance,
+        'skills': skills,
+        'semantic_required': semantic_required,
+        'scopes': scopes,
+        'required': sorted(required), 'engine_required': sorted(engine_required),
+    }
+
+
+def _admit(request, configuration, invocation, deployment, roles, roots, transport, defaults=None):
+    prepared = _prepare(request, configuration, invocation, deployment, roles, roots, defaults)
+    required, profiles = set(prepared['required']), prepared['profiles']
+    engine_required, runtime = set(prepared['engine_required']), prepared['runtime']
+    # Legacy provider capabilities stay separate from installed scoped evidence.
     try:
         capabilities = transport.capabilities()
     except Exception as error:  # Any transport failure; never mistaken for malformed configuration.
@@ -1548,16 +1601,41 @@ def _admit(request, configuration, invocation, deployment, roles, roots, transpo
         require(not missing, f'deployment.agents.{agent}.provider', 'unsupported capability: ' + ', '.join(missing))
         bindings[agent] = {'provider': provider, 'capabilities': sorted(set(offered))}
     engine = text(capabilities['engine']['version'], 'capabilities.engine.version', 128)
+    capability_record = {'engine': engine, 'engine_required': sorted(engine_required),
+                         'required': sorted(required), 'bindings': bindings}
+    if profiles:
+        capability_record['skill_profiles'] = {agent: sorted(value) for agent, value in sorted(profiles.items())}
+    return _finish(prepared, capability_record)
 
+
+def _finish(prepared, capability_record):
+    scopes = prepared['scopes']
+    original = prepared['original']
+    config = prepared['config']
+    runtime = prepared['runtime']
+    catalog = prepared['catalog']
+    resources = prepared['resources']
+    options = prepared['options']
+    effective_permissions = prepared['effective_permissions']
+    tasks = prepared['tasks']
+    stages = prepared['stages']
+    prompts = prepared['prompts']
+    preferences = prepared['preferences']
+    custom_adapters = prepared['custom_adapters']
+    adapters = prepared['adapters']
+    limits = prepared['limits']
+    custom = prepared['custom']
+    validator = prepared['validator']
+    invocation = prepared['invocation']
+    locations = prepared['locations']
+    guidance = prepared['guidance']
+    skills = prepared['skills']
+    semantic_required = prepared['semantic_required']
     request_record = {'original_instructions': original['original_instructions'], 'logical_run': original['logical_run'],
                       'pr': original['pr'], 'upstream': original['upstream'],
                       'authorizations': original['authorizations']}
     if original['pr'] is None:
         request_record['repository'] = original['repository']
-    capability_record = {'engine': engine, 'engine_required': sorted(engine_required),
-                         'required': sorted(required), 'bindings': bindings}
-    if profiles:
-        capability_record['skill_profiles'] = {agent: sorted(value) for agent, value in sorted(profiles.items())}
     resource_record = {'configured': resources, 'guidance': guidance, 'roles': catalog,
                        'skills': {key: {k: v for k, v in skill.items() if k != 'path_ref'} for key, skill in skills.items()}}
     snapshot = {

@@ -1692,7 +1692,7 @@ class EngineIntegration(unittest.TestCase):
         self.assertEqual(self.dispatches.read_text(), 'dispatched\n')
         destination = self.base / 'backup'
         manifest = recovery.backup(self.home, destination, engine=self.engine)
-        self.assertEqual(manifest['engine']['version'], '0.2.5')
+        self.assertEqual(manifest['engine']['version'], '0.2.8')
         # Total loss of the suite state and of the engine's own state, then restore.
         shutil.rmtree(self.home / recovery.SUITE_DIR)
         shutil.rmtree(self.mounted)

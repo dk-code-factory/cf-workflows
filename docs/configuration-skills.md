@@ -504,12 +504,16 @@ request/evidence identities. Legacy `assess.yml` remains unchanged for retained
 runs; the host port must reconcile original correlation keys before admitting
 new work. See [assessment recovery and verification limits](semantic.md#engine-binding).
 
-The static configuration route avoids conditional-job admission only for the
-repository host binding's new internal calls. The public presets still contain
-`job.If` and call the historical shared graph. Their public inspection contract
-and per-role admission/packaged host dispatch integration remain pending. The
-pin includes the #226 parameterized-control contract and #227 scoped session,
-result and gate bridge; the suite must connect its actual procedures to them.
-Released/native/live qualification remains separate. Installed bridge inspection
-may start the shared controller; an effect-free installed preflight path remains
-#237, distinct from the existing standalone effect-free inspector.
+The staged development package now connects the public `dk-config` explanation
+route to the existing host procedure through the engine's generated dispatcher.
+It selects the shipped static leaf with an immutable derived descriptor, binds
+only the actual selected occurrence through pure inspection, and verifies the
+final exact assignment before configured session admission. The public workflow
+bytes remain unchanged for retained runs. See [installed configuration
+inspection](installed-dispatch.md) for its versioned request envelope, pending
+session and recovery behavior, captured-source checks and verification limits.
+
+Changes, custom prompts, supplied skills, other entry procedures and complete
+installed-runtime qualification remain pending. The delivered #226/#227/#237
+APIs are consumed within this bounded route; a source pin or pure report alone
+establishes no live-provider or released-engine compatibility.

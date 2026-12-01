@@ -3,9 +3,10 @@
 
 Development verification against exact, unreleased Agent Workflow source. It
 builds the CLI from TOOLCHAIN_COMMIT of a local source clone (never fetching,
-checking out or mutating it), runs `plugin check` on two read-only copies of
-the plugin root under different paths with spaces, runs credential-free engine
-fixtures on each copy, builds both host targets
+checking out or mutating it), stages the canonical Python runtime and its
+declared host route, runs `plugin check` on two read-only copies of that exact
+staged project under different paths with spaces, runs credential-free engine
+fixtures on separate copies of the source workflow project, builds both host targets
 from each copy, and requires:
 
 - byte-identical SHA256SUMS, ZIP, build.json and marketplace trees;
@@ -37,10 +38,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cf_workflows import dk_pr_fix, package  # noqa: E402
+from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
 # Development source with fixture APIs, #191 bound native plans and #193 dispatch merged; no published release.
-TOOLCHAIN_COMMIT = '08280e8baefd0009140c66c727e3b8425fb0659e'
+TOOLCHAIN_COMMIT = '75967c38611ee6fcb17956a7c637a0f0264802c7'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -121,9 +122,9 @@ def source_fingerprint(engine, commit, source):
     return value.hexdigest()
 
 
-def relocate(destination, mtime=None):
-    """A read-only copy of the plugin root; mtime, when given, is applied to every file."""
-    shutil.copytree(package.ROOT, destination, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+def relocate(destination, mtime=None, *, source=package.ROOT):
+    """A read-only project copy; mtime, when given, is applied to every file."""
+    shutil.copytree(source, destination, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     for directory, _, files in os.walk(destination):
         for name in files:
             if mtime is not None:
@@ -301,13 +302,19 @@ def check_output(output, descriptor, source):
     return report, payload
 
 
+def generated_assets(descriptor):
+    return (*GENERATED, *(f'dispatchers/{skill["name"]}.json' for skill in descriptor['skills']
+                          if 'host-dispatcher' in skill))
+
+
 def check_payload(payload, source, descriptor):
     """Payload minus the generated assets is exactly the declared closure, shipped unchanged."""
     closure = json.loads((source / dk_pr_fix.CLOSURE).read_bytes())['files']
     declared = set(closure) | {dk_pr_fix.CLOSURE}
-    missing = sorted(set(GENERATED) - set(payload))
+    generated = set(generated_assets(descriptor))
+    missing = sorted(generated - set(payload))
     require(not missing, 'generated assets missing from the payload: ' + str(missing))
-    shipped = set(payload) - set(GENERATED)
+    shipped = set(payload) - generated
     require(shipped == declared, 'payload differs from closure.json: undeclared '
             + str(sorted(shipped - declared)) + ', missing ' + str(sorted(declared - shipped)))
     rewritten = {package.DESCRIPTOR} | {skill['path'] for skill in descriptor['skills']}
@@ -319,6 +326,16 @@ def check_payload(payload, source, descriptor):
             require(data == original, path + ': shipped bytes differ from the source')
         elif path != package.DESCRIPTOR:
             require(data.startswith(original), path + ': generated entry point drops the developer instructions')
+    for skill in descriptor['skills']:
+        if 'host-dispatcher' in skill:
+            path = f'dispatchers/{skill["name"]}.json'
+            try:
+                actual = json.loads(payload[path][0])
+            except ValueError:
+                raise BuildCheckError(path + ': generated dispatcher record is not JSON') from None
+            require(actual == package.dispatcher_manifest(source, skill, build_modes=True),
+                    path + ': generated dispatcher record differs from captured runtime')
+            require(not payload[path][1], path + ': generated dispatcher record is executable')
     # The regenerated descriptor keeps the identity and declares exactly the payload.
     text = payload[package.DESCRIPTOR][0].decode()
     for key in ('name', 'version', 'engine-version'):
@@ -335,21 +352,28 @@ def check_payload(payload, source, descriptor):
 def verify(cli, work, output=None):
     """Check and build two relocated read-only copies; returns a summary or raises BuildCheckError."""
     work = Path(work)
-    first = relocate(work / 'first copy' / 'cf workflows')
-    second = relocate(work / 'second copy' / 'plugin root', mtime=1)
+    staged = runtime_package.stage(work / 'staged source')
+    first = relocate(work / 'first copy' / 'cf workflows', source=staged)
+    second = relocate(work / 'second copy' / 'plugin root', mtime=1, source=staged)
     try:
         source = package.check(first)
         outputs = []
+        fixture_projects = []
         for number, (root, targets, umask) in enumerate(((first, 'codex,claude', 0o022),
                                                          (second, 'claude,codex', 0o077)), 1):
             require(package.check(root)['closure_digest'] == source['closure_digest'], 'relocated copy differs')
             check_plugin(cli, root, work)
-            fixtures = test_plugin(cli, root, work)
+            legacy = relocate(root.parent / 'workflow fixture project', source=package.ROOT,
+                              mtime=1 if number == 2 else None)
+            fixture_projects.append((legacy, package.check(legacy)['closure_digest']))
+            fixtures = test_plugin(cli, legacy, work)
             outputs.append(build(cli, root, work / f'build output {number}', targets, work, umask))
         report = compare_builds(*outputs)
         _, payload = check_output(outputs[0], source['descriptor'], first)
         for root in (first, second):
             require(package.check(root)['closure_digest'] == source['closure_digest'], 'the build changed the source')
+        for root, digest in fixture_projects:
+            require(package.check(root)['closure_digest'] == digest, 'fixtures changed the source project')
         if output is not None:
             shutil.copytree(outputs[0], output)
     finally:
@@ -358,8 +382,8 @@ def verify(cli, work, output=None):
             'released': False, 'targets': report['targets'], 'engine_version': report['engine_version'],
             'closure_digest': source['closure_digest'], 'source_digest': report['source_digest'],
             'package_digest': report['package_digest'], 'payload_files': len(payload),
-            'generated': list(GENERATED), 'fixture_cases': len(fixtures['cases']),
-            'fixture_evidence': fixtures['evidence'],
+            'generated': list(generated_assets(source['descriptor'])), 'fixture_cases': len(fixtures['cases']),
+            'fixture_evidence': fixtures['evidence'], 'fixture_project': 'source-workflows',
             'fixture_policy': policy_fixture_evidence(fixtures['cases']),
             'fixture_helpers': [
                 {'case': case['name'], 'executions': case['invocation-count'],
@@ -421,6 +445,17 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'captured native-plan fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['native_plan_fixture_cases'] = 11
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_installed_dispatch_engine.InstalledDispatcherEngine'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            require(completed.returncode == 0, 'installed pure-entry fixtures failed: '
+                    + (completed.stderr + completed.stdout).decode(errors='replace'))
+            evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+            require(re.search(r'^Ran 3 tests in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed pure-entry fixtures must execute all three tests without skips: ' + evidence)
+            summary['installed_dispatch_tests'] = 3
+            summary['installed_dispatch_fixture_cases'] = 14
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

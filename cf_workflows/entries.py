@@ -19,6 +19,7 @@ Original role prompts and options come from the pinned dk-workflows baseline
 (MIT; see licenses/dk-workflows-MIT.txt).
 """
 import copy
+import hashlib
 from pathlib import Path
 import re
 
@@ -278,14 +279,55 @@ def _rejected(path, message, **extra):
             'error': {'path': path, 'message': message}, **extra}
 
 
+def _scoped_preflight(name, selected, native, invocation, transport, install, arguments):
+    """Admit only the installed explanation route through an effect-free typed port."""
+    from . import configuration_binding, scoped_admission
+    try:
+        require(name == 'dk-config' and selected == 'configure' and
+                getattr(transport, 'admission_mode', None) == 'explain', 'entry',
+                'installed scoped admission supports dk-config explanation only')
+        require(not invocation.get('prompts') and not set(native) - {'model'}, 'invocation',
+                'installed explanation accepts no custom prompts or reasoning effort')
+        prepared = admission.prepare(**arguments, read_asset=getattr(transport, 'read_asset', None))
+        if prepared['preflight'] != 'prepared':
+            return prepared
+        require(not prepared['prepared']['semantic_required'], 'invocation',
+                'installed explanation accepts only the bundled plan')
+        leaf = admission.definition_bytes(install, configuration_binding.ADMITTED_DEFINITION,
+                                         'configuration_definition')
+        definition = admission.definition_bytes(install, configuration_binding.DEFINITION,
+                                               'configuration_definition')
+        require(definition == leaf + configuration_binding.POLICY, 'configuration_definition',
+                'configuration policy differs from the admitted leaf plus read-only policy')
+        # Every local rejection above precedes even the pure installed query.
+        try:
+            report = transport.prepare_admission(copy.deepcopy(prepared['prepared']))
+        except AdmissionError:
+            raise
+        except Exception as error:
+            return {'preflight': 'blocked', 'structural': 'pending', 'semantic': None,
+                    'error': {'path': 'scoped_evidence',
+                              'message': 'pure admission query failed: ' + type(error).__name__}}
+        return scoped_admission.admit(prepared, report, scope=transport.admission_scope,
+                                      engine=transport.admission_engine,
+                                      definition_sha256=hashlib.sha256(definition).hexdigest(),
+                                      model=native.get('model'))
+    except AdmissionError as error:
+        return _rejected(error.path, error.message)
+    except (TypeError, KeyError, AttributeError, ValueError, OSError, RecursionError) as error:
+        return _rejected('scoped_evidence', 'malformed scoped admission: ' + type(error).__name__)
+
+
 def preflight(name, *, request, deployment, repository, transport, invocation=None, options=None, roots=None,
               install=dk_pr_fix.INSTALL, ledger=None, adapter=None, controls=None, saved=()):
     """Admit one run of an entry through the shared admission pipeline.
 
     invocation may carry only `prompts`: the task, finalizer and reviewer selection
     is the entry's preset. controls carries the configuration entries' native
-    model and reasoning-effort choices for their session. Writes nothing; transport sees the same operations as
-    semantic.admit (only capabilities() for the default plan).
+    model and reasoning-effort choices for their session. The legacy path sees
+    semantic.admit's operations (only capabilities() for the default plan). The
+    installed explanation port may stage immutable package captures after all
+    local checks, then obtains pure selected-occurrence evidence before dispatch.
     """
     try:
         entry_options = check_options(name, options, saved)
@@ -303,7 +345,14 @@ def preflight(name, *, request, deployment, repository, transport, invocation=No
     except AdmissionError as error:
         return _rejected(error.path, error.message)
     try:
-        dk_pr_fix.verify_installation(install)
+        if callable(getattr(type(transport), 'prepare_admission', None)):
+            require(callable(getattr(type(transport), 'verify_installation', None)), 'installation',
+                    'installed scoped transport requires exact source verification')
+            transport.verify_installation()
+        else:
+            dk_pr_fix.verify_installation(install)
+    except AdmissionError as error:
+        return _rejected(error.path, error.message)
     except (dk_pr_fix.InstallationError, OSError, ValueError, KeyError) as error:
         return _rejected('installation', str(error) or type(error).__name__)
     roots = dict(roots or {})
@@ -317,10 +366,14 @@ def preflight(name, *, request, deployment, repository, transport, invocation=No
     if selected not in {ENTRIES[name]['adapter']} | delegates:
         return _rejected('adapter', 'not an adapter of ' + ENTRIES[name]['skill'])
     merged = {'options': preset(name, selected), 'prompts': copy.deepcopy(invocation.get('prompts', []))}
-    result = semantic.admit(request=copy.deepcopy(request), configuration=None, invocation=merged,
-                            deployment=deployment, roles=dk_pr_fix.role_catalog(install),
-                            roots={**roots, 'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
-                            transport=transport, ledger=ledger)
+    arguments = dict(request=copy.deepcopy(request), configuration=None, invocation=merged,
+                     deployment=deployment, roles=dk_pr_fix.role_catalog(install),
+                     roots={**roots, 'repository': repository, dk_pr_fix.INSTALL_ROOT: install})
+    # Detect an explicitly implemented port, never a dynamic fake/provider capability.
+    if callable(getattr(type(transport), 'prepare_admission', None)):
+        result = _scoped_preflight(name, selected, native, invocation, transport, install, arguments)
+    else:
+        result = semantic.admit(**arguments, transport=transport, ledger=ledger)
     entry = ENTRIES[name]
     result['entry'] = {'name': name, 'skill': entry['skill'], 'options': entry_options}
     if result['preflight'] != 'admitted':

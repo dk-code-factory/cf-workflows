@@ -24,8 +24,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.5` is the exact engine version that upstream `plugin init`
-  pins. That version has no published release (the latest tag is `v0.2.5`), and
+- `engine-version: 0.2.8` is the exact engine version that upstream `plugin init`
+  pins. That version has no published release (the latest tag is `v0.2.8`), and
   neither has any engine with the plugin toolchain. Replace the pin with the
   first release that ships agent-workflow #130–#133. The pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -198,8 +198,9 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`08280e8baefd`, Agent Workflow `main`
-with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226 and #227) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`75967c38611e`, Agent Workflow `main`
+with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
+#227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. The check verifies every archived path, Git blob and
@@ -247,7 +248,7 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `08280e8baefd` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `75967c38611e` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles
@@ -255,14 +256,27 @@ and per-entry qualification retain their own issue scope. Native-plan reports
 and bound execution (#191), plus the generated dispatcher hook (#193), are now
 source capabilities too. Their #226/#227 extensions admit classified native
 input controls and expose scoped bound sessions, narrow results/receipts and
-durable gate reads. The suite runtime bundle still needs actual consumer wiring.
-Installed bridge inspection may start the shared controller; effect-free installed
-preflight remains [#237](https://github.com/dk-code-factory/agent-workflow/issues/237).
-The standalone plan-admission CLI retains its effect-free guarantee.
+durable gate reads. Development builds stage the canonical runtime and wire the
+bounded public `dk-config` explanation procedure through the generated host
+dispatcher; other entry procedures retain their own integration requirements.
+The pin also delivers effect-free installed preflight
+([#237](https://github.com/dk-code-factory/agent-workflow/issues/237),
+[#239](https://github.com/dk-code-factory/agent-workflow/pull/239)). The
+[bounded installed route](installed-dispatch.md) consumes it before configured
+controller inspection. Its real-package fixtures establish pure structural
+inspection; real native execution and broader installed qualification remain
+pending.
+The pin includes the loader correction for duplicate JSON keys
+([#245](https://github.com/dk-code-factory/agent-workflow/issues/245),
+[#248](https://github.com/dk-code-factory/agent-workflow/pull/248)) and keeps the
+scheduler live during dispatcher admission
+([#247](https://github.com/dk-code-factory/agent-workflow/issues/247),
+[#249](https://github.com/dk-code-factory/agent-workflow/pull/249)). The SDK policy
+and skill profiles remain bound to Claude SDK `0.3.332` and Codex `0.172.0`.
 One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
-  capabilities; the pinned `0.2.5` has no verified download. Setup through
+  capabilities; the pinned `0.2.8` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior
 cases: 32 admission rejections and two helper recovery successes. Rejections
@@ -353,7 +367,7 @@ Failure or timeout of this gate prevents build-output retention. The source
 payload and its 41 shipped cases stay unchanged; scripted helper/provider
 responses establish no installed-host or live-review support.
 
-The fifth and final source-enabled gate runs eleven captured native-plan
+The fifth source-enabled gate runs eleven captured native-plan
 inspections on that recorded CLI: a literal read-only plan and its replays,
 definition-change invalidation, same-provider reader/writer selection, unchanged
 parameterized assessment/configuration leaves, model/turn overrides, invalid
@@ -365,3 +379,24 @@ explicitly pending runtime branch without admitting its future occurrence;
 missing that envelope rejects the same unresolved controls. Inspection
 uses stdin with absent workspace/home/state roots and no executable search path.
 This gate runs before output retention, with failure and timeout coverage.
+
+### Staged host runtime
+
+The standard build stages the canonical `cf_workflows/*.py` sources and pinned
+bootstrap data beneath the declared host dependency root, with a captured source
+record for local installation checks. It adds the public `dk-config` host binding
+and regenerates the staged resource closure. The repository project remains
+checkable without generated runtime files, and workflow bytes stay unchanged.
+Legacy workflow fixtures retain their exact bytes under
+`testdata/workflow-fixtures` in staged packages. Their 41 synthetic control-flow
+cases run on the original project separately: direct admission of a
+host-controlled skill correctly rejects. Both relocated build copies derive
+from the same staged inputs. Generated
+`dispatchers/dk-config.json` must exactly match the expected host manifest with
+the toolchain's normalized file and directory modes.
+
+A sixth required gate invokes the [bounded installed route](installed-dispatch.md)
+through both generated host packages with the recorded engine. It performs 14
+public dispatch scenarios across three tests, including supported inspection,
+broader-tool rejection, duplicate-key rejection and valid JSON neighbors. No build is retained before all six source-enabled gates pass.
+This structural fixture adds no native/live or released-engine qualification.

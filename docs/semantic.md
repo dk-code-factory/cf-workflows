@@ -186,7 +186,7 @@ or execution authority; an installed host route remains separate work.
 
 The validator YAML adds `tool-policy: read-only` to the pinned bootstrap
 instructions. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151),
-whose current profile was inspected at source `08280e8baefd0009140c66c727e3b8425fb0659e`,
+whose current profile was inspected at source `75967c38611ee6fcb17956a7c637a0f0264802c7`,
 implements this policy only for the local
 `claude-sdk@0.3.332/native-task-read-only-v1` profile. Codex and container
 provider runtimes reject it. The helper container used elsewhere in a workflow
@@ -248,9 +248,9 @@ inspection, or live validator support. The clarification-only graph has no
 native occurrence and does not itself supply native-plan admission evidence.
 Consumer integration of Agent Workflow #191/#193 and their #226/#227 extensions
 remains pending. This pin admits parameterized leaves and supplies scoped bound
-sessions, results and gates. Installed bridge inspection can start the shared
-controller; the effect-free installed preflight path remains #237. Standalone
-plan inspection remains memory-only.
+sessions, results and gates. The effect-free installed preflight API from
+#237/#239 is also delivered; consumer integration and installed-entry
+qualification remain pending. Standalone plan inspection remains memory-only.
 
 Configuration entry sessions (`dk-config`, `dk-preferences`, `dk-repo-onboard`)
 use their dedicated read-only definition and the same grant checks

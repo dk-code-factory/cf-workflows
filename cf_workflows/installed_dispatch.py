@@ -1,0 +1,77 @@
+"""Captured host entry for the bounded, read-only dk-config inspection route.
+
+Inputs preserve the public workflow's envelope. Its ``input`` object contains
+the original suite request, deployment and captured configuration document.
+No filesystem configuration path, write operation or remote authorization is
+accepted here. Other entry modes retain separate delivery obligations.
+"""
+import copy
+from pathlib import Path
+import tempfile
+
+from . import admission, configuration, writes
+
+
+class SnapshotStore:
+    """A read-only view of the configuration document in the enclosing request."""
+
+    def __init__(self, document):
+        self.document = copy.deepcopy(document)
+
+    def read(self):
+        if self.document is None:
+            return None
+        return {**copy.deepcopy(self.document), 'revision': writes.revision(self.document)}
+
+
+def dispatch(context, engine):
+    """Execute the existing configuration procedure through the installed bridge."""
+    try:
+        admission.require(context.get('version') == 1 and context.get('skill') == 'dk-config',
+                          'dispatcher', 'only version 1 dk-config inspection is supported')
+        scope = context['scope']
+        admission.require(isinstance(scope, dict) and scope.get('skill') == 'dk-config',
+                          'dispatcher.scope', 'the enclosing engine scope must select dk-config')
+        inputs = context['request']['inputs']
+        admission.fields(inputs, 'inputs', ('mode', 'prompt', 'input'), ('model', 'turns'))
+        admission.require(inputs['mode'] == 'explain', 'inputs.mode', 'installed changes are not supported')
+        admission.require(isinstance(inputs.get('model', ''), str), 'inputs.model', 'must be text')
+        admission.require(inputs.get('turns', 8) == 8 and type(inputs.get('turns', 8)) in (int, float),
+                          'inputs.turns', 'this route uses the declared eight-turn bound')
+        payload = admission.fields(inputs['input'], 'inputs.input',
+                                   ('schema_version', 'request', 'deployment', 'configuration'), ('phase',))
+        admission.require(type(payload['schema_version']) is int and payload['schema_version'] == 1,
+                          'inputs.input.schema_version', 'unsupported request schema')
+        admission.require(payload.get('phase', 'run') in ('inspect', 'run'),
+                          'inputs.input.phase', 'expected inspect or run')
+        request = copy.deepcopy(payload['request'])
+        admission.resolve_request(request)
+        admission.require(request['instructions'] == inputs['prompt'], 'inputs.prompt',
+                          'must preserve the exact original request instruction')
+        admission.require(not request.get('authorizations'), 'request.authorizations',
+                          'configuration inspection accepts no remote-write authorization')
+        admission.resolve_deployment(payload['deployment'])
+        if payload['configuration'] is not None:
+            admission.check_configuration(payload['configuration'])
+        install = Path(scope['original_root'])
+        repository = Path(scope['workspace'])
+        # These paths originate in the verified enclosing scope, never request data.
+        from .installed_sessions import EngineTransport
+        controls = {'model': inputs['model']} if inputs.get('model') else {}
+        def explain(retained_root=None):
+            transport = EngineTransport(context, engine, roots={'repository': repository, 'cf-workflows': install},
+                                        install=install, retained_root=retained_root, controls=controls,
+                                        inspect_only=payload.get('phase') == 'inspect')
+            return configuration.explain(request=request, store=SnapshotStore(payload['configuration']),
+                                         deployment=payload['deployment'], repository=repository, transport=transport,
+                                         install=install, controls=controls)
+        if payload.get('phase') == 'inspect':
+            # Pure inspection needs a derived package, never a retained target journal.
+            with tempfile.TemporaryDirectory(prefix='cf-workflows-inspection-') as scratch:
+                return explain(Path(scratch))
+        return explain()
+    except admission.AdmissionError as error:
+        return {'status': 'rejected', 'error': {'path': error.path, 'message': error.message}}
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        return {'status': 'rejected', 'error': {'path': 'dispatcher',
+                                               'message': 'malformed installed request: ' + type(error).__name__}}
