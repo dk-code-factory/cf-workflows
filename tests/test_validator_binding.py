@@ -201,6 +201,14 @@ class EngineVocabulary(unittest.TestCase):
         constants = dict(re.findall(r'const (\w+) = "([^"]+)"', self.source('pkg/workflows/external_input.go')))
         self.assertIn('DurableExternalInputV1', [name.strip() for name in listed.split(',')])
         self.assertEqual(set(validator_binding.ENGINE_CAPABILITIES), {constants['DurableExternalInputV1']})
+        profiles = dict(re.findall(r'const (\w+) = "([^"]+)"', self.source('pkg/clirunner/skill.go')))
+        self.assertEqual((admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE,
+                          admission.CODEX_SKILL_PROFILE),
+                         (profiles['claudeSkillProfile'], profiles['claudeSkillChildProfile'],
+                          profiles['codexSkillProfile']))
+        policy = dict(re.findall(r'const (\w+) = "([^"]+)"',
+                                 self.source('pkg/clirunner/native_task_policy.go')))
+        self.assertEqual(semantic.VALIDATOR_POLICY_PROFILE, policy['claudeNativeReadOnlyProfile'])
 
 
 def policy_receipt(**changes):
@@ -311,6 +319,7 @@ class ValidatorTask(Binding):
                     policy_receipt(invocation_id=''), policy_receipt(task_attempt_id=''),
                     policy_receipt(session_fingerprint='not-a-fingerprint')]
         for field, value in [('mode', 'write'), ('provider', 'codex-app-server'), ('profile', 'unknown'),
+                             ('profile', 'claude-sdk@0.3.322/native-task-read-only-v1'),
                              ('native_tools', ['Read']), ('native_tools', ['Glob', 'Grep']),
                              ('native_tools', ['Bash'])]:
             changed = policy_receipt()

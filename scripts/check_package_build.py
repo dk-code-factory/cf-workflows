@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package  # noqa: E402
 
 # Development source with fixture APIs, #191 bound native plans and #193 dispatch merged; no published release.
-TOOLCHAIN_COMMIT = '58f472be388bb5baed4856facb9edcad089622ae'
+TOOLCHAIN_COMMIT = '08280e8baefd0009140c66c727e3b8425fb0659e'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -416,11 +416,11 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             summary['incoming_review_skill_fixture_cases'] = 4
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_plan_admission_engine.EngineFixtures.test_recorded_cli_admits_literal_capture_and_rejects_suite_expressions'],
+                'test_plan_admission_engine.EngineFixtures.test_recorded_cli_binds_parameterized_leaves_and_keeps_runtime_branches_pending'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'captured native-plan fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
-            summary['native_plan_fixture_cases'] = 7
+            summary['native_plan_fixture_cases'] = 11
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

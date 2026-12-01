@@ -71,9 +71,9 @@ The profile names are the ones upstream pins in `pkg/clirunner/skill.go`:
 
 | Runtime provider | Required profile | Rejects |
 | --- | --- | --- |
-| `claude-sdk` | `claude-sdk@0.3.322/local-skill-v1` | |
-| `claude-sdk`, skill declares a child | `claude-sdk@0.3.322/sonnet46-one-read-child-v1` | |
-| `codex-app-server` | `codex-app-server@0.167.1/local-skill-no-delegation-v1` | children, nonempty `arguments`, a `sandbox` other than `read-only` |
+| `claude-sdk` | `claude-sdk@0.3.332/local-skill-v1` | |
+| `claude-sdk`, skill declares a child | `claude-sdk@0.3.332/sonnet46-one-read-child-v1` | |
+| `codex-app-server` | `codex-app-server@0.172.0/local-skill-no-delegation-v1` | children, nonempty `arguments`, a `sandbox` other than `read-only` |
 | any other provider | none | every supplied skill |
 
 Every skill runtime must declare `execution: {mode: local}`. An agent without

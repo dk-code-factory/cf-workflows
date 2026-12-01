@@ -33,7 +33,7 @@ PREFLIGHT = {'accepted': 'admitted', 'needs_clarification': 'waiting', 'rejected
 ANSWERS = ('supplement', 'remove', 'replace', 'reject')
 # Engine-enforced native policy, Agent Workflow #151. No filesystem tools are granted:
 # all permitted source bytes already travel in the typed assignment.
-VALIDATOR_POLICY_PROFILE = 'claude-sdk@0.3.322/native-task-read-only-v1'
+VALIDATOR_POLICY_PROFILE = 'claude-sdk@0.3.332/native-task-read-only-v1'
 MAX_ITEMS = 64
 PATH = re.compile(r'[^.\[\]]+(?:\.[^.\[\]]+|\[(?:0|[1-9][0-9]*)\])*')
 PATH_TOKEN = re.compile(r'([^.\[\]]+)|\[([0-9]+)\]')

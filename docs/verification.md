@@ -293,12 +293,14 @@ gate must pass before output retention and adds no fixture-only skill to the pac
 providers remain fake; installed dispatch and native/live qualification remain
 pending.
 
-The fifth and final source-enabled package gate requires seven read-only
+The fifth and final source-enabled package gate requires eleven read-only
 captured-plan inspections in `tests/test_plan_admission_engine.py`. Run directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_plan_admission_engine`. The recorded build must carry the exact
 reviewed source commit and upstream source fingerprint. A literal native plan
 admits with the exact read-only tool intersection and no runtime or execution
-authority; unchanged assessment/configuration expressions remain unadmitted.
+authority. The unchanged assessment/configuration expressions admit with
+classified inputs. Effective overrides, invalid fractional turns and bound
+pending runtime controls retain their distinct admission outcomes.
 The request, workspace, home and state remain untouched. This is source contract
 qualification, not provider execution, installed admission or a released engine.

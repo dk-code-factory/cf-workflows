@@ -139,7 +139,7 @@ after one level.
 
 No released engine reports these capabilities. Agent Workflow #129 and #130
 are closed on upstream main (`8758775`), but no release contains them (newest
-tag v0.2.3; the plugin pins the unreleased 0.2.3). The vocabulary engine main
+tag v0.2.5; the plugin pins the unreleased 0.2.5). The vocabulary engine main
 does report maps onto only one suite name, so real preflight still rejects
 ([below](#engine-capability-vocabulary)). The #138 merge-guard correction has
 landed, and the installed helpers consume it. The tests use a fail-closed fake

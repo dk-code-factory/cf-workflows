@@ -317,7 +317,7 @@ adapters record native dispatches. The cases cover the following:
 ## What remains
 
 - No released engine has the maintenance commands or retained assets used here
-  (Agent Workflow #130 and the release that ships it; the plugin pins `0.2.3`,
+  (Agent Workflow #130 and the release that ships it; the plugin pins `0.2.5`,
   which has no release). `recovery.Engine` is bound to unreleased `main`
   (`a234609`). The opt-in integration test runs only on a source build, so no
   engine version is supported or verified.

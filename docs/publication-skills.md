@@ -219,7 +219,7 @@ dispatches and writes are counted. It covers:
   Agent Workflow main accepts it. Running their installed workflows with
   engine-managed sessions needs a released engine that contains Agent Workflow
   #129, #130 and #139. Those issues are closed upstream, but no release ships
-  them yet, and the plugin pins the unreleased engine 0.2.3. No local
+  them yet, and the plugin pins the unreleased engine 0.2.5. No local
   controller or launcher stands in for them, so both inventory rows stay
   `not_implemented` and their native execution stays `pending`.
 - **Baseline features without an equivalent.**

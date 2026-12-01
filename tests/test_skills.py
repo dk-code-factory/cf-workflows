@@ -183,14 +183,20 @@ class Bindings(Fixture):
                             'unsupported supplied-skill provider; use claude-sdk or codex-app-server')
         for name, provider, children, offered, missing in [
                 ('claude skill', 'claude-sdk', None, offering(), admission.CLAUDE_SKILL_PROFILE),
+                ('old Claude skill', 'claude-sdk', None,
+                 offering('claude-sdk@0.3.322/local-skill-v1'), admission.CLAUDE_SKILL_PROFILE),
+                ('old Codex skill', 'codex-app-server', None,
+                 offering('codex-app-server@0.167.1/local-skill-no-delegation-v1', provider='codex-app-server'),
+                 admission.CODEX_SKILL_PROFILE),
+                ('old Claude child', 'claude-sdk', [CHILD],
+                 offering(admission.CLAUDE_SKILL_PROFILE, 'claude-sdk@0.3.322/sonnet46-one-read-child-v1'),
+                 admission.CLAUDE_CHILD_PROFILE),
                 ('claude child', 'claude-sdk', [CHILD], offering(admission.CLAUDE_SKILL_PROFILE),
                  admission.CLAUDE_CHILD_PROFILE),
                 ('codex skill', 'codex-app-server', None, offering(admission.CLAUDE_SKILL_PROFILE,
                                                                    provider='codex-app-server'),
                  admission.CODEX_SKILL_PROFILE)]:
             with self.subTest(name):
-                if name != 'codex skill':
-                    offered['providers']['claude-sdk'] = ['admitted_roles', 'native_session']
                 offered['providers'][provider] = [item for item in offered['providers'][provider] if item != missing]
                 result = self.admit_skill(children=children, offered=offered, provider=provider)
                 self.assertRejected(result, 'unsupported capability: ' + missing, probed=True)
