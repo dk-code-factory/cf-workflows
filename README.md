@@ -37,10 +37,14 @@ delivers pure installed inspection through
 [#239](https://github.com/dk-code-factory/agent-workflow/pull/239).
 Development builds now stage the canonical Python runtime and connect the
 [bounded installed configuration inspection route](docs/installed-dispatch.md)
-to the existing admission and explanation procedure. It accepts only
-`dk-config` explanation, retains exact scoped control bindings and separates
-pure inspection from asynchronous execution. Broader entry integration,
-real native execution and installed-runtime qualification remain pending.
+to the existing admission and explanation procedure. It executes `dk-config` explanation with shared custom-prompt validation,
+durable questions and current acceptance reuse, retaining exact scoped controls
+and separating pure inspection from asynchronous execution. A strict admission
+ingress applies each of the 29 entry contracts; unsupported enclosing procedures
+block before validator effects pending
+[Agent Workflow #258](https://github.com/dk-code-factory/agent-workflow/issues/258).
+Full shared installed semantic qualification, saved-state integration and real
+native execution remain pending.
 Synthetic required-secret bindings and read-only controller receipts
 ([#188](https://github.com/dk-code-factory/agent-workflow/issues/188)) are consumed
 by deterministic installed-workflow fixtures from the pinned source. Their

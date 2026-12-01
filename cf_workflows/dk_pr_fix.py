@@ -319,6 +319,63 @@ def _custom_inputs(snapshot):
     return prompts, {key: value for key, value in policy.items() if value}
 
 
+def prepared_projection(record, *, maintain_other=None):
+    """Project the resolved local preparation without constructing an acceptance."""
+    snapshot = {'request': record['original'], 'options': record['options'],
+                'plan': {'tasks': record['tasks']}, 'adapters': record['adapters'],
+                'prompts': record['prompts'], 'preferences': record['preferences'],
+                'permissions': record['effective_permissions'], 'limits': record['limits']}
+    return workflow_projection(snapshot, maintain_other=maintain_other)
+
+
+def workflow_projection(snapshot, *, maintain_other=None):
+    """Pure declared-input projection shared by structural inspection and dispatch.
+
+    Computing the private request's content reference creates no state, claim or
+    provider operation. Callers supply the resolved local snapshot, never an
+    arbitrary workflow assignment.
+    """
+    permissions = snapshot['permissions']
+    effective = sorted(action for action, value in permissions.items() if value['effective'])
+    options = {key: value['value'] for key, value in snapshot['options'].items()}
+    selected = {task['adapter'] for task in snapshot['plan']['tasks']}
+    prompts, policy = _custom_inputs(snapshot)
+    staged = {'pr': snapshot['request']['pr']['url'],
+              'instructions': snapshot['request']['original_instructions'],
+              'logical_run': snapshot['request']['logical_run'],
+              'authorizations': {action: snapshot['request']['authorizations'][action] for action in effective}}
+    if maintain_other is not None:
+        staged['maintain_other'] = dict(maintain_other)
+    inputs = {
+        'tasks': options['tasks'], 'finalizers': options['finalizers'], 'reviewers': options['reviewers'],
+        'adapters': {name: _adapter(snapshot['adapters'][name]) for name in sorted(selected)},
+        'limits': snapshot['limits'],
+        'permissions': {name: name in {PUBLICATION_ACTIONS[action] for action in effective}
+                        for name in PERMISSION_INPUTS},
+        'ci': {'timeout_seconds': options['ci'].get('timeout_seconds', 1800),
+               **{key: options['ci'][key] for key in ('pending_extension_seconds', 'max_pending_extensions',
+                                                      *admission.CI_WINDOWS) if key in options['ci']}},
+        'merge_method': options['merge_method'], 'accounts': options['accounts'],
+        'settings': options['settings'], 'resources': [], 'turns': options['turns'],
+    }
+    # Declared by main.yml and review.yml; present only for accepted custom inputs, so every
+    # other entry's input set and the default plan's are unchanged.
+    inputs.update({key: value for key, value in (('prompts', prompts), ('policy', policy)) if value})
+    request_bytes = admission.canonical(staged)
+    reference = 'requests/' + hashlib.sha256(request_bytes).hexdigest() + '.json'
+    inputs['request'] = reference
+    return {'inputs': inputs, 'request_document': staged, 'request_reference': reference}
+
+
+def verify_preflight_installation(install, transport):
+    """Keep source verification exact for ordinary and captured host installations."""
+    if callable(getattr(type(transport), 'prepare_admission', None)):
+        admission.require(callable(getattr(type(transport), 'verify_installation', None)), 'installation',
+                          'captured transport requires source installation verification')
+        return transport.verify_installation()
+    return verify_installation(install)
+
+
 def preflight(*, request, configuration, invocation, deployment, repository, transport,
               roots=None, home=None, install=INSTALL, maintain_other=None, mode='fix', defaults=None,
               workflow=WORKFLOW, entry=ENTRY, custom=True, ledger=None, store=None):
@@ -349,7 +406,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     """
     failure = {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None}
     try:
-        closure = verify_installation(install)
+        closure = verify_preflight_installation(install, transport)
     except (InstallationError, OSError, ValueError, KeyError) as error:
         return _reject(failure, 'installation', str(error) or type(error).__name__)
     roots = dict(roots or {})
@@ -379,6 +436,8 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                             deployment=deployment, roles=role_catalog(install),
                             roots=effective_roots, transport=transport,
                             ledger=ledger, defaults=defaults,
+                            structural_admission=(transport.structural_admission
+                                if callable(getattr(type(transport), 'structural_admission', None)) else None),
                             check=lambda admitted: _constraints(admitted, mode, workflow)
                             if custom or not any(value for key, value in admitted['snapshot']['custom'].items()
                                                  if key != 'skills') else (
@@ -402,33 +461,9 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     for other, name in ((repository, 'repository'), (install, 'installation')):
         if not _disjoint(namespace, other):
             return _reject(result, 'state', 'state namespace must be disjoint from the ' + name)
-    options = {key: value['value'] for key, value in snapshot['options'].items()}
-    selected = {task['adapter'] for task in snapshot['plan']['tasks']}
-    prompts, policy = _custom_inputs(snapshot)
-    staged = {'pr': snapshot['request']['pr']['url'],
-              'instructions': snapshot['request']['original_instructions'],
-              'logical_run': snapshot['request']['logical_run'],
-              'authorizations': {action: snapshot['request']['authorizations'][action] for action in effective}}
-    if maintain_other is not None:
-        staged['maintain_other'] = dict(maintain_other)
-    inputs = {
-        'tasks': options['tasks'], 'finalizers': options['finalizers'], 'reviewers': options['reviewers'],
-        'adapters': {name: _adapter(snapshot['adapters'][name]) for name in sorted(selected)},
-        'limits': snapshot['limits'],
-        'permissions': {name: name in {PUBLICATION_ACTIONS[action] for action in effective}
-                        for name in PERMISSION_INPUTS},
-        'ci': {'timeout_seconds': options['ci'].get('timeout_seconds', 1800),
-               **{key: options['ci'][key] for key in ('pending_extension_seconds', 'max_pending_extensions',
-                                                      *admission.CI_WINDOWS) if key in options['ci']}},
-        'merge_method': options['merge_method'], 'accounts': options['accounts'],
-        'settings': options['settings'], 'resources': [], 'turns': options['turns'],
-    }
-    # Declared by main.yml and review.yml; present only for accepted custom inputs, so every
-    # other entry's input set and the default plan's are unchanged.
-    inputs.update({key: value for key, value in (('prompts', prompts), ('policy', policy)) if value})
-    request_bytes = admission.canonical(staged)
-    reference = 'requests/' + hashlib.sha256(request_bytes).hexdigest() + '.json'
-    inputs['request'] = reference
+    projection = workflow_projection(snapshot, maintain_other=maintain_other)
+    inputs = projection['inputs']
+    staged, reference = projection['request_document'], projection['request_reference']
     prepared = {**result, 'workflow': workflow, 'installation': {'root': str(Path(install).resolve()),
                                                              'entry': entry, 'closure_digest': closure},
             'inputs': inputs,

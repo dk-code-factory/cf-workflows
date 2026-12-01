@@ -1,9 +1,9 @@
-# Installed configuration inspection
+# Installed admission and configuration explanation
 
 The development package builder stages the canonical Python sources and
 bootstrap data beneath `host/cf_workflows`, then declares the engine-owned
-host-dispatcher route for `cf-workflows:dk-config`. The checked-in descriptor
-remains a valid workflow project. Staging adds this bounded route and its
+host-dispatcher route for each of the 29 declared entries. The checked-in descriptor
+remains a valid workflow project. Staging adds these routes and their
 resource closure; it changes no workflow YAML. Agent Workflow generates the
 launcher, isolated Python loader and dispatcher record. No Python source is
 imported from the target checkout. Legacy direct-workflow fixtures remain
@@ -12,10 +12,15 @@ control-flow cases run on the original project; the public host route has its
 own mandatory recorded-engine gate. The workflow fixture interpreter cannot
 bypass an installed host dispatcher.
 
-Only `mode: explain` is supported through this route. Changes, custom prompts,
-supplied skills and other entry procedures retain their existing integration
-requirements. The default eight-turn bound remains fixed; an optional model
-must match the effective engine controls.
+The executable procedure is `dk-config` with `mode: explain`. Custom prompts
+now pass the shared semantic loop before that explanation. The installed
+validator and durable questions use the checked-in `assess-validate.yml` and
+`assess-clarify.yml` leaves, under their genuine typed session purposes. The
+default eight-turn explanation bound remains fixed; an optional model must
+match effective engine controls. Configuration writes and supplied-skill dispatch
+remain separate obligations. Other entries expose their existing local admission
+contracts through the versioned ingress below; they do not claim substantive
+execution or completed semantic assessment when their target procedure is blocked.
 
 The public workflow input envelope contains `mode`, `prompt`, optional `model`
 and `turns`, and this private `input` object:
@@ -29,7 +34,8 @@ and `turns`, and this private `input` object:
   },
   "deployment": {"execution": {}, "agents": {}},
   "configuration": null,
-  "phase": "inspect"
+  "phase": "inspect",
+  "invocation": {"prompts": [{"id": "detail", "slot": "task", "text": "Explain the relevant settings."}]}
 }
 ```
 
@@ -61,8 +67,10 @@ graph for already admitted runs is not replaced.
 The first `inspect_plan_pure_v1` call binds the prepared request and exact
 selected leaf, definition, runtime, model, tool policy and output contract.
 Only the selected role receives scoped evidence; generic provider booleans
-grant nothing. Pending branches, broader native tools, broker grants and
-unrecognized controls reject. Pure evidence remains `captured-config-only`,
+grant nothing. The selected native leaf requires a complete admitted occurrence; broader native
+tools, broker grants and unrecognized controls reject. The question leaf instead
+requires its single bound pending external-input declaration. Pending branches in
+a general graph do not establish an unsupported capability. Pure evidence remains `captured-config-only`,
 with execution authority `none` and runtime/live checks `not_checked`.
 
 The existing configuration procedure builds its exact assignment with that
@@ -101,6 +109,144 @@ invocation and tool-policy evidence. Structured business output cannot supply
 those receipts. The existing configuration procedure validates the explanation
 and its citations before returning `complete`.
 
+## Shared semantic boundary
+
+`semantic.admit` calls the transport's explicit `structural_admission` callback
+on the initial proposal and every answered revision. Local request, saved/local
+configuration inputs, option precedence, prompt/resource closure, prohibitions,
+role bytes and actual entry presets are prepared before engine inspection.
+The fixed validator's captured bootstrap bytes and their literal YAML conversion
+must agree. Its assignment embeds exact readable file bytes; native read tools,
+broker grants, selected skills and publication are absent. Only the actual
+selected `claude-sdk@0.3.332` runtime with the pinned empty-tool read-only profile
+is supported. Listing a Claude role in a deployment does not change the engine's
+selected runtime or admit Codex's validator policy.
+
+A typed validator result is checked against its retained run, plan, literal
+definition, model, agent, attempt and controller policy receipt before its
+`accepted`, `rejected` or `needs_clarification` verdict is used. Concrete conflict
+and uncertainty paths stay in the shared report. No verdict grants authority or
+waives a prohibition. A default proposal performs zero validator/question calls.
+A custom `inspect` stops after pure evidence; it never creates acceptance history,
+a question, a controller or a provider session.
+
+A clarification is an engine-owned durable question with exact evidence ID and
+payload. Re-entry aggregates verified gate records from its original subordinate
+sessions. Answers are proposal context, distinct from original native result
+references. Each revised proposal repeats structural target/validator/question
+admission. Validator slot identity includes the verified answered-gate lifecycle;
+returning to a previous proposal cannot reuse a different assessment's intent.
+No lost start acknowledgement permits a second start. A missing original session
+or changed scope/intent holds for reconciliation.
+
+The reusable acceptance record uses the existing authoritative
+`acceptance.locations()['ledger']`: `$XDG_STATE_HOME/cf-workflows/configuration.sqlite3`.
+There is no workspace-specific acceptance database. Its existing version and
+migration checks remain authoritative. Relevant capability identity binds actual
+selected role/runtime, definition, output, model, policy and grants, while exact
+request/package/configuration/source capture identities remain in each session's
+execution binding outside the assignment. A fresh enclosing request can therefore
+reuse current accepted units and their original native evidence. Same-ID session
+re-entry and fresh-ID acceptance reuse are separate guarantees.
+
+### Versioned admission ingress
+
+Every generated public entry accepts this additional envelope:
+
+```json
+{
+  "inputs": {
+    "schema_version": 1,
+    "kind": "cf-workflows-admission",
+    "request": {"pr": "https://github.com/owner/repo/pull/7", "instructions": "The exact request."},
+    "deployment": {"controller": {}, "execution": {}, "agents": {}},
+    "configuration": null,
+    "invocation": {"prompts": [{"id": "detail", "slot": "additional", "text": "Exact added text."}]},
+    "entry_inputs": {"options": {}, "controls": {}},
+    "phase": "inspect"
+  }
+}
+```
+
+The deployment shown is schematic and must satisfy the complete existing contract.
+Required inputs are `schema_version` (integer 1), exact `kind`, `request`,
+`deployment`, and `configuration` (captured document or null). Optional fields are
+`invocation`, `entry_inputs` and `phase` (`inspect` or `admit`, default `admit`).
+`entry_inputs` accepts only `options` and `controls`. Unknown fields reject at
+every level. No arbitrary workflow inputs, internal assignment, role, definition,
+result coordinate, provider launcher or policy override is accepted.
+
+The registry chooses the existing procedure; these are its exact additional input
+rules, including existing option validation and source provenance:
+
+| Public entries | `entry_inputs.options` and invocation contract |
+| --- | --- |
+| `dk-pr-fix`, `dk-pr-review` | No direct options; existing shared invocation/configuration contract and fixed fix/review preset |
+| `dk-ci` | Existing CI option keys; no custom invocation, as in [CI](ci-skills.md) |
+| `dk-pr-decisions` | Existing decisions options, including reconciliation text; invocation prompts only ([decisions](decisions.md)) |
+| `dk-pr-description`, `dk-commit-message`, `dk-issue` | Existing drafting options; invocation prompts only ([drafting](drafting.md)) |
+| `dk-plain-english`, `dk-asd-ste100` | No direct options; existing prose prompt contract ([prose](prose.md)) |
+| `dk-commit-split`, `dk-pr-split` | Existing split options and bounded authorization; invocation prompts only ([splitting](splitting.md)) |
+| `dk-pr-reviewers-run`, `dk-code-simplify` | Existing ordered reviewer/simplifier options and invocation contract ([reviewers](reviewer-skills.md)) |
+| `dk-pr-feedback-read`, `dk-pr-feedback-address`, `dk-pr-feedback-reply` | Existing feedback options and preset; invocation contract is unchanged ([feedback](feedback-skills.md)) |
+| `dk-pr-publish`, `dk-pr-review-post`, `dk-ci-approve` | Existing requested-action options and invocation permissions; no custom prompt additions ([publication](publication-skills.md)) |
+| `dk-config`, `dk-preferences`, `dk-repo-onboard` | Existing entry options; invocation prompts only, with onboarding's no-prompt rule; `configuration` must be null here ([configuration](configuration-skills.md)) |
+| `dk-pr-approvers`, `dk-ci-flakes` | Existing entry options and invocation prompts; `configuration` must be null ([reviewers](reviewer-skills.md), [CI](ci-skills.md)) |
+| `dk-issue-alternatives`, `dk-pr-alternatives`, `dk-alternatives-review`, `dk-pr-review-alternatives` | Existing alternatives options and invocation prompts; `configuration` must be null ([alternatives](alternatives.md)) |
+| `dk-pr-iter` | Requires the verified author/account routing procedure; request-supplied identities cannot select it |
+
+`controls` is permitted only for configuration-family entries that declare those
+controls; other entries reject it. The existing `dk-config` explanation envelope
+above is the supported substantive explanation route and is unchanged. The new
+ingress requests admission and returns `target_execution: not_requested`.
+
+For main workflows, local preparation returns a precise `target.procedure`
+blocker before any validator, question or target starts. The blocker retains the
+entry's actual prepared preset/control digest. Fix/review use the same pure
+request-document and declared-input mapper as final preflight, without staging a
+request file. Specialized wrappers retain their own input semantics; they are
+never replaced with a generic main assignment or configuration session.
+[Agent Workflow #258](https://github.com/dk-code-factory/agent-workflow/issues/258)
+tracks an honestly identified bound enclosing-workflow start/completion contract.
+This blocks main execution and full installed semantic qualification for those
+targets; it does not make every pending or multi-node graph unsupported.
+
+`phase: inspect` uses a temporary derived package removed before return and no
+ledger or subordinate index. `admit` may create durable semantic sessions only
+for a supported procedure. Phase and input changes require a fresh enclosing
+request ID. Re-entry of an existing durable request must preserve its exact raw
+request digest; removing a phase or changing proposal content cannot bypass a
+pending validator/question.
+
+### Subordinate index and recovery boundary
+
+A per-dispatch SQLite index lives at
+`installed-sessions/<request-key>/semantic/sessions.sqlite3`, separate from the
+canonical acceptance/write ledger. `request-key` binds canonical workspace,
+public skill and enclosing request ID. Its schema has `PRAGMA user_version=1`:
+
+| Table | Columns and constraints |
+| --- | --- |
+| `request_scope` | `singleton INTEGER PRIMARY KEY CHECK(singleton=1)`, `content TEXT NOT NULL` |
+| `session_slots` | `sequence INTEGER PRIMARY KEY`, `correlation TEXT UNIQUE NOT NULL`, `content TEXT NOT NULL` |
+
+Scope content is the canonical original engine scope. Each slot contains exactly
+`application_request`, `session`, `attempted` and `run_id`. Session contains the
+immutable scoped derived-package intent, selected purpose/result coordinate,
+correlation and full expected pure identity; configured inspection adds its
+expected execution identity. Sequence and correlation never change. Reservation
+is committed with `attempted: false` before controller admission; attempted becomes
+true before start; the original returned run ID is retained. Response loss is
+reconciled through the original correlation and exact session, never a replacement.
+`index.lock` serializes reserve/reconcile operations, SQLite transactions persist
+them, and file/companion links or foreign/unversioned schemas reject.
+
+The existing backup/restore catalog does not yet classify `installed-sessions`
+and its derived packages/index. Installed recovery integration remains pending
+issue #13; copying only the acceptance ledger is insufficient. Configuration
+writes and full-default-plan post-proposal admission are also pending their
+proper installed procedure and #258; no explain task substitutes for that plan.
+
 ## Verification limits
 
 `tests/test_installed_dispatch_engine.py` uses the recorded pinned CLI to build
@@ -120,10 +266,24 @@ the pinned provider protocol with synthetic authentication; the SDK itself is
 never loaded. The production controller executes and retains the session. The
 fixture checks completion, unchanged re-entry and controller restart with the
 same run and public evidence reference, one scripted provider turn, unchanged
-installed bytes/modes and external suite state. This is the seventh mandatory
-source-enabled build gate. It supplements the fake-port uncertainty cases with
+installed bytes/modes and external suite state. This is a mandatory source-enabled build gate. It supplements the fake-port uncertainty cases with
 actual deterministic session/restart evidence. It adds no live-provider or
 native skill-adherence claim.
+
+`tests/test_installed_semantic_engine.py` adds independently bounded mandatory
+actual-engine cases: accepted custom input and fresh-request acceptance reuse
+after restart on the generated Codex host, rejected input with no target on the
+Claude host, and a durable clarification reopened after controller restart with exact
+revised-proposal reassessment and target completion on the Claude host. A local Node standard-library protocol
+fixture counts validator and target turns. Each semantic method retains its
+300-second local deadline and an independent 480-second outer gate. It registers
+at most two controllers; parameterized 30-second startup/shutdown waits give at
+most 75 seconds per cleanup, so 300 + 2 × 75 = 450 seconds leaves margin. The
+existing session fixture keeps its ten-second defaults. `tests/test_installed_semantics.py`
+covers uncertainty, strict all-29 ingress fields, callback re-admission and stable
+capability invalidation through fail-closed ports. The pure recorded-engine gate
+also checks custom inspection through both envelopes on both hosts without
+controller, provider, acceptance or configuration effects.
 
 The development build remains pinned to unreleased engine source. All 29 skill
 rows retain their unfinished qualification status, and no host/provider/engine

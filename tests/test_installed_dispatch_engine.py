@@ -212,6 +212,22 @@ class InstalledDispatcherEngine(unittest.TestCase):
                                 self.endpoint, str(workspace), str(installed), self.request()['inputs']['prompt']):
                     self.assertNotIn(private, encoded)
 
+    def test_custom_inspect_both_envelopes_and_hosts_has_no_durable_or_runtime_effects(self):
+        for host in ('codex', 'claude'):
+            installed = self.installed(host)
+            workspace = self.workspace(host)
+            request = self.request()
+            request['inputs']['input']['invocation'] = {'prompts': [
+                {'id': 'custom', 'slot': 'task', 'text': 'Explain the exact saved subject.'}]}
+            result = self.dispatch(installed, workspace, request, 'custom-pure-' + host)
+            self.assertEqual(result['status'], 'inspected', result)
+            self.assertEqual(result['admission']['pending']['plan']['occurrences'][0]['definition_sha256'],
+                             hashlib.sha256((installed / 'workflows/validator/configuration-validator.yaml').read_bytes()).hexdigest())
+            versioned = {'inputs': {**request['inputs']['input'], 'kind': 'cf-workflows-admission'}}
+            result = self.dispatch(installed, workspace, versioned, 'versioned-custom-pure-' + host)
+            self.assertEqual(result['status'], 'inspected', result)
+            self.assertEqual(result['target_execution'], 'not_requested')
+
     def test_duplicate_keys_reject_before_dispatch_and_valid_json_neighbors_still_inspect(self):
         for host in ('codex', 'claude'):
             installed = self.installed(host)

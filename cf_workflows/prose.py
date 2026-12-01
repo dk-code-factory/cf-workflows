@@ -192,7 +192,7 @@ def preflight(name, *, request, configuration, deployment, repository, transport
         invocation = {} if invocation is None else invocation
         require(isinstance(invocation, dict) and set(invocation) <= {'prompts'}, 'invocation',
                 'the entry preset fixes tasks, finalizers, reviewers and permissions; only prompts may be added')
-        dk_pr_fix.verify_installation(install)
+        dk_pr_fix.verify_preflight_installation(install, transport)
     except AdmissionError as error:
         return _rejected(error.path, error.message)
     except (dk_pr_fix.InstallationError, OSError, ValueError, KeyError) as error:

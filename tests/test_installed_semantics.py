@@ -1,0 +1,292 @@
+"""Scoped semantic controls, immutable subsidiary reservations and shared ingress."""
+import copy
+import os
+from pathlib import Path
+import sqlite3
+import sys
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_admission import Fixture
+from test_installed_dispatch import ClosedEngine, RejectedRequest
+from test_scoped_admission import report
+from test_semantic import Engine, Transport, UNCERTAIN, verdict
+from cf_workflows import (acceptance, admission, dk_pr_fix, entries, installed_admission,
+                          installed_dispatch, scoped_admission, semantic)
+from cf_workflows.installed_semantics import DeferredLedger, SemanticTransport
+from cf_workflows.validator_binding import BindingError
+
+
+class EnginePort:
+    def __init__(self):
+        self.starts = 0
+        self.lookups = 0
+        self.lost = False
+        self.found = True
+
+    def inspect_plan(self, *, session):
+        return {'bound': True, 'selection_binding': 'actual-configured-runner',
+                'selected_role': 'reader', 'selected_runtime': scoped_admission.RUNTIME,
+                'admitted': True, 'pending': False, 'identity': 'b' * 64}
+
+    def start_session(self, *, session):
+        self.starts += 1
+        if self.lost:
+            raise OSError('lost acknowledgement')
+        return {'run_id': 'original-run'}
+
+    def lookup_session(self, *, session):
+        self.lookups += 1
+        return {'found': self.found, 'retained': {'run_id': 'original-run'}}
+
+
+class InstalledSemantics(Fixture):
+    def port(self, *, skill='dk-config', engine=None, inspect=False):
+        context = {'version': 1, 'skill': skill, 'scope': {'version': 1, 'skill': skill,
+            'request_id': 'outer-1', 'workspace': str(self.repo), 'original_root': str(dk_pr_fix.INSTALL),
+            'original_digest': '1' * 64, 'host_digest': '2' * 64, 'request_digest': '3' * 64}}
+        return SemanticTransport(context, engine or EnginePort(), roots=self.roots,
+            install=dk_pr_fix.INSTALL, retained_root=self.base / 'retained', inspect_only=inspect,
+            read_asset=lambda name: admission.bootstrap_bytes())
+
+    def arguments(self, invocation=None):
+        return dict(request=self.request, configuration=None, invocation=invocation,
+                    deployment=self.deployment, roles=self.roles, roots=self.roots)
+
+    def test_local_rejection_and_actual_target_blocker_precede_every_query(self):
+        port = self.port(skill='dk-pr-fix', engine=ClosedEngine())
+        invalid = port.structural_admission(**self.arguments({'options': {'unknown': 1}}))
+        self.assertEqual(invalid['preflight'], 'rejected')
+        invocation = {'prompts': [{'id': 'custom', 'slot': 'task', 'text': 'Exact custom prompt.'}]}
+        blocked = port.structural_admission(**self.arguments(invocation))
+        self.assertEqual(blocked['error']['path'], 'target.procedure', blocked)
+        projection = blocked['target_preparation']['declared_input_projection']
+        self.assertEqual(projection['request_document']['instructions'], self.request['instructions'])
+        self.assertEqual(projection['inputs']['prompts'][0]['text'], 'Exact custom prompt.')
+        self.assertFalse((self.base / 'retained').exists())
+        changed = port.structural_admission(**self.arguments({'options': {'turns': 9}}))
+        self.assertNotEqual(blocked['target_preparation']['controls_digest'],
+                            changed['target_preparation']['controls_digest'])
+        prepared = admission.prepare(**self.arguments(invocation))['prepared']
+        admitted = admission._finish(prepared, {'engine': 'fixture', 'bindings': {}, 'required': [], 'engine_required': []})
+        self.assertEqual(dk_pr_fix.prepared_projection(prepared), dk_pr_fix.workflow_projection(admitted['snapshot']))
+
+    def test_reusable_controls_exclude_outer_provenance_but_retain_model_and_grants(self):
+        evidence = report()
+        scope = {name: evidence[name] for name in scoped_admission.SCOPE_FIELDS}
+        original = scoped_admission.binding(evidence, scope=scope)
+        changed = copy.deepcopy(evidence)
+        for name in (*scoped_admission.SCOPE_FIELDS, 'identity', 'config_sha256', 'sources_digest', 'inputs_digest'):
+            changed[name] = 'f' * 64
+        changed['occurrences'][0]['role_identity'] = 'e' * 64
+        newer = scoped_admission.binding(changed)
+        self.assertEqual(SemanticTransport.capability(original), SemanticTransport.capability(newer))
+        changed['occurrences'][0]['effective_controls']['model'] = 'new-model'
+        self.assertNotEqual(SemanticTransport.capability(original),
+                            SemanticTransport.capability(scoped_admission.binding(changed)))
+        changed['occurrences'][0]['effective_controls']['native_tools'] = ['Read']
+        with self.assertRaises(admission.AdmissionError):
+            scoped_admission.binding(changed)
+
+    def test_reserve_reopen_uncertain_start_and_original_binding_guard(self):
+        engine = EnginePort()
+        engine.lost = True
+        port = self.port(engine=engine)
+        session = {'intent': {'inputs': {'assignment': 'exact'}}, 'correlation_key': 'claim-1', 'purpose': 'validation'}
+        pure = report()
+        with self.assertRaises(semantic.SessionPending):
+            port._send(session, pure, 'application-1')
+        self.assertEqual(engine.starts, 1)
+        parent, path = port._index()
+        self.assertEqual(sqlite3.connect(path).execute('PRAGMA user_version').fetchone()[0], 1)
+        reopened = self.port(engine=engine)
+        original, run = reopened._send(session, pure, 'application-1')
+        self.assertEqual(run['run_id'], 'original-run')
+        self.assertEqual(original['expected_pure_identity'], pure['identity'])
+        self.assertEqual(engine.starts, 1)
+        engine.found = False
+        with self.assertRaises(semantic.SessionPending):
+            reopened._send(session, pure, 'application-1')
+        self.assertEqual(engine.starts, 1)
+        with self.assertRaises(BindingError):
+            reopened._send({**session, 'intent': {'inputs': {'assignment': 'changed'}}}, pure, 'application-1')
+        with self.assertRaises(BindingError):
+            reopened._send(session, pure, 'application-2')
+        changed = copy.deepcopy(port.context)
+        changed['scope']['request_digest'] = 'e' * 64
+        reopened.context = changed
+        with self.assertRaises(BindingError):
+            reopened._load_index(path)
+
+    def test_pure_send_creates_no_index_and_companion_links_are_rejected(self):
+        port = self.port(engine=ClosedEngine(), inspect=True)
+        with self.assertRaises(semantic.SessionPending) as raised:
+            port._send({'correlation_key': 'one'}, {'identity': 'a' * 64}, 'application')
+        self.assertEqual(raised.exception.status, 'inspected')
+        self.assertFalse(port.retained_root.exists())
+        parent = self.base / 'database'
+        parent.mkdir()
+        path = parent / 'sessions.sqlite3'
+        Path(str(path) + '-journal').symlink_to(self.repo / 'AGENTS.md')
+        with self.assertRaises(BindingError):
+            port._load_index(path)
+        self.assertFalse(path.exists())
+
+    def test_deferred_acceptance_opens_only_after_structural_custom_admission(self):
+        opened = []
+        def opener():
+            opened.append('opened')
+            return acceptance.Ledger(self.base / 'acceptance.sqlite3')
+        ledger = DeferredLedger(opener)
+        self.addCleanup(ledger.close)
+        transport = Transport(Engine(), [verdict('accepted')])
+        plain = semantic.admit(**self.arguments(), transport=transport, ledger=ledger)
+        self.assertEqual(plain['preflight'], 'admitted')
+        self.assertEqual(opened, [])
+        invalid = semantic.admit(**self.arguments({'options': {'unknown': True}}), transport=transport, ledger=ledger)
+        self.assertEqual(invalid['preflight'], 'rejected')
+        self.assertEqual(opened, [])
+        arguments = self.arguments({'prompts': [{'id': 'custom', 'slot': 'task', 'text': 'Exact subject.'}]})
+        accepted = semantic.admit(**arguments, transport=transport, ledger=ledger)
+        self.assertEqual(accepted['preflight'], 'admitted')
+        self.assertEqual(opened, ['opened'])
+        reused = Transport(Engine())
+        result = semantic.admit(**arguments, transport=reused, ledger=ledger)
+        self.assertEqual(result['preflight'], 'admitted')
+        self.assertEqual(reused.calls['validator_session'], 0)
+        self.assertTrue(result['reuse']['reused'])
+
+    def test_validator_slot_changes_only_from_verified_answer_lifecycle(self):
+        port = self.port()
+        port._validator_binding = {'exact': True}
+        task = {'provider': admission.CLAUDE_PROVIDER, 'claim': 'same-proposal', 'request_id': 'application',
+                'clarifications': [{'gate_id': 'gate-1', 'evidence_id': 'evidence-1',
+                                    'answer_id': 'answer-1', 'value': {'action': 'supplement', 'text': 'Clarified.'}}]}
+        with patch('cf_workflows.installed_semantics.validator_binding.validate_inputs', return_value={}):
+            with self.assertRaisesRegex(BindingError, 'original answered gate'):
+                port.validator_session(task)
+            keys = []
+            def session(inputs, correlation, purpose):
+                keys.append(correlation)
+                return {'purpose': purpose}, {}
+            with patch.object(port, '_semantic_session', side_effect=session), \
+                    patch.object(port, '_inspect_semantic', return_value=({'identity': 'a' * 64}, port._validator_binding)), \
+                    patch.object(port, '_send', side_effect=semantic.SessionPending('waiting', {})):
+                for number in (1, 2):
+                    answer = {**task['clarifications'][0], 'answer_id': 'answer-' + str(number)}
+                    task['clarifications'] = [answer]
+                    port._answered_gates = {(answer['gate_id'], answer['answer_id']): answer}
+                    with self.assertRaises(semantic.SessionPending):
+                        port.validator_session(task)
+            self.assertNotEqual(*keys)
+
+    def test_acceptance_uses_one_canonical_ledger_and_rejects_unsafe_location_before_creation(self):
+        port = self.port()
+        ledger_path = self.base / 'suite-state' / 'cf-workflows' / 'configuration.sqlite3'
+        with patch.dict(os.environ, {'XDG_STATE_HOME': str(ledger_path.parent.parent)}):
+            first = port.open_ledger()
+            self.assertEqual(first.path, acceptance.locations()['ledger'])
+            first.close()
+            second = self.port(skill='dk-pr-review').open_ledger()
+            self.assertEqual(second.path, ledger_path)
+            second.close()
+        unsafe = self.repo / 'absent-state'
+        with patch.dict(os.environ, {'XDG_STATE_HOME': str(unsafe)}), self.assertRaises(BindingError):
+            port.open_ledger()
+        self.assertFalse(unsafe.exists())
+
+    def test_question_envelope_accepts_pending_boundary_without_authority(self):
+        evidence = report()
+        scope = {name: evidence[name] for name in scoped_admission.SCOPE_FIELDS}
+        evidence.update(admitted=False, pending=True, occurrences=[], boundaries=[{
+            'coordinate': 'workflows/assess-clarify.yml/jobs/clarify/steps/0', 'kind': 'external-input',
+            'identity': 'e' * 64, 'status': 'pending_execution_admission'}])
+        scoped_admission.question_binding(evidence, scope=scope, providers={'reader': admission.CLAUDE_PROVIDER})
+        for field, value in (('bound', False), ('execution_authority', 'execution'), ('selected_runtime', 'codex')):
+            candidate = {**evidence, field: value}
+            with self.subTest(field=field), self.assertRaises(admission.AdmissionError):
+                scoped_admission.question_binding(candidate, scope=scope, providers={'reader': admission.CLAUDE_PROVIDER})
+
+    def test_each_revised_proposal_reenters_exact_structural_target_admission(self):
+        gate_engine = Engine()
+        invocation = {'prompts': [{'id': 'local', 'slot': 'additional', 'text': 'Initial.'}]}
+        initial = Transport(gate_engine, [verdict('needs_clarification', uncertainties=UNCERTAIN)])
+        seen = []
+        def structural(**arguments):
+            seen.append(copy.deepcopy(arguments['invocation']))
+            return admission.admit(**arguments, transport=initial)
+        arguments = self.arguments(invocation)
+        first = semantic.admit(**arguments, transport=initial, structural_admission=structural)
+        self.assertEqual(first['preflight'], 'waiting')
+        gate_engine.answer(first['gate']['gate_id'], 'answer-1',
+                           {'action': 'replace', 'path': 'invocation.prompts[0].text', 'text': 'Revised.'})
+        second = Transport(gate_engine)
+        def deny_revision(**arguments):
+            seen.append(copy.deepcopy(arguments['invocation']))
+            if arguments['invocation']['prompts'][0]['text'] == 'Revised.':
+                return {'preflight': 'blocked', 'error': {'path': 'target.procedure', 'message': 'unsupported revision'}}
+            return admission.admit(**arguments, transport=initial)
+        result = semantic.admit(**arguments, transport=second, structural_admission=deny_revision)
+        self.assertEqual(result['preflight'], 'blocked')
+        self.assertEqual(seen[-1]['prompts'][0]['text'], 'Revised.')
+        self.assertEqual(second.calls['validator_session'], 0)
+
+
+class AdmissionProtocol(RejectedRequest):
+    def envelope(self, name):
+        context = self.context()
+        payload = context['request']['inputs']['input']
+        context['skill'] = context['scope']['skill'] = name
+        context['request']['inputs'] = {**payload, 'kind': 'cf-workflows-admission', 'phase': 'inspect'}
+        return context
+
+    def test_all_public_routes_reject_unknown_fields_and_internal_authority_inputs(self):
+        from cf_workflows import package
+        self.assertEqual(set(installed_admission.PROCEDURES), {s['name'] for s in package.check()['descriptor']['skills']})
+        for name in installed_admission.PROCEDURES:
+            for extra in ({'workflow_inputs': {'assignment': 'bypass'}}, {'schema_version': True},
+                          {'entry_inputs': {'policy': 'waive'}}, {'phase': 'run'}):
+                with self.subTest(name=name, extra=extra):
+                    context = self.envelope(name)
+                    context['request']['inputs'].update(extra)
+                    result = installed_dispatch.dispatch(context, ClosedEngine())
+                    self.assertEqual(result['status'], 'rejected', result)
+
+    def test_each_entry_retains_its_existing_local_contract_before_target_inspection(self):
+        class LocalPort(SemanticTransport):
+            def verify_installation(self):
+                return dk_pr_fix.verify_installation(self.install)
+            def _read_declared_asset(self, name):
+                if name == 'bootstrap/configuration-validator.toml':
+                    return admission.bootstrap_bytes()
+                return admission.read_file(self.install, name, 'definition')
+        for name in installed_admission.PROCEDURES:
+            if name == 'dk-config':
+                continue  # Its supported pure engine path has the recorded CLI gate.
+            with self.subTest(name=name), patch.object(installed_admission, 'SemanticTransport', LocalPort):
+                context = self.envelope(name)
+                context['scope']['original_root'] = str(dk_pr_fix.INSTALL)
+                context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
+                                                          'instructions': 'The exact original request.'}
+                result = installed_dispatch.dispatch(context, ClosedEngine())
+                self.assertIn(result['status'], ('blocked', 'rejected'), result)
+                failure = result.get('error', result.get('admission', {}).get('error'))
+                self.assertIsNotNone(failure, result)
+                self.assertNotEqual(failure['path'], 'dispatcher', result)
+        self.assertFalse((self.workspace / '.agent-workflow').exists())
+
+    def test_inspection_gets_only_temporary_retained_directory_and_no_ledger(self):
+        retained = []
+        class Port:
+            def __init__(self, context, engine, **kwargs):
+                retained.append(kwargs['retained_root'])
+                assert kwargs['inspect_only'] is True
+                assert Path(kwargs['retained_root']).is_dir()
+            def open_ledger(self):
+                raise AssertionError('inspection created acceptance history')
+        with patch.object(installed_admission, 'SemanticTransport', Port), \
+                patch.object(entries, 'preflight', return_value={'preflight': 'inspected'}):
+            result = installed_dispatch.dispatch(self.envelope('dk-config'), ClosedEngine())
+        self.assertEqual(result['status'], 'inspected')
+        self.assertEqual(len(retained), 1)
+        self.assertFalse(Path(retained[0]).exists())

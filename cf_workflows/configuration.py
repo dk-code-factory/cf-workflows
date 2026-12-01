@@ -7,8 +7,9 @@ output, and performs the bounded deterministic operations of the entry.
 - `onboard` (cf-workflows:dk-repo-onboard) discovers instruction sources and reads
   the saved configuration read-only. It creates no configuration, ledger, request
   or gate, and its report is returned, never persisted.
-- `explain` (cf-workflows:dk-config inspection) is a transient assignment: no
-  request ID, no ledger and no gate.
+- `explain` (cf-workflows:dk-config inspection) is transient for bundled defaults.
+  Explicit custom prompts use shared semantic admission and its durable ledger
+  and clarification gates before the read-only explanation.
 - `configure` (cf-workflows:dk-config and dk-preferences saved changes) binds the
   exact ask to a durable request ID, clarifies through engine input gates, admits
   the exact proposed revision through the shared structural and semantic
@@ -51,14 +52,7 @@ class Blocked(Exception):
         self.path, self.message = path, message
 
 
-class SessionPending(Exception):
-    """A retained asynchronous session or a completed inspection without dispatch."""
-
-    def __init__(self, status, evidence):
-        if status not in ('inspected', 'waiting'):
-            raise ValueError('unsupported installed session state')
-        super().__init__(status)
-        self.status, self.evidence = status, copy.deepcopy(evidence)
+SessionPending = semantic.SessionPending
 
 
 def _failure(error):
@@ -433,11 +427,11 @@ def onboard(*, request, store, deployment, repository, transport, invocation=Non
 # -- Explanation (dk-config inspection) --------------------------------------------------------
 
 def explain(*, request, store, deployment, repository, transport, invocation=None, roots=None, install=None,
-            controls=None):
-    """cf-workflows:dk-config inspection: a transient assignment with no request ID or history."""
+            controls=None, ledger=None):
+    """Explain a captured document; optional custom prompts use shared durable admission."""
     extra = {} if install is None else {'install': install}
     admitted = entries.preflight('dk-config', request=request, deployment=deployment, repository=repository,
-                                 transport=transport, invocation=invocation, roots=roots, controls=controls, **extra)
+                                 transport=transport, invocation=invocation, roots=roots, controls=controls, ledger=ledger, **extra)
     if admitted['preflight'] != 'admitted':
         return {'status': admitted['preflight'], 'admission': admitted}
     document, unreadable = _read(store)
@@ -460,7 +454,8 @@ def explain(*, request, store, deployment, repository, transport, invocation=Non
     except (AdmissionError, Blocked) as error:
         return {'status': 'blocked', 'error': _failure(error)}
     return {'status': 'complete', 'explanation': output['explanation'], 'citations': output['citations'],
-            'configuration': current, 'evidence_refs': ['native:' + reference]}
+            'configuration': current, 'evidence_refs': ['native:' + reference],
+            **({'admission': admitted} if admitted.get('assessment') is not None else {})}
 
 
 # -- Preference selectors ----------------------------------------------------------------------
@@ -928,6 +923,8 @@ def configure(name, *, request, store, ledger, deployment, repository, transport
     result = semantic.admit(request={k: v for k, v in request.items() if k != 'authorizations'},
                             configuration=copy.deepcopy(revised), invocation={'options': plan}, deployment=deployment,
                             roles=dk_pr_fix.role_catalog(install), transport=transport, ledger=ledger,
+                            structural_admission=(transport.structural_admission
+                                if callable(getattr(type(transport), 'structural_admission', None)) else None),
                             roots={**dict(roots or {}), 'repository': repository, dk_pr_fix.INSTALL_ROOT: install})
     outcome = {**base, 'proposal': proposal, 'assessment': {key: result.get(key) for key in
                                                             ('preflight', 'semantic', 'gate', 'error', 'reuse')}}

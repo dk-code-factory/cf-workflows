@@ -339,3 +339,14 @@ wait and fallback work. Its 300 + 4 × 35 = 440-second bound fits within 480
 seconds. The replacement-cleanup method registers at most two such cleanups. Lost acknowledgements remain covered by the
 separate fake-port tests; this fixture establishes no live-provider, real SDK
 adherence or released-engine qualification.
+
+The installed semantic gate additionally executes the recorded engine against
+generated host packages with a local Node standard-library protocol fixture.
+Three separately bounded methods cover accepted input and fresh enclosing-request
+acceptance reuse after restart, rejection without a target turn, and a durable
+question reopened after controller restart and answered through the real CLI followed by exact revised-proposal
+assessment. The mandatory build gate rejects skips. Pure custom inspection is
+checked through both installed envelopes on both hosts with zero controller,
+provider, acceptance-ledger or configuration effects. These are deterministic
+control-flow/recovery cases; all 29 acceptance statuses and live/native/provider/
+GitHub-publication qualification remain unchanged.

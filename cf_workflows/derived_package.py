@@ -87,7 +87,8 @@ def _files(root):
 
 def stage(context, engine, retained_root, *, target=TARGET):
     """Select the shipped explain leaf without rewriting any workflow or host byte."""
-    if context['skill'] != 'dk-config' or target != TARGET:
+    allowed = {TARGET, 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'}
+    if target not in allowed:
         raise ValueError('unsupported derived workflow selection')
     scope = context['scope']
     source = Path(scope['original_root'])

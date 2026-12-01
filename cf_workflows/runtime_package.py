@@ -51,15 +51,14 @@ def stage(destination, *, source=package.ROOT, modules=None):
         (target / 'bootstrap' / path.name).write_bytes(path.read_bytes())
     (destination / ENTRYPOINT).write_bytes(ENTRY_SOURCE)
     descriptor = (destination / package.DESCRIPTOR).read_text()
-    binding = next(skill for skill in package.parse_descriptor(descriptor.encode())['skills']
-                   if skill['name'] == SKILL)
-    marker = '    workflow: ' + binding['workflow'] + '\n'
-    if descriptor.count(marker) != 1:
-        raise package.PackageError(package.DESCRIPTOR, 'runtime target binding is ambiguous')
-    descriptor = descriptor.replace(marker, marker + '    host-dispatcher:\n'
-                                    '      protocol-version: 1\n'
-                                    '      entrypoint: ' + ENTRYPOINT + '\n'
-                                    '      dependencies: [' + MODULES + ']\n')
+    for binding in package.parse_descriptor(descriptor.encode())['skills']:
+        marker = '    workflow: ' + binding['workflow'] + '\n'
+        if descriptor.count(marker) != 1:
+            raise package.PackageError(package.DESCRIPTOR, 'runtime target binding is ambiguous')
+        descriptor = descriptor.replace(marker, marker + '    host-dispatcher:\n'
+                                        '      protocol-version: 1\n'
+                                        '      entrypoint: ' + ENTRYPOINT + '\n'
+                                        '      dependencies: [' + MODULES + ']\n')
     # The fixture interpreter admits workflow skills directly. A host-controlled
     # skill must reject that bypass. Preserve the developer fixtures as data in
     # distributions; qualify their workflow behavior on the original project,
