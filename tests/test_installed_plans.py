@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -33,6 +34,36 @@ def validate(value):
 
 
 class ProspectiveEvidence(Fixture):
+    def test_ephemeral_inspection_checks_original_durable_scope_without_reservation(self):
+        context = {'version': 1, 'skill': 'dk-pr-fix', 'scope': {'version': 1, 'skill': 'dk-pr-fix',
+            'request_id': 'same-outer', 'workspace': str(self.repo), 'original_root': str(dk_pr_fix.INSTALL),
+            'original_digest': '1' * 64, 'host_digest': '2' * 64, 'request_digest': '3' * 64}}
+        scratch = self.base / 'ephemeral capture'
+        with patch.dict(os.environ, {'XDG_STATE_HOME': str(self.base / 'original durable state')}):
+            port = installed_plans.ProspectiveTransport(context, object(), roots=self.roots, install=dk_pr_fix.INSTALL,
+                retained_root=scratch, inspect_only=True, read_asset=lambda name: admission.bootstrap_bytes())
+        self.assertEqual(port.retained_root, scratch)
+        self.assertNotEqual(port.enclosing_root, scratch)
+        self.assertFalse(port.enclosing_root.exists())
+        port.check_enclosing_scope(reserve=False)
+        self.assertFalse(port.enclosing_root.exists(), 'pure inspection reserved an original request')
+        port.enclosing_root.mkdir(parents=True)
+        record = port.enclosing_root / 'outer-request.json'
+        original = {'schema_version': 1, 'kind': 'installed_outer_request', 'scope': copy.deepcopy(context['scope'])}
+        original['scope']['request_digest'] = 'f' * 64
+        record.write_bytes(admission.canonical(original))
+        before = record.read_bytes()
+        self.deployment['agents'] = {'selected': {'provider': admission.CODEX_PROVIDER, 'sandbox': 'workspace-write'}}
+        with patch.object(installed_plans.derived_package, 'stage') as capture:
+            result = port.structural_admission(request=self.request, configuration=None, invocation=None,
+                deployment=self.deployment, roles=self.roles, roots=self.roots)
+        self.assertEqual(result['preflight'], 'blocked', result)
+        self.assertIn('different original scope', result['error']['message'])
+        capture.assert_not_called()
+        self.assertEqual(record.read_bytes(), before)
+        self.assertEqual(list(port.enclosing_root.iterdir()), [record])
+        self.assertFalse(scratch.exists())
+
     def test_public_capture_preserves_every_execution_byte_and_refuses_private_rebinding(self):
         source = runtime_package.stage(self.base / 'original installed source')
         class Engine:

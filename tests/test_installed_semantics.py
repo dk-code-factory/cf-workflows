@@ -332,6 +332,8 @@ class AdmissionProtocol(RejectedRequest):
                 context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
                                                           'instructions': 'The exact original request.'}
                 context['request']['inputs']['entry_inputs'] = {'options': {option: value}}
+                if name in PUBLIC_WORKFLOWS:
+                    context['request']['inputs']['phase'] = 'admit'
                 result = installed_dispatch.dispatch(context, ClosedEngine())
                 self.assertEqual(result['admission']['entry']['options'][option],
                                  {'value': value, 'source': 'invocation'})

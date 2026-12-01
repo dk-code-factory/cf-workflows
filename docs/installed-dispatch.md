@@ -244,6 +244,9 @@ without a bound identity. Custom fix/review inputs remain explicitly
 `custom_inputs: unassessed`; no semantic assessment or acceptance is inferred.
 Inspection removes its scratch package and creates no durable state,
 controller, provider/helper process, network call or configuration write.
+It checks the original durable enclosing-scope records independently of its
+temporary package directory. A changed same-ID request holds before pure capture;
+inspection neither creates nor replaces a reservation.
 
 `phase: admit` still returns the precise `target.procedure` blocker before a
 main workflow, validator or question starts. Other entry procedures retain their
