@@ -429,7 +429,7 @@ installed YAML now consumes that declaration. Remaining acceptance gates:
 
 - **Engine release.** No published release contains the installed package,
   isolated native sessions and persistent-state capabilities. The newest tag is
-  `v0.2.3`; the plugin pins the unreleased `0.2.3`. A supported relocated run and
+  `v0.2.5`; the plugin pins the unreleased `0.2.5`. A supported relocated run and
   separate verifier engine session need that release.
 - **Packaged fixture execution.** The toolchain integration and scripted
   container/action-v1 fixtures belong to #36. The pinned source supplies synthetic `github_token` bindings

@@ -92,8 +92,8 @@ class Descriptor(unittest.TestCase):
         cases = {
             'unknown field': DESCRIPTOR + 'launcher: scripts/run\n',
             'duplicate key': DESCRIPTOR + 'name: other\n',
-            'version range': DESCRIPTOR.replace('engine-version: 0.2.3', 'engine-version: ^0.2.3'),
-            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.3', 'engine-version: v0.2.3'),
+            'version range': DESCRIPTOR.replace('engine-version: 0.2.5', 'engine-version: ^0.2.5'),
+            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.5', 'engine-version: v0.2.5'),
             'leading zero prerelease': DESCRIPTOR.replace('version: 0.1.1', 'version: 0.1.0-01'),
             'one host': DESCRIPTOR.replace('[codex, claude]', '[codex]'),
             'unknown host': DESCRIPTOR.replace('[codex, claude]', '[codex, claude, cursor]'),
@@ -433,7 +433,7 @@ if FAULT == 'altered':
 if FAULT == 'guidance':
     files['skills/dk-pr-fix/SKILL.md'] = b'generated only'
 listed = sorted(set(files) - {{'plugin.yaml'}} | ({{'notes'}} if FAULT == 'descriptor' else set()))
-files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.3\n'
+files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.5\n'
                         'resources:\n' + ''.join('    - ' + path + '\n' for path in listed)).encode()
 tree = {{name + '/plugins/' + name + '/' + path: data for path, data in files.items()}}
 tree[name + '/.agents/plugins/marketplace.json'] = b'{{}}'
@@ -444,7 +444,7 @@ with zipfile.ZipFile(buffer, 'w') as archive:
         if FAULT == 'zip' and path.endswith('LICENSE'):
             continue
         archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), tree[path])
-report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.3', 'targets': targets,
+report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.5', 'targets': targets,
           'source_digest': '0' * 64, 'package_digest': '1' * 64, 'archive': name + '-' + version + '.zip'}}
 if FAULT == 'timestamp':
     report['built_at'] = time.time_ns()
@@ -586,7 +586,7 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
                 self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
-                self.assertEqual(summary['native_plan_fixture_cases'], 7)
+                self.assertEqual(summary['native_plan_fixture_cases'], 11)
                 build_check.check_output(destination, package.check()['descriptor'], package.ROOT)
                 before = build_check.tree(destination)
                 with patch.object(build_check, 'build_cli') as build_cli, \
@@ -705,7 +705,7 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
         self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
         self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
-        self.assertEqual(summary['native_plan_fixture_cases'], 7)
+        self.assertEqual(summary['native_plan_fixture_cases'], 11)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual([item['case'] for item in summary['fixture_policy']], list(build_check.POLICY_CASES))
         self.assertEqual(summary['fixture_helpers'], [

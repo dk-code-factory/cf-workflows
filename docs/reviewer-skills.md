@@ -247,8 +247,8 @@ cases.
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139) are on
   its `main`, and `agent-workflow plugin check` and `validate` built from that
   source accept the three workflows. No release contains them (the newest tag is
-  `v0.2.3`), so none of the workflows has run as engine-managed sessions, the
-  `0.2.3` pin stays ([packaging](packaging.md#what-remains-blocked)) and the
+  `v0.2.5`), so none of the workflows has run as engine-managed sessions, the
+  `0.2.5` pin stays ([packaging](packaging.md#what-remains-blocked)) and the
   three inventory rows stay `not_implemented`. No local controller or launcher
   stands in for the engine.
 - Reviewer skills supplied by the user still reject: #16 has no runtime path for

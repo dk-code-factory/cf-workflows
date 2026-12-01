@@ -86,9 +86,9 @@ BASE_CAPABILITIES = ('native_session', 'admitted_roles')
 # Supplied-skill capability profiles, named exactly as Agent Workflow #139 pins them
 # (pkg/clirunner/skill.go): each provider runtime admits a selected skill only under its profile.
 CLAUDE_PROVIDER, CODEX_PROVIDER = 'claude-sdk', 'codex-app-server'
-CLAUDE_SKILL_PROFILE = 'claude-sdk@0.3.322/local-skill-v1'
-CLAUDE_CHILD_PROFILE = 'claude-sdk@0.3.322/sonnet46-one-read-child-v1'
-CODEX_SKILL_PROFILE = 'codex-app-server@0.167.1/local-skill-no-delegation-v1'
+CLAUDE_SKILL_PROFILE = 'claude-sdk@0.3.332/local-skill-v1'
+CLAUDE_CHILD_PROFILE = 'claude-sdk@0.3.332/sonnet46-one-read-child-v1'
+CODEX_SKILL_PROFILE = 'codex-app-server@0.172.0/local-skill-no-delegation-v1'
 SKILL_PROVIDERS = (CLAUDE_PROVIDER, CODEX_PROVIDER)
 SKILL_NAME = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')  # Upstream skillNamePattern, at most 64 bytes.
 MAX_SKILL_INSTRUCTION = 64 << 10  # Upstream bound on SKILL.md after Go JSON string escaping.

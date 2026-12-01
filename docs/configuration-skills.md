@@ -134,7 +134,7 @@ The binding requests Agent Workflow #151's `tool-policy: read-only`, supported
 by the pinned local Claude SDK profile only. This policy permits arbitrary
 native reads when the workspace role grants `Read`, `Glob` or `Grep`. To
 preserve the entry's assignment-only boundary, the host accepts only the exact
-`claude-sdk@0.3.322/native-task-read-only-v1` grant with `native_tools: []`.
+`claude-sdk@0.3.332/native-task-read-only-v1` grant with `native_tools: []`.
 Configure that runtime role without native file tools: all permitted source text
 already arrives in typed input. The schema formatting tool is required; shell,
 network, writes, delegation, MCP tools and supplied skills remain excluded.
@@ -507,6 +507,9 @@ new work. See [assessment recovery and verification limits](semantic.md#engine-b
 The static configuration route avoids conditional-job admission only for the
 repository host binding's new internal calls. The public presets still contain
 `job.If` and call the historical shared graph. Their public inspection contract
-(Agent Workflow #218), per-role admission evidence (#191), packaged host dispatch
-(#193) and released/native/live qualification remain pending. No new engine-port
-method or local launcher substitutes for those contracts.
+and per-role admission/packaged host dispatch integration remain pending. The
+pin includes the #226 parameterized-control contract and #227 scoped session,
+result and gate bridge; the suite must connect its actual procedures to them.
+Released/native/live qualification remains separate. Installed bridge inspection
+may start the shared controller; an effect-free installed preflight path remains
+#237, distinct from the existing standalone effect-free inspector.

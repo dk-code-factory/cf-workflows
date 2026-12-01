@@ -24,8 +24,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.3` is the exact engine version that upstream `plugin init`
-  pins. That version has no published release (the latest tag is `v0.2.3`), and
+- `engine-version: 0.2.5` is the exact engine version that upstream `plugin init`
+  pins. That version has no published release (the latest tag is `v0.2.5`), and
   neither has any engine with the plugin toolchain. Replace the pin with the
   first release that ships agent-workflow #130–#133. The pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -198,8 +198,8 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`58f472be388b`, Agent Workflow `main`
-with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191 and #193) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`08280e8baefd`, Agent Workflow `main`
+with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226 and #227) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. The check verifies every archived path, Git blob and
@@ -247,18 +247,22 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `58f472be388b` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `08280e8baefd` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles
 and per-entry qualification retain their own issue scope. Native-plan reports
 and bound execution (#191), plus the generated dispatcher hook (#193), are now
-source capabilities too. Existing suite graphs remain outside the static
-bound envelope, and the bridge lacks the capability, result and gate operations
-needed to connect the suite runtime bundle. One packaging gate remains:
+source capabilities too. Their #226/#227 extensions admit classified native
+input controls and expose scoped bound sessions, narrow results/receipts and
+durable gate reads. The suite runtime bundle still needs actual consumer wiring.
+Installed bridge inspection may start the shared controller; effect-free installed
+preflight remains [#237](https://github.com/dk-code-factory/agent-workflow/issues/237).
+The standalone plan-admission CLI retains its effect-free guarantee.
+One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
-  capabilities; the pinned `0.2.3` has no verified download. Setup through
+  capabilities; the pinned `0.2.5` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior
 cases: 32 admission rejections and two helper recovery successes. Rejections
@@ -349,13 +353,15 @@ Failure or timeout of this gate prevents build-output retention. The source
 payload and its 41 shipped cases stay unchanged; scripted helper/provider
 responses establish no installed-host or live-review support.
 
-The fifth and final source-enabled gate runs seven captured native-plan
-inspections on that recorded CLI: a supported literal read-only plan, deterministic replay before
-and after source changes, definition-change invalidation, same-provider reader
-and writer selection, and the unchanged static assessment/configuration leaves.
+The fifth and final source-enabled gate runs eleven captured native-plan
+inspections on that recorded CLI: a literal read-only plan and its replays,
+definition-change invalidation, same-provider reader/writer selection, unchanged
+parameterized assessment/configuration leaves, model/turn overrides, invalid
+fractional turns and runtime-dependent controls with and without an envelope.
 The literal plan receives source/build-bound
 structural evidence with no execution authority or checked runtime. The suite
-leaves reject `unresolved_parameters`; supplying their inputs does not make
-expression-valued native controls part of the supported static subset. Inspection
+leaves admit with their supplied classified inputs. An envelope can bind an
+explicitly pending runtime branch without admitting its future occurrence;
+missing that envelope rejects the same unresolved controls. Inspection
 uses stdin with absent workspace/home/state roots and no executable search path.
 This gate runs before output retention, with failure and timeout coverage.
