@@ -197,7 +197,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`2e291a69a782e2de1d2693fed9d60bb44d79d348`. That source contains:
+`75967c38611ee6fcb17956a7c637a0f0264802c7`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -210,6 +210,15 @@ The development build pins Agent Workflow
 | [#190](https://github.com/dk-code-factory/agent-workflow/issues/190) | Explicit synthetic skill profiles, typed skill observations and durable child fixture evidence | Consumer fixtures cover selected Codex occurrences in PR-fix and incoming review, ordinary siblings, completed recovery and rejected evidence variants; Claude catalog effort and broader profiles remain gaps |
 | [#191](https://github.com/dk-code-factory/agent-workflow/issues/191) | Side-effect-free captured-plan CLI reports and identity-bound execution/recovery | Parameterized controls and explicit orchestration boundaries are delivered by #226; runtime-dependent work remains pending, and complete suite bound-execution integration remains pending |
 | [#193](https://github.com/dk-code-factory/agent-workflow/issues/193) | Generated host dispatcher hook with captured asset reads and identity/lookup/start/inspect bridge | Scoped bound sessions, narrow results/receipts and gate reads are delivered by #227, and pure inspection by #237/#239; only the bounded installed dk-config explanation procedure is connected, with broader qualification pending |
+
+The pin also includes the installed-loader duplicate-key rejection from
+[#248](https://github.com/dk-code-factory/agent-workflow/pull/248), addressing
+[#245](https://github.com/dk-code-factory/agent-workflow/issues/245), and the
+scheduler liveness correction during dispatcher admission from
+[#249](https://github.com/dk-code-factory/agent-workflow/pull/249), addressing
+[#247](https://github.com/dk-code-factory/agent-workflow/issues/247). These are
+delivered source corrections; their presence does not establish installed
+session execution or live acceptance for this suite.
 
 The seven fixture issue numbers (#149–#152, #187, #188 and #190) are source
 provenance, not current missing engine features, so the row checker rejects
@@ -262,10 +271,10 @@ and fail-closed unconfigured fixture operations.
 ## Verified combinations
 
 **None.** No host, provider and engine combination has been verified, and
-`verified_combinations` is empty. Status on 2026-11-30:
+`verified_combinations` is empty. Status on 2026-12-01:
 
-- The plugin pins `engine-version: 0.2.7`. Agent Workflow has no published
-  GitHub release. Its newest tag is `v0.2.7`; a tag does not establish a published release.
+- The plugin pins `engine-version: 0.2.8`. Agent Workflow has no published
+  GitHub release. Its newest tag is `v0.2.8`; a tag does not establish a published release.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
   merge guard and supplied-skill admission are present in development source.
   The [delivered source capabilities](#delivered-source-capabilities) also

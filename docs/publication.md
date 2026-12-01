@@ -313,7 +313,7 @@ upstream #138 fixtures for the guard itself.
 
 - Running the workflow, and so real dispatch through the engine, needs a
   released engine with Agent Workflow #129 and #130. Both are merged upstream,
-  but no release contains them (newest tag `v0.2.7`; the plugin pins `0.2.7`).
+  but no release contains them (newest tag `v0.2.8`; the plugin pins `0.2.8`).
 - The installed `publish` job and the `publication_recover` helper are
   separate container launches. The ledger that retains the original dispatch
   and its rejection evidence lives in the

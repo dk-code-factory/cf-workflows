@@ -92,8 +92,8 @@ class Descriptor(unittest.TestCase):
         cases = {
             'unknown field': DESCRIPTOR + 'launcher: scripts/run\n',
             'duplicate key': DESCRIPTOR + 'name: other\n',
-            'version range': DESCRIPTOR.replace('engine-version: 0.2.7', 'engine-version: ^0.2.7'),
-            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.7', 'engine-version: v0.2.7'),
+            'version range': DESCRIPTOR.replace('engine-version: 0.2.8', 'engine-version: ^0.2.8'),
+            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.8', 'engine-version: v0.2.8'),
             'leading zero prerelease': DESCRIPTOR.replace('version: 0.1.1', 'version: 0.1.0-01'),
             'one host': DESCRIPTOR.replace('[codex, claude]', '[codex]'),
             'unknown host': DESCRIPTOR.replace('[codex, claude]', '[codex, claude, cursor]'),
@@ -148,7 +148,7 @@ class HostDispatcherDescriptor(unittest.TestCase):
         text = b'''schema-version: 1
 name: cf-workflows
 version: 0.1.1
-engine-version: 0.2.7
+engine-version: 0.2.8
 hosts:
     - codex
     - claude
@@ -588,6 +588,7 @@ class PolicyFixtureEvidence(unittest.TestCase):
 
 # A scripted stand-in for `agent-workflow plugin check|test|build`: it records every
 # invocation, fails any other command, and injects one FAULT into its output.
+# Emulate the descriptor/build report version of the current pinned toolchain.
 FAKE_TOOLCHAIN = r"""#!{python}
 import hashlib, io, json, os, sys, time, zipfile
 from pathlib import Path
@@ -637,7 +638,7 @@ if FAULT == 'altered':
 if FAULT == 'guidance':
     files['skills/dk-pr-fix/SKILL.md'] = b'generated only'
 listed = sorted(set(files) - {{'plugin.yaml'}} | ({{'notes'}} if FAULT == 'descriptor' else set()))
-files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.7\n'
+files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.8\n'
                         'resources:\n' + ''.join('    - ' + path + '\n' for path in listed)).encode()
 tree = {{name + '/plugins/' + name + '/' + path: data for path, data in files.items()}}
 tree[name + '/.agents/plugins/marketplace.json'] = b'{{}}'
@@ -648,7 +649,7 @@ with zipfile.ZipFile(buffer, 'w') as archive:
         if FAULT == 'zip' and path.endswith('LICENSE'):
             continue
         archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), tree[path])
-report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.7', 'targets': targets,
+report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.8', 'targets': targets,
           'source_digest': '0' * 64, 'package_digest': '1' * 64, 'archive': name + '-' + version + '.zip'}}
 if FAULT == 'timestamp':
     report['built_at'] = time.time_ns()

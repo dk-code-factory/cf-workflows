@@ -24,8 +24,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.7` is the exact engine version that upstream `plugin init`
-  pins. That version has no published release (the latest tag is `v0.2.7`), and
+- `engine-version: 0.2.8` is the exact engine version that upstream `plugin init`
+  pins. That version has no published release (the latest tag is `v0.2.8`), and
   neither has any engine with the plugin toolchain. Replace the pin with the
   first release that ships agent-workflow #130–#133. The pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -198,8 +198,9 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`2e291a69a782`, Agent Workflow `main`
-with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226 and #227) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`75967c38611e`, Agent Workflow `main`
+with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
+#227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. The check verifies every archived path, Git blob and
@@ -247,7 +248,7 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `2e291a69a782` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `75967c38611e` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles
@@ -265,10 +266,17 @@ The pin also delivers effect-free installed preflight
 controller inspection. Its real-package fixtures establish pure structural
 inspection; real native execution and broader installed qualification remain
 pending.
+The pin includes the loader correction for duplicate JSON keys
+([#245](https://github.com/dk-code-factory/agent-workflow/issues/245),
+[#248](https://github.com/dk-code-factory/agent-workflow/pull/248)) and keeps the
+scheduler live during dispatcher admission
+([#247](https://github.com/dk-code-factory/agent-workflow/issues/247),
+[#249](https://github.com/dk-code-factory/agent-workflow/pull/249)). The SDK policy
+and skill profiles remain bound to Claude SDK `0.3.332` and Codex `0.172.0`.
 One packaging gate remains:
 
 - **Engine release.** No published release contains the toolchain and new
-  capabilities; the pinned `0.2.7` has no verified download. Setup through
+  capabilities; the pinned `0.2.8` has no verified download. Setup through
   `engine_bootstrap.py` and supported runtime qualification wait for a release.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior
 cases: 32 admission rejections and two helper recovery successes. Rejections

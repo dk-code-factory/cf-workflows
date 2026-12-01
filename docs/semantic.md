@@ -186,7 +186,7 @@ or execution authority; an installed host route remains separate work.
 
 The validator YAML adds `tool-policy: read-only` to the pinned bootstrap
 instructions. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151),
-whose current profile was inspected at source `2e291a69a782e2de1d2693fed9d60bb44d79d348`,
+whose current profile was inspected at source `75967c38611ee6fcb17956a7c637a0f0264802c7`,
 implements this policy only for the local
 `claude-sdk@0.3.332/native-task-read-only-v1` profile. Codex and container
 provider runtimes reject it. The helper container used elsewhere in a workflow

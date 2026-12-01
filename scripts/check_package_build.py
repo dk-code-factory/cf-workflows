@@ -41,7 +41,7 @@ sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
 # Development source with fixture APIs, #191 bound native plans and #193 dispatch merged; no published release.
-TOOLCHAIN_COMMIT = '2e291a69a782e2de1d2693fed9d60bb44d79d348'
+TOOLCHAIN_COMMIT = '75967c38611ee6fcb17956a7c637a0f0264802c7'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
