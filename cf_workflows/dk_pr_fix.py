@@ -319,13 +319,17 @@ def _custom_inputs(snapshot):
     return prompts, {key: value for key, value in policy.items() if value}
 
 
-def prepared_projection(record, *, maintain_other=None):
-    """Project the resolved local preparation without constructing an acceptance."""
-    snapshot = {'request': record['original'], 'options': record['options'],
-                'plan': {'tasks': record['tasks']}, 'adapters': record['adapters'],
+def prepared_snapshot(record):
+    """Local fields consumed by installed constraints and input projection only."""
+    return {'request': record['original'], 'options': record['options'],
+                'plan': {'tasks': record['tasks'], 'stages': record['stages']}, 'adapters': record['adapters'],
                 'prompts': record['prompts'], 'preferences': record['preferences'],
                 'permissions': record['effective_permissions'], 'limits': record['limits']}
-    return workflow_projection(snapshot, maintain_other=maintain_other)
+
+
+def prepared_projection(record, *, maintain_other=None):
+    """Project the resolved local preparation without constructing an acceptance."""
+    return workflow_projection(prepared_snapshot(record), maintain_other=maintain_other)
 
 
 def workflow_projection(snapshot, *, maintain_other=None):

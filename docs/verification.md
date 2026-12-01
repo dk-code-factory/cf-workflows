@@ -1,5 +1,14 @@
 # Contracts and inventory verification
 
+`tests/test_installed_plans.py` checks prospective-plan evidence scope and state
+consistency, exact input digest encoding, local constraints and capture drift.
+With `CF_PLAN_ENGINE` set to the recorded pinned CLI,
+`tests/test_installed_plans_engine.py` exercises both generated host packages
+through their real public dispatcher (two tests, 38 dispatches). The package
+build gate requires both tests without skips before retaining output. These
+checks establish no main execution, semantic acceptance or live qualification;
+see [the installed boundary](installed-dispatch.md#prospective-public-plans).
+
 Run the standard-library-only verifier from this repository with local source
 clones that contain the exact pinned objects:
 

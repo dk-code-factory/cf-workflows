@@ -797,6 +797,7 @@ class PackageBuild(unittest.TestCase):
                                                         'test_review_skill_installation.ReviewFixtures.',
                                                         'test_plan_admission_engine.EngineFixtures.',
                                                         'test_installed_dispatch_engine.InstalledDispatcherEngine',
+                                                        'test_installed_plans_engine.InstalledProspectivePlans',
                                                         'test_installed_session_engine.InstalledSessionEngine',
                                                         'test_installed_semantic_engine.InstalledSemanticEngine')))
                     gates.append(argv)
@@ -805,6 +806,7 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
                     report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
                               else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.'))
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
@@ -816,7 +818,7 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 12)
+                self.assertEqual(len(gates), 13)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
@@ -824,6 +826,8 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(summary['native_plan_fixture_cases'], 11)
                 self.assertEqual(summary['installed_dispatch_tests'], 4)
                 self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
+                self.assertEqual(summary['installed_prospective_tests'], 2)
+                self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
                 self.assertEqual(summary['installed_session_tests'], 2)
                 self.assertEqual(summary['installed_semantic_tests'], 3)
                 self.assertEqual(summary['installed_session_fixture_cases'], 3)
@@ -964,6 +968,37 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(len(gates), 6)
                 self.assertFalse(destination.exists())
 
+    def test_installed_prospective_gate_requires_both_tests_without_skips_before_retaining_output(self):
+        for fault in ('failure', 'timeout', 'skipped', 'missing'):
+            with self.subTest(fault=fault):
+                cli, _ = self.toolchain()
+                destination = self.base / (fault + ' prospective output')
+                real_run = subprocess.run
+                gates = []
+                def gate(argv, **kwargs):
+                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                        return real_run(argv, **kwargs)
+                    self.assertFalse(destination.exists())
+                    gates.append(argv[-1])
+                    if argv[-1].startswith('test_installed_plans_engine.'):
+                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                        self.assertEqual(kwargs['timeout'], 180)
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        evidence = {'failure': b'prospective fixture failed',
+                                    'skipped': b'Ran 2 tests in 0.01s\n\nOK (skipped=1)\n',
+                                    'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
+                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', evidence)
+                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK\n')
+                with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check.subprocess, 'run', side_effect=gate):
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error):
+                        build_check.main(self.base / 'unused source', output=destination)
+                self.assertEqual(len(gates), 7)
+                self.assertTrue(gates[-1].startswith('test_installed_plans_engine.'))
+                self.assertFalse(destination.exists())
+
     def test_installed_session_gate_must_pass_without_skips_before_retaining_output(self):
         for target in (0, 1):
             for fault in ('failure', 'timeout', 'skipped', 'missing'):
@@ -991,14 +1026,15 @@ class PackageBuild(unittest.TestCase):
                                     return subprocess.CompletedProcess(argv, 0, b'', b'Ran 0 tests in 0.01s\n\nOK\n')
                                 return subprocess.CompletedProcess(argv, 1, b'', b'installed session fixture failure')
                             return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK\n')
-                        report = b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.') else b''
+                        report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                                  else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.') else b'')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
                     with patch.object(build_check, 'build_cli', return_value=cli), \
                          patch.object(build_check.subprocess, 'run', side_effect=gate):
                         error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                         with self.assertRaises(error):
                             build_check.main(self.base / 'unused source', output=destination)
-                    self.assertEqual(len(gates), 7 + target)
+                    self.assertEqual(len(gates), 8 + target)
                     self.assertEqual(len(sessions), target + 1)
                     self.assertFalse(destination.exists())
 
@@ -1026,6 +1062,7 @@ class PackageBuild(unittest.TestCase):
                                           'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
                                 return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', report)
                         report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                                  else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
                                   else b'Ran 1 test in 0.01s\n\nOK\n')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
                     with patch.object(build_check, 'build_cli', return_value=cli), \
@@ -1049,6 +1086,8 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['native_plan_fixture_cases'], 11)
         self.assertEqual(summary['installed_dispatch_tests'], 4)
         self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
+        self.assertEqual(summary['installed_prospective_tests'], 2)
+        self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
         self.assertEqual(summary['installed_session_tests'], 2)
         self.assertEqual(summary['installed_semantic_tests'], 3)
         self.assertEqual(summary['installed_session_fixture_cases'], 3)

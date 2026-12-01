@@ -133,6 +133,14 @@ def _check_plan(name, snapshot):
     return None
 
 
+def workflow_projection(name, inputs, entry_options):
+    """The feedback entry's declared inputs, shared with prospective inspection."""
+    projected = {key: copy.deepcopy(inputs[key]) for key in INPUTS}
+    if 'validation_commands' in ENTRIES[name]['inputs']:
+        projected['validation_commands'] = copy.deepcopy(entry_options['additional_validation_commands']['value'])
+    return projected
+
+
 def preflight(name, *, request, deployment, repository, transport, configuration=None, invocation=None,
               options=None, roots=None, home=None, install=dk_pr_fix.INSTALL):
     """Admit one run of a feedback entry and return the installed workflow's inputs; writes nothing.
@@ -183,10 +191,7 @@ def preflight(name, *, request, deployment, repository, transport, configuration
         return {**dk_pr_fix._reject(result, *mismatch), 'entry': result['entry']}
     # The entry workflow fixes tasks, finalizers and reviewers and runs main.yml's bundled
     # adapters, which the shared preflight just admitted unchanged; it declares only these inputs.
-    inputs = result['inputs']
-    result['inputs'] = {key: inputs[key] for key in INPUTS}
-    if 'validation_commands' in entry['inputs']:
-        result['inputs']['validation_commands'] = copy.deepcopy(entry_options['additional_validation_commands']['value'])
+    result['inputs'] = workflow_projection(name, result['inputs'], entry_options)
     result['entry'].update({
         'role_prompt': entry['role_prompt'], 'operations': list(entry['operations']),
         'adapters': sorted({task['adapter'] for task in snapshot['plan']['tasks']}),
