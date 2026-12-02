@@ -18,7 +18,7 @@ aliases nor this documentation establish native skill parity.
 | Graph sequence, independent readers, serialized writers, review/fix loops, waits and finalizers | Suite YAML | Visible checked-in orchestration; never generated hidden workflow graphs |
 | Configuration meaning, PR identity/policy, feedback obligations, findings, budgets, intent/receipt interpretation | Focused suite Python operations | Bounded input/output operations; no second agent loop or helper-owned provider launcher |
 | Scheduling, provider sessions, immutable admitted assets, generic execution recovery, host-task transport | Agent Workflow | Consume supported versioned interfaces; no local substitute controller or historical Go PR-fix application |
-| Native skill coordinator, required independent children, lifecycle and deeper-look commands | Already-running selected host | Actual native execution and claim-bound observations required; imported prompts alone are insufficient |
+| Supplied-skill loading, invocation observations and profile-constrained children | Agent Workflow and selected native runtime | Exact captured supplied resources, admitted controls and engine-bound observations required; host-installed skills are unsupported |
 
 Host (`codex` or `claude`) and execution provider are independent selections.
 The suite must check the capability requirements of the selected path before
@@ -63,6 +63,13 @@ Within schema version 1 a producer must retain required fields and semantics.
 A consumer rejects unknown versions or incompatible capability bindings before
 execution; it must not reinterpret a document using current defaults. Changes to
 accepted representations need a documented converter or a new schema version.
+The [supplied-skill record clarification](configuration.md#entry-identity-and-supplied-skills)
+corrects earlier prose that applied bundled entry/package identity and procedure
+metadata to every selected skill. It describes the existing file-pinned v1
+representation and admission behavior: no fields are renamed, added or removed,
+and no stored representation or runtime behavior changes. It does not introduce
+host-installed skill discovery or a new execution profile.
+
 Upgrades are transactional, retain the original record, and preserve all IDs,
 consumed budgets, deadlines, admitted old resources, uncertainty and receipts.
 An interrupted upgrade resumes or rolls back without dispatching effects.

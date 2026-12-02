@@ -21,10 +21,14 @@ Preflight precedes claims, review-cycle consumption and substantive execution.
 Verify actual selected host/provider requirements, immutable resources, accepted
 configuration and native observation support. Unsupported paths reject; an
 otherwise supported native task waits for the attached host. Helpers cannot
-start another model session. The native coordinator must invoke the installed
-skill with its lifecycle, required independent children and deeper looks in the
-same sessions where required. Original terminal outputs and claim-bound host
-observations are evidence; a report merely claiming child execution is not.
+start another model session. Bundled entry and task names select adapter
+assignments; the default session loads no skills. An occurrence that explicitly
+selects a [supplied skill](configuration.md#entry-identity-and-supplied-skills)
+uses its exact admitted bytes in an engine-owned session-scoped plugin, within
+the supported runtime and child profile. Source-required coordinator, lifecycle,
+independent-pass and deeper-look instructions remain obligations within that
+profile; they do not grant unsupported controls. Original terminal outputs and
+claim-bound host observations are evidence; a report merely claiming child execution is not.
 If a supported host lacks command logs, a declared reported-command evidence
 mode must still retain actual child identities and successful native terminal
 observations and clearly distinguish reported from host-observed commands.
@@ -34,8 +38,9 @@ Missing required evidence leaves the task incomplete.
 occurrence, session/claim binding, resources and allowances. Successful siblings
 remain reusable if their relevant dependencies are unchanged. A renewed explicit
 bounded request retains its own source/identity and original exhausted history;
-a new session alone cannot replenish budget. Third-party lifecycle completion
-runs in finalization, including failures; parent completion waits for children.
+a new session alone cannot replenish budget. Any selected skill's required
+lifecycle completion runs in finalization, including failures; parent completion
+waits for children.
 
 Private provisional analysis may use a pinned local snapshot while PR metadata
 reconciles, with the mismatch recorded. It cannot satisfy external readiness,
