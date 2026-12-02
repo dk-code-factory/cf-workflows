@@ -64,8 +64,11 @@ def read(path):
 
 
 def _files(root):
+    def unreadable(error):
+        raise ValueError('cannot completely capture installed package: ' + str(error)) from error
+
     files, directories, size = {}, {}, 0
-    for directory, names, leaves in os.walk(root, followlinks=False):
+    for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):
         for name in sorted(names + leaves):
             path = Path(directory) / name
             info = path.lstat()

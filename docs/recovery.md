@@ -11,7 +11,7 @@ Pass `$XDG_STATE_HOME` (fallback `~/.local/state`) as `home`.
 
 | Physical root | Backup path under `state/` | Identity |
 | --- | --- | --- |
-| `cf-workflows/` | unchanged relative paths | The library configuration/prose stores and `repositories/<32-hex repository id>/` namespaces |
+| `cf-workflows/` | unchanged relative paths | The library configuration/prose stores, `repositories/<32-hex repository id>/` namespaces and `installed-sessions/<64-hex request key>/` dispatcher state |
 | `agent-workflow/plugin-state/repositories/<64-hex workspace hash>/cf-workflows/ledger/` | `mounted/<workspace hash>/` | The installed engine-selected resource, keyed by the canonical checkout path |
 
 All owned mounted namespaces are included, regardless of package version or
@@ -23,9 +23,11 @@ Restoring at another state home preserves the original namespace identities;
 the checkout's canonical path must still select that namespace before resuming.
 Restoring library state does not silently migrate it into a mounted resource.
 
-The current writer emits `cf-workflows-state-backup-v2`. This reader also
-accepts v1 library backups, which cannot contain mounted state or supplied-skill
-specializations. A v1 restorer cannot read a v2 backup; retain a compatible
+The current writer emits `cf-workflows-state-backup-v3`, which records original
+installed package directory modes and empty directories as well as file modes.
+This reader also accepts v2 backups and v1 library backups. Older formats cannot
+contain installed dispatcher state; v1 cannot contain mounted state or
+supplied-skill specializations. Older restorers refuse v3. Retain a compatible
 recovery implementation with the backup.
 
 ## What is retained
@@ -46,6 +48,7 @@ below also occur directly under each mounted `ledger/` resource. The saved confi
 | `drafting` | `…/runs/<run>.drafting.sqlite` | dk-pr-description, dk-commit-message, dk-issue, dk-commit-split |
 | `splitting` | `…/runs/<run>.splitting.sqlite` | dk-commit-split, dk-pr-split (library procedure) |
 | `split_operations` | `…/runs/<run>.split-operations.sqlite` | dk-commit-split, dk-pr-split (installed workflow) |
+| `installed_semantic` | `installed-sessions/<request-key>/semantic/sessions.sqlite3` | dk-config installed validation and clarification reservations |
 | `writer` | `repositories/<id>/workspace-writer.sqlite` | writing runs |
 
 Each namespace also holds its ownership marker and the content-addressed
@@ -61,13 +64,50 @@ for missing or empty original trees are retained, and those trees are reported
 dk-repo-onboard, dk-pr-approvers and dk-ci-flakes keep no state of their own.
 `recovery.ROWS` records this for every row.
 
+Installed dispatcher state retains `outer-request.json`, the original target
+reservation in `sessions/<request-key>.json`, the semantic v1 SQLite index, and
+`packages/<key>.json` receipts with complete original `packages/<key>/` trees.
+The enclosing scope and request key, exact session coordinates, correlation,
+expected pure/configured identities, attempted flag and returned run ID are
+checked together. The index uses the existing transport's exact v1 schema
+validator; foreign tables, triggers, indexes, weaker constraints, slot coordinates
+and malformed records refuse. Original packages require their receipt and exact
+resource closure; descriptor metadata must match that receipt. Recovery does
+not call the engine to recapture package identity. The existing transport checks
+the receipt's original engine identity again before using restored bytes or modes.
+A changed safe mode therefore remains an identity hold on reopening, even though
+backup preserves that mode exactly.
+
+Package receipts that precede an interrupted directory rename, or outlive a lost
+original package, are retained without a tree. Restore never regenerates missing
+bytes. It preserves attempted starts with unknown acknowledgements, completed
+siblings and the original question-session bindings. Actual gates and answers
+remain engine-owned and need their original engine state or its recovery bundle.
+The canonical `configuration.sqlite3` acceptance/write ledger remains the single
+acceptance store and compare-and-swap writer; this integration creates no import
+or second writer.
+
+Existing installed `.lock` files must be empty regular files without links.
+Backup holds them with nonblocking exclusive locks for its application snapshot;
+a held lock refuses with a request to stop dispatcher writers. Locks are omitted
+and the existing transport recreates them when reopening. Precisely named
+`.pending-*` atomic-write files and `packages/.package-*` staging trees are
+omitted, after link/special-file checks. Unreadable subtrees refuse the complete
+inventory; recovery does not change original permission bits to traverse them.
+Only exact dispatcher lock coordinates are locked; package dependency lock files
+remain ordinary resources. Lock descriptors open without blocking, so special
+files such as FIFOs refuse before lock acquisition. Unexpected paths and
+installed SQLite sidecars refuse; stop writers and recover the original rollback-journal index
+before retrying. Other helper stores retain their existing WAL/hot-journal
+snapshot behavior.
+
 `recovery.STORES` states why each table of each store is retained: identity,
 recovery, evidence or reusable analysis. `audit()` refuses any other file, any
 table without a stated purpose, links and special files. So a transcript, a
 rendered configuration copy, a derived summary or another suite's state (for
 example dk-workflows `.pr-fix-state` or settings) never enters a backup
-unnoticed. SQLite sidecars, files left by an interrupted atomic write and
-pre-upgrade backups are skipped.
+unnoticed. Helper-store SQLite sidecars, files left by an interrupted atomic write and
+pre-upgrade backups are skipped under the catalog rules above.
 
 ## Backup
 
@@ -110,7 +150,9 @@ also useful while application writers continue, with the snapshot checks below.
    separately locked document; a workflow-wide atomic configuration change
    still needs the stopped-writer boundary.
 5. It writes `manifest.json` last, with each file's kind, schema version,
-   SHA-256 and, for derived installations, original permission bits. A backup
+   SHA-256 and, for derived installations, original permission bits. Installed
+   package directory paths, empty directories and original modes are recorded
+   separately; backup files themselves remain private. A backup
    without a manifest is incomplete. A failed backup removes its directory.
 
 Backups are private: they hold exact requests, authorizations and evidence.
@@ -183,8 +225,9 @@ Its evidence is still restored, but it is never resumed with a replacement
 plugin's resources. The installed helpers already refuse a plan whose helper
 closure differs ("prepared helper closure differs before dispatch"). Stores
 that need a migration are listed under `upgrade`. The `specializations` report
-lists retained original derived installations and missing trees with retained
-receipts. Installed staging continues to refuse those missing originals.
+lists retained original supplied-skill installations and missing trees with retained
+receipts. `installed_packages` separately lists original dispatcher packages as
+`retained` or `missing`; it does not assert engine readiness. Installed staging continues to refuse those missing originals.
 
 After a restore, nothing is replayed. An unsettled publication is reconciled
 read-only and never resent. An unfinished claim resumes only through its
@@ -192,6 +235,19 @@ original engine execution (the engine quarantines it as `needs_attention`), or
 by an explicit continuation. Completed siblings, consumed allowances, ceilings,
 grants and absolute deadlines are the backed-up values, so an unchanged fresh
 session reuses completed work without a native session.
+
+Installed session intents retain absolute original `derived_root` paths. Restore
+to another state home copies evidence without rewriting those identities; actual
+same-claim resumption requires the original owned state location and original
+workspace binding. A capability, control or input change cannot authorize a new
+start for an attempted original correlation. Missing lookup continues to hold
+that claim, including after restore. Recovery itself starts no sessions and opens
+no questions.
+
+This is a bounded integration for already-produced installed state. It does not
+deliver installed saved-configuration operations or positive qualification of the
+complete default plan after a proposal. Those issue #13 clauses remain pending;
+these fixtures do not close #13 or establish delivery of all 29 entries.
 
 ## Upgrade
 
@@ -232,6 +288,19 @@ reported a complete cost. Otherwise it is null, with the known subtotal shown.
 Nothing is priced or estimated. No fixture produces measured cost.
 
 ## Verification
+
+[`tests/test_installed_recovery.py`](../tests/test_installed_recovery.py) exercises
+backup, total suite-state loss, restore at the original owned location and
+same-claim reopening through fail-closed engine ports. It covers unknown original
+starts, successful siblings, retained and answered questions, target reservations,
+changed scope/controls/resources, missing original package trees with retained
+receipts, receipt-before-rename interruption, executable files and empty-directory modes. Invocation counts show
+no replacement starts or configured inspections on original attempted claims.
+Foreign schemas, malicious paths, linked state, unsafe modes and archive tampering
+refuse before publication. Read-only package directories are removed on staging
+or publication rollback, including when a later engine restore fails. These
+deterministic cases make no live-provider,
+credential, publication or cost claim.
 
 [`tests/test_recovery.py`](../tests/test_recovery.py) uses disposable
 repositories, a fresh state home per case and fail-closed fakes. A fake engine

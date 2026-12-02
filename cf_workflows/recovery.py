@@ -1,4 +1,4 @@
-"""Upgrade, backup and restore of both suite-owned state roots (contract v2, #37).
+"""Upgrade, backup and restore of suite-owned state roots (contracts v2/v3, #37/#13).
 
 Both the library `$XDG_STATE_HOME/cf-workflows` root and engine-selected
 `agent-workflow/plugin-state/repositories/<workspace hash>/cf-workflows/ledger`
@@ -28,11 +28,13 @@ import tarfile
 import tempfile
 import time
 
-from cf_workflows import admission, dk_pr_fix
+from cf_workflows import admission, dk_pr_fix, installed_recovery
+from cf_workflows.validator_binding import BindingError
 
 SUITE_DIR = 'cf-workflows'
 LEGACY_FORMAT = 'cf-workflows-state-backup-v1'
-FORMAT = 'cf-workflows-state-backup-v2'
+PREVIOUS_FORMAT = 'cf-workflows-state-backup-v2'
+FORMAT = 'cf-workflows-state-backup-v3'
 UPGRADE_FORMAT = 'cf-workflows-upgrade-v1'
 JOURNAL = 'upgrade.json'
 UPGRADES = 'upgrades'
@@ -115,6 +117,10 @@ STORES = {
                    'operations': 'recovery: built, applying and applied local operations of the installed '
                                  'splitting entries',
                    'validations': 'evidence: validation results of each new intermediate commit'}},
+    'installed_semantic': {
+        'path': installed_recovery.STORE, 'kind': None, 'version': 1,
+        'tables': {'request_scope': 'identity: immutable enclosing dispatcher scope',
+                   'session_slots': 'recovery: original subordinate intents, uncertain starts and run identities'}},
     'writer': {
         'path': NAMESPACE + r'workspace-writer\.sqlite', 'kind': None, 'version': 0,
         'tables': {'writer': 'recovery: the one writer fencing the shared Git index'}},
@@ -130,6 +136,7 @@ FILES = {
     'specialization_receipt': NAMESPACE + r'specializations/[0-9a-f]{64}\.retained',
     'journal': re.escape(JOURNAL),
 }
+FILES.update(installed_recovery.FILES)
 ADDRESSED = ('artifact', 'request')
 # Not retained state: SQLite sidecars (the snapshot includes committed WAL),
 # staging files an interrupted atomic write left behind, and pre-upgrade backups.
@@ -143,7 +150,7 @@ ROWS = {
     'dk-pr-fix': ('run', 'feedback', 'reconciliation', 'alignment', 'writer'),
     'dk-pr-review': ('run', 'alignment'),
     'dk-repo-onboard': (),
-    'dk-config': ('configuration',),
+    'dk-config': ('configuration', 'installed_semantic'),
     'dk-preferences': ('configuration',),
     'dk-issue-alternatives': ('alignment', 'run'),
     'dk-pr-alternatives': ('alignment', 'run'),
@@ -203,6 +210,22 @@ def _atomic(path, data):
         Path(name).unlink(missing_ok=True)
 
 
+def _discard_tree(path):
+    """Remove only a tree this operation created, including read-only package directories."""
+    path = Path(path)
+    if not path.exists():
+        return
+    os.chmod(path, 0o700)
+    for directory, names, _ in os.walk(path):
+        # Make children traversable before os.walk descends into them. Files
+        # need no chmod: unlink permission belongs to their containing directory.
+        for name in names:
+            child = Path(directory) / name
+            if not child.is_symlink():
+                os.chmod(child, 0o700)
+    shutil.rmtree(path)
+
+
 def _json(path):
     try:
         return admission.load_json(Path(path).read_bytes())
@@ -224,6 +247,11 @@ def _connect(path):
 
 def classify(relative):
     """('store'|'file'|'skipped', name) for one path relative to the suite state home."""
+    # Interrupted package trees can contain names otherwise classified as stores.
+    if installed_recovery.STAGING.fullmatch(relative) or installed_recovery.LOCK.fullmatch(relative):
+        return 'skipped', None
+    if installed_recovery.SIDECAR.fullmatch(relative):
+        raise RecoveryError('installed semantic sidecars need stopped-writer recovery: ' + relative)
     for name, spec in STORES.items():
         if re.fullmatch(spec['path'], relative):
             return 'store', name
@@ -259,13 +287,15 @@ def check_store(path, name, relative=None):
                 meta = dict(db.execute('SELECT key, value FROM meta').fetchall()) if 'meta' in tables else {}
                 if (meta.get('suite'), meta.get('kind')) != (admission.SUITE, spec['kind']):
                     raise RecoveryError('not a cf-workflows ' + spec['kind'] + ' store: ' + str(relative or path))
+            if name == 'installed_semantic':
+                installed_recovery.index(db, Path(relative or path).parents[1])
             if name == 'run':
                 runs = [row[0] for row in db.execute('SELECT id FROM groups')] if 'groups' in tables else []
                 if len(runs) != 1 or hashlib.sha256(runs[0].encode()).hexdigest() != Path(path).stem:
                     raise RecoveryError('logical-run ledger identity differs from its name: ' + str(relative or path))
         finally:
             db.close()
-    except sqlite3.DatabaseError as error:
+    except (sqlite3.DatabaseError, ValueError, KeyError, TypeError, BindingError) as error:
         raise RecoveryError(f'unreadable store {relative or path}: {error}') from error
     if version > spec['version']:
         raise RecoveryError(f'{relative or path} has schema version {version}, newer than this release '
@@ -304,15 +334,19 @@ def _check_specializations(suite, files, prefix):
             raise RecoveryError('original specialization is unavailable or changed: ' + relative) from error
 
 
+def _audit_error(error):
+    raise RecoveryError('cannot completely inventory retained state: ' + str(error)) from error
+
+
 def audit(suite, *, prefix='', archive=False):
     """Every retained file under the suite state home, classified; unknown or linked entries reject."""
     suite = Path(suite)
-    found = {'stores': {}, 'files': {}, 'skipped': []}
+    found = {'stores': {}, 'files': {}, 'skipped': [], 'directories': {}}
     if not suite.exists():
         return found
     if suite.is_symlink() or not suite.is_dir():
         raise RecoveryError('suite state home must be a directory, not a link')
-    for directory, names, files in os.walk(suite):
+    for directory, names, files in os.walk(suite, onerror=_audit_error):
         names.sort()
         for entry in names + sorted(files):
             path = Path(directory) / entry
@@ -325,16 +359,36 @@ def audit(suite, *, prefix='', archive=False):
                 continue  # Removed since the listing, such as a writer's sidecar or staging file.
             if stat.S_ISLNK(mode):
                 raise RecoveryError('retained state must not contain links: ' + relative)
+            if relative.startswith('installed-sessions'):
+                if stat.S_ISDIR(mode):
+                    if not (installed_recovery.DIRECTORY.fullmatch(relative) or
+                            installed_recovery.STAGING_DIRECTORY.fullmatch(relative)):
+                        raise RecoveryError('unknown installed state directory: ' + relative)
+                    if re.fullmatch(installed_recovery.PACKAGE + r'(?:/.*)?', relative):
+                        bits = stat.S_IMODE(mode)
+                        if bits > 0o777:
+                            raise RecoveryError('unsafe installed package directory mode: ' + relative)
+                        found['directories'][relative] = bits
+                elif os.lstat(path).st_nlink != 1:
+                    raise RecoveryError('installed state cannot contain hard links: ' + relative)
             if stat.S_ISDIR(mode):
                 continue
             if not stat.S_ISREG(mode):
                 raise RecoveryError('retained state must contain only regular files: ' + relative)
             kind, name = classify(relative)
+            if installed_recovery.LOCK.fullmatch(relative) and path.stat().st_size:
+                raise RecoveryError('installed lock must be empty: ' + relative)
             if kind == 'skipped':
                 found['skipped'].append(relative)
             else:
                 found[kind + 's'][relative] = name
     _check_specializations(suite, found['files'], prefix)
+    if not prefix:
+        for root in sorted((suite / 'installed-sessions').glob('*')):
+            try:
+                installed_recovery.audit(root, archive=archive)
+            except (ValueError, OSError, KeyError, TypeError, sqlite3.Error, BindingError) as error:
+                raise RecoveryError('invalid installed state ' + root.name + ': ' + str(error)) from error
     return found
 
 
@@ -379,7 +433,7 @@ def mounted_namespaces(home):
 
 
 def _collect(home):
-    """The two physical roots as one symbolic catalog; no source absolute paths enter a backup."""
+    """The physical roots as one symbolic catalog; original intent paths remain opaque record content."""
     home = Path(os.path.normpath(Path(home).absolute()))
     suite = home / SUITE_DIR
     try:
@@ -419,9 +473,10 @@ def _file_version(path):
 def _snapshot(home, target, attempts, *, allow_upgrade=False):
     """Copy every store and retained file at one stable cross-root cut."""
     try:
-        return _snapshot_once(home, target, attempts, allow_upgrade=allow_upgrade)
-    except sqlite3.DatabaseError as error:
-        raise RecoveryError('a store could not be snapshotted: ' + str(error)) from error
+        with installed_recovery.locks(home):
+            return _snapshot_once(home, target, attempts, allow_upgrade=allow_upgrade)
+    except (sqlite3.DatabaseError, ValueError, OSError) as error:
+        raise RecoveryError('state could not be snapshotted: ' + str(error)) from error
 
 
 def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
@@ -437,9 +492,10 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             file_versions = {relative: _file_version(paths[relative]) for relative in files}
             fingerprints = {relative: _sha256(paths[relative]) for relative in files}
             modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
-                     if files[relative].startswith('specialization')}
+                     if files[relative].startswith('specialization') or files[relative] == 'installed_package'}
             if any(mode > 0o777 for mode in modes.values()):
-                raise RecoveryError('specialization files must not have setuid, setgid or sticky permission bits')
+                raise RecoveryError('derived installation files must not have setuid, setgid or sticky permission bits')
+            directories = collected['directories']
             identities = {relative: (paths[relative].stat().st_dev, paths[relative].stat().st_ino)
                           for relative in stores}
             relatives = sorted(stores)
@@ -455,6 +511,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             if target.exists():
                 shutil.rmtree(target)
             target.mkdir(mode=0o700)
+            for relative in directories:
+                (target / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
             versions = {}
             for relative, source in zip(relatives, sources):
                 path = target / relative
@@ -467,7 +525,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                     copy.close()
                 os.chmod(path, 0o600)
                 versions[relative] = check_store(path, stores[relative], relative)
-            order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt')
+            order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
+                     'installed_outer', 'installed_target', 'installed_receipt', 'installed_package')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -479,6 +538,9 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             current_files = {relative: name for relative, name in current['files'].items()
                              if not allow_upgrade or name != 'journal'}
             if (_changed(before, after) or current['stores'] != stores or current_files != files
+                    or current['directories'] != directories or
+                    {item for item in current['skipped'] if installed_recovery.LOCK.fullmatch(item)} !=
+                    {item for item in collected['skipped'] if installed_recovery.LOCK.fullmatch(item)}
                     or any((current['paths'][relative].stat().st_dev, current['paths'][relative].stat().st_ino)
                            != identity for relative, identity in identities.items())
                     or any(_sha256(current['paths'][relative]) != value
@@ -486,7 +548,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                     or any(_file_version(current['paths'][relative]) != value
                            for relative, value in file_versions.items())):
                 continue
-            return versions, files, modes
+            return versions, files, modes, directories
         except _InitializingNamespace:
             continue
         finally:
@@ -800,7 +862,7 @@ def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_
     destination.mkdir(parents=True, mode=0o700)
     try:
         manifest = {'format': FORMAT, 'suite': admission.SUITE, 'installation': installation(install),
-                    'engine': None, 'configuration': None, 'stores': {}, 'files': {}}
+                    'engine': None, 'configuration': None, 'stores': {}, 'files': {}, 'directories': {}}
         if engine is not None:
             status = engine.status()
             if status.get('controller') != 'stopped':
@@ -811,7 +873,8 @@ def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_
             manifest['engine'] = {'version': status.get('version'),
                                   **{name: _sha256(destination / 'engine' / name) for name in ('database', 'bundle')}}
         state = destination / 'state'
-        versions, files, modes = _snapshot(home, state, attempts, allow_upgrade=_allow_upgrade)
+        versions, files, modes, directories = _snapshot(home, state, attempts, allow_upgrade=_allow_upgrade)
+        manifest['directories'] = directories
         for relative, version in versions.items():
             manifest['stores'][relative] = {'store': classify(relative)[1], 'schema_version': version,
                                             'sha256': _sha256(state / relative)}
@@ -842,9 +905,23 @@ def verify(source):
     if not (source / 'manifest.json').is_file():
         raise RecoveryError('incomplete backup: no manifest')
     manifest = _json(source / 'manifest.json')
-    if (not isinstance(manifest, dict) or manifest.get('format') not in (LEGACY_FORMAT, FORMAT)
+    if (not isinstance(manifest, dict) or manifest.get('format') not in (LEGACY_FORMAT, PREVIOUS_FORMAT, FORMAT)
             or manifest.get('suite') != admission.SUITE):
         raise RecoveryError('not a cf-workflows state backup; another suite\'s state is never imported')
+    if manifest['format'] == FORMAT:
+        try:
+            admission.fields(manifest, 'backup', ('format', 'suite', 'installation', 'engine',
+                                                 'configuration', 'stores', 'files', 'directories'))
+            for kind, required in (('stores', ('store', 'schema_version', 'sha256')),
+                                   ('files', ('file', 'sha256'))):
+                admission.require(isinstance(manifest[kind], dict), 'backup.' + kind, 'must be an object')
+                for relative, record in manifest[kind].items():
+                    admission.fields(record, relative, required, ('mode',) if kind == 'files' else ())
+                    installed_recovery.digest(record['sha256'])
+                    if kind == 'stores':
+                        admission.require(type(record['schema_version']) is int, relative, 'invalid schema version')
+        except (ValueError, TypeError, KeyError) as error:
+            raise RecoveryError('invalid backup manifest: ' + str(error)) from error
     state = source / 'state'
     listed = {**manifest['stores'], **manifest['files']}
     found = audit(state, archive=True)
@@ -852,6 +929,13 @@ def verify(source):
             any(path.startswith('mounted/') for path in listed)
             or any(name.startswith('specialization') for name in found['files'].values())):
         raise RecoveryError('legacy backup format cannot contain mounted state or specializations')
+    directories = manifest.get('directories', {})
+    if manifest['format'] != FORMAT and (directories or any(
+            path.startswith('installed-sessions/') for path in listed)):
+        raise RecoveryError('older backup format cannot contain installed dispatcher state')
+    if (not isinstance(directories, dict) or set(directories) != set(found['directories']) or
+            any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in directories.values())):
+        raise RecoveryError('installed package directories differ from manifest or have unsafe modes')
     present = set(found['stores']) | set(found['files'])
     if present != set(listed) or found['skipped']:
         raise RecoveryError('backup files differ from its manifest: '
@@ -871,9 +955,9 @@ def verify(source):
         if found['files'][relative] != record['file']:
             raise RecoveryError('backup file kind differs: ' + relative)
         check_file(state / relative, record['file'], relative)
-        if record['file'].startswith('specialization') and (
+        if (record['file'].startswith('specialization') or record['file'] == 'installed_package') and (
                 type(record.get('mode')) is not int or record['mode'] < 0 or record['mode'] > 0o777):
-            raise RecoveryError('specialization file needs safe original permission bits: ' + relative)
+            raise RecoveryError('derived installation file needs safe original permission bits: ' + relative)
     mounted = {relative.split('/')[1] for relative in listed if relative.startswith('mounted/')}
     for ident in mounted:
         if manifest['files'].get('mounted/' + ident + '/' + MARKER, {}).get('file') != 'marker':
@@ -982,6 +1066,16 @@ def specializations(state):
     return result
 
 
+def installed_packages(state):
+    """Original package receipts, including the missing-tree holds restore preserves."""
+    result = {}
+    parent = Path(state) / 'installed-sessions'
+    for receipt in sorted(parent.glob('*/packages/*.json')):
+        key = receipt.parent.parent.name + '/' + receipt.stem
+        result[key] = 'retained' if receipt.with_suffix('').is_dir() else 'missing'
+    return result
+
+
 def assets(state, install, retained):
     """Whether each retained plan's admitted helpers are available: installed, retained by the engine, or missing."""
     current = installation(install)['helpers'] if install is not None and Path(install).exists() else None
@@ -1028,7 +1122,8 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
         raise RecoveryError('the backup holds the engine recovery bundle; restore it together')
     database, bundle = source / 'engine' / 'database', source / 'engine' / 'bundle'
     retained = set(engine.retained(bundle)) if manifest['engine'] is not None else set()
-    report = {'installation': manifest['installation'], 'current': installation(install) if install else None,
+    report = {'installed_packages': installed_packages(source / 'state'),
+              'installation': manifest['installation'], 'current': installation(install) if install else None,
               'engine': None, 'runs': {}, 'blocked': [], 'specializations': specializations(source / 'state'),
               'upgrade': sorted(relative for relative, record in manifest['stores'].items()
                                 if record['schema_version'] != STORES[record['store']]['version'])}
@@ -1062,7 +1157,10 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
             if _sha256(staged[key] / 'state' / local) != record['sha256']:
                 raise RecoveryError('backup changed while staging restore: ' + relative)
             os.chmod(staged[key] / 'state' / local,
-                     record['mode'] if record.get('file', '').startswith('specialization') else 0o600)
+                     record['mode'] if (record.get('file', '').startswith('specialization') or
+                                       record.get('file') == 'installed_package') else 0o600)
+        for relative, mode in sorted(manifest.get('directories', {}).items(), reverse=True):
+            os.chmod(staged[''] / 'state' / relative, mode)
         if isinstance(engine, Engine) and engine.owned():
             raise RecoveryError('stop the engine controller before restoring state')
         for key, target in targets.items():
@@ -1082,13 +1180,13 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
         if created_configuration:
             Path(configuration).unlink(missing_ok=True)
         for key in reversed(published):
-            shutil.rmtree(targets[key])
+            _discard_tree(targets[key])
         for key in empty_targets:
             targets[key].mkdir(mode=0o700, exist_ok=True)
         raise
     finally:
         for staging in staged.values():
-            shutil.rmtree(staging, ignore_errors=True)
+            _discard_tree(staging)
     return report
 
 

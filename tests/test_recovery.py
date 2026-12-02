@@ -40,7 +40,7 @@ from prfix import decisions as installed_decisions  # noqa: E402
 from prfix import splitting as installed_splitting  # noqa: E402
 from prfix.publication import Publication, UncertainEffect  # noqa: E402
 from cf_workflows import (acceptance, admission, alignment, decisions, dk_pr_fix, drafting, prose,  # noqa: E402
-                          recovery, splitting, writes)
+                          recovery, splitting, writes, installed_recovery)
 import test_alignment as alignment_tests  # noqa: E402
 import test_configuration_skills as configuration_tests  # noqa: E402
 import test_decisions as decision_tests  # noqa: E402
@@ -215,6 +215,16 @@ class Catalog(unittest.TestCase):
             paths['split_operations'] = installed_splitting.store_path(checkout, 'r')
         paths['run'] = core.ledger_path(ns, 'r')
         paths['writer'] = ns / 'workspace-writer.sqlite'
+        from cf_workflows.installed_semantics import SemanticTransport
+        scope = {'version': 1, 'skill': 'dk-config', 'request_id': 'catalog',
+                 'workspace': str(checkout), 'original_root': str(dk_pr_fix.INSTALL),
+                 'original_digest': '1' * 64, 'host_digest': '2' * 64, 'request_digest': '3' * 64}
+        retained = suite / 'installed-sessions' / installed_recovery.request_key(scope)
+        port = SemanticTransport({'skill': 'dk-config', 'scope': scope}, None, roots={},
+                                 install=dk_pr_fix.INSTALL, retained_root=retained)
+        _, index = port._index()
+        port._load_index(index)
+        paths['installed_semantic'] = index
         self.assertEqual(set(paths), set(recovery.STORES))
         for name, path in paths.items():
             with self.subTest(store=name):
@@ -236,7 +246,7 @@ class Catalog(unittest.TestCase):
             self.assertTrue(set(stores) <= set(recovery.STORES), row)
         # Each store a delivered row retains is exercised by a recovery scenario below.
         covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
-                   'drafting', 'splitting', 'split_operations'}
+                   'drafting', 'splitting', 'split_operations', 'installed_semantic'}
         self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
         self.assertEqual(covered, set(recovery.STORES))
 
