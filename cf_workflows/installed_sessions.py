@@ -1,7 +1,8 @@
 """Bounded installed sessions through the engine's typed dispatcher operations.
 
-Only the public dk-config explain procedure is admitted here. The consumer owns
-retained intent; the engine owns sessions, policy receipts and one-shot starts.
+The public dk-config explanation and dk-config/dk-preferences saved-change
+procedures use these sessions. The consumer owns retained intent; the engine
+owns sessions, policy receipts and one-shot starts.
 """
 import copy
 import hashlib
