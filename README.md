@@ -43,6 +43,9 @@ and separating pure inspection from asynchronous execution. A strict admission
 ingress applies each of the 29 entry contracts; unsupported enclosing procedures
 block before validator effects pending
 [Agent Workflow #258](https://github.com/dk-code-factory/agent-workflow/issues/258).
+The ingress can purely inspect the unchanged fix/review, CI, prose and feedback
+public graphs under the actual selected pinned Codex runtime. Bound pending
+plans carry no admission or execution authority; custom inputs remain unassessed.
 Full shared installed semantic qualification, saved-state integration and real
 native execution remain pending.
 Synthetic required-secret bindings and read-only controller receipts

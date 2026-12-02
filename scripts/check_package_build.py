@@ -456,6 +456,16 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                     'installed pure-entry fixtures must execute all four tests without skips: ' + evidence)
             summary['installed_dispatch_tests'] = 4
             summary['installed_dispatch_fixture_cases'] = 18
+            completed = subprocess.run([
+                sys.executable, '-B', '-m', 'unittest',
+                'test_installed_plans_engine.InstalledProspectivePlans'],
+                cwd=ROOT, env=environment, capture_output=True, timeout=180)
+            evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+            require(completed.returncode == 0, 'installed prospective-plan fixtures failed: ' + evidence)
+            require(re.search(r'^Ran 2 tests in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed prospective-plan fixtures must execute both tests without skips: ' + evidence)
+            summary['installed_prospective_tests'] = 2
+            summary['installed_prospective_fixture_cases'] = 38
             # Each method owns a fresh local deadline and its controller cleanup.
             # Give each a separate outer process bound, never a shared remainder.
             for method in (

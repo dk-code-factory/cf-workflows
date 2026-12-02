@@ -9,6 +9,16 @@ separately authorized live evidence. Nothing in it is a support claim: no row
 is implemented, no host/provider/engine combination is verified and no live
 acceptance has been performed.
 
+The recorded `InstalledProspectivePlans` gate covers both generated host packages
+through the real public CLI: unchanged fix/review, CI, both prose and all three
+feedback graphs, exact prepared private-request references and input identities,
+repeat capture, custom-input non-assessment and rejection of unknown inputs,
+runtime mismatch, uncertified stock-Codex tools and changed role bytes. Its two
+tests assert 38 dispatches and no target/install/state writes, controller,
+provider/helper/secret execution or network effect. This is prospective
+structural evidence only: helper boundaries remain pending and not admitted.
+It qualifies neither all 29 rows nor any runtime, native host or release.
+
 ## What each row records
 
 | Field | Meaning |

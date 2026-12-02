@@ -1,4 +1,4 @@
-# Installed admission and configuration explanation
+# Installed admission, prospective plans and configuration explanation
 
 The development package builder stages the canonical Python sources and
 bootstrap data beneath `host/cf_workflows`, then declares the engine-owned
@@ -204,14 +204,59 @@ controls; other entries reject it. The existing `dk-config` explanation envelope
 above is the supported substantive explanation route and is unchanged. The new
 ingress requests admission and returns `target_execution: not_requested`.
 
-For main workflows, local preparation returns a precise `target.procedure`
-blocker before any validator, question or target starts. The blocker retains the
-entry's actual prepared preset/control digest. Fix/review use the same pure
-request-document and declared-input mapper as final preflight, without staging a
-request file. Specialized wrappers retain their own input semantics; they are
-never replaced with a generic main assignment or configuration session.
+### Prospective public plans
+
+The admission ingress's `phase: inspect` queries the unchanged public workflow
+for `dk-pr-fix`, `dk-pr-review`, `dk-ci`, `dk-plain-english`, `dk-asd-ste100`, and
+the three `dk-pr-feedback-*` entries. Local preparation and each entry's fixed
+preset, permission, resource and custom-input constraints precede the query.
+Fix/review share their declared-input and private-request mapper with executable
+preflight. The feedback entries share their narrower declared-input mapper,
+including the address entry's checked argument-array validation commands.
+The private request remains an exact in-memory document with its
+`requests/<sha256>.json` reference; inspection never stages it into a run ledger.
+
+This path requires the actual selected stock `codex-app-server@0.172.0` role.
+Its workspace configuration must omit `tools`; an explicit empty list requests
+an uncertified subset and the engine rejects it. Reviewer, verifier and fixer
+effort remains unchanged. A generated Claude host package can select the same
+Codex execution runtime; host selection does not replace runtime selection.
+The required `github_token` is an opaque secret-handle reference. Inspection
+never resolves it or probes an environment credential.
+
+A temporary derived capture retains the original public workflow binding and
+all workflow, definition, helper, preset and host bytes. Only descriptor/closure
+metadata and omission of the unused bundled deployment template differ, as in
+the explanation capture above. The engine inspects the complete graph and
+structural controls, including pending branches. The consumer checks exact
+original/derived package, host, request, workspace, configuration and input
+identities, the selected role/runtime, source digest and consistent diagnostics,
+boundaries and occurrence states. It repeats capture with the first engine-owned
+pure identity and checks the unchanged report and derived package identity.
+
+Successful inspection returns `status: inspected`, `structural: bound_pending`,
+`execution_authority: none`, and the raw validated `dispatcher-plan-pure-v1`
+report. For these helper-driven graphs `bound: true`, `pending: true`, and
+`admitted: false` mean the pending execution boundaries are structurally bound.
+They do not mean unsupported capability or completed admission. An engine
+rejection instead returns `structural: unsupported` with its diagnostics and
+without a bound identity. Custom fix/review inputs remain explicitly
+`custom_inputs: unassessed`; no semantic assessment or acceptance is inferred.
+Inspection removes its scratch package and creates no durable state,
+controller, provider/helper process, network call or configuration write.
+It checks the original durable enclosing-scope records independently of its
+temporary package directory. A changed same-ID request holds before pure capture;
+inspection neither creates nor replaces a reservation.
+
+`phase: admit` still returns the precise `target.procedure` blocker before a
+main workflow, validator or question starts. Other entry procedures retain their
+own local contracts and precise missing-context or target blockers. No arbitrary
+workflow-input map is accepted, and no public graph is relabeled as a
+configuration session.
 [Agent Workflow #258](https://github.com/dk-code-factory/agent-workflow/issues/258)
-tracks an honestly identified bound enclosing-workflow start/completion contract.
+tracks the bound enclosing-workflow start/completion contract;
+[#259](https://github.com/dk-code-factory/agent-workflow/issues/259) tracks the
+selected runtime's full semantic-role composition counterpart.
 This blocks main execution and full installed semantic qualification for those
 targets, alongside the consumer's current target and selected-runtime/profile
 support. Generic pure inspection exists; pending or multi-node structure alone

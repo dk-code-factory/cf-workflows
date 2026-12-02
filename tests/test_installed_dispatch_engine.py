@@ -154,14 +154,14 @@ class InstalledDispatcherEngine(unittest.TestCase):
                                                                           'sandbox': 'read-only'}}},
                                      'configuration': None, 'phase': 'inspect'}}}
 
-    def dispatch(self, installed, workspace, request, request_id, *, raw=None, duplicate=False):
+    def dispatch(self, installed, workspace, request, request_id, *, raw=None, duplicate=False, skill='dk-config'):
         document = self.base / (request_id + '.json')
         document.write_text(json.dumps(request) if raw is None else raw)
         before_install, before_workspace = snapshot(installed), snapshot(workspace)
         environment = {**self.environment, 'PYTHONPATH': str(workspace), 'PYTHONHOME': str(workspace)}
         completed = subprocess.run([self.cli, 'plugin', 'dispatch', '--plugin-root', str(installed),
                                     '--workspace', str(workspace), '--request-id', request_id,
-                                    '--request-file', str(document), 'dk-config'],
+                                    '--request-file', str(document), skill],
                                    cwd=workspace, env=environment, capture_output=True, text=True, timeout=30)
         if duplicate:
             self.assertNotEqual(completed.returncode, 0, completed.stdout + completed.stderr)

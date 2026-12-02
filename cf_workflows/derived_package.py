@@ -85,13 +85,18 @@ def _files(root):
     return files, directories
 
 
-def stage(context, engine, retained_root, *, target=TARGET):
-    """Select the shipped explain leaf without rewriting any workflow or host byte."""
+def stage(context, engine, retained_root, *, target=TARGET, public=False):
+    """Select a shipped leaf, or retain the existing public workflow for inspection."""
     allowed = {TARGET, 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'}
-    if target not in allowed:
-        raise ValueError('unsupported derived workflow selection')
     scope = context['scope']
     source = Path(scope['original_root'])
+    if public:
+        descriptor = package.parse_descriptor((source / 'plugin.yaml').read_bytes())
+        selected = [item for item in descriptor['skills'] if item['name'] == context['skill']]
+        if len(selected) != 1 or selected[0]['workflow'] != target:
+            raise ValueError('prospective inspection must preserve the public workflow binding')
+    elif target not in allowed:
+        raise ValueError('unsupported derived workflow selection')
     retained = Path(retained_root)
     if retained == source or source in retained.parents or retained in source.parents:
         raise ValueError('retained packages must be separate from the installation')

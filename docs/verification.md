@@ -1,5 +1,14 @@
 # Contracts and inventory verification
 
+`tests/test_installed_plans.py` checks prospective-plan evidence scope and state
+consistency, exact input digest encoding, local constraints and capture drift.
+With `CF_PLAN_ENGINE` set to the recorded pinned CLI,
+`tests/test_installed_plans_engine.py` exercises both generated host packages
+through their real public dispatcher (two tests, 38 dispatches). The package
+build gate requires both tests without skips before retaining output. These
+checks establish no main execution, semantic acceptance or live qualification;
+see [the installed boundary](installed-dispatch.md#prospective-public-plans).
+
 Run the standard-library-only verifier from this repository with local source
 clones that contain the exact pinned objects:
 
@@ -317,7 +326,7 @@ occur. The final output remains unavailable unless this gate passes. The
 [installed route](installed-dispatch.md) documents the separate fake-port
 asynchronous/reconciliation evidence and remaining runtime qualification.
 
-The seventh source-enabled package gate runs
+The eighth source-enabled package gate runs
 `tests/test_installed_session_engine.py`. Run it directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_installed_session_engine`. Node must be available. The bridge uses only Node standard modules,
@@ -332,7 +341,7 @@ controllers are stopped and joined on failure. A separate regression kills the
 tracked controller, lets the public CLI start a detached replacement, and checks
 workspace cleanup after an assertion failure. Cleanup waits for the controller
 address to disappear after supervised work has stopped. This gate must pass without
-skips before output retention. The seventh gate runs its two test methods in
+skips before output retention. The eighth gate runs its two test methods in
 separate subprocesses, each with a 480-second outer bound around its own
 300-second local deadline and controller cleanups. The two-host method registers
 at most four controller cleanups; each has at most 35 seconds of bounded stop,

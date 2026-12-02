@@ -56,7 +56,9 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     # No on-disk configuration path or model process is accepted from the caller.
-    transport = SemanticTransport(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
+    from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
+    transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
+    transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
                                   retained_root=retained_root)
     if name == 'dk-pr-iter':

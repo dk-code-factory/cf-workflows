@@ -286,6 +286,11 @@ class AdmissionProtocol(RejectedRequest):
                 context['scope']['original_root'] = str(dk_pr_fix.INSTALL)
                 context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
                                                           'instructions': 'The exact original request.'}
+                # These entries have a recorded pure-query gate. Their admit
+                # phase still refuses main execution before every engine call.
+                from cf_workflows.installed_plans import PUBLIC_WORKFLOWS
+                if name in PUBLIC_WORKFLOWS:
+                    context['request']['inputs']['phase'] = 'admit'
                 result = installed_dispatch.dispatch(context, ClosedEngine())
                 self.assertIn(result['status'], ('blocked', 'rejected'), result)
                 failure = result.get('error', result.get('admission', {}).get('error'))
@@ -327,6 +332,8 @@ class AdmissionProtocol(RejectedRequest):
                 context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
                                                           'instructions': 'The exact original request.'}
                 context['request']['inputs']['entry_inputs'] = {'options': {option: value}}
+                if name in PUBLIC_WORKFLOWS:
+                    context['request']['inputs']['phase'] = 'admit'
                 result = installed_dispatch.dispatch(context, ClosedEngine())
                 self.assertEqual(result['admission']['entry']['options'][option],
                                  {'value': value, 'source': 'invocation'})
