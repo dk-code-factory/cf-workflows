@@ -32,6 +32,11 @@ def dispatch(context, engine):
             from . import installed_admission
             admission.require(context.get('version') == 1, 'dispatcher', 'unsupported context version')
             return installed_admission.dispatch(context, engine)
+        inputs = context.get('request', {}).get('inputs')
+        if (context.get('skill') in ('dk-config', 'dk-preferences') and
+                isinstance(inputs, dict) and inputs.get('mode') == 'change'):
+            from . import installed_configuration
+            return installed_configuration.dispatch(context, engine)
         admission.require(context.get('version') == 1 and context.get('skill') == 'dk-config',
                           'dispatcher', 'only version 1 dk-config inspection is supported')
         scope = context['scope']

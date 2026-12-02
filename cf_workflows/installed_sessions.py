@@ -221,10 +221,32 @@ class EngineTransport:
                     raise SessionPending('waiting', {'phase': 'reconciliation', 'uncertain': True}) from None
             return self._result(task, session, run, report)
 
+    def _session_result(self, session, run_id):
+        result = self.engine.session_result(session=copy.deepcopy(session), run_id=run_id)
+        role = session.get('native_role')
+        if role is not None:
+            if (not isinstance(result, dict) or result.get('ready') is True and
+                    (result.get('selected_role') != role or
+                     not isinstance(result.get('policy'), dict) or result['policy'].get('native_role') != role)):
+                raise BindingError('native result or controller policy belongs to another configured role')
+        return result
+
+    def configuration_session(self, task, *, session, report, application_request):
+        """One genuine change subsidiary per immutable claim in the existing slot journal."""
+        if (task.get('mode') != 'change' or task.get('skill') not in
+                ('cf-workflows:dk-config', 'cf-workflows:dk-preferences') or
+                task.get('provider') != admission.CLAUDE_PROVIDER or session.get('purpose') != 'configuration' or
+                session.get('result_workflow') != 'workflows/configure-change.yml' or
+                (session.get('result_job'), session.get('result_step')) != ('change', 'session')):
+            raise BindingError('unsupported installed configuration change session')
+        configuration_binding.check_definition(task, self.install, read_asset=self.read_asset)
+        original, run = self._send(session, report, application_request)
+        return self._result(task, original, run, report)
+
     def _result(self, task, session, run, report):
         if not isinstance(run, dict) or not isinstance(run.get('run_id'), str):
             raise BindingError('engine returned no original session run')
-        result = self.engine.session_result(session=copy.deepcopy(session), run_id=run['run_id'])
+        result = self._session_result(session, run['run_id'])
         if (not isinstance(result, dict) or result.get('version') != 1
                 or result.get('plan_identity') != session['expected_identity']
                 or result.get('session', {}).get('run_id') != run['run_id']):

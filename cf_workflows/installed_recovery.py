@@ -45,7 +45,7 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] == 'dk-config', 'installed_recovery', 'unsupported installed request skill')
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences'), 'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
     for name in ('original_digest', 'host_digest', 'request_digest'):
@@ -67,7 +67,7 @@ def request_key(value):
 
 def session(value, attempted, root, original_scope=None):
     fields(value, ('intent', 'correlation_key', 'purpose', 'result_workflow', 'result_job',
-                   'result_step', 'expected_pure_identity'), ('expected_identity',))
+                   'result_step', 'expected_pure_identity'), ('expected_identity', 'native_role'))
     fields(value['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs'))
     stored = scope(value['intent']['scope'])
     if original_scope is not None:
@@ -78,10 +78,18 @@ def session(value, attempted, root, original_scope=None):
         digest(value.get('expected_identity'))
     elif 'expected_identity' in value:
         raise ValueError('unattempted session has a configured identity')
+    if 'native_role' in value:
+        admission.require(isinstance(value['native_role'], str) and admission.NAME.fullmatch(value['native_role']),
+                          'installed_recovery', 'invalid configured role selector')
     coordinates = {'configuration': (derived_package.TARGET, 'explain', 'session'),
                    'validation': ('workflows/assess-validate.yml', 'validate', 'validator'),
                    'clarification': ('workflows/assess-clarify.yml', 'clarify', 'question')}
     coordinate = coordinates.get(value['purpose'])
+    if (value['purpose'] == 'configuration' and value['result_workflow'] == derived_package.TARGET and
+            stored['skill'] != 'dk-config'):
+        raise ValueError('preferences has no installed explanation coordinate')
+    if value['purpose'] == 'configuration' and value['result_workflow'] == 'workflows/configure-change.yml':
+        coordinate = ('workflows/configure-change.yml', 'change', 'session')
     if coordinate is None or tuple(value[name] for name in ('result_workflow', 'result_job', 'result_step')) != coordinate:
         raise ValueError('unsupported installed session coordinate')
     key = admission.digest({'source': stored['original_digest'], 'host': stored['host_digest'],
@@ -124,7 +132,8 @@ def index(database, root, original_scope=None):
         _, key, owned = session(slot['session'], slot['attempted'], root, stored)
         if sequence != number or correlation != slot['session']['correlation_key']:
             raise ValueError('semantic slot coordinates differ')
-        if slot['session']['purpose'] == 'configuration':
+        if (slot['session']['purpose'] == 'configuration' and
+                slot['session']['result_workflow'] != 'workflows/configure-change.yml'):
             raise ValueError('target reservation belongs in sessions')
         references.append((key, slot['session']['intent']['derived_digest'], owned))
     return stored, references
@@ -175,11 +184,14 @@ def audit(root, *, archive=False):
             digest(identity[name])
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
-        if (identity['name'] != admission.SUITE or identity['skill'] != 'dk-config' or
+        if (identity['name'] != admission.SUITE or identity['skill'] not in ('dk-config', 'dk-preferences') or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
-        if identity['workflow'] not in (derived_package.TARGET, 'workflows/assess-validate.yml',
+        if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
+            raise ValueError('preferences has no installed explanation package')
+        if identity['workflow'] not in (derived_package.TARGET, 'workflows/configure-change.yml', 'workflows/main.yml',
+                                        'workflows/assess-validate.yml',
                                         'workflows/assess-clarify.yml'):
             raise ValueError('unsupported derived package workflow')
         if original_scope is not None:

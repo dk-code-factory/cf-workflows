@@ -109,7 +109,14 @@ def editable(admitted):
     return {path: list(EDITS[kind]) for path, kind in locations(admitted).items() if kind in EDITS}
 
 
-def validator_agent(admitted):
+def validator_agent(admitted, *, purpose='validation'):
+    purposes = admitted['snapshot']['capabilities'].get('purposes', {})
+    if purposes:
+        require(purpose in purposes, 'capabilities.' + purpose, 'missing admitted purpose role')
+        role = purposes[purpose]
+        bindings = admitted['snapshot']['capabilities']['bindings']
+        require(role in bindings, 'capabilities.' + purpose, 'purpose role lacks an admitted binding')
+        return role, bindings[role]['provider']
     bindings = admitted['snapshot']['capabilities']['bindings']
     agent = min(bindings)
     return agent, bindings[agent]['provider']
@@ -200,7 +207,10 @@ def check_tool_policy(policy, agent, task, *, at='validator.observation.tool_pol
     validator consumes the exact files embedded in its typed input instead.
     """
     fields(policy, at, ('grant', 'agent', 'invocation_id', 'task_attempt_id',
-                        'session_fingerprint', 'formatting_tool'))
+                        'session_fingerprint', 'formatting_tool'), ('native_role',))
+    if 'native_role' in policy:
+        require(policy['native_role'] == task['agent'], at + '.native_role',
+                'policy belongs to another configured role')
     grant = fields(policy['grant'], at + '.grant', ('mode', 'provider', 'profile', 'native_tools'))
     require(task['provider'] == admission.CLAUDE_PROVIDER and
             grant == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
