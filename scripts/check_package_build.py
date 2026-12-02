@@ -40,8 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
-# Development source with fixture APIs, #191 bound native plans and #193 dispatch merged; no published release.
-TOOLCHAIN_COMMIT = '75967c38611ee6fcb17956a7c637a0f0264802c7'
+# Exact merged development source after v0.2.12; version tags alone do not bind this tree.
+TOOLCHAIN_COMMIT = '63c5cde219c723439f089cf715ec61ca3c0fb1b8'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')

@@ -43,8 +43,8 @@ GENERATED = ('.codex-plugin', '.claude-plugin', '.agents', 'plugin.json', 'marke
 # Upstream source contains the fixture APIs, bound plans and dispatcher hook.
 # Supported runtime qualification still needs their published engine release.
 UPSTREAM_BLOCKERS = (
-    ('engine release', 'no published engine release contains agent-workflow #130-#133, #149-#152, #187, #188, #190, #191 and #193, '
-     'so the pinned version has no verified download'),
+    ('engine release', 'no released artifact has been qualified for this package against the exact merged source '
+     'with agent-workflow #130-#133, #149-#152, #187, #188, #190, #191 and #193; a version tag alone does not bind that source'),
 )
 IDENTITY = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
