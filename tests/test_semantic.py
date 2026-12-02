@@ -468,6 +468,47 @@ class Clarification(Semantic):
         self.assertIn('gate belongs to another request', result['error']['message'])
         self.assertEqual(transport.calls['validator_session'], 0)
 
+    def test_failed_gate_opening_preserves_the_validated_assessment(self):
+        body = {'verdict': 'needs_clarification', 'summary': 'Clarify the scope before admission.',
+                'conflicts': [{'id': 'c1', 'paths': [PROMPT, 'request.instructions'],
+                               'detail': 'The prompt and requested scope disagree.'}],
+                'uncertainties': UNCERTAIN, 'resolved': []}
+        structural = self.structural()
+        for name, failure in [('timeout', TimeoutError()), ('connection', ConnectionError()),
+                              ('missing receipt', None), ('invalid receipt', {'gate_id': ''})]:
+            with self.subTest(name=name):
+                opened = []
+
+                def fail(request):
+                    opened.append(copy.deepcopy(request))
+                    if isinstance(failure, Exception):
+                        raise failure
+                    return failure
+
+                self.engine.open = fail
+                result = self.run_semantic(verdict('needs_clarification', output=body))
+                self.assertEqual((result['preflight'], result['semantic'], result['admission']['semantic']),
+                                 ('blocked', 'blocked', 'blocked'))
+                self.assertEqual({key: result['assessment'][key] for key in
+                                  ('summary', 'conflicts', 'uncertainties', 'resolved')},
+                                 {key: body[key] for key in ('summary', 'conflicts', 'uncertainties', 'resolved')})
+                [request] = opened
+                self.assertEqual(request['payload']['verdict'], body)
+                self.assertEqual(result['assessment']['validator'], request['payload']['validator'])
+                self.assertEqual(result['assessment']['request_id'], request['request_id'])
+                self.assertEqual(result['assessment']['evidence_id'], request['evidence_id'])
+                self.assertEqual(result['snapshot'], structural['snapshot'])
+                self.assertEqual(result['admission']['evidence_refs'], structural['admission']['evidence_refs']
+                                 + ['native:' + result['assessment']['validator']['result_ref']])
+                self.assertEqual(result['proposal']['invocation'], self.invocation)
+                self.assertEqual(result['clarifications'], [])
+                self.assertNotIn('gate', result)
+                self.assertNotIn('pending', result)
+                self.assertEqual(result['error']['path'], 'gate')
+                self.assertIn('input gate could not be opened:', result['error']['message'])
+                self.assertEqual(self.engine.gates, [])
+                self.calls(sessions=1, gates_opened=1)
+
 
 if __name__ == '__main__':
     unittest.main()

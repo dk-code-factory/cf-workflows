@@ -318,6 +318,20 @@ class Clarified(Ledgered):
         self.engine.open = created_then_lost
         result = self.run_ledgered(verdict('needs_clarification', uncertainties=question))
         self.assertEqual(result['preflight'], 'blocked')
+        self.assertEqual((result['semantic'], result['admission']['semantic']), ('blocked', 'blocked'))
+        self.assertEqual(result['assessment']['summary'], 'Fixture verdict: needs_clarification')
+        self.assertEqual(result['assessment']['uncertainties'], question)
+        self.assertEqual((result['assessment']['conflicts'], result['assessment']['resolved']), ([], []))
+        self.assertNotIn('gate', result)
+        self.assertEqual(result['clarifications'], [])
+        self.calls(sessions=1, gates_opened=1)
+        # The returned blocked result preserves the same validated question as
+        # the ledger, even though the original gate's response was lost.
+        self.ledger = self.open_ledger()
+        retained = self.ledger.question(result['assessment']['evidence_id'])
+        self.assertEqual(retained['verdict']['uncertainties'], question)
+        self.assertEqual(retained['validator'], result['assessment']['validator'])
+        self.assertIsNone(retained['gate_id'])
         self.engine.open = opened
         result = self.run_ledgered()
         self.assertEqual((result['preflight'], result['gate']['gate_id']), ('waiting', 'gate-1'))
