@@ -391,3 +391,21 @@ source-enabled package test, so the engine job executes sixteen fresh saved-chan
 cases. Ordinary source-free tests skip this class explicitly; they do not supply
 this evidence. Cross-request acceptance coupling and partial siblings are checked
 separately with real SQLite/CAS stores and scripted engine transports.
+
+The engine CI job retains both package-check invocations and every earlier
+gate. Its subprocess counts are:
+
+| Required subprocess group | Per package check | Per engine CI job | Outer limit per subprocess |
+| --- | ---: | ---: | ---: |
+| Saved-configuration cases | 8 | 16 | 480 seconds |
+| Earlier supplied-skill, assessment, configuration, review, plan, pure-entry and prospective-plan gates | 7 | 14 | 180 seconds |
+| Installed explanation-session cases | 2 | 4 | 480 seconds |
+| Installed semantic cases | 3 | 6 | 480 seconds |
+
+CLI builds, package checks, reproducibility fixtures and the source-enabled unit
+tests add work outside those rows. A local eight-case saved-configuration run
+took 1,104.6 seconds; repeating that work alone takes about 36.8 minutes. The
+engine job therefore has a finite 90-minute overall limit. This overall limit
+can stop a job before every subprocess reaches its individual maximum; it does
+not increase a fixture deadline. The timing calibrates the job budget and does
+not replace validation against the final source revision.

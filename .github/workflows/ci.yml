@@ -98,7 +98,7 @@ jobs:
   engine:
     name: Package build and engine checks (unreleased toolchain)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
