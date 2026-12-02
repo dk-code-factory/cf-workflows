@@ -334,6 +334,10 @@ def _check_specializations(suite, files, prefix):
             raise RecoveryError('original specialization is unavailable or changed: ' + relative) from error
 
 
+def _audit_error(error):
+    raise RecoveryError('cannot completely inventory retained state: ' + str(error)) from error
+
+
 def audit(suite, *, prefix='', archive=False):
     """Every retained file under the suite state home, classified; unknown or linked entries reject."""
     suite = Path(suite)
@@ -342,7 +346,7 @@ def audit(suite, *, prefix='', archive=False):
         return found
     if suite.is_symlink() or not suite.is_dir():
         raise RecoveryError('suite state home must be a directory, not a link')
-    for directory, names, files in os.walk(suite):
+    for directory, names, files in os.walk(suite, onerror=_audit_error):
         names.sort()
         for entry in names + sorted(files):
             path = Path(directory) / entry

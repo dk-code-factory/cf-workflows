@@ -9,6 +9,8 @@ from pathlib import Path
 import shutil
 import sqlite3
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -278,6 +280,98 @@ class InstalledRecovery(unittest.TestCase):
         self.assertFalse((self.retained / 'packages/.package-abandoned').exists())
         self.assertFalse((self.retained / '.pending-abandoned').exists())
 
+    @unittest.skipIf(os.geteuid() == 0, 'requires real directory read denial under a non-root account')
+    def test_unreadable_original_and_staging_subtrees_refuse_incomplete_backup(self):
+        self.send('one')
+        package_root = next(path for path in (self.retained / 'packages').iterdir() if path.is_dir())
+        before = self.engine.calls.copy()
+        for location in ('original', 'staging'):
+            for hidden in ('empty-directory', 'link', 'fifo'):
+                with self.subTest(location=location, hidden=hidden):
+                    blocked = (package_root / 'unreadable' if location == 'original' else
+                               self.retained / 'packages/.package-unreadable')
+                    blocked.mkdir()
+                    (blocked / 'nested-empty').mkdir()
+                    if hidden == 'link':
+                        (blocked / 'hidden-link').symlink_to(self.source)
+                    elif hidden == 'fifo':
+                        os.mkfifo(blocked / 'hidden-fifo', 0o600)
+                    blocked.chmod(0o100)
+                    try:
+                        with self.assertRaises(PermissionError):
+                            list(blocked.iterdir())
+                        with self.assertRaises(recovery.RecoveryError):
+                            self.save()
+                        self.assertFalse(self.backup.exists())
+                        self.assertEqual(stat.S_IMODE(blocked.stat().st_mode), 0o100)
+                        self.assertEqual(self.engine.calls, before)
+                    finally:
+                        # Only fixture teardown changes the mode after assertions.
+                        blocked.chmod(0o700)
+                        shutil.rmtree(blocked)
+                        shutil.rmtree(self.backup, ignore_errors=True)
+
+    @unittest.skipIf(os.geteuid() == 0, 'requires real directory read denial under a non-root account')
+    def test_package_capture_refuses_unreadable_directory_instead_of_omitting_it(self):
+        blocked = self.source / 'unreadable'
+        blocked.mkdir()
+        (blocked / 'nested-empty').mkdir()
+        blocked.chmod(0o100)
+        try:
+            with self.assertRaises(PermissionError):
+                list(blocked.iterdir())
+            with self.assertRaises(ValueError):
+                derived_package._files(self.source)
+            self.assertEqual(stat.S_IMODE(blocked.stat().st_mode), 0o100)
+        finally:
+            blocked.chmod(0o700)
+
+    def test_package_lock_resources_are_preserved_and_staging_lock_resources_are_omitted(self):
+        resource = self.source / 'host/resource.lock'
+        resource.write_bytes(b'original dependency lock data\n')
+        dk_pr_fix.write_closure(self.source)
+        self.context['scope']['original_digest'] = self.engine.package_identity(root=str(self.source))['digest']
+        self.send('one')
+        staging = self.retained / 'packages/.package-abandoned/resources'
+        staging.mkdir(parents=True)
+        (staging / 'dependency.lock').write_bytes(b'incomplete dependency lock data\n')
+        before = self.engine.calls.copy()
+        manifest = self.save()
+        retained = [name for name, value in manifest['files'].items()
+                    if value['file'] == 'installed_package' and name.endswith('/host/resource.lock')]
+        self.assertEqual(len(retained), 1)
+        self.assertFalse(any('.package-abandoned' in name for name in manifest['files']))
+        self.lose_restore()
+        restored = self.home / 'cf-workflows' / retained[0]
+        self.assertEqual(restored.read_bytes(), resource.read_bytes())
+        self.assertFalse((self.retained / 'packages/.package-abandoned').exists())
+        self.assertEqual(self.engine.calls, before)
+
+    def test_fifo_dispatcher_lock_fails_without_waiting_for_a_writer(self):
+        self.send('one')
+        lock = self.retained / 'outer-request.lock'
+        lock.unlink()
+        os.mkfifo(lock, 0o600)
+        self.assertTrue(stat.S_ISFIFO(lock.lstat().st_mode))
+        descriptor = os.open(lock, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            # An empty nonblocking read returns EOF when no writer is present.
+            self.assertEqual(os.read(descriptor, 1), b'')
+        finally:
+            os.close(descriptor)
+        script = ("import sys\nfrom cf_workflows import recovery\n"
+                  "try:\n recovery.backup(sys.argv[1], sys.argv[2])\n"
+                  "except recovery.RecoveryError as error:\n print(error)\n"
+                  "else:\n raise AssertionError('FIFO lock admitted')\n")
+        before = self.engine.calls.copy()
+        completed = subprocess.run([sys.executable, '-B', '-c', script, str(self.home), str(self.backup)],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, timeout=3, check=False)
+        self.assertEqual(completed.returncode, 0, completed.stderr.decode())
+        self.assertIn('regular file', completed.stdout.decode())
+        self.assertFalse(self.backup.exists())
+        self.assertTrue(stat.S_ISFIFO(lock.lstat().st_mode))
+        self.assertEqual(self.engine.calls, before)
+
     def test_foreign_records_schema_paths_links_and_modes_refuse_before_backup(self):
         self.send('one')
         pristine = self.base / 'pristine'
@@ -320,6 +414,8 @@ class InstalledRecovery(unittest.TestCase):
             'hardlink': lambda: os.link(package_root / 'host/main.py', package_root / 'alias'),
             'linked_lock': lambda: ((self.retained / 'outer-request.lock').unlink(),
                                    (self.retained / 'outer-request.lock').symlink_to(self.source / 'host/main.py')),
+            'hardlinked_lock': lambda: ((self.retained / 'outer-request.lock').unlink(),
+                                       os.link(self.retained / 'semantic/index.lock', self.retained / 'outer-request.lock')),
             'foreign_lock': lambda: (self.retained / 'outer-request.lock').write_text('foreign'),
             'wal': lambda: Path(str(database) + '-wal').write_bytes(b'foreign'),
             'unknown_directory': lambda: (self.retained / 'foreign').mkdir(),

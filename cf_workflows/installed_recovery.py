@@ -224,12 +224,28 @@ def locks(home):
     """Hold existing dispatcher locks without creating or retaining lock files."""
     handles = []
     try:
-        parent = Path(home) / 'cf-workflows'
-        for path in sorted((parent / 'installed-sessions').rglob('*.lock')):
+        parent = Path(os.path.normpath(Path(home).absolute())) / 'cf-workflows'
+        requests = parent / 'installed-sessions'
+        dk_pr_fix._state_directory_chain(requests)
+        candidates = []
+        for root in sorted(requests.glob('*')):
+            dk_pr_fix._state_directory_chain(root)
+            if not re.fullmatch(r'[0-9a-f]{64}', root.name):
+                continue  # The state audit will reject an unknown request path.
+            candidates.extend((root / 'outer-request.lock', root / 'semantic/index.lock'))
+            for name in ('semantic', 'sessions', 'packages'):
+                container = root / name
+                dk_pr_fix._state_directory_chain(container)
+                if name != 'semantic':
+                    candidates.extend(container.glob('*.lock'))
+        for path in sorted(candidates):
             relative = path.relative_to(parent).as_posix()
-            if not LOCK.fullmatch(relative):
-                raise ValueError('unknown installed lock')
-            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            # Package resources and interrupted package contents are ordinary
+            # inventory entries, never dispatcher locks. Only exact top-level
+            # coordinates can participate in request serialization.
+            if not LOCK.fullmatch(relative) or not os.path.lexists(path):
+                continue
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             handles.append(descriptor)
             info = os.fstat(descriptor)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size:

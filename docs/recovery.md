@@ -92,8 +92,12 @@ Backup holds them with nonblocking exclusive locks for its application snapshot;
 a held lock refuses with a request to stop dispatcher writers. Locks are omitted
 and the existing transport recreates them when reopening. Precisely named
 `.pending-*` atomic-write files and `packages/.package-*` staging trees are
-omitted, after link/special-file checks. Unexpected paths and installed SQLite
-sidecars refuse; stop writers and recover the original rollback-journal index
+omitted, after link/special-file checks. Unreadable subtrees refuse the complete
+inventory; recovery does not change original permission bits to traverse them.
+Only exact dispatcher lock coordinates are locked; package dependency lock files
+remain ordinary resources. Lock descriptors open without blocking, so special
+files such as FIFOs refuse before lock acquisition. Unexpected paths and
+installed SQLite sidecars refuse; stop writers and recover the original rollback-journal index
 before retrying. Other helper stores retain their existing WAL/hot-journal
 snapshot behavior.
 
@@ -289,8 +293,8 @@ Nothing is priced or estimated. No fixture produces measured cost.
 backup, total suite-state loss, restore at the original owned location and
 same-claim reopening through fail-closed engine ports. It covers unknown original
 starts, successful siblings, retained and answered questions, target reservations,
-changed scope/controls/resources, missing package receipts, receipt-before-rename
-interruption, executable files and empty-directory modes. Invocation counts show
+changed scope/controls/resources, missing original package trees with retained
+receipts, receipt-before-rename interruption, executable files and empty-directory modes. Invocation counts show
 no replacement starts or configured inspections on original attempted claims.
 Foreign schemas, malicious paths, linked state, unsafe modes and archive tampering
 refuse before publication. Read-only package directories are removed on staging
