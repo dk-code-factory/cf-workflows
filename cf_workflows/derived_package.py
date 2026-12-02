@@ -88,7 +88,7 @@ def _files(root):
     return files, directories
 
 
-def stage(context, engine, retained_root, *, target=TARGET, public=False, prospective=False):
+def stage(context, engine, retained_root, *, target=TARGET, public=False):
     """Select a shipped leaf, or retain the existing public workflow for inspection."""
     allowed = {TARGET, 'workflows/configure-change.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'}
     scope = context['scope']
@@ -98,9 +98,6 @@ def stage(context, engine, retained_root, *, target=TARGET, public=False, prospe
         selected = [item for item in descriptor['skills'] if item['name'] == context['skill']]
         if len(selected) != 1 or selected[0]['workflow'] != target:
             raise ValueError('prospective inspection must preserve the public workflow binding')
-    elif prospective:
-        if target != 'workflows/main.yml' or context['skill'] not in ('dk-config', 'dk-preferences'):
-            raise ValueError('unsupported configuration prospective workflow')
     elif target not in allowed:
         raise ValueError('unsupported derived workflow selection')
     retained = Path(retained_root)

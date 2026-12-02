@@ -10,7 +10,7 @@ from pathlib import Path
 import stat
 
 from . import (acceptance, admission, configuration, configuration_binding, derived_package,
-               dk_pr_fix, entries, installed_plans, scoped_admission, semantic, validator_binding, writes)
+               dk_pr_fix, entries, entry_inspection, installed_plans, package, scoped_admission, semantic, validator_binding, writes)
 from .installed_semantics import SemanticTransport
 from .installed_sessions import _directory_path, _overlap
 from .validator_binding import BindingError
@@ -115,46 +115,49 @@ class ConfigurationTransport(SemanticTransport):
         return session, report, binding
 
     def _prospective(self, record):
-        if record['original']['pr'] is None:
-            raise BindingError('repository-only saved configuration lacks a prospective default-plan contract')
-        projection = dk_pr_fix.prepared_projection(record)
+        # Saved settings do not start this future PR workflow. Preserve the
+        # original public caller and catalog; cross-entry inspection explicitly
+        # reports pending/unsupported structure instead of granting admission.
+        projection = dk_pr_fix.prepared_projection(record, repository_only=True)
+        descriptor = package.parse_descriptor((self.install / 'plugin.yaml').read_bytes())
+        caller = next(item for item in descriptor['skills'] if item['name'] == self.context['skill'])
         root, identity = derived_package.stage(self.context, self.engine, self.retained_root,
-                                               target=PLAN, prospective=True)
+                                               target=caller['workflow'], public=True)
+        captured = admission.load_json((Path(root) / 'plugin.yaml').read_bytes())
+        if captured['skills'] != descriptor['skills']:
+            raise BindingError('prospective public catalog changed')
         scope = self.context['scope']
         self.admission_engine = identity['engine_version']
         expected = {'original_package_digest': scope['original_digest'], 'derived_package_digest': identity['digest'],
             'host_digest': scope['host_digest'], 'request_digest': scope['request_digest'],
             'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()}
         config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
-        workflow = {'native_role': self._plan_role, 'intent': {'scope': copy.deepcopy(scope),
-            'derived_root': root, 'derived_digest': identity['digest'], 'inputs': projection['inputs'],
-            'secret_refs': {'github_token': installed_plans.SECRET_REFERENCE}}}
-        arguments = dict(scope=expected, config_sha256=hashlib.sha256(config).hexdigest(),
+        selection = {'native_role': self._plan_role, 'entry': 'dk-pr-fix',
+            'intent': {'scope': copy.deepcopy(scope), 'derived_root': root, 'derived_digest': identity['digest'],
+                'inputs': projection['inputs'], 'secret_refs': {'github_token': installed_plans.SECRET_REFERENCE}}}
+        arguments = dict(caller_scope=scope, catalog=descriptor['skills'], entry='dk-pr-fix', scope=expected,
+            config_sha256=hashlib.sha256(config).hexdigest(),
             inputs_sha256=installed_plans.inputs_digest(projection['inputs']), providers=self._providers, workflow=PLAN)
-        report = installed_plans.evidence(
-            self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow)), **arguments)
-        if not report['bound'] or report['selected_role'] != self._plan_role:
-            raise BindingError('prospective default plan is not bound to its configured role')
-        workflow['expected_pure_identity'] = report['identity']
-        repeated = installed_plans.evidence(
-            self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow)), **arguments)
+        report = entry_inspection.evidence(
+            self.engine.inspect_entry_plan_pure_v1(entry=copy.deepcopy(selection)), **arguments)
+        selection['expected_identity'] = report['identity']
+        repeated = entry_inspection.evidence(
+            self.engine.inspect_entry_plan_pure_v1(entry=copy.deepcopy(selection)), **arguments)
         if (repeated != report or self.engine.package_identity(root=root) != identity or
                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') != config):
-            raise BindingError('prospective default-plan capture changed during inspection')
-        # Retain only actual stable controls as reusable capability identity.
-        # Exact package/config/input/source identities remain bound in the pure
-        # capture and repeated comparison, outside recursive validator assignments.
-        control_keys = ('coordinate', 'status', 'reason', 'definition_sha256', 'definition_digest',
-                        'effective_controls', 'runtime_policy', 'output_digest')
-        capability = {'selected_role': report['selected_role'], 'selected_runtime': report['selected_runtime'],
-            'policy_revision': report['policy_revision'],
-            'occurrences': [{key: item[key] for key in control_keys if key in item}
-                            for item in report['occurrences']],
-            'boundaries': [{key: item[key] for key in ('coordinate', 'kind', 'status')}
-                           for item in report.get('boundaries', [])]}
-        self._plan_capture = (copy.deepcopy(workflow), arguments, identity, config)
+            raise BindingError('prospective entry capture changed during inspection')
+        self._plan_capture = (copy.deepcopy(selection), arguments, identity, config)
         self._plan_evidence = copy.deepcopy(report)
-        return capability
+        # Actual saved-configuration capability is the reachable configuration
+        # subsidiary, not an unsupported future execution graph. Validator and
+        # question controls are independently added by structural_admission.
+        probe = {'prompt': configuration_binding.PROMPTS['change'], 'model': self.controls.get('model', ''),
+                 'input': {'assignment': record, 'files': {}}}
+        _, _, binding = self._change_report(probe, 'cf-config-proposed-controls')
+        if self._change_binding is not None and binding != self._change_binding:
+            raise BindingError('proposed configuration controls differ from original admission')
+        self._change_binding = binding
+        return self.capability(binding)
 
     def structural_admission(self, *, defaults=None, **arguments):
         try:
@@ -198,13 +201,12 @@ class ConfigurationTransport(SemanticTransport):
                 _, self._question_binding = self._inspect_semantic(session, scope)
             role = self._configuration_role
             bindings = {role: {'provider': admission.CLAUDE_PROVIDER, 'scoped_evidence': scoped}}
-            if not own_preset:
-                bindings[self._plan_role] = {'provider': admission.CODEX_PROVIDER, 'prospective_evidence': target}
             result = admission._finish(record, {'engine': self.admission_engine, 'engine_required': [], 'required': [],
                 'bindings': bindings, 'purposes': {'validation': role, 'configuration': role}})
             if not own_preset:
-                result['prospective_plan'] = {key: copy.deepcopy(self._plan_evidence[key]) for key in
-                    ('identity', 'inputs_digest', 'config_sha256', 'sources_digest', 'pending', 'execution_authority')}
+                result['prospective_plan'] = {'identity': self._plan_evidence['identity'],
+                    'status': self._plan_evidence['status'], 'execution_authority': 'none',
+                    'plan': copy.deepcopy(self._plan_evidence['plan'])}
                 result['admission']['evidence_refs'].append('prospective:' + self._plan_evidence['identity'])
             self.check_enclosing_scope(reserve=not self.inspect_only)
             return result
@@ -221,10 +223,11 @@ class ConfigurationTransport(SemanticTransport):
                 result.get('prospective_plan', {}).get('identity') != self._plan_evidence['identity'] or
                 admission.digest(document) != result['snapshot']['sources']['configuration_digest']):
             raise BindingError('configuration write lacks its exact prospective document binding')
-        workflow, arguments, identity, config = self._plan_capture
-        report = installed_plans.evidence(self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow)), **arguments)
+        selection, arguments, identity, config = self._plan_capture
+        report = entry_inspection.evidence(
+            self.engine.inspect_entry_plan_pure_v1(entry=copy.deepcopy(selection)), **arguments)
         if (report != self._plan_evidence or
-                self.engine.package_identity(root=workflow['intent']['derived_root']) != identity or
+                self.engine.package_identity(root=selection['intent']['derived_root']) != identity or
                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') != config):
             raise BindingError('prospective default plan changed before configuration write')
 
@@ -273,11 +276,6 @@ def dispatch(context, engine):
         invocation = {} if payload.get('invocation') is None else payload['invocation']
         admission.fields(invocation, 'invocation', (), ('prompts',))
         admission.require(payload['configuration'] is None, 'configuration', 'saved changes read the canonical suite store')
-        # There is currently no honest repository-only projection for main.yml.
-        # Reject before package capture, state mutation or a proposal session.
-        if original['pr'] is None:
-            return {'status': 'blocked', 'error': {'path': 'configuration.plan',
-                'message': 'repository-only saved configuration requires an unsupported prospective default-plan contract'}}
         install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
         transport = ConfigurationTransport(context, engine, install=install, roots={'repository': repository}, controls=controls)
         transport.check_enclosing_scope()

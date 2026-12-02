@@ -427,10 +427,10 @@ along with persistent-state support from
 [#149](https://github.com/dk-code-factory/agent-workflow/issues/149). The
 installed YAML now consumes that declaration. Remaining acceptance gates:
 
-- **Engine release.** No published release contains the installed package,
-  isolated native sessions and persistent-state capabilities. The newest tag is
-  `v0.2.8`; the plugin pins the unreleased `0.2.8`. A supported relocated run and
-  separate verifier engine session need that release.
+- **Engine release qualification.** The plugin pins development version
+  `0.2.12` and exact post-tag source. No released artifact has been qualified
+  here for the installed package, isolated native sessions and persistent state.
+  Supported relocated runs and separate verifier sessions remain unqualified.
 - **Packaged fixture execution.** The toolchain integration and scripted
   container/action-v1 fixtures belong to #36. The pinned source supplies synthetic `github_token` bindings
   ([Agent Workflow #187](https://github.com/dk-code-factory/agent-workflow/issues/187));

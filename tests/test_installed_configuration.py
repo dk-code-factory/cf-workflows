@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_scoped_admission import report
 from cf_workflows import (acceptance, admission, configuration, configuration_binding, derived_package,
-    dk_pr_fix, installed_configuration, installed_dispatch, installed_plans, package, recovery, scoped_admission,
+    dk_pr_fix, entry_inspection, installed_configuration, installed_dispatch, installed_plans, package, recovery, scoped_admission,
     semantic, validator_binding, writes)
 from cf_workflows.validator_binding import BindingError
 
@@ -36,6 +36,7 @@ class Engine:
         self.wrong_result_role = False
         self.wrong_policy_role = False
         self.plan_drift = False
+        self.plan_unsupported = False
         self.capability_model = 'reader-model'
         self.questions = {}
         self.tasks = []
@@ -91,10 +92,11 @@ class Engine:
                 'identity': 'e' * 64, 'status': 'pending_execution_admission'}])
         return evidence
 
-    def inspect_workflow_pure_v1(self, *, workflow):
+    def inspect_entry_plan_pure_v1(self, *, entry):
+        workflow = entry
         self.calls['pure_workflow'] += 1
         self.assert_role(workflow, 'a-codex')
-        assert not set(workflow) - {'native_role', 'intent', 'expected_pure_identity'}
+        assert not set(workflow) - {'native_role', 'intent', 'expected_identity', 'entry'}
         assert not set(workflow['intent']) - {'scope', 'derived_root', 'derived_digest', 'inputs', 'secret_refs'}
         config = Path(workflow['intent']['scope']['workspace']) / 'agents.yml'
         evidence = report()
@@ -108,9 +110,22 @@ class Engine:
         evidence['occurrences'][0]['coordinate'] = 'workflows/main.yml/jobs/root/steps/1'
         evidence['occurrences'][0].pop('runtime_policy')
         evidence['occurrences'][0]['effective_controls']['effort'] = 'high'
-        if self.plan_drift and 'expected_pure_identity' in workflow:
-            evidence['identity'] = 'f' * 64
-        return evidence
+        evidence.update(kind='dispatcher-entry-structural-plan-v1',
+                        selection_binding='captured-cross-entry-inspection-only')
+        evidence.pop('identity')
+        descriptor = admission.load_json((Path(entry['intent']['derived_root']) / 'plugin.yaml').read_bytes())
+        result = {'version': 1, 'kind': 'dispatcher-entry-plan-pure-v1',
+            'identity': admission.digest({k:v for k,v in workflow.items() if k != 'expected_identity'}),
+            'status': 'pending', 'caller_digest': entry_inspection.caller_digest(entry['intent']['scope']),
+            'caller_skill': entry['intent']['scope']['skill'], 'entry': entry['entry'],
+            'target_digest': 'a' * 64, 'catalog_digest': entry_inspection.catalog_digest(descriptor['skills']),
+            'plan': evidence}
+        if self.plan_unsupported:
+            result['status'] = 'unsupported'
+            evidence.update(bound=False, diagnostics=['unsupported_future_control'])
+        if self.plan_drift and 'expected_identity' in entry:
+            result['identity'] = 'f' * 64
+        return result
 
     def assert_role(self, envelope, name):
         assert envelope['native_role'] == name
@@ -273,21 +288,37 @@ class InstalledConfiguration(unittest.TestCase):
         finally:
             ledger.close()
 
-    def test_repository_only_target_and_malformed_inputs_have_no_engine_or_state_effects(self):
+    def test_repository_only_target_applies_without_inventing_a_pr(self):
+        self.engine.outputs = [proposal(*self.operations)]
         context = self.context(request={'repository': 'github.com/owner/repo', 'instructions': self.request['instructions']})
-        before = self.engine.calls.copy()
-        result = self.dispatch(context)
-        self.assertEqual(result['status'], 'blocked', result)
-        self.assertIn('repository-only', result['error']['message'])
-        self.assertEqual(self.engine.calls, before)
-        for path in acceptance.locations().values():
-            self.assertFalse(path.exists())
-        self.assertFalse((self.base / 'state').exists())
+        captures = []
+        inspect = self.engine.inspect_entry_plan_pure_v1
+        def observed(*, entry):
+            captures.append(copy.deepcopy(entry))
+            return inspect(entry=entry)
+        with patch.object(self.engine, 'inspect_entry_plan_pure_v1', observed):
+            result = self.dispatch(context)
+        self.assertEqual(result['status'], 'applied', result)
+        self.assertEqual(self.engine.calls['start_configuration'], 1)
+        self.assertEqual(self.engine.calls['start_validation'], 0)
+        self.assertEqual(len(captures), 3)
+        for capture in captures:
+            self.assertEqual(capture['intent']['scope'], context['scope'])
+            self.assertEqual(capture['entry'], 'dk-pr-fix')
+            self.assertFalse(set(capture) & {'purpose', 'correlation_key', 'result_workflow'})
+            descriptor = admission.load_json((Path(capture['intent']['derived_root']) / 'plugin.yaml').read_bytes())
+            original = package.parse_descriptor((self.install / 'plugin.yaml').read_bytes())
+            self.assertEqual(descriptor['skills'], original['skills'])
+        self.assertEqual(self.store().read()['scopes'][0]['permissions'], {'push': True})
+
+    def test_malformed_inputs_have_no_engine_or_state_effects(self):
         context = self.context()
         context['request']['inputs']['input']['store'] = '/foreign'
         before = self.engine.calls.copy()
         self.assertEqual(self.dispatch(context)['status'], 'rejected')
         self.assertEqual(self.engine.calls, before)
+        for path in acceptance.locations().values():
+            self.assertFalse(path.exists())
 
     def test_nonobject_invocations_reject_before_engine_and_state_effects(self):
         for invocation in (False, [], '', 0):
@@ -492,6 +523,21 @@ class InstalledConfiguration(unittest.TestCase):
         self.assertEqual(recaptured['preflight'], 'admitted', recaptured)
         self.assertEqual(len(recaptured['reuse']['subjects']), 2)
         self.assertEqual(self.engine.calls['start_validation'], 3)
+
+    def test_future_unsupported_diagnostics_do_not_grant_capabilities_or_discard_current_acceptance(self):
+        document = self.custom_document()
+        self.engine.verdicts = [accepted]
+        original = self.admit(document)
+        self.assertEqual(original['preflight'], 'admitted', original)
+        self.engine.plan_unsupported = True
+        current = self.admit(document, request_id='unsupported-future')
+        self.assertEqual(current['preflight'], 'admitted', current)
+        self.assertEqual(current['prospective_plan']['status'], 'unsupported')
+        self.assertEqual(current['prospective_plan']['execution_authority'], 'none')
+        self.assertEqual(set(current['snapshot']['capabilities']['bindings']), {'z-claude'})
+        self.assertEqual(current['admission']['capability_digest'], original['admission']['capability_digest'])
+        self.assertEqual(self.engine.calls['start_validation'], 1)
+        self.assertEqual(len(current['reuse']['reused']), 2)
 
     def test_changed_resource_reassesses_only_its_prompt_and_unrelated_scope_stays_reusable(self):
         document = self.custom_document()

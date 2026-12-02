@@ -246,10 +246,10 @@ cases.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130) and
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139) are on
   its `main`, and `agent-workflow plugin check` and `validate` built from that
-  source accept the three workflows. No release contains them (the newest tag is
-  `v0.2.8`), so none of the workflows has run as engine-managed sessions, the
-  `0.2.8` pin stays ([packaging](packaging.md#what-remains-blocked)) and the
-  three inventory rows stay `not_implemented`. No local controller or launcher
+  source accept the three workflows. The descriptor pins development version
+  `0.2.12` and exact post-tag source, without released runtime qualification here
+  ([packaging](packaging.md#what-remains-blocked)). The three inventory rows
+  stay `not_implemented`. No local controller or launcher
   stands in for the engine.
 - Reviewer skills supplied by the user still reject: #16 has no runtime path for
   them through these workflows yet. Per-occurrence provider options and native

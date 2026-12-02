@@ -24,8 +24,8 @@ toolchain; installation does not establish runnable workflows or verified host
 compatibility. Runtime qualification needs a released engine and an installed route through the
 suite's admission procedures. The pinned development source contains persistent
 helper state, container fixtures, read-only native policy and reusable
-supplied-skill selections (Agent Workflow #149–#152). No engine release contains
-them yet. The pinned source now includes native-plan inspection and bound
+supplied-skill selections (Agent Workflow #149–#152). No released artifact has
+been qualified here against the exact required source. The pinned source now includes native-plan inspection and bound
 execution ([#191](https://github.com/dk-code-factory/agent-workflow/issues/191))
 and the dispatcher hook ([#193](https://github.com/dk-code-factory/agent-workflow/issues/193)).
 The pin also contains parameterized captured-plan admission

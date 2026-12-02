@@ -137,9 +137,9 @@ after one level.
 - Supplied-skill bindings and evidence: [skills.md](skills.md); loading needs Agent Workflow #139
   in a release and #152 for reusable workflows.
 
-No released engine reports these capabilities. Agent Workflow #129 and #130
-are closed on upstream main (`8758775`), but no release contains them (newest
-tag v0.2.8; the plugin pins the unreleased 0.2.8). The vocabulary engine main
+No released engine has been qualified for these capabilities here. Agent
+Workflow #129 and #130 were closed on upstream main (`8758775`); the plugin
+pins development version 0.2.12 and an exact post-tag source commit. The vocabulary engine main
 does report maps onto only one suite name, so real preflight still rejects
 ([below](#engine-capability-vocabulary)). The #138 merge-guard correction has
 landed, and the installed helpers consume it. The tests use a fail-closed fake
@@ -162,7 +162,7 @@ records why for each:
 
 | Suite capability | Why no engine field stands for it |
 | --- | --- |
-| `native_session` | `sessions` reports conversation-session support only; nothing admits the suite's native task contract, and no released engine contains #129/#130 |
+| `native_session` | `sessions` reports conversation-session support only; nothing admits the suite's native task contract, and this boolean supplies no installed native-task evidence |
 | `admitted_roles` | The generic provider record contains no per-task grant. [Agent Workflow #151](https://github.com/dk-code-factory/agent-workflow/issues/151) now supplies a separate task-policy receipt; it is consumed for the [validator](semantic.md#engine-binding), not inferred from these booleans |
 | `merge_guard` | The #138 repository guard is a helper check, not a reported provider capability |
 | #139 skill profiles | Enforced when a skill selection is admitted, not reported; selections in reusable workflows reject ([agent-workflow #152](https://github.com/dk-code-factory/agent-workflow/issues/152)) |

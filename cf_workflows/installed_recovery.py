@@ -190,7 +190,8 @@ def audit(root, *, archive=False):
             raise ValueError('foreign installed package identity')
         if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
             raise ValueError('preferences has no installed explanation package')
-        if identity['workflow'] not in (derived_package.TARGET, 'workflows/configure-change.yml', 'workflows/main.yml',
+        public = {'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml'}
+        if identity['workflow'] not in (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml', 'workflows/main.yml',
                                         'workflows/assess-validate.yml',
                                         'workflows/assess-clarify.yml'):
             raise ValueError('unsupported derived package workflow')

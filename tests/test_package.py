@@ -799,7 +799,8 @@ class PackageBuild(unittest.TestCase):
                                                         'test_installed_dispatch_engine.InstalledDispatcherEngine',
                                                         'test_installed_plans_engine.InstalledProspectivePlans',
                                                         'test_installed_session_engine.InstalledSessionEngine',
-                                                        'test_installed_semantic_engine.InstalledSemanticEngine')))
+                                                        'test_installed_semantic_engine.InstalledSemanticEngine',
+                                                        'test_installed_configuration_engine.InstalledConfigurationEngine')))
                     gates.append(argv)
                     if len(gates) == 1:
                         if fault == 'timeout':
@@ -807,7 +808,8 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
                     report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
                               else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
-                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.'))
+                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.',
+                                                                                     'test_installed_configuration_engine.'))
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
@@ -818,7 +820,7 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 13)
+                self.assertEqual(len(gates), 21)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
@@ -830,6 +832,7 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
                 self.assertEqual(summary['installed_session_tests'], 2)
                 self.assertEqual(summary['installed_semantic_tests'], 3)
+                self.assertEqual(summary['installed_configuration_tests'], 8)
                 self.assertEqual(summary['installed_session_fixture_cases'], 3)
                 expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
                 build_check.check_output(destination, package.check(expected)['descriptor'], expected)
@@ -1090,6 +1093,7 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
         self.assertEqual(summary['installed_session_tests'], 2)
         self.assertEqual(summary['installed_semantic_tests'], 3)
+        self.assertEqual(summary['installed_configuration_tests'], 8)
         self.assertEqual(summary['installed_session_fixture_cases'], 3)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual(summary['fixture_project'], 'source-workflows')

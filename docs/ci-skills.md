@@ -435,8 +435,9 @@ read).
 ## What remains
 
 - **Runtime.** The installed graph and its sessions need Agent Workflow #129
-  and #130. Both are closed on upstream main but in no release yet (newest
-  v0.2.8). No local controller or launcher stands in for them. The three
+  and #130. Both are closed on upstream main; the descriptor pins development
+  version 0.2.12 and exact post-tag source, without released runtime qualification
+  here. No local controller or launcher stands in for them. The three
   entries are listed in the plugin descriptor, but no released engine has run
   them, so all three inventory rows stay `not_implemented`. `agent-workflow
   validate` and `plugin check` from unreleased source accept the workflows;

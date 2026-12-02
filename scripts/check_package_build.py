@@ -51,6 +51,17 @@ CATALOGS = ('.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json
 GO_ENV = {'GOFLAGS': '-mod=readonly -trimpath -buildvcs=false', 'GOPROXY': 'off', 'GOWORK': 'off',
           'CGO_ENABLED': '0'}
 
+CONFIGURATION_METHODS = (
+    'test_codex_generated_host_saved_change_reentry_and_restart',
+    'test_claude_generated_host_saved_change_reentry_and_restart',
+    'test_repository_only_codex_host_saved_change_reentry_and_restart',
+    'test_repository_only_claude_host_saved_change_reentry_and_restart',
+    'test_codex_generated_host_question_reentry_and_answer',
+    'test_claude_generated_host_question_reentry_and_answer',
+    'test_repository_only_codex_host_question_reentry_and_answer',
+    'test_repository_only_claude_host_question_reentry_and_answer',
+)
+
 
 class BuildCheckError(ValueError):
     pass
@@ -395,6 +406,24 @@ def verify(cli, work, output=None):
                                                    for call in case.get('invocations', []))]}
 
 
+def installed_configuration_gate(environment):
+    """All eight fresh cases, each with its own unchanged fixture deadline.
+
+    The aggregate has at most eight 480-second outer waits, including cleanup;
+    no case shares a remainder or resets its 300-second local deadline.
+    """
+    for method in CONFIGURATION_METHODS:
+        completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
+            'test_installed_configuration_engine.InstalledConfigurationEngine.' + method],
+            cwd=ROOT, env=environment, capture_output=True, timeout=480)
+        evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+        require(completed.returncode == 0, 'installed configuration fixture failed: ' + evidence)
+        require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                'installed configuration fixture must execute without skips: ' + evidence)
+    return {'installed_configuration_tests': len(CONFIGURATION_METHODS),
+            'installed_configuration_cases': list(CONFIGURATION_METHODS)}
+
+
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
     if output is not None:
         output = Path(output).absolute()
@@ -495,6 +524,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                 require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
                         'installed semantic fixture must execute without skips: ' + evidence)
             summary['installed_semantic_tests'] = 3
+            summary.update(installed_configuration_gate(environment))
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

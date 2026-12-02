@@ -19,7 +19,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from cf_workflows import acceptance, admission
+from cf_workflows import acceptance, admission, configuration, writes
 from tests import test_installed_session_engine as sessions
 from tests.test_installed_dispatch_engine import snapshot
 
@@ -112,9 +112,10 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
 
     def request(self):
         instruction = getattr(self, 'instruction', 'SAVE_SETTINGS')
+        target = ({'repository': 'github.com/fixture/repository'} if getattr(self, 'repository_only', False)
+                  else {'pr': 'https://github.com/fixture/repository/pull/7'})
         return {'inputs': {'mode': 'change', 'prompt': instruction, 'model': '', 'turns': 8,
-            'input': {'schema_version': 1, 'request': {
-                'pr': 'https://github.com/fixture/repository/pull/7', 'instructions': instruction},
+            'input': {'schema_version': 1, 'request': {**target, 'instructions': instruction},
                 'deployment': {'controller': {'run-timeout': '2h'},
                     'execution': {'mode': 'container', 'image': 'ghcr.io/fixture/helper@sha256:' + 'a' * 64},
                     'agents': {'a-codex': {'provider': admission.CODEX_PROVIDER, 'sandbox': 'workspace-write'},
@@ -163,18 +164,6 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
     def exercise(self, host):
         installed, workspace = self.installed(host), self.workspace(host)
         original = snapshot(installed)
-        # Repository-only projection is known unsupported, so it must create no
-        # controller, retained claim, ledger or provider effect even in run mode.
-        request = self.request()
-        request['inputs']['input']['request'].pop('pr')
-        request['inputs']['input']['request']['repository'] = 'github.com/fixture/repository'
-        before = snapshot(workspace)
-        with patch.object(self, 'request', return_value=request):
-            held = self.dispatch(installed, workspace, 'repository-only-' + host)
-        self.assertEqual(held['status'], 'blocked', held)
-        self.assertIn('repository-only', held['error']['message'])
-        self.assertEqual(snapshot(workspace), before)
-        self.assertFalse(acceptance.locations(self.environment)['ledger'].exists())
         controller = self.start_controller(workspace)
         request_id = 'saved-change-' + host
         deadline = time.monotonic() + 90
@@ -212,8 +201,25 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
         controller = self.start_controller(workspace)
         self.assertEqual(self.dispatch(installed, workspace, request_id)['status'], 'applied')
         self.assertEqual(len(self.observed(workspace)), 2)
-        # A second exact ask yields an actual input/wait gate. Reentry holds the
-        # same question and answer creates a different immutable proposal claim.
+        self.finish(installed, workspace, original, controller, slots=2)
+
+    def exercise_question(self, host):
+        installed, workspace = self.installed(host), self.workspace(host)
+        original = snapshot(installed)
+        controller = self.start_controller(workspace)
+        configuration_path = acceptance.locations(self.environment)['configuration']
+        # Explicit fixture content, without fabricated semantic/native receipts.
+        # The real proposal must change push=True to False and assess its exact
+        # saved prompt before the CAS writer. The initial revision stays intact
+        # until the original gate's answer is applied.
+        baseline = configuration.empty_configuration()
+        baseline['scopes'] = [{'id': 'repo',
+            'selector': {'kind': 'repository', 'id': 'github.com/fixture/repository'},
+            'options': {}, 'permissions': {'push': True}, 'skills': [], 'preferences': [],
+            'prompts': [{'id': 'focused', 'slot': 'additional', 'text': 'Keep changes focused.'}]}]
+        writes.FileStore(configuration_path).write(None, baseline)
+        first_bytes = configuration_path.read_bytes()
+        self.assertFalse(acceptance.locations(self.environment)['ledger'].exists())
         self.instruction = 'ASK_QUESTION'
         question_id = 'saved-question-' + host
         deadline = time.monotonic() + 90
@@ -225,7 +231,7 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
             self.assertLess(time.monotonic(), deadline, question)
             time.sleep(.05)
         gate = question['gate']
-        question_slots = self.assert_slots(4)
+        question_slots = self.assert_slots(2)
         self.assertEqual(self.dispatch(installed, workspace, question_id)['gate'], gate)
         self.assertEqual(self.slots(), question_slots)
         self.assertEqual(configuration_path.read_bytes(), first_bytes)
@@ -235,14 +241,20 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
         self.command(workspace, 'answer', '--gate', gate['gate_id'], '--evidence-id', gate['evidence_id'],
                      '--answer-id', 'saved-answer-1', '--answer-file', str(answer), run['id'])
         final = self.settle(installed, workspace, question_id, {'applied'})
-        self.assertNotEqual(final['write']['intent_id'], applied['write']['intent_id'])
+        self.assertEqual(final['write']['status'], 'applied', final)
+        self.assertNotEqual(configuration_path.read_bytes(), first_bytes)
         self.assertEqual(json.loads(configuration_path.read_bytes())['scopes'][0]['permissions'], {'push': False})
         observed = self.observed(workspace)
         self.assertEqual([item['kind'] for item in observed],
-                         ['configuration', 'validation', 'configuration', 'configuration', 'validation'])
+                         ['configuration', 'configuration', 'validation'])
         claims = [item['task']['claim'] for item in observed if item['kind'] == 'configuration']
-        self.assertEqual(len(set(claims)), 3)
-        final_slots = self.assert_slots(6)
+        self.assertEqual(len(set(claims)), 2)
+        self.assertEqual(self.dispatch(installed, workspace, question_id)['status'], 'applied')
+        self.assertEqual(self.observed(workspace), observed)
+        self.finish(installed, workspace, original, controller, slots=4)
+
+    def finish(self, installed, workspace, original, controller, *, slots):
+        final_slots = self.assert_slots(slots)
         runs = self.command(workspace, 'list')['items']
         self.assertEqual({run['id'] for run in runs}, {slot['run_id'] for slot in final_slots},
                          'a configured main or replacement run escaped the subsidiary journal')
@@ -250,20 +262,40 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
         ledger = acceptance.Ledger(acceptance.locations(self.environment)['ledger'])
         try:
             self.assertEqual([(intent['status'], intent['dispatches']) for intent in ledger.writes()],
-                             [('applied', 1), ('applied', 1)])
+                             [('applied', 1)])
         finally:
             ledger.close()
-        self.assertEqual(self.dispatch(installed, workspace, question_id)['status'], 'applied')
-        self.assertEqual(self.observed(workspace), observed)
         self.assertEqual(snapshot(installed), original)
         self.assertFalse(self.forbidden.exists())
         self.stop_controller(workspace, controller)
 
-    def test_codex_generated_host_saved_change_reentry_and_question(self):
+    def test_codex_generated_host_saved_change_reentry_and_restart(self):
         self.exercise('codex')
 
-    def test_claude_generated_host_saved_change_reentry_and_question(self):
+    def test_claude_generated_host_saved_change_reentry_and_restart(self):
         self.exercise('claude')
+
+    def test_repository_only_codex_host_saved_change_reentry_and_restart(self):
+        self.repository_only = True
+        self.exercise('codex')
+
+    def test_repository_only_claude_host_saved_change_reentry_and_restart(self):
+        self.repository_only = True
+        self.exercise('claude')
+
+    def test_codex_generated_host_question_reentry_and_answer(self):
+        self.exercise_question('codex')
+
+    def test_claude_generated_host_question_reentry_and_answer(self):
+        self.exercise_question('claude')
+
+    def test_repository_only_codex_host_question_reentry_and_answer(self):
+        self.repository_only = True
+        self.exercise_question('codex')
+
+    def test_repository_only_claude_host_question_reentry_and_answer(self):
+        self.repository_only = True
+        self.exercise_question('claude')
 
 
 class ConfigurationBridgeOracle(unittest.TestCase):

@@ -378,3 +378,16 @@ revised proposals and earlier answers before a gate materializes. Hostile SQLite
 fixtures remove each v1 type/constraint while keeping populated rows valid and
 assert rejection before mutation. Per-entry fixtures pin actual task presets,
 fix/review request projections and representative specialized option provenance.
+
+
+Installed saved changes are covered by
+`tests.test_installed_configuration_engine.InstalledConfigurationEngine`.
+The required package check runs all eight named cases independently: both hosts,
+both PR/repository-only targets, and saved-write/restart plus question/answer.
+Each fresh case retains its 300-second local deadline and a separate finite
+480-second outer process bound; a failure, timeout, missing case or skip fails
+the gate. The package check runs once directly in CI and again through the
+source-enabled package test, so the engine job executes sixteen fresh saved-change
+cases. Ordinary source-free tests skip this class explicitly; they do not supply
+this evidence. Cross-request acceptance coupling and partial siblings are checked
+separately with real SQLite/CAS stores and scripted engine transports.
