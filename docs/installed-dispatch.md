@@ -310,11 +310,15 @@ matching current row set cannot make a weaker foreign schema valid.
 inspection only reads it. Existing semantic/target reservations remain unchanged
 when they establish the original scope during migration to the common guard.
 
-The existing backup/restore catalog does not yet classify `installed-sessions`
-and its derived packages/index. Installed recovery integration remains pending
-issue #13; copying only the acceptance ledger is insufficient. Configuration
-writes and full-default-plan post-proposal admission are also pending their
-proper installed procedure and #258; no explain task substitutes for that plan.
+The [backup/restore catalog](recovery.md) retains already-produced
+`installed-sessions` guards, target reservations, the exact v1 index, original
+package receipts, bytes and file/directory modes. Missing original package
+receipts remain holds; restore never stages replacement bytes or changes session
+identities. Gates and answers remain engine-owned. Actual resumption requires the
+original owned state location and engine sessions. This bounded recovery
+integration leaves issue #13 open: installed saved-configuration operations and
+positive full-default-plan runtime qualification remain separate integration
+clauses. No explain task substitutes for that plan.
 
 ## Verification limits
 

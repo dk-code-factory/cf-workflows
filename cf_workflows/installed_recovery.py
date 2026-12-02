@@ -1,0 +1,244 @@
+"""Read-only admission of already-produced installed dispatcher recovery state.
+
+No transport, engine call, acceptance writer or package generation belongs here.
+Engine package identity is rechecked by the existing transport when reopened.
+"""
+import contextlib
+import fcntl
+import os
+from pathlib import Path
+import re
+import sqlite3
+import stat
+
+from . import admission, derived_package, dk_pr_fix, package
+from .installed_semantics import SemanticTransport
+
+ROOT = r'installed-sessions/[0-9a-f]{64}'
+PACKAGE = ROOT + r'/packages/[0-9a-f]{64}'
+STORE = ROOT + r'/semantic/sessions\.sqlite3'
+FILES = {'installed_outer': ROOT + r'/outer-request\.json',
+         'installed_target': ROOT + r'/sessions/[0-9a-f]{64}\.json',
+         'installed_receipt': PACKAGE + r'\.json',
+         'installed_package': PACKAGE + r'/.+'}
+LOCK = re.compile(ROOT + r'/(?:outer-request\.lock|semantic/index\.lock|'
+                  r'(?:sessions|packages)/[0-9a-f]{64}\.lock)')
+STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages)/\.pending-[^/]+|'
+                     r'packages/\.package-[^/]+(?:/.*)?)')
+STAGING_DIRECTORY = re.compile(ROOT + r'/packages/\.package-[^/]+(?:/.*)?')
+SIDECAR = re.compile(STORE + r'-(?:journal|wal|shm)')
+DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages)|'
+                       + PACKAGE + r'(?:/.*)?')
+
+
+def fields(value, required, optional=()):
+    return admission.fields(value, 'installed_recovery', required, optional)
+
+
+def digest(value):
+    admission.require(isinstance(value, str) and admission.SHA256.fullmatch(value),
+                      'installed_recovery', 'invalid identity digest')
+
+
+def scope(value):
+    fields(value, ('version', 'skill', 'request_id', 'workspace', 'original_root',
+                   'original_digest', 'host_digest', 'request_digest'))
+    admission.require(type(value['version']) is int and value['version'] == 1,
+                      'installed_recovery', 'unsupported scope version')
+    admission.require(value['skill'] == 'dk-config', 'installed_recovery', 'unsupported installed request skill')
+    for name in ('skill', 'request_id'):
+        admission.text(value[name], name)
+    for name in ('original_digest', 'host_digest', 'request_digest'):
+        digest(value[name])
+    # Original locations need not exist during recovery, and are never resolved,
+    # followed or rewritten. Only the selected state root is traversed.
+    for name in ('workspace', 'original_root'):
+        path = value[name]
+        admission.require(isinstance(path, str) and path.startswith('/') and '\\' not in path and
+                          '\0' not in path and str(Path(path)) == path and
+                          all(part not in ('.', '..') for part in path.split('/')[1:]),
+                          'installed_recovery', 'scope location must be canonical and absolute')
+    return value
+
+
+def request_key(value):
+    return admission.digest({name: value[name] for name in ('workspace', 'request_id', 'skill')})
+
+
+def session(value, attempted, root, original_scope=None):
+    fields(value, ('intent', 'correlation_key', 'purpose', 'result_workflow', 'result_job',
+                   'result_step', 'expected_pure_identity'), ('expected_identity',))
+    fields(value['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs'))
+    stored = scope(value['intent']['scope'])
+    if original_scope is not None:
+        admission.require(stored == original_scope, 'installed_recovery', 'session scope differs')
+    admission.text(value['correlation_key'], 'correlation')
+    digest(value['expected_pure_identity'])
+    if attempted:
+        digest(value.get('expected_identity'))
+    elif 'expected_identity' in value:
+        raise ValueError('unattempted session has a configured identity')
+    coordinates = {'configuration': (derived_package.TARGET, 'explain', 'session'),
+                   'validation': ('workflows/assess-validate.yml', 'validate', 'validator'),
+                   'clarification': ('workflows/assess-clarify.yml', 'clarify', 'question')}
+    coordinate = coordinates.get(value['purpose'])
+    if coordinate is None or tuple(value[name] for name in ('result_workflow', 'result_job', 'result_step')) != coordinate:
+        raise ValueError('unsupported installed session coordinate')
+    key = admission.digest({'source': stored['original_digest'], 'host': stored['host_digest'],
+                            'skill': stored['skill'], 'target': coordinate[0]})
+    admission.text(value['intent']['derived_root'], 'derived_root')
+    original = Path(value['intent']['derived_root'])
+    # A backup may live elsewhere, but the immutable intent must still name its
+    # original owned request/package suffix. Never import an arbitrary tree.
+    suffix = Path('installed-sessions') / root.name / 'packages' / key
+    if (not original.is_absolute() or original.parts[-len(suffix.parts):] != suffix.parts or
+            str(original) != value['intent']['derived_root'] or '..' in original.parts or
+            '\\' in str(original)):
+        raise ValueError('session derived root differs from its owned package')
+    digest(value['intent']['derived_digest'])
+    if not isinstance(value['intent']['inputs'], dict):
+        raise ValueError('session inputs must be an object')
+    return stored, key, original.parent.parent
+
+
+def index(database, root, original_scope=None):
+    SemanticTransport._validate_index_schema(database)
+    if database.execute('SELECT count(*) FROM request_scope').fetchone()[0] != 1:
+        raise ValueError('semantic database needs one immutable scope')
+    row = database.execute('SELECT content FROM request_scope WHERE singleton=1').fetchone()
+    stored = scope(admission.load_json(row[0])) if row else None
+    if (stored is None or request_key(stored) != root.name or
+            (original_scope is not None and stored != original_scope)):
+        raise ValueError('semantic scope differs')
+    references = []
+    for number, (sequence, correlation, content) in enumerate(database.execute(
+            'SELECT sequence, correlation, content FROM session_slots ORDER BY sequence')):
+        slot = admission.load_json(content)
+        fields(slot, ('application_request', 'session', 'attempted', 'run_id'))
+        admission.text(slot['application_request'], 'application_request')
+        if type(slot['attempted']) is not bool or (slot['run_id'] is not None and
+                (not isinstance(slot['run_id'], str) or not slot['run_id'] or not slot['attempted'])):
+            raise ValueError('invalid subordinate reservation')
+        if slot['run_id'] is not None:
+            admission.text(slot['run_id'], 'run_id')
+        _, key, owned = session(slot['session'], slot['attempted'], root, stored)
+        if sequence != number or correlation != slot['session']['correlation_key']:
+            raise ValueError('semantic slot coordinates differ')
+        if slot['session']['purpose'] == 'configuration':
+            raise ValueError('target reservation belongs in sessions')
+        references.append((key, slot['session']['intent']['derived_digest'], owned))
+    return stored, references
+
+
+def audit(root, *, archive=False):
+    """Validate one owned request, including missing-tree receipts; never repair it."""
+    original_scope, references = None, []
+    outer = root / 'outer-request.json'
+    if outer.exists():
+        record = derived_package.read(outer)
+        fields(record, ('schema_version', 'kind', 'scope'))
+        if type(record['schema_version']) is not int or record['schema_version'] != 1 or record['kind'] != 'installed_outer_request':
+            raise ValueError('unsupported outer request guard')
+        original_scope = scope(record['scope'])
+    for path in sorted((root / 'sessions').glob('*.json')):
+        record = derived_package.read(path)
+        fields(record, ('schema_version', 'kind', 'session', 'attempted'))
+        if (type(record['schema_version']) is not int or record['schema_version'] != 1 or
+                record['kind'] != 'installed_session_request' or type(record['attempted']) is not bool):
+            raise ValueError('unsupported target reservation')
+        stored, key, owned = session(record['session'], record['attempted'], root, original_scope)
+        original_scope = stored
+        if record['session']['purpose'] != 'configuration' or path.stem != root.name:
+            raise ValueError('target reservation identity differs')
+        references.append((key, record['session']['intent']['derived_digest'], owned))
+    path = root / 'semantic/sessions.sqlite3'
+    if path.exists():
+        # Foreign WAL state is not this rollback-journal v1 contract.
+        with path.open('rb') as stream:
+            header = stream.read(20)
+        if header[:16] != b'SQLite format 3\0' or header[18:20] != b'\x01\x01':
+            raise ValueError('semantic index needs supported rollback-journal recovery')
+        with sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True) as database:
+            original_scope, more = index(database, root, original_scope)
+            references.extend(more)
+    if original_scope is not None and request_key(original_scope) != root.name:
+        raise ValueError('request namespace differs from original scope')
+    receipts = {}
+    for path in sorted((root / 'packages').glob('*.json')):
+        record = derived_package.read(path)
+        fields(record, ('schema_version', 'key', 'identity'))
+        identity = record['identity']
+        fields(identity, ('digest', 'host_digest', 'name', 'version', 'engine_version', 'skill', 'workflow'))
+        if type(record['schema_version']) is not int or record['schema_version'] != 1 or record['key'] != path.stem:
+            raise ValueError('unsupported derived package receipt')
+        for name in ('digest', 'host_digest'):
+            digest(identity[name])
+        for name in ('name', 'version', 'engine_version', 'skill'):
+            admission.text(identity[name], name)
+        if (identity['name'] != admission.SUITE or identity['skill'] != 'dk-config' or
+                not package._exact_version(identity['version']) or
+                not package._exact_version(identity['engine_version'])):
+            raise ValueError('foreign installed package identity')
+        if identity['workflow'] not in (derived_package.TARGET, 'workflows/assess-validate.yml',
+                                        'workflows/assess-clarify.yml'):
+            raise ValueError('unsupported derived package workflow')
+        if original_scope is not None:
+            expected = admission.digest({'source': original_scope['original_digest'], 'host': original_scope['host_digest'],
+                                         'skill': original_scope['skill'], 'target': identity['workflow']})
+            if (expected != path.stem or identity['skill'] != original_scope['skill'] or
+                    identity['host_digest'] != original_scope['host_digest']):
+                raise ValueError('package receipt scope differs')
+        receipts[path.stem] = identity
+    owned_roots = {owned for _, _, owned in references}
+    if len(owned_roots) > 1 or (not archive and owned_roots and owned_roots != {root}):
+        raise ValueError('original derived roots differ from their owned request location')
+    for key, expected, _ in references:
+        if key not in receipts or receipts[key]['digest'] != expected:
+            raise ValueError('session has no matching original package receipt')
+    for path in sorted((root / 'packages').glob('*')):
+        if not path.is_dir() or path.name.startswith('.'):
+            continue
+        if path.name not in receipts:
+            raise ValueError('unowned original package tree')
+        files, directories = derived_package._files(path)  # Existing bounded regular-file capture.
+        for name in (*files, *directories):
+            if package.local_path(name, 'original_package') != name:
+                raise ValueError('noncanonical original package path')
+        manifest = admission.load_json((path / dk_pr_fix.CLOSURE).read_bytes())
+        fields(manifest, ('schema_version', 'kind', 'suite', 'workflow', 'entry', 'files'))
+        if (type(manifest['schema_version']) is not int or manifest['schema_version'] != 1 or
+                manifest['kind'] != 'resource_closure' or manifest['suite'] != admission.SUITE):
+            raise ValueError('foreign original package closure')
+        dk_pr_fix.verify_installation(path)
+        descriptor = admission.load_json((path / 'plugin.yaml').read_bytes())
+        selected = [item for item in descriptor['skills'] if item['name'] == receipts[path.name]['skill']]
+        identity = receipts[path.name]
+        if (len(selected) != 1 or selected[0]['workflow'] != identity['workflow'] or
+                any(descriptor.get(field) != identity[key] for field, key in
+                    (('name', 'name'), ('version', 'version'), ('engine-version', 'engine_version')))):
+            raise ValueError('original package workflow differs from receipt')
+
+
+@contextlib.contextmanager
+def locks(home):
+    """Hold existing dispatcher locks without creating or retaining lock files."""
+    handles = []
+    try:
+        parent = Path(home) / 'cf-workflows'
+        for path in sorted((parent / 'installed-sessions').rglob('*.lock')):
+            relative = path.relative_to(parent).as_posix()
+            if not LOCK.fullmatch(relative):
+                raise ValueError('unknown installed lock')
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            handles.append(descriptor)
+            info = os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size:
+                raise ValueError('installed lock must be an empty regular file without hard links')
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError('stop installed dispatcher writers before backup') from None
+        yield
+    finally:
+        for descriptor in reversed(handles):
+            os.close(descriptor)
