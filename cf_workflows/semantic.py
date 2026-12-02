@@ -337,10 +337,10 @@ def reconcile(proposal, admitted, gate):
 # -- Operation -------------------------------------------------------------------------------
 
 def outcome(admitted, proposal, request_id, verdict, clarifications, validator=None, gate=None, error=None,
-            split=None):
+            split=None, blocked=False):
     result = copy.deepcopy(admitted)
     result.pop('error', None)
-    semantic = verdict['verdict'] if verdict else 'blocked'
+    semantic = verdict['verdict'] if verdict and not blocked else 'blocked'
     result['semantic'] = semantic
     result['preflight'] = PREFLIGHT[semantic]
     record = result['admission']
@@ -386,9 +386,10 @@ def ask(admitted, proposal, request_id, verdict, validator, clarifications, tran
         gate_id = text(opened['gate_id'], 'gate.gate_id', 256)
     except SessionPending as failure:
         return pending(outcome(admitted, proposal, request_id, verdict, clarifications, validator, split=split), failure)
-    except Exception as failure:  # The verdict stands, but nothing durable asks the user yet.
+    except Exception as failure:  # The verdict stands, but gate creation is unconfirmed.
         error = {'path': 'gate', 'message': 'input gate could not be opened: ' + type(failure).__name__}
-        return outcome(admitted, proposal, request_id, None, clarifications, validator, error=error, split=split)
+        return outcome(admitted, proposal, request_id, verdict, clarifications, validator, error=error,
+                       split=split, blocked=True)
     if ledger is not None and retry is None:
         ledger.asked(identity, gate_id)
     gate = {'gate_id': gate_id, 'evidence_id': identity, 'status': 'waiting'}

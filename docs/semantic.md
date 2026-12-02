@@ -75,6 +75,12 @@ the full verdict, the validator reference and the editable paths. A gate payload
 whose verdict is not `needs_clarification`, or whose validator reference is
 malformed, blocks; a gate never admits, rejects or settles a proposal.
 
+If gate opening fails or its receipt is malformed, preflight stays `blocked`.
+The result retains the validated summary, conflicts, uncertainties and validator
+reference. It does not claim a gate was created or retry opening one in the same
+call. With an acceptance ledger, a later call reads the durable gates before
+resuming the retained question.
+
 On every call the helper reads `input_gates(request_id)` and replays the gates
 in creation order. Each gate is consumed at most once. The next gate for the
 current proposal is the first unconsumed gate pinned to its evidence ID:
