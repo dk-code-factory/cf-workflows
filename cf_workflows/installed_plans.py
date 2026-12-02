@@ -29,13 +29,18 @@ def inputs_digest(inputs):
 
 
 def evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow):
+    return _evidence(report, scope=scope, config_sha256=config_sha256, inputs_sha256=inputs_sha256,
+        providers=providers, workflow=workflow, cross_entry=False)
+
+
+def _evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow, cross_entry):
     """Validate the complete pure projection without promoting pending work."""
     at = 'prospective_plan'
     admission.fields(report, at, scoped_admission.REPORT_FIELDS, scoped_admission.REPORT_OPTIONAL)
     admission.require(type(report['version']) is int and report['version'] == 1 and
-        report['kind'] == 'dispatcher-plan-pure-v1' and
+        report['kind'] == ('dispatcher-entry-structural-plan-v1' if cross_entry else 'dispatcher-plan-pure-v1') and
         report['policy_revision'] == scoped_admission.POLICY_REVISION and
-        report['selection_binding'] == 'captured-config-only' and report['execution_authority'] == 'none' and
+        report['selection_binding'] == ('captured-cross-entry-inspection-only' if cross_entry else 'captured-config-only') and report['execution_authority'] == 'none' and
         report['local_runtime'] == report['live_conformance'] == 'not_checked', at,
         'unsupported prospective structural evidence')
     for name in ('bound', 'pending', 'admitted'):
@@ -108,9 +113,11 @@ def evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow
         report['admitted'] == (report['bound'] and not pending and not unsupported and bool(occurrences)) and
         (not report['bound'] or not diagnostics and not unsupported and bool(boundaries or occurrences)),
         at, 'inconsistent plan state')
-    if report['bound']:
+    if cross_entry:
+        admission.require(not report.get('identity'), at + '.identity', 'cross-entry evidence has no execution identity')
+    elif report['bound']:
         scoped_admission._sha(report.get('identity'), at + '.identity')
-    else:
+    if not report['bound']:
         admission.require(not report.get('identity') and not report['admitted'], at,
                           'unsupported plan cannot carry a bound identity')
         admission.require(bool(diagnostics) or unsupported, at, 'unsupported plan needs diagnostic evidence')

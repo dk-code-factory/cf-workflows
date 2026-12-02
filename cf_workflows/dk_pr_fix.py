@@ -327,12 +327,12 @@ def prepared_snapshot(record):
                 'permissions': record['effective_permissions'], 'limits': record['limits']}
 
 
-def prepared_projection(record, *, maintain_other=None):
+def prepared_projection(record, *, maintain_other=None, repository_only=False):
     """Project the resolved local preparation without constructing an acceptance."""
-    return workflow_projection(prepared_snapshot(record), maintain_other=maintain_other)
+    return workflow_projection(prepared_snapshot(record), maintain_other=maintain_other, repository_only=repository_only)
 
 
-def workflow_projection(snapshot, *, maintain_other=None):
+def workflow_projection(snapshot, *, maintain_other=None, repository_only=False):
     """Pure declared-input projection shared by structural inspection and dispatch.
 
     Computing the private request's content reference creates no state, claim or
@@ -344,7 +344,9 @@ def workflow_projection(snapshot, *, maintain_other=None):
     options = {key: value['value'] for key, value in snapshot['options'].items()}
     selected = {task['adapter'] for task in snapshot['plan']['tasks']}
     prompts, policy = _custom_inputs(snapshot)
-    staged = {'pr': snapshot['request']['pr']['url'],
+    target = ({'repository': snapshot['request']['repository']} if repository_only and snapshot['request']['pr'] is None
+              else {'pr': snapshot['request']['pr']['url']})
+    staged = {**target,
               'instructions': snapshot['request']['original_instructions'],
               'logical_run': snapshot['request']['logical_run'],
               'authorizations': {action: snapshot['request']['authorizations'][action] for action in effective}}

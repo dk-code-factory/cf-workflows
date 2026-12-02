@@ -385,9 +385,9 @@ adapters record native dispatches. The cases cover the following:
 
 ## What remains
 
-- No released engine has the maintenance commands or retained assets used here
-  (Agent Workflow #130 and the release that ships it; the plugin pins `0.2.8`,
-  which has no release). `recovery.Engine` is bound to unreleased `main`
+- Released runtime qualification remains pending for the maintenance commands
+  and retained assets used here (Agent Workflow #130). The plugin pins development
+  version `0.2.12` and exact post-tag source. `recovery.Engine` was bound to development `main`
   (`a234609`). The opt-in integration test runs only on a source build, so no
   engine version is supported or verified.
 - The bundles with retained asset trees are synthetic: the tests build them in

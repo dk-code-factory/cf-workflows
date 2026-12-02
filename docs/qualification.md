@@ -207,7 +207,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`75967c38611ee6fcb17956a7c637a0f0264802c7`. That source contains:
+`63c5cde219c723439f089cf715ec61ca3c0fb1b8`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -233,8 +233,8 @@ session execution or live acceptance for this suite.
 The seven fixture issue numbers (#149–#152, #187, #188 and #190) are source
 provenance, not current missing engine features, so the row checker rejects
 them in `remaining`. The host issue numbers #191 and #193 identify consumer
-integration gaps in those rows, rather than absent upstream APIs. No engine release
-contains these capabilities yet. Source availability, integration tests and
+integration gaps in those rows, rather than absent upstream APIs. No released
+artifact has been qualified here against the exact required source. Source availability, integration tests and
 structural checks cannot establish released-engine compatibility, native
 adherence or any live acceptance record.
 
@@ -283,8 +283,9 @@ and fail-closed unconfigured fixture operations.
 **None.** No host, provider and engine combination has been verified, and
 `verified_combinations` is empty. Status on 2026-12-01:
 
-- The plugin pins `engine-version: 0.2.8`. Agent Workflow has no published
-  GitHub release. Its newest tag is `v0.2.8`; a tag does not establish a published release.
+- The plugin pins `engine-version: 0.2.12` and exact merged source
+  `63c5cde219c723439f089cf715ec61ca3c0fb1b8`. The `v0.2.12` tag identifies its
+  parent. No released artifact or runtime combination is qualified here.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
   merge guard and supplied-skill admission are present in development source.
   The [delivered source capabilities](#delivered-source-capabilities) also

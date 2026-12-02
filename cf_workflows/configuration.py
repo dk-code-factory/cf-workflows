@@ -231,7 +231,7 @@ def entry_options(document, name, request):
 def assignment(admitted, *, mode, claim, context, readable, clarifications=()):
     """The exact typed assignment for the entry's engine-managed native session."""
     entry, snapshot = admitted['entry'], admitted['snapshot']
-    agent, provider = semantic.validator_agent(admitted)
+    agent, provider = semantic.validator_agent(admitted, purpose='configuration')
     return {
         'schema_version': 1, 'kind': 'configuration_entry', 'suite': admission.SUITE,
         'skill': entry['skill'], 'mode': mode, 'claim': claim,
@@ -866,6 +866,8 @@ def configure(name, *, request, store, ledger, deployment, repository, transport
         return {**base, 'status': 'pending', 'error': {'path': 'writes', 'message': 'an earlier write is uncertain'}}
     try:
         gates = semantic.check_gates(transport.input_gates(ident), ident)
+    except SessionPending as pending:
+        return {**base, 'status': pending.status, 'session': copy.deepcopy(pending.evidence)}
     except Exception as failure:
         return {**base, 'status': 'blocked', 'error': {'path': 'gates', 'message': 'input gates unavailable: '
                                                        + type(failure).__name__}}
@@ -907,6 +909,8 @@ def configure(name, *, request, store, ledger, deployment, repository, transport
                              'narrow or cancel the new preference, or confirm they are compatible.',
                              {'overlaps': open_pairs, 'summary': output['summary'], 'result_ref': reference})
                 return {**base, 'status': 'waiting', 'gate': gate, 'overlaps': open_pairs}
+    except SessionPending as pending:
+        return {**base, 'status': pending.status, 'session': copy.deepcopy(pending.evidence)}
     except (AdmissionError, Blocked) as error:
         return {**base, 'status': 'blocked' if isinstance(error, Blocked) else 'rejected', 'error': _failure(error)}
     except Exception as failure:
@@ -937,6 +941,13 @@ def configure(name, *, request, store, ledger, deployment, repository, transport
             'the admitted revision differs from the document to write')
     result['admission']['evidence_refs'] = sorted(set(result['admission']['evidence_refs'])
                                                   | {marker, 'native:' + reference})
+    verify = getattr(type(transport), 'verify_configuration_write', None)
+    if verify is not None:
+        try:
+            verify(transport, result, final)
+        except Exception as failure:
+            return {**outcome, 'status': 'blocked', 'error': {'path': 'configuration.plan',
+                'message': 'prospective write binding unavailable: ' + type(failure).__name__}}
     write = writes.commit(store, ledger, document, final, result)
     readback = store.read() if write['status'] == 'applied' else None
     outcome.update(status=write['status'], write=write, evidence_refs=result['admission']['evidence_refs'])

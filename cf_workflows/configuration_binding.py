@@ -33,7 +33,6 @@ native-tool intersection. Exact permitted file bytes are already in typed input,
 so arbitrary native reads are unnecessary. No operation log is fabricated.
 """
 import hashlib
-import json
 from pathlib import Path
 
 from cf_workflows import admission, validator_binding
@@ -107,7 +106,10 @@ def output(task, result):
     if not isinstance(operations, list) or not all(isinstance(item, str) for item in operations):
         raise BindingError('proposal operations must be JSON strings')
     try:
-        decoded = [json.loads(item) for item in operations]
+        decoded = [admission.load_json(item) for item in operations]
+        # A valid JSON exponent can overflow a Python float. Check the decoded
+        # values too, before they can enter a proposal or acceptance binding.
+        admission.canonical(decoded)
     except ValueError:
         raise BindingError('a proposal operation is not JSON') from None
     return {**result, 'operations': decoded}

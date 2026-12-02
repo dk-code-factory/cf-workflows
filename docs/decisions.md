@@ -264,8 +264,9 @@ session. It covers:
   only through a released engine that ships Agent Workflow
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). The
-  `input/wait` gate needs the engine's durable external input. No release has
-  them (the latest tag is v0.2.8; the descriptor pins 0.2.8). No local controller
+  `input/wait` gate needs the engine's durable external input. The descriptor
+  pins development version 0.2.12 and exact post-tag source; released runtime
+  qualification remains pending. No local controller
   or launcher stands in. The inventory row stays `not_implemented`.
 - The installed helper does not capture linked issues.
 - The helper checks recency and authority, not meaning. Real native-session

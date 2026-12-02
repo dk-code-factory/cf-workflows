@@ -38,7 +38,7 @@ class RejectedRequest(unittest.TestCase):
         for name, expected_path, update in (
                 ('other skill', 'dispatcher', lambda c: c.update(skill='dk-pr-fix')),
                 ('other scope', 'dispatcher.scope', lambda c: c['scope'].update(skill='dk-pr-fix')),
-                ('write mode', 'inputs.mode', lambda c: c['request']['inputs'].update(mode='change')),
+                ('unknown mode', 'inputs.mode', lambda c: c['request']['inputs'].update(mode='unsupported')),
                 ('new turn allowance', 'inputs.turns', lambda c: c['request']['inputs'].update(turns=9)),
                 ('invalid model type', 'inputs.model', lambda c: c['request']['inputs'].update(model=None)),
                 ('unknown input', 'inputs', lambda c: c['request']['inputs'].update(command='anything')),
@@ -54,6 +54,16 @@ class RejectedRequest(unittest.TestCase):
                 result = installed_dispatch.dispatch(context, ClosedEngine())
                 self.assertEqual(result['status'], 'rejected', result)
                 self.assertEqual(result['error']['path'], expected_path, result)
+
+    def test_repository_only_change_without_codex_role_is_held_before_engine_calls(self):
+        context = self.context()
+        context['request']['inputs']['mode'] = 'change'
+        before = list(self.workspace.iterdir())
+        result = installed_dispatch.dispatch(context, ClosedEngine())
+        self.assertEqual((result['status'], result['error']['path']), ('blocked', 'configuration_state'), result)
+        self.assertEqual(result['error']['message'],
+                         'saved configuration requires exactly one declared role for codex-app-server')
+        self.assertEqual(list(self.workspace.iterdir()), before)
 
     def test_valid_envelope_reaches_installation_verification(self):
         with self.assertRaisesRegex(AssertionError, 'unexpected engine operation: read_asset'):

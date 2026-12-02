@@ -115,8 +115,8 @@ live acceptance stay unverified until each of these is resolved:
   package need Agent Workflow
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). Both
-  are closed on its `main`, but no release contains them (newest `v0.2.8`; the
-  descriptor pins `0.2.8`). As for the rest of
+  are closed on its `main`. The descriptor pins development version `0.2.12`
+  and exact post-tag source, without released runtime qualification here. As for the rest of
   [dk-pr-fix](dk-pr-fix.md#what-remains-blocked), no local controller stands in.
 - **Retained state across engine runs.** The reconciliation allowance, the
   retained wait operations and the analysis results are in the state

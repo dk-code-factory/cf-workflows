@@ -403,7 +403,7 @@ class SemanticTransport(EngineTransport):
         if binding != self._validator_binding:
             raise BindingError('exact validator controls differ from structural admission')
         session, run = self._send(session, report, task['request_id'])
-        result = self.engine.session_result(session=session, run_id=run['run_id'])
+        result = self._session_result(session, run['run_id'])
         if (not isinstance(result, dict) or result.get('version') != 1 or
                 result.get('plan_identity') != session['expected_identity'] or
                 result.get('session', {}).get('run_id') != run['run_id']):

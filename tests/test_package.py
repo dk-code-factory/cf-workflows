@@ -92,8 +92,8 @@ class Descriptor(unittest.TestCase):
         cases = {
             'unknown field': DESCRIPTOR + 'launcher: scripts/run\n',
             'duplicate key': DESCRIPTOR + 'name: other\n',
-            'version range': DESCRIPTOR.replace('engine-version: 0.2.8', 'engine-version: ^0.2.8'),
-            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.8', 'engine-version: v0.2.8'),
+            'version range': DESCRIPTOR.replace('engine-version: 0.2.12', 'engine-version: ^0.2.12'),
+            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.12', 'engine-version: v0.2.12'),
             'leading zero prerelease': DESCRIPTOR.replace('version: 0.1.1', 'version: 0.1.0-01'),
             'one host': DESCRIPTOR.replace('[codex, claude]', '[codex]'),
             'unknown host': DESCRIPTOR.replace('[codex, claude]', '[codex, claude, cursor]'),
@@ -148,7 +148,7 @@ class HostDispatcherDescriptor(unittest.TestCase):
         text = b'''schema-version: 1
 name: cf-workflows
 version: 0.1.1
-engine-version: 0.2.8
+engine-version: 0.2.12
 hosts:
     - codex
     - claude
@@ -638,7 +638,7 @@ if FAULT == 'altered':
 if FAULT == 'guidance':
     files['skills/dk-pr-fix/SKILL.md'] = b'generated only'
 listed = sorted(set(files) - {{'plugin.yaml'}} | ({{'notes'}} if FAULT == 'descriptor' else set()))
-files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.8\n'
+files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.12\n'
                         'resources:\n' + ''.join('    - ' + path + '\n' for path in listed)).encode()
 tree = {{name + '/plugins/' + name + '/' + path: data for path, data in files.items()}}
 tree[name + '/.agents/plugins/marketplace.json'] = b'{{}}'
@@ -649,7 +649,7 @@ with zipfile.ZipFile(buffer, 'w') as archive:
         if FAULT == 'zip' and path.endswith('LICENSE'):
             continue
         archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), tree[path])
-report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.8', 'targets': targets,
+report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.12', 'targets': targets,
           'source_digest': '0' * 64, 'package_digest': '1' * 64, 'archive': name + '-' + version + '.zip'}}
 if FAULT == 'timestamp':
     report['built_at'] = time.time_ns()
@@ -799,7 +799,8 @@ class PackageBuild(unittest.TestCase):
                                                         'test_installed_dispatch_engine.InstalledDispatcherEngine',
                                                         'test_installed_plans_engine.InstalledProspectivePlans',
                                                         'test_installed_session_engine.InstalledSessionEngine',
-                                                        'test_installed_semantic_engine.InstalledSemanticEngine')))
+                                                        'test_installed_semantic_engine.InstalledSemanticEngine',
+                                                        'test_installed_configuration_engine.InstalledConfigurationEngine')))
                     gates.append(argv)
                     if len(gates) == 1:
                         if fault == 'timeout':
@@ -807,7 +808,8 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
                     report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
                               else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
-                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.'))
+                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.',
+                                                                                     'test_installed_configuration_engine.'))
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
@@ -818,7 +820,7 @@ class PackageBuild(unittest.TestCase):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 13)
+                self.assertEqual(len(gates), 21)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
@@ -830,6 +832,7 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
                 self.assertEqual(summary['installed_session_tests'], 2)
                 self.assertEqual(summary['installed_semantic_tests'], 3)
+                self.assertEqual(summary['installed_configuration_tests'], 8)
                 self.assertEqual(summary['installed_session_fixture_cases'], 3)
                 expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
                 build_check.check_output(destination, package.check(expected)['descriptor'], expected)
@@ -1090,6 +1093,7 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
         self.assertEqual(summary['installed_session_tests'], 2)
         self.assertEqual(summary['installed_semantic_tests'], 3)
+        self.assertEqual(summary['installed_configuration_tests'], 8)
         self.assertEqual(summary['installed_session_fixture_cases'], 3)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual(summary['fixture_project'], 'source-workflows')
