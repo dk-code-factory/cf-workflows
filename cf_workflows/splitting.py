@@ -164,7 +164,7 @@ def preflight(name, *, request, configuration, deployment, repository, transport
     except AdmissionError as error:
         return {**_rejected(error.path, error.message), 'entry': {'name': name, 'skill': entry['skill']}}
     try:
-        dk_pr_fix.verify_installation(install)
+        dk_pr_fix.verify_preflight_installation(install, transport)
     except (dk_pr_fix.InstallationError, OSError, ValueError, KeyError) as error:
         return _rejected('installation', str(error) or type(error).__name__)
     roots = dict(roots or {})

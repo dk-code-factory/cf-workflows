@@ -257,3 +257,18 @@ use their dedicated read-only definition and the same grant checks
 ([configuration-skills.md](configuration-skills.md#engine-binding)). Their
 clarification calls inherit the static `assess-clarify.yml` route. The shared
 `leaf` definition remains available to writable task occurrences.
+
+## Installed scoped sessions
+
+The [installed ingress](installed-dispatch.md#shared-semantic-boundary) uses an
+explicit structural callback on the initial and every revised proposal. It obtains
+pure selected-occurrence evidence before any configured controller call, rather
+than granting provider capabilities. The supported `dk-config` explanation route
+uses typed validator results and durable external-input questions, a separate
+SQLite subordinate-session index, and the canonical acceptance ledger.
+
+Default runs make zero validator/question calls; pure custom inspection creates
+no durable application or controller state. Main-target procedures retain their
+actual local presets and stop before the validator with the precise #258 binding
+blocker. This infrastructure and the bounded explanation evidence do not complete
+issue #12's full installed all-entry acceptance or qualify a real provider.

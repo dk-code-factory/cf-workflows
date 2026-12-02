@@ -41,12 +41,18 @@ class EngineTransport:
         # values can select another reservation for the same enclosing request.
         self.request_key = admission.digest({'workspace': str(workspace),
             'request_id': context['scope']['request_id'], 'skill': context['skill']})
-        if retained_root is None:
+        if retained_root is None or inspect_only:
             base = os.environ.get('XDG_STATE_HOME')
             base = _directory_path(base if base else Path.home() / '.local/state', 'state home')
-            retained_root = base / 'cf-workflows/installed-sessions' / self.request_key
+            enclosing_root = base / 'cf-workflows/installed-sessions' / self.request_key
+            if retained_root is None:
+                retained_root = enclosing_root
+        else:
+            enclosing_root = retained_root
+        self.enclosing_root = _directory_path(enclosing_root, 'enclosing state')
         self.retained_root = _directory_path(retained_root, 'retained state')
-        if _overlap(self.retained_root, workspace) or _overlap(self.retained_root, self.install):
+        if any(_overlap(root, protected) for root in (self.retained_root, self.enclosing_root)
+               for protected in (workspace, self.install)):
             raise admission.AdmissionError('retained state',
                                            'must be separate from the workspace and installation')
         self.read_asset, self.inspect_only = read_asset, inspect_only

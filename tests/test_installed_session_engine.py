@@ -132,13 +132,13 @@ class InstalledSessionEngine(unittest.TestCase):
             '    tools: []\n    authentication: {mode: native, credential-env: INSTALLED_FIXTURE_TOKEN}\n')
         return workspace
 
-    def start_controller(self, workspace):
+    def start_controller(self, workspace, *, ready_timeout=10):
         log = (self.base / (workspace.name + ' controller.log')).open('ab')
         self.addCleanup(log.close)
         process = subprocess.Popen([self.cli, 'controller', '--workspace', str(workspace)],
             cwd=workspace, env=self.environment, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         self.addCleanup(self.stop_controller, workspace, process)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + ready_timeout
         while True:
             self.assertIsNone(process.poll(), 'production controller exited before readiness')
             try:
@@ -155,14 +155,14 @@ class InstalledSessionEngine(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, 'production controller readiness deadline')
             time.sleep(0.05)
 
-    def stop_controller(self, workspace, process):
+    def stop_controller(self, workspace, process, *, shutdown_timeout=10):
         try:
             # The CLI can replace an exited tracked process with a detached
             # controller. Always stop the unique workspace's current owner.
             subprocess.run([self.cli, 'stop', '--workspace', str(workspace)], cwd=workspace,
                 env=self.environment, capture_output=True, timeout=5)
             if process.poll() is None:
-                process.wait(timeout=10)
+                process.wait(timeout=shutdown_timeout)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -175,7 +175,7 @@ class InstalledSessionEngine(unittest.TestCase):
             # only after joining its supervised executions; an exited Popen
             # alone says nothing about a detached replacement's workers.
             address = workspace / '.agent-workflow/controller.address'
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + shutdown_timeout
             while address.exists():
                 self.assertLess(time.monotonic(), deadline,
                                 'workspace controller did not finish shutdown')

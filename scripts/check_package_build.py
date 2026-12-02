@@ -452,10 +452,10 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(completed.returncode == 0, 'installed pure-entry fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             evidence = (completed.stderr + completed.stdout).decode(errors='replace')
-            require(re.search(r'^Ran 3 tests in ', evidence, re.M) and 'skipped' not in evidence,
-                    'installed pure-entry fixtures must execute all three tests without skips: ' + evidence)
-            summary['installed_dispatch_tests'] = 3
-            summary['installed_dispatch_fixture_cases'] = 14
+            require(re.search(r'^Ran 4 tests in ', evidence, re.M) and 'skipped' not in evidence,
+                    'installed pure-entry fixtures must execute all four tests without skips: ' + evidence)
+            summary['installed_dispatch_tests'] = 4
+            summary['installed_dispatch_fixture_cases'] = 18
             # Each method owns a fresh local deadline and its controller cleanup.
             # Give each a separate outer process bound, never a shared remainder.
             for method in (
@@ -472,6 +472,19 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                         'installed session fixture must execute without skips: ' + evidence)
             summary['installed_session_tests'] = 2
             summary['installed_session_fixture_cases'] = 3
+            for method in (
+                    'test_actual_acceptance_reuse_and_restart_codex_host',
+                    'test_actual_rejection_has_no_target_claude_host',
+                    'test_actual_question_revised_proposal_claude_host'):
+                completed = subprocess.run([
+                    sys.executable, '-B', '-m', 'unittest',
+                    'test_installed_semantic_engine.InstalledSemanticEngine.' + method],
+                    cwd=ROOT, env=environment, capture_output=True, timeout=480)
+                evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+                require(completed.returncode == 0, 'installed semantic fixture failed: ' + evidence)
+                require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                        'installed semantic fixture must execute without skips: ' + evidence)
+            summary['installed_semantic_tests'] = 3
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

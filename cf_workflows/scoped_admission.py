@@ -32,7 +32,7 @@ def _sha(value, path):
     return value
 
 
-def binding(report, *, scope=None, definition_sha256=None, model=None, providers=None):
+def binding(report, *, scope=None, definition_sha256=None, model=None, providers=None, purpose='configuration'):
     """Validate an engine-owned pure report and return its nonrecursive binding.
 
     Full plan, input, controls and role identities include assignment provenance;
@@ -85,9 +85,11 @@ def binding(report, *, scope=None, definition_sha256=None, model=None, providers
     require(controls['effort'] == '' and controls['native_tools'] == [] and controls['broker_grants'] == [] and
             controls['formatting_tool'] is True, at + '.effective_controls',
             'explanation must have only its structured-output formatting tool')
-    require(type(controls['turns']) is int and controls['turns'] == 8 and
-            type(controls['turn_ceiling']) is int and controls['turn_ceiling'] >= 8,
-            at + '.effective_controls.turns', 'explanation requires its static eight-turn budget')
+    require(purpose in ('configuration', 'validation'), at, 'unsupported native admission purpose')
+    require(type(controls['turns']) is int and controls['turns'] > 0 and
+            type(controls['turn_ceiling']) is int and controls['turn_ceiling'] >= controls['turns'] and
+            (purpose != 'configuration' or controls['turns'] == 8),
+            at + '.effective_controls.turns', 'invalid effective turn budget for the selected leaf')
     if model is not None:
         require(controls['model'] == model, at + '.effective_controls.model', 'chosen model differs from the request')
     policy = fields(occurrence.get('runtime_policy'), at + '.runtime_policy',
@@ -127,3 +129,35 @@ def admit(prepared, report, *, scope, definition_sha256, engine, model=None):
                     'bindings': {selected['selected_role']: {'provider': admission.CLAUDE_PROVIDER,
                                                            'scoped_evidence': selected}}}
     return admission._finish(record, capabilities)
+
+
+def question_binding(report, *, scope, providers):
+    """Admit only the unchanged static question declaration, never a native task."""
+    at = 'question_evidence'
+    fields(report, at, REPORT_FIELDS, REPORT_OPTIONAL)
+    require(type(report['version']) is int and report['version'] == 1 and
+            report['kind'] == 'dispatcher-plan-pure-v1' and
+            report['selection_binding'] == 'captured-config-only' and
+            report['execution_authority'] == 'none' and report['local_runtime'] == 'not_checked' and
+            report['live_conformance'] == 'not_checked' and report['policy_revision'] == POLICY_REVISION,
+            at, 'unsupported question structural evidence')
+    require(report['bound'] is True and report['pending'] is True and report['admitted'] is False and
+            not report.get('occurrences') and not report.get('diagnostics'), at,
+            'question must contain only its pending external-input boundary')
+    fields(scope, 'scoped_context', SCOPE_FIELDS)
+    for name in ('identity', 'config_sha256', 'sources_digest', 'inputs_digest', *SCOPE_FIELDS):
+        _sha(report.get(name), at + '.' + name)
+    for name in SCOPE_FIELDS:
+        require(report[name] == scope[name], at + '.' + name, 'question belongs to another scope')
+    require(report['selected_runtime'] == RUNTIME and
+            providers.get(report['selected_role']) == admission.CLAUDE_PROVIDER, at,
+            'question role must match the admitted validator deployment')
+    boundaries = report.get('boundaries')
+    require(isinstance(boundaries, list) and len(boundaries) == 1, at, 'one question boundary required')
+    item = fields(boundaries[0], at + '.boundary', ('coordinate', 'kind', 'identity', 'status'))
+    require(item['kind'] == 'external-input' and item['status'] == 'pending_execution_admission',
+            at, 'unexpected question execution boundary')
+    text(item['coordinate'], at + '.coordinate', 1024)
+    _sha(item['identity'], at + '.boundary.identity')
+    return copy.deepcopy({name: report[name] for name in (*SCOPE_FIELDS, 'config_sha256', 'sources_digest',
+                          'selected_role', 'selected_runtime', 'policy_revision')} | {'boundary': item})

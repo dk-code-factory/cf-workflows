@@ -279,27 +279,34 @@ def _rejected(path, message, **extra):
             'error': {'path': path, 'message': message}, **extra}
 
 
-def _scoped_preflight(name, selected, native, invocation, transport, install, arguments):
+def _scoped_preflight(name, selected, native, invocation, transport, install, arguments, ledger=None):
     """Admit only the installed explanation route through an effect-free typed port."""
     from . import configuration_binding, scoped_admission
     try:
+        callback = getattr(type(transport), 'structural_admission', None)
+        if callback is not None:
+            require(not set(native) - {'model'}, 'controls',
+                    'installed configuration sessions accept no reasoning effort')
+            return semantic.admit(**arguments, transport=transport, ledger=ledger,
+                                  structural_admission=transport.structural_admission)
         require(name == 'dk-config' and selected == 'configure' and
                 getattr(transport, 'admission_mode', None) == 'explain', 'entry',
-                'installed scoped admission supports dk-config explanation only')
-        require(not invocation.get('prompts') and not set(native) - {'model'}, 'invocation',
-                'installed explanation accepts no custom prompts or reasoning effort')
+                'this entry has no supported installed procedure bridge')
+        require(not set(native) - {'model'}, 'controls',
+                'installed explanation accepts no reasoning effort')
+        require(not invocation.get('prompts'), 'invocation',
+                'this installed transport does not admit custom prompts')
         prepared = admission.prepare(**arguments, read_asset=getattr(transport, 'read_asset', None))
         if prepared['preflight'] != 'prepared':
             return prepared
         require(not prepared['prepared']['semantic_required'], 'invocation',
-                'installed explanation accepts only the bundled plan')
+                'this installed transport accepts only the bundled plan')
         leaf = admission.definition_bytes(install, configuration_binding.ADMITTED_DEFINITION,
                                          'configuration_definition')
         definition = admission.definition_bytes(install, configuration_binding.DEFINITION,
                                                'configuration_definition')
         require(definition == leaf + configuration_binding.POLICY, 'configuration_definition',
                 'configuration policy differs from the admitted leaf plus read-only policy')
-        # Every local rejection above precedes even the pure installed query.
         try:
             report = transport.prepare_admission(copy.deepcopy(prepared['prepared']))
         except AdmissionError:
@@ -371,7 +378,7 @@ def preflight(name, *, request, deployment, repository, transport, invocation=No
                      roots={**roots, 'repository': repository, dk_pr_fix.INSTALL_ROOT: install})
     # Detect an explicitly implemented port, never a dynamic fake/provider capability.
     if callable(getattr(type(transport), 'prepare_admission', None)):
-        result = _scoped_preflight(name, selected, native, invocation, transport, install, arguments)
+        result = _scoped_preflight(name, selected, native, invocation, transport, install, arguments, ledger)
     else:
         result = semantic.admit(**arguments, transport=transport, ledger=ledger)
     entry = ENTRIES[name]

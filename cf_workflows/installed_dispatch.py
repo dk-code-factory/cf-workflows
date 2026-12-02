@@ -1,4 +1,4 @@
-"""Captured host entry for the bounded, read-only dk-config inspection route.
+"""Captured host entry for configuration explanation and shared typed admission.
 
 Inputs preserve the public workflow's envelope. Its ``input`` object contains
 the original suite request, deployment and captured configuration document.
@@ -9,7 +9,8 @@ import copy
 from pathlib import Path
 import tempfile
 
-from . import admission, configuration, writes
+from . import acceptance, admission, configuration, writes
+from .validator_binding import BindingError
 
 
 class SnapshotStore:
@@ -27,6 +28,10 @@ class SnapshotStore:
 def dispatch(context, engine):
     """Execute the existing configuration procedure through the installed bridge."""
     try:
+        if isinstance(context.get('request', {}).get('inputs'), dict) and context['request']['inputs'].get('kind') == 'cf-workflows-admission':
+            from . import installed_admission
+            admission.require(context.get('version') == 1, 'dispatcher', 'unsupported context version')
+            return installed_admission.dispatch(context, engine)
         admission.require(context.get('version') == 1 and context.get('skill') == 'dk-config',
                           'dispatcher', 'only version 1 dk-config inspection is supported')
         scope = context['scope']
@@ -39,7 +44,7 @@ def dispatch(context, engine):
         admission.require(inputs.get('turns', 8) == 8 and type(inputs.get('turns', 8)) in (int, float),
                           'inputs.turns', 'this route uses the declared eight-turn bound')
         payload = admission.fields(inputs['input'], 'inputs.input',
-                                   ('schema_version', 'request', 'deployment', 'configuration'), ('phase',))
+                                   ('schema_version', 'request', 'deployment', 'configuration'), ('phase', 'invocation'))
         admission.require(type(payload['schema_version']) is int and payload['schema_version'] == 1,
                           'inputs.input.schema_version', 'unsupported request schema')
         admission.require(payload.get('phase', 'run') in ('inspect', 'run'),
@@ -56,20 +61,33 @@ def dispatch(context, engine):
         install = Path(scope['original_root'])
         repository = Path(scope['workspace'])
         # These paths originate in the verified enclosing scope, never request data.
-        from .installed_sessions import EngineTransport
+        from .installed_semantics import SemanticTransport
         controls = {'model': inputs['model']} if inputs.get('model') else {}
         def explain(retained_root=None):
-            transport = EngineTransport(context, engine, roots={'repository': repository, 'cf-workflows': install},
+            transport = SemanticTransport(context, engine, roots={'repository': repository, 'cf-workflows': install},
                                         install=install, retained_root=retained_root, controls=controls,
                                         inspect_only=payload.get('phase') == 'inspect')
-            return configuration.explain(request=request, store=SnapshotStore(payload['configuration']),
-                                         deployment=payload['deployment'], repository=repository, transport=transport,
-                                         install=install, controls=controls)
+            invocation = copy.deepcopy(payload.get('invocation'))
+            admission.require(invocation is None or isinstance(invocation, dict), 'invocation', 'must be an object')
+            ledger = None
+            if not transport.inspect_only and invocation and invocation.get('prompts'):
+                ledger = transport.deferred_ledger()
+            try:
+                return configuration.explain(request=request, store=SnapshotStore(payload['configuration']),
+                                             deployment=payload['deployment'], repository=repository, transport=transport,
+                                             install=install, controls=controls, invocation=invocation, ledger=ledger)
+            finally:
+                if ledger is not None:
+                    ledger.close()
         if payload.get('phase') == 'inspect':
             # Pure inspection needs a derived package, never a retained target journal.
             with tempfile.TemporaryDirectory(prefix='cf-workflows-inspection-') as scratch:
                 return explain(Path(scratch))
         return explain()
+    except BindingError as error:
+        return {'status': 'blocked', 'error': {'path': 'installed_session', 'message': str(error)}}
+    except acceptance.LedgerError as error:
+        return {'status': 'blocked', 'error': {'path': 'configuration_ledger', 'message': str(error)}}
     except admission.AdmissionError as error:
         return {'status': 'rejected', 'error': {'path': error.path, 'message': error.message}}
     except (KeyError, TypeError, ValueError, OSError) as error:

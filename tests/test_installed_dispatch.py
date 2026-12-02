@@ -83,7 +83,8 @@ class RuntimeStaging(unittest.TestCase):
             for path in Path(admission.__file__).parent.glob('*.py'):
                 self.assertEqual((first / runtime_package.MODULES / path.name).read_bytes(), path.read_bytes())
             bindings = package.check(first)['descriptor']['skills']
-            self.assertEqual([s['name'] for s in bindings if 'host-dispatcher' in s], ['dk-config'])
+            self.assertEqual({s['name'] for s in bindings if 'host-dispatcher' in s},
+                             {s['name'] for s in source['descriptor']['skills']})
             self.assertFalse((first / 'fixtures').exists())
             for path in (package.ROOT / 'fixtures').rglob('*'):
                 if path.is_file():
