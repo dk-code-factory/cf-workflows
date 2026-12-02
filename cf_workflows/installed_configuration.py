@@ -110,7 +110,7 @@ class ConfigurationTransport(SemanticTransport):
         if binding['selected_role'] != self._configuration_role:
             raise BindingError('configuration capture selected another configured role')
         [occurrence] = report['occurrences']
-        if occurrence['coordinate'] != CHANGE + '/jobs/change/steps/0':
+        if occurrence['coordinate'] != CHANGE + '/jobs/change/steps/1':
             raise BindingError('configuration capture selected another occurrence')
         return session, report, binding
 

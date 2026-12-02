@@ -83,7 +83,7 @@ class Engine:
         evidence = report(hashlib.sha256((dk_pr_fix.INSTALL / definition).read_bytes()).hexdigest())
         evidence.update(self._scope(session['intent']), selected_role='z-claude',
                         identity=admission.digest({k:v for k,v in session.items() if k != 'expected_pure_identity'}))
-        evidence['occurrences'][0]['coordinate'] = session['result_workflow'] + '/jobs/' + session['result_job'] + '/steps/0'
+        evidence['occurrences'][0]['coordinate'] = session['result_workflow'] + '/jobs/' + session['result_job'] + '/steps/1'
         evidence['occurrences'][0]['effective_controls']['model'] = self.capability_model
         if session['purpose'] == 'clarification':
             evidence.update(occurrences=[], pending=True, admitted=False, boundaries=[{
