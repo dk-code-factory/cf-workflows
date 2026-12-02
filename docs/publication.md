@@ -237,7 +237,10 @@ adopted. Another account's draft is not the actor's pending review.
   `not_applied`. This needs exactly one dispatch, no acknowledged response and
   exactly one retained failure. It is decided before any observation, so the
   rejected intent never adopts a review that exists later, even one with the
-  same text.
+  same text. The fresh `publication_recover` helper performs that same local
+  settlement before observing GitHub. It reports the terminal rejection rather
+  than a publication receipt; the selected publication has not succeeded.
+  Repeating recovery preserves the rejection without appending another event.
 - **Later attempts.** A `not_applied` intent is never resent and never gets a
   receipt. Preparing its ID again refuses while the draft remains. Afterwards
   it creates a fresh attempt with the original, unchanged payload, a new
@@ -311,18 +314,18 @@ upstream #138 fixtures for the guard itself.
 
 ## What remains
 
-- Running the workflow, and so real dispatch through the engine, needs a
-  released engine with Agent Workflow #129 and #130. Both are merged upstream,
-  but no release contains them (newest tag `v0.2.8`; the plugin pins `0.2.8`).
+- Running the workflow through a released engine needs separately qualified
+  native-session, package and action support. The plugin's release pin and
+  installed source evidence are described in [qualification](qualification.md).
 - The installed `publish` job and the `publication_recover` helper are
   separate container launches. The ledger that retains the original dispatch
   and its rejection evidence lives in the
-  [state namespace](dk-pr-fix.md#state-namespace) at `/cf-workflows-state`,
-  which no engine container can mount yet (Agent Workflow #149). Until then
-  settlement after a lost response, and the `not_applied` recovery of a
-  pending-review rejection, are shown only by the fixtures above.
-- No packaged smoke run of `publication.yml` exists: `plugin test` rejects its
-  container job (Agent Workflow #150).
+  [state namespace](dk-pr-fix.md#state-namespace) at `/cf-workflows-state`.
+  `test_dk_pr_fix_pending_review_helpers` runs the production action entrypoint
+  in separate Python processes against a shared SQLite ledger and fake GitHub.
+  It proves original rejection settlement, conservative ambiguity and fresh
+  preparation; it does not exercise engine container mounts or qualify the
+  installed `publication.yml` execution path.
 - The pending-review classifier matches the exact 422 body reported
   in dk-workflows#260. Live conformance of that body needs separate
   authorization.

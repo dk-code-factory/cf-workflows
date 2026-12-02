@@ -13,7 +13,8 @@ import copy
 import re
 
 from .core import artifact, auth, bounded_json, canonical, digest, read_artifact, text
-from .publication import Publication, PublicationError, fork_gate, repository_merge_requirements
+from .publication import (Publication, PublicationError, REJECTED_BY_PENDING_REVIEW,
+                          fork_gate, repository_merge_requirements)
 
 
 _AGENT = re.compile(r"agent_[a-f0-9]{32}")
@@ -329,6 +330,10 @@ def publication_recover(root, provider, ledger, plan, inputs):
     publisher = _publication(root, provider, ledger, plan)
     saved = publisher._load(text(inputs.get("id"), "original publication operation"))
     _retained_audience(root, ledger, saved)
+    if publisher.settle_retained_rejection(saved["id"]):
+        # Recovery frees the original lock without a receipt or a resend. The
+        # selected publication still failed and needs separately prepared work.
+        raise PublicationError(REJECTED_BY_PENDING_REVIEW)
     observed = publisher.reconcile(saved["id"])
     if observed.get("outcome") != "completed":
         raise PublicationError("original publication remains unresolved; inspect retained evidence before retry")
