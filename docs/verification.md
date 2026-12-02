@@ -54,6 +54,13 @@ effect of every supported write kind and counts dispatches, as described in
 `tests/test_dk_pr_fix_pending_review.py` ports the dk-workflows#260
 [pending-review](publication.md#pending-reviews) scenarios on the same
 fail-closed transport and counts review submissions.
+`tests/test_dk_pr_fix_pending_review_helpers.py` invokes the production action
+entrypoint in separate processes against one SQLite ledger. It interrupts after
+the original error, recovers without another submission, and exercises a fresh
+preparation and audience for the later attempt. Ambiguous failures and missing
+drafts remain uncertain; a later matching review never supplies the rejected
+original's receipt. These process fixtures do not qualify engine containers or
+live GitHub behavior.
 
 `tests/test_dk_pr_fix_provisional.py` covers
 [provisional analysis](provisional.md#verification) under lagging PR metadata,

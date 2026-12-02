@@ -1146,9 +1146,7 @@ class Publication:
         if state == "pending":
             # The original dispatch's own conclusive rejection settles it
             # before any observation, so it never adopts a later receipt.
-            evidence = self._retained_rejection(saved)
-            if evidence is not None:
-                self._not_applied(saved, evidence)
+            if self.settle_retained_rejection(saved["id"]):
                 raise PublicationError(REJECTED_BY_PENDING_REVIEW)
             # Read-only reconciliation only. Absence or an unchanged service
             # never authorizes sending the original again.
@@ -1217,6 +1215,23 @@ class Publication:
             raise UncertainEffect("publication response retained; its effect is not yet verified")
         self._settle(saved, observed["result"])
         return observed["result"]
+
+    def settle_retained_rejection(self, ident):
+        """Settle only the original review dispatch's retained refusal.
+
+        This mutation has no service observation or dispatch. A previously
+        settled refusal is idempotent; every other no-effect state is excluded.
+        A true result describes rejection, never a successful publication.
+        """
+        saved = self._load(ident)
+        if saved["state"] not in {"pending", "not_applied"}:
+            return False
+        evidence = self._retained_rejection(saved)
+        if evidence is None:
+            return False
+        if saved["state"] == "pending":
+            self._not_applied(saved, evidence)
+        return True
 
     def _retained_rejection(self, saved):
         """Conclusive rejection evidence retained from the original dispatch.
