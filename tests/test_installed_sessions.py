@@ -115,6 +115,84 @@ class Sessions(unittest.TestCase):
         self.assertEqual(result['output']['tool_policy']['grant']['mode'], 'FORGED')
         self.assertEqual(result['observation']['claim'], self.task['claim'])
 
+    def test_ready_original_reference_survives_enclosing_status_finalization(self):
+        self.port.ready = True
+        running = self.transport().native_session(self.task)
+        self.assertEqual(self.port.run['status'], 'running')
+        self.port.run['status'] = 'succeeded'
+        succeeded = self.transport().native_session(self.task)
+        self.assertEqual(self.port.calls.count('start'), 1)
+        self.assertEqual(self.port.calls.count('configured'), 1)
+        self.assertEqual(self.port.calls.count('lookup'), 1)
+        self.assertEqual(self.port.calls.count('result'), 2)
+        self.assertEqual(succeeded['output'], running['output'])
+        self.assertEqual(succeeded['observation'], running['observation'])
+        self.assertEqual(succeeded['result_ref'], running['result_ref'])
+
+    def test_reference_keeps_other_evidence_and_unknown_fields_on_fresh_reads(self):
+        self.port.ready = True
+        original = self.port.session_result
+        change = None
+        raw_reads = []
+        def result(**arguments):
+            value = copy.deepcopy(original(**arguments))
+            value.update(physical_run_id='physical-original', selected_role='native',
+                         definition_name='leaf', future_result_binding={'value': 'original'})
+            value['session'].update(package={'digest': 'd' * 64},
+                                    provenance={'request_digest': 'e' * 64}, future_binding='original')
+            if change is not None:
+                path, replacement = change
+                target = value
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = replacement
+            raw_reads.append(copy.deepcopy(value))
+            return value
+        with patch.object(self.port, 'session_result', side_effect=result):
+            baseline = self.transport().native_session(self.task)
+            for change in (
+                    (('physical_run_id',), 'another-physical'),
+                    (('selected_role',), 'another-role'),
+                    (('definition_name',), 'another-definition'),
+                    (('structured', 'explanation'), 'Changed original output.'),
+                    (('policy', 'session_fingerprint'), 'a' * 64),
+                    (('session', 'package', 'digest'), 'b' * 64),
+                    (('session', 'provenance', 'request_digest'), 'c' * 64),
+                    (('future_result_binding', 'value'), 'changed'),
+                    (('session', 'future_binding'), 'changed')):
+                with self.subTest(field=change[0]):
+                    changed = self.transport().native_session(self.task)
+                    self.assertNotEqual(changed['result_ref'], baseline['result_ref'])
+        self.assertEqual(self.port.calls.count('start'), 1)
+        self.assertEqual(self.port.calls.count('result'), 10)
+        self.assertTrue(all(value['session']['status'] == 'running' for value in raw_reads))
+
+    def test_successful_reference_does_not_cache_or_bypass_later_result_checks(self):
+        self.port.ready = True
+        self.transport().native_session(self.task)
+        original = self.port.session_result
+        for path, replacement, pending in (
+                (('plan_identity',), 'foreign', False),
+                (('session', 'run_id'), 'foreign', False),
+                (('definition_sha256',), 'f' * 64, False),
+                (('model',), 'foreign-model', False),
+                (('policy', 'invocation_id'), 'foreign', False),
+                (('session', 'status'), 'failed', False),
+                (('ready',), False, True)):
+            def changed(**arguments):
+                value = copy.deepcopy(original(**arguments))
+                target = value
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = replacement
+                return value
+            with self.subTest(field=path), patch.object(self.port, 'session_result', side_effect=changed):
+                with self.assertRaises((RuntimeError, SessionPending)) as raised:
+                    self.transport().native_session(self.task)
+                self.assertEqual(isinstance(raised.exception, SessionPending), pending)
+        self.assertEqual(self.port.calls.count('start'), 1)
+        self.assertEqual(self.port.calls.count('result'), 8)
+
     def test_lost_ack_after_effect_recovers_original_without_start(self):
         self.port.lose = True
         with self.assertRaises(SessionPending):

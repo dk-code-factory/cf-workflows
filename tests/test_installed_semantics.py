@@ -155,6 +155,8 @@ class InstalledSemantics(Fixture):
         self.assertEqual(result['preflight'], 'admitted')
         self.assertEqual(reused.calls['validator_session'], 0)
         self.assertTrue(result['reuse']['reused'])
+        self.assertEqual(set(result['reuse']['reused'].values()),
+                         {accepted['assessment']['validator']['result_ref']})
 
     def test_validator_slot_changes_only_from_verified_answer_lifecycle(self):
         port = self.port()
@@ -179,6 +181,42 @@ class InstalledSemantics(Fixture):
                     with self.assertRaises(semantic.SessionPending):
                         port.validator_session(task)
             self.assertNotEqual(*keys)
+
+    def test_ready_validator_reference_survives_enclosing_status_finalization(self):
+        engine = EnginePort()
+        port = self.port(engine=engine)
+        port._validator_binding = {'exact': True}
+        pure = report()
+        task = {'provider': admission.CLAUDE_PROVIDER, 'agent': 'reader', 'claim': 'proposal',
+                'request_id': 'application', 'clarifications': []}
+        status, reads = 'running', []
+        policy = {'grant': {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
+            'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
+            'agent': 'worker-1', 'invocation_id': 'invocation-1', 'task_attempt_id': 'attempt-1',
+            'session_fingerprint': 'f' * 64, 'formatting_tool': True}
+        def result(*, session, run_id):
+            value = {'version': 1, 'session': {'run_id': run_id, 'status': status},
+                'plan_identity': session['expected_identity'], 'ready': True,
+                'definition_sha256': pure['occurrences'][0]['definition_sha256'],
+                'model': 'reader-model', 'agent': 'worker-1', 'task_attempt_id': 'attempt-1',
+                'invocation_id': 'invocation-1', 'policy': copy.deepcopy(policy),
+                'structured': {'verdict': 'accepted', 'summary': 'Retained assessment.',
+                               'conflicts': [], 'uncertainties': [], 'resolved': []}}
+            reads.append(copy.deepcopy(value))
+            return value
+        def session(inputs, correlation, purpose):
+            return {'intent': {'inputs': inputs}, 'correlation_key': correlation, 'purpose': purpose}, {}
+        with patch('cf_workflows.installed_semantics.validator_binding.validate_inputs', return_value={}), \
+                patch.object(port, '_semantic_session', side_effect=session), \
+                patch.object(port, '_inspect_semantic', return_value=(pure, port._validator_binding)), \
+                patch.object(engine, 'session_result', side_effect=result, create=True):
+            running = port.validator_session(task)
+            status = 'succeeded'
+            succeeded = port.validator_session(task)
+        self.assertEqual(engine.starts, 1)
+        self.assertEqual(engine.lookups, 1)
+        self.assertEqual([item['session']['status'] for item in reads], ['running', 'succeeded'])
+        self.assertEqual(succeeded, running)
 
     def test_acceptance_uses_one_canonical_ledger_and_rejects_unsafe_location_before_creation(self):
         port = self.port()
