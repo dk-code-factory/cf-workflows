@@ -69,12 +69,13 @@ governed by the retained original authorization and helper policy.
 
 ## Deterministic qualification
 
-The development toolchain source is pinned to merged Agent Workflow PR #311,
-`8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`, version `0.2.14`, with tracked
+The development toolchain source is pinned to merged Agent Workflow PR #319,
+`10ddff075243760b9935ba202c717d448a203ce8`, version `0.2.14`, with tracked
 source/mode fingerprint
-`e895eee2f359ef49455187bd692f03259557870f7f7dd830d3de3723c9061c80`.
-This exact source includes the bounded native checkpoint decoding improvement.
-It does not itself establish the full consumer graph's performance qualification.
+`7153624889d842d13c595850ec7a8b8d0154e1224b00ce6adc240b1a960702fc`.
+This source includes the bounded checkpoint decoding improvement from #311,
+marker checks from #312 and strict JSON token decoding changes from #319.
+Their presence does not establish the full consumer graph's performance qualification.
 
 `tests/test_installed_main_engine.py` builds a fixture-only controller command
 against a verified archive of those production packages. The command's own
@@ -120,3 +121,21 @@ force that earlier total.
 Qualification results and any remaining acceptance gaps must be recorded before
 closing the broad readiness issue. Deterministic fixture evidence establishes
 neither released-engine nor live host/provider qualification.
+
+The deterministic full-main lifecycle harness runs on Linux. It starts the
+controller in an isolated session, captures its PID birth/session/UID identity
+and checks the connected Unix socket peer before sending shutdown. Bounded
+fallback signals use PID descriptors and apply only to that owned session,
+including provider children in separate process groups. A graceful timeout,
+surviving owned process or stale address/socket remains a cleanup failure;
+the harness retains those artifacts and records each cleanup attempt without
+replacing the original test failure. Shared scoped-session replacement tests
+retain their separate lifecycle helper.
+
+Earlier runs on merged #311 source exceeded the unchanged 3600-second root
+bound in both ordinary and independent package gates, each at 36 helper execute
+boundaries and nine native sessions. Neither reached the Claude host or the
+required 57/11 completion. Their separate bounded cleanup failures and retained
+root evidence remain failures. Fresh actual-source positive controls and both
+complete two-host gates are required for the #319 pin; older candidate or #311
+reports do not qualify it.

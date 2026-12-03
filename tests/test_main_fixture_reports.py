@@ -126,3 +126,138 @@ class RootObservation(unittest.TestCase):
         with patch('tests.test_installed_main_engine.time.monotonic', return_value=21):
             with self.assertRaisesRegex(AssertionError, '3600 seconds'):
                 self.observe_root(Path('/install'), Path('/workspace'), 'original', 20)
+
+
+class MainCleanup(unittest.TestCase):
+    """Real isolated processes exercise failures without running a workflow."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='main-cleanup-')
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name)
+
+    def spawn(self, name, *, hang=False, child=False):
+        import subprocess
+        import time
+        workspace = self.base / name
+        state = workspace / '.agent-workflow'
+        state.mkdir(parents=True)
+        script = r'''
+import os, pathlib, signal, socket, subprocess, sys, time
+state = pathlib.Path(sys.argv[1])
+child = sys.argv[3] == 'True'
+if sys.argv[2] == 'True':
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+if child:
+    subprocess.Popen([sys.executable, '-c', 'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(120)'], process_group=0)
+sock = socket.socket(socket.AF_UNIX)
+sock.bind(str(state / 'socket'))
+sock.listen()
+(state / 'controller.address').write_text(str(state / 'socket'))
+while True:
+    connection, _ = sock.accept()
+    if connection.recv(4096):
+        break
+    connection.close()
+(state / 'requests').write_text('shutdown')
+connection.sendall(b'HTTP/1.0 200 OK\r\nContent-Length: 18\r\n\r\n{"stopping":true}\n')
+connection.close()
+if sys.argv[2] == 'True':
+    time.sleep(120)
+else:
+    (state / 'controller.address').unlink()
+    (state / 'socket').unlink()
+sock.close()
+'''
+        process = subprocess.Popen([sys.executable, '-c', script, str(state), str(hang), str(child)],
+            start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        owner = main_harness.process_identity(process.pid)
+        process.cf_owner = owner
+        process.cf_address = None
+        process.cf_socket = state / 'socket'
+        def release():
+            # Test backstop uses the unmodified birth receipt, even when the
+            # test deliberately corrupts its cleanup argument.
+            for identity in main_harness.session_processes(owner):
+                main_harness.signal_owned(identity, main_harness.signal.SIGKILL)
+            process.wait(timeout=2)
+            process.stderr.close()
+        self.addCleanup(release)
+        deadline = time.monotonic() + 2
+        while not (state / 'controller.address').exists():
+            self.assertIsNone(process.poll(), process.stderr.read() if process.poll() is not None else '')
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.005)
+        process.cf_address = main_harness.address_identity(state / 'controller.address')
+        return workspace, process
+
+    def stop(self, workspace, process):
+        main_harness.InstalledMainEngine.stop_controller(self, workspace, process,
+            shutdown_timeout=.05, fallback_timeout=.05)
+
+    def test_normal_stop_reaps_owner_without_cleanup_error(self):
+        workspace, process = self.spawn('normal')
+        self.stop(workspace, process)
+        self.assertIsNotNone(process.poll())
+        self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+
+    def test_graceful_timeout_kills_owned_descendant_and_retains_stale_address(self):
+        workspace, process = self.spawn('blocked', hang=True, child=True)
+        protected_workspace, protected = self.spawn('protected')
+        descendants = [identity for identity in main_harness.session_processes(process.cf_owner)
+                       if identity[0] != process.pid]
+        self.assertTrue(descendants)
+        self.assertTrue(all(os.getpgid(identity[0]) != process.pid for identity in descendants))
+        with self.assertRaisesRegex(AssertionError, 'graceful shutdown exceeded bound.*address remains'):
+            self.stop(workspace, process)
+        self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+        self.assertTrue((workspace / '.agent-workflow/controller.address').exists())
+        self.assertIsNone(protected.poll())
+        self.assertFalse((protected_workspace / '.agent-workflow/requests').exists())
+
+    def test_failed_fallback_is_explicit_and_bounded(self):
+        import time
+        workspace, process = self.spawn('survivor', hang=True)
+        started = time.monotonic()
+        with patch.object(main_harness, 'signal_owned'):
+            with self.assertRaisesRegex(AssertionError, 'survived bounded cleanup'):
+                self.stop(workspace, process)
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertIsNone(process.poll())
+
+    def test_changed_receipt_does_not_send_shutdown_to_replacement(self):
+        workspace, process = self.spawn('old')
+        replacement_workspace, replacement = self.spawn('replacement')
+        address = workspace / '.agent-workflow/controller.address'
+        address.write_text((replacement_workspace / '.agent-workflow/controller.address').read_text())
+        with self.assertRaisesRegex(AssertionError, 'address identity changed'):
+            self.stop(workspace, process)
+        self.assertIsNone(replacement.poll())
+        self.assertFalse((replacement_workspace / '.agent-workflow/requests').exists())
+        self.assertTrue(address.exists())
+
+    def test_same_receipt_with_foreign_socket_peer_is_protected(self):
+        workspace, process = self.spawn('socket-owner')
+        replacement_workspace, replacement = self.spawn('foreign-peer')
+        address = workspace / '.agent-workflow/controller.address'
+        address.write_text((replacement_workspace / '.agent-workflow/controller.address').read_text())
+        process.cf_address = main_harness.address_identity(address)
+        with self.assertRaisesRegex(AssertionError, 'socket peer identity changed'):
+            self.stop(workspace, process)
+        self.assertIsNone(replacement.poll())
+        # accept may have returned, but no shutdown request crossed the peer check.
+        request = replacement_workspace / '.agent-workflow/requests'
+        self.assertFalse(request.exists() and request.read_text() == 'shutdown')
+
+    def test_birth_mismatch_refuses_all_signals_and_preserves_primary_failure(self):
+        workspace, process = self.spawn('birth')
+        process.cf_owner = (process.cf_owner[0], process.cf_owner[1] - 1, *process.cf_owner[2:])
+        failed = unittest.FunctionTestCase(lambda: self.fail('original 3600 observation failure'))
+        failed.addCleanup(self.stop, workspace, process)
+        outcome = unittest.TestResult()
+        failed.run(outcome)
+        self.assertEqual(len(outcome.failures), 2)
+        self.assertIn('original 3600 observation failure', outcome.failures[0][1])
+        self.assertIn('PID identity changed', outcome.failures[1][1])
+        self.assertIsNone(process.poll())
+        self.assertFalse((workspace / '.agent-workflow/requests').exists())

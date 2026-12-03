@@ -25,7 +25,7 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
 - `engine-version: 0.2.14` matches the actual merged development engine source
-  `8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. The version alone does not identify
+  `10ddff075243760b9935ba202c717d448a203ce8`. The version alone does not identify
   this required source tree. Release and runtime
   qualification remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -198,9 +198,9 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`8fdd21be4de4`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`10ddff075243`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
-#227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
+#227, #237/#239, #245/#248, #247/#249, #311, #312 and #319) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. The check verifies every archived path, Git blob and
@@ -248,7 +248,7 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `8fdd21be4de4` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `10ddff075243` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles

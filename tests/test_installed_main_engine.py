@@ -9,8 +9,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import sqlite3
+import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -32,6 +35,65 @@ EXPECTED_HELPERS = Counter(snapshot_request=1, prepare=1, alignment_gate=1,
     claim=12, native_accept=11, task_status=12, decisions_gate=1, decisions_status=1,
     publication_list=8, responses_settle=2, responses_status=2, alignment=1, ci=2,
     coverage=1, completion=1)
+
+
+def process_identity(pid):
+    """Linux process birth and isolated session identity; never trust a PID alone."""
+    try:
+        root = Path('/proc') / str(pid)
+        fields = (root / 'stat').read_text().rsplit(')', 1)[1].split()
+        return (pid, int(fields[19]), int(fields[3]), root.stat().st_uid)
+    except FileNotFoundError:
+        return None
+
+
+def session_processes(owner):
+    current = process_identity(owner[0])
+    if current is not None and current != owner:
+        raise AssertionError('controller PID identity changed; refusing signals')
+    members = []
+    for entry in Path('/proc').iterdir():
+        if entry.name.isdigit():
+            identity = process_identity(int(entry.name))
+            if identity and identity[2:] == owner[2:] and identity[1] >= owner[1]:
+                # Zombies have exited and cannot execute effects. Popen.wait
+                # still reaps the controller itself below.
+                try:
+                    fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+                except FileNotFoundError:
+                    continue
+                if fields[0] != 'Z':
+                    members.append(identity)
+    return members
+
+
+def signal_owned(identity, signum):
+    # pidfd prevents PID reuse between the identity check and signal delivery.
+    try:
+        descriptor = os.pidfd_open(identity[0])
+    except ProcessLookupError:
+        return
+    try:
+        current = process_identity(identity[0])
+        if current is None:
+            return
+        if current != identity:
+            raise AssertionError('process identity changed; refusing signal')
+        signal.pidfd_send_signal(descriptor, signum)
+    except ProcessLookupError:
+        pass
+    finally:
+        os.close(descriptor)
+
+
+def address_identity(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        raise AssertionError('controller address is not a regular file')
+    return (info.st_dev, info.st_ino, info.st_uid, hashlib.sha256(path.read_bytes()).hexdigest())
 
 
 def build_controller(engine, work, *, cli=None):
@@ -72,7 +134,6 @@ def build_controller(engine, work, *, cli=None):
 class InstalledMainEngine(unittest.TestCase):
     installed = session_harness.InstalledSessionEngine.installed
     command = session_harness.InstalledSessionEngine.command
-    stop_controller = session_harness.InstalledSessionEngine.stop_controller
 
     def setUp(self):
         retained = os.environ.get('CF_MAIN_ARTIFACTS')
@@ -164,8 +225,13 @@ class InstalledMainEngine(unittest.TestCase):
         self.addCleanup(log.close)
         process = subprocess.Popen([str(self.controller), str(workspace), sys.executable,
             str(FIXTURES / 'helper.py'), str(spec)], cwd=workspace, env=self.environment,
-            stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        process.cf_owner = process_identity(process.pid)
+        process.cf_address = None
+        process.cf_socket = None
         self.addCleanup(self.stop_controller, workspace, process)
+        self.assertIsNotNone(process.cf_owner)
+        self.assertEqual(process.cf_owner[2], process.pid)
         deadline = time.monotonic() + 10
         while True:
             self.assertIsNone(process.poll(), 'fixture production controller exited')
@@ -175,11 +241,92 @@ class InstalledMainEngine(unittest.TestCase):
                     connection.settimeout(1);connection.connect(address)
                     connection.sendall(b'GET /health HTTP/1.0\r\n\r\n')
                     if connection.recv(4096).startswith(b'HTTP/1.0 200'):
+                        self.assertEqual(process_identity(process.pid), process.cf_owner)
+                        process.cf_address = address_identity(workspace / '.agent-workflow/controller.address')
+                        process.cf_socket = Path(address)
                         return process
             except OSError:
                 pass
             self.assertLess(time.monotonic(), deadline, 'fixture controller readiness bound')
             time.sleep(0.05)
+
+    def stop_controller(self, workspace, process, *, shutdown_timeout=10, fallback_timeout=5):
+        """Retain cleanup failures after bounded, identity-checked owned cleanup."""
+        errors, stages = [], []
+        owner = process.cf_owner
+        if owner is None:
+            self.fail('controller identity unavailable; refusing cleanup signals')
+        address = workspace / '.agent-workflow/controller.address'
+        try:
+            members = session_processes(owner)
+            if members and process.poll() is None:
+                if process.cf_address is not None:
+                    if address_identity(address) != process.cf_address:
+                        raise AssertionError('controller address identity changed; refusing stop request')
+                    # Authenticate the connected peer before the supported
+                    # shutdown request; a locator alone carries no PID authority.
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                        connection.settimeout(5)
+                        connection.connect(address.read_text().strip())
+                        peer, uid, _ = struct.unpack('3i', connection.getsockopt(
+                            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))
+                        if peer != owner[0] or uid != owner[3] or process_identity(peer) != owner:
+                            raise AssertionError('controller socket peer identity changed; refusing stop request')
+                        connection.sendall(b'POST /shutdown HTTP/1.0\r\nContent-Length: 0\r\n\r\n')
+                        response = connection.recv(4096)
+                        stages.append({'stop_response': response.decode(errors='replace')})
+                        if b' 200 ' not in response.split(b'\r\n', 1)[0]:
+                            errors.append('controller stop request failed')
+                else:
+                    signal_owned(owner, signal.SIGTERM)
+                try:
+                    process.wait(timeout=shutdown_timeout)
+                except subprocess.TimeoutExpired:
+                    errors.append('controller graceful shutdown exceeded bound')
+        except (AssertionError, OSError, subprocess.TimeoutExpired) as error:
+            errors.append(str(error))
+        # Each phase has one shared allowance for all descendants, never one
+        # timeout per PID. The engine gives provider processes their own groups;
+        # the new isolated session retains ownership across those groups.
+        for signum in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                deadline = time.monotonic() + fallback_timeout
+                while True:
+                    process.poll()
+                    members = session_processes(owner)
+                    if not members:
+                        break
+                    for identity in members:
+                        signal_owned(identity, signum)
+                    if time.monotonic() >= deadline:
+                        break
+                    time.sleep(min(0.05, max(0, deadline - time.monotonic())))
+                stages.append({'signal': signum, 'survivors': session_processes(owner)})
+            except (AssertionError, OSError) as error:
+                errors.append(str(error))
+                break
+        try:
+            process.poll()
+            survivors = session_processes(owner)
+            if survivors or process.poll() is None:
+                errors.append('owned controller or descendants survived bounded cleanup')
+        except (AssertionError, OSError) as error:
+            survivors = 'identity unavailable'
+            errors.append(str(error))
+        # Forced exit can bypass Go's deferred socket/address removal. Retain
+        # those artifacts and fail cleanup; never unlink another owner's files.
+        if address.exists() or address.is_symlink():
+            errors.append('controller address remains after bounded cleanup')
+        retained_socket = getattr(process, 'cf_socket', None)
+        if retained_socket is not None and (retained_socket.exists() or retained_socket.is_symlink()):
+            errors.append('controller socket remains after bounded cleanup')
+        diagnostic = {'owner': owner, 'stages': stages, 'survivors': survivors, 'errors': errors}
+        diagnostic_path = self.base / ('cleanup ' + str(process.pid) + '.json')
+        attempts = json.loads(diagnostic_path.read_text()) if diagnostic_path.exists() else []
+        attempts.append(diagnostic)
+        diagnostic_path.write_text(json.dumps(attempts, indent=2))
+        if errors:
+            self.fail('full-main controller cleanup failed: ' + '; '.join(errors))
 
     def dispatch(self, installed, workspace, request_id, *, deadline=None):
         request = self.base / (request_id + '.json')

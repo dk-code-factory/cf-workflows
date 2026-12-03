@@ -207,7 +207,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. That source contains:
+`10ddff075243760b9935ba202c717d448a203ce8`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -229,6 +229,13 @@ scheduler liveness correction during dispatcher admission from
 [#247](https://github.com/dk-code-factory/agent-workflow/issues/247). These are
 delivered source corrections; their presence does not establish installed
 session execution or live acceptance for this suite.
+The pin also includes bounded checkpoint/marker decoding changes from
+[#311](https://github.com/dk-code-factory/agent-workflow/pull/311),
+[#312](https://github.com/dk-code-factory/agent-workflow/pull/312) and
+[#319](https://github.com/dk-code-factory/agent-workflow/pull/319). Full consumer
+graph timing and both independent two-host package gates remain separate
+qualification requirements; source availability and narrow benchmarks do not
+establish the unchanged 3600-second root bound.
 
 The seven fixture issue numbers (#149–#152, #187, #188 and #190) are source
 provenance, not current missing engine features, so the row checker rejects
@@ -284,7 +291,7 @@ and fail-closed unconfigured fixture operations.
 `verified_combinations` is empty. Status on 2026-12-03:
 
 - The plugin pins `engine-version: 0.2.14` and exact merged source
-  `8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. The exact source fingerprint also
+  `10ddff075243760b9935ba202c717d448a203ce8`. The exact source fingerprint also
   binds its tracked bytes and modes. No released artifact or runtime combination
   is qualified here.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
