@@ -420,7 +420,7 @@ class SemanticTransport(EngineTransport):
         semantic.check_tool_policy(policy, result.get('agent'), task)
         if result.get('task_attempt_id') != policy['task_attempt_id'] or result.get('invocation_id') != policy['invocation_id']:
             raise BindingError('validator result and policy attempt identities differ')
-        return {'result_ref': 'agent-run:' + admission.digest({'session': session, 'result': result}),
+        return {'result_ref': self._result_reference(session, result),
                 'output': result.get('structured'), 'observation': {
                     'session_id': result['agent'], 'agent': task['agent'], 'role': admission.VALIDATOR_ROLE,
                     'definition_sha256': admission.BOOTSTRAP_SHA256, 'skills_loaded': [],

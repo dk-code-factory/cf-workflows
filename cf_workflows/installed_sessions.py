@@ -222,6 +222,13 @@ class EngineTransport:
                     raise SessionPending('waiting', {'phase': 'reconciliation', 'uncertain': True}) from None
             return self._result(task, session, run, report)
 
+    @staticmethod
+    def _result_reference(session, result):
+        """Bind native evidence independently of the enclosing run's lifecycle."""
+        evidence = copy.deepcopy(result)
+        evidence['session'].pop('status', None)
+        return 'agent-run:' + admission.digest({'session': session, 'result': evidence})
+
     def _session_result(self, session, run_id):
         result = self.engine.session_result(session=copy.deepcopy(session), run_id=run_id)
         role = session.get('native_role')
@@ -272,7 +279,7 @@ class EngineTransport:
         [occurrence] = report['occurrences']
         if result.get('model') != occurrence['effective_controls']['model']:
             raise BindingError('native result did not use the structurally admitted model')
-        reference = 'agent-run:' + admission.digest({'session': session, 'result': result})
+        reference = self._result_reference(session, result)
         return {'result_ref': reference, 'output': configuration_binding.output(task, result.get('structured')),
                 'observation': {'session_id': result['agent'], 'agent': task['agent'], 'role': task['role'],
                     'definition_sha256': task['definition_sha256'], 'skills_loaded': [], 'operations': None,
