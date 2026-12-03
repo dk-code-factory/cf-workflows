@@ -428,7 +428,7 @@ along with persistent-state support from
 installed YAML now consumes that declaration. Remaining acceptance gates:
 
 - **Engine release qualification.** The plugin pins development version
-  `0.2.12` and exact post-tag source. No released artifact has been qualified
+  `0.2.14` and exact merged source. No released artifact has been qualified
   here for the installed package, isolated native sessions and persistent state.
   Supported relocated runs and separate verifier sessions remain unqualified.
 - **Packaged fixture execution.** The toolchain integration and scripted

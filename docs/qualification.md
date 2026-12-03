@@ -207,7 +207,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`63c5cde219c723439f089cf715ec61ca3c0fb1b8`. That source contains:
+`8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -281,11 +281,12 @@ and fail-closed unconfigured fixture operations.
 ## Verified combinations
 
 **None.** No host, provider and engine combination has been verified, and
-`verified_combinations` is empty. Status on 2026-12-01:
+`verified_combinations` is empty. Status on 2026-12-03:
 
-- The plugin pins `engine-version: 0.2.12` and exact merged source
-  `63c5cde219c723439f089cf715ec61ca3c0fb1b8`. The `v0.2.12` tag identifies its
-  parent. No released artifact or runtime combination is qualified here.
+- The plugin pins `engine-version: 0.2.14` and exact merged source
+  `8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. The exact source fingerprint also
+  binds its tracked bytes and modes. No released artifact or runtime combination
+  is qualified here.
 - The plugin toolchain, provider-neutral sessions, relocated packages, portable
   merge guard and supplied-skill admission are present in development source.
   The [delivered source capabilities](#delivered-source-capabilities) also

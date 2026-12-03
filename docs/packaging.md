@@ -24,9 +24,9 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.12` matches the actual merged development engine source
-  `63c5cde219c723439f089cf715ec61ca3c0fb1b8`. The `v0.2.12` tag points to its parent,
-  so the version alone does not identify this required tree. Release and runtime
+- `engine-version: 0.2.14` matches the actual merged development engine source
+  `8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3`. The version alone does not identify
+  this required source tree. Release and runtime
   qualification remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
   provider that `agents.yml` selects.
@@ -198,7 +198,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`63c5cde219c7`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`8fdd21be4de4`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
 #227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
@@ -248,7 +248,7 @@ execution and shared verified engine setup),
 (`plugin check` and `plugin test`) and
 [#133](https://github.com/dk-code-factory/agent-workflow/issues/133) (release
 validation) are merged on its `main`, so they are no longer listed as missing
-capabilities. Development source `63c5cde219c7` also ships #149–#152 and synthetic fixture secret bindings (#187).
+capabilities. Development source `8fdd21be4de4` also ships #149–#152 and synthetic fixture secret bindings (#187).
 It also ships synthetic read-only task admission and typed controller receipts
 (#188), plus supplied-skill admission and durable evidence (#190). Package
 verification consumes these fixture boundaries; broader supplied-skill profiles
@@ -276,7 +276,7 @@ and skill profiles remain bound to Claude SDK `0.3.332` and Codex `0.172.0`.
 One packaging gate remains:
 
 - **Engine release qualification.** No released artifact has been qualified for
-  this exact post-tag source and consumer package. The `0.2.12` version alone
+  this exact merged source and consumer package. The `0.2.14` version alone
   does not identify the required tree; setup and supported runtime evidence
   remain pending.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior

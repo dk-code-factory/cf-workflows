@@ -79,7 +79,7 @@ original questions and answers, selective reuse, changed capabilities/resources,
 role mismatches, pre-write drift and recovery of original change state. Counts
 are deterministic fixture evidence. Recorded-engine fixtures use exact
 development source
-`63c5cde219c723439f089cf715ec61ca3c0fb1b8` (version `0.2.12`). Each host and target
+`8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3` (version `0.2.14`). Each host and target
 kind has independent saved-write/restart and question/answer cases, each with
 its original 300-second local deadline. The question case starts with explicit
 configuration-file content, without fabricated acceptance or native receipts,

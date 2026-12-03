@@ -34,11 +34,13 @@ def dispatch(context, engine, *, retained_root=None):
     admission.require(type(inputs['schema_version']) is int and inputs['schema_version'] == 1 and
                       inputs['kind'] == 'cf-workflows-admission', 'inputs', 'unsupported installed admission protocol')
     phase = inputs.get('phase', 'admit')
-    admission.require(phase in ('inspect', 'admit'), 'inputs.phase', 'admission protocol accepts inspect or admit')
+    admission.require(phase in ('inspect', 'admit', 'run'), 'inputs.phase', 'admission protocol accepts inspect, admit or run')
     if phase == 'inspect' and retained_root is None:
         with tempfile.TemporaryDirectory(prefix='cf-workflows-inspection-') as scratch:
             return dispatch(context, engine, retained_root=Path(scratch))
     name = context['skill']
+    admission.require(phase != 'run' or name == 'dk-pr-fix', 'inputs.phase',
+                      'installed main execution is supported only for dk-pr-fix')
     admission.require(name in PROCEDURES and context['scope']['skill'] == name,
                       'dispatcher.scope', 'unknown or mismatched public entry')
     admission.resolve_request(inputs['request'])
@@ -57,7 +59,11 @@ def dispatch(context, engine, *, retained_root=None):
     invocation = copy.deepcopy(inputs.get('invocation'))
     # No on-disk configuration path or model process is accepted from the caller.
     from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
-    transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
+    if phase == 'run':
+        from .installed_workflow import WorkflowTransport
+        transport_type = WorkflowTransport
+    else:
+        transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
     transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
                                   retained_root=retained_root)
@@ -95,4 +101,6 @@ def dispatch(context, engine, *, retained_root=None):
     finally:
         if ledger is not None:
             ledger.close()
+    if phase == 'run' and result['preflight'] == 'admitted':
+        return {**transport.execute(result), 'admission': result['admission'], 'target_execution': 'requested'}
     return {'status': result['preflight'], 'admission': result, 'target_execution': 'not_requested'}

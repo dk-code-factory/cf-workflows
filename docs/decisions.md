@@ -265,7 +265,7 @@ session. It covers:
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). The
   `input/wait` gate needs the engine's durable external input. The descriptor
-  pins development version 0.2.12 and exact post-tag source; released runtime
+  pins development version 0.2.14 and exact merged source; released runtime
   qualification remains pending. No local controller
   or launcher stands in. The inventory row stays `not_implemented`.
 - The installed helper does not capture linked issues.

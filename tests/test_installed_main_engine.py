@@ -1,0 +1,309 @@
+"""Unchanged installed main graph, real helpers and synthetic provider protocol.
+
+This reconstructs the full default scenario; the inaccessible historical #14
+harness is not represented as bit-identical provenance. No live effects run.
+"""
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from cf_workflows import admission, dk_pr_fix
+from scripts import check_package_build as build_check
+from tests import test_installed_session_engine as session_harness
+from tests.test_installed_dispatch_engine import snapshot, writable
+from tests.test_plan_admission_engine import SOURCE_FINGERPRINT
+
+FIXTURES = Path(__file__).resolve().parent / 'fixtures/main_workflow'
+# One full, no-findings/default-permission scenario, derived from the shipped
+# graph: twelve task calls (the responder is selected twice), eleven fresh
+# native claims, two CI passes and their empty publication barriers. The older
+# unavailable harness reported 10/56; its source cannot establish this scenario.
+EXPECTED_HELPERS = Counter(snapshot_request=1, prepare=1, alignment_gate=1,
+    claim=12, native_accept=11, task_status=12, decisions_gate=1, decisions_status=1,
+    publication_list=8, responses_settle=2, responses_status=2, alignment=1, ci=2,
+    coverage=1, completion=1)
+
+
+def build_controller(engine, work, *, cli=None):
+    """Archive independently; verify original bytes before and after harness build."""
+    cli = cli or build_check.build_cli(engine, work)
+    source = work / 'agent-workflow source'
+    fingerprint = build_check.source_fingerprint(engine, build_check.TOOLCHAIN_COMMIT, source)
+    build_check.require(fingerprint == SOURCE_FINGERPRINT, 'main fixture source fingerprint changed')
+    command = source / 'cmd/cf-main-fixture'
+    command.mkdir()
+    harness = FIXTURES / 'controller.go'
+    shutil.copyfile(harness, command / 'main.go')
+    binary = work / 'bin/cf-main-fixture'
+    metadata = 'github.com/dk-code-factory/agent-workflow/internal/buildinfo.'
+    ldflags = (f'-X {metadata}Commit={build_check.TOOLCHAIN_COMMIT} -X {metadata}Dirty=false '
+               f'-X {metadata}SourceFingerprint={fingerprint}')
+    try:
+        result = subprocess.run(['go', 'build', '-ldflags', ldflags, '-o', str(binary), './cmd/cf-main-fixture'],
+            cwd=source, env={**os.environ, **build_check.GO_ENV}, capture_output=True, timeout=600)
+        build_check.require(result.returncode == 0, result.stderr.decode())
+    finally:
+        shutil.rmtree(command)
+    build_check.require(build_check.source_fingerprint(engine, build_check.TOOLCHAIN_COMMIT, source) == fingerprint,
+                        'production source changed while building fixture command')
+    identity = {'commit': build_check.TOOLCHAIN_COMMIT, 'source_fingerprint': fingerprint,
+        'harness_sha256': hashlib.sha256(harness.read_bytes()).hexdigest(),
+        'binary_sha256': hashlib.sha256(binary.read_bytes()).hexdigest()}
+    binary.with_suffix('.json').write_text(json.dumps(identity))
+    return cli, binary
+
+
+@unittest.skipUnless(os.environ.get('CF_MAIN_CONTROLLER') and os.environ.get('CF_PLAN_ENGINE'),
+                     'set CF_MAIN_CONTROLLER and CF_PLAN_ENGINE to the source-bound fixture build')
+class InstalledMainEngine(unittest.TestCase):
+    installed = session_harness.InstalledSessionEngine.installed
+    command = session_harness.InstalledSessionEngine.command
+    stop_controller = session_harness.InstalledSessionEngine.stop_controller
+
+    def setUp(self):
+        retained = os.environ.get('CF_MAIN_ARTIFACTS')
+        if retained:
+            self.base = Path(tempfile.mkdtemp(prefix='main ', dir=retained)).resolve()
+        else:
+            temp = tempfile.TemporaryDirectory(prefix='installed full main ')
+            self.base = Path(temp.name).resolve()
+            self.addCleanup(temp.cleanup)
+        self.addCleanup(writable, self.base)
+        print('main fixture artifacts: ' + str(self.base), flush=True)
+        self.cli = str(Path(os.environ['CF_PLAN_ENGINE']).resolve())
+        self.controller = Path(os.environ['CF_MAIN_CONTROLLER']).resolve()
+        identity = json.loads(self.controller.with_suffix('.json').read_text())
+        self.assertEqual(identity, {'commit': build_check.TOOLCHAIN_COMMIT,
+            'source_fingerprint': SOURCE_FINGERPRINT,
+            'harness_sha256': hashlib.sha256((FIXTURES / 'controller.go').read_bytes()).hexdigest(),
+            'binary_sha256': hashlib.sha256(self.controller.read_bytes()).hexdigest()})
+        version = json.loads(subprocess.run([self.cli, 'version'], check=True, capture_output=True,
+                                          text=True, timeout=30).stdout)
+        self.assertEqual((version['commit'], version['source_fingerprint'], version['dirty']),
+                         (build_check.TOOLCHAIN_COMMIT, SOURCE_FINGERPRINT, 'false'))
+        self.tools = self.base / 'tools'
+        self.tools.mkdir()
+        self.forbidden = self.base / 'forbidden-effect'
+        for name in ('codex', 'claude', 'gh', 'docker', 'podman', 'curl', 'wget', 'node'):
+            tool = self.tools / name
+            tool.write_text('#!/bin/sh\nprintf called >> ' + repr(str(self.forbidden)) + '\nexit 91\n')
+            tool.chmod(0o700)
+        (self.tools / 'git').symlink_to(Path(shutil.which('git')).resolve())
+        self.environment = {'PATH': str(self.tools), 'HOME': str(self.base / 'home'),
+            'XDG_CONFIG_HOME': str(self.base / 'configuration'), 'XDG_STATE_HOME': str(self.base / 'state'),
+            'XDG_CACHE_HOME': str(self.base / 'cache'), 'TMPDIR': str(self.base), 'LANG': 'C.UTF-8',
+            'AGENT_WORKFLOW_DISPATCH_PYTHON': sys.executable,
+            'INSTALLED_FIXTURE_TOKEN': 'synthetic-private-value-no-live-credential',
+            'CF_WORKFLOWS_GITHUB_TOKEN': 'synthetic-private-value-no-live-credential',
+            'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
+
+    def workspace(self, host, installed):
+        workspace = self.base / ('target ' + host)
+        workspace.mkdir()
+        def git(*arguments):
+            return subprocess.run(['git', '-c', 'core.hooksPath=' + os.devnull, *arguments],
+                cwd=workspace, env=self.environment, capture_output=True, check=True, timeout=30).stdout.decode().strip()
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.name', 'Deterministic Fixture')
+        git('config', 'user.email', 'fixture@example.invalid')
+        git('config', 'commit.gpgsign', 'false')
+        (workspace / '.git/info/exclude').write_text('.agent-workflow/\n')
+        (workspace / '.git/cf-fixture').mkdir()
+        provider = workspace / '.git/cf-fixture/provider'
+        provider.write_text('#!' + sys.executable + '\n' + (FIXTURES / 'provider.py').read_text())
+        provider.chmod(0o700)
+        auth = workspace / '.git/cf-fixture/auth.json'
+        auth.write_text(json.dumps({'tokens': {'access_token': 'SYNTHETIC_NOT_A_CREDENTIAL',
+                                             'account_id': 'fixture-account'}}))
+        (workspace / 'agents.yml').write_text('agent-runtime: selected\nagents:\n  selected:\n'
+            '    provider: codex-app-server\n    sandbox: workspace-write\n    model: configured-codex\n'
+            '    command: ' + json.dumps(str(provider)) + '\n'
+            '    authentication: {mode: native, credential-file: ' + json.dumps(str(auth)) + '}\n')
+        (workspace / 'AGENTS.md').write_text('Inspect source and report evidence. Do not publish or change source.\n')
+        (workspace / 'value.py').write_text('value = 1\n')
+        git('add', '.');git('commit', '-qm', 'Introduce fixture value')
+        target = git('rev-parse', 'HEAD')
+        git('checkout', '-qb', 'fix')
+        (workspace / 'value.py').write_text('value = 2\n')
+        git('add', '.');git('commit', '-qm', 'Set fixture value to 2')
+        head = git('rev-parse', 'HEAD')
+        git('remote', 'add', 'origin', 'https://github.com/fixture/repository.git')
+        git('update-ref', 'refs/remotes/origin/main', target)
+        evidence = {'metadata': {'html_url': 'https://github.com/fixture/repository/pull/7', 'number': 7,
+            'state': 'open', 'merged': False, 'draft': False, 'title': 'Set fixture value to 2',
+            'body': 'The fixture value was stale.', 'updated_at': 'fixture-time',
+            'user': {'id': 1, 'login': 'fixture'},
+            'head': {'sha': head, 'ref': 'fix', 'repo': {'full_name': 'fixture/repository'}},
+            'base': {'sha': target, 'ref': 'main', 'repo': {'full_name': 'fixture/repository'}}},
+            'viewer': {'id': 1, 'login': 'fixture'}, 'comments': [], 'reviews': [], 'inline': [], 'threads': []}
+        spec = self.base / ('helper ' + host + '.json')
+        state = dk_pr_fix.state_namespace(Path(self.environment['XDG_STATE_HOME']), workspace)
+        spec.write_text(json.dumps({'workspace': str(workspace), 'state': str(state),
+            'helpers': str(installed / 'workflows/helpers'), 'pr': evidence['metadata']['html_url'],
+            'head': head, 'evidence': evidence, 'log': str(self.base / ('helpers ' + host + '.jsonl'))}))
+        return workspace, spec
+
+    def start_controller(self, workspace, spec):
+        log = (self.base / (workspace.name + ' controller.log')).open('ab')
+        self.addCleanup(log.close)
+        process = subprocess.Popen([str(self.controller), str(workspace), sys.executable,
+            str(FIXTURES / 'helper.py'), str(spec)], cwd=workspace, env=self.environment,
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        self.addCleanup(self.stop_controller, workspace, process)
+        deadline = time.monotonic() + 10
+        while True:
+            self.assertIsNone(process.poll(), 'fixture production controller exited')
+            try:
+                address = (workspace / '.agent-workflow/controller.address').read_text().strip()
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                    connection.settimeout(1);connection.connect(address)
+                    connection.sendall(b'GET /health HTTP/1.0\r\n\r\n')
+                    if connection.recv(4096).startswith(b'HTTP/1.0 200'):
+                        return process
+            except OSError:
+                pass
+            self.assertLess(time.monotonic(), deadline, 'fixture controller readiness bound')
+            time.sleep(0.05)
+
+    def dispatch(self, installed, workspace, request_id, *, deadline=None):
+        request = self.base / (request_id + '.json')
+        request.write_text(json.dumps({'inputs': {'schema_version': 1, 'kind': 'cf-workflows-admission',
+            'phase': 'run', 'request': {'pr': 'https://github.com/fixture/repository/pull/7',
+                'instructions': 'Inspect and finish the full default PR maintenance plan.'},
+            'deployment': {'controller': {'run-timeout': '2h'},
+                'execution': {'mode': 'container', 'image': 'ghcr.io/fixture/helper@sha256:' + 'a' * 64},
+                'agents': {'selected': {'provider': admission.CODEX_PROVIDER, 'sandbox': 'workspace-write'}}},
+            'configuration': None}}))
+        remaining = deadline - time.monotonic() if deadline is not None else 60
+        self.assertGreater(remaining, 0, 'full unchanged main root exceeded 3600 seconds')
+        result = subprocess.run([self.cli, 'plugin', 'dispatch', '--plugin-root', str(installed),
+            '--workspace', str(workspace), '--request-id', request_id, '--request-file', str(request), 'dk-pr-fix'],
+            cwd=workspace, env=self.environment, capture_output=True, text=True, timeout=min(60, remaining))
+        if deadline is not None:
+            self.assertLess(time.monotonic(), deadline, 'full unchanged main root exceeded 3600 seconds')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        value = json.loads(result.stdout)
+        (self.base / ('latest ' + workspace.name + '.json')).write_text(result.stdout)
+        return value
+
+    def exercise(self, host):
+        installed = self.installed(host)
+        original_package = snapshot(installed)
+        self.assertEqual((installed / 'workflows/main.yml').read_bytes(),
+                         (dk_pr_fix.INSTALL / 'workflows/main.yml').read_bytes())
+        workspace, spec = self.workspace(host, installed)
+        process = self.start_controller(workspace, spec)
+        deadline = time.monotonic() + 3600
+        result = self.dispatch(installed, workspace, 'main-' + host, deadline=deadline)
+        self.assertEqual(result['status'], 'waiting', result)
+        self.assertIn('run_id', result, result)
+        root = result['run_id']
+        while True:
+            current = self.dispatch(installed, workspace, 'main-' + host, deadline=deadline)
+            self.assertIn('run_id', current, current)
+            self.assertEqual(current['run_id'], root, current)
+            self.assertNotEqual(current['status'], 'blocked', current)
+            if current['engine_terminal']:
+                self.assertEqual(current['engine_status'], 'succeeded', current)
+                break
+            self.assertLess(time.monotonic(), deadline, 'full unchanged main root exceeded 3600 seconds')
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
+        result = self.dispatch(installed, workspace, 'main-' + host)
+        self.assertEqual((result['status'], result['run_id']), ('engine_complete', root), result)
+        self.assertEqual(result['application_completion'], 'pending')
+        self.assertIsNone(result['ready'])
+        observed = self.qualify(host, workspace, spec, root)
+        self.stop_controller(workspace, process)
+        process = self.start_controller(workspace, spec)
+        self.assertEqual(self.dispatch(installed, workspace, 'main-' + host), result)
+        self.assertEqual(self.qualify(host, workspace, spec, root), observed)
+        self.assertEqual(snapshot(installed), original_package)
+        self.assertFalse(self.forbidden.exists())
+        self.stop_controller(workspace, process)
+
+    def qualify(self, host, workspace, spec_path, root):
+        spec = json.loads(spec_path.read_text())
+        state = Path(spec['state'])
+        calls = [json.loads(line) for line in Path(spec['log']).read_text().splitlines()]
+        executed = [call for call in calls if call['phase'] == 'execute']
+        operations = Counter(call['input']['operation'] if call['operation'] == 'invoke'
+                             else call['operation'] for call in executed)
+        self.assertEqual(operations, EXPECTED_HELPERS)
+        self.assertEqual(sum(operations.values()), 57)
+        keys = [call['context']['operation_key'] for call in executed]
+        self.assertEqual(len(set(keys)), 57, 'a helper execution boundary replayed')
+        [preparation] = [call['input']['payload'] for call in executed
+                        if call['operation'] == 'invoke' and call['input']['operation'] == 'prepare']
+        for name in ('tasks', 'finalizers', 'reviewers', 'limits'):
+            self.assertEqual(preparation['controls'][name], admission.DEFAULTS[name])
+        artifacts = {path.name: json.loads(path.read_text()) for path in (state / 'artifacts').glob('*.json')}
+        [plan] = [value for value in artifacts.values()
+                  if 'execution_fingerprint' in value and 'tasks' in value and 'stages' in value]
+        self.assertEqual({call['context']['execution_fingerprint'] for call in calls}, {plan['execution_fingerprint']})
+        native_ids = {task['id'] for task in plan['tasks'] if task['id'] != 'ci_repair'}
+        self.assertEqual(len(native_ids), 11)
+        native = [json.loads(line) for line in (workspace / '.git/cf-fixture/native.jsonl').read_text().splitlines()]
+        turns = [frame for frame in native if frame['method'] == 'turn/start']
+        self.assertEqual(len(turns), 11)
+        assigned = []
+        for frame in turns:
+            text = '\n'.join(item['text'] for item in frame['params']['input'])
+            assignment = json.loads(text.split('\n\nTask input (JSON):\n', 1)[1])
+            assignment = assignment.get('assignment', assignment)
+            assigned.append(assignment['task']['id'])
+            self.assertEqual(assignment['findings'], [])
+            self.assertNotIn('supplied_skill', assignment['task'])
+        self.assertEqual(set(assigned), native_ids)
+        sessions = {}
+        for frame in native:
+            sessions.setdefault(frame['pid'], []).append(frame)
+        self.assertEqual(len(sessions), 11)
+        for frames in sessions.values():
+            self.assertEqual(Counter(frame['method'] for frame in frames), Counter({
+                'initialize': 1, 'initialized': 1, 'skills/list': 2, 'skills/config/write': 2,
+                'thread/start': 1, 'turn/start': 1}))
+            [start] = [frame['params'] for frame in frames if frame['method'] == 'thread/start']
+            self.assertEqual(start['approvalPolicy'], 'never')
+            disabled = {frame['params']['path'] for frame in frames if frame['method'] == 'skills/config/write'}
+            self.assertEqual(disabled, {str(workspace / name / 'SKILL.md') for name in ('repo-skill', 'user-skill')})
+            self.assertTrue(all(frame['params']['enabled'] is False for frame in frames
+                                if frame['method'] == 'skills/config/write'))
+        ledgers = [path for path in (state / 'runs').glob('*.sqlite') if len(path.stem) == 64]
+        self.assertEqual(len(ledgers), 1)
+        with sqlite3.connect(ledgers[0].as_uri() + '?mode=ro', uri=True) as db:
+            claims = list(db.execute('SELECT task,state,agent FROM claims'))
+            self.assertEqual({task for task, _, _ in claims}, native_ids)
+            self.assertEqual({state for _, state, _ in claims}, {'complete'})
+            self.assertEqual(len({agent for _, _, agent in claims}), 11)
+            agents = {task: agent for task, _, agent in claims}
+            reviewer = next(task['id'] for task in plan['tasks'] if task['kind'] == 'review')
+            self.assertNotEqual(agents[reviewer], agents['finding_verification'])
+            self.assertEqual(db.execute('SELECT count(*) FROM report_rejections').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT count(*) FROM publication_effects').fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT count(*) FROM operations WHERE state!='complete'").fetchone()[0], 0)
+            [completion] = db.execute("SELECT result FROM operations WHERE kind='completion'").fetchall()
+        complete = artifacts[Path(completion[0]).name]['result']['output']
+        self.assertTrue(complete['complete'], complete)
+        self.assertTrue(complete['ready'], complete)
+        evidence = {'root': root, 'source_commit': build_check.TOOLCHAIN_COMMIT,
+            'source_fingerprint': SOURCE_FINGERPRINT, 'native_sessions': 11, 'helper_executions': 57,
+            'helper_operations': dict(operations), 'claims': sorted(claims),
+            'application_completion': complete}
+        (self.base / ('qualification ' + host + '.json')).write_text(json.dumps(evidence, indent=2))
+        return evidence
+
+    def test_codex_full_default_main_original_root(self):
+        self.exercise('codex')
+
+    def test_claude_full_default_main_original_root(self):
+        self.exercise('claude')

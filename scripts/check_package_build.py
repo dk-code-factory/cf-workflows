@@ -40,8 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
-# Exact merged development source after v0.2.12; version tags alone do not bind this tree.
-TOOLCHAIN_COMMIT = '63c5cde219c723439f089cf715ec61ca3c0fb1b8'
+# Exact merged development source at development version 0.2.14; version tags alone do not bind this tree.
+TOOLCHAIN_COMMIT = '8fdd21be4de4d25ea72f37f1344fc51dc1d5a4b3'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -424,6 +424,23 @@ def installed_configuration_gate(environment):
             'installed_configuration_cases': list(CONFIGURATION_METHODS)}
 
 
+def installed_main_gate(environment, engine, work, cli):
+    """Each generated host executes the full default root with its own 3600s bound."""
+    from tests.test_installed_main_engine import build_controller
+    _, controller = build_controller(engine, work, cli=cli)
+    fixture_environment = {**environment, 'CF_MAIN_CONTROLLER': str(controller)}
+    methods = ('test_codex_full_default_main_original_root', 'test_claude_full_default_main_original_root')
+    for method in methods:
+        completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
+            'tests.test_installed_main_engine.InstalledMainEngine.' + method],
+            cwd=ROOT, env=fixture_environment, capture_output=True, timeout=3780)
+        evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+        require(completed.returncode == 0, 'installed full main fixture failed: ' + evidence)
+        require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                'installed full main fixture must execute without skips: ' + evidence)
+    return {'installed_main_tests': len(methods), 'installed_main_cases': list(methods)}
+
+
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
     if output is not None:
         output = Path(output).absolute()
@@ -525,6 +542,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                         'installed semantic fixture must execute without skips: ' + evidence)
             summary['installed_semantic_tests'] = 3
             summary.update(installed_configuration_gate(environment))
+            summary.update(installed_main_gate(environment, engine, work, cli))
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary
