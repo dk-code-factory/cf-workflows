@@ -1,9 +1,10 @@
 """Synthetic Codex app-server protocol: actual runner controls, no provider SDK."""
-import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+
+from reports import report
 
 if sys.argv[1:] == ['--version']:
     print('codex-cli 0.172.0')
@@ -22,26 +23,6 @@ def send(value):
     print(json.dumps(value), flush=True)
 
 
-def report(assignment):
-    source = workspace / 'AGENTS.md'
-    deliverables = {}
-    if assignment['task']['kind'] == 'decisions':
-        deliverables['decisions'] = {'summary': 'No conflicting decisions in fixture sources.',
-            'decisions': [], 'contradictions': [], 'questions': [],
-            'language_review': {'passes': 1, 'changed': [False], 'ambiguities': []}}
-    if 'drafting' in assignment:
-        context = assignment['drafting']
-        assert context['entry'] == 'dk-pr-description'
-        deliverables['draft'] = {'title': 'Set fixture value to 2',
-            'body': '## Issue\n\nThe fixture value was stale.\n\n## Fix\n\nSet the fixture value to 2.\n',
-            'template': None, 'omitted': [], 'claims': [{'text': 'The fixture value changes to 2.',
-                'sources': ['diff']}], 'questions': [], 'summary': 'Drafted from the fixture diff.'}
-    return {'complete': True, 'checklist': [{'id': item['id'], 'status': 'completed',
-            'evidence': ['source']} for item in assignment['task']['checklist']],
-        'findings': [], 'evidence': [{'id': 'source', 'path': 'AGENTS.md',
-            'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}], 'blockers': [],
-        'dispositions': [], 'changes': [], 'commit_message': None, 'operations': [],
-        'audience': None, 'deliverables': json.dumps(deliverables)}
 
 
 for line in sys.stdin:
@@ -78,7 +59,7 @@ for line in sys.stdin:
         task = json.loads(text.split('\n\nTask input (JSON):\n', 1)[1])
         assignment = task.get('assignment', task)
         assert 'task' in assignment, 'fixture never substitutes checklist corrections for initial execution'
-        value = report(assignment)
+        value = report(assignment, workspace)
         send({'id': frame['id'], 'result': {'turn': {'id': 'turn-1'}}})
         send({'method': 'item/completed', 'params': {'threadId': thread, 'turnId': 'turn-1',
             'item': {'type': 'agentMessage', 'text': json.dumps(value)}}})

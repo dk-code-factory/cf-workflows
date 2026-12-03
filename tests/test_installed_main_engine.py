@@ -122,6 +122,7 @@ class InstalledMainEngine(unittest.TestCase):
         provider = workspace / '.git/cf-fixture/provider'
         provider.write_text('#!' + sys.executable + '\n' + (FIXTURES / 'provider.py').read_text())
         provider.chmod(0o700)
+        shutil.copyfile(FIXTURES / 'reports.py', provider.parent / 'reports.py')
         auth = workspace / '.git/cf-fixture/auth.json'
         auth.write_text(json.dumps({'tokens': {'access_token': 'SYNTHETIC_NOT_A_CREDENTIAL',
                                              'account_id': 'fixture-account'}}))
@@ -204,22 +205,9 @@ class InstalledMainEngine(unittest.TestCase):
         workspace, spec = self.workspace(host, installed)
         process = self.start_controller(workspace, spec)
         deadline = time.monotonic() + 3600
-        result = self.dispatch(installed, workspace, 'main-' + host, deadline=deadline)
-        self.assertEqual(result['status'], 'waiting', result)
-        self.assertIn('run_id', result, result)
+        result = self.observe_root(installed, workspace, 'main-' + host, deadline)
         root = result['run_id']
-        while True:
-            current = self.dispatch(installed, workspace, 'main-' + host, deadline=deadline)
-            self.assertIn('run_id', current, current)
-            self.assertEqual(current['run_id'], root, current)
-            self.assertNotEqual(current['status'], 'blocked', current)
-            if current['engine_terminal']:
-                self.assertEqual(current['engine_status'], 'succeeded', current)
-                break
-            self.assertLess(time.monotonic(), deadline, 'full unchanged main root exceeded 3600 seconds')
-            time.sleep(min(5, max(0, deadline - time.monotonic())))
-        result = self.dispatch(installed, workspace, 'main-' + host)
-        self.assertEqual((result['status'], result['run_id']), ('engine_complete', root), result)
+        self.assertEqual(self.dispatch(installed, workspace, 'main-' + host), result)
         self.assertEqual(result['application_completion'], 'pending')
         self.assertIsNone(result['ready'])
         observed = self.qualify(host, workspace, spec, root)
@@ -230,6 +218,22 @@ class InstalledMainEngine(unittest.TestCase):
         self.assertEqual(snapshot(installed), original_package)
         self.assertFalse(self.forbidden.exists())
         self.stop_controller(workspace, process)
+
+    def observe_root(self, installed, workspace, request_id, deadline):
+        """Start can already be terminal; every observation retains one root and bound."""
+        result = self.dispatch(installed, workspace, request_id, deadline=deadline)
+        self.assertIn('run_id', result, result)
+        root = result['run_id']
+        while True:
+            self.assertLess(time.monotonic(), deadline, 'full unchanged main root exceeded 3600 seconds')
+            self.assertEqual(result['run_id'], root, result)
+            self.assertIn(result['status'], ('waiting', 'engine_complete'), result)
+            if result['engine_terminal']:
+                self.assertEqual((result['status'], result['engine_status']), ('engine_complete', 'succeeded'), result)
+                return result
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
+            result = self.dispatch(installed, workspace, request_id, deadline=deadline)
+            self.assertIn('run_id', result, result)
 
     def qualify(self, host, workspace, spec_path, root):
         spec = json.loads(spec_path.read_text())

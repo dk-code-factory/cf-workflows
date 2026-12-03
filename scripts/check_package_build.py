@@ -426,9 +426,19 @@ def installed_configuration_gate(environment):
 
 def installed_main_gate(environment, engine, work, cli):
     """Each generated host executes the full default root with its own 3600s bound."""
+    completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
+        'tests.test_main_fixture_reports.NativeReports.test_every_full_default_native_report_passes_real_first_round_acceptance'],
+        cwd=ROOT, env=environment, capture_output=True, timeout=60)
+    evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+    require(completed.returncode == 0 and re.search(r'^Ran 1 test in ', evidence, re.M)
+            and 'skipped' not in evidence, 'full main synthetic report acceptance failed: ' + evidence)
     from tests.test_installed_main_engine import build_controller
     _, controller = build_controller(engine, work, cli=cli)
     fixture_environment = {**environment, 'CF_MAIN_CONTROLLER': str(controller)}
+    if os.environ.get('CF_MAIN_ARTIFACTS'):
+        artifacts = Path(os.environ['CF_MAIN_ARTIFACTS']).resolve()
+        artifacts.mkdir(parents=True, exist_ok=True)
+        fixture_environment['CF_MAIN_ARTIFACTS'] = str(artifacts)
     methods = ('test_codex_full_default_main_original_root', 'test_claude_full_default_main_original_root')
     for method in methods:
         completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
@@ -438,7 +448,8 @@ def installed_main_gate(environment, engine, work, cli):
         require(completed.returncode == 0, 'installed full main fixture failed: ' + evidence)
         require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
                 'installed full main fixture must execute without skips: ' + evidence)
-    return {'installed_main_tests': len(methods), 'installed_main_cases': list(methods)}
+    return {'installed_main_tests': len(methods), 'installed_main_cases': list(methods),
+            'installed_main_report_tests': 1}
 
 
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):

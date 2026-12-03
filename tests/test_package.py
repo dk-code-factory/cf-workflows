@@ -696,18 +696,22 @@ class PackageBuild(unittest.TestCase):
         cli, controller = self.base / 'cli', self.base / 'fixture-controller'
         good = subprocess.CompletedProcess([], 0, b'', b'Ran 1 test in 0.1s\n\nOK\n')
         with patch('tests.test_installed_main_engine.build_controller', return_value=(cli, controller)), \
+             patch.dict(os.environ, {'CF_MAIN_ARTIFACTS': str(self.base / 'retained main evidence')}), \
              patch.object(build_check.subprocess, 'run', return_value=good) as run:
             result = build_check.installed_main_gate({'CF_PLAN_ENGINE': str(cli)}, 'source', self.base, cli)
             self.assertEqual(result['installed_main_tests'], 2)
             self.assertEqual([call.args[0][-1] for call in run.call_args_list], [
+                'tests.test_main_fixture_reports.NativeReports.test_every_full_default_native_report_passes_real_first_round_acceptance',
                 'tests.test_installed_main_engine.InstalledMainEngine.test_codex_full_default_main_original_root',
                 'tests.test_installed_main_engine.InstalledMainEngine.test_claude_full_default_main_original_root'])
             self.assertTrue(all(call.kwargs['timeout'] == 3780 and
-                call.kwargs['env']['CF_MAIN_CONTROLLER'] == str(controller) for call in run.call_args_list))
+                call.kwargs['env']['CF_MAIN_CONTROLLER'] == str(controller) and
+                call.kwargs['env']['CF_MAIN_ARTIFACTS'] == str(self.base / 'retained main evidence')
+                for call in run.call_args_list[1:]))
             for bad in (subprocess.CompletedProcess([], 1, b'', b'failure'),
                         subprocess.CompletedProcess([], 0, b'', b'Ran 1 test in 0.1s\nOK (skipped=1)\n'),
                         subprocess.CompletedProcess([], 0, b'', b'Ran 0 tests in 0.1s\nOK\n')):
-                run.side_effect = [good, bad]
+                run.side_effect = [good, good, bad]
                 with self.assertRaises(build_check.BuildCheckError):
                     build_check.installed_main_gate({'CF_PLAN_ENGINE': str(cli)}, 'source', self.base, cli)
 
