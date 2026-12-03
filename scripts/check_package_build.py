@@ -427,7 +427,7 @@ def installed_configuration_gate(environment):
 def installed_main_gate(environment, engine, work, cli):
     """Each generated host executes the full default root with its own 3600s bound."""
     completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
-        'tests.test_main_fixture_reports.NativeReports.test_every_full_default_native_report_passes_real_first_round_acceptance'],
+        'tests.test_main_fixture_reports.NativeReports.test_full_default_reports_finish_and_invalidate_only_on_real_findings'],
         cwd=ROOT, env=environment, capture_output=True, timeout=60)
     evidence = (completed.stderr + completed.stdout).decode(errors='replace')
     require(completed.returncode == 0 and re.search(r'^Ran 1 test in ', evidence, re.M)

@@ -132,9 +132,16 @@ func run() error {
 	}
 	executor.RoleRunner = runner.RunnerForRoles
 	executor.Boundary = &boundary{workspace: workspace, python: os.Args[2], driver: os.Args[3], spec: os.Args[4]}
-	server := &controller.Server{Dir: store.Dir, Store: store, Executor: executor, Workers: workers}
+	server := configuredServer(cfg, store, executor, workers)
 	return server.Serve(ctx)
 }
+
+func configuredServer(cfg clirunner.Config, store *workflows.SQLiteStore, executor *workflows.Executor, workers *workflows.WorkerManager) *controller.Server {
+	return &controller.Server{Dir: store.Dir, Store: store, Executor: executor, Workers: workers,
+		Operational: cfg.Controller, MaxQueued: cfg.Controller.MaxQueued, MaxRuns: cfg.Controller.MaxRuns,
+		RunTimeout: cfg.Controller.Timeout()}
+}
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

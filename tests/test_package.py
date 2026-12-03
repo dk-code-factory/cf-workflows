@@ -701,7 +701,7 @@ class PackageBuild(unittest.TestCase):
             result = build_check.installed_main_gate({'CF_PLAN_ENGINE': str(cli)}, 'source', self.base, cli)
             self.assertEqual(result['installed_main_tests'], 2)
             self.assertEqual([call.args[0][-1] for call in run.call_args_list], [
-                'tests.test_main_fixture_reports.NativeReports.test_every_full_default_native_report_passes_real_first_round_acceptance',
+                'tests.test_main_fixture_reports.NativeReports.test_full_default_reports_finish_and_invalidate_only_on_real_findings',
                 'tests.test_installed_main_engine.InstalledMainEngine.test_codex_full_default_main_original_root',
                 'tests.test_installed_main_engine.InstalledMainEngine.test_claude_full_default_main_original_root'])
             self.assertTrue(all(call.kwargs['timeout'] == 3780 and

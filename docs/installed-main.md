@@ -81,7 +81,9 @@ against a verified archive of those production packages. The command's own
 source and binary digests are recorded separately; it is excluded from the
 installed plugin. Its explicit boundary invokes the installed real Python
 helpers and SQLite ledger with a read-only synthetic GitHub port. Every
-unconfigured effect fails. Native turns use the real runner against a synthetic
+unconfigured effect fails. The port supplies only captured PR evidence,
+exact-head successful CI and the exact configured repository merge-requirements
+query; it rejects other queries, variables and mutations. Native turns use the real runner against a synthetic
 app-server protocol process with skill-discovery controls. No real provider,
 SDK, authentication store, container or publication service runs.
 
@@ -97,6 +99,15 @@ The selected response stage runs its responder once and later reuses it; the
 independent verifier and empty-findings fixer each retain a separate session.
 The package gate runs both hosts; the source-enabled package test repeats
 that complete gate independently.
+
+Before a full root, a fast real-helper check accepts all eleven reports,
+settles responses and checks CI, final coverage and application readiness. An
+empty finding verification preserves earlier feedback-fix coverage; a later
+actual finding invalidates the earlier fix and verifier. The fixture controller
+uses the same configured operational limits as the stock CLI, including the
+declared two-hour run timeout; the independent root observation bound remains
+3600 seconds. A source-bound Go test checks the actual server configuration
+before the controller binary is built.
 
 Historical candidate commits `152df53aba955aef359ea58440c77c894a70f580` and
 `3472e6ee48e2a46112e93e19cbad840437b158d7` and their full harness were unavailable

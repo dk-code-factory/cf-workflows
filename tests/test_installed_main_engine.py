@@ -44,11 +44,15 @@ def build_controller(engine, work, *, cli=None):
     command.mkdir()
     harness = FIXTURES / 'controller.go'
     shutil.copyfile(harness, command / 'main.go')
+    shutil.copyfile(FIXTURES / 'controller_test.go', command / 'main_test.go')
     binary = work / 'bin/cf-main-fixture'
     metadata = 'github.com/dk-code-factory/agent-workflow/internal/buildinfo.'
     ldflags = (f'-X {metadata}Commit={build_check.TOOLCHAIN_COMMIT} -X {metadata}Dirty=false '
                f'-X {metadata}SourceFingerprint={fingerprint}')
     try:
+        checked = subprocess.run(['go', 'test', './cmd/cf-main-fixture'], cwd=source,
+            env={**os.environ, **build_check.GO_ENV}, capture_output=True, timeout=120)
+        build_check.require(checked.returncode == 0, checked.stderr.decode() + checked.stdout.decode())
         result = subprocess.run(['go', 'build', '-ldflags', ldflags, '-o', str(binary), './cmd/cf-main-fixture'],
             cwd=source, env={**os.environ, **build_check.GO_ENV}, capture_output=True, timeout=600)
         build_check.require(result.returncode == 0, result.stderr.decode())
@@ -126,7 +130,7 @@ class InstalledMainEngine(unittest.TestCase):
         auth = workspace / '.git/cf-fixture/auth.json'
         auth.write_text(json.dumps({'tokens': {'access_token': 'SYNTHETIC_NOT_A_CREDENTIAL',
                                              'account_id': 'fixture-account'}}))
-        (workspace / 'agents.yml').write_text('agent-runtime: selected\nagents:\n  selected:\n'
+        (workspace / 'agents.yml').write_text('controller: {run-timeout: 2h}\nagent-runtime: selected\nagents:\n  selected:\n'
             '    provider: codex-app-server\n    sandbox: workspace-write\n    model: configured-codex\n'
             '    command: ' + json.dumps(str(provider)) + '\n'
             '    authentication: {mode: native, credential-file: ' + json.dumps(str(auth)) + '}\n')
@@ -141,7 +145,8 @@ class InstalledMainEngine(unittest.TestCase):
         git('remote', 'add', 'origin', 'https://github.com/fixture/repository.git')
         git('update-ref', 'refs/remotes/origin/main', target)
         evidence = {'metadata': {'html_url': 'https://github.com/fixture/repository/pull/7', 'number': 7,
-            'state': 'open', 'merged': False, 'draft': False, 'title': 'Set fixture value to 2',
+            'state': 'open', 'merged': False, 'draft': False, 'mergeable': True, 'mergeable_state': 'clean',
+            'title': 'Set fixture value to 2',
             'body': 'The fixture value was stale.', 'updated_at': 'fixture-time',
             'user': {'id': 1, 'login': 'fixture'},
             'head': {'sha': head, 'ref': 'fix', 'repo': {'full_name': 'fixture/repository'}},
