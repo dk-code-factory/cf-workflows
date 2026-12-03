@@ -12,7 +12,7 @@ control-flow cases run on the original project; the public host route has its
 own mandatory recorded-engine gate. The workflow fixture interpreter cannot
 bypass an installed host dispatcher.
 
-The executable procedure is `dk-config` with `mode: explain`. Custom prompts
+The executable explanation procedure is `dk-config` with `mode: explain`. Custom prompts
 now pass the shared semantic loop before that explanation. The installed
 validator and durable questions use the checked-in `assess-validate.yml` and
 `assess-clarify.yml` leaves, under their genuine typed session purposes. The
@@ -21,6 +21,8 @@ match effective engine controls. Configuration writes and supplied-skill dispatc
 remain separate obligations. Other entries expose their existing local admission
 contracts through the versioned ingress below; they do not claim substantive
 execution or completed semantic assessment when their target procedure is blocked.
+The shared ingress also provides the [default PR-fix main route](installed-main.md)
+through `phase: run`, retaining the unchanged main workflow and its original root.
 
 The public workflow input envelope contains `mode`, `prompt`, optional `model`
 and `turns`, and this private `input` object:
@@ -175,7 +177,8 @@ Every generated public entry accepts this additional envelope:
 The deployment shown is schematic and must satisfy the complete existing contract.
 Required inputs are `schema_version` (integer 1), exact `kind`, `request`,
 `deployment`, and `configuration` (captured document or null). Optional fields are
-`invocation`, `entry_inputs` and `phase` (`inspect` or `admit`, default `admit`).
+`invocation`, `entry_inputs` and `phase` (`inspect`, `admit` or the `dk-pr-fix`-only
+`run`, default `admit`).
 `entry_inputs` accepts only `options` and `controls`. Unknown fields reject at
 every level. No arbitrary workflow inputs, internal assignment, role, definition,
 result coordinate, provider launcher or policy override is accepted.
@@ -202,7 +205,9 @@ rules, including existing option validation and source provenance:
 `controls` is permitted only for configuration-family entries that declare those
 controls; other entries reject it. The existing `dk-config` explanation envelope
 above is the supported substantive explanation route and is unchanged. The new
-ingress requests admission and returns `target_execution: not_requested`.
+ingress's `inspect` and `admit` phases request admission and return
+`target_execution: not_requested`. The narrow PR-fix `run` phase is described
+separately below and in [installed main execution](installed-main.md).
 
 ### Prospective public plans
 

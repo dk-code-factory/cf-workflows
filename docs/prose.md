@@ -251,8 +251,8 @@ references, two composed finalizers, and the verbatim copy of the edit checks.
 
 - Agent Workflow [#129](https://github.com/dk-code-factory/agent-workflow/issues/129)
   and [#130](https://github.com/dk-code-factory/agent-workflow/issues/130) are
-  merged on its main branch. The plugin pins development version 0.2.12 and
-  an exact post-tag source commit; neither entry has released runtime
+  merged on its main branch. The plugin pins development version 0.2.14 and
+  an exact merged source commit; neither entry has released runtime
   qualification here. No local controller or launcher
   stands in. The entry workflows pass `agent-workflow validate` and
   `plugin check` from that unreleased main source only.

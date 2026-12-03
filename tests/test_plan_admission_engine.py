@@ -15,7 +15,7 @@ from cf_workflows import dk_pr_fix
 from scripts import check_package_build as build_check
 
 # Calculated from every tracked byte/mode at the exact development source pin.
-SOURCE_FINGERPRINT = '9bc18af2d7e604912b7f0869b2e89cd09ce295e7413eddcca19419f43d3ad157'
+SOURCE_FINGERPRINT = '7153624889d842d13c595850ec7a8b8d0154e1224b00ce6adc240b1a960702fc'
 CONFIG = b'''agent-runtime: reader
 agents:
   reader:
@@ -140,7 +140,7 @@ class EngineFixtures(unittest.TestCase):
                                  ('none', 'not_checked', 'not_checked'))
                 self.assertEqual(report['engine_identity'], 'verified_from_build_metadata')
                 self.assertEqual({key: report['build'][key] for key in ('commit', 'version', 'dirty', 'source_fingerprint')},
-                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.12', 'dirty': 'false',
+                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.14', 'dirty': 'false',
                      'source_fingerprint': SOURCE_FINGERPRINT})
                 return report
             positive = request(workspace)

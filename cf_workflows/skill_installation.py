@@ -120,10 +120,10 @@ def _retain(receipt, key):
 def prepare(admitted, install, namespace, roots, inputs, entry):
     """Return a content-addressed derived install plus its exact staged bytes; no writes."""
     from .dk_pr_fix import closure_digests, verify_installation
-    source_digest = verify_installation(install)
     bindings = [item for item in skills.session_plan(admitted)['occurrences'] if item['skills']]
     if not bindings:
         return None
+    source_digest = verify_installation(install)
     install, namespace = Path(install), Path(namespace)
     source_files = closure_digests(install)
     templates = admission.load_json((install / TEMPLATE).read_bytes())

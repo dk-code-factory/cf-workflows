@@ -297,8 +297,10 @@ def _fingerprint(snapshot, task, ledger=None):
     result = fingerprint(snapshot, task)
     if ledger is not None and task["kind"] in {"verification", "fix"} and task["id"] != "ci_repair":
         originals = candidates(ledger.root, ledger, None)
+        # An empty verification adds no finding verdict. It must not invalidate
+        # earlier fixes of feedback when the reviewed source and findings agree.
         verification = [dict(row) for row in ledger.db.execute(
-            "SELECT reference,report FROM accepted_reports WHERE kind='verification' ORDER BY rowid")] if task["kind"] == "fix" else []
+            "SELECT reference,report FROM accepted_reports WHERE kind='verification' ORDER BY rowid")] if task["kind"] == "fix" and originals else []
         result = digest([result, originals, verification])
     from . import ci_retry
     if ledger is not None and ci_retry.role(task):

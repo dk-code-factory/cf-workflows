@@ -92,8 +92,8 @@ class Descriptor(unittest.TestCase):
         cases = {
             'unknown field': DESCRIPTOR + 'launcher: scripts/run\n',
             'duplicate key': DESCRIPTOR + 'name: other\n',
-            'version range': DESCRIPTOR.replace('engine-version: 0.2.12', 'engine-version: ^0.2.12'),
-            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.12', 'engine-version: v0.2.12'),
+            'version range': DESCRIPTOR.replace('engine-version: 0.2.14', 'engine-version: ^0.2.14'),
+            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.14', 'engine-version: v0.2.14'),
             'leading zero prerelease': DESCRIPTOR.replace('version: 0.1.1', 'version: 0.1.0-01'),
             'one host': DESCRIPTOR.replace('[codex, claude]', '[codex]'),
             'unknown host': DESCRIPTOR.replace('[codex, claude]', '[codex, claude, cursor]'),
@@ -148,7 +148,7 @@ class HostDispatcherDescriptor(unittest.TestCase):
         text = b'''schema-version: 1
 name: cf-workflows
 version: 0.1.1
-engine-version: 0.2.12
+engine-version: 0.2.14
 hosts:
     - codex
     - claude
@@ -638,7 +638,7 @@ if FAULT == 'altered':
 if FAULT == 'guidance':
     files['skills/dk-pr-fix/SKILL.md'] = b'generated only'
 listed = sorted(set(files) - {{'plugin.yaml'}} | ({{'notes'}} if FAULT == 'descriptor' else set()))
-files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.12\n'
+files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.14\n'
                         'resources:\n' + ''.join('    - ' + path + '\n' for path in listed)).encode()
 tree = {{name + '/plugins/' + name + '/' + path: data for path, data in files.items()}}
 tree[name + '/.agents/plugins/marketplace.json'] = b'{{}}'
@@ -649,7 +649,7 @@ with zipfile.ZipFile(buffer, 'w') as archive:
         if FAULT == 'zip' and path.endswith('LICENSE'):
             continue
         archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), tree[path])
-report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.12', 'targets': targets,
+report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.14', 'targets': targets,
           'source_digest': '0' * 64, 'package_digest': '1' * 64, 'archive': name + '-' + version + '.zip'}}
 if FAULT == 'timestamp':
     report['built_at'] = time.time_ns()
@@ -691,6 +691,29 @@ class PackageBuild(unittest.TestCase):
 
     def invocations(self, log):
         return [json.loads(line)[:2] for line in log.read_text().splitlines()] if log.exists() else []
+
+    def test_full_main_gate_requires_both_generated_hosts_without_skips(self):
+        cli, controller = self.base / 'cli', self.base / 'fixture-controller'
+        good = subprocess.CompletedProcess([], 0, b'', b'Ran 1 test in 0.1s\n\nOK\n')
+        with patch('tests.test_installed_main_engine.build_controller', return_value=(cli, controller)), \
+             patch.dict(os.environ, {'CF_MAIN_ARTIFACTS': str(self.base / 'retained main evidence')}), \
+             patch.object(build_check.subprocess, 'run', return_value=good) as run:
+            result = build_check.installed_main_gate({'CF_PLAN_ENGINE': str(cli)}, 'source', self.base, cli)
+            self.assertEqual(result['installed_main_tests'], 2)
+            self.assertEqual([call.args[0][-1] for call in run.call_args_list], [
+                'tests.test_main_fixture_reports.NativeReports.test_full_default_reports_finish_and_invalidate_only_on_real_findings',
+                'tests.test_installed_main_engine.InstalledMainEngine.test_codex_full_default_main_original_root',
+                'tests.test_installed_main_engine.InstalledMainEngine.test_claude_full_default_main_original_root'])
+            self.assertTrue(all(call.kwargs['timeout'] == 3780 and
+                call.kwargs['env']['CF_MAIN_CONTROLLER'] == str(controller) and
+                call.kwargs['env']['CF_MAIN_ARTIFACTS'] == str(self.base / 'retained main evidence')
+                for call in run.call_args_list[1:]))
+            for bad in (subprocess.CompletedProcess([], 1, b'', b'failure'),
+                        subprocess.CompletedProcess([], 0, b'', b'Ran 1 test in 0.1s\nOK (skipped=1)\n'),
+                        subprocess.CompletedProcess([], 0, b'', b'Ran 0 tests in 0.1s\nOK\n')):
+                run.side_effect = [good, good, bad]
+                with self.assertRaises(build_check.BuildCheckError):
+                    build_check.installed_main_gate({'CF_PLAN_ENGINE': str(cli)}, 'source', self.base, cli)
 
     def test_identical_builds_ship_exactly_the_closure_and_generated_assets(self):
         cli, log = self.toolchain()
@@ -814,6 +837,7 @@ class PackageBuild(unittest.TestCase):
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -861,6 +885,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -886,6 +911,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -911,6 +937,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'incoming review fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -936,6 +963,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'captured plan fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -964,6 +992,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -994,6 +1023,7 @@ class PackageBuild(unittest.TestCase):
                         return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', evidence)
                     return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK\n')
                 with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -1033,6 +1063,7 @@ class PackageBuild(unittest.TestCase):
                                   else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.') else b'')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
                     with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                          patch.object(build_check.subprocess, 'run', side_effect=gate):
                         error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                         with self.assertRaises(error):
@@ -1069,6 +1100,7 @@ class PackageBuild(unittest.TestCase):
                                   else b'Ran 1 test in 0.01s\n\nOK\n')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
                     with patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch.object(build_check, 'installed_main_gate', return_value={'installed_main_tests': 2}), \
                             patch.object(build_check.subprocess, 'run', side_effect=gate):
                         error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                         with self.assertRaises(error):
