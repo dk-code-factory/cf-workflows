@@ -25,4 +25,3 @@ def report(assignment, workspace):
             'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}], 'blockers': [],
         'dispositions': [], 'changes': [], 'commit_message': None, 'operations': [],
         'audience': None, 'deliverables': json.dumps(deliverables)}
-
