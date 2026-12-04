@@ -50,6 +50,9 @@ contains source and configuration identities and each test's ID, outcome and
 duration. Child output, traceback text, skip reasons and subtest parameters stay
 in the temporary raw report. A missing report is explicitly recorded as missing;
 the public artifact is not a reusable full runner receipt.
+For failed or errored tests, it can also include validated test-file paths and
+line numbers from structured worker frames. Only the test's own source file
+is allowed; exception messages, source lines and traceback text remain private.
 
 The Python 3.12 acceptance job still executes its referenced tests separately.
 It cannot reuse receipts from a different interpreter. Shared verified build

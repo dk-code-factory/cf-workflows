@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
@@ -86,6 +87,48 @@ class ParallelCI(unittest.TestCase):
                         '--report', str(source), '--output', str(destination)]), 1)
                     self.assertEqual(json.loads(destination.read_text()), {
                         'format': test_piece_summary.FORMAT, 'outcome': outcome, 'pieces': []})
+
+    def test_failure_locations_allow_only_owned_test_source_coordinates(self):
+        with tempfile.TemporaryDirectory(prefix='parallel-ci-frames-') as directory:
+            root = Path(directory)
+            (root / 'tests').mkdir()
+            source = ('import unittest\nclass Case(unittest.TestCase):\n'
+                      ' def test_failed(self):\n  self.fail("private assertion text")\n')
+            (root / 'tests/test_fixture.py').write_text(source)
+            frame = {'path': 'tests/test_fixture.py', 'line': 4}
+            test = {'id': 'test_fixture.Case.test_failed', 'outcome': 'failed',
+                    'failure_frames': [frame, frame]}
+            with patch.object(test_piece_summary, 'ROOT', root):
+                self.assertEqual(test_piece_summary.failure_locations(test), [frame])
+                for path in ('/tmp/test_fixture.py', '/home/runner/test_fixture.py',
+                             '../tests/test_fixture.py', 'tests/../tests/test_fixture.py',
+                             'tests//test_fixture.py', 'tests\\test_fixture.py',
+                             'tests/test_other.py', 'tests/test_fixture.py\x1b[31m',
+                             'ｔests/test_fixture.py', 'tests/test_ﬁxture.py', None, ['secret']):
+                    with self.subTest(path=path):
+                        self.assertEqual(test_piece_summary.failure_locations(
+                            {**test, 'failure_frames': [{'path': path, 'line': 4}]}), [])
+                for line in (None, True, False, -1, 0, 5, 1.5, '4', 10 ** 100):
+                    with self.subTest(line=line):
+                        self.assertEqual(test_piece_summary.failure_locations(
+                            {**test, 'failure_frames': [{**frame, 'line': line}]}), [])
+                for frames in ('malicious traceback\x1b[31m', {}, None, [None],
+                               [{**frame, 'source': 'private source text'}]):
+                    with self.subTest(frames=frames):
+                        self.assertEqual(test_piece_summary.failure_locations(
+                            {**test, 'failure_frames': frames}), [])
+                for test_id in ('test_fixture.Other.test_failed', 'test_fixture.Case.test_absent',
+                                'test_fixture.Case.helper', 'test_fixture.Ｃase.test_failed',
+                                'test_fixture.Case.test_failed\x1b[31m', '../test_fixture.Case.test_failed'):
+                    with self.subTest(test_id=test_id):
+                        self.assertEqual(test_piece_summary.failure_locations({**test, 'id': test_id}), [])
+                self.assertEqual(test_piece_summary.failure_locations({**test, 'outcome': 'passed'}), [])
+                foreign = root / 'foreign.py'
+                foreign.write_text(source)
+                (root / 'tests/test_link.py').symlink_to(foreign)
+                self.assertEqual(test_piece_summary.failure_locations({
+                    **test, 'id': 'test_link.Case.test_failed',
+                    'failure_frames': [{'path': 'tests/test_link.py', 'line': 4}]}), [])
 
 
 if __name__ == '__main__':
