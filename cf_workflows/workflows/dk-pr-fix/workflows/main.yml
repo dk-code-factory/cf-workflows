@@ -8,6 +8,10 @@ name: cf-workflows:dk-pr-fix
         # State-namespace path of the staged private request: requests/<sha256>.json.
         type: string
         required: true
+      assignment_contract:
+        # Explicit model-delivery protocol choice; grants no execution authority.
+        type: string
+        default: legacy
       tasks:
         type: array
         default:
@@ -196,6 +200,7 @@ jobs:
       payload:
         snapshot: ${{ needs.request.outputs.result.snapshot }}
         controls:
+          assignment_contract: ${{ inputs.assignment_contract }}
           tasks: ${{ inputs.tasks }}
           finalizers: ${{ inputs.finalizers }}
           reviewers: ${{ inputs.reviewers }}

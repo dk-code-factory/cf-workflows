@@ -352,8 +352,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     pr = identity(request["pr"])
     instructions = text(request.get("instructions"), "exact original instruction")
     execution_fingerprint = text(execution_fingerprint, "admitted execution fingerprint")
-    if not isinstance(controls, dict) or set(controls) - {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method", "settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry", "prompts", "policy", "supplied_bindings"}:
+    if not isinstance(controls, dict) or set(controls) - {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method", "settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry", "prompts", "policy", "supplied_bindings", "assignment_contract"}:
         raise ValueError("unsupported YAML preparation input")
+    from .initial_candidate import CONTRACT, version, validate_plan
+    assignment_contract = version(controls.get("assignment_contract", "legacy"))
     mode = controls.get("mode", "fix")
     if mode not in MODES:
         raise ValueError("unsupported plan mode")
@@ -411,7 +413,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         raise ValueError("five explicit native definitions required")
     options = {key: value for key, value in controls.items()
                if key not in {"settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry",
-                              "prompts", "policy", "supplied_bindings"}}
+                              "prompts", "policy", "supplied_bindings", "assignment_contract"}}
     prompts = custom_prompts(controls.get("prompts", []))
     policy = custom_policy(controls.get("policy", {}))
     allowed_options = {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method",
@@ -463,9 +465,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     if request.get("maintain_other"):
         authorizations["maintain_other"] = auth(request["maintain_other"])
     logical_run = request.get("logical_run", "pr_" + digest(pr)[:32])
-    state_directory(root, create=True)
-    ledger = Ledger(root, logical_run, pr["url"])
-    ledger.close()
+    if assignment_contract == "legacy":
+        state_directory(root, create=True)
+        ledger = Ledger(root, logical_run, pr["url"])
+        ledger.close()
     adapters = controls.get("adapters", {})
     tasks, stages = [], []
     if mode == "review" and request.get("maintain_other"):
@@ -727,6 +730,18 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
             # Ordered by stable occurrence, so reordering reviewers keeps the round.
             "review_contract": digest(sorted((task for task in tasks if task["kind"] in {"review", "verification"}),
                                              key=lambda task: task["id"]))}
+    if "assignment_contract" in controls:
+        plan["assignment_contract"] = assignment_contract
+    if assignment_contract == CONTRACT:
+        if entry:
+            raise ValueError("strict assignment contract is declared only by dk-pr-fix")
+        for task in tasks:
+            task["assignment_contract"] = CONTRACT
+    validate_plan(plan)
+    if assignment_contract == CONTRACT:
+        state_directory(root, create=True)
+        with Ledger(root, logical_run, pr["url"]):
+            pass
     source = Path(__file__).resolve().parent.parent
     plan["helper_manifest"] = _helper_manifest(source)
     for task in tasks:

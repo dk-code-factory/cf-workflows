@@ -46,6 +46,8 @@ def dispatch(context, engine, *, retained_root=None):
             name == 'dk-pr-feedback-read', 'inputs.component_controls',
             'baseline component controls are an inspect-only dk-pr-feedback-read option')
     admission.resolve_request(inputs['request'])
+    admission.require('assignment_contract' not in inputs['request'] or name == 'dk-pr-fix',
+                      'inputs.request.assignment_contract', 'assignment contracts are declared only by dk-pr-fix')
     admission.resolve_deployment(inputs['deployment'])
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])

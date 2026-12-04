@@ -918,7 +918,7 @@ def pr_identity(raw, path):
 
 def resolve_request(request):
     """A request targets a pull request or, with no invented PR, a whole repository."""
-    fields(request, 'request', ('instructions',), ('pr', 'repository', 'logical_run', 'authorizations', 'upstream', 'continuations'))
+    fields(request, 'request', ('instructions',), ('pr', 'repository', 'logical_run', 'authorizations', 'upstream', 'continuations', 'assignment_contract'))
     require(('pr' in request) != ('repository' in request), 'request', 'target exactly one of pr or repository')
     if 'pr' in request:
         pr = pr_identity(request['pr'], 'request.pr')
@@ -945,6 +945,11 @@ def resolve_request(request):
         grants[action] = {key: text(value[key], f'{where}.{key}') for key in ('request_id', 'instruction', 'source')}
     result = {'pr': pr, 'upstream': upstream, 'original_instructions': instructions,
               'logical_run': logical_run, 'authorizations': grants}
+    if 'assignment_contract' in request:
+        require(isinstance(request['assignment_contract'], str) and
+                request['assignment_contract'] in ('legacy', 'cf-initial-assignment-v1'),
+                'request.assignment_contract', 'unsupported assignment contract')
+        result['assignment_contract'] = request['assignment_contract']
     if 'continuations' in request:
         raw = request['continuations']
         require(isinstance(raw, list) and len(raw) <= 64, 'request.continuations',
@@ -1656,6 +1661,8 @@ def _finish(prepared, capability_record):
                       'authorizations': original['authorizations']}
     if 'continuations' in original:
         request_record['continuations'] = original['continuations']
+    if 'assignment_contract' in original:
+        request_record['assignment_contract'] = original['assignment_contract']
     if original['pr'] is None:
         request_record['repository'] = original['repository']
     resource_record = {'configured': resources, 'guidance': guidance, 'roles': catalog,
