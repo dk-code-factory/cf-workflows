@@ -246,8 +246,9 @@ cases.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130) and
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139) are on
   its `main`, and `agent-workflow plugin check` and `validate` built from that
-  source accept the three workflows. The descriptor pins development version
-  `0.2.12` and exact post-tag source, without released runtime qualification here
+  source accept the three workflows. The descriptor uses the
+  [current development engine pin](packaging.md#current-development-engine-pin),
+  without released runtime qualification here
   ([packaging](packaging.md#what-remains-blocked)). The three inventory rows
   stay `not_implemented`. No local controller or launcher
   stands in for the engine.

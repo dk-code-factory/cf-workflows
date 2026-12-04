@@ -427,8 +427,9 @@ along with persistent-state support from
 [#149](https://github.com/dk-code-factory/agent-workflow/issues/149). The
 installed YAML now consumes that declaration. Remaining acceptance gates:
 
-- **Engine release qualification.** The plugin pins development version
-  `0.2.12` and exact post-tag source. No released artifact has been qualified
+- **Engine release qualification.** The plugin uses the
+  [current development engine pin](packaging.md#current-development-engine-pin).
+  No released artifact has been qualified
   here for the installed package, isolated native sessions and persistent state.
   Supported relocated runs and separate verifier sessions remain unqualified.
 - **Packaged fixture execution.** The toolchain integration and scripted

@@ -207,7 +207,10 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`63c5cde219c723439f089cf715ec61ca3c0fb1b8`. That source contains:
+`a9de1b419603f18093b8fd31f098bcc2984e3b9d` (embedded version `0.2.14`), recorded
+in the [current development pin](packaging.md#current-development-engine-pin).
+Existing fixture evidence keeps its recorded source attribution; this pin change
+supplies no new fixture or released-runtime qualification. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
@@ -281,7 +284,10 @@ and fail-closed unconfigured fixture operations.
 ## Verified combinations
 
 **None.** No host, provider and engine combination has been verified, and
-`verified_combinations` is empty. Status on 2026-12-01:
+`verified_combinations` is empty. The following historical status snapshot is
+from 2026-12-01. The
+[current development pin](packaging.md#current-development-engine-pin) does not
+change its recorded evidence or establish a verified combination:
 
 - The plugin pins `engine-version: 0.2.12` and exact merged source
   `63c5cde219c723439f089cf715ec61ca3c0fb1b8`. The `v0.2.12` tag identifies its

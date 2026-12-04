@@ -251,11 +251,12 @@ references, two composed finalizers, and the verbatim copy of the edit checks.
 
 - Agent Workflow [#129](https://github.com/dk-code-factory/agent-workflow/issues/129)
   and [#130](https://github.com/dk-code-factory/agent-workflow/issues/130) are
-  merged on its main branch. The plugin pins development version 0.2.12 and
-  an exact post-tag source commit; neither entry has released runtime
+  merged on its main branch. The plugin uses the
+  [current development engine pin](packaging.md#current-development-engine-pin);
+  neither entry has released runtime
   qualification here. No local controller or launcher
   stands in. The entry workflows pass `agent-workflow validate` and
-  `plugin check` from that unreleased main source only.
+  `plugin check` from the recorded unreleased source only.
 - A user-supplied prose skill, such as an external replacement finalizer, needs
   a released [#139](https://github.com/dk-code-factory/agent-workflow/issues/139)
   and #16.

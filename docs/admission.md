@@ -139,7 +139,9 @@ after one level.
 
 No released engine has been qualified for these capabilities here. Agent
 Workflow #129 and #130 were closed on upstream main (`8758775`); the plugin
-pins development version 0.2.12 and an exact post-tag source commit. The vocabulary engine main
+uses the
+[current development engine pin](packaging.md#current-development-engine-pin),
+without released runtime qualification. The vocabulary engine main
 does report maps onto only one suite name, so real preflight still rejects
 ([below](#engine-capability-vocabulary)). The #138 merge-guard correction has
 landed, and the installed helpers consume it. The tests use a fail-closed fake
