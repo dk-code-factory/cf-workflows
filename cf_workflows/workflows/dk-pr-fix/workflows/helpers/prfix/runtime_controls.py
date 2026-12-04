@@ -372,10 +372,13 @@ class RuntimeComponentPort:
     def from_engine_envelope(cls, envelope):
         try:
             _keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint',))
-            _require(envelope['protocol'] == 'action-v1' and envelope['phase'] == 'execute')
+            _require(envelope['protocol'] == 'action-v1')
             context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
             _keys(envelope['input'], ('operation', 'payload'))
-            _require(envelope['input']['operation'] == 'claim' and type(envelope['input']['payload']) is dict)
+            _require((envelope['phase'] == 'execute' and envelope['input']['operation'] in
+                      ('claim', 'task_status', 'coverage', 'completion')
+                      or envelope['phase'] == 'validate_checkpoint' and envelope['input']['operation'] == 'completion')
+                     and type(envelope['input']['payload']) is dict)
             _keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation', 'operation_key'),
                   ('execution_fingerprint', 'credential_refs'))
             _require(type(context['run_id']) is str and _RUN.fullmatch(context['run_id']))

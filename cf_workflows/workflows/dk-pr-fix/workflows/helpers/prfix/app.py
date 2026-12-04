@@ -507,9 +507,9 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
         from . import initial_runtime
         verified = initial_runtime.inspect(runtime_port, inputs.get('plan'), key, candidate, plan, task, snapshot, inputs)
-    current = _current(ledger, snapshot, task) if task.get("cacheable", True) else None
-    if current and candidate is not None and not _candidate_matches(root, ledger, task, current, candidate, plan=plan):
-        current = None
+    from .initial_reuse import resolve
+    current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
+                      runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
     if current:
         return {"claim": current["id"], "invoke": False, "complete": True,
                 "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
@@ -1219,10 +1219,16 @@ def _stage_commit(root, ledger, claim_id, manifest, names, message, parent):
     return committed
 
 
-def task_status(root, provider, ledger, plan, inputs):
+def task_status(root, provider, ledger, plan, inputs, *, runtime_port=None):
     claim = _claim(ledger, inputs["claim"])
     task = _task(plan, claim["task"])
     _assignment_contract(root, plan, task, claim)
+    if plan.get("assignment_contract") == "cf-initial-assignment-v1" and claim["state"] == "complete":
+        from .initial_reuse import resolve
+        snapshot = _snapshot(root, provider, plan)
+        current = resolve(root, provider, ledger, plan, task, snapshot, inputs, runtime_port=runtime_port)
+        if not current or current["id"] != claim["id"]:
+            raise ValueError("accepted initial task no longer covers the current candidate")
     if claim["state"] != "complete" and task["required"]:
         raise ValueError("required task checklist remains incomplete")
     return {"complete": claim["state"] == "complete", "claim": claim["id"], "report": claim["report"]}
@@ -1280,12 +1286,13 @@ def review_outcome(ledger, plan, snapshot, originals, verification, missing, gat
             "approve": False, "ready": False}
 
 
-def coverage(root, provider, ledger, plan, inputs):
+def coverage(root, provider, ledger, plan, inputs, *, runtime_port=None):
     snapshot = _snapshot(root, provider, plan)
     missing = []
     for task in plan["tasks"]:
         if task["required"]:
-            current = _current(ledger, snapshot, task)
+            from .initial_reuse import resolve
+            current = resolve(root, provider, ledger, plan, task, snapshot, inputs, runtime_port=runtime_port)
             if not current:
                 missing.append(task["id"])
                 continue
