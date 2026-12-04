@@ -64,6 +64,7 @@
     {"id": "acceptance-isolation", "tier": "unit", "selectors": ["test_acceptance.Isolation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "acceptance-reuse", "tier": "unit", "selectors": ["test_acceptance.Reuse"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "acceptance-writes", "tier": "unit", "selectors": ["test_acceptance.Writes"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "acceptance-ci", "tier": "unit", "selectors": ["test_acceptance_ci.AcceptanceCI"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "admission-bootstrap", "tier": "unit", "selectors": ["test_admission.Bootstrap"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "admission-custom-inputs", "tier": "unit", "selectors": ["test_admission.CustomInputs"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "admission-default-plan", "tier": "unit", "selectors": ["test_admission.DefaultPlan"], "timeout_seconds": 30, "requires_engine": false},

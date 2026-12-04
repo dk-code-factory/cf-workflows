@@ -46,8 +46,9 @@ class CITestTiers(unittest.TestCase):
         self.assertIn('scripts/test_piece_catalog.py --json', commands['Plan unit pieces'])
         self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
-        self.assertIn('python3 -B scripts/check_acceptance.py --run',
-                      [step.get('run') for step in acceptance_steps])
+        acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
+        self.assertIn('python3 -B scripts/check_acceptance.py --run --receipts',
+                      acceptance_commands['Run acceptance pieces and verify each row'])
 
     def test_long_gate_retains_its_complete_commands_and_budget(self):
         engine = self.jobs['engine']
