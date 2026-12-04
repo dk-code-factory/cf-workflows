@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "coordinate": "workflows/native.yml/jobs/initial/steps/1",
+  "native_sha256": "50076a545cbbcfdb71e28cf44dc0d604001ab01246b1f1f2c03ac071984a4d1f",
+  "inputs": {
+    "plan": {
+      "type": "string",
+      "required": true
+    },
+    "claim": {
+      "type": "string",
+      "required": true
+    },
+    "mode": {
+      "type": "string",
+      "default": "initial"
+    },
+    "definition": {
+      "type": "string",
+      "default": ""
+    },
+    "agent": {
+      "type": "string",
+      "default": ""
+    },
+    "prompt": {
+      "type": "string",
+      "default": ""
+    },
+    "task_input": {
+      "type": "object",
+      "default": {}
+    },
+    "round": {
+      "type": "number",
+      "default": 0
+    },
+    "publication": {
+      "type": "string",
+      "default": ""
+    },
+    "turns": {
+      "type": "number",
+      "default": 8
+    }
+  },
+  "definitions": {
+    "leaf": {
+      "path": "agents/leaf.yaml",
+      "sha256": "d918f6522bcd8c3fca259bb6b90b22b790cf3cc7ecadf47ca62204569eee5312"
+    },
+    "reviewer": {
+      "path": "agents/reviewer.yaml",
+      "sha256": "8fe62fdf55e62afdbb308041b1cfcc18f53f6f7045a1d74c9880a9761a03dbd4"
+    },
+    "verifier": {
+      "path": "agents/verifier.yaml",
+      "sha256": "b8aa6800c412b45c8aabcc9dd96171b00a82aff3f64d77cc71d9acfb16dbb5e8"
+    },
+    "fixer": {
+      "path": "agents/fixer.yaml",
+      "sha256": "078172565995d3e80819006436f3b85608c833ef54a7b8ed2e8e8952a7bf0cce"
+    },
+    "audience": {
+      "path": "agents/audience.yaml",
+      "sha256": "f0e77bf7a03c4fcebe21b2b0f5db040374606fbd6e3fdec71aa6e617105403de"
+    }
+  },
+  "output_contract": {
+    "format": "json",
+    "schema": {
+      "type": "object",
+      "required": [
+        "complete",
+        "checklist",
+        "findings",
+        "evidence",
+        "blockers",
+        "dispositions",
+        "changes",
+        "commit_message",
+        "operations",
+        "audience",
+        "deliverables"
+      ],
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "checklist": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "evidence"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "An exact checklist ID from the original assignment. Never add IDs for supplemental checks or test commands; put those results in deliverables."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "incomplete"
+                ]
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text",
+              "sources",
+              "location"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "description": "IDs from this report's evidence array only. Put original report/artifact references and source IDs absent from this report in deliverables.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "location": {
+                "description": "The finding's actual location (see location_contract); null when it has none. Never a nearby changed line standing in for another location.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "kind",
+                  "path",
+                  "line",
+                  "side",
+                  "commit"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "diff",
+                      "file",
+                      "commit_message",
+                      "pr_title",
+                      "pr_description"
+                    ]
+                  },
+                  "path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "line": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "side": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "LEFT",
+                      "RIGHT",
+                      null
+                    ]
+                  },
+                  "commit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Workspace-relative current repository source file. Excludes .git, .agent-workflow and generated workflow files. Captured artifacts are context and belong in deliverables."
+              },
+              "sha256": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dispositions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "finding_id",
+              "status",
+              "reason",
+              "sources",
+              "authorization"
+            ],
+            "properties": {
+              "finding_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "rejected",
+                  "fixed",
+                  "accepted",
+                  "deferred"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "description": "IDs from this report's evidence array only. Put original report/artifact references and source IDs absent from this report in deliverables.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "authorization": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "request_id",
+                  "instruction",
+                  "source"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "instruction": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "commit_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A JSON-encoded publication operation object with kind, payload, sources and original authorization references. Return an empty array when none are proposed."
+          }
+        },
+        "audience": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "fingerprint",
+            "suitable",
+            "audience",
+            "evidence"
+          ],
+          "properties": {
+            "fingerprint": {
+              "type": "string"
+            },
+            "suitable": {
+              "type": "boolean"
+            },
+            "audience": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "deliverables": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A JSON-encoded object for task-specific deliverables, or null when absent."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -25,6 +25,7 @@ jobs:
       files:
       - helpers/
       - agents/
+      - native.yml
     steps:
     - id: action
       argv:
