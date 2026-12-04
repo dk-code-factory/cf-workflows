@@ -7,6 +7,8 @@ sessions are represented only by the reports and failures a test feeds to the
 installed helpers; nothing here starts an engine, provider or host.
 """
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import copy
 import os
 from pathlib import Path
@@ -14,6 +16,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -497,6 +500,56 @@ class LedgerMigration(unittest.TestCase):
         self.root.mkdir()
         self.path = ledger_path(state_directory(self.root, create=True), "run")
         self.path.parent.mkdir()
+
+    def test_narrowed_deadline_cannot_expand_after_another_config_change(self):
+        for name, start, original_start in (("now", None, 1000), ("anchored", 500, 500)):
+            with self.subTest(start=start):
+                with patch("prfix.core.time.time", return_value=1000):
+                    with Ledger(self.root, "run", PR_URL) as ledger:
+                        self.assertEqual(ledger.deadline(name, 1800, start=start), original_start + 1800)
+                with Ledger(self.root, "run", PR_URL) as ledger:
+                    narrowed = original_start + 60
+                    self.assertEqual(ledger.deadline(name, 60, start=900), narrowed)
+                    self.assertEqual(ledger.deadline(name, 7200, start=1000), narrowed)
+                with Ledger(self.root, "run", PR_URL) as restarted:
+                    self.assertEqual(restarted.deadline(name, 1800), narrowed)
+                    row = restarted.db.execute("SELECT value,started FROM deadlines WHERE name=?", (name,)).fetchone()
+                    self.assertEqual(tuple(row), (narrowed, original_start))
+
+    def test_concurrent_broader_deadline_waits_for_committed_narrowing(self):
+        with patch("prfix.core.time.time", return_value=1000):
+            with Ledger(self.root, "run", PR_URL) as ledger:
+                self.assertEqual(ledger.deadline("ci", 1800), 2800)
+        ready, begin, attempted = threading.Event(), threading.Event(), threading.Event()
+
+        def broader():
+            with Ledger(self.root, "run", PR_URL) as ledger:
+                ledger.db.set_trace_callback(lambda sql: attempted.set() if sql == "BEGIN IMMEDIATE" else None)
+                ready.set()
+                if not begin.wait(5):
+                    raise AssertionError("narrowing did not release the competing call")
+                return ledger.deadline("ci", 7200)
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(broader)
+            self.assertTrue(ready.wait(5), "competing connection did not initialize")
+            with Ledger(self.root, "run", PR_URL) as ledger:
+                transaction = ledger.transaction
+
+                @contextmanager
+                def contended_transaction():
+                    with transaction() as database:
+                        begin.set()
+                        self.assertTrue(attempted.wait(5), "competing call did not attempt its transaction")
+                        yield database
+
+                # The broader caller reaches BEGIN while the narrower call owns
+                # SQLite's write lock; it must read the newly committed end.
+                with patch.object(ledger, "transaction", contended_transaction):
+                    self.assertEqual(ledger.deadline("ci", 60), 1060)
+            self.assertEqual(future.result(timeout=5), 1060)
+        with Ledger(self.root, "run", PR_URL, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT value FROM deadlines WHERE name='ci'").fetchone()[0], 1060)
 
     def test_version_one_ledger_migrates_without_resetting_history(self):
         database = sqlite3.connect(self.path)
