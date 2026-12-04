@@ -1,4 +1,51 @@
-# Installed admission, prospective plans and configuration explanation
+# Installed admission and bounded public procedures
+
+## Feedback read adapter (workflow-result API dependency)
+
+The admission envelope accepts `phase: run` only for `dk-pr-feedback-read`.
+It uses that entry's existing preflight, fixed options and read-only preset,
+then preserves the public `workflows/feedback-read.yml` binding and every original
+workflow/helper/agent byte. It stages the existing private request in the normal
+package state namespace. Supplied skills, custom inputs, effective write
+permissions and other entries' execution requests refuse. `inspect` and `admit`
+retain their existing behavior.
+
+This adapter requires Agent Workflow's separately reviewed
+[`read_workflow_result` API (#333)](https://github.com/dk-code-factory/agent-workflow/pull/333).
+The dependency is not included in this adapter change: publication and merge
+must wait for a separate engine-pin update to the merged API. A missing result
+port refuses before start. Scripted API tests do not qualify an installed
+host/helper/native combination. The unchanged native catalog still requires
+stock Codex controls; Claude's unsupported reasoning-effort controls remain a
+refusal rather than a rewritten definition or guard.
+
+Before the one start, the adapter retains the original enclosing scope,
+prepared digest, exact workflow intent and both pure/configured identities.
+A lost start acknowledgement remains attempted. Reopening uses lookup of that
+original root; missing lookup or a failed result read never permits another
+start. Attempted reentry checks a canonical SHA-256 digest of the full raw input
+envelope, original scope and retained package identity before fresh admission. It observes the original
+configured capture even if workspace configuration, guidance or the current
+installation has since changed. A changed user input/capture scope or damaged
+retained package holds the request instead of rebinding it. Only fresh or
+unattempted requests perform current local/pure preparation.
+
+The private request remains in its existing content-addressed `requests` file;
+the reservation stores that reference and the full input digest instead of
+duplicating either request payload. Each exact serialized reservation must fit
+the existing 1 MiB reader bound before persistence. The attempted record is
+checked before private-request staging or start. Only required typed configured
+selection fields are retained; unrelated engine report payloads are omitted.
+
+Engine lifecycle, gate reads and readable application outputs remain separate.
+Only the trusted result portal's original-root, plan-bound declared boolean
+`complete` and `provisional` values set those application fields. A succeeded
+workflow with no readable outputs is blocked; `complete: false` remains false,
+including a settled provisional result. Empty feedback, pagination, truncation,
+source assessment and report acceptance remain the unchanged helpers' contract;
+the host never interprets snapshots or manufactures completion from their size.
+
+The existing configuration and inspection procedures follow below.
 
 The development package builder stages the canonical Python sources and
 bootstrap data beneath `host/cf_workflows`, then declares the engine-owned
@@ -311,7 +358,8 @@ inspection only reads it. Existing semantic/target reservations remain unchanged
 when they establish the original scope during migration to the common guard.
 
 The [backup/restore catalog](recovery.md) retains already-produced
-`installed-sessions` guards, target reservations, the exact v1 index, original
+`installed-sessions` guards, target and public feedback-read workflow reservations,
+the exact v1 index, original
 package receipts, bytes and file/directory modes. Missing original package
 receipts remain holds; restore never stages replacement bytes or changes session
 identities. Gates and answers remain engine-owned. Actual resumption requires the

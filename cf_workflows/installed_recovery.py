@@ -11,7 +11,7 @@ import re
 import sqlite3
 import stat
 
-from . import admission, derived_package, dk_pr_fix, package
+from . import admission, derived_package, dk_pr_fix, installed_workflow_state, package
 from .installed_semantics import SemanticTransport
 
 ROOT = r'installed-sessions/[0-9a-f]{64}'
@@ -19,15 +19,16 @@ PACKAGE = ROOT + r'/packages/[0-9a-f]{64}'
 STORE = ROOT + r'/semantic/sessions\.sqlite3'
 FILES = {'installed_outer': ROOT + r'/outer-request\.json',
          'installed_target': ROOT + r'/sessions/[0-9a-f]{64}\.json',
+         'installed_workflow': ROOT + r'/workflows/[0-9a-f]{64}\.json',
          'installed_receipt': PACKAGE + r'\.json',
          'installed_package': PACKAGE + r'/.+'}
 LOCK = re.compile(ROOT + r'/(?:outer-request\.lock|semantic/index\.lock|'
-                  r'(?:sessions|packages)/[0-9a-f]{64}\.lock)')
-STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages)/\.pending-[^/]+|'
+                  r'(?:sessions|packages|workflows)/[0-9a-f]{64}\.lock)')
+STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows)/\.pending-[^/]+|'
                      r'packages/\.package-[^/]+(?:/.*)?)')
 STAGING_DIRECTORY = re.compile(ROOT + r'/packages/\.package-[^/]+(?:/.*)?')
 SIDECAR = re.compile(STORE + r'-(?:journal|wal|shm)')
-DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages)|'
+DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows)|'
                        + PACKAGE + r'(?:/.*)?')
 
 
@@ -45,7 +46,8 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] in ('dk-config', 'dk-preferences'), 'installed_recovery', 'unsupported installed request skill')
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences', installed_workflow_state.ENTRY),
+                      'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
     for name in ('original_digest', 'host_digest', 'request_digest'):
@@ -70,6 +72,8 @@ def session(value, attempted, root, original_scope=None):
                    'result_step', 'expected_pure_identity'), ('expected_identity', 'native_role'))
     fields(value['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs'))
     stored = scope(value['intent']['scope'])
+    admission.require(stored['skill'] in ('dk-config', 'dk-preferences'),
+                      'installed_recovery', 'unsupported installed session skill')
     if original_scope is not None:
         admission.require(stored == original_scope, 'installed_recovery', 'session scope differs')
     admission.text(value['correlation_key'], 'correlation')
@@ -115,6 +119,8 @@ def index(database, root, original_scope=None):
         raise ValueError('semantic database needs one immutable scope')
     row = database.execute('SELECT content FROM request_scope WHERE singleton=1').fetchone()
     stored = scope(admission.load_json(row[0])) if row else None
+    admission.require(stored is not None and stored['skill'] in ('dk-config', 'dk-preferences'),
+                      'installed_recovery', 'unsupported installed semantic skill')
     if (stored is None or request_key(stored) != root.name or
             (original_scope is not None and stored != original_scope)):
         raise ValueError('semantic scope differs')
@@ -141,7 +147,7 @@ def index(database, root, original_scope=None):
 
 def audit(root, *, archive=False):
     """Validate one owned request, including missing-tree receipts; never repair it."""
-    original_scope, references = None, []
+    original_scope, references, workflow_identities = None, [], {}
     outer = root / 'outer-request.json'
     if outer.exists():
         record = derived_package.read(outer)
@@ -160,6 +166,16 @@ def audit(root, *, archive=False):
         if record['session']['purpose'] != 'configuration' or path.stem != root.name:
             raise ValueError('target reservation identity differs')
         references.append((key, record['session']['intent']['derived_digest'], owned))
+    for path in sorted((root / 'workflows').glob('*.json')):
+        record = derived_package.read(path)
+        # A workflow reservation always follows its outer request guard. Neither
+        # an arbitrary captured scope nor its original location selects a tree.
+        if original_scope is None or path.stem != root.name:
+            raise ValueError('workflow reservation has no matching outer request')
+        key, owned = installed_workflow_state.validate(record, root, original_scope, archive=archive)
+        identity = record['binding']['identity']
+        references.append((key, identity['digest'], owned))
+        workflow_identities[key] = identity
     path = root / 'semantic/sessions.sqlite3'
     if path.exists():
         # Foreign WAL state is not this rollback-journal v1 contract.
@@ -184,16 +200,19 @@ def audit(root, *, archive=False):
             digest(identity[name])
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
-        if (identity['name'] != admission.SUITE or identity['skill'] not in ('dk-config', 'dk-preferences') or
+        if (identity['name'] != admission.SUITE or identity['skill'] not in
+                ('dk-config', 'dk-preferences', installed_workflow_state.ENTRY) or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
         if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
             raise ValueError('preferences has no installed explanation package')
-        public = {'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml'}
-        if identity['workflow'] not in (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml', 'workflows/main.yml',
-                                        'workflows/assess-validate.yml',
-                                        'workflows/assess-clarify.yml'):
+        public = {'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
+                  installed_workflow_state.ENTRY: installed_workflow_state.WORKFLOW}
+        allowed = ((installed_workflow_state.WORKFLOW,) if identity['skill'] == installed_workflow_state.ENTRY else
+                   (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
+                    'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
+        if identity['workflow'] not in allowed:
             raise ValueError('unsupported derived package workflow')
         if original_scope is not None:
             expected = admission.digest({'source': original_scope['original_digest'], 'host': original_scope['host_digest'],
@@ -208,6 +227,8 @@ def audit(root, *, archive=False):
     for key, expected, _ in references:
         if key not in receipts or receipts[key]['digest'] != expected:
             raise ValueError('session has no matching original package receipt')
+        if key in workflow_identities and receipts[key] != workflow_identities[key]:
+            raise ValueError('workflow capture differs from original package receipt')
     for path in sorted((root / 'packages').glob('*')):
         if not path.is_dir() or path.name.startswith('.'):
             continue
@@ -246,7 +267,7 @@ def locks(home):
             if not re.fullmatch(r'[0-9a-f]{64}', root.name):
                 continue  # The state audit will reject an unknown request path.
             candidates.extend((root / 'outer-request.lock', root / 'semantic/index.lock'))
-            for name in ('semantic', 'sessions', 'packages'):
+            for name in ('semantic', 'sessions', 'packages', 'workflows'):
                 container = root / name
                 dk_pr_fix._state_directory_chain(container)
                 if name != 'semantic':
