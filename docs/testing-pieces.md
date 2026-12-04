@@ -152,6 +152,25 @@ engine checks tens of seconds. Record actual test IDs, outcomes and durations;
 split slow cases instead of treating a larger timeout as a speed improvement.
 Skipped, absent, timed-out or failing required tests do not establish success.
 
+## Private Python caches
+
+Each runner piece starts with its own `PYTHONPYCACHEPREFIX`; nested Python helpers
+inherit that prefix and `PYTHONDONTWRITEBYTECODE=1`. First-party source therefore
+does not read ignored checkout bytecode, including same-size edits that preserve
+the integer source timestamp.
+
+Before startup, the runner copies existing normal stdlib cache entries for the
+current interpreter tag into that private prefix and makes each copy read-only.
+This avoids recompiling trusted interpreter code on every helper startup without
+sharing mutable cache files between pieces. Both resolved source and cache paths
+must remain in the actual interpreter's stdlib locations and outside the checkout.
+Site/dist packages are excluded. Cache entries come from normal stdlib locations,
+not from an inherited `PYTHONPYCACHEPREFIX`.
+If an optional stdlib entry is absent, Python compiles it without writing a cache.
+External interpreter contents retain their existing trust boundary; the copies
+do not establish dependency provenance. Receipts record the cache-policy version
+and stdlib locations; random private cache paths remain outside reusable context.
+
 ## Delivery order
 
 Each deliverable below belongs in a separate small PR. Independent work may run

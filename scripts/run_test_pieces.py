@@ -13,9 +13,11 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 import traceback
@@ -24,6 +26,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LOG_BYTES = 1024 * 1024
+PYTHON_CACHE_MODE = 'private-stdlib-copy-v1'
 SELECTOR = re.compile(r'^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$')
 COMPONENT_ENGINE_ENV = ('CF_PLAN_ENGINE', 'CF_ASSESS_ENGINE', 'CF_CONFIG_ENGINE',
                         'CF_REVIEW_SKILL_ENGINE', 'CF_SKILL_ENGINE')
@@ -152,11 +155,60 @@ def _base_environment(root, run_id):
     return environment
 
 
+def _interpreter_cache_roots():
+    return tuple(sorted({Path(sysconfig.get_path(name)).absolute()
+                         for name in ('stdlib', 'platstdlib')}))
+
+
+def _seed_interpreter_cache(root, prefix):
+    """Copy existing normal stdlib caches into a private read-only snapshot.
+
+    Source remains uncached. External interpreter contents retain their existing
+    trust boundary; this optimization does not establish dependency provenance.
+    Site packages are excluded; entries come from normal stdlib cache locations,
+    never from an inherited cache prefix.
+    """
+    libraries = _interpreter_cache_roots()
+    resolved_libraries = tuple(path.resolve() for path in libraries)
+    suffix = '.' + sys.implementation.cache_tag + '.pyc'
+    for library in libraries:
+        for directory, directories, files in os.walk(library, followlinks=False):
+            current = Path(directory)
+            directories[:] = [name for name in directories if name not in ('site-packages', 'dist-packages')]
+            if current.resolve().is_relative_to(root):
+                directories.clear()
+                continue
+            if current.name != '__pycache__':
+                continue
+            for name in files:
+                if not name.endswith(suffix):
+                    continue
+                cache = current / name
+                source = current.parent / (name[:-len(suffix)] + '.py')
+                if not source.is_file() or not cache.is_file():
+                    continue
+                paths = (source.resolve(), cache.resolve())
+                if any(path.is_relative_to(root) or not any(path.is_relative_to(base)
+                       for base in resolved_libraries) for path in paths):
+                    continue
+                target = prefix / current.parent.relative_to(current.anchor) / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    continue
+                try:
+                    shutil.copyfile(paths[1], target)
+                except FileNotFoundError:
+                    target.unlink(missing_ok=True)
+                    continue
+                target.chmod(0o400)
+
+
 def _environment(root, work, piece, engine, run_id):
     environment = _base_environment(root, run_id)
     environment['TMPDIR'] = str(work)
     pycache = work / 'pycache'
     pycache.mkdir()
+    _seed_interpreter_cache(root, pycache)
     environment['PYTHONPYCACHEPREFIX'] = str(pycache)
     for key, name in PRIVATE_DIRECTORIES.items():
         directory = work / name
@@ -190,6 +242,8 @@ def receipt_context(pieces, jobs=1, *, root=ROOT, engine=None, run_id):
                 'plan_sha256': _digest(json.dumps(pieces, sort_keys=True).encode()),
                 'environment_sha256': _digest(json.dumps(_base_environment(root, run_id), sort_keys=True).encode()),
                 'git_defaults_sha256': _digest(GIT_DEFAULTS.encode()),
+                'python_cache_mode': PYTHON_CACHE_MODE,
+                'stdlib_cache_roots': [str(path) for path in _interpreter_cache_roots()],
                 'component_engine_optins': list(COMPONENT_ENGINE_ENV)}}
 
 

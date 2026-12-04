@@ -137,6 +137,75 @@ class PieceRunner(unittest.TestCase):
         self.assertTrue(report['context_unchanged'])
         self.assertTrue(report['source_unchanged'])
         self.assertEqual(report['outcome'], 'failed')
+        (self.root / 'driver.py').write_text(textwrap.dedent('''
+            import json, os, pathlib, subprocess, sys, unittest
+            class Nested(unittest.TestCase):
+                def test_child_reads_current_source(self):
+                    code = ('import json,os,pathlib;'
+                            'path=pathlib.Path(json.__cached__);'
+                            'assert path.is_relative_to(os.environ["PYTHONPYCACHEPREFIX"]);'
+                            'assert path.stat().st_mode & 0o777 == 0o400')
+                    subprocess.run([sys.executable, '-B', '-c', code], check=True, timeout=3)
+                    child = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'fixture.Case'],
+                                           capture_output=True, timeout=3)
+                    self.assertNotEqual(child.returncode, 0, 'nested child read stale first-party bytecode')
+                    self.assertIn(b'AssertionError: 1 != 2', child.stderr)
+        '''))
+        nested = self.run_piece('driver.Nested')
+        self.assertEqual(nested['outcome'], 'passed', nested)
+
+    def test_stdlib_cache_copies_are_private_and_exclude_source_and_other_caches(self):
+        def compiled(source):
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('value = 1\n')
+            cache = source.parent / '__pycache__' / (source.stem + '.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir(exist_ok=True)
+            py_compile.compile(str(source), cfile=str(cache), doraise=True,
+                               invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+            return cache
+
+        internal = self.root / 'internal.py'
+        internal_cache = compiled(internal)
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            external = library / 'external.py'
+            external_cache = compiled(external)
+            original = external_cache.read_bytes()
+            # Mutable toolcache files are snapshotted, never shared by links.
+            external_cache.chmod(0o600)
+            linked = library / 'linked.py'
+            linked.symlink_to(internal)
+            linked_cache = linked.parent / '__pycache__' / ('linked.' + sys.implementation.cache_tag + '.pyc')
+            py_compile.compile(str(linked), cfile=str(linked_cache), doraise=True)
+            cache_link_source = library / 'cache_link.py'
+            cache_link = compiled(cache_link_source)
+            cache_link.unlink()
+            cache_link.symlink_to(internal_cache)
+            third_party = compiled(library / 'site-packages' / 'third_party.py')
+            inherited = compiled(self.root / 'arbitrary-prefix' / 'untrusted.py')
+            works = [self.root / 'a', self.root / 'b']
+            for work in works:
+                work.mkdir()
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.dict(os.environ, {'PYTHONPYCACHEPREFIX': str(inherited.parent)}):
+                first = runner._environment(self.root, works[0], self.piece('fixture.Case'), None, 'copies')
+                prefix = Path(first['PYTHONPYCACHEPREFIX'])
+                target = prefix / external.parent.relative_to(external.anchor) / external_cache.name
+                self.assertEqual(target.read_bytes(), original)
+                self.assertFalse(target.is_symlink())
+                self.assertNotEqual(target.stat().st_ino, external_cache.stat().st_ino)
+                self.assertEqual(target.stat().st_mode & 0o777, 0o400)
+                for source, cache in ((internal, internal_cache), (linked, linked_cache),
+                                      (cache_link_source, cache_link),
+                                      (library / 'site-packages' / 'third_party.py', third_party),
+                                      (self.root / 'arbitrary-prefix' / 'untrusted.py', inherited)):
+                    self.assertFalse((prefix / source.parent.relative_to(source.anchor) / cache.name).exists())
+                target.chmod(0o600)
+                target.write_bytes(b'private mutation')
+                second = runner._environment(self.root, works[1], self.piece('fixture.Case'), None, 'copies')
+                other = Path(second['PYTHONPYCACHEPREFIX']) / external.parent.relative_to(external.anchor) / external_cache.name
+                self.assertEqual(other.read_bytes(), original)
+                self.assertEqual(external_cache.read_bytes(), original)
 
     def test_group_signals_finish_before_reap_and_reused_identity_is_refused(self):
         events = []
@@ -364,6 +433,9 @@ class PieceRunner(unittest.TestCase):
         ''')
         pieces = [self.piece('fixture.Case')]
         context = runner.receipt_context(pieces, root=self.root, run_id='reuse-context')
+        self.assertEqual(context['configuration']['python_cache_mode'], 'private-stdlib-copy-v1')
+        self.assertEqual(context['configuration']['stdlib_cache_roots'],
+                         [str(path) for path in runner._interpreter_cache_roots()])
         reports = [runner.run_pieces(pieces, root=self.root, run_id='reuse-context') for _ in range(2)]
         for report in reports:
             self.assertTrue(report['context_unchanged'])
