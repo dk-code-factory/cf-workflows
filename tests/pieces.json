@@ -45,6 +45,7 @@
     {"id": "ci-skills-installed-routing", "tier": "unit", "selectors": ["test_ci_skills.InstalledRouting"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-skills-observation", "tier": "unit", "selectors": ["test_ci_skills.Observation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-test-tiers", "tier": "unit", "selectors": ["test_ci_test_tiers.CITestTiers"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "component-engine-cache-adapter", "tier": "unit", "selectors": ["test_component_engine_cache_adapter.ComponentEngineCacheAdapter"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "configuration-binding-engine-bound", "tier": "unit", "selectors": ["test_configuration_binding.EngineBound"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "configuration-binding-installed-entries", "tier": "unit", "selectors": ["test_configuration_binding.InstalledEntries"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "configuration-engine-engine-fixtures", "tier": "e2e", "selectors": ["test_configuration_engine.EngineFixtures"], "timeout_seconds": 5400, "requires_engine": true},
