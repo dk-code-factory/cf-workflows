@@ -240,6 +240,7 @@
     {"id": "package-build-unconfigured-toolchain-operations-fail", "tier": "unit", "selectors": ["test_package.PackageBuild.test_unconfigured_toolchain_operations_fail"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "package-package-build-e2e", "tier": "e2e", "selectors": ["test_package.PackageBuild.test_pinned_unreleased_toolchain_builds_identical_packages"], "timeout_seconds": 5400, "requires_engine": true},
     {"id": "package-policy-fixture-evidence", "tier": "unit", "selectors": ["test_package.PolicyFixtureEvidence"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "parallel-ci", "tier": "unit", "selectors": ["test_parallel_ci.ParallelCI"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "plan-admission-engine-engine-fixtures", "tier": "component", "selectors": ["test_plan_admission_engine.EngineFixtures"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "plan-admission-engine-source-fingerprint", "tier": "unit", "selectors": ["test_plan_admission_engine.SourceFingerprint"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "prerequisites-prerequisites", "tier": "unit", "selectors": ["test_prerequisites.Prerequisites"], "timeout_seconds": 30, "requires_engine": false},

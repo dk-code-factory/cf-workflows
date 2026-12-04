@@ -343,6 +343,17 @@ def _worker(root, selectors, report):
         _write(report, {'tests': list(outcomes.values()), 'errors': errors,
                         'suite_completed': suite_completed})
 
+    def failure_frames(error):
+        frames = []
+        for frame, line in traceback.walk_tb(error[2]):
+            try:
+                path = Path(frame.f_code.co_filename).resolve().relative_to(root.resolve())
+            except (OSError, ValueError, RuntimeError):
+                continue
+            if path.parts[:1] == ('tests',):
+                frames.append({'path': path.as_posix(), 'line': line})
+        return frames
+
     class Result(unittest.TestResult):
         def startTest(self, test):
             super().startTest(test)
@@ -365,6 +376,7 @@ def _worker(root, selectors, report):
                 outcomes[test.id()]['outcome'] = outcome
                 if error:
                     outcomes[test.id()]['error'] = self._exc_info_to_string(error, test)[-4096:]
+                    outcomes[test.id()]['failure_frames'] = failure_frames(error)
             save()
 
         def addSuccess(self, test):

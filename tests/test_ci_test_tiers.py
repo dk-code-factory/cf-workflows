@@ -42,8 +42,9 @@ class CITestTiers(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertNotIn('if', self.jobs[job])
         unit_steps = self.jobs['unit']['steps']
-        self.assertIn('python3 -B -m unittest discover -s tests -v',
-                      [step.get('run') for step in unit_steps])
+        commands = {step.get('name'): step.get('run') for step in unit_steps}
+        self.assertIn('scripts/test_piece_catalog.py --json', commands['Plan unit pieces'])
+        self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
         self.assertIn('python3 -B scripts/check_acceptance.py --run',
                       [step.get('run') for step in acceptance_steps])

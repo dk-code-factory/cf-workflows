@@ -38,6 +38,23 @@ Check the scheduling contract locally without starting an engine:
 python3 -B -m unittest -v tests.test_ci_test_tiers
 ```
 
-Parallel piece execution, shared verified build artifacts, acceptance receipt
-reuse and splitting final qualification into host/repeat lanes are separate
-changes. This change only separates the existing long gate from ordinary CI.
+The unit jobs retain Python 3.11 and 3.13, package validation and static acceptance
+validation. They now plan the catalog's default unit tier and run at most four
+pieces concurrently, with each piece's existing timeout. Plans and reports live
+under `RUNNER_TEMP`, outside the checkout used for source identity. Required
+skips, worker failures and changed source or configuration fail the run; they
+are not accepted as passing unit coverage.
+
+Each unit job retains an outcomes-only artifact even after a test failure. It
+contains source and configuration identities and each test's ID, outcome and
+duration. Child output, traceback text, skip reasons and subtest parameters stay
+in the temporary raw report. A missing report is explicitly recorded as missing;
+the public artifact is not a reusable full runner receipt.
+For failed or errored tests, it can also include validated test-file paths and
+line numbers from structured worker frames. Only the test's own source file
+is allowed; exception messages, source lines and traceback text remain private.
+
+The Python 3.12 acceptance job still executes its referenced tests separately.
+It cannot reuse receipts from a different interpreter. Shared verified build
+artifacts, acceptance receipt reuse and final host/repeat lanes remain separate
+changes. No unit piece starts a whole package gate or final E2E.
