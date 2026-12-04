@@ -8,12 +8,13 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_admission import Fixture
 from test_installed_plans import report
-from test_installed_workflows import FeedbackRead
+import test_installed_workflows as feedback_fixture
 from cf_workflows import (admission, derived_package, dk_pr_fix, installed_dispatch,
     installed_plans, installed_recovery, installed_workflows, package, recovery, runtime_package)
 
@@ -156,14 +157,109 @@ class MainCase(Fixture):
         self.assertIn(value['status'], ('blocked', 'rejected'), value)
 
     def generated(self, host):
-        FeedbackRead.generated_host(self, host)
+        feedback_fixture.FeedbackRead.generated_host(self, host)
         self.engine = MainEngine(self)
         identity = self.engine.package_identity(root=self.install)
         self.context['scope'].update(original_digest=identity['digest'], host_digest=identity['host_digest'])
         self.retained = self.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(self.context['scope'])
 
 
+    def custom_refusal(self, check):
+        original = installed_workflows.MainTransport._check_prepared
+        observed = []
+        def checked(transport, record):
+            # Successful preparation here proves file/digest/root/profile inputs
+            # passed; refusal must come from this main-specific guard.
+            check(record)
+            observed.append(True)
+            return original(transport, record)
+        with patch.object(installed_workflows.MainTransport, '_check_prepared', checked), \
+             patch('cf_workflows.semantic.assess', side_effect=AssertionError('semantic effect')), \
+             patch.object(installed_workflows.MainTransport, 'validator_session',
+                          side_effect=AssertionError('native effect')):
+            result = self.dispatch()
+        self.assertEqual(observed, [True], result)
+        self.refused(result)
+        error = result.get('admission', result)['error']
+        self.assertEqual(error, {'path': 'custom',
+            'message': 'the installed main preset accepts no custom inputs'})
+        self.assertEqual(self.engine.calls, Counter())
+        self.assertFalse(list(self.retained.glob('workflows/*.json')))
+
+
 class MainAdmission(MainCase):
+    def test_module_discovery_contains_only_each_local_test_once(self):
+        module = sys.modules[__name__]
+        def ids(suite):
+            return [test.id() for child in suite for test in
+                    (child if isinstance(child, unittest.TestSuite) else [child])]
+        expected = sorted(cls(name).id() for cls in (MainAdmission, MainOriginal, MainResults, MainRecovery)
+                          for name in unittest.defaultTestLoader.getTestCaseNames(cls))
+        actual = ids(unittest.defaultTestLoader.loadTestsFromModule(module))
+        self.assertEqual(sorted(actual), expected)
+        self.assertTrue(all(count == 1 for count in Counter(actual).values()))
+        # Loading, without running, the old TestCase exposure is a negative
+        # control: the actual loader would collect all nineteen foreign tests.
+        with patch.object(module, 'ForeignCase', feedback_fixture.FeedbackRead, create=True):
+            exposed = ids(unittest.defaultTestLoader.loadTestsFromModule(module))
+        foreign = unittest.defaultTestLoader.getTestCaseNames(feedback_fixture.FeedbackRead)
+        self.assertEqual(len(foreign), 19)
+        self.assertEqual(len(exposed), len(actual) + len(foreign))
+        self.assertEqual(Counter(exposed) - Counter(actual), Counter(
+            feedback_fixture.FeedbackRead(name).id() for name in foreign))
+
+    def test_valid_selected_supplied_skill_public_refusal_and_isolated_main_guard(self):
+        shutil.copytree(self.skills_root / 'lint', self.repo / 'provided/lint')
+        supplied = self.skill(root='repository', path='provided/lint')
+        self.context['request']['inputs']['invocation'] = {
+            'skills': [supplied], 'options': {'tasks': [{'task': 'address-feedback', 'skill': 'lint-skill'}]}}
+        self.deployment['agents']['selected']['execution'] = {'mode': 'local'}
+        # Real structural resolution retains the selected skill/profile. The
+        # existing prepare digest then refuses its set-valued profiles before
+        # main's guard; do not pretend public dispatch reached that guard.
+        transport = installed_workflows.MainTransport(self.context, self.engine, install=self.install,
+            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, retained_root=self.retained)
+        prepared = admission._prepare(self.request, None,
+            self.context['request']['inputs']['invocation'], self.deployment,
+            dk_pr_fix.role_catalog(self.install),
+            {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install},
+            read_asset=transport.read_asset)
+        self.assertEqual(prepared['custom']['skills'], ['lint-skill'])
+        self.assertEqual(prepared['skills']['lint-skill']['sha256'], supplied['sha256'])
+        self.assertEqual(set(prepared['skills']['lint-skill']['files']), {'SKILL.md', 'refs/rules.md'})
+        self.assertEqual(prepared['profiles'], {'selected': {admission.CODEX_SKILL_PROFILE}})
+        with self.assertRaisesRegex(TypeError, 'not JSON serializable'):
+            admission.canonical(prepared)
+        # Isolated main guard, with the actual unresolved preparation record,
+        # still refuses. This is not a public admitted or accepted plan.
+        with self.assertRaisesRegex(admission.AdmissionError,
+                'the installed main preset accepts no custom inputs'):
+            transport._check_prepared(prepared)
+        with patch('cf_workflows.semantic.assess', side_effect=AssertionError('semantic effect')), \
+             patch.object(installed_workflows.MainTransport, 'validator_session',
+                          side_effect=AssertionError('native effect')), \
+             patch.object(installed_workflows.MainTransport, '_check_prepared',
+                          side_effect=AssertionError('unexpected public main guard')):
+            result = self.dispatch()
+        self.refused(result)
+        self.assertEqual(result['admission']['error'],
+                         {'path': '$', 'message': 'malformed input: TypeError'})
+        self.assertEqual(self.engine.calls, Counter())
+        self.assertFalse(list(self.retained.glob('workflows/*.json')))
+
+    def test_valid_resolved_prompt_resource_refuses_at_main_guard(self):
+        self.write(self.repo, 'provided/prompt.md', 'Only inspect the specified change.\n')
+        resource = self.resource('provided/prompt.md', root='repository')
+        inputs = self.context['request']['inputs']
+        inputs['configuration'] = self.configuration(resources=[resource])
+        inputs['invocation'] = {'prompts': [{'id': 'resource-prompt', 'slot': 'additional',
+            'resource': 'repository:provided/prompt.md'}]}
+        def checked(record):
+            self.assertEqual(record['resources']['repository:provided/prompt.md']['sha256'], resource['sha256'])
+            self.assertEqual(record['custom']['prompts'], ['resource-prompt'])
+            self.assertEqual(record['prompts'][0]['resources'], ['repository:provided/prompt.md'])
+        self.custom_refusal(checked)
+
     def test_full_defaults_on_both_generated_host_captures(self):
         for host in ('codex', 'claude'):
             with self.subTest(host=host):
@@ -384,7 +480,7 @@ class MainRecovery(MainCase):
         self.assertEqual(self.dispatch(), first)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_main_feedback_and_receipt_substitution_refuse_recovery(self):
+    def test_main_feedback_scope_substitution_refuses_recovery(self):
         self.dispatch()
         path = self.saved_path()
         original = path.read_bytes()
@@ -400,6 +496,46 @@ class MainRecovery(MainCase):
                 recovery.audit(self.state / 'cf-workflows')
         path.write_bytes(original)
         self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_valid_receipt_identity_substitution_reaches_full_capture_comparison(self):
+        self.dispatch()
+        before = self.engine.calls.copy()
+        [receipt] = list((self.retained / 'packages').glob('*.json'))
+        original = receipt.read_bytes()
+        value = json.loads(original)
+        # Keep schema, key, workflow, scope and digest valid. A different exact
+        # version reaches the full receipt/capture comparison after digest match.
+        value['identity']['version'] = '9.9.9'
+        self.assertTrue(package._exact_version(value['identity']['version']))
+        receipt.write_bytes(admission.canonical(value))
+        try:
+            with self.assertRaisesRegex(ValueError, '^workflow capture differs from original package receipt$'):
+                installed_recovery.audit(self.retained)
+            self.assertEqual(self.engine.calls, before)
+        finally:
+            receipt.write_bytes(original)
+        installed_recovery.audit(self.retained)
+        self.assertEqual(self.engine.calls, before)
+
+    def test_archive_foreign_owned_suffix_refuses_before_original_traversal(self):
+        self.dispatch()
+        before = self.engine.calls.copy()
+        archived = self.base / 'archived' / self.retained.name
+        shutil.copytree(self.retained, archived)
+        installed_recovery.audit(archived, archive=True)
+        record_path = archived / 'workflows' / self.saved_path().name
+        value = json.loads(record_path.read_bytes())
+        original = Path(value['workflow']['intent']['derived_root'])
+        foreign = original.parent.parent.with_name('f' * 64) / 'packages' / original.name
+        self.assertNotEqual(foreign.parent.parent.name, self.retained.name)
+        for workflow in (value['workflow'], value['binding']['workflow']):
+            workflow['intent']['derived_root'] = str(foreign)
+        record_path.write_bytes(admission.canonical(value))
+        with self.assertRaisesRegex(admission.AdmissionError,
+                'workflow derived root differs from its owned package'):
+            installed_recovery.audit(archived, archive=True)
+        self.assertEqual(self.engine.calls, before)
+        self.assertFalse(foreign.exists())
 
     def test_archive_does_not_follow_original_paths_and_missing_package_is_hold(self):
         self.dispatch()
