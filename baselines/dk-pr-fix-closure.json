@@ -644,6 +644,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_contract.json",
       "reason": "Generated complete initial native source/definition/output contract (#15), checked against native.yml and mounted at /actions/helpers/prfix; no runtime caller provenance."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_runtime.py",
+      "reason": "Private current-capture initial assignment evidence association (#15); preserves global eligibility and exposes no application reuse authority."
     }
   ],
   "corrections": [

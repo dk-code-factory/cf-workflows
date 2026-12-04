@@ -37,6 +37,7 @@ jobs:
       payload:
         plan: ${{ inputs.plan }}
         task: ${{ inputs.task }}
+        turns: ${{ inputs.turns }}
         cycle: ${{ inputs.cycle }}
         publication: ${{ inputs.publication }}
     secrets:

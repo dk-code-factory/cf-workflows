@@ -28,7 +28,7 @@ def verify_closure(root, plan, execution_fingerprint):
         raise ValueError("prepared helper closure differs before dispatch")
 
 
-def dispatch(operation, root, provider, ledger, plan, inputs):
+def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None):
     audience = inputs.get("publication", "")
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
@@ -46,7 +46,7 @@ def dispatch(operation, root, provider, ledger, plan, inputs):
                                     "original_failure": result["task_input"]["original_failure"]}
         return {**result, "agent": selected["agent"], "native_report": selected.get("report")}
     if operation == "claim":
-        return app.prepare_claim(root, provider, ledger, plan, inputs)
+        return app.prepare_claim(root, provider, ledger, plan, inputs, runtime_port=runtime_port)
     if operation == "accept":
         return app.accept(root, provider, ledger, plan, inputs)
     if operation == "turn_result":
@@ -162,7 +162,7 @@ def _retained_result(root, reference):
     return value
 
 
-def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved):
+def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved, *, runtime_port=None):
     if saved and saved["state"] == "complete":
         result = _retained_result(root, saved["result"])["result"]
         return {"result": result}
@@ -180,7 +180,8 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
             ledger.db.execute("INSERT INTO operations(id,kind,input,state) VALUES(?,?,?,?)",
                               (ident, operation, fingerprint, "uncertain"))
     try:
-        output = dispatch(operation, root, provider, ledger, plan, {**inputs, "_operation": ident})
+        output = dispatch(operation, root, provider, ledger, plan, {**inputs, "_operation": ident},
+                          runtime_port=runtime_port)
     except Exception:
         if operation in READ_ONLY:
             # No effect to resolve: a failed read leaves its key free to retry.
@@ -298,6 +299,7 @@ def handle(operation, request, root=None, provider=None):
     root = Path(root or Path.cwd()).resolve(strict=True)
     if request.get("protocol") != "action-v1" or request.get("phase") not in {"bindings", "execute", "validate_checkpoint", "reconcile"}:
         raise ValueError("unsupported helper protocol/phase")
+    engine_envelope = request
     if operation == "invoke":
         envelope = request.get("input")
         if (not isinstance(envelope, dict) or set(envelope) != {"operation", "payload"}
@@ -333,7 +335,17 @@ def handle(operation, request, root=None, provider=None):
         if saved and (saved["kind"] != operation or saved["input"] != fingerprint):
             raise ValueError("helper operation identity conflict")
         if phase == "execute":
-            outcome = _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved)
+            runtime_port = None
+            # Original engine stdin only, after all global plan/operation guards.
+            # A completed operation replay returns its original artifact directly.
+            if operation == "claim" and not saved and plan.get("assignment_contract") == "cf-initial-assignment-v1":
+                from prfix.runtime_controls import RuntimeComponentPort, RuntimeUnavailable
+                try:
+                    runtime_port = RuntimeComponentPort.from_engine_envelope(engine_envelope)
+                except RuntimeUnavailable:
+                    pass  # Existing same-global behavior does not require runtime evidence.
+            outcome = _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved,
+                               runtime_port=runtime_port)
         elif phase == "reconcile":
             outcome = _reconcile(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved)
         else:

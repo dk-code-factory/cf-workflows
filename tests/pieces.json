@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "initial-runtime-evidence", "tier": "unit", "selectors": ["test_initial_runtime.InitialRuntime"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "runtime-component-json", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimeJSONTests"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "runtime-component-contract", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimeContractTests"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "runtime-component-port", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimePortTests"], "timeout_seconds": 30, "requires_engine": false},
