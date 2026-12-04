@@ -868,6 +868,30 @@ def _reject_report(root, provider, ledger, plan, claim, assignment, report, agen
             "report": reference}
 
 
+def _assignment_contract(root, plan, task, claim):
+    """Bind acceptance/status to the original immutable delivery protocol."""
+    from .initial_candidate import CONTRACT, render, version
+    assignment = read_artifact(root, claim["assignment"])
+    if not isinstance(assignment, dict) or not isinstance(assignment.get("task"), dict):
+        raise ValueError("malformed original assignment contract")
+    original = version(assignment["task"].get("assignment_contract", "legacy"))
+    supplied = version(plan.get("assignment_contract", "legacy"))
+    selected = version(task.get("assignment_contract", "legacy"))
+    if CONTRACT in (original, supplied, selected) or "initial_candidate" in assignment:
+        retained = assignment.get("initial_candidate")
+        if original != supplied or original != selected:
+            raise ValueError("original assignment contract differs from supplied plan/task")
+        if (original != CONTRACT or not isinstance(retained, dict)
+                or set(retained) != {"version", "digest", "turns"} or retained["version"] != CONTRACT
+                or type(retained["turns"]) is not int or retained["turns"] < 5):
+            raise ValueError("malformed original strict assignment contract")
+        candidate = render({key: value for key, value in assignment.items() if key != "initial_candidate"},
+                           turns=retained["turns"])
+        if candidate is None or retained["digest"] != digest(candidate):
+            raise ValueError("original strict assignment contract differs from retained candidate")
+    return assignment
+
+
 def accept(root, provider, ledger, plan, inputs):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
@@ -875,6 +899,7 @@ def accept(root, provider, ledger, plan, inputs):
     validated = decided = None
     claim = _active(_claim(ledger, inputs["claim"]))
     task = _task(plan, claim["task"])
+    assignment = _assignment_contract(root, plan, task, claim)
     agent = text(inputs.get("agent"), "opaque native agent reference")
     if not re.fullmatch(r"agent_[a-f0-9]{32}", agent):
         raise ValueError("invalid native agent reference")
@@ -882,7 +907,6 @@ def accept(root, provider, ledger, plan, inputs):
     round_number = inputs.get("round", 0)
     if type(round_number) is not int or not 0 <= round_number <= 3:
         raise ValueError("checklist allowance exceeded")
-    assignment = read_artifact(root, claim["assignment"])
     if claim["agent"] and claim["agent"] != agent:
         raise ValueError("checklist continuation changed the original native session")
     if plan.get("mode") == "review" and task["kind"] in {"review", "verification"}:
@@ -1162,6 +1186,7 @@ def _stage_commit(root, ledger, claim_id, manifest, names, message, parent):
 def task_status(root, provider, ledger, plan, inputs):
     claim = _claim(ledger, inputs["claim"])
     task = _task(plan, claim["task"])
+    _assignment_contract(root, plan, task, claim)
     if claim["state"] != "complete" and task["required"]:
         raise ValueError("required task checklist remains incomplete")
     return {"complete": claim["state"] == "complete", "claim": claim["id"], "report": claim["report"]}

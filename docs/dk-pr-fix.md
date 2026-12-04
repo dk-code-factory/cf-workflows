@@ -349,7 +349,9 @@ coverage match and an exact candidate match tied to the original accepted
 assignment, report and native submission. Strict and legacy coverage use
 separate contract domains, including when the engine execution identity is the
 same. Each plan's status and coverage consumers use its own domain. Reports are
-never migrated or relabeled between contracts. Unknown strict call context
+never migrated or relabeled between contracts. Acceptance and task status also
+check the original immutable assignment's contract against the supplied plan
+and task before accepting evidence or returning its report. Unknown strict call context
 rejects before capture or claim reservation.
 
 Strict comparison can require fresh work after any delivered value changes,

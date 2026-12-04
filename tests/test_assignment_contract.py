@@ -8,7 +8,7 @@ import dk_pr_fix as helper_fixtures  # noqa: F401
 import action
 import git_fixture
 from prfix import app, initial_candidate
-from prfix.core import Ledger, read_artifact, state_directory
+from prfix.core import Ledger, artifact, digest, read_artifact, state_directory
 from prfix.prepare import prepare
 from prepared_fixture import DEFAULT_ADAPTERS
 from test_admission import FakeTransport
@@ -113,6 +113,61 @@ class AssignmentContract(unittest.TestCase):
         changed = self.claim(legacy_reference, legacy_plan, "legacy-after-strict-only")
         self.assertTrue(changed["invoke"], "legacy cannot use the remaining strict accepted report")
         self.assertNotIn("payload_contract", changed["task_input"])
+
+    def test_cross_contract_accept_and_status_reject_without_evidence_effects(self):
+        for number, original in enumerate(("legacy", initial_candidate.CONTRACT)):
+            other = initial_candidate.CONTRACT if original == "legacy" else "legacy"
+            self.request["logical_run"] = "contract-cross-" + str(number)
+            reference, plan = self.prepared({**self.controls, "assignment_contract": original})
+            foreign_reference, foreign_plan = self.prepared({**self.controls, "assignment_contract": other})
+            self.assertEqual(plan["tasks"][0]["id"], foreign_plan["tasks"][0]["id"])
+            claimed = self.claim(reference, plan, "original:" + original)
+
+            def evidence():
+                with Ledger(self.root, plan["logical_run"], PR_URL) as ledger:
+                    rows = {table: [tuple(row) for row in ledger.db.execute("SELECT * FROM " + table + " ORDER BY rowid")]
+                            for table in ("claims", "accepted_reports", "submissions", "report_rejections")}
+                rows["artifacts"] = {p.name: p.read_bytes() for p in
+                    (state_directory(self.root) / "artifacts").iterdir()}
+                rows["captures"] = self.transport.calls["capture"]
+                return rows
+
+            before = evidence()
+            with self.subTest(original=original, operation="accept"), self.assertRaisesRegex(ValueError, "assignment contract"):
+                self.accept(foreign_reference, claimed, "foreign-accept:" + original)
+            self.assertEqual(before, evidence(), "only the invocation intent may be recorded")
+            self.accept(reference, claimed, "matching-accept:" + original)
+            before = evidence()
+            with self.subTest(original=original, operation="status"), self.assertRaisesRegex(ValueError, "assignment contract"):
+                self.operation("task_status", {"plan": foreign_reference, "claim": claimed["claim"]},
+                               "foreign-status:" + original)
+            self.assertEqual(before, evidence())
+            self.assertTrue(self.operation("task_status", {"plan": reference, "claim": claimed["claim"]},
+                                          "matching-status:" + original)["complete"])
+            self.assertFalse(self.claim(reference, plan, "matching-reuse:" + original)["invoke"])
+
+    def test_malformed_original_strict_contract_rejects_before_accept_or_status(self):
+        reference, plan = self.prepared({**self.controls, "assignment_contract": initial_candidate.CONTRACT})
+        claimed = self.claim(reference, plan, "strict-original")
+        with Ledger(self.root, plan["logical_run"], PR_URL) as ledger:
+            row = app._claim(ledger, claimed["claim"])
+            original = read_artifact(self.root, row["assignment"])
+            for changed in ({**original, "task": {**original["task"], "assignment_contract": "future"}},
+                            {**original, "initial_candidate": {**original["initial_candidate"], "version": False}},
+                            {**original, "initial_candidate": {**original["initial_candidate"], "digest": "0" * 64}}):
+                retained = artifact(self.root, changed)
+                ledger.db.execute("UPDATE claims SET assignment=? WHERE id=?", (retained, claimed["claim"]))
+                before = {table: [tuple(row) for row in ledger.db.execute("SELECT * FROM " + table)]
+                          for table in ("claims", "accepted_reports", "submissions", "report_rejections")}
+                with self.subTest(changed=changed), patch.object(app, "_snapshot") as captured:
+                    with self.assertRaisesRegex(ValueError, "assignment contract"):
+                        self.accept(reference, claimed, "malformed-accept:" + digest(changed))
+                    with self.assertRaisesRegex(ValueError, "assignment contract"):
+                        self.operation("task_status", {"plan": reference, "claim": claimed["claim"]},
+                                       "malformed-status:" + digest(changed))
+                    captured.assert_not_called()
+                self.assertEqual(before, {table: [tuple(row) for row in ledger.db.execute("SELECT * FROM " + table)]
+                                          for table in before})
 
     def test_invalid_versions_and_other_public_entries_reject(self):
         for value in (None, False, 0, [], {}, "", "future", "LEGACY"):
