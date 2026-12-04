@@ -272,8 +272,10 @@ checks. Nothing starts an engine, provider or host or runs the YAML graph.
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130)). Both are
   on its `main` (checked with `agent-workflow validate` and `plugin check` built
-  from 8758775). The descriptor now pins development version 0.2.12 and exact
-  post-tag source; these entries have no released runtime qualification here. All three inventory rows stay `not_implemented`,
+  from 8758775). The descriptor uses the
+  [current development engine pin](packaging.md#current-development-engine-pin);
+  these entries have no released runtime qualification here. All three inventory
+  rows stay `not_implemented`,
   and `native_execution` stays `pending`. `plugin test` cannot run these entries
   because its fixture runner rejects container jobs ([packaging](packaging.md)).
 - **Installed scope.** The installed entries draft for one pull request the
