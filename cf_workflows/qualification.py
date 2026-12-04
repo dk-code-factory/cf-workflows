@@ -93,7 +93,7 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
 # Current deterministic-fixture gaps, derived from the actual installed graph.
 # Fixture capabilities #149-#152, #187, #188 and #190 are present in this exact source.
 # Their release and integration evidence stay pending; they are not absent features.
-DEVELOPMENT_ENGINE_COMMIT = 'a9de1b419603f18093b8fd31f098bcc2984e3b9d'
+DEVELOPMENT_ENGINE_COMMIT = '27d643fe37fdf35b7b8107657ef93c30e6bdcb5d'
 ENGINE_REQUIREMENTS = {
     187: 'its workflow requires synthetic fixture secret bindings',
     188: 'its native definition requests controller-evidenced read-only policy',
