@@ -7,7 +7,7 @@ import copy
 import hashlib
 import json
 
-from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, package, scoped_admission
+from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, package, scoped_admission, component_controls
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -126,12 +126,19 @@ def _evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflo
 
 class ProspectiveTransport(SemanticTransport):
     """The existing ingress's inspect phase, with no configured-engine operations."""
+    def __init__(self, *args, component_controls=False, **kwargs):
+        admission.require(type(component_controls) is bool, 'component_controls', 'must be boolean')
+        self.component_controls = component_controls
+        super().__init__(*args, **kwargs)
+
     def structural_admission(self, *, defaults=None, **arguments):
         name = self.context['skill']
         if name not in PUBLIC_WORKFLOWS:
             return super().structural_admission(defaults=defaults, **arguments)
         try:
             admission.require(self.inspect_only, 'phase', 'prospective plans are inspection only')
+            admission.require(not self.component_controls or name == 'dk-pr-feedback-read', 'component_controls',
+                              'baseline component controls support dk-pr-feedback-read only')
             prepared = admission.prepare(**arguments, defaults=defaults, read_asset=self.read_asset)
             if prepared['preflight'] != 'prepared':
                 return prepared
@@ -191,10 +198,13 @@ class ProspectiveTransport(SemanticTransport):
                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config and
                 self.engine.package_identity(root=root) == identity, 'prospective_plan',
                 'capture changed during prospective inspection')
+            controls = component_controls.inspect(self, root=root, identity=identity,
+                inputs=projection['inputs'], selected_role=report['selected_role'], config=config) if self.component_controls else None
             return {'preflight': 'inspected', 'structural': 'bound_pending' if report['pending'] else 'bound',
                     'semantic': None, 'execution_authority': 'none', 'prepared_digest': prepared['prepared_digest'],
                     'custom_inputs': 'unassessed' if record['semantic_required'] else 'absent',
-                    'workflow': workflow, 'plan': report, 'projection': projection}
+                    'workflow': workflow, 'plan': report, 'projection': projection,
+                    **({'component_controls': controls} if controls is not None else {})}
         except admission.AdmissionError as error:
             return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None,
                     'error': {'path': error.path, 'message': error.message}}

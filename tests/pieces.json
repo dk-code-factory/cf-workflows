@@ -187,6 +187,8 @@
     {"id": "installed-dispatch-rejected-request", "tier": "unit", "selectors": ["test_installed_dispatch.RejectedRequest"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-dispatch-runtime-staging", "tier": "unit", "selectors": ["test_installed_dispatch.RuntimeStaging"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-dispatch-engine-installed-dispatcher-engine", "tier": "component", "selectors": ["test_installed_dispatch_engine.InstalledDispatcherEngine"], "timeout_seconds": 60, "requires_engine": true},
+    {"id": "component-controls-unit", "tier": "unit", "selectors": ["test_component_controls.ComponentControls", "test_component_controls.Consumer"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "component-controls-engine", "tier": "component", "selectors": ["test_component_controls_engine.ComponentControlsEngine.test_captured_feedback_leaf_controls_without_execution"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "installed-plans-prospective-evidence", "tier": "unit", "selectors": ["test_installed_plans.ProspectiveEvidence"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-plans-engine-installed-prospective-plans", "tier": "component", "selectors": ["test_installed_plans_engine.InstalledProspectivePlans"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "installed-recovery-installed-recovery", "tier": "unit", "selectors": ["test_installed_recovery.InstalledRecovery"], "timeout_seconds": 30, "requires_engine": false},
