@@ -49,6 +49,20 @@ def derive(workflows=WORKFLOWS):
     helper = yaml.safe_load((workflows / 'helper.yml').read_bytes())
     if helper['jobs']['action']['container']['files'] != ['helpers/', 'agents/', 'native.yml']:
         raise ValueError('helper must capture actual native.yml beside helpers and agents at /actions')
+    task = yaml.safe_load((workflows / 'task.yml').read_bytes())
+    claim = task['jobs']['prepare']
+    native_call = task['jobs']['native']
+    expected_call = {
+        'plan': '${{ inputs.plan }}', 'claim': '${{ needs.prepare.outputs.result.claim }}',
+        'publication': '${{ inputs.publication }}',
+        'definition': '${{ needs.prepare.outputs.result.definition }}',
+        'prompt': '${{ needs.prepare.outputs.result.prompt }}',
+        'task_input': '${{ needs.prepare.outputs.result.task_input }}', 'turns': '${{ inputs.turns }}'}
+    if (task['on']['workflow_call']['inputs']['turns'] != {'type': 'number', 'default': 8}
+            or claim['uses'] != 'workflows/helper.yml' or claim['with']['operation'] != 'claim'
+            or claim['with']['payload'].get('turns') != '${{ inputs.turns }}'
+            or native_call['uses'] != 'workflows/native.yml' or native_call['with'] != expected_call):
+        raise ValueError('unsupported concrete task-to-native route/defaults')
     return {'version': 1, 'coordinate': 'workflows/native.yml/jobs/initial/steps/1',
             'native_sha256': hashlib.sha256(native).hexdigest(), 'inputs': INPUTS,
             'definitions': {name: {'path': path, 'sha256': hashlib.sha256(

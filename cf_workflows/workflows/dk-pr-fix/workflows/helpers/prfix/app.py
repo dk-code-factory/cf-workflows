@@ -443,13 +443,16 @@ def _initial_assignment(root, provider, ledger, plan, task, snapshot, payload, k
     return assignment
 
 
-def _candidate_matches(root, ledger, task, current, candidate):
+def _candidate_matches(root, ledger, task, current, candidate, *, plan=None):
     from . import initial_candidate
     assignment = read_artifact(root, current["assignment"])
     retained = assignment.pop("initial_candidate", None)
     if not isinstance(retained, dict) or set(retained) != {"version", "digest", "turns"} or retained["version"] != initial_candidate.CONTRACT:
         return False
     previous = initial_candidate.render(assignment, turns=retained["turns"])
+    if previous is not None:
+        from . import initial_runtime
+        initial_runtime.validate(root, assignment, previous, plan)
     if previous is None or retained["digest"] != digest(previous) or canonical(previous) != canonical(candidate):
         return False
     wrapper = read_artifact(root, current["report"])
@@ -465,7 +468,14 @@ def _candidate_matches(root, ledger, task, current, candidate):
     return True
 
 
-def prepare_claim(root, provider, ledger, plan, inputs):
+def _claim_route(ledger, plan, task, fingerprint):
+    invocation = ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0]
+    fingerprint = digest([fingerprint, invocation])
+    key = "claim_" + digest([plan["logical_run"], task["id"], fingerprint, invocation])
+    return invocation, fingerprint, key
+
+
+def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
@@ -475,6 +485,8 @@ def prepare_claim(root, provider, ledger, plan, inputs):
     supported = initial_candidate.supports(plan, task, inputs)
     if contract == initial_candidate.CONTRACT and not supported:
         raise ValueError("unsupported strict initial assignment context")
+    if supported and 'turns' in inputs and (type(inputs['turns']) is not int or inputs['turns'] != plan['turns']):
+        raise ValueError('task native turns differ from strict plan/candidate')
     snapshot = _snapshot(root, provider, plan)
     payload = inputs.get("payload", {})
     candidate_assignment = candidate = None
@@ -487,15 +499,24 @@ def prepare_claim(root, provider, ledger, plan, inputs):
     unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
     if unfinished:
         supersede(ledger, task, unfinished["id"])
+    # Inspect a prospective miss without minting a claim/reservation. Legacy
+    # and unavailable private routes keep the original lookup/delivery behavior.
+    prospective = candidate is not None and runtime_port is not None and 'turns' in inputs
+    verified = None
+    if prospective:
+        invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
+        from . import initial_runtime
+        verified = initial_runtime.inspect(runtime_port, inputs.get('plan'), key, candidate, plan, task, snapshot, inputs)
     current = _current(ledger, snapshot, task) if task.get("cacheable", True) else None
-    if current and candidate is not None and not _candidate_matches(root, ledger, task, current, candidate):
+    if current and candidate is not None and not _candidate_matches(root, ledger, task, current, candidate, plan=plan):
         current = None
     if current:
         return {"claim": current["id"], "invoke": False, "complete": True,
                 "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
-    invocation = ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0]
-    fingerprint = digest([fingerprint, invocation])
-    key = "claim_" + digest([plan["logical_run"], task["id"], fingerprint, invocation])
+    if not prospective:
+        invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
+    elif ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0] != invocation:
+        raise ValueError('prospective native claim routing changed during inspection')
     from . import prose
     record = prose.plan(root, ledger, plan, task, snapshot) if prose.entry(task) else None
     if record is not None and not record["writes"]:
@@ -562,6 +583,17 @@ def prepare_claim(root, provider, ledger, plan, inputs):
     if candidate is not None:
         assignment["initial_candidate"] = {"version": initial_candidate.CONTRACT, "digest": digest(candidate),
                                            "turns": candidate["turns"]}
+    if verified is not None:
+        # Re-render after assembly before any receipt/reservation is retained.
+        # Only declared internal metadata is removed by the strict renderer.
+        delivered = initial_candidate.render({name: value for name, value in assignment.items()
+                                              if name != 'initial_candidate'}, turns=plan['turns'])
+        if delivered is None or canonical(delivered) != canonical(candidate):
+            raise ValueError('native candidate changed after runtime inspection')
+        candidate = delivered
+        if not initial_runtime.matches_delivery(verified, inputs['plan'], key, candidate):
+            raise ValueError('native delivery differs from runtime inspection')
+        assignment[initial_runtime.FIELD] = initial_runtime.retain(root, verified, candidate)
     reference = artifact(root, assignment)
     # Reviewers share each input-sensitive round. A fresh invocation of a
     # noncacheable reviewer consumes another round even when inputs are unchanged.
@@ -599,6 +631,8 @@ def prepare_claim(root, provider, ledger, plan, inputs):
         unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
         if unfinished:
             raise ValueError("unfinished logical claim for original task: resume its originating engine execution")
+        if prospective and ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0] != invocation:
+            raise ValueError('prospective native claim routing changed before insertion')
         old = ledger.db.execute("SELECT * FROM claims WHERE id=?", (key,)).fetchone()
         if old:
             # The original admitted agent step must resume the same session. A
@@ -889,6 +923,8 @@ def _assignment_contract(root, plan, task, claim):
                            turns=retained["turns"])
         if candidate is None or retained["digest"] != digest(candidate):
             raise ValueError("original strict assignment contract differs from retained candidate")
+        from . import initial_runtime
+        initial_runtime.validate(root, assignment, candidate, plan)
     return assignment
 
 

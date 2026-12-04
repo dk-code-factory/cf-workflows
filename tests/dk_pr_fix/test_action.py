@@ -219,7 +219,8 @@ class ActionTests(unittest.TestCase):
             if value.get("operation"):
                 raise OSError("fixture result commit failed")
             return real_artifact(root, value)
-        def effect(operation, root, provider, ledger, plan, inputs):
+        def effect(operation, root, provider, ledger, plan, inputs, *, runtime_port=None):
+            self.assertIsNone(runtime_port, "coverage must not receive a private runtime port")
             ledger.reserve("fixture-effects", "one-effect", 1)
             return {"done": True}
         with patch.object(action, "dispatch", side_effect=effect), patch.object(action, "artifact", side_effect=lost_result):

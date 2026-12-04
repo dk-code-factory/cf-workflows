@@ -44,7 +44,7 @@ def supports(plan, task, inputs):
     return (version(plan.get("assignment_contract", "legacy")) == CONTRACT and eligible(plan, task)
             # task.yml's retained plan and action._execute's journal operation
             # are known routing context; the assignment renderer keeps neither.
-            and not set(inputs) - {"task", "payload", "cycle", "publication", "plan", "_operation"}
+            and not set(inputs) - {"task", "payload", "cycle", "publication", "plan", "_operation", "turns"}
             and not inputs.get("publication"))
 
 
@@ -52,12 +52,17 @@ def render(assignment, *, turns):
     """Render the actual miss delivery, or decline unsupported assignment context.
 
     Preserve every semantic value, including unrecognized task/settings/payload
-    fields. Only the three explicitly versioned routing fields move outside the
-    model input; the original retained assignment keeps them for journal guards.
+    fields. Explicit routing fields and validated internal runtime metadata stay
+    outside model input; retained assignments keep them for journal guards.
     """
-    if not isinstance(assignment, dict) or not FIELDS <= set(assignment) or set(assignment) - FIELDS - OPTIONAL:
+    if not isinstance(assignment, dict) or not FIELDS <= set(assignment) or set(assignment) - FIELDS - OPTIONAL - {"runtime_component"}:
         return None
+    from . import initial_runtime
+    if initial_runtime.FIELD in assignment:
+        if not initial_runtime.metadata(assignment[initial_runtime.FIELD]):
+            return None
     value = copy.deepcopy(assignment)
+    value.pop(initial_runtime.FIELD, None)
     del value["claim"], value["invocation"]
     value["task"].pop("runtime_fingerprint", None)
     # New internal protocol metadata is represented by payload_contract below.
