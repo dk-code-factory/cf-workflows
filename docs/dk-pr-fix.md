@@ -296,15 +296,15 @@ results. `finding_verification`, `finding_fix`, `ci_repair` and `ci_diagnosis` k
 Claims are the occurrence records: each holds its assignment, rounds, failures
 and accepted report, and none is ever deleted.
 
-**Scoped fingerprints.** A completed occurrence is reused while its fingerprint
-is unchanged. The fingerprint binds the PR identity, author and actor, target
+**Scoped fingerprints.** Reusing a completed occurrence requires an unchanged
+fingerprint. The fingerprint binds the PR identity, author and actor, target
 and local trees, diff, discussion, request and `AGENTS.md` instructions, shared
 settings, the task's own resources, role definition, helper implementation and
 admitted execution (workflow, roles and policy). History-scoped tasks (commit
 inspection) also bind the commit history. Head-sensitive tasks also bind the
 heads. CI controls bind only `ci_repair` and `ci_diagnosis`; `ci_diagnosis` also
 binds the latest CI observation, so a newer one needs a fresh diagnosis. Task and finalizer selections, limits,
-the merge method and whether an occurrence is required bind nothing. The limit
+the merge method and whether an occurrence is required are absent from this legacy fingerprint. The limit
 `max_parallel_reviewers` (0–64; 0 adds no cap) only caps each reviewer group's
 concurrency, so changing it reuses every result. So a
 governing resource change refreshes only the reviewer that reads it, and a
@@ -313,6 +313,32 @@ refreshes. A review round is keyed by the reviewers' current fingerprints, order
 by occurrence ID, and by each reviewer's count of live claims under them. So
 reordering reviewers, refreshing only one of them, or continuing one after a
 superseded claim never charges more than one cycle per round.
+
+**Initial assignment contract.** Ordinary cacheable read-only initial claims
+also build their complete intended prompt and input before looking up prior
+coverage. Their model input carries `payload_contract: cf-initial-assignment-v1`.
+The helper's immutable `plan` reference and journal `_operation` identity are
+recognized routing context and do not enter the model assignment.
+This explicitly changes the payload contract: `claim`, `invocation` and
+`task.runtime_fingerprint` stay in the retained internal assignment and global
+guards, but are absent from this model input. The workflow still passes the
+claim separately to native report acceptance. Every other assignment field is
+retained, including the full snapshot, every setting and custom namespace,
+`task.required`, task options, custom prompts and policy, authorizations,
+payload, applicable preferences and report contract.
+
+The same renderer supplies an actual miss. A hit needs both the existing global
+coverage match and an exact versioned candidate match tied to its original
+accepted assignment, report and native submission. Older or differently
+versioned reports receive no synthesized candidate. Writing, noncacheable,
+selected-skill and special/stateful procedure claims keep their existing path;
+unrecognized assignment context also keeps the complete legacy payload.
+The additional comparison can invalidate a legacy match when any delivered
+value changes, including a required flag or publication setting omitted from
+the old fingerprint. It adds no runtime attestation or reuse across changed
+execution fingerprints. Plan-wide status and completion retain their existing
+coverage checks; this piece establishes the initial claim producer/consumer
+contract, not selective sibling reuse qualification.
 
 **Allowances.** Defaults: five review cycles, one eligible native retry per
 claim, five CI repairs per cycle, three CI reruns per head and three checklist

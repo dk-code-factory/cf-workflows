@@ -384,30 +384,8 @@ def _active(claim):
     return claim
 
 
-def prepare_claim(root, provider, ledger, plan, inputs):
-    task = _task(plan, inputs["task"])
-    from . import alternatives
-    if alternatives.role(task):
-        raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
-    snapshot = _snapshot(root, provider, plan)
-    payload = inputs.get("payload", {})
-    fingerprint = digest([_fingerprint(snapshot, task, ledger), payload]) if payload else _fingerprint(snapshot, task, ledger)
-    unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
-    if unfinished:
-        supersede(ledger, task, unfinished["id"])
-    current = _current(ledger, snapshot, task) if task.get("cacheable", True) else None
-    if current:
-        return {"claim": current["id"], "invoke": False, "complete": True,
-                "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
-    invocation = ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0]
-    fingerprint = digest([fingerprint, invocation])
-    key = "claim_" + digest([plan["logical_run"], task["id"], fingerprint, invocation])
+def _initial_assignment(root, provider, ledger, plan, task, snapshot, payload, key, invocation, record=None):
     from . import prose
-    record = prose.plan(root, ledger, plan, task, snapshot) if prose.entry(task) else None
-    if record is not None and not record["writes"]:
-        # No changed prose since the last accepted output: the occurrence completes without a session.
-        return _prose_settled(root, ledger, plan, task, snapshot, key, fingerprint, record)
-    writer_lease(root, plan["logical_run"], key)
     # Fresh reviewers receive frozen source/specification/discussion, never
     # hypotheses from earlier or sibling reviewers. Verification and fixing
     # retain the original findings and their identities below.
@@ -458,6 +436,65 @@ def prepare_claim(root, provider, ledger, plan, inputs):
     if handed_preferences is not None:
         # Accepted scoped preferences narrowed to this occurrence's mode and captured paths (preferences.py).
         assignment["preferences"] = handed_preferences
+    return assignment
+
+
+def _candidate_matches(root, ledger, task, current, candidate):
+    from . import initial_candidate
+    assignment = read_artifact(root, current["assignment"])
+    retained = assignment.pop("initial_candidate", None)
+    if not isinstance(retained, dict) or set(retained) != {"version", "digest", "turns"} or retained["version"] != initial_candidate.CONTRACT:
+        return False
+    previous = initial_candidate.render(assignment, turns=retained["turns"])
+    if previous is None or retained["digest"] != digest(previous) or canonical(previous) != canonical(candidate):
+        return False
+    wrapper = read_artifact(root, current["report"])
+    accepted = ledger.db.execute("SELECT * FROM accepted_reports WHERE reference=?", (current["report"],)).fetchone()
+    submission = ledger.db.execute("SELECT agent,report FROM submissions WHERE claim_id=? AND round=?",
+                                   (current["id"], wrapper.get("round"))).fetchone()
+    if (assignment["claim"] != current["id"] or not accepted or wrapper.get("claim") != current["id"]
+            or wrapper.get("agent") != current["agent"] or wrapper.get("report") != bounded_json(accepted["report"])
+            or accepted["task"] != task["id"] or accepted["kind"] != task["kind"]
+            or accepted["agent"] != current["agent"] or accepted["fingerprint"] != current["coverage"]
+            or not submission or submission["agent"] != current["agent"] or submission["report"] != accepted["report"]):
+        raise ValueError("accepted initial candidate lost its original native evidence")
+    return True
+
+
+def prepare_claim(root, provider, ledger, plan, inputs):
+    task = _task(plan, inputs["task"])
+    from . import alternatives
+    if alternatives.role(task):
+        raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
+    snapshot = _snapshot(root, provider, plan)
+    payload = inputs.get("payload", {})
+    from . import initial_candidate
+    candidate_assignment = candidate = None
+    if initial_candidate.supports(plan, task, inputs):
+        candidate_assignment = _initial_assignment(root, provider, ledger, plan, task, snapshot, payload, "", 0)
+        candidate = initial_candidate.render(candidate_assignment, turns=plan["turns"])
+    fingerprint = digest([_fingerprint(snapshot, task, ledger), payload]) if payload else _fingerprint(snapshot, task, ledger)
+    unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
+    if unfinished:
+        supersede(ledger, task, unfinished["id"])
+    current = _current(ledger, snapshot, task) if task.get("cacheable", True) else None
+    if current and candidate is not None and not _candidate_matches(root, ledger, task, current, candidate):
+        current = None
+    if current:
+        return {"claim": current["id"], "invoke": False, "complete": True,
+                "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
+    invocation = ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0]
+    fingerprint = digest([fingerprint, invocation])
+    key = "claim_" + digest([plan["logical_run"], task["id"], fingerprint, invocation])
+    from . import prose
+    record = prose.plan(root, ledger, plan, task, snapshot) if prose.entry(task) else None
+    if record is not None and not record["writes"]:
+        # No changed prose since the last accepted output: the occurrence completes without a session.
+        return _prose_settled(root, ledger, plan, task, snapshot, key, fingerprint, record)
+    writer_lease(root, plan["logical_run"], key)
+    assignment = candidate_assignment if candidate is not None else _initial_assignment(
+        root, provider, ledger, plan, task, snapshot, payload, key, invocation, record)
+    assignment["claim"], assignment["invocation"] = key, invocation
     from . import decisions
     if decisions.role(task):
         # Sources, retained and affected decisions, prompts and the result contract (decisions.py).
@@ -512,6 +549,9 @@ def prepare_claim(root, provider, ledger, plan, inputs):
             root, provider, plan, feedback_fixes(root, ledger) if feedback_role(task) == "address" else None)
         if feedback_role(task) == "address" and plan.get("validation_commands"):
             assignment["validation_commands"] = {"commands": plan["validation_commands"], "contract": VALIDATION_CONTRACT}
+    if candidate is not None:
+        assignment["initial_candidate"] = {"version": initial_candidate.CONTRACT, "digest": digest(candidate),
+                                           "turns": candidate["turns"]}
     reference = artifact(root, assignment)
     # Reviewers share each input-sensitive round. A fresh invocation of a
     # noncacheable reviewer consumes another round even when inputs are unchanged.
@@ -539,8 +579,9 @@ def prepare_claim(root, provider, ledger, plan, inputs):
         ledger.reserve("ci-repair:" + str(cycle), key, plan["limits"]["ci_repairs_per_cycle"])
         assignment["ci"] = bounded_json(latest["result"])
         reference = artifact(root, assignment)
-    prompt = task["assignment"] + "\nReturn the exact structured report contract and checklist."
-    if len(prompt.encode()) + len(canonical(assignment)) > 900 << 10:
+    prompt = candidate["prompt"] if candidate is not None else task["assignment"] + "\nReturn the exact structured report contract and checklist."
+    task_input = candidate["task_input"] if candidate is not None else assignment
+    if len(prompt.encode()) + len(canonical(task_input)) > 900 << 10:
         raise ValueError("assignment exceeds native prompt allowance")
     if task["writes"]:
         writer_lease(root, plan["logical_run"], key, acquire=True)
@@ -558,7 +599,8 @@ def prepare_claim(root, provider, ledger, plan, inputs):
         if basis is not None:
             ledger.db.execute("INSERT INTO review_rounds VALUES(?,?,?)", (key, task["id"], basis))
     return {"claim": key, "invoke": True, "complete": False,
-            "definition": task["definition"], "prompt": prompt, "task_input": assignment, "report": ""}
+            "definition": candidate["definition"] if candidate is not None else task["definition"],
+            "prompt": prompt, "task_input": task_input, "report": ""}
 
 
 def _prose_settled(root, ledger, plan, task, snapshot, key, fingerprint, record):
