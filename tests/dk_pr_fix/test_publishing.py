@@ -52,6 +52,10 @@ class PublishingTests(unittest.TestCase):
         self.provider.observe_ci = lambda pr, head: {"head": head, "checks": [
             {"id": "check-1", "status": "completed", "conclusion": "success"}], "evidence": "fixture-ci"}
 
+    def _coverage(self, *args, runtime_port=None):
+        self.assertIsNone(runtime_port, "ordinary publication readiness must remain conservative")
+        return copy.deepcopy(self.covered)
+
     def task(self, key, kind):
         return {"id": key, "kind": kind, "definition_digest": "definition-" + key,
                 "resources": [], "checklist": CHECKLIST, "required": True, "writes": False}
@@ -288,7 +292,7 @@ class PublishingTests(unittest.TestCase):
         self.accepted("description")
         review = self.accepted("review")
         verified = self.accepted("finding_verification", agent=VERIFIER)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
+        with patch.object(app, "coverage", side_effect=self._coverage):
             current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
             self.assertTrue(current["ready"], current)
             # Merge authority alone is not enough: the permission defaults off.
@@ -323,7 +327,7 @@ class PublishingTests(unittest.TestCase):
         self.accepted("review")
         self.accepted("finding_verification", agent=VERIFIER)
         original = copy.deepcopy(self.provider.merge_state)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
+        with patch.object(app, "coverage", side_effect=self._coverage):
             for fields in ({"mergeStateStatus": "BLOCKED"}, {"mergeable": "CONFLICTING"},
                            {"reviewDecision": "CHANGES_REQUESTED"}, {"headRefOid": "c" * 40}):
                 with self.subTest(fields=fields):
@@ -346,7 +350,7 @@ class PublishingTests(unittest.TestCase):
         self.accepted("finding_verification", agent=VERIFIER)
         self.provider.ev["reviews"] = [{"id": 41, "state": "APPROVED", "commit_id": HEAD,
                                         "user": {"login": "alice"}}]
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
+        with patch.object(app, "coverage", side_effect=self._coverage):
             for decision in ("APPROVED", None, "", "REVIEW_REQUIRED"):
                 for kind, label in (("User", "user @alice"), ("Team", "team @o/alice")):
                     with self.subTest(decision=decision, kind=kind):
@@ -366,7 +370,7 @@ class PublishingTests(unittest.TestCase):
         self.accepted("description")
         self.accepted("review")
         self.accepted("finding_verification", agent=VERIFIER)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
+        with patch.object(app, "coverage", side_effect=self._coverage):
             self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
             for page in (None, {}, review_page(total=1), review_page(next_cursor="page2")):
                 with self.subTest(page=page):
