@@ -338,7 +338,8 @@ def handle(operation, request, root=None, provider=None):
         # Only the original envelope, after global closure and operation guards.
         # Completed execute replays return their immutable journal result.
         if (plan.get("assignment_contract") == "cf-initial-assignment-v1"
-                and (phase == "execute" and not saved and operation in {"claim", "task_status", "coverage", "completion"}
+                and (phase == "execute" and operation in {"claim", "task_status", "coverage", "completion"}
+                     and (not saved or saved["state"] == "uncertain" and operation in READ_ONLY)
                      or phase == "validate_checkpoint" and operation == "completion")):
             from prfix.runtime_controls import RuntimeComponentPort, RuntimeUnavailable
             try:

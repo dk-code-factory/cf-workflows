@@ -1,5 +1,7 @@
 """Pure two-capture helper/SQLite tests; no actual engine association is proved."""
 import copy
+import os
+import stat
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -411,3 +413,193 @@ class ScopedReuse(unittest.TestCase):
         self.ledger.db.execute('UPDATE claims SET report=? WHERE id=?', (reference, original['claim']))
         with self.assertRaisesRegex(ValueError, 'exact assigned checklist'):
             self.resolved()
+
+    def test_legacy_required_noncacheable_reports_cover_without_becoming_claim_hits(self):
+        request = self.fixture.request
+        controls = {'tasks': ['local:review'], 'finalizers': [], 'assignment_contract': 'legacy',
+                    'adapters': {'local:review': {**request['adapters']['local:review'],
+                                                 'kind': 'inspection', 'cacheable': False}}}
+        result = prepare(self.root, {k: request[k] for k in ('pr', 'instructions', 'authorizations')},
+                         controls, 'f' * 64, self.provider)
+        self.reference = result['plan']
+        self.plan = read_artifact(self.root, self.reference)
+        self.task = self.plan['tasks'][0]
+        self.assertTrue(self.task['required'])
+        self.assertFalse(self.task['cacheable'])
+        original = self.accepted()
+        self.assertTrue(self.invoke('legacy-status', 'task_status', claim=original['claim'])['output']['complete'])
+        self.assertTrue(self.invoke('legacy-coverage', 'coverage')['output']['complete'])
+        self.assertTrue(self.invoke('legacy-completion', 'completion')['output']['complete'])
+        repeated = self.invoke('legacy-repeat')['output']
+        self.assertTrue(repeated['invoke'])
+        self.assertFalse(repeated['complete'])
+        self.assertNotEqual(repeated['claim'], original['claim'])
+        self.assertTrue(self.invoke('legacy-pending-coverage', 'coverage')['output']['complete'])
+        self.assertEqual(len(self.queries), 0)
+
+    def uncertain(self, envelope):
+        operation = envelope['input']['operation']
+        inputs = envelope['input']['payload']
+        ident = digest([self.plan['logical_run'], operation, envelope['context']['operation_key']])
+        fingerprint = digest([self.plan['fingerprint'], inputs])
+        self.ledger.db.execute("INSERT INTO operations(id,kind,input,state) VALUES(?,?,?,'uncertain')",
+                               (ident, operation, fingerprint))
+        return ident
+
+    def test_interrupted_read_only_completion_reconciles_then_replays_with_fresh_scoped_port(self):
+        original = self.accepted()
+        self.next_capture()
+        envelope = self.envelope('interrupted-completion', 'completion')
+        ident = self.uncertain(envelope)
+        reconciled = copy.deepcopy(envelope)
+        reconciled['phase'] = 'reconcile'
+        before, files = self.rows(), self.files()
+        with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope', wraps=rc.RuntimeComponentPort.from_engine_envelope) as factory:
+            self.assertEqual(action.handle('invoke', reconciled, self.root, self.provider)['outcome'], 'no_effect')
+            factory.assert_not_called()
+            self.assertEqual(self.files(), files)
+            result = action.handle('invoke', envelope, self.root, self.provider)['result']
+            self.assertTrue(result['output']['complete'])
+            self.assertEqual(factory.call_count, 1)
+        self.assertEqual(self.rows(), before)
+        self.assertEqual(self.queries[-1][1]['current_run']['phase'], 'execute')
+        self.assertEqual(self.ledger.db.execute('SELECT state FROM operations WHERE id=?', (ident,)).fetchone()[0], 'complete')
+        self.assertEqual(app._claim(self.ledger, original['claim'])['state'], 'complete')
+        # Re-execution changes only the existing operation journal and its
+        # immutable result artifact. Every earlier retained artifact stays exact.
+        after_files = self.files()
+        for name, content in files.items():
+            if name.startswith('artifacts/'):
+                self.assertEqual(after_files[name], content)
+        new_artifacts = [name for name in after_files if name.startswith('artifacts/') and name not in files]
+        self.assertEqual(len(new_artifacts), 1)
+        queries, replay_files = len(self.queries), self.files()
+        with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope') as factory:
+            self.assertEqual(action.handle('invoke', envelope, self.root, self.provider)['result'], result)
+            factory.assert_not_called()
+        self.assertEqual(len(self.queries), queries)
+        self.assertEqual(self.files(), replay_files)
+
+    def test_interrupted_mutating_operations_and_corrupt_or_complete_replays_keep_their_fences(self):
+        self.accepted()
+        self.next_capture()
+        mutating = self.envelope('unknown-claim', 'claim')
+        self.uncertain(mutating)
+        with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope') as factory:
+            with self.assertRaisesRegex(ValueError, 'remains unresolved'):
+                action.handle('invoke', mutating, self.root, self.provider)
+            factory.assert_not_called()
+        # Immutable completed journal replay does not construct a private port,
+        # including when its retained artifact is missing or operation conflicts.
+        completion = self.invoke('immutable-completion', 'completion')
+        replay = self.envelope('immutable-completion', 'completion')
+        with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope') as factory:
+            self.assertEqual(action.handle('invoke', replay, self.root, self.provider)['result'], completion)
+            foreign = copy.deepcopy(replay)
+            foreign['input']['payload']['changed'] = True
+            with self.assertRaisesRegex(ValueError, 'identity conflict'):
+                action.handle('invoke', foreign, self.root, self.provider)
+            artifact_path = state_directory(self.root) / completion['evidence']['artifact']
+            artifact_path.unlink()
+            with self.assertRaises(OSError):
+                action.handle('invoke', replay, self.root, self.provider)
+            factory.assert_not_called()
+
+    def test_checkpoint_capture_uses_only_bounded_descriptor_reads(self):
+        self.accepted()
+        self.next_capture()
+        completion = self.invoke('bounded-completion', 'completion')
+        checkpoint = self.envelope('bounded-completion', 'completion', 'validate_checkpoint')
+        checkpoint['checkpoint'] = {'result': completion}
+        capture_path = state_directory(self.root) / ('artifacts/' + digest(self.provider.last_capture) + '.json')
+        read_bytes = Path.read_bytes
+        def guarded(path):
+            if path == capture_path:
+                raise AssertionError('checkpoint used unbounded Path.read_bytes')
+            return read_bytes(path)
+        before, files = self.rows(), self.files()
+        with patch.object(Path, 'read_bytes', new=guarded):
+            self.assertTrue(action.handle('invoke', checkpoint, self.root, self.provider)['valid'])
+        self.assertEqual(self.rows(), before)
+        self.assertEqual(self.files(), files)
+
+    def test_oversized_nonregular_and_symlink_checkpoint_captures_fail_before_read_without_writes(self):
+        self.accepted()
+        self.next_capture()
+        completion = self.invoke('bounded-negative-completion', 'completion')
+        checkpoint = self.envelope('bounded-negative-completion', 'completion', 'validate_checkpoint')
+        checkpoint['checkpoint'] = {'result': completion}
+        capture_path = state_directory(self.root) / ('artifacts/' + digest(self.provider.last_capture) + '.json')
+        body = capture_path.read_bytes()
+        target = capture_path.with_suffix('.target')
+        target.write_bytes(body)
+        read_bytes = Path.read_bytes
+        def guarded(path):
+            # This guard makes the old generic FIFO open fail immediately,
+            # keeping a regression from hanging the test process.
+            if path == capture_path:
+                raise AssertionError('checkpoint attempted an unbounded or blocking read')
+            return read_bytes(path)
+        def retained_state():
+            info = capture_path.lstat()
+            return (info.st_mode, info.st_ino, info.st_size, info.st_mtime_ns,
+                    os.readlink(capture_path) if stat.S_ISLNK(info.st_mode) else '')
+        for case in ('oversized', 'fifo', 'directory', 'symlink'):
+            capture_path.unlink()
+            if case == 'oversized':
+                with capture_path.open('wb') as stream:
+                    stream.truncate((16 << 20) + 1)
+            elif case == 'fifo': os.mkfifo(capture_path)
+            elif case == 'directory': capture_path.mkdir()
+            else: capture_path.symlink_to(target)
+            before, retained = self.rows(), retained_state()
+            other_files = {name: value for name, value in self.files().items() if name != capture_path.relative_to(state_directory(self.root)).as_posix()}
+            with self.subTest(case=case), patch.object(Path, 'read_bytes', new=guarded), patch.object(
+                    initial_reuse.os, 'fdopen', wraps=os.fdopen) as opened:
+                self.assertFalse(action.handle('invoke', checkpoint, self.root, self.provider)['valid'])
+                opened.assert_not_called()
+            self.assertEqual(self.rows(), before)
+            self.assertEqual(retained_state(), retained)
+            self.assertEqual({name: value for name, value in self.files().items() if name != capture_path.relative_to(state_directory(self.root)).as_posix()}, other_files)
+            if case == 'directory': capture_path.rmdir()
+            else: capture_path.unlink()
+            capture_path.write_bytes(body)
+        target.unlink()
+
+    def test_checkpoint_capture_descriptor_stays_on_original_inode_when_path_is_replaced(self):
+        self.accepted()
+        self.next_capture()
+        completion = self.invoke('inode-completion', 'completion')
+        checkpoint = self.envelope('inode-completion', 'completion', 'validate_checkpoint')
+        checkpoint['checkpoint'] = {'result': completion}
+        capture_path = state_directory(self.root) / ('artifacts/' + digest(self.provider.last_capture) + '.json')
+        retained_path = capture_path.with_suffix('.retained')
+        original_open = os.open
+        original_read = Path.read_bytes
+        swapped = []
+        def replaced(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == capture_path.name and not swapped:
+                self.assertTrue(flags & os.O_NOFOLLOW)
+                self.assertTrue(flags & os.O_NONBLOCK)
+                capture_path.rename(retained_path)
+                os.mkfifo(capture_path)
+                swapped.append(True)
+            return descriptor
+        def guarded(path):
+            if path == capture_path:
+                raise AssertionError('checkpoint tried a blocking pathname read')
+            return original_read(path)
+        before, queries = self.rows(), len(self.queries)
+        try:
+            with patch.object(initial_reuse.os, 'open', side_effect=replaced), patch.object(Path, 'read_bytes', new=guarded):
+                # First read uses the original regular inode. Final recapture
+                # observes the replacement FIFO and declines without opening a stream.
+                self.assertFalse(action.handle('invoke', checkpoint, self.root, self.provider)['valid'])
+            self.assertEqual(swapped, [True])
+            self.assertEqual(len(self.queries), queries + 1)
+            self.assertEqual(self.rows(), before)
+        finally:
+            if swapped:
+                capture_path.unlink()
+                retained_path.rename(capture_path)

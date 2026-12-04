@@ -3,8 +3,11 @@
 This resolver grants no execution, continuation, publication or global currency.
 The original claim and every accepted artifact remain the only retained result.
 """
+import os
+import stat
+
 from . import initial_candidate, initial_runtime, runtime_controls as runtime
-from .core import canonical, digest, read_artifact, state_directory
+from .core import bounded_json, canonical, digest, read_artifact, state_directory
 
 
 def _snapshot(root, provider, snapshot, port):
@@ -14,13 +17,32 @@ def _snapshot(root, provider, snapshot, port):
         body = provider.last_capture
         reference = 'artifacts/' + digest(body) + '.json'
         state = state_directory(root, missing_ok=True)
-        if state is None or canonical(read_artifact(root, reference)) != canonical(body):
-            raise ValueError('checkpoint capture artifact differs from current capture')
-        path = state / reference
-        with path.open('rb') as stream:
-            retained = stream.read((16 << 20) + 1)
-        if retained != canonical(body):
-            raise ValueError('checkpoint capture artifact is not canonical')
+        if state is None:
+            raise ValueError('checkpoint capture artifact is unavailable')
+        # Anchor the directory and inspect the opened inode. O_NONBLOCK avoids
+        # waiting on a substituted FIFO; O_NOFOLLOW rejects directory/file links.
+        directory = os.open(state / 'artifacts', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            descriptor = os.open(reference.split('/')[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                 dir_fd=directory)
+            try:
+                before = os.fstat(descriptor)
+                if not stat.S_ISREG(before.st_mode) or before.st_size > 16 << 20:
+                    raise ValueError('checkpoint capture artifact must be a bounded regular file')
+                with os.fdopen(descriptor, 'rb', closefd=False) as stream:
+                    retained = stream.read((16 << 20) + 1)
+                after = os.fstat(descriptor)
+                if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+                        after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns):
+                    raise ValueError('checkpoint capture artifact changed during read')
+            finally:
+                os.close(descriptor)
+        finally:
+            os.close(directory)
+        value = bounded_json(retained, 16 << 20)
+        if ('artifacts/' + digest(value) + '.json' != reference
+                or canonical(value) != retained or retained != canonical(body)):
+            raise ValueError('checkpoint capture artifact differs from canonical current capture')
         return {**snapshot, 'evidence_reference': reference}
     return snapshot
 
@@ -46,7 +68,7 @@ def _projection(evidence):
 def resolve(root, provider, ledger, plan, task, snapshot, inputs, *, runtime_port=None,
             candidate=None, verified=None, allow_scoped=True):
     from . import app
-    current = app._current(ledger, snapshot, task) if task.get('cacheable', True) else None
+    current = app._current(ledger, snapshot, task)
     strict = plan.get('assignment_contract') == initial_candidate.CONTRACT
     if not strict or current and candidate is None:
         # Existing status/coverage consumers keep their same-global behavior.

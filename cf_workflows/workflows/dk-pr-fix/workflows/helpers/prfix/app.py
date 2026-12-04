@@ -508,8 +508,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         from . import initial_runtime
         verified = initial_runtime.inspect(runtime_port, inputs.get('plan'), key, candidate, plan, task, snapshot, inputs)
     from .initial_reuse import resolve
-    current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
-                      runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
+    current = None
+    if task.get("cacheable", True):
+        current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
+                          runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
     if current:
         return {"claim": current["id"], "invoke": False, "complete": True,
                 "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
