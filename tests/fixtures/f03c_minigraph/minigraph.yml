@@ -1,0 +1,59 @@
+name: Fixed installed four-helper native acceptance boundary
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
+'on':
+  workflow_call:
+    inputs:
+      request: {type: string, required: true}
+    secrets:
+      github_token: {required: true}
+jobs:
+  snapshot:
+    uses: workflows/helper.yml
+    with:
+      operation: snapshot_request
+      payload:
+        request: ${{ inputs.request }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  prepare:
+    needs: snapshot
+    uses: workflows/helper.yml
+    with:
+      operation: prepare
+      payload:
+        snapshot: ${{ needs.snapshot.outputs.result.snapshot }}
+        controls:
+          tasks: [assess-scope]
+          finalizers: []
+          reviewers: []
+          adapters:
+            assess-scope:
+              kind: scope
+              writes: false
+              definition: leaf
+              assignment: Assess the complete diff against the selected size/scope policies; report concrete boundaries and ownership evidence. Splitting publication requires separately supplied explicit authority.
+          mode: fix
+          turns: 8
+          permissions: {}
+          limits:
+            review_cycles: 1
+            retries_per_task: 0
+            ci_repairs_per_cycle: 0
+            ci_reruns_per_head: 0
+            max_parallel_reviewers: 0
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  stage:
+    needs: prepare
+    uses: workflows/f03c-stage.yml
+    for-each:
+      items: ${{ needs.prepare.outputs.result.stages }}
+      key: ${{ item.id }}
+      concurrency: 1
+    with:
+      plan: ${{ needs.prepare.outputs.result.plan }}
+      stage: ${{ item }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
