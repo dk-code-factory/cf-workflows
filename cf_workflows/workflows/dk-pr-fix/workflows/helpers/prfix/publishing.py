@@ -451,7 +451,7 @@ def publication_record(root, provider, ledger, plan, inputs):
     return {"id": saved["id"], "receipt": receipt}
 
 
-def readiness(root, provider, ledger, plan, inputs=None):
+def readiness(root, provider, ledger, plan, inputs=None, *, runtime_port=None):
     """Fresh application coverage plus live repository/CI evidence, read-only."""
     from . import app
     from .ci import classify_current, retained_classification_window
@@ -460,7 +460,8 @@ def readiness(root, provider, ledger, plan, inputs=None):
               "provisional": {"provisional": None},
               "head": "", "target": "", "ci": {"head": "", "success": False}, "evidence": [], "blockers": []}
     try:
-        covered = app.coverage(root, provider, ledger, plan, {})
+        covered = (app.coverage(root, provider, ledger, plan, {}) if runtime_port is None else
+                   app.coverage(root, provider, ledger, plan, {}, runtime_port=runtime_port))
         result.update(complete=bool(covered["complete"]), missing=covered.get("missing", []),
                       withheld=covered.get("withheld", []), unresolved=covered.get("unresolved", []),
                       responses=covered.get("responses"), review=covered.get("review"),

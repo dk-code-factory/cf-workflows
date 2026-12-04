@@ -54,7 +54,7 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
     if operation == "extend":
         return ledger.extend(inputs["authorization"]["request_id"], inputs["name"], inputs["amount"], inputs["authorization"])
     if operation == "task_status":
-        result = app.task_status(root, provider, ledger, plan, inputs)
+        result = app.task_status(root, provider, ledger, plan, inputs, runtime_port=runtime_port)
         if audience:
             retained = read_artifact(root, result["report"])
             result.update(agent=retained["agent"], structured=retained["report"])
@@ -83,7 +83,7 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
                                "prior_report_reference": claim["report"], "round": round_number,
                                "contract_error": prior.get("contract_error", "")}}
     if operation == "coverage":
-        return app.coverage(root, provider, ledger, plan, inputs)
+        return app.coverage(root, provider, ledger, plan, inputs, runtime_port=runtime_port)
     if operation == "alignment":
         return app.alignment(root, provider, ledger, plan, inputs)
     if operation == "alignment_gate":
@@ -91,7 +91,7 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
         return app.alignment_gate(root, plan, app._snapshot(root, provider, plan))
     if operation == "completion":
         from prfix.publishing import readiness
-        result = readiness(root, provider, ledger, plan)
+        result = readiness(root, provider, ledger, plan, runtime_port=runtime_port)
         if not _completion_settled(result):
             raise ValueError("selected task/finalizer plan remains incomplete")
         return result
@@ -217,7 +217,7 @@ def _reconcile(operation, root, provider, ledger, plan, inputs, ident, fingerpri
     return {"outcome": "unknown", "proof": {"unresolved_application_operation": ident}}
 
 
-def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident, fingerprint, checkpoint):
+def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident, fingerprint, checkpoint, *, runtime_port=None):
     evidence = checkpoint.get("evidence", {})
     valid = evidence.get("operation") == ident and evidence.get("input") == fingerprint
     if valid and evidence.get("artifact"):
@@ -275,7 +275,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
                 valid = False
     if valid and operation == "completion":
         from prfix.publishing import readiness, completed_merge
-        current = readiness(root, provider, ledger, plan)
+        current = readiness(root, provider, ledger, plan, runtime_port=runtime_port)
         old = checkpoint["output"]
         valid = _completion_settled(current) and (not old["ready"] or current["ready"] and current["head"] == old["head"] and current["target"] == old["target"])
         if not valid:
@@ -334,23 +334,26 @@ def handle(operation, request, root=None, provider=None):
         saved = ledger.db.execute("SELECT * FROM operations WHERE id=?", (ident,)).fetchone()
         if saved and (saved["kind"] != operation or saved["input"] != fingerprint):
             raise ValueError("helper operation identity conflict")
+        runtime_port = None
+        # Only the original envelope, after global closure and operation guards.
+        # Completed execute replays return their immutable journal result.
+        if (plan.get("assignment_contract") == "cf-initial-assignment-v1"
+                and (phase == "execute" and operation in {"claim", "task_status", "coverage", "completion"}
+                     and (not saved or saved["state"] == "uncertain" and operation in READ_ONLY)
+                     or phase == "validate_checkpoint" and operation == "completion")):
+            from prfix.runtime_controls import RuntimeComponentPort, RuntimeUnavailable
+            try:
+                runtime_port = RuntimeComponentPort.from_engine_envelope(engine_envelope)
+            except RuntimeUnavailable:
+                pass
         if phase == "execute":
-            runtime_port = None
-            # Original engine stdin only, after all global plan/operation guards.
-            # A completed operation replay returns its original artifact directly.
-            if operation == "claim" and not saved and plan.get("assignment_contract") == "cf-initial-assignment-v1":
-                from prfix.runtime_controls import RuntimeComponentPort, RuntimeUnavailable
-                try:
-                    runtime_port = RuntimeComponentPort.from_engine_envelope(engine_envelope)
-                except RuntimeUnavailable:
-                    pass  # Existing same-global behavior does not require runtime evidence.
             outcome = _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved,
                                runtime_port=runtime_port)
         elif phase == "reconcile":
             outcome = _reconcile(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved)
         else:
             outcome = _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
-                                           fingerprint, request.get("checkpoint", {}).get("result", {}))
+                                           fingerprint, request.get("checkpoint", {}).get("result", {}), runtime_port=runtime_port)
         return {**response, **outcome}
 
 

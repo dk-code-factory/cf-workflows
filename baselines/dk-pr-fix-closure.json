@@ -649,6 +649,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_runtime.py",
       "reason": "Private current-capture initial assignment evidence association (#15); preserves global eligibility and exposes no application reuse authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_reuse.py",
+      "reason": "Strict completed initial-result reuse across independently validated captures (#15); full candidate and admitted component/control semantics, with original receipts preserved."
     }
   ],
   "corrections": [

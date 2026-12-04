@@ -390,11 +390,15 @@ class InitialRuntime(unittest.TestCase):
         self.assertNotIn('runtime_component', self.retained(claimed))
         self.assertEqual((self.count('claims'), self.count('reservations')), (1, 0))
 
-    def test_changed_global_and_new_capture_keep_the_original_coverage_predicate(self):
+    def test_changed_global_without_original_runtime_keeps_original_coverage_predicate(self):
         with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
             claimed = self.handle(self.envelope('original-global'))
         self.accept(claimed)
         original_runtime = self.retained(claimed)['runtime_component']
+        original = self.retained(claimed)
+        del original['runtime_component']
+        self.ledger.db.execute('UPDATE claims SET assignment=? WHERE id=?',
+                              (artifact(self.root, original), claimed['claim']))
         self.plan['execution_fingerprint'] = 'e' * 64
         for task in self.plan['tasks']:
             task['runtime_fingerprint'] = 'e' * 64
@@ -410,7 +414,8 @@ class InitialRuntime(unittest.TestCase):
             refreshed = self.handle(self.envelope('changed-global'))
         self.assertTrue(refreshed['invoke'])
         self.assertNotEqual(refreshed['claim'], claimed['claim'])
-        self.assertEqual(self.retained(claimed)['runtime_component'], original_runtime)
+        self.assertNotIn('runtime_component', self.retained(claimed))
+        self.assertTrue(initial_runtime.metadata(original_runtime))
         self.assertEqual(self.count('claims'), 2)
 
 

@@ -40,7 +40,7 @@ def inspect(port, plan_reference, claim, candidate, plan, task, snapshot, inputs
         # Generic dictionaries or copied receipt bodies never become admitted evidence.
         if type(verified) is not runtime.VerifiedInitialRuntime or verified.inputs_json != frozen_inputs:
             return None
-        _validate_evidence(verified.evidence_json, native, plan, task, snapshot)
+        _validate_evidence(verified.evidence_json, native, plan, task, snapshot, phase=port._phase)
         evidence = runtime.strict_json(verified.evidence_json)
         runtime._current(evidence['current_run'], port._context, port._owner, port._phase)
     except (ValueError, OSError, KeyError, TypeError, RecursionError, OverflowError):
@@ -96,11 +96,11 @@ def validate(root, assignment, candidate, plan):
     if (original_plan['logical_run'] != plan['logical_run'] or original_plan['pr'] != plan['pr']
             or digest(original_task) != digest(assignment['task'])):
         raise ValueError('original runtime component plan/task differs from assignment')
-    _validate_evidence(record['runtime_evidence_json'].encode('utf-8'), expected, original_plan,
-                       assignment['task'], assignment['snapshot'])
+    return _validate_evidence(record['runtime_evidence_json'].encode('utf-8'), expected, original_plan,
+                              assignment['task'], assignment['snapshot'])
 
 
-def _validate_evidence(raw, native, plan, task, snapshot):
+def _validate_evidence(raw, native, plan, task, snapshot, *, phase='execute'):
     """Use g2a's strict parser/owned mounted contract for all source/control fields."""
     evidence = runtime.strict_json(raw)
     runtime._keys(evidence, ('version', 'kind', 'execution_authority', 'task_payload', 'current_run',
@@ -130,5 +130,7 @@ def _validate_evidence(raw, native, plan, task, snapshot):
     for key in ('job_id', 'step_id', 'attempt_id'):
         runtime._text(original[key])
     runtime._require(original['job_id'] == 'action' and original['step_id'] == 'action')
-    runtime._current(current, {key: value for key, value in original.items() if key != 'workflow'}, owner, 'execute')
+    runtime._current(current, {key: value for key, value in original.items() if key != 'workflow'}, owner, phase)
     runtime._controls(evidence['controls'], definition, contract, native, current['provenance'])
+
+    return evidence
