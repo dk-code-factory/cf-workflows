@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "helper-revalidation-contract", "tier": "unit", "selectors": ["test_helper_revalidation.HelperRevalidation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-read", "tier": "unit", "selectors": ["test_installed_workflows.FeedbackRead"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "initial-runtime-evidence", "tier": "unit", "selectors": ["test_initial_runtime.InitialRuntime"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "runtime-component-json", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimeJSONTests"], "timeout_seconds": 30, "requires_engine": false},

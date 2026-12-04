@@ -37,6 +37,17 @@ jobs:
       effect: external_mutation
       input-schema:
         type: object
+        properties:
+          operation:
+            type: string
+          payload:
+            type: object
+        required: [operation, payload]
+        additionalProperties: false
+      revalidation:
+        version: 1
+        input-field: operation
+        values: [snapshot_request, prepare]
       output-schema:
         type: object
       input:

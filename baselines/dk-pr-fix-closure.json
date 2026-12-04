@@ -89,7 +89,8 @@
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helper.yml",
       "upstream": "examples/pr-fix/workflows/helper.yml",
       "upstream_sha256": "05bf98514de101554985e9d6586d93fbd4d16585c92e47ac56518fa153c688d7",
-      "change": "adapted"
+      "change": "adapted",
+      "reason": "Retain the generic operation/payload envelope and opt in only completed snapshot_request/prepare validators to two-operation revalidation; see docs/dk-pr-fix.md. The historical extraction source and digest remain unchanged."
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py",

@@ -1,10 +1,12 @@
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import re
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import git_fixture
@@ -284,6 +286,71 @@ class PreparationOperationTests(unittest.TestCase):
         self.assertEqual(plan["execution_fingerprint"], "fixture-admission")
         self.assertFalse((self.root / core.GENERATED).exists())
         self.assertFalse(any(self.root.rglob("*.yml")))
+
+    def completed_pair(self):
+        inputs = {"request": self.request}
+        snapshot = self.handle("snapshot_request", "execute", inputs)["result"]
+        plan_inputs = {"snapshot": snapshot["output"]["snapshot"], "controls": {"tasks": [], "finalizers": []}}
+        prepared = self.handle("prepare", "execute", plan_inputs)["result"]
+        return [("snapshot_request", inputs, snapshot), ("prepare", plan_inputs, prepared)]
+
+    def invoke(self, operation, phase, inputs, result=None, execution="fixture-admission"):
+        import action
+        request = {"protocol": "action-v1", "phase": phase,
+                   "input": {"operation": operation, "payload": inputs},
+                   "context": {"operation_key": operation + ":fixture", "execution_fingerprint": execution}}
+        if result is not None:
+            request["checkpoint"] = {"result": result}
+        return action.handle("invoke", request, self.root, self.provider)
+
+    def test_completed_snapshot_and_prepare_validators_overlap_without_writes(self):
+        pair = self.completed_pair()
+        def state():
+            return {str(path.relative_to(self.state_dir)): (path.read_bytes(), path.stat().st_mode,
+                    path.stat().st_mtime_ns) for path in Path(self.state_dir).rglob('*') if path.is_file()}
+        before = state()
+        barrier = threading.Barrier(2, timeout=3)
+        def validate(item):
+            operation, inputs, result = item
+            barrier.wait()
+            bindings = self.invoke(operation, "bindings", inputs)
+            barrier.wait()
+            valid = self.invoke(operation, "validate_checkpoint", inputs, result)
+            return bindings, valid
+        # Join every worker before temporary state teardown, including exceptions.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(validate, item) for item in pair]
+            observed = [future.result(timeout=5) for future in futures]
+        for bindings, checked in observed:
+            self.assertEqual(bindings["read_only_phases"], ["bindings", "validate_checkpoint", "reconcile"])
+            self.assertTrue(checked["valid"])
+        self.assertNotEqual(observed[0][0]["bindings"]["input"], observed[1][0]["bindings"]["input"])
+        self.assertEqual(state(), before)
+
+    def test_completed_pair_keeps_original_inputs_capture_and_independent_receipts(self):
+        pair = self.completed_pair()
+        self.request_path.write_text(json.dumps({**self.original, "instructions": "Replaced current request"}))
+        for index, (operation, inputs, result) in enumerate(pair):
+            with self.subTest(operation=operation):
+                self.assertTrue(self.invoke(operation, "validate_checkpoint", inputs, result)["valid"])
+                self.assertFalse(self.invoke(operation, "validate_checkpoint", inputs, pair[1-index][2])["valid"])
+                for arguments in ({"inputs": {**inputs, "unknown": True}}, {"execution": "different-capture"}):
+                    with self.assertRaisesRegex(ValueError, "identity conflict"):
+                        self.invoke(operation, "bindings", **{"inputs": inputs, **arguments})
+        # Damaging one independently keyed receipt cannot invalidate the peer by order.
+        receipt = Path(self.state_dir) / 'preparations' / (core.digest(["snapshot_request", "snapshot_request:fixture"]) + '.json')
+        saved = receipt.read_bytes()
+        record = json.loads(saved)
+        receipt.write_bytes(core.canonical({**record, "input": "different"}))
+        with self.assertRaisesRegex(ValueError, "identity conflict"):
+            self.invoke("snapshot_request", "bindings", pair[0][1])
+        self.assertTrue(self.invoke("prepare", "validate_checkpoint", pair[1][1], pair[1][2])["valid"])
+        receipt.write_bytes(saved)
+        artifact = Path(self.state_dir) / record['artifact']
+        artifact.write_bytes(core.canonical({"changed": True}))
+        with self.assertRaisesRegex(ValueError, "artifact identity differs"):
+            self.invoke("snapshot_request", "validate_checkpoint", pair[0][1], pair[0][2])
+        self.assertTrue(self.invoke("prepare", "validate_checkpoint", pair[1][1], pair[1][2])["valid"])
 
     def test_interrupted_preparation_can_retry_only_local_immutable_work(self):
         import prfix.preparation as module

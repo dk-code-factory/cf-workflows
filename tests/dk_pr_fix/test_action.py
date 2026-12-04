@@ -212,6 +212,15 @@ class ActionTests(unittest.TestCase):
             request["input"] = inputs
             with self.subTest(inputs=inputs), self.assertRaisesRegex(ValueError, "one object payload"):
                 action.handle("invoke", request, self.root, self.provider)
+        for operation in (None, True, 3, "", " ", "coverage\0other"):
+            request = self.request("bindings")
+            request["input"] = {"operation": operation, "payload": {}}
+            with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, "nonempty string without NUL"):
+                action.handle("invoke", request, self.root, self.provider)
+        request = self.request("execute")
+        request["input"] = {"operation": "unknown_operation", "payload": request["input"]}
+        with self.assertRaisesRegex(ValueError, "unknown portable application operation"):
+            action.handle("invoke", request, self.root, self.provider)
 
     def test_uncommitted_local_action_effect_stays_unknown_and_cannot_reexecute(self):
         real_artifact = action.artifact
