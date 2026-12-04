@@ -1,0 +1,44 @@
+name: Claim one actual prepared task and retain original native acceptance
+'on':
+  workflow_call:
+    inputs:
+      plan: {type: string, required: true}
+      task: {type: string, required: true}
+      cycle: {type: number, required: true}
+      turns: {type: number, required: true}
+    secrets:
+      github_token: {required: true}
+    outputs:
+      complete:
+        value: ${{ jobs.native.outputs.complete }}
+      agent:
+        value: ${{ jobs.native.outputs.agent }}
+      report:
+        value: ${{ jobs.native.outputs.report }}
+jobs:
+  claim:
+    uses: workflows/helper.yml
+    with:
+      operation: claim
+      payload:
+        plan: ${{ inputs.plan }}
+        task: ${{ inputs.task }}
+        turns: ${{ inputs.turns }}
+        cycle: ${{ inputs.cycle }}
+        publication: ''
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  native:
+    needs: claim
+    if: ${{ needs.claim.outputs.result.invoke }}
+    uses: workflows/native.yml
+    with:
+      plan: ${{ inputs.plan }}
+      claim: ${{ needs.claim.outputs.result.claim }}
+      definition: ${{ needs.claim.outputs.result.definition }}
+      prompt: ${{ needs.claim.outputs.result.prompt }}
+      task_input: ${{ needs.claim.outputs.result.task_input }}
+      turns: ${{ inputs.turns }}
+      publication: ''
+    secrets:
+      github_token: ${{ secrets.github_token }}

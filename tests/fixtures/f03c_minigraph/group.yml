@@ -1,0 +1,24 @@
+name: Consume the single actual prepared task collection
+'on':
+  workflow_call:
+    inputs:
+      plan: {type: string, required: true}
+      group: {type: object, required: true}
+      cycle: {type: number, required: true}
+      turns: {type: number, required: true}
+    secrets:
+      github_token: {required: true}
+jobs:
+  task:
+    uses: workflows/f03c-task.yml
+    for-each:
+      items: ${{ inputs.group.tasks }}
+      key: ${{ item.id }}
+      concurrency: 1
+    with:
+      plan: ${{ inputs.plan }}
+      task: ${{ item.id }}
+      cycle: ${{ inputs.cycle }}
+      turns: ${{ inputs.turns }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
