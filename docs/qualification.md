@@ -207,10 +207,12 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`8c2fb3e84270917da1496b449a0c30cba7b4491c` (embedded version `0.2.15`), recorded
+`6770f5cc3c0960a6e178c729c60e02aac7ebbc49` (embedded version `0.2.15`), recorded
 in the [current development pin](packaging.md#current-development-engine-pin).
 Existing fixture evidence keeps its recorded source attribution; this pin change
-supplies no new fixture or released-runtime qualification. That source contains:
+supplies no new fixture or released-runtime qualification. The optional completed
+container revalidation from [PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334)
+requires a separate helper declaration; this pin makes no speed claim. That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |
