@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "runtime-component-json", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimeJSONTests"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "runtime-component-contract", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimeContractTests"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "runtime-component-port", "tier": "unit", "selectors": ["test_runtime_component_controls.RuntimePortTests"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "shipped-fixture-selection", "tier": "unit", "selectors": ["test_shipped_components.ShippedSelection"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "shipped-dk-pr-fix-required-inputs", "tier": "component", "selectors": ["test_shipped_components.ShippedCases.test_dk_pr_fix_required_inputs"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "shipped-dk-pr-review-required-inputs", "tier": "component", "selectors": ["test_shipped_components.ShippedCases.test_dk_pr_review_required_inputs"], "timeout_seconds": 60, "requires_engine": true},

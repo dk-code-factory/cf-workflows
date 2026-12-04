@@ -636,6 +636,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_candidate.py",
       "reason": "Explicit versioned read-only initial assignment contract (#15); no upstream counterpart (docs/dk-pr-fix.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/runtime_controls.py",
+      "reason": "Private read-only installed helper component-controls client (#15); validates authenticated current-run/source/control evidence without application reuse eligibility or execution authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_contract.json",
+      "reason": "Generated complete initial native source/definition/output contract (#15), checked against native.yml and mounted at /actions/helpers/prfix; no runtime caller provenance."
     }
   ],
   "corrections": [

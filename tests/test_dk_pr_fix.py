@@ -189,7 +189,46 @@ class InstalledClosure(unittest.TestCase):
                     self.assertNotIn(node.value, banned, path)
                 if isinstance(node, (ast.Import, ast.ImportFrom)):
                     names = [alias.name for alias in node.names] + [getattr(node, 'module', None) or '']
-                    self.assertFalse({'threading', 'multiprocessing', 'asyncio', 'socket'} & set(names), path)
+                    forbidden = {'threading', 'multiprocessing', 'asyncio', 'socket'}
+                    # This private read-only engine capability has no application wiring.
+                    # Keep every other helper under the original socket prohibition.
+                    if path == HELPERS / 'prfix/runtime_controls.py':
+                        forbidden.remove('socket')
+                        if 'socket' in names:
+                            self.assertIsInstance(node, ast.Import, path)
+                            self.assertTrue(all(alias.name != 'socket' or alias.asname is None
+                                                for alias in node.names), path)
+                    self.assertFalse(forbidden & set(names), path)
+            if path == HELPERS / 'prfix/runtime_controls.py':
+                parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+                socket_calls, connect_calls = [], []
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Name) and node.id == 'socket':
+                        self.assertIsInstance(parents[node], ast.Attribute, path)
+                        self.assertIs(parents[node].value, node, path)
+                        self.assertIsInstance(node.ctx, ast.Load, path)
+                    if isinstance(node, ast.Attribute):
+                        self.assertNotIn(node.attr, {'AF_INET', 'AF_INET6', 'SOCK_DGRAM', 'bind',
+                            'listen', 'accept', 'accept4', 'connect_ex', 'create_connection',
+                            'getaddrinfo', 'gethostbyname', 'socketpair', 'fromfd'}, path)
+                        if isinstance(node.value, ast.Name) and node.value.id == 'socket':
+                            self.assertIn(node.attr, {'socket', 'AF_UNIX', 'SOCK_STREAM'}, path)
+                            self.assertIsInstance(node.ctx, ast.Load, path)
+                    if isinstance(node, ast.Call):
+                        if isinstance(node.func, ast.Name):
+                            self.assertNotIn(node.func.id, {'getattr', 'setattr', '__import__',
+                                                          'eval', 'exec', 'globals', 'locals'}, path)
+                        if (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                                and node.func.value.id == 'socket' and node.func.attr == 'socket'):
+                            socket_calls.append(node)
+                        if isinstance(node.func, ast.Attribute) and node.func.attr == 'connect':
+                            connect_calls.append(node)
+                self.assertEqual(len(socket_calls), 1, path)
+                self.assertEqual(ast.dump(socket_calls[0], include_attributes=False),
+                                 ast.dump(ast.parse('socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)', mode='eval').body), path)
+                self.assertEqual(len(connect_calls), 1, path)
+                self.assertEqual(ast.dump(connect_calls[0], include_attributes=False),
+                                 ast.dump(ast.parse("sock.connect(descriptor['socket'])", mode='eval').body), path)
         for name, body in workflow_files().items():
             # Only engine-owned agent/run steps start sessions; every helper step runs one action
             # operation, apart from the bounded polling delays. CI polls at the helper's validated
