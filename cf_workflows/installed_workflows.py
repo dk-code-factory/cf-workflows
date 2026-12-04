@@ -1,4 +1,4 @@
-"""One captured public feedback-read workflow; no caller-selected orchestration.
+"""Two fixed captured public workflows; no caller-selected orchestration.
 
 Requires the separately pinned engine workflow-result API. Scripted port tests
 establish this adapter's contract, not real helper/native runtime qualification.
@@ -17,29 +17,29 @@ ENTRY = 'dk-pr-feedback-read'
 WORKFLOW = 'workflows/feedback-read.yml'
 
 
-class FeedbackReadTransport(SemanticTransport):
+class _PublicWorkflowTransport(SemanticTransport):
+    def __init__(self, context, *args, **kwargs):
+        self.contract = installed_workflow_state.contract(context['scope']['skill'])
+        admission.require(context['skill'] == self.contract.entry == self._entry,
+                          'dispatcher.scope', self._scope_error)
+        super().__init__(context, *args, **kwargs)
+
     def structural_admission(self, *, defaults=None, **arguments):
         prepared = admission.prepare(**arguments, defaults=defaults, read_asset=self.read_asset)
         if prepared['preflight'] != 'prepared':
             return prepared
         record = prepared['prepared']
-        admission.require(self.context['skill'] == ENTRY, 'target.procedure', 'feedback-read binding required')
-        admission.require(not record['semantic_required'] and not record['custom']['skills'],
-                          'custom', 'the installed feedback-read preset accepts no custom inputs')
-        admission.require(not any(v['effective'] for v in record['effective_permissions'].values()),
-                          'permissions', 'feedback-read accepts no effective write permission')
-        snapshot = dk_pr_fix.prepared_snapshot(record)
-        failure = (dk_pr_fix._constraints({'snapshot': snapshot}, 'fix', 'cf-workflows:' + ENTRY) or
-                   dk_pr_feedback._check_plan(ENTRY, snapshot))
-        if failure:
-            raise admission.AdmissionError(*failure)
+        self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
         projection = dk_pr_fix.prepared_projection(record)
-        projection['inputs'] = dk_pr_feedback.workflow_projection(ENTRY, projection['inputs'], {})
+        if self.contract.entry == ENTRY:
+            projection['inputs'] = dk_pr_feedback.workflow_projection(ENTRY, projection['inputs'], {})
         try:
             root, identity = derived_package.stage(self.context, self.engine, self.retained_root,
-                                                   target=WORKFLOW, public=True)
+                                                   target=self.contract.workflow, public=True)
         except ValueError as error:
+            if self.contract.entry == 'dk-pr-fix':
+                raise admission.AdmissionError('workflow_capture', str(error)) from None
             raise BindingError(str(error)) from None
         scope = self.context['scope']
         config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
@@ -54,9 +54,9 @@ class FeedbackReadTransport(SemanticTransport):
         self.pure = installed_plans.evidence(report, scope=expected_scope,
             config_sha256=hashlib.sha256(config).hexdigest(),
             inputs_sha256=installed_plans.inputs_digest(projection['inputs']),
-            providers=record['runtime']['providers'], workflow=WORKFLOW)
+            providers=record['runtime']['providers'], workflow=self.contract.workflow)
         if not self.pure['bound']:
-            raise BindingError('engine refused the original feedback-read controls: ' +
+            raise BindingError('engine refused the original ' + self.contract.entry.removeprefix('dk-pr-') + ' controls: ' +
                                ','.join(self.pure.get('diagnostics', [])))
         self.workflow['expected_pure_identity'] = self.pure['identity']
         admission.require(self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(self.workflow)) == report and
@@ -70,7 +70,7 @@ class FeedbackReadTransport(SemanticTransport):
         return admission._finish(record, {'engine': identity['engine_version'],
             'engine_required': [], 'required': [], 'bindings': {
                 self.pure['selected_role']: {'provider': admission.CODEX_PROVIDER,
-                    'workflow_binding': {'entry': ENTRY, 'pure_identity': report['identity'],
+                    'workflow_binding': {'entry': self.contract.entry, 'pure_identity': report['identity'],
                                          'execution_authority': 'none'}}}})
 
     def _projection(self, projection, run_id=None):
@@ -80,7 +80,7 @@ class FeedbackReadTransport(SemanticTransport):
         provenance = {'version': 1, 'request_id': scope['request_id'], 'request_digest': scope['request_digest'],
             'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest(),
             'source_digest': scope['original_digest'], 'host_digest': scope['host_digest'],
-            'skill': ENTRY, 'purpose': 'workflow'}
+            'skill': self.contract.entry, 'purpose': 'workflow'}
         package = {key: self.identity[key] for key in
                    ('name', 'version', 'engine_version', 'skill', 'workflow', 'digest', 'host_digest')}
         admission.require(type(projection['version']) is int and projection['version'] == 1 and
@@ -148,10 +148,7 @@ class FeedbackReadTransport(SemanticTransport):
         response = {'status': 'waiting', 'run_id': run_id, 'engine_status': status,
                     'workflow_result': result, 'target_execution': 'requested'}
         if result['ready']:
-            outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', ('complete', 'provisional'))
-            admission.require(all(type(v) is bool for v in outputs.values()) and
-                not (outputs['complete'] and outputs['provisional']), 'workflow_result.outputs',
-                'expected independent boolean complete and provisional outputs')
+            outputs = self._outputs(result)
             response.update(status='complete' if outputs['complete'] else 'settled', **outputs)
         elif result['terminal']:
             response['status'] = 'blocked'
@@ -206,23 +203,80 @@ class FeedbackReadTransport(SemanticTransport):
             else:
                 return self.lookup(workflow)
             return self.observe(workflow, run)
+
+
+class FeedbackReadTransport(_PublicWorkflowTransport):
+    _entry = ENTRY
+    _scope_error = 'feedback-read scope required'
+
+    def _check_prepared(self, record):
+        admission.require(self.context['skill'] == ENTRY, 'target.procedure', 'feedback-read binding required')
+        admission.require(not record['semantic_required'] and not record['custom']['skills'],
+                          'custom', 'the installed feedback-read preset accepts no custom inputs')
+        admission.require(not any(v['effective'] for v in record['effective_permissions'].values()),
+                          'permissions', 'feedback-read accepts no effective write permission')
+        snapshot = dk_pr_fix.prepared_snapshot(record)
+        failure = (dk_pr_fix._constraints({'snapshot': snapshot}, 'fix', 'cf-workflows:' + ENTRY) or
+                   dk_pr_feedback._check_plan(ENTRY, snapshot))
+        if failure:
+            raise admission.AdmissionError(*failure)
+
+    def _outputs(self, result):
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', ('complete', 'provisional'))
+        admission.require(all(type(v) is bool for v in outputs.values()) and
+            not (outputs['complete'] and outputs['provisional']), 'workflow_result.outputs',
+            'expected independent boolean complete and provisional outputs')
+        return outputs
+
+
+class MainTransport(_PublicWorkflowTransport):
+    _entry = 'dk-pr-fix'
+    _scope_error = 'main scope required'
+
+    def _check_prepared(self, record):
+        admission.require(not record['semantic_required'] and not record['custom']['skills'],
+                          'custom', 'the installed main preset accepts no custom inputs')
+        failure = dk_pr_fix._constraints({'snapshot': dk_pr_fix.prepared_snapshot(record)},
+                                        'fix', dk_pr_fix.WORKFLOW)
+        if failure:
+            raise admission.AdmissionError(*failure)
+
+    def _outputs(self, result):
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', self.contract.outputs)
+        admission.require(all(type(v) is bool for v in outputs.values()) and
+            (not outputs['ready'] or outputs['complete'] and outputs['clean_review'] and not outputs['provisional']),
+            'workflow_result.outputs', 'invalid main completion and readiness outputs')
+        return outputs
+
+
 def dispatch(context, engine, *, retained_root=None):
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == ENTRY and
-                      context['scope']['skill'] == ENTRY, 'dispatcher.scope', 'feedback-read scope required')
+    main = context.get('skill') == 'dk-pr-fix'
+    entry = 'dk-pr-fix' if main else ENTRY
+    admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
+                      context['scope']['skill'] == entry, 'dispatcher.scope',
+                      'main scope required' if main else 'feedback-read scope required')
     admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
+                      'installed main requires the separately pinned workflow-result API' if main else
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport = FeedbackReadTransport(context, engine, install=install,
+    transport_type = MainTransport if main else FeedbackReadTransport
+    transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
     try:
         resumed = transport.resume()
         if resumed is not None:
             return resumed
-        prepared = dk_pr_feedback.preflight(ENTRY, request=copy.deepcopy(inputs['request']),
-            configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
-            invocation=copy.deepcopy(inputs.get('invocation')), options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
-            repository=repository, transport=transport, install=install)
+        if main:
+            prepared = dk_pr_fix.preflight(request=copy.deepcopy(inputs['request']),
+                configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
+                invocation=copy.deepcopy(inputs.get('invocation')), repository=repository,
+                transport=transport, install=install)
+        else:
+            prepared = dk_pr_feedback.preflight(ENTRY, request=copy.deepcopy(inputs['request']),
+                configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
+                invocation=copy.deepcopy(inputs.get('invocation')), options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
+                repository=repository, transport=transport, install=install)
         if prepared['preflight'] != 'admitted':
             return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
         return transport.execute(prepared)
