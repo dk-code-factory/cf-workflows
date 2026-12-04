@@ -30,7 +30,7 @@ PROCEDURES = {
 
 def dispatch(context, engine, *, retained_root=None):
     inputs = admission.fields(context['request']['inputs'], 'inputs',
-        ('schema_version', 'kind', 'request', 'deployment', 'configuration'), ('invocation', 'entry_inputs', 'phase'))
+        ('schema_version', 'kind', 'request', 'deployment', 'configuration'), ('invocation', 'entry_inputs', 'phase', 'component_controls'))
     admission.require(type(inputs['schema_version']) is int and inputs['schema_version'] == 1 and
                       inputs['kind'] == 'cf-workflows-admission', 'inputs', 'unsupported installed admission protocol')
     phase = inputs.get('phase', 'admit')
@@ -41,6 +41,10 @@ def dispatch(context, engine, *, retained_root=None):
     name = context['skill']
     admission.require(name in PROCEDURES and context['scope']['skill'] == name,
                       'dispatcher.scope', 'unknown or mismatched public entry')
+    if 'component_controls' in inputs:
+        admission.require(type(inputs['component_controls']) is bool and phase == 'inspect' and
+            name == 'dk-pr-feedback-read', 'inputs.component_controls',
+            'baseline component controls are an inspect-only dk-pr-feedback-read option')
     admission.resolve_request(inputs['request'])
     admission.resolve_deployment(inputs['deployment'])
     if inputs['configuration'] is not None:
@@ -60,7 +64,9 @@ def dispatch(context, engine, *, retained_root=None):
     transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
     transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
-                                  retained_root=retained_root)
+                                  retained_root=retained_root,
+                                  **({'component_controls': inputs['component_controls']}
+                                     if 'component_controls' in inputs else {}))
     if name == 'dk-pr-iter':
         # Validate the unrouted shared input contract locally. This prepares no
         # routed target and never substitutes caller data for GitHub identities.
