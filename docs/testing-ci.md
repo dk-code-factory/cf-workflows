@@ -54,7 +54,19 @@ For failed or errored tests, it can also include validated test-file paths and
 line numbers from structured worker frames. Only the test's own source file
 is allowed; exception messages, source lines and traceback text remain private.
 
-The Python 3.12 acceptance job still executes its referenced tests separately.
-It cannot reuse receipts from a different interpreter. Shared verified build
-artifacts, acceptance receipt reuse and final host/repeat lanes remain separate
-changes. No unit piece starts a whole package gate or final E2E.
+The Python 3.12 acceptance job validates the matrix, then plans the catalog groups
+that own its exact test references. It executes those groups once with four
+workers and their existing timeouts. The per-row checker consumes the resulting
+receipt with the same plan, run ID, worker count and interpreter. Production and
+consumption run in one shell step with explicit shared settings because Actions
+provides different environment values to separate steps. Missing coverage,
+skips, failed suites, timeouts or changed receipt context fail acceptance. No
+fallback or additional missing-test plan is enabled in CI.
+
+Acceptance plans and raw reports stay under `RUNNER_TEMP`. An always-run step
+uses the same whitelist summary helper as unit CI, and retains only the public
+outcome artifact, including after failure. Acceptance cannot reuse the Python
+3.11 or 3.13 unit receipts. Catalog groups may include supplemental methods;
+each acceptance row still depends on its own exact references passing. Shared
+verified builds and final host/repeat lanes remain separate changes. No unit
+or acceptance piece starts the whole package gate or final E2E.
