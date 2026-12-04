@@ -412,19 +412,8 @@ class Ledger:
         Return normalized grants in input order, including identical duplicates.
         Existing reservations, original ceilings and prior grant rows remain.
         """
-        if not isinstance(grants, list) or len(grants) > 64:
-            raise ValueError("continuations must be an array of at most 64 grants")
-        values, encoded = [], {}
-        for grant in grants:
-            if not isinstance(grant, dict) or set(grant) != {"name", "amount", "authorization"}:
-                raise ValueError("continuation needs name, amount and authorization")
-            value = self._continuation(grant["name"], grant["amount"], grant["authorization"])
-            ident = value["authorization"]["request_id"]
-            raw = canonical(value).decode()
-            if ident in encoded and encoded[ident] != raw:
-                raise ValueError("continuation request identity conflict")
-            values.append(value)
-            encoded[ident] = raw
+        values = continuations(grants)
+        encoded = {value["authorization"]["request_id"]: canonical(value).decode() for value in values}
         with self.transaction():
             for ident, raw in encoded.items():
                 old = self.db.execute("SELECT value FROM extensions WHERE id=?", (ident,)).fetchone()
@@ -432,6 +421,24 @@ class Ledger:
                     raise ValueError("continuation request identity conflict")
             self.db.executemany("INSERT OR IGNORE INTO extensions VALUES(?,?)", encoded.items())
         return values
+
+
+def continuations(grants):
+    """Validate explicit allowance grants without creating or writing state."""
+    if not isinstance(grants, list) or len(grants) > 64:
+        raise ValueError("continuations must be an array of at most 64 grants")
+    values, encoded = [], {}
+    for grant in grants:
+        if not isinstance(grant, dict) or set(grant) != {"name", "amount", "authorization"}:
+            raise ValueError("continuation needs name, amount and authorization")
+        value = Ledger._continuation(grant["name"], grant["amount"], grant["authorization"])
+        ident = value["authorization"]["request_id"]
+        raw = canonical(value).decode()
+        if ident in encoded and encoded[ident] != raw:
+            raise ValueError("continuation request identity conflict")
+        values.append(value)
+        encoded[ident] = raw
+    return values
 
 
 def writer_lease(root, logical_run, claim, *, acquire=False, release=False):

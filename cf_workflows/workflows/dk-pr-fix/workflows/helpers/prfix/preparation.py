@@ -14,9 +14,10 @@ REQUEST = re.compile(r"requests/[a-f0-9]{64}\.json")
 
 
 def validate_request(request):
-    if not isinstance(request, dict) or set(request) - {"pr", "logical_run", "instructions", "authorizations", "maintain_other"}:
-        raise ValueError("request supports PR identity, instructions, logical_run and authorizations only; move orchestration to YAML inputs")
-    from .core import identity, auth
+    if not isinstance(request, dict) or set(request) - {"pr", "logical_run", "instructions", "authorizations", "maintain_other", "continuations"}:
+        raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
+    from .core import identity, auth, continuations
+    continuations(request.get("continuations", []))
     identity(request.get("pr"))
     text(request.get("instructions"), "exact original instruction")
     for value in request.get("authorizations", {}).values():

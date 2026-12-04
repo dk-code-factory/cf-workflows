@@ -127,6 +127,7 @@
     {"id": "dk-pr-fix-alternatives-sources", "tier": "unit", "selectors": ["test_dk_pr_fix_alternatives.Sources"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "dk-pr-fix-continuation-continuation", "tier": "unit", "selectors": ["test_dk_pr_fix_continuation.Continuation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "dk-pr-fix-continuation-ledger-migration", "tier": "unit", "selectors": ["test_dk_pr_fix_continuation.LedgerMigration"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "continuation-forwarding", "tier": "unit", "selectors": ["test_continuation_forwarding.PublicContinuations", "test_continuation_forwarding.PublicPreflightContinuations", "test_continuation_forwarding.PreparedContinuations"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "dk-pr-fix-decisions-entry", "tier": "unit", "selectors": ["test_dk_pr_fix_decisions.Entry"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "dk-pr-fix-decisions-installed-preflight", "tier": "unit", "selectors": ["test_dk_pr_fix_decisions.InstalledPreflight"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "dk-pr-fix-decisions-parity", "tier": "unit", "selectors": ["test_dk_pr_fix_decisions.Parity"], "timeout_seconds": 30, "requires_engine": false},

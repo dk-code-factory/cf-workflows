@@ -344,9 +344,11 @@ def _validate_commit_identity(root):
 
 def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None):
     root = Path(root).resolve(strict=True)
-    allowed = {"pr", "logical_run", "instructions", "authorizations", "maintain_other"}
+    allowed = {"pr", "logical_run", "instructions", "authorizations", "maintain_other", "continuations"}
     if not isinstance(request, dict) or set(request) - allowed:
-        raise ValueError("request supports PR identity, instructions, logical_run and authorizations only; move orchestration to YAML inputs")
+        raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
+    from .core import continuations
+    grants = continuations(request.get("continuations", []))
     pr = identity(request["pr"])
     instructions = text(request.get("instructions"), "exact original instruction")
     execution_fingerprint = text(execution_fingerprint, "admitted execution fingerprint")
@@ -752,6 +754,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     provider = provider or GitHub(root)
     # dk-commit-message drafts the checkout's uncommitted changes; every other plan starts clean.
     plan["snapshot"] = capture(root, provider, plan, clean=entry != "dk-commit-message")
+    if "continuations" in request:
+        with Ledger(root, logical_run, pr["url"]) as ledger:
+            ledger.extend_many(grants)
     plan["fingerprint"] = digest(plan)
     plan_reference = artifact(root, plan)
     return {"logical_run": logical_run, "plan": plan_reference, "stages": stages,

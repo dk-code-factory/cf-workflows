@@ -918,7 +918,7 @@ def pr_identity(raw, path):
 
 def resolve_request(request):
     """A request targets a pull request or, with no invented PR, a whole repository."""
-    fields(request, 'request', ('instructions',), ('pr', 'repository', 'logical_run', 'authorizations', 'upstream'))
+    fields(request, 'request', ('instructions',), ('pr', 'repository', 'logical_run', 'authorizations', 'upstream', 'continuations'))
     require(('pr' in request) != ('repository' in request), 'request', 'target exactly one of pr or repository')
     if 'pr' in request:
         pr = pr_identity(request['pr'], 'request.pr')
@@ -945,6 +945,26 @@ def resolve_request(request):
         grants[action] = {key: text(value[key], f'{where}.{key}') for key in ('request_id', 'instruction', 'source')}
     result = {'pr': pr, 'upstream': upstream, 'original_instructions': instructions,
               'logical_run': logical_run, 'authorizations': grants}
+    if 'continuations' in request:
+        raw = request['continuations']
+        require(isinstance(raw, list) and len(raw) <= 64, 'request.continuations',
+                'must be an array of at most 64 explicit allowance grants')
+        values, seen = [], {}
+        for index, item in enumerate(raw):
+            where = f'request.continuations[{index}]'
+            fields(item, where, ('name', 'amount', 'authorization'))
+            name = text(item['name'], where + '.name')
+            require(type(item['amount']) is int and 1 <= item['amount'] <= 10, where + '.amount',
+                    'must be an integer from 1 to 10')
+            fields(item['authorization'], where + '.authorization', ('request_id', 'instruction', 'source'))
+            authorization = {key: text(item['authorization'][key], where + '.authorization.' + key)
+                             for key in ('request_id', 'instruction', 'source')}
+            value = {'name': name, 'amount': item['amount'], 'authorization': authorization}
+            ident = authorization['request_id']
+            require(ident not in seen or seen[ident] == value, where, 'continuation request identity conflict')
+            seen[ident] = value
+            values.append(value)
+        result['continuations'] = values
     if pr is None:
         result['repository'] = repository
     return result
@@ -1634,6 +1654,8 @@ def _finish(prepared, capability_record):
     request_record = {'original_instructions': original['original_instructions'], 'logical_run': original['logical_run'],
                       'pr': original['pr'], 'upstream': original['upstream'],
                       'authorizations': original['authorizations']}
+    if 'continuations' in original:
+        request_record['continuations'] = original['continuations']
     if original['pr'] is None:
         request_record['repository'] = original['repository']
     resource_record = {'configured': resources, 'guidance': guidance, 'roles': catalog,
