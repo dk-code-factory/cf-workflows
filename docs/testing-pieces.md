@@ -170,7 +170,8 @@ must remain in the actual interpreter's stdlib locations and outside the checkou
 Site/dist packages are excluded. Cache entries come from normal stdlib locations,
 not from an inherited `PYTHONPYCACHEPREFIX`.
 If an optional stdlib entry is absent, unreadable or oversized, Python compiles
-its readable source without writing a cache. An input read failure or size limit
+its readable source without writing a cache. Optional metadata and path-resolution
+errors also skip seeding. An input read failure or size limit
 removes any partial copy; failures to create or protect the private destination
 remain errors.
 External interpreter contents retain their existing trust boundary; the copies

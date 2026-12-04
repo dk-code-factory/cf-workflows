@@ -224,17 +224,25 @@ def _seed_interpreter_cache(root, prefix):
     never from an inherited cache prefix. Fixed candidates avoid tree traversal;
     absent, unreadable or oversized optional caches fall back to source.
     """
-    libraries = _interpreter_cache_roots()
-    resolved_libraries = tuple(path.resolve() for path in libraries)
+    libraries = []
+    for library in _interpreter_cache_roots():
+        try:
+            libraries.append((library, library.resolve()))
+        except OSError:
+            continue
+    resolved_libraries = tuple(resolved for _, resolved in libraries)
     suffix = '.' + sys.implementation.cache_tag + '.pyc'
-    for library in libraries:
+    for library, _ in libraries:
         for relative in STDLIB_CACHE_SOURCES:
             source = library / relative
             name = source.stem + suffix
             cache = source.parent / '__pycache__' / name
-            if not source.is_file() or not cache.is_file():
+            try:
+                if not source.is_file() or not cache.is_file():
+                    continue
+                paths = (source.resolve(), cache.resolve())
+            except OSError:
                 continue
-            paths = (source.resolve(), cache.resolve())
             if any(path.is_relative_to(root)
                    or any(name in path.parts for name in ('site-packages', 'dist-packages'))
                    or not any(path.is_relative_to(base)

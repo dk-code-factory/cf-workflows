@@ -239,6 +239,64 @@ class PieceRunner(unittest.TestCase):
                 runner._seed_interpreter_cache(self.root, prefix)
             self.assertEqual(list(prefix.rglob('*.pyc')), [])
 
+    def test_optional_cache_probe_errors_skip_but_private_destination_errors_propagate(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            source = library / 'argparse.py'
+            source.write_text('value = 1\n')
+            cache = library / '__pycache__' / ('argparse.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir()
+            cache.write_bytes(b'optional bytecode')
+            prefix = self.root / 'private-cache'
+            target = prefix / library.relative_to(library.anchor) / cache.name
+            for operation, blocked in (('is_file', source), ('is_file', cache),
+                                       ('resolve', source), ('resolve', cache), ('resolve', library)):
+                with self.subTest(optional_operation=operation, path=blocked.name):
+                    original = getattr(Path, operation)
+
+                    def denied(path, *args, **kwargs):
+                        if path == blocked:
+                            raise PermissionError('optional input probe denied')
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                            patch.object(Path, operation, denied):
+                        runner._seed_interpreter_cache(self.root, prefix)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(source.read_text(), 'value = 1\n', 'source remains readable')
+
+            for operation, blocked in (('exists', target), ('mkdir', target.parent), ('chmod', target)):
+                with self.subTest(destination_operation=operation):
+                    original = getattr(Path, operation)
+
+                    def denied(path, *args, **kwargs):
+                        if path == blocked:
+                            raise PermissionError('mandatory destination failure')
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                            patch.object(Path, operation, denied):
+                        with self.assertRaisesRegex(PermissionError, 'mandatory destination'):
+                            runner._seed_interpreter_cache(self.root, prefix)
+                    self.assertFalse(target.exists())
+
+            class DeniedWrite(io.BufferedWriter):
+                def write(self, value):
+                    raise PermissionError('mandatory destination write failure')
+
+            original_open = Path.open
+
+            def denied_write(path, *args, **kwargs):
+                if path == target:
+                    return DeniedWrite(io.FileIO(path, 'x'))
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(Path, 'open', denied_write):
+                with self.assertRaisesRegex(PermissionError, 'mandatory destination write'):
+                    runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists())
+
     def test_startup_cache_selection_does_not_walk_optional_interpreter_trees(self):
         with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
             library = Path(temporary)
