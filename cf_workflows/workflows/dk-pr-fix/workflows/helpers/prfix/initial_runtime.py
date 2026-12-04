@@ -28,14 +28,14 @@ def call(plan_reference, claim, candidate):
 
 def inspect(port, plan_reference, claim, candidate, plan, task, snapshot, inputs):
     """Unavailable evidence preserves existing same-global behavior, not authority."""
-    if (type(port) is not runtime.RuntimeComponentPort or 'turns' not in inputs
-            or candidate['definition'] not in ('leaf', 'reviewer')):
-        return None
-    bindings = runtime.DefinitionBindings(task['definition_digest'], plan['definitions'][task['definition']],
-                                          snapshot['definition_digests'][task['definition']])
-    native = copy.deepcopy(call(plan_reference, claim, candidate))
-    frozen_inputs = runtime.go_json(native)
     try:
+        if (type(port) is not runtime.RuntimeComponentPort or 'turns' not in inputs
+                or candidate['definition'] not in ('leaf', 'reviewer')):
+            return None
+        bindings = runtime.DefinitionBindings(task['definition_digest'], plan['definitions'][task['definition']],
+                                              snapshot['definition_digests'][task['definition']])
+        native = copy.deepcopy(call(plan_reference, claim, candidate))
+        frozen_inputs = runtime.go_json(native)
         verified = port.inspect_initial(native, bindings)
         # Generic dictionaries or copied receipt bodies never become admitted evidence.
         if type(verified) is not runtime.VerifiedInitialRuntime or verified.inputs_json != frozen_inputs:
@@ -43,7 +43,7 @@ def inspect(port, plan_reference, claim, candidate, plan, task, snapshot, inputs
         _validate_evidence(verified.evidence_json, native, plan, task, snapshot)
         evidence = runtime.strict_json(verified.evidence_json)
         runtime._current(evidence['current_run'], port._context, port._owner, port._phase)
-    except (ValueError, OSError, KeyError, TypeError):
+    except (ValueError, OSError, KeyError, TypeError, RecursionError, OverflowError):
         return None
     return verified
 

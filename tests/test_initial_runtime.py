@@ -138,6 +138,59 @@ class InitialRuntime(unittest.TestCase):
         self.assertEqual(hit['claim'], other['claim'])
         self.assertEqual((self.count('claims'), self.count('reservations')), (1, 0))
 
+    def local_encoding_refusals(self):
+        nested = 'ordinary semantic value'
+        for _ in range(70):
+            nested = [nested]
+        return {'escaped-size': {'text': '<' * 200000}, 'rpc-depth': {'nested': nested}}
+
+    def test_local_query_encoding_unavailable_preserves_valid_miss_delivery(self):
+        for case, payload in self.local_encoding_refusals().items():
+            with self.subTest(case=case):
+                envelope = self.envelope('local-miss-' + case, payload=payload)
+                self.assertLess(len(canonical(envelope)), 900 * 1024)
+                before = {table: self.count(table) for table in ('claims', 'reservations')}
+                with patch.object(rc.RuntimeComponentPort, 'inspect_initial') as inspect:
+                    claimed = self.handle(envelope)
+                    inspect.assert_not_called()
+                self.assertTrue(claimed['invoke'])
+                self.assertEqual(claimed['task_input']['payload'], payload)
+                self.assertLess(len(canonical(claimed)), 900 * 1024)
+                self.assertNotIn('runtime_component', self.retained(claimed))
+                self.assertEqual(self.count('claims'), before['claims'] + 1)
+                self.assertEqual(self.count('reservations'), before['reservations'])
+                # The full, unchanged delivered call really exceeds the optional
+                # RPC encoder's domain; the application accepts it independently.
+                with self.assertRaises(rc.RuntimeUnavailable):
+                    rc.go_json(initial_runtime.call(self.reference, claimed['claim'],
+                                                    {**claimed, 'turns': self.plan['turns']}))
+                self.accept(claimed)
+
+    def test_local_query_encoding_unavailable_preserves_existing_hit_and_report(self):
+        for case, payload in self.local_encoding_refusals().items():
+            with self.subTest(case=case):
+                original = self.envelope('local-original-' + case, payload=payload)
+                original.pop('task_state')
+                claimed = self.handle(original)
+                self.accept(claimed)
+                original_assignment = app._claim(self.ledger, claimed['claim'])['assignment']
+                original_record = copy.deepcopy(self.retained(claimed))
+                current = app._current(self.ledger, app._snapshot(self.root, self.provider, self.plan), self.task)
+                self.assertIsNotNone(current)
+                before = {table: self.count(table) for table in
+                          ('claims', 'reservations', 'submissions', 'accepted_reports')}
+                envelope = self.envelope('local-hit-' + case, payload=payload)
+                self.assertLess(len(canonical(envelope)), 900 * 1024)
+                with patch.object(rc.RuntimeComponentPort, 'inspect_initial') as inspect:
+                    hit = self.handle(envelope)
+                    inspect.assert_not_called()
+                self.assertFalse(hit['invoke'])
+                self.assertEqual(hit['claim'], claimed['claim'])
+                self.assertEqual(hit['report'], current['report'])
+                self.assertEqual(app._claim(self.ledger, hit['claim'])['assignment'], original_assignment)
+                self.assertEqual(self.retained(hit), original_record)
+                self.assertEqual({table: self.count(table) for table in before}, before)
+
     def test_unavailable_malformed_or_wrong_query_never_retains_admitted_metadata(self):
         cases = ['unavailable', 'dictionary', 'wrong-query', 'wrong-source', 'unknown-field', 'bad-owner']
         for number, case in enumerate(cases):
