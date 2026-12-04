@@ -380,7 +380,10 @@ class Ledger:
         with self.transaction():
             row = self.db.execute("SELECT value,started FROM deadlines WHERE name=?", (name,)).fetchone()
             if row:
-                return row["value"] if row["started"] is None else min(row["value"], row["started"] + seconds)
+                end = row["value"] if row["started"] is None else min(row["value"], row["started"] + seconds)
+                if end < row["value"]:
+                    self.db.execute("UPDATE deadlines SET value=? WHERE name=?", (end, name))
+                return end
             if start is not None and (type(start) not in {int, float} or start > time.time()):
                 raise ValueError("deadline start must be a retained past instant")
             started = time.time() if start is None else start
