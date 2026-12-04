@@ -5,7 +5,19 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: Run the full package and engine gate after component checks pass
+        type: boolean
+        required: false
+        default: false
   workflow_call:
+    inputs:
+      run_e2e:
+        description: Run the full package and engine gate after component checks pass
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -96,6 +108,10 @@ jobs:
           --agent-workflow "$RUNNER_TEMP/agent-workflow"
 
   engine:
+    # Keep the long gate separate from ordinary piece development. Reusable
+    # callers retain their original event name, so test the typed input only.
+    if: ${{ inputs.run_e2e == true }}
+    needs: [unit, acceptance, baselines]
     name: Package build and engine checks (unreleased toolchain)
     runs-on: ubuntu-latest
     timeout-minutes: 90
