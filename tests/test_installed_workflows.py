@@ -158,6 +158,82 @@ class FeedbackRead(Fixture):
         self.retained = self.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(self.context['scope'])
         return installed_dispatch.dispatch(self.context, self.engine)
 
+    def generated_host(self, host):
+        # Use the real staging/source-record and dispatcher-manifest writers.
+        # The remaining pure transformations match test_package's scripted
+        # toolchain: generated host metadata, expanded resources and guidance.
+        self.install = runtime_package.stage(self.base / ('generated-' + host))
+        descriptor_text = (self.install / 'plugin.yaml').read_text()
+        descriptor = package.parse_descriptor(descriptor_text.encode())
+        for binding in descriptor['skills']:
+            entry = self.install / binding['path']
+            entry.write_bytes(entry.read_bytes() + b'\n## Generated invocation guidance\n')
+            manifest = package.dispatcher_manifest(self.install, binding, build_modes=True)
+            destination = self.install / ('dispatchers/' + binding['name'] + '.json')
+            destination.parent.mkdir(exist_ok=True)
+            destination.write_bytes(admission.canonical(manifest))
+        for name in ('.' + host + '-plugin/plugin.json', 'plugin.json', 'compatibility.json'):
+            destination = self.install / name
+            destination.parent.mkdir(exist_ok=True)
+            destination.write_bytes(b'{}')
+        resources = sorted(name for name in derived_package._files(self.install)[0] if name != 'plugin.yaml')
+        descriptor_text = descriptor_text.replace('hosts: [codex, claude]', 'hosts: [' + host + ']')
+        (self.install / 'plugin.yaml').write_text(descriptor_text.partition('resources:\n')[0]
+            + 'resources:\n' + ''.join('    - ' + name + '\n' for name in resources))
+        self.state, self.retained = self.base / ('state-' + host), self.base / ('retained-' + host)
+        os.environ['XDG_STATE_HOME'] = str(self.state)
+        self.engine = Engine(self)
+        identity = self.engine.package_identity(root=self.install)
+        self.context['scope'].update(original_root=str(self.install), original_digest=identity['digest'])
+
+    def test_generated_hosts_without_supplied_skills_preserve_public_binding_and_reentry(self):
+        for host in ('codex', 'claude'):
+            with self.subTest(host=host):
+                self.generated_host(host)
+                # The generated closure deliberately cannot pass a source-only
+                # check; dispatch must use the captured source record instead.
+                with self.assertRaises(dk_pr_fix.InstallationError):
+                    dk_pr_fix.verify_installation(self.install)
+                before, _ = derived_package._files(self.install)
+                first = self.dispatch()
+                self.assertEqual(first['status'], 'complete', first.get('admission', {}).get('error', first))
+                self.assertEqual(self.dispatch(), first)
+                self.assertEqual(self.engine.calls['start'], 1)
+                self.assertEqual(self.engine.calls['configured'], 1)
+                self.assertEqual(self.engine.calls['lookup'], 1)
+                workflow = self.engine.started[0]
+                derived, _ = derived_package._files(Path(workflow['intent']['derived_root']))
+                selected = next(binding for binding in json.loads(derived['plugin.yaml'][1])['skills']
+                                if binding['name'] == installed_workflows.ENTRY)
+                self.assertEqual(selected['workflow'], installed_workflows.WORKFLOW)
+                self.assertEqual({name: value for name, value in before.items() if name.startswith('workflows/')},
+                                 {name: value for name, value in derived.items() if name.startswith('workflows/')})
+                self.assertEqual(derived_package._files(self.install)[0], before)
+
+    def test_generated_hosts_reject_changed_original_or_source_record_before_state(self):
+        for host, target in ((host, target) for host in ('codex', 'claude')
+                             for target in ('original', 'source-record')):
+            with self.subTest(host=host, target=target):
+                self.generated_host(host)
+                if target == 'original':
+                    leaf = self.install / 'workflows/agents/leaf.yaml'
+                    leaf.write_bytes(leaf.read_bytes() + b'\n# changed original\n')
+                else:
+                    source = self.install / 'host/cf_workflows/source-installation.json'
+                    record = admission.load_json(source.read_bytes())
+                    record['files']['workflows/agents/leaf.yaml'] = '0' * 64
+                    source.write_bytes(admission.canonical(record))
+                identity = self.engine.package_identity(root=self.install)
+                self.context['scope']['original_digest'] = identity['digest']
+                result = self.dispatch()
+                self.assertEqual(result['status'], 'rejected', result)
+                self.assertEqual(result['admission']['error']['path'], 'installation')
+                self.assertFalse(self.state.exists())
+                self.assertFalse(self.retained.exists())
+                self.assertEqual(self.engine.calls, Counter())
+                # Each mutation gets a separate installation and state root.
+                shutil.rmtree(self.install)
+
     def test_original_public_binding_one_start_and_unchanged_reentry(self):
         before, _ = derived_package._files(self.install)
         first = self.dispatch()

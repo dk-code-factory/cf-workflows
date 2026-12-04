@@ -482,9 +482,13 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
             'state': {'namespace': str(namespace), 'mount': STATE_MOUNT, 'request': reference,
                       'previous_namespace': str(previous_state_namespace(home, snapshot['request']['pr']['repository'])),
                       'request_document': staged}}
-    from . import skill_installation
+    from . import skill_installation, skills
     try:
-        specialized = skill_installation.prepare(result, install, namespace, effective_roots, inputs, entry)
+        # Specialization requires source-installation bytes. A captured host
+        # without supplied skills needs only the initial installation check.
+        specialized = None
+        if any(item['skills'] for item in skills.session_plan(result)['occurrences']):
+            specialized = skill_installation.prepare(result, install, namespace, effective_roots, inputs, entry)
     except (ValueError, OSError, KeyError) as error:
         return _reject(result, 'custom.skills', str(error))
     if specialized is not None:
