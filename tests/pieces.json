@@ -34,6 +34,8 @@
     {"id": "alternatives-saved-options", "tier": "unit", "selectors": ["test_alternatives.SavedOptions"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "alternatives-scope", "tier": "unit", "selectors": ["test_alternatives.Scope"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "alternatives-selection", "tier": "unit", "selectors": ["test_alternatives.Selection"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "assessment-fixture-selection", "tier": "unit", "selectors": ["test_assessment_component.AssessmentFixtureSelection"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "assessment-leaf", "tier": "component", "selectors": ["test_assessment_component.AssessmentLeaf"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "assessment-engine-engine-fixtures", "tier": "e2e", "selectors": ["test_assessment_engine.EngineFixtures"], "timeout_seconds": 5400, "requires_engine": true},
     {"id": "check-baselines-host-manifest-validation", "tier": "unit", "selectors": ["test_check_baselines.HostManifestValidation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "check-baselines-upstream-corrections", "tier": "unit", "selectors": ["test_check_baselines.UpstreamCorrections"], "timeout_seconds": 30, "requires_engine": false},
