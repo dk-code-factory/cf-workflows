@@ -1,0 +1,317 @@
+"""Private bounded stopped-fixture evidence; no engine operation or state writer."""
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import stat
+import time
+
+from cf_workflows import admission
+
+MAX_BODY = 1 << 20
+MAX_BYTES = 8 << 20
+MAX_ROWS = 512
+MAX_NODES = 50000
+MAX_DEPTH = 32
+MAX_FILES = 128
+DIRECTORY_ENTRIES = 32
+REFERENCE = re.compile(r'(artifacts|requests)/([0-9a-f]{64})\.json')
+# preparation.validate_request: only this whole request body can precede Ledger.
+REQUEST_KEYS = {'pr', 'logical_run', 'instructions', 'authorizations', 'maintain_other', 'continuations'}
+LEDGER_TABLES = ('groups', 'reservations', 'deadlines', 'extensions', 'claims', 'submissions',
+    'report_rejections', 'accepted_reports', 'operations', 'publication_intents',
+    'publication_aliases', 'publication_events', 'publication_effects', 'publication_lock',
+    'local_commits', 'native_failures', 'review_rounds', 'ci_observations')
+
+
+def owned_descriptor(path, base):
+    path, base = Path(path), Path(base)
+    if not path.is_relative_to(base) or path != path.resolve() or base != base.resolve():
+        raise ValueError('evidence path is not canonical and owned')
+    directory = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    descriptor = None
+    try:
+        if os.fstat(directory).st_uid != os.getuid():
+            raise ValueError('evidence base owner differs')
+        for part in path.relative_to(base).parts[:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory); directory = child
+            if os.fstat(directory).st_uid != os.getuid():
+                raise ValueError('evidence directory owner differs')
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
+            raise ValueError('evidence requires one owned regular file')
+        result, descriptor = descriptor, None
+        return result
+    finally:
+        os.close(directory)
+        if descriptor is not None: os.close(descriptor)
+
+
+def owned_file(path, base):
+    descriptor = owned_descriptor(path, base)
+    os.close(descriptor)
+    return Path(path)
+
+
+class Closure:
+    """Finite JSON/reference graph rooted only in captured owned runtime records."""
+    def __init__(self, base, namespace, target, deadline):
+        self.base, self.namespace, self.target = Path(base), Path(namespace), Path(target)
+        self.deadline = deadline
+        self.bytes = self.nodes = self.rows = 0
+        self.files, self.pending, self.references = {}, [], set()
+        self.preparations, self.logical_runs = set(), set()
+        self.snapshot_requests, self.request_coordinates = set(), {}
+        self.ledger_producer_seen = False
+        self.target.mkdir(mode=0o700)
+
+    def check(self):
+        if time.monotonic() >= self.deadline:
+            raise TimeoutError('evidence closure deadline')
+        if self.bytes > MAX_BYTES or self.nodes > MAX_NODES or self.rows > MAX_ROWS:
+            raise ValueError('evidence closure byte/node/row limit')
+
+    def decode(self, raw):
+        self.bytes += len(raw); self.check()
+        if len(raw) > MAX_BODY:
+            raise ValueError('evidence record exceeds 1MiB')
+        return admission.load_json(raw)
+
+    def scan(self, value, *, request_coordinate=False):
+        stack = [(value, 0)]
+        while stack:
+            item, depth = stack.pop(); self.nodes += 1; self.check()
+            if depth > MAX_DEPTH:
+                raise ValueError('evidence closure depth limit')
+            if isinstance(item, str):
+                if REFERENCE.fullmatch(item):
+                    if item not in self.references:
+                        self.references.add(item); self.pending.append(item)
+                        if len(self.references) > MAX_FILES:
+                            raise ValueError('evidence reference limit')
+                elif item.startswith(('artifacts/', 'requests/')):
+                    raise ValueError('malformed evidence reference')
+                elif item.startswith(('{', '[')):
+                    # Ledger assignment/report fields and message.response are JSON text.
+                    try:
+                        decoded = self.decode(item.encode())
+                    except (json.JSONDecodeError, UnicodeError):
+                        continue
+                    stack.append((decoded, depth + 1))
+            elif isinstance(item, dict):
+                if isinstance(item.get('preparation'), str) and re.fullmatch(r'[0-9a-f]{64}', item['preparation']):
+                    self.preparations.add(item['preparation'] + '.json')
+                if 'logical_run' in item:
+                    logical = item['logical_run']
+                    if not isinstance(logical, str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}', logical):
+                        raise ValueError('application logical run coordinate')
+                    ledger = hashlib.sha256(logical.encode()).hexdigest() + '.sqlite'
+                    if request_coordinate and depth == 0:
+                        self.request_coordinates[ledger] = logical
+                    else:
+                        self.logical_runs.add(ledger)
+                stack.extend((child, depth + 1) for child in item.values())
+            elif isinstance(item, list):
+                stack.extend((child, depth + 1) for child in item)
+
+    def copy_json(self, path, name, *, reference=None):
+        self.check()
+        if len(self.files) >= MAX_FILES:
+            raise ValueError('evidence file limit')
+        descriptor = owned_descriptor(path, self.base)
+        with os.fdopen(descriptor, 'rb') as stream:
+            raw = stream.read(MAX_BODY + 1)
+        value = self.decode(raw)
+        if reference and (hashlib.sha256(raw).hexdigest() != Path(reference).stem or
+                          admission.canonical(value) != raw):
+            raise ValueError('content-addressed evidence body differs')
+        destination = self.target / name
+        destination.write_bytes(raw); destination.chmod(0o600)
+        self.files[name] = {'source': str(path), 'bytes': len(raw),
+                            'sha256': hashlib.sha256(raw).hexdigest()}
+        # Only an owned snapshot_request's literal input names this digest.
+        # Its identical immutable snapshot is a request too, not a plan. Nested
+        # coordinates and all other bodies keep their existing ledger promise.
+        request_coordinate = (reference is not None and Path(reference).stem in self.snapshot_requests
+            and isinstance(value, dict) and {'pr', 'instructions'} <= value.keys()
+            and set(value) <= REQUEST_KEYS and isinstance(value['pr'], str)
+            and isinstance(value['instructions'], str))
+        self.scan(value, request_coordinate=request_coordinate)
+        return value
+
+    def action_producers(self, actions):
+        for action in actions:
+            if not isinstance(action, dict) or not isinstance(action.get('input'), dict):
+                raise ValueError('action evidence input must be an object')
+            inputs = action.get('input', {})
+            operation = inputs.get('operation')
+            if operation == 'snapshot_request':
+                payload = inputs.get('payload')
+                reference = payload.get('request') if isinstance(payload, dict) and set(payload) == {'request'} else None
+                if not isinstance(reference, str) or not re.fullmatch(r'requests/[0-9a-f]{64}\.json', reference):
+                    raise ValueError('snapshot request requires its literal owned request reference')
+                self.snapshot_requests.add(Path(reference).stem)
+                if len(self.snapshot_requests) > MAX_FILES:
+                    raise ValueError('evidence snapshot request limit')
+            elif operation == 'prepare':
+                # An admitted/running prepare is not a creation promise. The
+                # source writes Ledger before publishing this completed output.
+                if action.get('state') == 'completed':
+                    result = action.get('result')
+                    output = result.get('output') if isinstance(result, dict) else None
+                    if not isinstance(output, dict):
+                        raise ValueError('completed prepare lacks its ledger/plan evidence')
+                    logical, plan = output.get('logical_run'), output.get('plan')
+                    if (not isinstance(logical, str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}', logical)
+                            or not isinstance(plan, str) or not re.fullmatch(r'artifacts/[0-9a-f]{64}\.json', plan)):
+                        raise ValueError('completed prepare lacks its ledger/plan evidence')
+                    self.logical_runs.add(hashlib.sha256(logical.encode()).hexdigest() + '.sqlite')
+                    self.ledger_producer_seen = True
+            else:
+                self.ledger_producer_seen = True  # claim/native_accept/report or other later action
+
+    def backup(self, source, name):
+        source = owned_file(source, self.base)
+        target = self.target / name
+        until = min(self.deadline, time.monotonic() + .4)
+        def progress(*_):
+            if time.monotonic() >= until:
+                raise TimeoutError('read-only SQLite backup deadline')
+        database = sqlite3.connect(source.as_uri() + '?mode=ro', uri=True, timeout=0)
+        try:
+            destination = sqlite3.connect(target, timeout=0)
+            try:
+                database.backup(destination, pages=64, progress=progress, sleep=.01)
+            finally:
+                destination.close()
+        finally:
+            database.close()
+        self.check(); target.chmod(0o600)
+        return target
+
+    def query(self, database, sql, args=()):
+        database.set_progress_handler(lambda: 0 if time.monotonic() < self.deadline else 1, 100)
+        cursor = database.execute(sql, args)
+        try:
+            for row in cursor:
+                self.rows += 1; self.check()
+                yield row
+        finally:
+            cursor.close()
+
+    def records(self, database, table, where='', args=()):
+        # CASE prevents SQLite from returning an adversarial oversized BLOB.
+        for (raw,) in self.query(database, 'SELECT CASE WHEN length(CAST(record AS BLOB))<=1048576 THEN record END FROM ' +
+                                 table + where, args):
+            if raw is None:
+                raise ValueError('oversized SQLite evidence record')
+            if isinstance(raw, str): raw = raw.encode()
+            value = self.decode(raw); self.scan(value)
+            yield value
+
+    def known_directory(self, path, limit=DIRECTORY_ENTRIES):
+        self.check()
+        if not os.path.lexists(path):
+            return []
+        if not path.is_relative_to(self.base) or path != path.resolve() or path.stat().st_uid != os.getuid():
+            raise ValueError('owned evidence directory required')
+        entries = []
+        with os.scandir(path) as items:
+            for item in items:
+                self.check(); entries.append(Path(item.path))
+                if len(entries) > limit:
+                    raise ValueError('known evidence directory entry limit')
+        return sorted(entries)
+
+    def capture(self, engine_source, root_id=None):
+        engine = self.backup(engine_source, 'engine.sqlite')
+        with closing(sqlite3.connect(engine.as_uri() + '?mode=ro', uri=True, timeout=0)) as database:
+            admissions = [row[0] for row in self.query(database, 'SELECT run_id FROM admission_requests')]
+            if root_id is None and len(admissions) == 1:
+                root_id = admissions[0]
+            if root_id is None:
+                if admissions or next(self.query(database, 'SELECT id FROM runs LIMIT 1'), None):
+                    raise ValueError('cannot bind existing engine records to one known root')
+                roots, actions = [], []
+            else:
+                if not re.fullmatch('[0-9a-f]{32}', root_id) or admissions != [root_id]:
+                    raise ValueError('evidence admission root differs')
+                roots = list(self.records(database, 'runs', ' WHERE id=? OR origin_id=?', (root_id, root_id)))
+                if not roots or not any(row['id'] == root_id for row in roots):
+                    raise ValueError('original root missing from evidence')
+                if next(self.query(database, 'SELECT id FROM runs WHERE origin_id!=? OR origin_id IS NULL LIMIT 1', (root_id,)), None):
+                    raise ValueError('engine evidence contains another origin')
+                owned = ' IN (SELECT id FROM runs WHERE id=? OR origin_id=?)'
+                actions = list(self.records(database, 'action_attempts',
+                    ' WHERE attempt_id IN (SELECT id FROM attempts WHERE run_id' + owned + ')', (root_id, root_id)))
+                for table, where in (('attempts', ' WHERE run_id' + owned),
+                    ('workers', ' WHERE run_id' + owned), ('invocations', ' WHERE run_id' + owned),
+                    ('messages', ' WHERE worker_id IN (SELECT id FROM workers WHERE run_id' + owned + ')')):
+                    records = list(self.records(database, table, where, (root_id, root_id)))
+                    if records and table in ('workers', 'messages'):
+                        self.ledger_producer_seen = True
+        self.action_producers(actions)
+        preparations = []
+        for path in self.known_directory(self.namespace / 'preparations'):
+            if not re.fullmatch(r'[0-9a-f]{64}(?:\.request)?\.json', path.name):
+                raise ValueError('unexpected preparation receipt coordinate')
+            self.copy_json(path, 'preparation-' + path.name); preparations.append(path.name)
+        ledgers = []
+        for path in self.known_directory(self.namespace / 'runs'):
+            if re.fullmatch(r'[0-9a-f]{64}\.sqlite-(?:wal|shm|journal)', path.name):
+                continue  # Captured consistently through SQLite backup, never copied raw.
+            if not re.fullmatch(r'[0-9a-f]{64}\.sqlite', path.name):
+                if re.fullmatch(r'[0-9a-f]{64}\.(?:alignment|feedback|split-operations)\.sqlite(?:-(?:wal|shm|journal))?', path.name):
+                    continue  # Separate source-defined ancillary databases, not claim ledgers.
+                raise ValueError('unexpected application ledger coordinate')
+            target = self.backup(path, 'ledger-' + path.name); ledgers.append(path.name)
+            with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=0)) as database:
+                tables = {row[0] for row in self.query(database,
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+                if not {'claims', 'operations'} <= tables:
+                    raise ValueError('application claim ledger schema missing')
+                for table in LEDGER_TABLES:
+                    if table not in tables: continue
+                    columns = [row[1] for row in self.query(database, 'PRAGMA table_info(' + table + ')')]
+                    if len(columns) > 32 or any(not re.fullmatch('[a-z_]+', name) for name in columns):
+                        raise ValueError('application ledger column limit/schema')
+                    projection = ','.join('CASE WHEN length(CAST("' + name + '" AS BLOB))<=1048576 THEN "' +
+                                          name + '" ELSE NULL END' for name in columns)
+                    oversized = ' OR '.join('length(CAST("' + name + '" AS BLOB))>1048576' for name in columns)
+                    for row in self.query(database, 'SELECT CASE WHEN ' + oversized + ' THEN 1 ELSE 0 END,' + projection + ' FROM ' + table):
+                        if row[0]:
+                            raise ValueError('application ledger oversized record')
+                        self.scan(self.decode(admission.canonical(dict(zip(columns, row[1:])))))
+        enumerated_artifacts = []
+        for path in self.known_directory(self.namespace / 'artifacts', limit=128):
+            if not re.fullmatch(r'[0-9a-f]{64}\.json', path.name):
+                raise ValueError('unexpected immutable artifact coordinate')
+            # A helper can publish this body before its receipt/checkpoint.
+            # Use its actual observed filename; never reconstruct content.
+            reference = 'artifacts/' + path.name
+            enumerated_artifacts.append(reference); self.scan(reference)
+        while self.pending:
+            self.check(); reference = self.pending.pop()
+            self.copy_json(self.namespace / reference, reference.replace('/', '-'), reference=reference)
+        if self.ledger_producer_seen:
+            self.logical_runs.update(self.request_coordinates)
+        if not self.preparations <= set(preparations) or not self.logical_runs <= set(ledgers):
+            raise ValueError('referenced preparation receipt or application ledger missing')
+        if not self.references and (actions or preparations or ledgers or enumerated_artifacts):
+            raise ValueError('cannot prove an empty known-reference closure')
+        result = {'root_id': root_id, 'root_records': roots, 'action_records': actions,
+            'preparation_receipts': preparations, 'ledgers': ledgers,
+            'ledger_not_created_yet': [{'logical_run': logical, 'ledger': ledger,
+                'proof': 'owned snapshot_request input; no completed prepare/plan/downstream creation promise'}
+                for ledger, logical in sorted(self.request_coordinates.items()) if ledger not in ledgers],
+            'enumerated_artifacts': enumerated_artifacts,
+            'references': sorted(self.references), 'files': self.files,
+            'bytes': self.bytes, 'nodes': self.nodes, 'rows': self.rows,
+            'directory': str(self.target), 'status': 'captured', 'engine_database': str(engine)}
+        (self.target / 'closure.json').write_bytes(admission.canonical(result)); self.check()
+        return result

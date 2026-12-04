@@ -1,0 +1,12 @@
+# Historical local tools content ID sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501.
+# Build only with an independently reviewed context, --pull=never --network=none.
+FROM localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869
+COPY --chmod=0555 fake_gh.py /fixture/bin/gh
+COPY --chmod=0555 fake_gh.py /usr/local/bin/gh
+COPY --chmod=0555 fake_gh.py /usr/bin/gh
+COPY --chmod=0555 fake_gh.py /bin/gh
+COPY --chmod=0444 service.json /fixture/service.json
+ENV PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin
+LABEL cf-workflows.fixture=f03c-one-native-leaf
+ENTRYPOINT []
+CMD ["python3"]
