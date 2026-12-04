@@ -782,16 +782,35 @@ class PackageBuild(unittest.TestCase):
         with self.assertRaisesRegex(build_check.BuildCheckError, 'outside: not a regular file'):
             build_check.tree(output)
 
-    def test_differences_and_undeclared_resources_reject(self):
-        cases = {'check': ('plugin check rejected', 1, 0), 'fixtures': ('plugin test rejected', 1, 0), 'timestamp': ('SHA256SUMS differs between builds', 2, 2),
-                 'undeclared': ("undeclared ['notes.txt']", 2, 2), 'dropped': ("missing ['request.example.json']", 2, 2),
-                 'altered': ('LICENSE: shipped bytes differ', 2, 2),
-                 'guidance': ('drops the developer instructions', 2, 2),
-                 'descriptor': ('generated resources differ', 2, 2),
-                 'dispatcher': ('generated dispatcher record differs', 2, 2),
-                 'missing dispatcher': ("generated assets missing from the payload:", 2, 2),
-                 'checksum': ('SHA256SUMS does not cover exactly', 2, 2),
-                 'zip': ('ZIP does not hold exactly the marketplace', 2, 2)}
+    def test_toolchain_check_and_fixture_failures_reject(self):
+        self.assert_package_faults_reject({
+            'check': ('plugin check rejected', 1, 0),
+            'fixtures': ('plugin test rejected', 1, 0),
+        })
+
+    def test_changed_package_closure_and_guidance_reject(self):
+        self.assert_package_faults_reject({
+            'undeclared': ("undeclared ['notes.txt']", 2, 2),
+            'dropped': ("missing ['request.example.json']", 2, 2),
+            'altered': ('LICENSE: shipped bytes differ', 2, 2),
+            'guidance': ('drops the developer instructions', 2, 2),
+        })
+
+    def test_generated_package_descriptor_and_dispatchers_reject(self):
+        self.assert_package_faults_reject({
+            'descriptor': ('generated resources differ', 2, 2),
+            'dispatcher': ('generated dispatcher record differs', 2, 2),
+            'missing dispatcher': ('generated assets missing from the payload:', 2, 2),
+        })
+
+    def test_nondeterministic_builds_and_invalid_archives_reject(self):
+        self.assert_package_faults_reject({
+            'timestamp': ('SHA256SUMS differs between builds', 2, 2),
+            'checksum': ('SHA256SUMS does not cover exactly', 2, 2),
+            'zip': ('ZIP does not hold exactly the marketplace', 2, 2),
+        })
+
+    def assert_package_faults_reject(self, cases):
         for fault, (message, checks, builds) in cases.items():
             with self.subTest(fault):
                 cli, log = self.toolchain(fault)
@@ -1091,41 +1110,49 @@ class PackageBuild(unittest.TestCase):
                     self.assertEqual(len(sessions), target + 1)
                     self.assertFalse(destination.exists())
 
-    def test_each_installed_semantic_gate_is_required_and_independently_bounded(self):
-        for target in range(3):
-            for fault in ('failure', 'timeout', 'skipped', 'missing'):
-                with self.subTest(target=target, fault=fault):
-                    cli, _ = self.toolchain()
-                    destination = self.base / (str(target) + fault + ' installed semantic output')
-                    real_run = subprocess.run
-                    semantic_gates = []
-                    def gate(argv, **kwargs):
-                        if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                            return real_run(argv, **kwargs)
-                        self.assertFalse(destination.exists())
-                        if argv[-1].startswith('test_installed_semantic_engine.'):
-                            self.assertEqual(kwargs['timeout'], 480)
-                            self.assertNotIn(argv[-1], semantic_gates)
-                            semantic_gates.append(argv[-1])
-                            if len(semantic_gates) - 1 == target:
-                                if fault == 'timeout':
-                                    raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                                report = {'failure': b'synthetic semantic failure',
-                                          'skipped': b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n',
-                                          'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
-                                return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', report)
-                        report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
-                                  else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
-                                  else b'Ran 1 test in 0.01s\n\nOK\n')
-                        return subprocess.CompletedProcess(argv, 0, b'', report)
-                    with self.staged_gate_inputs(), \
-                         patch.object(build_check, 'build_cli', return_value=cli), \
-                            patch.object(build_check.subprocess, 'run', side_effect=gate):
-                        error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                        with self.assertRaises(error):
-                            build_check.main(self.base / 'unused source', output=destination)
-                    self.assertEqual(len(semantic_gates), target + 1)
+    def test_installed_semantic_acceptance_gate_is_required_and_independently_bounded(self):
+        self.assert_installed_semantic_gate_is_required_and_independently_bounded(0)
+
+    def test_installed_semantic_rejection_gate_is_required_and_independently_bounded(self):
+        self.assert_installed_semantic_gate_is_required_and_independently_bounded(1)
+
+    def test_installed_semantic_question_gate_is_required_and_independently_bounded(self):
+        self.assert_installed_semantic_gate_is_required_and_independently_bounded(2)
+
+    def assert_installed_semantic_gate_is_required_and_independently_bounded(self, target):
+        for fault in ('failure', 'timeout', 'skipped', 'missing'):
+            with self.subTest(target=target, fault=fault):
+                cli, _ = self.toolchain()
+                destination = self.base / (str(target) + fault + ' installed semantic output')
+                real_run = subprocess.run
+                semantic_gates = []
+                def gate(argv, **kwargs):
+                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                        return real_run(argv, **kwargs)
                     self.assertFalse(destination.exists())
+                    if argv[-1].startswith('test_installed_semantic_engine.'):
+                        self.assertEqual(kwargs['timeout'], 480)
+                        self.assertNotIn(argv[-1], semantic_gates)
+                        semantic_gates.append(argv[-1])
+                        if len(semantic_gates) - 1 == target:
+                            if fault == 'timeout':
+                                raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                            report = {'failure': b'synthetic semantic failure',
+                                      'skipped': b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n',
+                                      'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
+                            return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', report)
+                    report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
+                              else b'Ran 1 test in 0.01s\n\nOK\n')
+                    return subprocess.CompletedProcess(argv, 0, b'', report)
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
+                        patch.object(build_check.subprocess, 'run', side_effect=gate):
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error):
+                        build_check.main(self.base / 'unused source', output=destination)
+                self.assertEqual(len(semantic_gates), target + 1)
+                self.assertFalse(destination.exists())
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
