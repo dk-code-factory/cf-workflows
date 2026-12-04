@@ -207,12 +207,19 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`6770f5cc3c0960a6e178c729c60e02aac7ebbc49` (embedded version `0.2.15`), recorded
+`8b9104cf2dceb3e203301a53e87a8aac2f1cf412` (embedded version `0.2.15`), recorded
 in the [current development pin](packaging.md#current-development-engine-pin).
 Existing fixture evidence keeps its recorded source attribution; this pin change
 supplies no new fixture or released-runtime qualification. The optional completed
 container revalidation from [PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334)
-requires a separate helper declaration; this pin makes no speed claim. That source contains:
+requires a separate helper declaration; this pin makes no speed claim. Native
+Claude high effort from [PR #335](https://github.com/dk-code-factory/agent-workflow/pull/335)
+is limited to the pinned local SDK `0.3.332` / CLI `2.1.332` / canonical
+`claude-sonnet-4-6` high profile, with original-session readback and Stop evidence.
+It preserves the original catalogs and controls. This source capability and its
+separate offline bridge evidence do not establish cap enforcement, live-provider,
+Go final-adapter/durable-worker integration or original both-host qualification.
+That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |

@@ -18,11 +18,17 @@ certified. Runtime qualification remains blocked.
 ## Current development engine pin
 
 The descriptor and development builder pin Agent Workflow source
-`6770f5cc3c0960a6e178c729c60e02aac7ebbc49`, whose embedded version is `0.2.15`.
+`8b9104cf2dceb3e203301a53e87a8aac2f1cf412`, whose embedded version is `0.2.15`.
 Its exact archived-source fingerprint is
-`bf6ddfd28a9e6abcb048c5310cc2bc23d9964aab6df12df61a87742454576723`.
-Its Git tree is `e78b26a8300db449ad1e8a7cfd8b27a54fbd724a`.
-This adds the optional two-operation completed-container revalidation declaration
+`6116b4d829b9378d4e89b127220ae7f75d896d9df949b24583968084e9fd2304`.
+Its Git tree is `cb97623405e1120c338cf33c33d55fa3736bdd65`.
+This adds the pinned local native Claude high-effort profile from
+[PR #335](https://github.com/dk-code-factory/agent-workflow/pull/335), preserving
+original catalog definitions, tools, grants and absent-effort behavior. The profile
+requires stock SDK `0.3.332`, CLI `2.1.332`, canonical `claude-sonnet-4-6`,
+applied-high readback, controller acknowledgement and original-session Stop
+evidence. This source also retains the optional two-operation completed-container
+revalidation declaration
 from [PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334).
 Workflows without the declaration retain serial validation and their existing
 contract hashes. The helper opt-in and an actual component speed measurement
@@ -33,11 +39,15 @@ the authenticated runtime component API from
 The embedded version remains `0.2.15`; the descriptor and generated closure
 therefore keep their existing bytes. This pin supplies the revalidation API
 prerequisite; it does not opt in the shared helper or establish runtime qualification.
+The source pin does not add helper opt-ins or qualify both-host workflow
+execution, cap enforcement, live providers or a release.
 The source commit and fingerprint identify the required tree; the version string
 alone does not.
 
 Earlier recorded package and fixture evidence retains its original source
-attribution, including the prior merged result-API source
+attribution, including the prior merged container-revalidation source
+`6770f5cc3c0960a6e178c729c60e02aac7ebbc49` (`0.2.15`) and its
+build/component receipts, the prior merged result-API source
 `8c2fb3e84270917da1496b449a0c30cba7b4491c` (`0.2.15`) and
 `27d643fe37fdf35b7b8107657ef93c30e6bdcb5d`
 (`0.2.15`) build/component receipts, the prior `a9de1b419603f18093b8fd31f098bcc2984e3b9d`
@@ -58,7 +68,7 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
 - `engine-version: 0.2.15` matches the exact merged development source
-  `6770f5cc3c0960a6e178c729c60e02aac7ebbc49`, as recorded
+  `8b9104cf2dceb3e203301a53e87a8aac2f1cf412`, as recorded
   [above](#current-development-engine-pin). Release and runtime qualification
   remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -231,7 +241,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`6770f5cc3c09`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`8b9104cf2dce`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
 #227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
