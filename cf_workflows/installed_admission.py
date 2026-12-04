@@ -34,7 +34,7 @@ def dispatch(context, engine, *, retained_root=None):
     admission.require(type(inputs['schema_version']) is int and inputs['schema_version'] == 1 and
                       inputs['kind'] == 'cf-workflows-admission', 'inputs', 'unsupported installed admission protocol')
     phase = inputs.get('phase', 'admit')
-    admission.require(phase in ('inspect', 'admit'), 'inputs.phase', 'admission protocol accepts inspect or admit')
+    admission.require(phase in ('inspect', 'admit', 'run'), 'inputs.phase', 'expected inspect, admit or run')
     if phase == 'inspect' and retained_root is None:
         with tempfile.TemporaryDirectory(prefix='cf-workflows-inspection-') as scratch:
             return dispatch(context, engine, retained_root=Path(scratch))
@@ -61,6 +61,11 @@ def dispatch(context, engine, *, retained_root=None):
     if module_name in ('dk_pr_fix', 'dk_pr_review', 'prose'):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
+    if phase == 'run':
+        admission.require(name == 'dk-pr-feedback-read', 'target.procedure',
+                          'installed workflow execution supports only dk-pr-feedback-read')
+        from . import installed_workflows
+        return installed_workflows.dispatch(context, engine, retained_root=retained_root)
     # No on-disk configuration path or model process is accepted from the caller.
     from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
     transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
