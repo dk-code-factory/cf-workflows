@@ -83,8 +83,99 @@ def run(argv, work, umask=0o022, accept=(0,)):
     return completed.stdout
 
 
-def build_cli(engine, work, commit=TOOLCHAIN_COMMIT):
-    """Build cmd/agent-workflow from `git archive` of the exact commit; the clone is only read."""
+def build_cli(engine, work, commit=TOOLCHAIN_COMMIT, *, cache_dir=None):
+    """Build pinned source; component callers can explicitly reuse a local cache.
+
+    The default package qualification path still builds a fresh CLI. Cached builds
+    use fixed offline settings, declared target knobs, and the actual Go/compiler/
+    linker bytes. Other toolchain/module integrity remains Go's trust boundary;
+    this identity is not an independently reproduced compiler provenance proof.
+    """
+    if cache_dir is not None:
+        # Lazy import: the cache seam imports source_fingerprint from this module.
+        from scripts.engine_artifacts import build_once
+        cache_dir = Path(cache_dir).resolve()
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        go = shutil.which('go')
+        require(go is not None, 'cached component build requires Go on PATH')
+        go = Path(go).resolve(strict=True)
+        # Keep provider/authentication variables out of both compiler execution
+        # and persisted identity. Stable compiler scratch paths allow reuse across
+        # independent component work directories; no engine runtime uses them.
+        home = cache_dir / '.compiler-home'
+        home.mkdir(exist_ok=True)
+        original_home = Path(os.environ.get('HOME', str(work)))
+        original_gopath = os.environ.get('GOPATH', str(original_home / 'go')).split(os.pathsep)[0]
+        environment = {key: os.environ[key] for key in (
+            'GOOS', 'GOARCH', 'GOAMD64', 'GOARM', 'GOARM64', 'GO386', 'GOMIPS', 'GOMIPS64',
+            'GOPPC64', 'GORISCV64', 'GOWASM', 'GOEXPERIMENT', 'GOFIPS140', 'GODEBUG', 'GOROOT')
+            if key in os.environ}
+        environment.update({'PATH': str(go.parent) + os.pathsep + '/usr/bin' + os.pathsep + '/bin',
+            'HOME': str(home), 'LANG': 'C.UTF-8', 'TZ': 'UTC', 'GOENV': 'off', 'GOTOOLCHAIN': 'local',
+            'GOSUMDB': 'off', 'GOPATH': str(cache_dir / '.compiler-gopath'),
+            'GOMODCACHE': os.environ.get('GOMODCACHE', str(Path(original_gopath) / 'pkg' / 'mod')),
+            'GOCACHE': str(cache_dir / '.compiler-cache'), **GO_ENV})
+        settings = ('GOVERSION', 'GOOS', 'GOARCH', 'GOAMD64', 'GOARM', 'GOARM64', 'GO386',
+                    'GOMIPS', 'GOMIPS64', 'GOPPC64', 'GORISCV64', 'GOWASM', 'GOEXPERIMENT',
+                    'GOFIPS140', 'GOROOT', 'GOTOOLDIR')
+
+        def digest(value):
+            return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+        def compiler_identity():
+            completed = subprocess.run([str(go), 'env', '-json', *settings], cwd=work,
+                                       env=environment, capture_output=True, timeout=60)
+            require(completed.returncode == 0, 'cannot inspect component Go toolchain')
+            try:
+                observed = json.loads(completed.stdout)
+            except (ValueError, TypeError):
+                raise BuildCheckError('Go toolchain inspection returned invalid JSON') from None
+            require(isinstance(observed, dict) and set(observed) == set(settings)
+                    and all(isinstance(v, str) for v in observed.values())
+                    and all(observed[k] for k in ('GOVERSION', 'GOOS', 'GOARCH', 'GOROOT', 'GOTOOLDIR')),
+                    'Go toolchain inspection omitted required settings')
+            require((Path(observed['GOROOT']) / 'bin' / 'go').resolve(strict=True) == go,
+                    'cached builds require the resolved GOROOT Go executable, not a wrapper')
+            value = {'settings_sha256': digest(observed), 'version': observed['GOVERSION'],
+                     'target_os': observed['GOOS'], 'target_arch': observed['GOARCH']}
+            for name, path in [('go', go), ('compiler', Path(observed['GOTOOLDIR']) / 'compile'),
+                               ('linker', Path(observed['GOTOOLDIR']) / 'link')]:
+                path = path.resolve(strict=True)
+                mode = path.stat().st_mode
+                require(stat.S_ISREG(mode) and mode & 0o111, 'Go toolchain file must be a regular executable')
+                hashed = hashlib.sha256()
+                with path.open('rb') as stream:
+                    for block in iter(lambda: stream.read(1024 * 1024), b''):
+                        hashed.update(block)
+                value[name + '_sha256'] = hashed.hexdigest()
+                value[name + '_mode'] = oct(stat.S_IMODE(mode))
+                value[name + '_path_sha256'] = digest(str(path))
+            return value
+
+        compiler = compiler_identity()
+        metadata = 'github.com/dk-code-factory/agent-workflow/internal/buildinfo.'
+        flags = f'-X {metadata}Commit={commit} -X {metadata}Dirty=false -X {metadata}SourceFingerprint={{fingerprint}}'
+        identity = {'toolchain': compiler, 'flags': ['build', '-ldflags', flags, './cmd/agent-workflow'],
+                    'environment': {'sha256': digest(environment)}}
+        built = False
+
+        def build_component(source, output):
+            nonlocal built
+            fingerprint = source_fingerprint(engine, commit, source)
+            completed = subprocess.run([str(go), 'build', '-ldflags', flags.replace('{fingerprint}', fingerprint),
+                                       '-o', str(output), './cmd/agent-workflow'], cwd=source,
+                                      env=environment, capture_output=True, timeout=600)
+            require(completed.returncode == 0, 'cached component go build failed: '
+                    + completed.stderr.decode(errors='replace').strip())
+            require(compiler_identity() == compiler, 'Go toolchain changed during component build')
+            built = True
+
+        binary = build_once(engine, commit, cache_dir, identity, build_component)
+        if not built:
+            require(compiler_identity() == compiler, 'Go toolchain changed during component cache lookup')
+        return binary
+
+    # Preserve fresh-build qualification behavior when no component cache is selected.
     engine = Path(engine)
     kind = subprocess.run(['git', '-C', str(engine), 'cat-file', '-t', commit + '^{commit}'],
                           capture_output=True).stdout.strip()

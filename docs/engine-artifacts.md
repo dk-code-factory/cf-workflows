@@ -40,5 +40,41 @@ python3 -B -m unittest -v tests.test_engine_artifacts
 ```
 
 These checks use tiny synthetic executables and temporary Git repositories. They
-do not build or qualify Agent Workflow. Existing package and component builders
-are unchanged; a real build adapter and its CLI smoke check are a later piece.
+do not build or qualify Agent Workflow.
+
+## Opt-in component Go adapter
+
+Component callers can use `check_package_build.build_cli(repository, work,
+commit, cache_dir=owned_cache)`. Calls without `cache_dir` retain the original
+fresh-build package qualification behavior. The adapter builds the same pinned
+Git archive with the existing commit/clean/source-fingerprint build information
+and 600-second build deadline. Each cache miss gets its own temporary archive;
+engine runtime state is never shared.
+
+The cache identity includes the resolved Go, compiler and linker executable
+hashes, modes and path digests; reported version, target and build settings;
+the build command and injected-flag recipe; and a digest of the complete effective
+compiler environment. Inspection hashes only these three executables, rather
+than the entire Go installation. The adapter checks that identity again after a
+build or cache lookup. Changed toolchain bytes, flags, targets, declared settings
+or source pin select a new entry; a change during building refuses publication.
+
+The compiler environment includes explicit target knobs and fixed offline,
+read-only-module settings. Go environment files and automatic toolchain switching
+are disabled. Compiler HOME/GOPATH/build-cache paths are stable private siblings
+of artifact entries. The existing module cache can be read offline; module,
+standard-library and auxiliary-tool integrity remain within Go's normal trust
+boundary. This is not independent compiler provenance or reproducible-build
+certification. Provider and authentication variables are excluded. The complete
+effective environment is represented only by its digest; explicit nonsecret
+compiler version and target identity remain recorded.
+
+Run the synthetic adapter checks with:
+
+```sh
+python3 -B -m unittest -v tests.test_component_engine_cache_adapter
+```
+
+They execute a tiny fixture named `go`, not the Go compiler or Agent Workflow.
+Actual-toolchain cost measurement and a real CLI smoke check remain separate
+component work before callers treat an artifact as qualified engine evidence.
