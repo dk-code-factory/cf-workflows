@@ -1,10 +1,12 @@
 """Scripted engine-port tests; no controller, helper, container or native runs."""
 from collections import Counter
 import copy
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 from unittest.mock import patch
 
@@ -13,6 +15,7 @@ from test_admission import Fixture
 from test_installed_plans import report
 from cf_workflows import admission, derived_package, dk_pr_fix, installed_dispatch, installed_plans
 from cf_workflows import installed_workflows, package, runtime_package
+from cf_workflows import installed_recovery, installed_workflow_state, recovery
 
 
 class Engine:
@@ -26,6 +29,7 @@ class Engine:
         self.ready = True
         self.mutate = None
         self.configured = {}
+        self.pure_padding = 0
 
     def read_asset(self, name):
         return (self.case.install / name).read_bytes()
@@ -51,6 +55,12 @@ class Engine:
             boundaries=[{'coordinate': installed_workflows.WORKFLOW + '/feedback/prepare',
                 'kind': 'container', 'identity': '3' * 64, 'status': 'pending_execution_admission'}],
             occurrences=[])
+        # Valid pending coordinates let boundary tests vary retained evidence
+        # bytes independently of the unchanged production workflow/helpers.
+        if self.pure_padding:
+            value['boundaries'] += [{'coordinate': installed_workflows.WORKFLOW + '/padding/' + str(i) + '/' + 'p' * n,
+                'kind': 'container', 'identity': '3' * 64, 'status': 'pending_execution_admission'}
+                for i, n in enumerate([3900] * (self.pure_padding // 3900) + [self.pure_padding % 3900]) if n]
         value['identity'] = admission.digest(value)
         return value
 
@@ -141,6 +151,10 @@ class FeedbackRead(Fixture):
             original(port, *args, **kwargs)
         with patch.object(installed_workflows.FeedbackReadTransport, '__init__', initialize):
             return installed_dispatch.dispatch(self.context, self.engine)
+
+    def default_dispatch(self):
+        self.retained = self.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(self.context['scope'])
+        return installed_dispatch.dispatch(self.context, self.engine)
 
     def test_original_public_binding_one_start_and_unchanged_reentry(self):
         before, _ = derived_package._files(self.install)
@@ -290,4 +304,146 @@ class FeedbackRead(Fixture):
         before = leaf.read_bytes()
         self.assertIn(self.dispatch()['status'], ('blocked', 'rejected'))
         self.assertEqual(leaf.read_bytes(), before)
+        self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_default_recovery_audit_backup_restore_and_upgrade_keep_original_lookup(self):
+        self.engine.raise_start = True
+        self.assertTrue(self.default_dispatch()['uncertain'])
+        original = copy.deepcopy(self.engine.started[0])
+        before = self.engine.calls.copy()
+        found = recovery.audit(self.state / 'cf-workflows')
+        self.assertIn('installed_workflow', found['files'].values())
+        backup = self.base / 'workflow-backup'
+        manifest = recovery.backup(self.state, backup, install=self.install)
+        self.assertTrue(any('/workflows/' in name for name in manifest['files']))
+        shutil.rmtree(self.state)
+        recovery.restore(backup, self.state, install=self.install)
+        journal = recovery.upgrade(self.state, install=self.install)
+        self.assertEqual(journal['status'], 'applied')
+        upgraded_backup = self.base / 'upgrade-backup'
+        shutil.copytree(self.state / 'cf-workflows' / journal['backup'], upgraded_backup)
+        self.assertEqual(self.engine.calls, before, 'recovery must never call a transport')
+        shutil.rmtree(self.state)
+        recovery.restore(upgraded_backup, self.state, install=self.install)
+        self.engine.found = False
+        self.assertTrue(self.default_dispatch()['uncertain'])
+        self.engine.found = True
+        self.assertEqual(self.default_dispatch()['status'], 'complete')
+        self.assertEqual(self.engine.started, [original])
+        self.assertEqual(self.engine.calls['configured'], 1)
+
+    def test_workflow_recovery_locks_staging_and_strict_capture_refusal(self):
+        self.assertEqual(self.default_dispatch()['status'], 'complete')
+        [path] = list((self.retained / 'workflows').glob('*.json'))
+        lock = path.with_suffix('.lock')
+        backup = self.base / 'workflow-backup'
+        before = self.engine.calls.copy()
+        with lock.open('rb') as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaisesRegex(recovery.RecoveryError, 'stop installed dispatcher'):
+                recovery.backup(self.state, backup, install=self.install)
+        saved = derived_package.read(path)
+        mutations = (
+            lambda v: v.update(version=True),
+            lambda v: v['binding'].update(request_inputs_digest='wrong'),
+            lambda v: v['binding']['pure'].update(inputs_digest='a' * 64),
+            lambda v: v['binding']['pure'].update(request_digest='a' * 64),
+            lambda v: v['binding']['identity'].update(version='99.0.0'),
+            lambda v: v['configured'].update(selected_role='replacement'),
+            lambda v: v['workflow']['intent'].update(derived_root='/outside/captured/tree'),
+            lambda v: v['binding'].update(unexpected=True),
+        )
+        for mutate in mutations:
+            changed = copy.deepcopy(saved)
+            mutate(changed)
+            derived_package.write(path, changed)
+            with self.subTest(mutate=mutate), self.assertRaises(recovery.RecoveryError):
+                recovery.audit(self.state / 'cf-workflows')
+        derived_package.write(path, saved)
+        staging = path.parent / '.pending-abandoned'
+        staging.write_bytes(b'incomplete workflow reservation')
+        manifest = recovery.backup(self.state, backup, install=self.install)
+        self.assertFalse(any('.pending-' in name or name.endswith('.lock') for name in manifest['files']))
+        shutil.rmtree(self.state)
+        recovery.restore(backup, self.state, install=self.install)
+        self.assertFalse(staging.exists())
+        self.assertEqual(self.engine.calls, before)
+        self.assertEqual(self.default_dispatch()['status'], 'complete')
+        self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_large_configuration_refs_bind_full_inputs_without_duplicate_payload(self):
+        configuration = self.configuration()
+        configuration['admission']['evidence_refs'] = ['r' * 1024] * 1200
+        self.context['request']['inputs']['configuration'] = configuration
+        self.engine.configured = {'unused_report_payload': 'x' * (1 << 20)}
+        self.engine.raise_start = True
+        self.assertTrue(self.dispatch()['uncertain'])
+        [path] = list((self.retained / 'workflows').glob('*.json'))
+        saved = derived_package.read(path)
+        self.assertLess(path.stat().st_size, 20000)
+        self.assertEqual(saved['binding']['request_inputs_digest'], admission.digest(self.context['request']['inputs']))
+        self.assertNotIn('request_inputs', saved['binding'])
+        self.assertNotIn('request_document', saved['binding'])
+        self.assertNotIn('unused_report_payload', saved['configured'])
+        self.assertEqual(self.dispatch()['status'], 'complete')
+        configuration['admission']['evidence_refs'][-1] = 'changed'
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_oversized_initial_capture_refuses_before_reservation_or_configured_inspection(self):
+        self.engine.pure_padding = 1000000
+        with patch.object(dk_pr_fix, 'stage_request', side_effect=AssertionError('must not stage')):
+            result = self.dispatch()
+        self.assertEqual(result['status'], 'rejected', result)
+        self.assertIn('byte bound', result['error']['message'])
+        self.assertFalse(list((self.retained / 'workflows').glob('*.json')))
+        self.assertEqual(self.engine.calls['configured'], 0)
+        self.assertEqual(self.engine.calls['start'], 0)
+
+    def test_large_continuations_keep_content_reference_and_lookup_after_lost_ack(self):
+        self.request['continuations'] = [{'name': 'review', 'amount': 1, 'authorization': {
+            'request_id': 'grant-' + str(i), 'instruction': 'i' * 64000, 'source': 's' * 64000}} for i in range(5)]
+        self.engine.raise_start = True
+        self.assertTrue(self.default_dispatch()['uncertain'])
+        reference = self.engine.started[0]['intent']['inputs']['request']
+        [document] = list(self.state.rglob(Path(reference).name))
+        self.assertGreater(document.stat().st_size, 600000)
+        self.assertEqual(hashlib.sha256(document.read_bytes()).hexdigest(), Path(reference).stem)
+        [path] = list((self.retained / 'workflows').glob('*.json'))
+        self.assertLess(path.stat().st_size, 20000)
+        recovery.audit(self.state / 'cf-workflows')
+        self.assertEqual(self.default_dispatch()['status'], 'complete')
+        self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_exact_record_boundary_refuses_before_staging_and_reopens_unattempted(self):
+        # Tune only scripted pure evidence to place the initial record just below
+        # the reader limit while adding configured evidence would exceed it.
+        self.engine.pure_padding = 970000
+        self.engine.configured = {'diagnostics': ['temporary refusal']}
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        [path] = list((self.retained / 'workflows').glob('*.json'))
+        saved = derived_package.read(path)
+        size = path.stat().st_size
+        delta = installed_workflow_state.MAX_RECORD_BYTES - size - 2000
+        self.engine.pure_padding += delta - (delta // 3900) * 180
+        # Recreate only this unattempted fixture so the exact pure capture can be
+        # retuned; production reentry must never replace an existing capture.
+        path.unlink()
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        saved = derived_package.read(path)
+        # Size checks use canonical UTF-8 bytes, exactly the retained reader's bound.
+        maximum = len(admission.canonical(saved))
+        with patch.object(installed_workflow_state, 'MAX_RECORD_BYTES', maximum + 100), \
+             patch.object(dk_pr_fix, 'stage_request', side_effect=AssertionError('must not stage before bound')):
+            self.engine.configured = {}
+            self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertFalse(derived_package.read(path)['attempted'])
+        self.assertEqual(self.engine.calls['start'], 0)
+        # The original unattempted reservation remains reader-compatible. With
+        # its actual byte allowance it can proceed once and recover by lookup.
+        self.engine.raise_start = True
+        self.assertTrue(self.dispatch()['uncertain'])
+        self.assertLessEqual(path.stat().st_size, 1 << 20)
+        self.assertGreater(path.stat().st_size, (1 << 20) - 10000)
+        self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)

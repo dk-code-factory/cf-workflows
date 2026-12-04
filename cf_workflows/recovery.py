@@ -526,7 +526,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 os.chmod(path, 0o600)
                 versions[relative] = check_store(path, stores[relative], relative)
             order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
-                     'installed_outer', 'installed_target', 'installed_receipt', 'installed_package')
+                     'installed_outer', 'installed_target', 'installed_workflow', 'installed_receipt', 'installed_package')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -1,0 +1,101 @@
+"""Pure validation of the one installed public workflow reservation.
+
+No state traversal, transport, engine operation or writer belongs here.
+"""
+import hashlib
+from pathlib import Path
+import re
+
+from . import admission, dk_pr_feedback, installed_plans, package
+
+ENTRY = 'dk-pr-feedback-read'
+WORKFLOW = 'workflows/feedback-read.yml'
+MAX_RECORD_BYTES = 1 << 20  # The existing derived_package.read bound.
+CONFIGURED_FIELDS = ('version', 'bound', 'pending', 'admitted', 'selection_binding',
+                     'selected_role', 'selected_runtime', 'identity')
+
+
+def bounded(record):
+    admission.require(len(admission.canonical(record)) <= MAX_RECORD_BYTES,
+                      'workflow_reservation', 'original workflow reservation exceeds byte bound')
+
+
+def configured(plan, pure):
+    """Retain only typed selection evidence used by this adapter, never extra report payloads."""
+    admission.require(isinstance(plan, dict) and all(key in plan for key in CONFIGURED_FIELDS),
+                      'workflow_admission', 'configured workflow selection is missing')
+    selected = {key: plan[key] for key in CONFIGURED_FIELDS}
+    admission.require(type(selected['version']) is int and selected['version'] == 1 and
+        selected['bound'] is True and selected['selection_binding'] == 'actual-configured-runner' and
+        type(selected['pending']) is bool and type(selected['admitted']) is bool and
+        selected['admitted'] == (not selected['pending']) and
+        selected['selected_role'] == pure['selected_role'] and
+        selected['selected_runtime'] == pure['selected_runtime'] and
+        isinstance(selected['identity'], str) and admission.SHA256.fullmatch(selected['identity']) and
+        not plan.get('diagnostics'), 'workflow_admission',
+        'configured controller did not bind the original public workflow')
+    return selected
+
+
+def validate(record, root, scope, *, archive=False):
+    """Bind all retained metadata to its original scope, capture and owned package.
+
+    Archive validation compares the original suffix without traversing that path.
+    Callers separately validate the selected state tree and its package receipt.
+    """
+    at = 'workflow_reservation'
+    bounded(record)
+    admission.fields(record, at, ('version', 'binding', 'workflow', 'attempted'), ('configured',))
+    admission.require(type(record['version']) is int and record['version'] == 1 and
+                      type(record['attempted']) is bool, at, 'invalid original workflow reservation')
+    binding = admission.fields(record['binding'], at + '.binding',
+        ('scope', 'prepared_digest', 'workflow', 'pure', 'request_inputs_digest', 'identity'))
+    admission.require(binding['scope'] == scope and scope['skill'] == ENTRY, at, 'original scope differs')
+    for key in ('prepared_digest', 'request_inputs_digest'):
+        admission.require(isinstance(binding[key], str) and admission.SHA256.fullmatch(binding[key]),
+                          at, 'invalid original request digest')
+    workflow = admission.fields(record['workflow'], at + '.workflow',
+        ('intent', 'expected_pure_identity'), ('expected_identity',))
+    intent = admission.fields(workflow['intent'], at + '.intent',
+        ('scope', 'derived_root', 'derived_digest', 'inputs', 'secret_refs'))
+    key = admission.digest({'source': scope['original_digest'], 'host': scope['host_digest'],
+                            'skill': ENTRY, 'target': WORKFLOW})
+    original = Path(intent['derived_root']) if isinstance(intent['derived_root'], str) else Path('.')
+    suffix = Path('installed-sessions') / root.name / 'packages' / key
+    admission.require(original.is_absolute() and str(original) == intent['derived_root'] and
+        '..' not in original.parts and '\\' not in str(original) and
+        (original.parts[-len(suffix.parts):] == suffix.parts if archive else original == root / 'packages' / key),
+        at, 'workflow derived root differs from its owned package')
+    identity = admission.fields(binding['identity'], at + '.identity',
+        ('digest', 'host_digest', 'name', 'version', 'engine_version', 'skill', 'workflow'))
+    admission.require(identity['name'] == admission.SUITE and identity['skill'] == ENTRY and
+        identity['workflow'] == WORKFLOW and identity['host_digest'] == scope['host_digest'] and
+        package._exact_version(identity['version']) and package._exact_version(identity['engine_version']) and
+        isinstance(identity['digest'], str) and admission.SHA256.fullmatch(identity['digest']) and
+        intent['scope'] == scope and intent['derived_digest'] == identity['digest'] and
+        intent['secret_refs'] == {'github_token': installed_plans.SECRET_REFERENCE}, at,
+        'workflow capture identity differs')
+    inputs = admission.fields(intent['inputs'], at + '.inputs', dk_pr_feedback.INPUTS)
+    admission.require(isinstance(inputs['request'], str) and
+        re.fullmatch(r'requests/[0-9a-f]{64}\.json', inputs['request']), at,
+        'workflow request must retain its original content reference')
+    pure = binding['pure']
+    admission.require(isinstance(pure, dict), at, 'original pure evidence is missing')
+    installed_plans.evidence(pure, scope={'original_package_digest': scope['original_digest'],
+        'derived_package_digest': identity['digest'], 'host_digest': scope['host_digest'],
+        'request_digest': scope['request_digest'],
+        'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()},
+        config_sha256=pure.get('config_sha256'), inputs_sha256=installed_plans.inputs_digest(inputs),
+        providers={pure.get('selected_role'): admission.CODEX_PROVIDER}, workflow=WORKFLOW)
+    admission.require(pure['bound'] is True and workflow['expected_pure_identity'] == pure['identity'] and
+        {k: v for k, v in workflow.items() if k != 'expected_identity'} == binding['workflow'], at,
+        'original bound workflow intent changed')
+    if record['attempted']:
+        selected = admission.fields(record.get('configured'), at + '.configured', CONFIGURED_FIELDS)
+        configured(selected, pure)
+        admission.require(workflow.get('expected_identity') == selected['identity'], at,
+                          'original configured identity differs')
+    else:
+        admission.require('configured' not in record and 'expected_identity' not in workflow, at,
+                          'unattempted workflow has a configured identity')
+    return key, original.parent.parent

@@ -65,7 +65,8 @@ dk-repo-onboard, dk-pr-approvers and dk-ci-flakes keep no state of their own.
 `recovery.ROWS` records this for every row.
 
 Installed dispatcher state retains `outer-request.json`, the original target
-reservation in `sessions/<request-key>.json`, the semantic v1 SQLite index, and
+reservation in `sessions/<request-key>.json`, the public feedback-read reservation
+in `workflows/<request-key>.json`, the semantic v1 SQLite index, and
 `packages/<key>.json` receipts with complete original `packages/<key>/` trees.
 The enclosing scope and request key, exact session coordinates, correlation,
 expected pure/configured identities, attempted flag and returned run ID are
@@ -77,6 +78,16 @@ not call the engine to recapture package identity. The existing transport checks
 the receipt's original engine identity again before using restored bytes or modes.
 A changed safe mode therefore remains an identity hold on reopening, even though
 backup preserves that mode exactly.
+
+The feedback-read reservation uses a shared pure validator for its exact schema,
+full raw-input digest, prepared digest, original workflow intent, pure/configured
+capture identities and complete package receipt. Its content-addressed private
+request remains in the normal repository namespace. Workflow locks participate
+in the stopped-writer snapshot, and interrupted `workflows/.pending-*` files are
+omitted. Audit traverses only the selected state tree: an archive may name its
+original owned package suffix, but never selects an outside path to read.
+Backup, restore and upgrade make no workflow transport calls. Reopening an
+attempted restored reservation uses the original captured workflow lookup only.
 
 Package receipts that precede an interrupted directory rename, or outlive a lost
 original package, are retained without a tree. Restore never regenerates missing

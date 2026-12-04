@@ -20,15 +20,22 @@ stock Codex controls; Claude's unsupported reasoning-effort controls remain a
 refusal rather than a rewritten definition or guard.
 
 Before the one start, the adapter retains the original enclosing scope,
-prepared request, exact workflow intent and both pure/configured identities.
+prepared digest, exact workflow intent and both pure/configured identities.
 A lost start acknowledgement remains attempted. Reopening uses lookup of that
 original root; missing lookup or a failed result read never permits another
-start. Attempted reentry checks the exact saved input envelope, original scope
-and retained package identity before fresh admission. It observes the original
+start. Attempted reentry checks a canonical SHA-256 digest of the full raw input
+envelope, original scope and retained package identity before fresh admission. It observes the original
 configured capture even if workspace configuration, guidance or the current
 installation has since changed. A changed user input/capture scope or damaged
 retained package holds the request instead of rebinding it. Only fresh or
 unattempted requests perform current local/pure preparation.
+
+The private request remains in its existing content-addressed `requests` file;
+the reservation stores that reference and the full input digest instead of
+duplicating either request payload. Each exact serialized reservation must fit
+the existing 1 MiB reader bound before persistence. The attempted record is
+checked before private-request staging or start. Only required typed configured
+selection fields are retained; unrelated engine report payloads are omitted.
 
 Engine lifecycle, gate reads and readable application outputs remain separate.
 Only the trusted result portal's original-root, plan-bound declared boolean
@@ -351,7 +358,8 @@ inspection only reads it. Existing semantic/target reservations remain unchanged
 when they establish the original scope during migration to the common guard.
 
 The [backup/restore catalog](recovery.md) retains already-produced
-`installed-sessions` guards, target reservations, the exact v1 index, original
+`installed-sessions` guards, target and public feedback-read workflow reservations,
+the exact v1 index, original
 package receipts, bytes and file/directory modes. Missing original package
 receipts remain holds; restore never stages replacement bytes or changes session
 identities. Gates and answers remain engine-owned. Actual resumption requires the

@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, installed_plans
+from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -118,36 +118,15 @@ class FeedbackReadTransport(SemanticTransport):
         derived_package.safe_directory(directory)
         with derived_package.lock(directory / (self.request_key + '.lock')):
             saved = derived_package.read(path)
-            admission.fields(saved, 'workflow_reservation', ('version', 'binding', 'workflow', 'attempted'),
-                             ('configured',))
-            admission.require(type(saved['version']) is int and saved['version'] == 1 and
-                type(saved['attempted']) is bool, 'workflow_reservation', 'invalid original workflow reservation')
-            binding = admission.fields(saved['binding'], 'workflow_binding',
-                ('scope', 'prepared_digest', 'workflow', 'pure', 'request_document', 'request_inputs', 'identity'))
-            admission.require(binding['scope'] == self.context['scope'] and
-                binding['request_inputs'] == self.context['request']['inputs'],
+            installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
+            binding = saved['binding']
+            admission.require(binding['request_inputs_digest'] == admission.digest(self.context['request']['inputs']),
                 'workflow_reservation', 'original workflow request or scope changed')
             if not saved['attempted']:
                 return None
             workflow = saved['workflow']
-            admission.fields(workflow, 'workflow_intent', ('intent', 'expected_pure_identity', 'expected_identity'))
-            intent = admission.fields(workflow['intent'], 'workflow_intent.intent',
-                ('scope', 'derived_root', 'derived_digest', 'inputs', 'secret_refs'))
-            key = admission.digest({'source': self.context['scope']['original_digest'],
-                'host': self.context['scope']['host_digest'], 'skill': ENTRY, 'target': WORKFLOW})
-            admission.require({k: v for k, v in workflow.items() if k != 'expected_identity'} == binding['workflow'] and
-                intent['scope'] == binding['scope'] and
-                intent['derived_root'] == str(self.retained_root / 'packages' / key) and
-                intent['secret_refs'] == {'github_token': installed_plans.SECRET_REFERENCE} and
-                workflow['expected_pure_identity'] == binding['pure']['identity'] and
-                saved.get('configured', {}).get('identity') == workflow['expected_identity'] and
-                all(isinstance(workflow[k], str) and admission.SHA256.fullmatch(workflow[k])
-                    for k in ('expected_pure_identity', 'expected_identity')),
-                'workflow_reservation', 'original bound workflow intent changed')
             self.identity = binding['identity']
-            admission.require(self.identity['skill'] == ENTRY and self.identity['workflow'] == WORKFLOW and
-                self.identity['digest'] == workflow['intent']['derived_digest'] and
-                self.engine.package_identity(root=intent['derived_root']) == self.identity,
+            admission.require(self.engine.package_identity(root=workflow['intent']['derived_root']) == self.identity,
                 'workflow_reservation', 'original retained public package changed')
             return self.lookup(workflow)
 
@@ -195,44 +174,30 @@ class FeedbackReadTransport(SemanticTransport):
             workflow = copy.deepcopy(self.workflow)
             binding = {'scope': self.context['scope'], 'prepared_digest': self.prepared_digest,
                        'workflow': copy.deepcopy(workflow), 'pure': self.pure,
-                       'request_document': prepared['state']['request_document'],
-                       'request_inputs': copy.deepcopy(self.context['request']['inputs']),
+                       'request_inputs_digest': admission.digest(self.context['request']['inputs']),
                        'identity': copy.deepcopy(self.identity)}
             if os.path.lexists(path):
                 saved = derived_package.read(path)
-                admission.fields(saved, 'workflow_reservation', ('version', 'binding', 'workflow', 'attempted'),
-                                 ('configured',))
-                admission.require(type(saved['version']) is int and saved['version'] == 1 and
-                    type(saved['attempted']) is bool and saved['binding'] == binding,
+                installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
+                admission.require(saved['binding'] == binding,
                     'workflow_reservation', 'original workflow request or capture changed')
                 workflow = saved['workflow']
-                admission.require({k: v for k, v in workflow.items() if k != 'expected_identity'} == self.workflow,
-                                  'workflow_reservation', 'original workflow intent changed')
-                if saved['attempted']:
-                    admission.require(saved.get('configured', {}).get('identity') == workflow.get('expected_identity') and
-                        isinstance(workflow.get('expected_identity'), str) and
-                        admission.SHA256.fullmatch(workflow['expected_identity']), 'workflow_reservation',
-                        'original configured identity is missing')
             else:
                 saved = {'version': 1, 'binding': binding, 'workflow': workflow, 'attempted': False}
+                installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
                 derived_package.write(path, saved)
             if not saved['attempted']:
                 plan = self.engine.inspect_workflow(workflow=copy.deepcopy(workflow))
-                admission.require(isinstance(plan, dict) and type(plan.get('version')) is int and plan['version'] == 1 and
-                    plan.get('bound') is True and plan.get('selection_binding') == 'actual-configured-runner' and
-                    type(plan.get('pending')) is bool and type(plan.get('admitted')) is bool and
-                    plan['admitted'] == (not plan['pending']) and
-                    plan.get('selected_role') == self.pure['selected_role'] and
-                    plan.get('selected_runtime') == self.pure['selected_runtime'] and
-                    isinstance(plan.get('identity'), str) and admission.SHA256.fullmatch(plan['identity']) and
-                    not plan.get('diagnostics'), 'workflow_admission',
-                    'configured controller did not bind the original public workflow')
+                plan = installed_workflow_state.configured(plan, self.pure)
                 workflow['expected_identity'] = plan['identity']
+                attempted = {**saved, 'workflow': workflow, 'configured': plan, 'attempted': True}
+                # Check the exact bytes the existing bounded reader will reopen,
+                # before staging the private request or attempting any start.
+                installed_workflow_state.validate(attempted, self.retained_root, self.context['scope'])
                 # Stage only the existing preflight's private request, never an
                 # arbitrary assignment or workflow. Persist before one start.
                 dk_pr_fix.stage_request(prepared)
-                saved.update(workflow=workflow, configured=copy.deepcopy(plan), attempted=True)
-                derived_package.write(path, saved)
+                derived_package.write(path, attempted)
                 try:
                     run = self.engine.start_workflow(workflow=copy.deepcopy(workflow))
                 except Exception:
