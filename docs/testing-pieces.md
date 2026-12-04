@@ -1,0 +1,189 @@
+# Testing small pieces
+
+`scripts/test_piece_catalog.py` plans independently selectable test groups. It
+parses test sources without importing them or executing their tests, decorators,
+engine commands or package gates. A test group is a selection boundary, not a
+claim that the containing feature is complete.
+
+```sh
+# Inspect the default unit groups without running them.
+python3 -B scripts/test_piece_catalog.py --list
+
+# Produce one explicit plan for a runner.
+python3 -B scripts/test_piece_catalog.py --piece package-descriptor --json
+
+# Inspect engine components deliberately; this still runs no tests.
+python3 -B scripts/test_piece_catalog.py --tier component --list
+
+# Check that every current concrete test ID is assigned exactly once.
+python3 -B scripts/test_piece_catalog.py --check
+
+# Verify the catalog implementation independently.
+python3 -B -m unittest -v tests.test_test_piece_catalog
+```
+
+Repeat `--piece` to select several groups. `--tier` restricts the selection; a
+conflicting piece and tier, unknown ID, empty selector, missing test or duplicate
+coverage fails with exit status 2. With no selection, the plan contains only
+`unit` groups. `--tier e2e` is an explicit planning operation, never an implicit
+extension of the default plan.
+
+The checked-in catalog is `tests/pieces.json`. Its plan format is:
+
+```json
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "package-descriptor",
+      "tier": "unit",
+      "selectors": ["test_package.Descriptor"],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    }
+  ]
+}
+```
+
+Selectors are explicit unittest classes or methods; module prefixes are rejected.
+Homogeneous classes may use a class selector; mixed classes use method selectors so selecting their unit
+methods cannot activate another method's whole package gate. The catalog checks
+local TestCase inheritance using Python's C3 method resolution order, including
+concrete inherited method IDs. Noncallable shadows such as `test_method = None`
+remove inherited methods. Local mixins and local class-method aliases can be
+resolved without importing them. Unknown test ancestry is rejected even when a
+class has no methods of its own; unknown test/setup bindings and inconsistent
+inheritance also fail instead of dropping coverage. The AST index supports the
+repository's static test classes; dynamically generated tests need an explicit
+indexing extension before they can be represented safely.
+
+The indexed filename pattern matches unittest's default `test*.py`, including
+names such as `testextra.py`. Nested test directories must contain `__init__.py`
+at every level below the test root; other matching layouts are rejected rather
+than indexed differently from discovery.
+
+The supported declaration subset is deliberately static: module-scope classes,
+resolvable local bases/mixins, directly declared methods, literal noncallable
+shadows and resolvable local class-method aliases. Class control flow and
+test/lifecycle-hook tuple or list unpacking are rejected. Conditional or nested
+module class declarations are rejected; classes inside functions remain local
+fixtures and are not added to the module test inventory. Non-test helper
+unpacking is retained as an unknown binding, so aliasing it into a test or hook
+also fails. Module fixtures must be direct function declarations: imports that
+bind those hook names and wildcard imports are rejected. Class-scope imports
+are also rejected. Direct or inherited `runTest` is indexed only when unittest
+would use its fallback because no callable `test*` methods exist; an unknown or
+noncallable fallback binding is rejected.
+Each module class name and each root name used by a class base may be bound only
+once in module scope. Duplicate class declarations, later assignment/import or
+other static rebinding are rejected; the index does not model historical class
+objects retained by an already declared child. Function-local bindings do not
+rebind those module names.
+Module bindings that shadow builtin base names `object` or `BaseException` are
+rejected explicitly, including local classes and imported aliases.
+
+Unknown ancestry is rejected for every indexed module class, including a child
+with no methods of its own. The only audited non-TestCase external helper bases
+are `prfix.publication.Publication` and `prfix.capture.GitHub`, declared in
+`cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/publication.py` and
+`capture.py`. Their source is checked before exemption: each must remain one
+plain base-less, undecorated class with ordinary methods/docstrings and no test,
+`runTest` or lifecycle declaration. A new base or unsupported class declaration
+also fails that guard. The builtin `BaseException` supports the existing local
+interruption fixture; these exceptions do not permit arbitrary unknown bases.
+
+Requirements include literal engine opt-ins in class decorators, test bodies,
+`setUpModule`/`tearDownModule` and all six synchronous/asynchronous class lifecycle
+hooks. Both positional keys and literal `key=` arguments in `os.getenv` and
+`os.environ.get` are recognized. Hook requirements are conservatively combined across the MRO so a
+cooperative `super()` call cannot hide its parent's engine. This can defer an
+override that does not call its parent. Test factories, `exec`, monkeypatching
+and other arbitrary runtime test generation are outside this declaration
+contract; they need an explicit indexing extension and review before adoption.
+The source index is not an interpreter or a proof about arbitrary Python code.
+
+When adding a method to an existing class selector, that method is included
+automatically. Adding a class, removing a selected method or changing a method's
+engine requirement requires updating the catalog. Run `--check` after either
+source or catalog changes: unassigned, missing or multiply assigned IDs fail.
+The focused selftests check these cases against synthetic sources and validate
+the actual checked-in catalog. This source coverage check does not run the
+catalog's selected tests.
+One independent selftest also compares the index with unique IDs from a bounded
+unittest discovery subprocess. That oracle imports test modules with engine
+opt-ins cleared and private home/temp directories, then flattens IDs only. It
+never runs cases or lifecycle hooks; the planner itself remains import-free.
+
+## Tier boundaries
+
+| Tier | Intended boundary | Selection rule |
+| --- | --- | --- |
+| `unit` | Pure policy, helper, bounded local Git/SQLite operations and fake external ports | Default; no engine opt-ins |
+| `component` | Cold CLI inspection or one bounded native leaf/minigraph using a verified engine | Explicit piece or tier; record the engine identity before execution |
+| `e2e` | Whole main, whole package gate, full recovery or broad composition | Final explicit qualification after required component evidence |
+
+Unit plans exclude `CF_AGENT_WORKFLOW` opt-ins, the pinned full-package gate and
+`test_recovery.EngineIntegration`. A runner must clear inherited
+`CF_AGENT_WORKFLOW` and `CF_*_ENGINE` variables for unit children. The currently
+bounded component fixtures use `CF_PLAN_ENGINE`; a selected fixture must receive
+the verified engine through its own opt-in. Planning does not verify or invoke
+that engine.
+
+Initial classification conservatively retains the installed session, semantic,
+configuration and recovery engine classes in E2E until their native leaves or
+minigraphs have explicit independent selectors. A fresh controller alone does
+not make a small minigraph E2E. The assessment, configuration, review-skill and
+skill-specialization fixtures currently execute a copied plugin root containing
+many fixture cases. Their `CF_ASSESS_ENGINE`, `CF_CONFIG_ENGINE`,
+`CF_REVIEW_SKILL_ENGINE` and `CF_SKILL_ENGINE` opt-ins therefore remain E2E until
+narrower execution is extracted separately. The source-only `CF_AGENT_WORKFLOW`
+checks also remain deferred until they can consume a separately verified source artifact.
+The pinned persistent-state source check and `EngineVocabulary` use `git show`
+only, so their deferred entries have `requires_engine: false`: a source checkout
+is not an executable engine requirement. This explicit source-only annotation
+must be reviewed if those checks gain runtime work.
+Pure oracle classes in those modules remain unit groups. A planned future test
+class must not be added as an existing selector before it exists in this
+checkout.
+
+The catalog's 30-second unit, 60-second component and 5,400-second E2E limits are
+initial caps, not measured runtimes. Pure checks should take seconds and bounded
+engine checks tens of seconds. Record actual test IDs, outcomes and durations;
+split slow cases instead of treating a larger timeout as a speed improvement.
+Skipped, absent, timed-out or failing required tests do not establish success.
+
+## Delivery order
+
+Each deliverable below belongs in a separate small PR. Independent work may run
+concurrently in isolated worktrees and processes.
+
+1. S01: catalog, safe default tier and source coverage checks (this change).
+2. S02: bounded parallel processes and complete per-test timing/outcome receipts.
+3. S03: fast CI lanes and explicit deferral of long E2E gates.
+4. S04: immutable, verified build-once engine artifacts for component checks.
+5. S05: reuse exact fresh per-test acceptance receipts; run only missing IDs.
+6. S06: independent upstream metadata lookup speedup with a focused benchmark.
+7. S07: explicit host/scenario component selectors and bounded setup helpers.
+8. S08: pure qualification proof aggregation from exact reports.
+
+S01/S02 and S06 can proceed concurrently; S03 can prepare against their fixed
+interface. S04 must bind source, flags and binary identity to the actual checkout
+pin. Runtime directories, databases, sessions and captured authority stay fresh;
+only immutable verified build artifacts are shared.
+
+Feature delivery also remains split: package/closure; admission; installed
+execution; continuation; supplied skills; feedback; alignment; routing/review;
+findings/publication; configuration entries; alternatives; decisions; prose;
+drafting; Git organization; CI; recovery; and acceptance are separate families.
+Within each family, isolate one policy function, helper operation, native leaf,
+entry behavior or minigraph per PR. These feature pieces differ from catalog
+test groups and may require several explicit groups. Each named skill entry
+still needs its own direct and composed evidence; an aggregate result or alias
+does not replace that evidence.
+
+Preserve earlier partial work and failed qualification evidence. Run complete
+original both-host/default-main scenarios and the independent fresh repeat only
+after all required pieces have current passing evidence. Component success does
+not establish full workflow, live-provider/publication behavior or release
+qualification. This catalog change supplies selection and coverage only; runner,
+CI, engine artifact verification and receipt reuse are separate deliverables.
