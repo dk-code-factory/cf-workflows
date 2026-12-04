@@ -56,6 +56,21 @@ Adaptations to the example:
 - The private request is read from the state namespace, not from a
   workspace-relative path.
 - Reusable references point into the installation.
+- The shared helper requires exactly a string `operation` and object `payload`,
+  with no top-level extra fields. It leaves operation strings unrestricted by
+  an enum; the original helper still checks each operation and its payload.
+  Its `revalidation` declaration selects only completed `snapshot_request` and
+  `prepare` validators for possible overlap. Their bindings and checkpoint
+  checks read independently keyed retained receipts and immutable artifacts.
+  Snapshot and plan execution keep their existing order; all other operations
+  stay serial. Every original fresh guard, phase and cleanup still runs.
+  This declaration requires the separately merged engine-pin prerequisite for
+  [Agent Workflow PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334)
+  before publication. It supplies no runtime qualification or measured speedup.
+  The schema/declaration changes the capture identity and generated graph and
+  closure; existing captures must retain their original bytes. Historical
+  extraction hashes and earlier component receipts keep their original source
+  attribution.
 - The retry and checklist prompts say that the assignment and the prior report
   are earlier in the same session. The references in `task_input` point into the
   state namespace, which the session cannot read, so they are immutable record
