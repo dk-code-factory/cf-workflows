@@ -1228,7 +1228,8 @@ def task_status(root, provider, ledger, plan, inputs, *, runtime_port=None):
     if plan.get("assignment_contract") == "cf-initial-assignment-v1" and claim["state"] == "complete":
         from .initial_reuse import resolve
         snapshot = _snapshot(root, provider, plan)
-        current = resolve(root, provider, ledger, plan, task, snapshot, inputs, runtime_port=runtime_port)
+        current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
+                          runtime_port=runtime_port, requested_claim=claim["id"])
         if not current or current["id"] != claim["id"]:
             raise ValueError("accepted initial task no longer covers the current candidate")
     if claim["state"] != "complete" and task["required"]:

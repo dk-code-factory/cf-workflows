@@ -603,3 +603,92 @@ class ScopedReuse(unittest.TestCase):
             if swapped:
                 capture_path.unlink()
                 retained_path.rename(capture_path)
+
+    def accept_payload_claim(self, key, payload):
+        claimed = self.invoke(key, payload=payload)['output']
+        self.assertTrue(claimed['invoke'])
+        envelope = self.envelope(key + '-accept', 'accept', claim=claimed['claim'], agent=fixtures.REVIEWER,
+                                 round=0, report=self.fixture.report())
+        self.assertTrue(action.handle('invoke', envelope, self.root, self.provider)['result']['output']['complete'])
+        return claimed
+
+    def test_named_same_global_status_keeps_older_valid_claim_with_distinct_payload(self):
+        original = self.accept_payload_claim('payload-A', {'context': ['original', 'A']})
+        newer = self.accept_payload_claim('payload-B', {'context': ['newer', 'B']})
+        a, b = (app._claim(self.ledger, value['claim']) for value in (original, newer))
+        self.assertEqual(a['coverage'], b['coverage'])
+        self.assertEqual(app._current(self.ledger, app._snapshot(self.root, self.provider, self.plan), self.task)['id'], b['id'])
+        queries = len(self.queries)
+        status = self.invoke('original-A-status', 'task_status', claim=a['id'])['output']
+        self.assertEqual(status, {'complete': True, 'claim': a['id'], 'report': a['report']})
+        self.assertEqual(len(self.queries), queries)
+        self.assertEqual(self.invoke('newer-B-status', 'task_status', claim=b['id'])['output']['claim'], b['id'])
+        # Currency is still required for the named original, rather than
+        # borrowing either another payload or a changed current candidate.
+        self.plan['settings']['changed'] = {'complete': 'new model-visible setting'}
+        self.save_plan()
+        with self.assertRaisesRegex(ValueError, 'no longer covers'):
+            self.invoke('stale-original-A-status', 'task_status', claim=a['id'])
+        assignment = read_artifact(self.root, a['assignment'])
+        assignment['initial_candidate']['digest'] = '0' * 64
+        self.ledger.db.execute('UPDATE claims SET assignment=? WHERE id=?', (artifact(self.root, assignment), a['id']))
+        with self.assertRaisesRegex(ValueError, 'differs from retained candidate'):
+            self.invoke('corrupt-original-A-status', 'task_status', claim=a['id'])
+
+    def test_named_cross_capture_status_independently_validates_original_despite_current_newer_payload(self):
+        original = self.accepted()
+        self.next_capture()
+        newer = self.accept_payload_claim('capture-B-payload', {'context': ['other', 'payload']})
+        self.assertEqual(app._current(self.ledger, app._snapshot(self.root, self.provider, self.plan), self.task)['id'], newer['claim'])
+        queries = len(self.queries)
+        status = self.invoke('capture-B-original-status', 'task_status', claim=original['claim'])['output']
+        self.assertEqual(status['claim'], original['claim'])
+        self.assertTrue(status['complete'])
+        self.assertEqual(len(self.queries), queries + 1)
+        inspected = self.inspected
+        def changed_controls(port, native, bindings):
+            verified = inspected(port, native, bindings)
+            evidence = rc.strict_json(verified.evidence_json)
+            evidence['controls']['effective_controls']['model'] = 'different-model'
+            return rc.VerifiedInitialRuntime(verified.inputs_json, rc.go_json(evidence), _seal=rc._VALIDATED)
+        before = self.rows()
+        with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=changed_controls):
+            with self.assertRaisesRegex(ValueError, 'no longer covers'):
+                self.invoke('changed-original-controls-status', 'task_status', claim=original['claim'])
+        self.assertEqual(self.rows(), before)
+
+    def test_no_port_multi_task_coverage_declines_before_candidate_history_work(self):
+        request = self.fixture.request
+        adapters = {'local:inspection-' + str(index): {**request['adapters']['local:review'], 'kind': 'inspection',
+                    'assignment': 'Inspect bounded task ' + str(index)} for index in range(4)}
+        controls = {'tasks': list(adapters), 'finalizers': [], 'assignment_contract': initial_candidate.CONTRACT,
+                    'adapters': adapters}
+        result = prepare(self.root, {key: request[key] for key in ('pr', 'instructions', 'authorizations')},
+                         controls, 'f' * 64, self.provider)
+        self.reference = result['plan']
+        self.plan = read_artifact(self.root, self.reference)
+        for index, task in enumerate(self.plan['tasks']):
+            self.task = task
+            claimed = self.invoke('history-' + str(index))['output']
+            envelope = self.envelope('history-accept-' + str(index), 'accept', claim=claimed['claim'],
+                                     agent=fixtures.REVIEWER, round=0,
+                                     report=self.fixture.report(deliverables={'retained': 'x' * 4096}))
+            self.assertTrue(action.handle('invoke', envelope, self.root, self.provider)['result']['output']['complete'])
+        self.assertEqual(len(self.rows()['accepted_reports']), 4)
+        self.next_capture()
+        before, queries = self.rows(), len(self.queries)
+        for case in ('absent', 'invalid', 'unsupported-scope'):
+            envelope = self.envelope('no-authority-' + case, 'coverage')
+            if case == 'absent': envelope.pop('task_state')
+            elif case == 'invalid': envelope['task_state']['token'] = 'invalid'
+            else: envelope['input']['payload']['payload'] = {'not': 'empty'}
+            with self.subTest(case=case), patch.object(initial_reuse, '_candidate', wraps=initial_reuse._candidate) as candidate, patch.object(
+                    app, 'candidates', wraps=app.candidates) as history:
+                covered = action.handle('invoke', envelope, self.root, self.provider)['result']['output']
+                self.assertFalse(covered['complete'])
+                self.assertEqual(set(covered['missing']), {task['id'] for task in self.plan['tasks']})
+                self.assertEqual(candidate.call_count, 0)
+                # The original final coverage-history scan remains exactly once.
+                self.assertEqual(history.call_count, 1)
+            self.assertEqual(self.rows(), before)
+            self.assertEqual(len(self.queries), queries)

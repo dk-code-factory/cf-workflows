@@ -66,29 +66,32 @@ def _projection(evidence):
 
 
 def resolve(root, provider, ledger, plan, task, snapshot, inputs, *, runtime_port=None,
-            candidate=None, verified=None, allow_scoped=True):
+            candidate=None, verified=None, allow_scoped=True, requested_claim=None):
     from . import app
-    current = app._current(ledger, snapshot, task)
+    requested = None
+    if requested_claim is None:
+        current = app._current(ledger, snapshot, task)
+    else:
+        # Named status qualifies its own complete row. Another payload's newer
+        # accepted claim cannot replace it in either the global or scoped path.
+        requested = ledger.db.execute("SELECT * FROM claims WHERE id=? AND task=? AND state='complete'",
+                                      (requested_claim, task['id'])).fetchone()
+        if requested is None:
+            return None
+        current = dict(requested) if requested['coverage'] == app._fingerprint(snapshot, task, ledger) else None
     strict = plan.get('assignment_contract') == initial_candidate.CONTRACT
     if not strict or current and candidate is None:
         # Existing status/coverage consumers keep their same-global behavior.
         # Claim callers supply their complete prospective candidate below.
         return current
-    # A read-only checkpoint never creates or repairs a capture artifact. A
-    # missing reference cannot be replaced with the old assignment's reference.
-    try:
-        snapshot = _snapshot(root, provider, snapshot, runtime_port)
-        if candidate is None:
-            candidate = _candidate(root, provider, ledger, plan, task, snapshot)
-    except (ValueError, OSError, KeyError, TypeError):
-        return None
-    if current and candidate is not None and app._candidate_matches(
-            root, ledger, task, current, candidate, plan=plan):
+    if current and app._candidate_matches(root, ledger, task, current, candidate, plan=plan):
         return current
-    # All other conservative users continue to call app._current directly.
-    if (not allow_scoped or candidate is None or type(runtime_port) is not runtime.RuntimeComponentPort
+    # Reject impossible scoped queries before rendering or report-history scans.
+    # The candidate-dependent claim comparison above retains same-global reuse
+    # even when no private evidence is available or its payload is nonempty.
+    if (not allow_scoped or type(runtime_port) is not runtime.RuntimeComponentPort
             or type(inputs.get('payload', {})) is not dict or inputs.get('payload', {}) != {}
-            or candidate['task_input']['payload'] != {} or inputs.get('publication')
+            or (candidate is not None and candidate['task_input']['payload'] != {}) or inputs.get('publication')
             or set(inputs) - {'plan', 'task', 'claim', 'turns', '_operation', 'payload', 'cycle', 'publication'}
             or initial_candidate.validate_plan(plan) != initial_candidate.CONTRACT
             or not initial_candidate.eligible(plan, task)):
@@ -96,9 +99,19 @@ def resolve(root, provider, ledger, plan, task, snapshot, inputs, *, runtime_por
     if ledger.db.execute("SELECT 1 FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1",
                          (task['id'],)).fetchone():
         return None
-    rows = ledger.db.execute("SELECT * FROM claims WHERE task=? AND state='complete' ORDER BY rowid DESC",
-                             (task['id'],)).fetchall()
+    rows = ([requested] if requested is not None else ledger.db.execute(
+        "SELECT * FROM claims WHERE task=? AND state='complete' ORDER BY rowid DESC", (task['id'],)).fetchall())
     if not rows:
+        return None
+    # A read-only checkpoint never creates or repairs a capture artifact. A
+    # missing reference cannot be replaced with the old assignment's reference.
+    try:
+        snapshot = _snapshot(root, provider, snapshot, runtime_port)
+        if candidate is None:
+            candidate = _candidate(root, provider, ledger, plan, task, snapshot)
+        if candidate is None or candidate['task_input']['payload'] != {}:
+            return None
+    except (ValueError, OSError, KeyError, TypeError):
         return None
     # The current immutable plan is already verified by action dispatch. Direct
     # callers cannot supply copied evidence or promote an ordinary input port.
