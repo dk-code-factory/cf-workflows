@@ -9,7 +9,7 @@ from unittest.mock import patch
 import dk_pr_fix  # noqa: F401
 from dk_pr_fix import test_app as fixtures
 import action
-from prfix import app, initial_candidate, initial_runtime, initial_reuse, runtime_controls as rc
+from prfix import app, initial_candidate, initial_runtime, initial_reuse, publishing, runtime_controls as rc
 from prfix.core import artifact, canonical, digest, read_artifact, state_directory
 from prfix.prepare import prepare
 import test_runtime_component_controls as port_fixture
@@ -692,3 +692,20 @@ class ScopedReuse(unittest.TestCase):
                 self.assertEqual(history.call_count, 1)
             self.assertEqual(self.rows(), before)
             self.assertEqual(len(self.queries), queries)
+
+    def test_readiness_keeps_conservative_positional_call_and_forwards_explicit_private_port(self):
+        self.accepted()
+        self.next_capture()
+        before, queries = self.rows(), len(self.queries)
+        with patch.object(app, 'coverage', wraps=app.coverage) as coverage:
+            conservative = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
+            self.assertFalse(conservative['complete'])
+            coverage.assert_called_once_with(self.root, self.provider, self.ledger, self.plan, {})
+        self.assertEqual(len(self.queries), queries)
+        port = self.port('completion')
+        with patch.object(app, 'coverage', wraps=app.coverage) as coverage:
+            scoped = publishing.readiness(self.root, self.provider, self.ledger, self.plan, runtime_port=port)
+            self.assertTrue(scoped['complete'], scoped)
+            coverage.assert_called_once_with(self.root, self.provider, self.ledger, self.plan, {}, runtime_port=port)
+        self.assertEqual(len(self.queries), queries + 1)
+        self.assertEqual(self.rows(), before)

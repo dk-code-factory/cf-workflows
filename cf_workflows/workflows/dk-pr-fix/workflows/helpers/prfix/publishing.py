@@ -460,7 +460,8 @@ def readiness(root, provider, ledger, plan, inputs=None, *, runtime_port=None):
               "provisional": {"provisional": None},
               "head": "", "target": "", "ci": {"head": "", "success": False}, "evidence": [], "blockers": []}
     try:
-        covered = app.coverage(root, provider, ledger, plan, {}, runtime_port=runtime_port)
+        covered = (app.coverage(root, provider, ledger, plan, {}) if runtime_port is None else
+                   app.coverage(root, provider, ledger, plan, {}, runtime_port=runtime_port))
         result.update(complete=bool(covered["complete"]), missing=covered.get("missing", []),
                       withheld=covered.get("withheld", []), unresolved=covered.get("unresolved", []),
                       responses=covered.get("responses"), review=covered.get("review"),
