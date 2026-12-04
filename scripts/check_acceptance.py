@@ -7,6 +7,13 @@ guide, and that each installed row names the engine blockers its workflow
 graph has. With --run it also runs every referenced test method on its own and
 reports each row from its own results: a skipped, failing or missing test fails
 its row, and a passing suite elsewhere never stands in for it.
+
+With --receipts, reuse per-test passes from the same explicit piece plan,
+invocation, source, interpreter and configuration. A partial receipt requires
+an explicit --missing-plan naming exactly the remaining test methods. Those
+pieces run through the isolated piece runner; complete E2E remains refused.
+Reuse requires a Git source context. External imports, dependencies and runtime
+data are outside the runner's tracked/nonignored-file source identity.
 """
 import argparse
 import json
@@ -82,10 +89,122 @@ def run(ids):
     return outcomes
 
 
+def _receipt_runner():
+    try:
+        from scripts import run_test_pieces
+    except ImportError as error:
+        raise ValueError('receipt reuse requires the test piece runner') from error
+    if not callable(getattr(run_test_pieces, 'receipt_context', None)):
+        raise ValueError('receipt reuse requires the piece runner receipt_context API')
+    return run_test_pieces
+
+
+def receipt_outcomes(report, pieces, context):
+    """Validate a complete piece receipt before using any individual result."""
+    require = qualification.require
+    require(isinstance(report, dict), 'piece receipt must be an object')
+    require(type(report.get('schema_version')) is int and report['schema_version'] == 1,
+            'unsupported piece receipt schema')
+    source = context.get('source')
+    require(isinstance(source, dict) and isinstance(source.get('commit'), str) and bool(source['commit']),
+            'receipt reuse requires a Git source context; non-Git fixtures are synthetic only')
+    for key, value in context.items():
+        require(report.get(key) == value, f'piece receipt has stale or mismatched {key}')
+    for key in ('source_unchanged', 'engine_unchanged', 'context_unchanged'):
+        require(report.get(key) is True, f'piece receipt does not establish {key}')
+    require(report.get('outcome') == 'passed' and report.get('duplicate_test_ids') == [],
+            'piece receipt failed or has duplicate test IDs')
+    results = report.get('pieces')
+    require(isinstance(results, list) and len(results) == len(pieces),
+            'piece receipt is incomplete')
+    outcomes, seen = {}, set()
+    expected = {piece['id']: piece for piece in pieces}
+    for result in results:
+        require(isinstance(result, dict) and isinstance(result.get('id'), str)
+                and result['id'] in expected,
+                'piece receipt contains an unknown piece')
+        name = result['id']
+        require(name not in seen, 'piece receipt repeats a piece')
+        seen.add(name)
+        piece = expected[name]
+        require(result.get('tier') == piece['tier'] and result.get('selectors') == piece['selectors'],
+                f'{name}: piece receipt selection differs from the plan')
+        require(result.get('outcome') == 'passed' and result.get('reason') is None
+                and type(result.get('exit_code')) is int and result['exit_code'] == 0
+                and result.get('suite_completed') is True
+                and result.get('errors') == [], f'{name}: piece did not complete successfully')
+        tests = result.get('tests')
+        require(isinstance(tests, list) and bool(tests), f'{name}: piece has no test results')
+        for test in tests:
+            require(isinstance(test, dict) and isinstance(test.get('id'), str),
+                    f'{name}: invalid test result')
+            test_id = test['id']
+            require(test_id not in outcomes, f'duplicate receipt test ID: {test_id}')
+            require(any(test_id == selector or test_id.startswith(selector + '.')
+                        for selector in piece['selectors']), f'{test_id}: outside piece selection')
+            require(test.get('outcome') == 'passed', f'{test_id}: test did not pass')
+            subtests = test.get('subtests', [])
+            require(isinstance(subtests, list) and all(isinstance(subtest, dict)
+                    and subtest.get('outcome') == 'passed' for subtest in subtests),
+                    f'{test_id}: subtest did not pass')
+            outcomes[test_id] = 'passed'
+    return outcomes
+
+
+def run_with_receipt(ids, report, pieces, *, run_id, jobs=1, engine=None, missing_pieces=None):
+    """Reuse exact test passes; run only explicitly planned missing methods."""
+    runner = _receipt_runner()
+    context = runner.receipt_context(pieces, jobs, root=ROOT, engine=engine, run_id=run_id)
+    recorded = receipt_outcomes(report, pieces, context)
+    required = set(ids)
+    outcomes = {test_id: recorded[test_id] for test_id in required & recorded.keys()}
+    reused = sorted(outcomes)
+    missing = required - outcomes.keys()
+    if missing:
+        qualification.require(isinstance(missing_pieces, list) and bool(missing_pieces),
+                              'missing-plan required for tests: ' + ', '.join(sorted(missing)))
+        # Validate tiers and engine requirements before inspecting their selectors.
+        missing_context = runner.receipt_context(missing_pieces, jobs, root=ROOT,
+                                                 engine=engine, run_id=run_id)
+        selectors = [selector for piece in missing_pieces for selector in piece['selectors']]
+        qualification.require(len(selectors) == len(set(selectors)) and set(selectors) == missing,
+                              'missing-plan must name exactly the missing test methods: '
+                              + ', '.join(sorted(missing)))
+        fresh = runner.run_pieces(missing_pieces, jobs, root=ROOT, engine=engine, run_id=run_id)
+        executed = receipt_outcomes(fresh, missing_pieces, missing_context)
+        qualification.require(set(executed) == missing, 'missing-plan did not run exactly its test methods')
+        outcomes.update(executed)
+    else:
+        qualification.require(missing_pieces is None, 'missing-plan supplied when no tests are missing')
+    qualification.require(runner.receipt_context(pieces, jobs, root=ROOT, engine=engine,
+                                               run_id=run_id) == context,
+                          'receipt context changed during acceptance')
+    return outcomes, reused
+
+
+def load_piece_plan(path):
+    plan = json.loads(path.read_text())
+    qualification.require(isinstance(plan, dict) and set(plan) == {'schema_version', 'pieces'}
+                          and type(plan['schema_version']) is int and plan['schema_version'] == 1
+                          and isinstance(plan['pieces'], list), 'invalid receipt piece plan')
+    return plan['pieces']
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='also run every referenced test and report per row')
+    parser.add_argument('--receipts', type=Path, help='reuse a matching piece-runner receipt')
+    parser.add_argument('--receipt-plan', type=Path, help='exact plan that produced --receipts')
+    parser.add_argument('--missing-plan', type=Path, help='explicit pieces for missing referenced methods')
+    parser.add_argument('--run-id', help='current invocation ID, also supplied to the piece runner')
+    parser.add_argument('--jobs', type=int, default=1, help='piece runner concurrency (default: 1)')
+    parser.add_argument('--engine', type=Path, help='same explicit engine as the receipt producer')
     args = parser.parse_args(argv)
+    if args.receipts:
+        if not (args.run and args.receipt_plan and args.run_id):
+            parser.error('--receipts requires --run, --receipt-plan and --run-id')
+    elif args.receipt_plan or args.missing_plan or args.run_id or args.engine or args.jobs != 1:
+        parser.error('receipt options require --receipts')
     inventory = json.loads((ROOT / 'baselines/inventory.json').read_text())
     checked = package.check(package.ROOT)
     descriptor = checked['descriptor']
@@ -107,7 +226,13 @@ def main(argv=None):
                'native_rows': sorted(accepted['native_rows']),
                'live_acceptance': {name: sorted(rows) for name, rows in accepted['procedures'].items()}}
     if args.run:
-        outcomes = run(cited)
+        if args.receipts:
+            outcomes, reused = run_with_receipt(
+                cited, json.loads(args.receipts.read_text()), load_piece_plan(args.receipt_plan),
+                run_id=args.run_id, jobs=args.jobs, engine=args.engine,
+                missing_pieces=load_piece_plan(args.missing_plan) if args.missing_plan else None)
+        else:
+            outcomes, reused = run(cited), []
         failed = {ref: outcome for ref, outcome in outcomes.items() if outcome != 'passed'}
         owners = {}
         for ref, places in cited.items():
@@ -116,6 +241,8 @@ def main(argv=None):
         summary['run'] = {'tests': len(outcomes), 'failed': failed,
                           'owners': {owner: 'failed' if any(ref in failed for ref in refs) else 'passed'
                                      for owner, refs in owners.items()}}
+        if args.receipts:
+            summary['run']['reused'] = reused
         print(json.dumps(summary, indent=2))
         return 1 if failed else 0
     print(json.dumps(summary, indent=2))

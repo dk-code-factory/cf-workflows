@@ -250,6 +250,7 @@
     {"id": "validator-binding-validator-policy-contradictions", "tier": "unit", "selectors": ["test_validator_binding.ValidatorPolicyContradictions"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "validator-binding-validator-task", "tier": "unit", "selectors": ["test_validator_binding.ValidatorTask"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "test-piece-catalog", "tier": "unit", "selectors": ["test_test_piece_catalog.Catalog"], "timeout_seconds": 30, "requires_engine": false},
-    {"id": "test-piece-runner", "tier": "unit", "selectors": ["test_test_piece_runner.CliFixture", "test_test_piece_runner.PieceRunner"], "timeout_seconds": 30, "requires_engine": false}
+    {"id": "test-piece-runner", "tier": "unit", "selectors": ["test_test_piece_runner.CliFixture", "test_test_piece_runner.PieceRunner"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "acceptance-receipt-reuse", "tier": "unit", "selectors": ["test_acceptance_receipt_reuse.AcceptanceReceiptReuse"], "timeout_seconds": 30, "requires_engine": false}
   ]
 }
