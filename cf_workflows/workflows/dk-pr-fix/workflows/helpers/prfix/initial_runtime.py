@@ -80,11 +80,23 @@ def validate(root, assignment, candidate, plan):
             or record['kind'] != 'cf-initial-runtime-v1' or record['candidate_digest'] != digest(candidate)
             or type(record['native_inputs_json']) is not str or type(record['runtime_evidence_json']) is not str):
         raise ValueError('original runtime component record differs from assignment')
-    expected = call('artifacts/' + digest(plan) + '.json', assignment['claim'], candidate)
     raw_inputs = record['native_inputs_json'].encode('utf-8')
+    native = runtime.strict_json(raw_inputs)
+    runtime._keys(native, ('plan', 'claim', 'mode', 'definition', 'agent', 'prompt',
+                          'task_input', 'round', 'publication', 'turns'))
+    expected = call(native['plan'], assignment['claim'], candidate)
     if raw_inputs != runtime.go_json(expected):
         raise ValueError('original runtime component native call differs from assignment')
-    _validate_evidence(record['runtime_evidence_json'].encode('utf-8'), expected, plan,
+    # The old routing reference belongs to its original content-addressed plan,
+    # not the current lookup's plan. Never make old/new routing equality an
+    # additional eligibility predicate; _current keeps its original guards.
+    from . import app
+    original_plan = app.load_plan(root, native['plan'])
+    original_task = app._task(original_plan, assignment['task']['id'])
+    if (original_plan['logical_run'] != plan['logical_run'] or original_plan['pr'] != plan['pr']
+            or digest(original_task) != digest(assignment['task'])):
+        raise ValueError('original runtime component plan/task differs from assignment')
+    _validate_evidence(record['runtime_evidence_json'].encode('utf-8'), expected, original_plan,
                        assignment['task'], assignment['snapshot'])
 
 

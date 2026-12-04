@@ -359,3 +359,33 @@ class InitialRuntime(unittest.TestCase):
         self.assertNotEqual(refreshed['claim'], claimed['claim'])
         self.assertEqual(self.retained(claimed)['runtime_component'], original_runtime)
         self.assertEqual(self.count('claims'), 2)
+
+
+    def test_same_global_changed_plan_preserves_existing_hit_without_plan_routing_equality(self):
+        with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
+            claimed = self.handle(self.envelope('original-plan'))
+        self.accept(claimed)
+        original_assignment = app._claim(self.ledger, claimed['claim'])['assignment']
+        original_receipt = self.retained(claimed)['runtime_component']
+        original_plan_reference = self.reference
+        original_plan = copy.deepcopy(self.plan)
+        # A same-global application plan change which the existing predicate
+        # already ignores: selected budgets/options change, full model input does not.
+        self.plan['limits']['review_cycles'] += 1
+        self.plan['options']['limits'] = {'review_cycles': self.plan['limits']['review_cycles']}
+        self.plan['fingerprint'] = digest({key: value for key, value in self.plan.items() if key != 'fingerprint'})
+        self.reference = artifact(self.root, self.plan)
+        self.assertNotEqual(self.reference, original_plan_reference)
+        self.assertIsNotNone(app._current(self.ledger, app._snapshot(self.root, self.provider, self.plan), self.task))
+        before = {table: self.count(table) for table in ('claims', 'reservations', 'accepted_reports', 'submissions')}
+        with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
+            hit = self.handle(self.envelope('changed-same-global-plan'))
+        self.assertFalse(hit['invoke'])
+        self.assertEqual(hit['claim'], claimed['claim'])
+        self.assertEqual(self.queries[0][0]['plan'], original_plan_reference)
+        self.assertEqual(self.queries[1][0]['plan'], self.reference)
+        self.assertEqual(app._claim(self.ledger, claimed['claim'])['assignment'], original_assignment)
+        self.assertEqual(self.retained(hit)['runtime_component'], original_receipt)
+        self.assertEqual({table: self.count(table) for table in before}, before)
+        # The original plan is still independently readable and was never rewritten.
+        self.assertEqual(read_artifact(self.root, original_plan_reference), original_plan)
