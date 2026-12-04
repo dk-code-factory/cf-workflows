@@ -159,19 +159,24 @@ inherit that prefix and `PYTHONDONTWRITEBYTECODE=1`. First-party source therefor
 does not read ignored checkout bytecode, including same-size edits that preserve
 the integer source timestamp.
 
-Before startup, the runner copies existing normal stdlib cache entries for the
-current interpreter tag into that private prefix and makes each copy read-only.
+Before startup, the runner copies existing normal stdlib cache entries for a
+fixed list of startup modules into that private prefix and makes each copy
+read-only. It probes those paths directly, without traversing interpreter trees;
+optional stdlib tests, tools and unrelated modules add no scan or copy work.
+Each optional cache copy is limited to 1 MiB. Other Python modules compile from source.
 This avoids recompiling trusted interpreter code on every helper startup without
 sharing mutable cache files between pieces. Both resolved source and cache paths
 must remain in the actual interpreter's stdlib locations and outside the checkout.
 Site/dist packages are excluded. Cache entries come from normal stdlib locations,
 not from an inherited `PYTHONPYCACHEPREFIX`.
-If an optional stdlib entry is absent or unreadable, Python compiles its readable
-source without writing a cache. An input read failure removes any partial copy;
-failures to create or protect the private destination remain errors.
+If an optional stdlib entry is absent, unreadable or oversized, Python compiles
+its readable source without writing a cache. An input read failure or size limit
+removes any partial copy; failures to create or protect the private destination
+remain errors.
 External interpreter contents retain their existing trust boundary; the copies
 do not establish dependency provenance. Receipts record the cache-policy version
-and stdlib locations; random private cache paths remain outside reusable context.
+and stdlib locations, selected source paths and copy-size limit; random private
+cache paths remain outside reusable context.
 
 ## Delivery order
 

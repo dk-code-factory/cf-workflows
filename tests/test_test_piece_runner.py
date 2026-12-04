@@ -175,6 +175,7 @@ class PieceRunner(unittest.TestCase):
                 return original_open(path, *args, **kwargs)
 
             with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
                     patch.object(Path, 'open', unreadable), patch('builtins.open', unreadable):
                 runner._seed_interpreter_cache(self.root, prefix)
                 self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
@@ -194,6 +195,7 @@ class PieceRunner(unittest.TestCase):
                 return original_open(path, *args, **kwargs)
 
             with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
                     patch.object(Path, 'open', interrupted):
                 runner._seed_interpreter_cache(self.root, prefix)
             self.assertFalse(target.exists(), 'partial optional cache must be removed')
@@ -204,6 +206,7 @@ class PieceRunner(unittest.TestCase):
                 return original_open(path, *args, **kwargs)
 
             with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
                     patch.object(Path, 'open', unwritable), patch('builtins.open', unwritable):
                 with self.assertRaisesRegex(PermissionError, 'mandatory target'):
                     runner._seed_interpreter_cache(self.root, prefix)
@@ -229,9 +232,40 @@ class PieceRunner(unittest.TestCase):
                 cache_source.write_text('value = 1\n')
                 (cache_directory / (cache_source.stem + suffix)).symlink_to(external_cache)
             prefix = self.root / 'private-cache'
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)):
+            candidates = tuple(package + ending for package in ('site-packages', 'dist-packages')
+                               for ending in ('_source.py', '_cache.py'))
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', candidates):
                 runner._seed_interpreter_cache(self.root, prefix)
             self.assertEqual(list(prefix.rglob('*.pyc')), [])
+
+    def test_startup_cache_selection_does_not_walk_optional_interpreter_trees(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            candidates = list(runner.STDLIB_CACHE_SOURCES)
+            self.assertIn('argparse.py', candidates)
+            self.assertEqual(len(candidates), len(set(candidates)))
+            for relative in ('argparse.py', 'unused.py', 'test/big.py', 'tools/deep/big.py'):
+                source = library / relative
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text('value = 1\n')
+                cache = source.parent / '__pycache__' / (source.stem + '.' + sys.implementation.cache_tag + '.pyc')
+                cache.parent.mkdir(exist_ok=True)
+                cache.write_bytes(b'optional cache')
+                if relative == 'argparse.py':
+                    selected = cache
+            prefix = self.root / 'private-cache'
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner.os, 'walk', side_effect=AssertionError('unbounded interpreter walk')):
+                runner._seed_interpreter_cache(self.root, prefix)
+            copies = list(prefix.rglob('*.pyc'))
+            self.assertEqual(len(copies), 1)
+            self.assertEqual(copies[0].read_bytes(), selected.read_bytes())
+            copies[0].unlink()
+            selected.write_bytes(b'x' * (runner.MAX_STDLIB_CACHE_BYTES + 1))
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertEqual(list(prefix.rglob('*.pyc')), [], 'oversized partial copy must be removed')
 
     def test_stdlib_cache_copies_are_private_and_exclude_source_and_other_caches(self):
         def compiled(source):
@@ -266,6 +300,9 @@ class PieceRunner(unittest.TestCase):
             for work in works:
                 work.mkdir()
             with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES',
+                                 ('external.py', 'linked.py', 'cache_link.py',
+                                  'site-packages/third_party.py', 'arbitrary-prefix/untrusted.py')), \
                     patch.dict(os.environ, {'PYTHONPYCACHEPREFIX': str(inherited.parent)}):
                 first = runner._environment(self.root, works[0], self.piece('fixture.Case'), None, 'copies')
                 prefix = Path(first['PYTHONPYCACHEPREFIX'])
@@ -512,7 +549,9 @@ class PieceRunner(unittest.TestCase):
         ''')
         pieces = [self.piece('fixture.Case')]
         context = runner.receipt_context(pieces, root=self.root, run_id='reuse-context')
-        self.assertEqual(context['configuration']['python_cache_mode'], 'private-stdlib-copy-v1')
+        self.assertEqual(context['configuration']['python_cache_mode'], 'private-stdlib-startup-copy-v2')
+        self.assertEqual(context['configuration']['stdlib_cache_sources'], list(runner.STDLIB_CACHE_SOURCES))
+        self.assertEqual(context['configuration']['stdlib_cache_max_bytes'], runner.MAX_STDLIB_CACHE_BYTES)
         self.assertEqual(context['configuration']['stdlib_cache_roots'],
                          [str(path) for path in runner._interpreter_cache_roots()])
         reports = [runner.run_pieces(pieces, root=self.root, run_id='reuse-context') for _ in range(2)]

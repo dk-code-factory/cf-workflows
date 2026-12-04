@@ -25,7 +25,33 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LOG_BYTES = 1024 * 1024
-PYTHON_CACHE_MODE = 'private-stdlib-copy-v1'
+PYTHON_CACHE_MODE = 'private-stdlib-startup-copy-v2'
+# Fixed startup candidates keep optional interpreter tests/tools and unrelated
+# installations from adding traversal or copy work to every piece. Both file
+# and package forms cover the supported interpreter layouts; absent files are OK.
+STDLIB_CACHE_SOURCES = tuple('''
+_collections_abc.py _colorize.py _opcode_metadata.py _py_warnings.py
+_sitebuiltins.py _weakrefset.py abc.py annotationlib.py argparse.py ast.py
+bisect.py bz2.py codecs.py collections/__init__.py collections/abc.py
+compression/__init__.py compression/_common/__init__.py
+compression/_common/_streams.py compression/zstd/__init__.py
+compression/zstd/_zstdfile.py contextlib.py copy.py copyreg.py dataclasses.py
+difflib.py dis.py encodings/__init__.py encodings/aliases.py encodings/utf_8.py
+encodings/utf_8_sig.py enum.py fnmatch.py functools.py genericpath.py gettext.py
+glob.py hashlib.py heapq.py importlib/__init__.py importlib/_abc.py
+importlib/_bootstrap.py importlib/_bootstrap_external.py importlib/machinery.py
+importlib/util.py inspect.py io.py json/__init__.py json/decoder.py
+json/encoder.py json/scanner.py keyword.py linecache.py locale.py lzma.py
+ntpath.py opcode.py operator.py os.py pathlib.py pathlib/__init__.py
+pathlib/_os.py posixpath.py pprint.py random.py re.py re/__init__.py
+re/_casefix.py re/_compiler.py re/_constants.py re/_parser.py reprlib.py
+selectors.py shutil.py signal.py site.py stat.py subprocess.py sysconfig.py
+sysconfig/__init__.py tempfile.py textwrap.py threading.py token.py tokenize.py
+traceback.py types.py unittest/__init__.py unittest/case.py unittest/loader.py
+unittest/main.py unittest/result.py unittest/runner.py unittest/signals.py
+unittest/suite.py unittest/util.py uuid.py warnings.py weakref.py zipimport.py
+'''.split())
+MAX_STDLIB_CACHE_BYTES = 1024 * 1024
 SELECTOR = re.compile(r'^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$')
 COMPONENT_ENGINE_ENV = ('CF_PLAN_ENGINE', 'CF_ASSESS_ENGINE', 'CF_CONFIG_ENGINE',
                         'CF_REVIEW_SKILL_ENGINE', 'CF_SKILL_ENGINE')
@@ -166,17 +192,21 @@ def _copy_optional_cache(source, target):
     except OSError:
         return
     complete = created = False
+    copied = 0
     with incoming:
         try:
             with target.open('xb') as outgoing:
                 created = True
                 while True:
                     try:
-                        block = incoming.read(1024 * 1024)
+                        block = incoming.read(min(64 * 1024, MAX_STDLIB_CACHE_BYTES - copied + 1))
                     except OSError:
                         return
                     if not block:
                         break
+                    copied += len(block)
+                    if copied > MAX_STDLIB_CACHE_BYTES:
+                        return
                     outgoing.write(block)
             target.chmod(0o400)
             complete = True
@@ -186,43 +216,35 @@ def _copy_optional_cache(source, target):
 
 
 def _seed_interpreter_cache(root, prefix):
-    """Copy existing normal stdlib caches into a private read-only snapshot.
+    """Copy bounded startup stdlib caches into a private read-only snapshot.
 
     Source remains uncached. External interpreter contents retain their existing
     trust boundary; this optimization does not establish dependency provenance.
     Site packages are excluded; entries come from normal stdlib cache locations,
-    never from an inherited cache prefix.
+    never from an inherited cache prefix. Fixed candidates avoid tree traversal;
+    absent, unreadable or oversized optional caches fall back to source.
     """
     libraries = _interpreter_cache_roots()
     resolved_libraries = tuple(path.resolve() for path in libraries)
     suffix = '.' + sys.implementation.cache_tag + '.pyc'
     for library in libraries:
-        for directory, directories, files in os.walk(library, followlinks=False):
-            current = Path(directory)
-            directories[:] = [name for name in directories if name not in ('site-packages', 'dist-packages')]
-            if current.resolve().is_relative_to(root):
-                directories.clear()
+        for relative in STDLIB_CACHE_SOURCES:
+            source = library / relative
+            name = source.stem + suffix
+            cache = source.parent / '__pycache__' / name
+            if not source.is_file() or not cache.is_file():
                 continue
-            if current.name != '__pycache__':
+            paths = (source.resolve(), cache.resolve())
+            if any(path.is_relative_to(root)
+                   or any(name in path.parts for name in ('site-packages', 'dist-packages'))
+                   or not any(path.is_relative_to(base)
+                   for base in resolved_libraries) for path in paths):
                 continue
-            for name in files:
-                if not name.endswith(suffix):
-                    continue
-                cache = current / name
-                source = current.parent / (name[:-len(suffix)] + '.py')
-                if not source.is_file() or not cache.is_file():
-                    continue
-                paths = (source.resolve(), cache.resolve())
-                if any(path.is_relative_to(root)
-                       or any(name in path.parts for name in ('site-packages', 'dist-packages'))
-                       or not any(path.is_relative_to(base)
-                       for base in resolved_libraries) for path in paths):
-                    continue
-                target = prefix / current.parent.relative_to(current.anchor) / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if target.exists():
-                    continue
-                _copy_optional_cache(paths[1], target)
+            target = prefix / source.parent.relative_to(source.anchor) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                continue
+            _copy_optional_cache(paths[1], target)
 
 
 def _environment(root, work, piece, engine, run_id):
@@ -265,6 +287,8 @@ def receipt_context(pieces, jobs=1, *, root=ROOT, engine=None, run_id):
                 'environment_sha256': _digest(json.dumps(_base_environment(root, run_id), sort_keys=True).encode()),
                 'git_defaults_sha256': _digest(GIT_DEFAULTS.encode()),
                 'python_cache_mode': PYTHON_CACHE_MODE,
+                'stdlib_cache_sources': list(STDLIB_CACHE_SOURCES),
+                'stdlib_cache_max_bytes': MAX_STDLIB_CACHE_BYTES,
                 'stdlib_cache_roots': [str(path) for path in _interpreter_cache_roots()],
                 'component_engine_optins': list(COMPONENT_ENGINE_ENV)}}
 
