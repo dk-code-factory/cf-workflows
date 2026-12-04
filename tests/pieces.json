@@ -172,6 +172,7 @@
     {"id": "drafting-preset", "tier": "unit", "selectors": ["test_drafting.Preset"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "drafting-unsupported", "tier": "unit", "selectors": ["test_drafting.Unsupported"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "engine-artifacts", "tier": "unit", "selectors": ["test_engine_artifacts.EngineArtifacts"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "container-component-artifacts", "tier": "unit", "selectors": ["test_container_component_artifacts.ContainerComponentArtifacts"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "entry-inspection-entry-inspection", "tier": "unit", "selectors": ["test_entry_inspection.EntryInspection"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "feedback-answered-and-optional", "tier": "unit", "selectors": ["test_feedback.AnsweredAndOptional"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "feedback-evidence", "tier": "unit", "selectors": ["test_feedback.Evidence"], "timeout_seconds": 30, "requires_engine": false},
