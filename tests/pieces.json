@@ -206,6 +206,7 @@
     {"id": "qualification-defects", "tier": "unit", "selectors": ["test_qualification.Defects"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "qualification-engine-blockers", "tier": "unit", "selectors": ["test_qualification.EngineBlockers"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "qualification-live-evidence", "tier": "unit", "selectors": ["test_qualification.LiveEvidence"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "qualification-proofs", "tier": "unit", "selectors": ["test_qualification_proofs.QualificationClaims"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "qualification-rows-cannot-be-stood-in-for", "tier": "unit", "selectors": ["test_qualification.RowsCannotBeStoodInFor"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "qualification-run-reports-each-test", "tier": "unit", "selectors": ["test_qualification.RunReportsEachTest"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "recovery-alignment-recovery", "tier": "unit", "selectors": ["test_recovery.AlignmentRecovery"], "timeout_seconds": 30, "requires_engine": false},
