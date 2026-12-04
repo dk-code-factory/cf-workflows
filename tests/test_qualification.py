@@ -8,6 +8,7 @@ here contacts a provider or GitHub, and no result certifies a host, provider
 or engine.
 """
 import copy
+from functools import cache
 import importlib.util
 import json
 from pathlib import Path
@@ -32,11 +33,18 @@ CHECKED = package.check(package.ROOT)
 DESCRIPTOR = CHECKED['descriptor']
 LISTED = {skill['name'] for skill in DESCRIPTOR['skills']}
 ENGINE = DESCRIPTOR['engine-version']
-TESTS = qualification.index_tests(ROOT / 'tests')
+_DEFAULT_TESTS = object()
 RECORD_PATH = 'baselines/evidence/live-provider-codex.json'
 
 
-def validate(matrix, records=None, tests=TESTS, closure_digest=CHECKED['closure_digest']):
+@cache
+def _test_index():
+    return qualification.index_tests(ROOT / 'tests')
+
+
+def validate(matrix, records=None, tests=_DEFAULT_TESTS, closure_digest=CHECKED['closure_digest']):
+    if tests is _DEFAULT_TESTS:
+        tests = _test_index()
     return qualification.validate(matrix, INVENTORY, descriptor_skills=LISTED, tests=tests, records=records,
                                   closure_digest=closure_digest, engine_version=ENGINE)
 
@@ -75,6 +83,44 @@ def with_live_provider(matrix, documents):
 
 
 class CommittedMatrix(unittest.TestCase):
+    def test_test_source_index_is_lazy_complete_and_cached(self):
+        original = qualification.index_tests
+        indexed = []
+
+        def index(path):
+            complete = original(path)
+            indexed.append(complete)
+            return complete
+
+        spec = importlib.util.spec_from_file_location('qualification_lazy_contract', __file__)
+        module = importlib.util.module_from_spec(spec)
+        with patch.object(qualification, 'index_tests', side_effect=index) as read_index:
+            spec.loader.exec_module(module)
+            read_index.assert_not_called()
+            complete = module._test_index()
+            read_index.assert_called_once_with(ROOT / 'tests')
+            self.assertIs(complete, indexed[0])
+            self.assertIs(module._test_index(), complete)
+            read_index.assert_called_once()
+        for name in ('test_committed_matrix_traces_every_row_defect_and_case',
+                     'test_test_source_index_is_lazy_complete_and_cached'):
+            item = complete[f'test_qualification.CommittedMatrix.{name}']
+            self.assertEqual(item['path'], 'tests/test_qualification.py')
+            self.assertIn('def ' + name + '(', item['source'])
+
+    def test_default_and_explicit_test_indexes_preserve_reference_validation(self):
+        matrix = copy.deepcopy(MATRIX)
+        row(matrix, 'dk-ci-flakes')['direct'] = ['test_missing.Missing.test_missing']
+        for options in ({}, {'tests': _test_index()}, {'tests': {}}):
+            with self.subTest(explicit='tests' in options), self.assertRaisesRegex(
+                    qualification.MatrixError, 'dangling test reference'):
+                validate(matrix, **options)
+        # Explicit None has always requested shape-only validation. It must
+        # neither resolve the default index nor turn into an empty index.
+        with patch(__name__ + '._test_index', side_effect=AssertionError('unexpected index')):
+            accepted = validate(matrix, tests=None)
+        self.assertEqual((accepted['combinations'], accepted['native_rows']), (0, set()))
+
     def test_committed_matrix_traces_every_row_defect_and_case(self):
         accepted = validate(MATRIX)
         qualification.check_paths(MATRIX, ROOT)
@@ -93,7 +139,7 @@ class CommittedMatrix(unittest.TestCase):
             checker.git('rev-parse', '--verify', 'da21e12a93fa4aba85ebbc45af648fbb11f3eb19^{commit}')
         except Exception:  # noqa: BLE001 - a shallow or exported tree has no history to check
             self.skipTest('the provenance commits are not in this checkout')
-        qualification.check_provenance(MATRIX, TESTS, checker.git)
+        qualification.check_provenance(MATRIX, _test_index(), checker.git)
 
     def test_release_stays_blocked_on_every_unverified_capability(self):
         status = package.inventory_status(DESCRIPTOR, ROOT, closure_digest=CHECKED['closure_digest'])
@@ -251,24 +297,24 @@ class Defects(unittest.TestCase):
         defect = next(d for d in MATRIX['defects'] if d['upstream'].endswith('#260'))
         matrix = {**MATRIX, 'defects': [defect]}
         commit = defect['provenance'][0]['merge_commit']
-        path = TESTS[defect['tests'][0]]['path']
+        path = _test_index()[defect['tests'][0]]['path']
         body = 'class PendingReviews(Fixture):\n' + ''.join(
-            f'    def {TESTS[ref]["name"]}(self):\n        pass\n' for ref in defect['tests'])
+            f'    def {_test_index()[ref]["name"]}(self):\n        pass\n' for ref in defect['tests'])
         git, calls = self.git({commit}, {(commit, path): body})
-        qualification.check_provenance(matrix, TESTS, git)
+        qualification.check_provenance(matrix, _test_index(), git)
         self.assertIn(('merge-base', '--is-ancestor', commit, 'HEAD'), calls)
         git, _ = self.git(set(), {(commit, path): body})
         with self.assertRaisesRegex(qualification.MatrixError, 'is not in this history'):
-            qualification.check_provenance(matrix, TESTS, git)
+            qualification.check_provenance(matrix, _test_index(), git)
         git, _ = self.git({commit}, {(commit, path): 'class PendingReviews(Fixture):\n    pass\n'})
         with self.assertRaisesRegex(qualification.MatrixError, 'not present in any listed merge commit'):
-            qualification.check_provenance(matrix, TESTS, git)
+            qualification.check_provenance(matrix, _test_index(), git)
         # A same-named method of another class is not the cited test.
         elsewhere = 'class PendingReviews(Fixture):\n    pass\n\n\nclass Other(Fixture):\n' + ''.join(
-            f'    def {TESTS[ref]["name"]}(self):\n        pass\n' for ref in defect['tests'])
+            f'    def {_test_index()[ref]["name"]}(self):\n        pass\n' for ref in defect['tests'])
         git, _ = self.git({commit}, {(commit, path): elsewhere})
         with self.assertRaisesRegex(qualification.MatrixError, 'not present in any listed merge commit'):
-            qualification.check_provenance(matrix, TESTS, git)
+            qualification.check_provenance(matrix, _test_index(), git)
 
 
 class Admission(unittest.TestCase):
