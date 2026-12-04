@@ -64,6 +64,19 @@ class Specialization(Fixture):
         self.assertEqual(package.check(root)['descriptor']['version'], '0.1.1')
         self.assertEqual(dk_pr_fix.verify_installation(self.install), result['installation']['source_closure_digest'])
 
+    def test_direct_prepare_without_selected_skills_still_verifies_source(self):
+        result = self.prepared(tasks=[{'stage': 'reviews', 'reviewers': [['review']]}])
+        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
+        self.assertNotIn('specialization', result)
+        arguments = (result, self.install, Path(result['state']['namespace']),
+                     {'skills': self.skills_root}, result['inputs'], result['installation']['entry'])
+        self.assertIsNone(skill_installation.prepare(*arguments))
+        leaf = self.install / 'workflows/agents/leaf.yaml'
+        leaf.write_bytes(leaf.read_bytes() + b'\n# changed original\n')
+        with self.assertRaises(dk_pr_fix.InstallationError):
+            skill_installation.prepare(*arguments)
+        self.assertFalse(self.home.exists())
+
     def test_original_bytes_survive_source_removal_and_missing_retained_artifacts_block(self):
         result = self.prepared()
         self.assertEqual(result['preflight'], 'admitted', result.get('error'))
