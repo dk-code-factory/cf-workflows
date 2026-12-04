@@ -640,7 +640,7 @@
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/runtime_controls.py",
-      "reason": "Private read-only installed helper component-controls client (#15); validates authenticated current-run/source/control evidence without application reuse eligibility or execution authority."
+      "reason": "Private read-only installed helper component-controls client (#15); validates authenticated current-run/source/control evidence for strict initial scoped reuse, including the actual Go UTF-8 definition-string digest domain; grants no execution authority."
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_contract.json",

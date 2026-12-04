@@ -4,7 +4,6 @@ This module does not establish task success, freshness, reuse eligibility or any
 execution authority. Only the private engine action envelope supplies transport.
 No application route calls this port yet. Do not put its capability in payloads.
 """
-import base64
 from dataclasses import dataclass
 import hashlib
 import http.client
@@ -151,7 +150,13 @@ def _digest(domain, raw):
 
 
 def definition_digest(raw):
-    return _digest(_STRUCT_DOMAIN, go_json(base64.b64encode(raw).decode('ascii')))
+    _require(type(raw) is bytes and len(raw) <= MAX_BYTES)
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeError:
+        raise RuntimeUnavailable('invalid definition UTF-8') from None
+    # AW AgentDefinition.Bytes is the original YAML string, not a byte slice.
+    return _digest(_STRUCT_DOMAIN, go_json(text))
 
 
 def output_digest(contract):

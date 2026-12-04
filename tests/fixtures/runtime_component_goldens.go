@@ -38,7 +38,9 @@ func main() {
     definitions := map[string]any{}
     for name, path := range request.Definitions {
         data, err := os.ReadFile(path); must(err)
-        raw, err := json.Marshal(data); must(err) // []byte is a quoted base64 string.
+        var definition workflows.AgentDefinition
+        definition.Bytes = string(data) // Actual captured AgentDefinition.Bytes domain.
+        raw, err := json.Marshal(definition.Bytes); must(err)
         definitions[name] = map[string]any{"json": string(raw), "digest": digest(domain, raw)}
     }
     result["definitions"] = definitions

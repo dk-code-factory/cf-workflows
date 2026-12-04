@@ -3,7 +3,6 @@
 No engine controller, container, provider, reuse or application route is run.
 The local socket peer deliberately invents controls; it is not runtime evidence.
 """
-import base64
 import copy
 import hashlib
 import json
@@ -68,7 +67,7 @@ def evidence(inputs):
             'component_file_sha256': contract['native_sha256'],
             'inputs_digest': rc._digest(rc._QUERY_DOMAIN, rc.go_json(inputs)),
             'controls': {'status': 'controls_admitted', 'definition_sha256': hashlib.sha256(definition).hexdigest(),
-                         'definition_digest': rc.definition_digest(definition),
+                         'definition_digest': GOLDENS['definitions'][inputs['definition']]['digest'],
                          'output_digest': GOLDENS['output_digest'], 'selected_role': 'reader',
                          'selected_runtime': 'fixture-runtime@1', 'effective_controls': {
                              'model': 'fixture-model', 'effort': '', 'native_tools': ['read'],
@@ -160,10 +159,10 @@ class RuntimeJSONTests(unittest.TestCase):
                 self.assertEqual(raw, case['json'].encode())
                 self.assertEqual(rc._digest(rc._QUERY_DOMAIN, raw), case['digest'])
 
-    def test_actual_go_definition_base64_and_output_struct(self):
+    def test_actual_go_definition_string_and_output_struct(self):
         for name, case in GOLDENS['definitions'].items():
             raw = (WORKFLOWS / 'agents' / (name + '.yaml')).read_bytes()
-            self.assertEqual(rc.go_json(base64.b64encode(raw).decode()), case['json'].encode())
+            self.assertEqual(rc.go_json(raw.decode('utf-8')), case['json'].encode())
             self.assertEqual(rc.definition_digest(raw), case['digest'])
         contract = generator.derive()['output_contract']
         self.assertEqual(rc.output_digest(contract), GOLDENS['output_digest'])
@@ -173,6 +172,33 @@ class RuntimeJSONTests(unittest.TestCase):
         self.assertEqual(GOLDENS['provenance']['commit'], '27d643fe37fdf35b7b8107657ef93c30e6bdcb5d')
         self.assertEqual(hashlib.sha256((ROOT / 'tests/fixtures/runtime_component_goldens.go').read_bytes()).hexdigest(),
                          GOLDENS['provenance']['generator_sha256'])
+
+    def test_definition_digest_matches_independent_go_leaf_and_unicode_goldens(self):
+        raw = (WORKFLOWS / 'agents/leaf.yaml').read_bytes()
+        self.assertEqual(len(raw), 2019)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         'd918f6522bcd8c3fca259bb6b90b22b790cf3cc7ecadf47ca62204569eee5312')
+        self.assertEqual(rc.definition_digest(raw),
+                         'c2cf580b8cbc1e0a20070187c5cdb055b88e2559eb677793def683a8215bbc40')
+        self.assertNotEqual(rc.definition_digest(raw),
+                            '302e15846402ec9a12b5ed86cd1e6543839ff25a10904148fe422039f3260f78')
+        for case in GOLDENS['definition_strings']:
+            with self.subTest(raw_sha256=case['raw_sha256']):
+                raw = case['input'].encode('utf-8')
+                self.assertEqual(len(raw), case['raw_bytes'])
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), case['raw_sha256'])
+                self.assertEqual(rc.go_json(case['input']), case['json'].encode('utf-8'))
+                self.assertEqual(rc.definition_digest(raw), case['digest'])
+
+    def test_definition_digest_rejects_invalid_utf8_types_and_bounded_expansion(self):
+        class BytesSubclass(bytes):
+            def decode(self, *args, **kwargs):
+                raise AssertionError('subclass decoder invoked')
+        for value in ('text', bytearray(b'text'), BytesSubclass(b'text'), None,
+                      b'\xff', b'\xc0\x80', b'\xed\xa0\x80', b'x' * (rc.MAX_BYTES + 1),
+                      b'x' * rc.MAX_BYTES, b'<' * (rc.MAX_BYTES // 6 + 1)):
+            with self.subTest(kind=type(value).__name__), self.assertRaises(rc.RuntimeUnavailable):
+                rc.definition_digest(value)
 
     def test_reject_duplicate_trailing_surrogate_invalid_utf8_nonfinite_depth_size(self):
         for raw in (b'{"a":1,"a":2}', b'{} {}', b'"\\ud800"', b'"\xff"', b'NaN', b'Infinity',
