@@ -692,6 +692,48 @@ class PackageBuild(unittest.TestCase):
     def invocations(self, log):
         return [json.loads(line)[:2] for line in log.read_text().splitlines()] if log.exists() else []
 
+    def staged_gate_inputs(self):
+        """Clone immutable inputs; every gate case still verifies and builds fresh copies."""
+        if not hasattr(self, '_gate_input_template'):
+            template = build_check.runtime_package.stage(self.base / 'gate input template')
+            for directory, _, files in os.walk(template):
+                for name in files:
+                    path = Path(directory) / name
+                    path.chmod(path.stat().st_mode & 0o555)
+                Path(directory).chmod(0o555)
+            self._gate_input_template = template
+            self._gate_input_bytes = build_check.tree(template)
+
+        def clone(destination):
+            self.assertTrue(build_check.tree(self._gate_input_template) == self._gate_input_bytes,
+                            'staged gate input changed')
+            return Path(shutil.copytree(self._gate_input_template, destination))
+
+        return patch.object(build_check.runtime_package, 'stage', side_effect=clone)
+
+    def test_gate_input_clones_match_real_staging_and_do_not_share_mutations(self):
+        fresh = build_check.runtime_package.stage(self.base / 'independent staged input')
+        expected = build_check.tree(fresh)
+        with self.staged_gate_inputs():
+            first = build_check.runtime_package.stage(self.base / 'first gate input')
+            second = build_check.runtime_package.stage(self.base / 'second gate input')
+        self.assertEqual(build_check.tree(first), expected)
+        self.assertEqual(build_check.tree(second), expected)
+        changed = first / 'LICENSE'
+        changed.chmod(0o644)
+        changed.write_bytes(b'changed clone')
+        self.assertEqual(build_check.tree(second), expected)
+        with self.staged_gate_inputs():
+            third = build_check.runtime_package.stage(self.base / 'third gate input')
+        self.assertEqual(build_check.tree(third), expected)
+        self.assertEqual(package.check(third)['closure_digest'], package.check(fresh)['closure_digest'])
+        changed = self._gate_input_template / 'LICENSE'
+        changed.chmod(0o644)
+        changed.write_bytes(b'changed template')
+        with self.staged_gate_inputs(), self.assertRaisesRegex(AssertionError, 'staged gate input changed'):
+            build_check.runtime_package.stage(self.base / 'refused gate input')
+        self.assertFalse((self.base / 'refused gate input').exists())
+
     def test_identical_builds_ship_exactly_the_closure_and_generated_assets(self):
         cli, log = self.toolchain()
         retained = self.base / 'retained'
@@ -813,7 +855,8 @@ class PackageBuild(unittest.TestCase):
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -860,7 +903,8 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -885,7 +929,8 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -910,7 +955,8 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'incoming review fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -935,7 +981,8 @@ class PackageBuild(unittest.TestCase):
                             raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
                         return subprocess.CompletedProcess(argv, 1, b'', b'captured plan fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -963,7 +1010,8 @@ class PackageBuild(unittest.TestCase):
                             return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK (skipped=2)\n')
                         return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
                     return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -993,7 +1041,8 @@ class PackageBuild(unittest.TestCase):
                                     'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
                         return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', evidence)
                     return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK\n')
-                with patch.object(build_check, 'build_cli', return_value=cli), \
+                with self.staged_gate_inputs(), \
+                     patch.object(build_check, 'build_cli', return_value=cli), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
@@ -1032,7 +1081,8 @@ class PackageBuild(unittest.TestCase):
                         report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
                                   else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.') else b'')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
-                    with patch.object(build_check, 'build_cli', return_value=cli), \
+                    with self.staged_gate_inputs(), \
+                         patch.object(build_check, 'build_cli', return_value=cli), \
                          patch.object(build_check.subprocess, 'run', side_effect=gate):
                         error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                         with self.assertRaises(error):
@@ -1068,7 +1118,8 @@ class PackageBuild(unittest.TestCase):
                                   else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
                                   else b'Ran 1 test in 0.01s\n\nOK\n')
                         return subprocess.CompletedProcess(argv, 0, b'', report)
-                    with patch.object(build_check, 'build_cli', return_value=cli), \
+                    with self.staged_gate_inputs(), \
+                         patch.object(build_check, 'build_cli', return_value=cli), \
                             patch.object(build_check.subprocess, 'run', side_effect=gate):
                         error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                         with self.assertRaises(error):
