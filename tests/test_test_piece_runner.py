@@ -1,4 +1,5 @@
 """The piece runner is checked with tiny local test processes, never an engine."""
+import errno
 import importlib.util
 import io
 import json
@@ -380,6 +381,54 @@ class PieceRunner(unittest.TestCase):
                 other = Path(second['PYTHONPYCACHEPREFIX']) / external.parent.relative_to(external.anchor) / external_cache.name
                 self.assertEqual(other.read_bytes(), original)
                 self.assertEqual(external_cache.read_bytes(), original)
+
+    def test_descendant_scan_skips_disappeared_unowned_proc_stat_reads(self):
+        process = SimpleNamespace(pid=12345, returncode=None)
+        vanished, unrelated, child = (Path('/proc') / str(pid) for pid in (23456, 23457, 23458))
+        for error in (FileNotFoundError(errno.ENOENT, 'vanished'),
+                      ProcessLookupError(errno.ESRCH, 'vanished')):
+            for has_child in (False, True):
+                entries = [Path('/proc/self'), Path('/proc') / str(process.pid), vanished, unrelated]
+                if has_child:
+                    entries.append(child)
+                reads = []
+
+                def read_stat(path):
+                    reads.append(path)
+                    if path == vanished / 'stat':
+                        raise error
+                    if path == unrelated / 'stat':
+                        return '23457 (unowned process) S 1 9 9 0'
+                    self.assertEqual(path, child / 'stat')
+                    return '23458 (owned child) S 12345 12345 12345 0'
+
+                with self.subTest(errno=error.errno, has_child=has_child), patch.object(
+                        runner, '_leader_exited', return_value=False) as leader, patch.object(
+                        Path, 'iterdir', return_value=iter(entries)), patch.object(
+                        Path, 'read_text', autospec=True, side_effect=read_stat), patch.object(
+                        runner.os, 'killpg') as signal_group:
+                    self.assertEqual(runner._live_descendants(process), has_child)
+                    leader.assert_called_once_with(process)
+                    signal_group.assert_not_called()
+                    self.assertEqual(reads, [vanished / 'stat', unrelated / 'stat'] +
+                                     ([child / 'stat'] if has_child else []))
+
+    def test_descendant_scan_preserves_other_proc_read_errors(self):
+        process = SimpleNamespace(pid=12345, returncode=None)
+        entry = Path('/proc/23456')
+        for error in (PermissionError(errno.EACCES, 'unreadable'),
+                      OSError(errno.EIO, 'read failed'), InterruptedError(errno.EINTR, 'interrupted')):
+            with self.subTest(errno=error.errno), patch.object(
+                    runner, '_leader_exited', return_value=False) as leader, patch.object(
+                    Path, 'iterdir', return_value=iter([entry])), patch.object(
+                    Path, 'read_text', autospec=True, side_effect=error) as read, patch.object(
+                    runner.os, 'killpg') as signal_group:
+                with self.assertRaises(type(error)) as raised:
+                    runner._live_descendants(process)
+                self.assertIs(raised.exception, error)
+                read.assert_called_once_with(entry / 'stat')
+                leader.assert_called_once_with(process)
+                signal_group.assert_not_called()
 
     def test_group_signals_finish_before_reap_and_reused_identity_is_refused(self):
         events = []
