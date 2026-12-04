@@ -435,7 +435,7 @@ def _leader_exited(process):
 def _proc_fields(path):
     try:
         return path.read_text().rsplit(') ', 1)[1].split()
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
         return None
 
 
