@@ -235,6 +235,8 @@ def _constraints(result, mode, workflow):
     to the final admitted proposal.
     """
     snapshot = result['snapshot']
+    if 'assignment_contract' in snapshot['request'] and workflow != WORKFLOW:
+        return 'request.assignment_contract', 'assignment contracts are declared only by cf-workflows:dk-pr-fix'
     if snapshot['request']['pr'] is None:
         return 'request.pr', 'dk-pr-fix maintains one pull request; a repository target has none'
     if any(task['kind'] == admission.CONFIGURATION_KIND for task in snapshot['plan']['tasks']):
@@ -366,6 +368,8 @@ def workflow_projection(snapshot, *, maintain_other=None, repository_only=False)
         'merge_method': options['merge_method'], 'accounts': options['accounts'],
         'settings': options['settings'], 'resources': [], 'turns': options['turns'],
     }
+    if 'assignment_contract' in snapshot['request']:
+        inputs['assignment_contract'] = snapshot['request']['assignment_contract']
     # Declared by main.yml and review.yml; present only for accepted custom inputs, so every
     # other entry's input set and the default plan's are unchanged.
     inputs.update({key: value for key, value in (('prompts', prompts), ('policy', policy)) if value})

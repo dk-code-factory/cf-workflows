@@ -632,6 +632,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/configure-change.yml",
       "reason": "Static internal configuration change session (#26), retaining public preset graphs for compatibility; no upstream counterpart (docs/configuration-skills.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_candidate.py",
+      "reason": "Explicit versioned read-only initial assignment contract (#15); no upstream counterpart (docs/dk-pr-fix.md)."
     }
   ],
   "corrections": [

@@ -314,31 +314,50 @@ by occurrence ID, and by each reviewer's count of live claims under them. So
 reordering reviewers, refreshing only one of them, or continuing one after a
 superseded claim never charges more than one cycle per round.
 
-**Initial assignment contract.** Ordinary cacheable read-only initial claims
-also build their complete intended prompt and input before looking up prior
-coverage. Their model input carries `payload_contract: cf-initial-assignment-v1`.
-The helper's immutable `plan` reference and journal `_operation` identity are
-recognized routing context and do not enter the model assignment.
-This explicitly changes the payload contract: `claim`, `invocation` and
-`task.runtime_fingerprint` stay in the retained internal assignment and global
-guards, but are absent from this model input. The workflow still passes the
-claim separately to native report acceptance. Every other assignment field is
-retained, including the full snapshot, every setting and custom namespace,
-`task.required`, task options, custom prompts and policy, authorizations,
-payload, applicable preferences and report contract.
+**Initial assignment contracts.** The default is `legacy`: its model payload
+and coverage rules stay unchanged. Only `dk-pr-fix` accepts the optional public
+admission field `inputs.request.assignment_contract`, with exact string values
+`legacy` or `cf-initial-assignment-v1`. The admitted request projects this
+protocol choice into declared workflow `inputs.assignment_contract` (default
+`legacy`), then preparation binds it into the immutable plan. It is separate
+from settings and grants no permission or execution authority. Unknown or
+malformed values reject; they never select the legacy contract implicitly.
 
-The same renderer supplies an actual miss. A hit needs both the existing global
-coverage match and an exact versioned candidate match tied to its original
-accepted assignment, report and native submission. Older or differently
-versioned reports receive no synthesized candidate. Writing, noncacheable,
-selected-skill and special/stateful procedure claims keep their existing path;
-unrecognized assignment context also keeps the complete legacy payload.
-The additional comparison can invalidate a legacy match when any delivered
-value changes, including a required flag or publication setting omitted from
-the old fingerprint. It adds no runtime attestation or reuse across changed
-execution fingerprints. Plan-wide status and completion retain their existing
-coverage checks; this piece establishes the initial claim producer/consumer
-contract, not selective sibling reuse qualification.
+The explicit `cf-initial-assignment-v1` slice supports only nonempty selections
+of ordinary cacheable read-only initial tasks, such as `assess-scope` or a plain
+inspection/task adapter. Preparation rejects writers, noncacheable work,
+selected skills, special/stateful procedures and managed stages before capture
+or grants. Review selections also reject: their generated verifier/fixer tasks
+are outside this initial slice. Other public entry points accept no assignment
+contract option. An unsupported explicit strict selection never falls back to
+legacy execution. Legacy plans retain their special and unknown-context paths.
+
+Strict tasks build their complete intended prompt and input before looking up
+prior coverage. Their model input carries
+`payload_contract: cf-initial-assignment-v1`. This explicitly changes model
+delivery: `claim`, `invocation` and `task.runtime_fingerprint` stay in the retained
+internal assignment and global guards, but leave model input. The helper's
+immutable `plan` reference and journal `_operation` identity remain routing
+context. A new internal task contract tag is represented by the top-level
+`payload_contract` rather than duplicated in model input. Every other existing
+assignment field remains visible, including the full snapshot, every setting
+and custom namespace, `task.required`, task options, custom prompts and policy,
+authorizations, payload, applicable preferences and report contract.
+
+The same renderer supplies an actual miss. A strict hit needs both its global
+coverage match and an exact candidate match tied to the original accepted
+assignment, report and native submission. Strict and legacy coverage use
+separate contract domains, including when the engine execution identity is the
+same. Each plan's status and coverage consumers use its own domain. Reports are
+never migrated or relabeled between contracts. Unknown strict call context
+rejects before capture or claim reservation.
+
+Strict comparison can require fresh work after any delivered value changes,
+including publication settings, authorizations, snapshot reconciliation or
+unrelated captured resource identities that legacy fingerprints omit. This
+opt-in contract does not replace legacy selective reuse. It adds no runtime
+attestation or reuse across changed execution fingerprints, and does not
+qualify strict custom reviewers or complete sibling reuse for issue #15.
 
 **Allowances.** Defaults: five review cycles, one eligible native retry per
 claim, five CI repairs per cycle, three CI reruns per head and three checklist

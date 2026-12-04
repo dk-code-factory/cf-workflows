@@ -8,12 +8,28 @@ from dk_pr_fix import test_app as fixtures
 import action
 from prfix import app, initial_candidate
 from prfix.core import artifact, canonical, digest, read_artifact
-from prfix.prepare import custom_policy, custom_prompts, customize
+from prfix.prepare import custom_policy, custom_prompts, customize, prepare, _definition
 
 
 class InitialCandidate(unittest.TestCase):
     def setUp(self):
         fixtures.AppTests.setUp(self)
+        request = self.fixture.request
+        self.fixture.prepared = prepare(self.root,
+            {key: request[key] for key in ("pr", "instructions", "authorizations")},
+            {"tasks": ["local:review"], "finalizers": [], "assignment_contract": initial_candidate.CONTRACT,
+             "adapters": {"local:review": {**request["adapters"]["local:review"], "kind": "inspection"}}},
+            self.plan["execution_fingerprint"], self.provider,
+            {key: _definition(self.root, value) for key, value in request["roles"].items()})
+        self.plan = read_artifact(self.root, self.fixture.prepared["plan"])
+        self.review = self.plan["tasks"][0]
+
+    def legacy(self):
+        self.plan.pop("assignment_contract", None)
+        for task in self.plan["tasks"]:
+            task.pop("assignment_contract", None)
+        self.plan["fingerprint"] = digest({k: v for k, v in self.plan.items() if k != "fingerprint"})
+        self.fixture.prepared["plan"] = artifact(self.root, self.plan)
 
     def claim(self, **inputs):
         return app.prepare_claim(self.root, self.provider, self.ledger, self.plan,
@@ -63,6 +79,7 @@ class InitialCandidate(unittest.TestCase):
             self.helper("claim", {"task": self.review["id"]}, "foreign", execution="foreign")
 
     def test_real_helper_route_unknown_context_keeps_legacy_payload(self):
+        self.legacy()
         with patch.object(initial_candidate, "render", wraps=initial_candidate.render) as rendered:
             claimed = self.helper("claim", {"task": self.review["id"], "future_context": {"unknown": True}}, "unknown")
         rendered.assert_not_called()
@@ -78,7 +95,7 @@ class InitialCandidate(unittest.TestCase):
         self.review.update(required=False, future_task_field={"keep": True}, base_assignment=self.review["assignment"])
         customize(self.review, "local:review", "tasks", custom_prompts([
             {"id": "replace", "slot": "behavior_replacement", "target": "local:review", "text": "Exact replacement prompt"},
-            {"id": "custom", "slot": "reviewer", "target": "local:review", "text": "Exact supplementary prompt"}]),
+            {"id": "custom", "slot": "task", "target": "local:review", "text": "Exact supplementary prompt"}]),
             custom_policy({"requirements": ["Exact policy"]}))
         produced = []
         real_render, real_current = initial_candidate.render, app._current
@@ -108,6 +125,7 @@ class InitialCandidate(unittest.TestCase):
                          "digest": digest(produced[0]), "turns": self.plan["turns"]})
         expected = copy.deepcopy(retained)
         del expected["claim"], expected["invocation"], expected["task"]["runtime_fingerprint"]
+        del expected["task"]["assignment_contract"]
         expected["payload_contract"] = initial_candidate.CONTRACT
         self.assertEqual(claimed["task_input"], expected)
         self.assertEqual(claimed["task_input"]["settings"], self.plan["settings"])
@@ -206,6 +224,7 @@ class InitialCandidate(unittest.TestCase):
             with self.subTest(task=changed):
                 self.assertFalse(initial_candidate.supports(self.plan, {**self.review, **changed}, {"task": self.review["id"]}))
         self.assertFalse(initial_candidate.supports(self.plan, self.review, {"task": self.review["id"], "publication": "audience"}))
+        self.legacy()
         real = app._initial_assignment
         def extended(*args, **kwargs):
             return {**real(*args, **kwargs), "future_context": {"preserve": "all"}}
@@ -218,6 +237,7 @@ class InitialCandidate(unittest.TestCase):
         self.assertNotIn("initial_candidate", self.retained(claimed))
 
     def test_noncacheable_legacy_delivery_and_global_guard_stay_in_force(self):
+        self.legacy()
         self.review["cacheable"] = False
         claimed = self.claim()
         retained = self.retained(claimed)
@@ -243,6 +263,7 @@ class InitialCandidate(unittest.TestCase):
             action.verify_closure(self.root, old_plan, self.plan["execution_fingerprint"])
 
     def test_feedback_procedure_still_receives_its_complete_legacy_context(self):
+        self.legacy()
         self.review.update(kind="inspection", skill="read-feedback")
         claimed = self.claim()
         self.assertTrue(claimed["invoke"])

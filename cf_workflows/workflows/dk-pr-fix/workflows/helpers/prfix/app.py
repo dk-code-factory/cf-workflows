@@ -27,6 +27,8 @@ def load_plan(root, reference):
         raise ValueError("unsupported application plan")
     if plan.get("fingerprint") != digest({k: v for k, v in plan.items() if k != "fingerprint"}):
         raise ValueError("plan fingerprint differs")
+    from .initial_candidate import validate_plan
+    validate_plan(plan)
     return plan
 
 
@@ -280,6 +282,8 @@ def alignment_gate(root, plan, snapshot):
 
 
 def _fingerprint(snapshot, task, ledger=None):
+    from .initial_candidate import CONTRACT, version
+    contract = version(task.get("assignment_contract", "legacy"))
     from .capture import fingerprint
     from . import decisions
     if decisions.role(task):
@@ -312,7 +316,7 @@ def _fingerprint(snapshot, task, ledger=None):
     if ledger is not None and task.get("alternatives_handoff"):
         # A composed fix occurrence covers the alternatives handoff it was handed (alternatives.py).
         result = digest([result, {"alternatives": alternatives.reference(ledger, task, snapshot)}])
-    return result
+    return digest([CONTRACT, result]) if contract == CONTRACT else result
 
 
 def _claims(ledger, task=None):
@@ -462,17 +466,23 @@ def _candidate_matches(root, ledger, task, current, candidate):
 
 
 def prepare_claim(root, provider, ledger, plan, inputs):
+    from . import initial_candidate
+    contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
     from . import alternatives
     if alternatives.role(task):
         raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
+    supported = initial_candidate.supports(plan, task, inputs)
+    if contract == initial_candidate.CONTRACT and not supported:
+        raise ValueError("unsupported strict initial assignment context")
     snapshot = _snapshot(root, provider, plan)
     payload = inputs.get("payload", {})
-    from . import initial_candidate
     candidate_assignment = candidate = None
-    if initial_candidate.supports(plan, task, inputs):
+    if supported:
         candidate_assignment = _initial_assignment(root, provider, ledger, plan, task, snapshot, payload, "", 0)
         candidate = initial_candidate.render(candidate_assignment, turns=plan["turns"])
+        if candidate is None:
+            raise ValueError("unsupported strict initial assignment context")
     fingerprint = digest([_fingerprint(snapshot, task, ledger), payload]) if payload else _fingerprint(snapshot, task, ledger)
     unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
     if unfinished:
