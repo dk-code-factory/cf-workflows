@@ -18,8 +18,9 @@ python3 -B scripts/test_piece_catalog.py --tier component --list
 # Check that every current concrete test ID is assigned exactly once.
 python3 -B scripts/test_piece_catalog.py --check
 
-# Verify the catalog implementation independently.
-python3 -B -m unittest -v tests.test_test_piece_catalog
+# Verify fast catalog checks independently from the import-only oracle.
+python3 -B -m unittest -v tests.test_test_piece_catalog.Catalog
+python3 -B -m unittest -v tests.test_test_piece_catalog.DiscoveryOracle
 ```
 
 Repeat `--piece` to select several groups. `--tier` restricts the selection; a
@@ -113,6 +114,12 @@ One independent selftest also compares the index with unique IDs from a bounded
 unittest discovery subprocess. That oracle imports test modules with engine
 opt-ins cleared and private home/temp directories, then flattens IDs only. It
 never runs cases or lifecycle hooks; the planner itself remains import-free.
+The oracle has its own `test-piece-discovery-oracle` unit piece. Supported
+Python 3.11 CI exceeded its former nested 10-second import-only limit, so real
+discovery now has a 20-second child budget. A two-second synthetic negative
+control verifies that runtime-only IDs are detected. The parent piece remains
+30 seconds, leaving headroom for indexing and process setup; this budget
+correction does not claim a performance gain or change any E2E limit.
 
 ## Tier boundaries
 

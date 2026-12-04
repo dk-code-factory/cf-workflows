@@ -477,36 +477,6 @@ class Interrupted(BaseException): pass
             if entry['id'] in ('dk-pr-fix-persistent-state-e2e', 'validator-binding-engine-vocabulary'):
                 self.assertFalse(entry['requires_engine'])
 
-    def test_static_index_matches_unique_unittest_discovery_ids(self):
-        discover = '''import json, sys, unittest
-from pathlib import Path
-loader = unittest.TestLoader()
-suite = loader.discover('tests')
-if loader.errors:
-    raise RuntimeError('\\n'.join(loader.errors))
-def ids(suite):
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from ids(item)
-        else:
-            yield item.id().removeprefix('tests.')
-Path(sys.argv[1]).write_text(json.dumps(sorted(set(ids(suite)))))
-'''
-        with tempfile.TemporaryDirectory() as temp:
-            target = Path(temp) / 'discovered-ids.json'
-            private_home = Path(temp) / 'home'
-            private_home.mkdir()
-            environment = {key: value for key, value in os.environ.items()
-                           if key != 'CF_AGENT_WORKFLOW' and not (key.startswith('CF_') and key.endswith('_ENGINE'))}
-            environment.update(HOME=str(private_home), TMPDIR=temp, PYTHONDONTWRITEBYTECODE='1')
-            result = subprocess.run([sys.executable, '-B', '-c', discover, str(target)],
-                                    cwd=catalog.ROOT, env=environment, capture_output=True, text=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            discovered = set(json.loads(target.read_text()))
-        indexed = set(catalog.index_tests(catalog.ROOT / 'tests'))
-        self.assertEqual(sorted(discovered - indexed), [], 'unittest IDs missing from the static index')
-        self.assertEqual(sorted(indexed - discovered), [], 'static IDs absent from unittest discovery')
-
     def test_cli_json_is_only_a_plan_and_unknown_piece_fails(self):
         command = [sys.executable, '-B', str(catalog.ROOT / 'scripts/test_piece_catalog.py')]
         good = subprocess.run(command + ['--piece', 'package-descriptor', '--json'],
@@ -529,6 +499,69 @@ Path(sys.argv[1]).write_text(json.dumps(sorted(set(ids(suite)))))
             target.write_text('{bad json')
             with self.assertRaises(catalog.CatalogError):
                 catalog.load(target)
+
+
+class DiscoveryOracle(unittest.TestCase):
+    """Import-only oracle: 20s real discovery + 2s control inside a 30s piece.
+
+    Python 3.11 CI exceeded the former nested 10s limit. The parent piece stays
+    at 30s; this corrects the child budget and does not claim a speedup.
+    """
+
+    def _discovered_ids(self, root, *, timeout):
+        discover = '''import json, sys, unittest
+from pathlib import Path
+loader = unittest.TestLoader()
+suite = loader.discover('tests')
+if loader.errors:
+    raise RuntimeError('\\n'.join(loader.errors))
+def ids(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from ids(item)
+        else:
+            yield item.id().removeprefix('tests.')
+Path(sys.argv[1]).write_text(json.dumps(sorted(set(ids(suite)))))
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / 'discovered-ids.json'
+            private_home = Path(temp) / 'home'
+            private_home.mkdir()
+            environment = {key: value for key, value in os.environ.items()
+                           if key != 'CF_AGENT_WORKFLOW' and not (key.startswith('CF_') and key.endswith('_ENGINE'))}
+            environment.update(HOME=str(private_home), TMPDIR=temp, PYTHONDONTWRITEBYTECODE='1')
+            result = subprocess.run([sys.executable, '-B', '-c', discover, str(target)],
+                                    cwd=root, env=environment, capture_output=True, text=True, timeout=timeout)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return set(json.loads(target.read_text()))
+
+    def _assert_matching_ids(self, indexed, discovered):
+        self.assertEqual(sorted(discovered - indexed), [], 'unittest IDs missing from the static index')
+        self.assertEqual(sorted(indexed - discovered), [], 'static IDs absent from unittest discovery')
+
+    def test_static_index_matches_unique_unittest_discovery_ids(self):
+        # Runtime-generated IDs must be observed independently, not inferred from
+        # the static index. Neither the fixture nor repository cases may run.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tests = root / 'tests'
+            tests.mkdir()
+            (tests / 'test_oracle_fixture.py').write_text('''import unittest
+class Case(unittest.TestCase):
+    def test_static(self): raise AssertionError('discovery must not run cases')
+def never_run(self): raise AssertionError('discovery must not run cases')
+Generated = type('Generated', (unittest.TestCase,),
+                 {'__module__': __name__, 'test_runtime': never_run})
+''')
+            indexed = set(catalog.index_tests(tests))
+            discovered = self._discovered_ids(root, timeout=2)
+            self.assertEqual(discovered - indexed, {'test_oracle_fixture.Generated.test_runtime'})
+            with self.assertRaisesRegex(AssertionError, 'unittest IDs missing from the static index'):
+                self._assert_matching_ids(indexed, discovered)
+
+        discovered = self._discovered_ids(catalog.ROOT, timeout=20)
+        indexed = set(catalog.index_tests(catalog.ROOT / 'tests'))
+        self._assert_matching_ids(indexed, discovered)
 
 
 if __name__ == '__main__':
