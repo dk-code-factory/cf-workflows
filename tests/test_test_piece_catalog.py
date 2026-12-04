@@ -451,8 +451,15 @@ class Interrupted(BaseException): pass
         unit = catalog.select(checked)
         self.assertTrue(unit['pieces'])
         self.assertTrue(all(p['tier'] == 'unit' and not p['requires_engine'] for p in unit['pieces']))
-        package_piece = next(p for p in unit['pieces'] if p['id'] == 'package-package-build-unit')
-        self.assertTrue(all('test_pinned_unreleased_toolchain' not in s for s in package_piece['selectors']))
+        package_pieces = [p for p in unit['pieces']
+                          if any(s.startswith('test_package.PackageBuild.') for s in p['selectors'])]
+        self.assertTrue(package_pieces)
+        for package_piece in package_pieces:
+            self.assertEqual(len(package_piece['selectors']), 1)
+            self.assertEqual(package_piece['timeout_seconds'], 30)
+            self.assertFalse(package_piece['requires_engine'])
+            self.assertNotIn('test_pinned_unreleased_toolchain', package_piece['selectors'][0])
+            self.assertEqual(catalog.select(checked, ids=[package_piece['id']])['pieces'], [package_piece])
         self.assertFalse(any('EngineIntegration' in s for p in unit['pieces'] for s in p['selectors']))
         deferred = {'assessment-engine-engine-fixtures', 'configuration-engine-engine-fixtures',
                     'review-skill-installation-review-fixtures', 'skill-installation-specialization-component'}
