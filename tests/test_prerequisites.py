@@ -64,6 +64,7 @@ class Prerequisites(unittest.TestCase):
         self.repo = self.base / 'target repo' / 'check out'
         self.repo.mkdir(parents=True)
         git(self.repo, 'init', '-q')
+        git(self.repo, 'config', '--local', 'maintenance.auto', 'false')
         git(self.repo, 'config', '--local', 'user.name', 'Fixture Author')
         git(self.repo, 'config', '--local', 'user.email', 'fixture@example.com')
         (self.repo / 'file.txt').write_text('content\n')
