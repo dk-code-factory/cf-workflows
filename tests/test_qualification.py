@@ -342,7 +342,8 @@ class EngineBlockers(unittest.TestCase):
         for name in WORKFLOWS:
             for number in qualification.HOST_BLOCKERS:
                 with self.subTest(name=name, number=number):
-                    matrix = copy.deepcopy(MATRIX)
+                    # Keep the complete target row; the positive checks all rows.
+                    matrix = {'rows': [copy.deepcopy(row(MATRIX, name))]}
                     text = row(matrix, name)['remaining']
                     self.assertIn(f'Agent Workflow #{number}', text)
                     row(matrix, name)['remaining'] = text.replace(f'Agent Workflow #{number}', 'an upstream issue')
