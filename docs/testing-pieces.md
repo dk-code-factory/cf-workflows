@@ -166,7 +166,9 @@ sharing mutable cache files between pieces. Both resolved source and cache paths
 must remain in the actual interpreter's stdlib locations and outside the checkout.
 Site/dist packages are excluded. Cache entries come from normal stdlib locations,
 not from an inherited `PYTHONPYCACHEPREFIX`.
-If an optional stdlib entry is absent, Python compiles it without writing a cache.
+If an optional stdlib entry is absent or unreadable, Python compiles its readable
+source without writing a cache. An input read failure removes any partial copy;
+failures to create or protect the private destination remain errors.
 External interpreter contents retain their existing trust boundary; the copies
 do not establish dependency provenance. Receipts record the cache-policy version
 and stdlib locations; random private cache paths remain outside reusable context.

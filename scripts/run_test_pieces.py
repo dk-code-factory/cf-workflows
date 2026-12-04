@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -160,6 +159,32 @@ def _interpreter_cache_roots():
                          for name in ('stdlib', 'platstdlib')}))
 
 
+def _copy_optional_cache(source, target):
+    """Ignore unavailable input; private destination errors remain fatal."""
+    try:
+        incoming = source.open('rb')
+    except OSError:
+        return
+    complete = created = False
+    with incoming:
+        try:
+            with target.open('xb') as outgoing:
+                created = True
+                while True:
+                    try:
+                        block = incoming.read(1024 * 1024)
+                    except OSError:
+                        return
+                    if not block:
+                        break
+                    outgoing.write(block)
+            target.chmod(0o400)
+            complete = True
+        finally:
+            if created and not complete:
+                target.unlink(missing_ok=True)
+
+
 def _seed_interpreter_cache(root, prefix):
     """Copy existing normal stdlib caches into a private read-only snapshot.
 
@@ -188,19 +213,16 @@ def _seed_interpreter_cache(root, prefix):
                 if not source.is_file() or not cache.is_file():
                     continue
                 paths = (source.resolve(), cache.resolve())
-                if any(path.is_relative_to(root) or not any(path.is_relative_to(base)
+                if any(path.is_relative_to(root)
+                       or any(name in path.parts for name in ('site-packages', 'dist-packages'))
+                       or not any(path.is_relative_to(base)
                        for base in resolved_libraries) for path in paths):
                     continue
                 target = prefix / current.parent.relative_to(current.anchor) / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if target.exists():
                     continue
-                try:
-                    shutil.copyfile(paths[1], target)
-                except FileNotFoundError:
-                    target.unlink(missing_ok=True)
-                    continue
-                target.chmod(0o400)
+                _copy_optional_cache(paths[1], target)
 
 
 def _environment(root, work, piece, engine, run_id):

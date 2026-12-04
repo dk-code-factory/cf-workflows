@@ -1,5 +1,6 @@
 """The piece runner is checked with tiny local test processes, never an engine."""
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -144,7 +145,7 @@ class PieceRunner(unittest.TestCase):
                     code = ('import json,os,pathlib;'
                             'path=pathlib.Path(json.__cached__);'
                             'assert path.is_relative_to(os.environ["PYTHONPYCACHEPREFIX"]);'
-                            'assert path.stat().st_mode & 0o777 == 0o400')
+                            'assert not path.exists() or path.stat().st_mode & 0o777 == 0o400')
                     subprocess.run([sys.executable, '-B', '-c', code], check=True, timeout=3)
                     child = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'fixture.Case'],
                                            capture_output=True, timeout=3)
@@ -153,6 +154,84 @@ class PieceRunner(unittest.TestCase):
         '''))
         nested = self.run_piece('driver.Nested')
         self.assertEqual(nested['outcome'], 'passed', nested)
+        with patch.object(runner, '_seed_interpreter_cache'):
+            source_only = self.run_piece('driver.Nested')
+        self.assertEqual(source_only['outcome'], 'passed', source_only)
+
+    def test_optional_cache_read_failure_falls_back_but_target_failure_is_fatal(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            (library / 'external.py').write_text('value = 1\n')
+            cache = library / '__pycache__' / ('external.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir()
+            cache.write_bytes(b'optional bytecode')
+            prefix = self.root / 'private-cache'
+            target = prefix / library.relative_to(library.anchor) / cache.name
+            original_open = Path.open
+
+            def unreadable(path, *args, **kwargs):
+                if Path(path) == cache:
+                    raise PermissionError('simulated unreadable optional cache')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(Path, 'open', unreadable), patch('builtins.open', unreadable):
+                runner._seed_interpreter_cache(self.root, prefix)
+                self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
+                report = self.run_piece('fixture.Case')
+                self.assertEqual(report['outcome'], 'passed', report)
+            self.assertFalse(target.exists())
+
+            class InterruptedRead(io.BytesIO):
+                def read(self, size):
+                    if self.tell():
+                        raise PermissionError('optional cache became unreadable')
+                    return super().read(1)
+
+            def interrupted(path, *args, **kwargs):
+                if path == cache:
+                    return InterruptedRead(b'partial bytecode')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(Path, 'open', interrupted):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists(), 'partial optional cache must be removed')
+
+            def unwritable(path, *args, **kwargs):
+                if Path(path) == target:
+                    raise PermissionError('simulated mandatory target failure')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(Path, 'open', unwritable), patch('builtins.open', unwritable):
+                with self.assertRaisesRegex(PermissionError, 'mandatory target'):
+                    runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists())
+
+    def test_resolved_package_sources_and_cache_targets_are_excluded(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            for package in ('site-packages', 'dist-packages'):
+                excluded = library / package
+                excluded.mkdir()
+                external_source = excluded / 'external.py'
+                external_source.write_text('value = 1\n')
+                external_cache = excluded / 'external.pyc'
+                external_cache.write_bytes(b'excluded bytecode')
+                source_link = library / (package + '_source.py')
+                source_link.symlink_to(external_source)
+                cache_directory = library / '__pycache__'
+                cache_directory.mkdir(exist_ok=True)
+                suffix = '.' + sys.implementation.cache_tag + '.pyc'
+                (cache_directory / (source_link.stem + suffix)).write_bytes(b'excluded bytecode')
+                cache_source = library / (package + '_cache.py')
+                cache_source.write_text('value = 1\n')
+                (cache_directory / (cache_source.stem + suffix)).symlink_to(external_cache)
+            prefix = self.root / 'private-cache'
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertEqual(list(prefix.rglob('*.pyc')), [])
 
     def test_stdlib_cache_copies_are_private_and_exclude_source_and_other_caches(self):
         def compiled(source):
