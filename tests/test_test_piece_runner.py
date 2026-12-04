@@ -1,5 +1,6 @@
 """The piece runner is checked with tiny local test processes, never an engine."""
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -137,6 +138,248 @@ class PieceRunner(unittest.TestCase):
         self.assertTrue(report['context_unchanged'])
         self.assertTrue(report['source_unchanged'])
         self.assertEqual(report['outcome'], 'failed')
+        (self.root / 'driver.py').write_text(textwrap.dedent('''
+            import json, os, pathlib, subprocess, sys, unittest
+            class Nested(unittest.TestCase):
+                def test_child_reads_current_source(self):
+                    code = ('import json,os,pathlib;'
+                            'path=pathlib.Path(json.__cached__);'
+                            'assert path.is_relative_to(os.environ["PYTHONPYCACHEPREFIX"]);'
+                            'assert not path.exists() or path.stat().st_mode & 0o777 == 0o400')
+                    subprocess.run([sys.executable, '-B', '-c', code], check=True, timeout=3)
+                    child = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'fixture.Case'],
+                                           capture_output=True, timeout=3)
+                    self.assertNotEqual(child.returncode, 0, 'nested child read stale first-party bytecode')
+                    self.assertIn(b'AssertionError: 1 != 2', child.stderr)
+        '''))
+        nested = self.run_piece('driver.Nested')
+        self.assertEqual(nested['outcome'], 'passed', nested)
+        with patch.object(runner, '_seed_interpreter_cache'):
+            source_only = self.run_piece('driver.Nested')
+        self.assertEqual(source_only['outcome'], 'passed', source_only)
+
+    def test_optional_cache_read_failure_falls_back_but_target_failure_is_fatal(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            (library / 'external.py').write_text('value = 1\n')
+            cache = library / '__pycache__' / ('external.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir()
+            cache.write_bytes(b'optional bytecode')
+            prefix = self.root / 'private-cache'
+            target = prefix / library.relative_to(library.anchor) / cache.name
+            original_open = Path.open
+
+            def unreadable(path, *args, **kwargs):
+                if Path(path) == cache:
+                    raise PermissionError('simulated unreadable optional cache')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
+                    patch.object(Path, 'open', unreadable), patch('builtins.open', unreadable):
+                runner._seed_interpreter_cache(self.root, prefix)
+                self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
+                report = self.run_piece('fixture.Case')
+                self.assertEqual(report['outcome'], 'passed', report)
+            self.assertFalse(target.exists())
+
+            class InterruptedRead(io.BytesIO):
+                def read(self, size):
+                    if self.tell():
+                        raise PermissionError('optional cache became unreadable')
+                    return super().read(1)
+
+            def interrupted(path, *args, **kwargs):
+                if path == cache:
+                    return InterruptedRead(b'partial bytecode')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
+                    patch.object(Path, 'open', interrupted):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists(), 'partial optional cache must be removed')
+
+            def unwritable(path, *args, **kwargs):
+                if Path(path) == target:
+                    raise PermissionError('simulated mandatory target failure')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
+                    patch.object(Path, 'open', unwritable), patch('builtins.open', unwritable):
+                with self.assertRaisesRegex(PermissionError, 'mandatory target'):
+                    runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists())
+
+    def test_resolved_package_sources_and_cache_targets_are_excluded(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            for package in ('site-packages', 'dist-packages'):
+                excluded = library / package
+                excluded.mkdir()
+                external_source = excluded / 'external.py'
+                external_source.write_text('value = 1\n')
+                external_cache = excluded / 'external.pyc'
+                external_cache.write_bytes(b'excluded bytecode')
+                source_link = library / (package + '_source.py')
+                source_link.symlink_to(external_source)
+                cache_directory = library / '__pycache__'
+                cache_directory.mkdir(exist_ok=True)
+                suffix = '.' + sys.implementation.cache_tag + '.pyc'
+                (cache_directory / (source_link.stem + suffix)).write_bytes(b'excluded bytecode')
+                cache_source = library / (package + '_cache.py')
+                cache_source.write_text('value = 1\n')
+                (cache_directory / (cache_source.stem + suffix)).symlink_to(external_cache)
+            prefix = self.root / 'private-cache'
+            candidates = tuple(package + ending for package in ('site-packages', 'dist-packages')
+                               for ending in ('_source.py', '_cache.py'))
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES', candidates):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertEqual(list(prefix.rglob('*.pyc')), [])
+
+    def test_optional_cache_probe_errors_skip_but_private_destination_errors_propagate(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            source = library / 'argparse.py'
+            source.write_text('value = 1\n')
+            cache = library / '__pycache__' / ('argparse.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir()
+            cache.write_bytes(b'optional bytecode')
+            prefix = self.root / 'private-cache'
+            target = prefix / library.relative_to(library.anchor) / cache.name
+            for operation, blocked in (('is_file', source), ('is_file', cache),
+                                       ('resolve', source), ('resolve', cache), ('resolve', library)):
+                with self.subTest(optional_operation=operation, path=blocked.name):
+                    original = getattr(Path, operation)
+
+                    def denied(path, *args, **kwargs):
+                        if path == blocked:
+                            raise PermissionError('optional input probe denied')
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                            patch.object(Path, operation, denied):
+                        runner._seed_interpreter_cache(self.root, prefix)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(source.read_text(), 'value = 1\n', 'source remains readable')
+
+            for operation, blocked in (('exists', target), ('mkdir', target.parent), ('chmod', target)):
+                with self.subTest(destination_operation=operation):
+                    original = getattr(Path, operation)
+
+                    def denied(path, *args, **kwargs):
+                        if path == blocked:
+                            raise PermissionError('mandatory destination failure')
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                            patch.object(Path, operation, denied):
+                        with self.assertRaisesRegex(PermissionError, 'mandatory destination'):
+                            runner._seed_interpreter_cache(self.root, prefix)
+                    self.assertFalse(target.exists())
+
+            class DeniedWrite(io.BufferedWriter):
+                def write(self, value):
+                    raise PermissionError('mandatory destination write failure')
+
+            original_open = Path.open
+
+            def denied_write(path, *args, **kwargs):
+                if path == target:
+                    return DeniedWrite(io.FileIO(path, 'x'))
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(Path, 'open', denied_write):
+                with self.assertRaisesRegex(PermissionError, 'mandatory destination write'):
+                    runner._seed_interpreter_cache(self.root, prefix)
+            self.assertFalse(target.exists())
+
+    def test_startup_cache_selection_does_not_walk_optional_interpreter_trees(self):
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            candidates = list(runner.STDLIB_CACHE_SOURCES)
+            self.assertIn('argparse.py', candidates)
+            self.assertEqual(len(candidates), len(set(candidates)))
+            for relative in ('argparse.py', 'unused.py', 'test/big.py', 'tools/deep/big.py'):
+                source = library / relative
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text('value = 1\n')
+                cache = source.parent / '__pycache__' / (source.stem + '.' + sys.implementation.cache_tag + '.pyc')
+                cache.parent.mkdir(exist_ok=True)
+                cache.write_bytes(b'optional cache')
+                if relative == 'argparse.py':
+                    selected = cache
+            prefix = self.root / 'private-cache'
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner.os, 'walk', side_effect=AssertionError('unbounded interpreter walk')):
+                runner._seed_interpreter_cache(self.root, prefix)
+            copies = list(prefix.rglob('*.pyc'))
+            self.assertEqual(len(copies), 1)
+            self.assertEqual(copies[0].read_bytes(), selected.read_bytes())
+            copies[0].unlink()
+            selected.write_bytes(b'x' * (runner.MAX_STDLIB_CACHE_BYTES + 1))
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)):
+                runner._seed_interpreter_cache(self.root, prefix)
+            self.assertEqual(list(prefix.rglob('*.pyc')), [], 'oversized partial copy must be removed')
+
+    def test_stdlib_cache_copies_are_private_and_exclude_source_and_other_caches(self):
+        def compiled(source):
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('value = 1\n')
+            cache = source.parent / '__pycache__' / (source.stem + '.' + sys.implementation.cache_tag + '.pyc')
+            cache.parent.mkdir(exist_ok=True)
+            py_compile.compile(str(source), cfile=str(cache), doraise=True,
+                               invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+            return cache
+
+        internal = self.root / 'internal.py'
+        internal_cache = compiled(internal)
+        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
+            library = Path(temporary)
+            external = library / 'external.py'
+            external_cache = compiled(external)
+            original = external_cache.read_bytes()
+            # Mutable toolcache files are snapshotted, never shared by links.
+            external_cache.chmod(0o600)
+            linked = library / 'linked.py'
+            linked.symlink_to(internal)
+            linked_cache = linked.parent / '__pycache__' / ('linked.' + sys.implementation.cache_tag + '.pyc')
+            py_compile.compile(str(linked), cfile=str(linked_cache), doraise=True)
+            cache_link_source = library / 'cache_link.py'
+            cache_link = compiled(cache_link_source)
+            cache_link.unlink()
+            cache_link.symlink_to(internal_cache)
+            third_party = compiled(library / 'site-packages' / 'third_party.py')
+            inherited = compiled(self.root / 'arbitrary-prefix' / 'untrusted.py')
+            works = [self.root / 'a', self.root / 'b']
+            for work in works:
+                work.mkdir()
+            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
+                    patch.object(runner, 'STDLIB_CACHE_SOURCES',
+                                 ('external.py', 'linked.py', 'cache_link.py',
+                                  'site-packages/third_party.py', 'arbitrary-prefix/untrusted.py')), \
+                    patch.dict(os.environ, {'PYTHONPYCACHEPREFIX': str(inherited.parent)}):
+                first = runner._environment(self.root, works[0], self.piece('fixture.Case'), None, 'copies')
+                prefix = Path(first['PYTHONPYCACHEPREFIX'])
+                target = prefix / external.parent.relative_to(external.anchor) / external_cache.name
+                self.assertEqual(target.read_bytes(), original)
+                self.assertFalse(target.is_symlink())
+                self.assertNotEqual(target.stat().st_ino, external_cache.stat().st_ino)
+                self.assertEqual(target.stat().st_mode & 0o777, 0o400)
+                for source, cache in ((internal, internal_cache), (linked, linked_cache),
+                                      (cache_link_source, cache_link),
+                                      (library / 'site-packages' / 'third_party.py', third_party),
+                                      (self.root / 'arbitrary-prefix' / 'untrusted.py', inherited)):
+                    self.assertFalse((prefix / source.parent.relative_to(source.anchor) / cache.name).exists())
+                target.chmod(0o600)
+                target.write_bytes(b'private mutation')
+                second = runner._environment(self.root, works[1], self.piece('fixture.Case'), None, 'copies')
+                other = Path(second['PYTHONPYCACHEPREFIX']) / external.parent.relative_to(external.anchor) / external_cache.name
+                self.assertEqual(other.read_bytes(), original)
+                self.assertEqual(external_cache.read_bytes(), original)
 
     def test_group_signals_finish_before_reap_and_reused_identity_is_refused(self):
         events = []
@@ -364,6 +607,11 @@ class PieceRunner(unittest.TestCase):
         ''')
         pieces = [self.piece('fixture.Case')]
         context = runner.receipt_context(pieces, root=self.root, run_id='reuse-context')
+        self.assertEqual(context['configuration']['python_cache_mode'], 'private-stdlib-startup-copy-v2')
+        self.assertEqual(context['configuration']['stdlib_cache_sources'], list(runner.STDLIB_CACHE_SOURCES))
+        self.assertEqual(context['configuration']['stdlib_cache_max_bytes'], runner.MAX_STDLIB_CACHE_BYTES)
+        self.assertEqual(context['configuration']['stdlib_cache_roots'],
+                         [str(path) for path in runner._interpreter_cache_roots()])
         reports = [runner.run_pieces(pieces, root=self.root, run_id='reuse-context') for _ in range(2)]
         for report in reports:
             self.assertTrue(report['context_unchanged'])
