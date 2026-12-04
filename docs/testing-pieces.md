@@ -153,6 +153,39 @@ Pure oracle classes in those modules remain unit groups. A planned future test
 class must not be added as an existing selector before it exists in this
 checkout.
 
+Two installed-session components now select one generated host each:
+`installed-session-leaf-codex` and `installed-session-leaf-claude`. Both use the
+scripted local Claude SDK protocol; the Codex target identifies its generated
+host package, not a Codex provider. Each builds and relocates that host, enters
+the real installed `dk-config` dispatcher, and executes the unchanged
+`workflows/configure-explain.yml`: one controller, run, worker, message, native
+session and SDK turn, with no output repair. They inspect the controller's typed
+structured receipt and durable invocation records. They do not reopen, restart
+or repeat the completed request. The original both-host recovery E2E class and
+its selector remain unchanged.
+
+Before execution, check the narrow source/selection contract without an engine:
+
+```sh
+python3 -B -c 'from tests.installed_session_component import check_contract; print(check_contract())'
+python3 -B scripts/test_piece_catalog.py --piece installed-session-leaf-codex --piece installed-session-leaf-claude --json
+```
+
+Each component has a 45-second local work deadline inside its 60-second piece
+cap, reserving time for real engine stop and owned foreground process cleanup.
+The scripted bridge expires after eight seconds. Each case creates fresh host,
+workspace and user state, verifies the current engine version/source fingerprint,
+and emits an `INSTALLED_LEAF_RECEIPT` with source, binary, Node, host, SDK fixture,
+inputs, runtime-state and typed-result identities, counts, duration and cleanup.
+Cleanup always sends a bounded stop request to the unique workspace's current
+owner, including when the original foreground leader has exited. A deterministic
+local socket-owner regression checks this replacement-owner path after an
+assertion failure without an engine or provider. Only reserved direct process
+groups receive signals; read-only leftover checks
+fail the case instead of signalling discovered process IDs. These components
+establish installed execution against a controlled protocol, not live-provider
+or whole-workflow qualification.
+
 The catalog's 30-second unit, 60-second component and 5,400-second E2E limits are
 initial caps, not measured runtimes. Pure checks should take seconds and bounded
 engine checks tens of seconds. Record actual test IDs, outcomes and durations;
