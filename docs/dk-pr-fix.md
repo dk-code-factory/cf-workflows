@@ -342,6 +342,18 @@ resume or settle the original claim. Without a grant, exhausted or failed
 mandatory work makes its helper call fail, so the YAML blocks its dependents,
 and nothing is deleted.
 
+The public request also accepts an optional `continuations` array of at most
+64 records, each exactly `{name, amount, authorization}`. `authorization` has
+the existing `{request_id, instruction, source}` shape, with the exact user
+instruction and source; `amount` is an integer from 1 to 10. The admitted
+private request retains these records. After plan validation and capture,
+preparation applies the complete batch atomically to the logical run's ledger.
+Malformed or conflicting records reject the batch, and replay or replacement
+operations do not add the same grant twice. Grants do not enable publication
+permissions or change native assignments. Omitting the field preserves the
+existing request and plan outputs. Execution/configuration guards remain in
+force; this forwarding does not qualify selective reuse across changed runs.
+
 **Completion and readiness.** `complete` means every required selected
 occurrence has current coverage, every original finding is settled and, when the
 CI stage is selected, current-head CI succeeded. Retained alternatives analysis

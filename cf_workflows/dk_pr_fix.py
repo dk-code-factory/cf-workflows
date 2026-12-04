@@ -350,6 +350,8 @@ def workflow_projection(snapshot, *, maintain_other=None, repository_only=False)
               'instructions': snapshot['request']['original_instructions'],
               'logical_run': snapshot['request']['logical_run'],
               'authorizations': {action: snapshot['request']['authorizations'][action] for action in effective}}
+    if 'continuations' in snapshot['request']:
+        staged['continuations'] = snapshot['request']['continuations']
     if maintain_other is not None:
         staged['maintain_other'] = dict(maintain_other)
     inputs = {
