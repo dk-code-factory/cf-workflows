@@ -202,6 +202,108 @@ class CoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "conflict"):
                 ledger.extend(AUTH["request_id"], "reviews", 1, changed)
 
+    def test_extension_batch_validates_all_grants_before_any_write(self):
+        first = {"name": "reviews", "amount": 1, "authorization": AUTH}
+        invalid = [None, {}, {**first, "extra": True}, {**first, "name": ""},
+                   *[{**first, "amount": amount} for amount in (True, 0, 11, 1.0)],
+                   {**first, "authorization": {**AUTH, "source": ""}},
+                   {**first, "authorization": {**AUTH, "extra": "unsupported"}},
+                   {**first, "amount": 2}]
+        with core.Ledger(self.root, "retained", PR) as ledger:
+            for later in invalid:
+                with self.subTest(later=later):
+                    changes = ledger.db.total_changes
+                    with self.assertRaises(ValueError):
+                        ledger.extend_many([first, later])
+                    self.assertEqual(ledger.db.total_changes, changes, "validation must precede inserts, even rolled back ones")
+                    self.assertEqual(ledger.db.execute("SELECT count(*) FROM extensions").fetchone()[0], 0)
+            for batch in (None, {}, (first,), [first] * 65):
+                with self.subTest(batch_type=type(batch), length=len(batch) if batch is not None else None):
+                    with self.assertRaises(ValueError):
+                        ledger.extend_many(batch)
+            self.assertEqual(ledger.extend_many([]), [])
+            self.assertEqual(ledger.extend_many([first] * 64), [first] * 64)
+            self.assertEqual(ledger.granted("reviews"), 1)
+        with core.Ledger(self.root, "retained", PR, read_only=True) as ledger:
+            with self.assertRaisesRegex(ValueError, "read-only"):
+                ledger.extend_many([first])
+
+    def test_extension_batch_retained_conflict_preserves_the_whole_batch(self):
+        first = {"name": "reviews", "amount": 1, "authorization": AUTH}
+        fresh = {"name": "repairs", "amount": 2, "authorization": {**AUTH, "request_id": "fresh"}}
+        with core.Ledger(self.root, "retained", PR) as ledger:
+            ledger.extend(AUTH["request_id"], first["name"], first["amount"], AUTH)
+            original = [tuple(row) for row in ledger.db.execute("SELECT * FROM extensions")]
+            changes = ledger.db.total_changes
+            with self.assertRaisesRegex(ValueError, "identity conflict"):
+                ledger.extend_many([fresh, {**first, "amount": 2}])
+            self.assertEqual(ledger.db.total_changes, changes)
+            self.assertEqual([tuple(row) for row in ledger.db.execute("SELECT * FROM extensions")], original)
+            self.assertEqual(ledger.granted("repairs"), 0)
+            self.assertEqual(ledger.extend_many([fresh]), [fresh], "a failed batch does not consume a fresh ID")
+
+    def test_extension_batch_rolls_back_when_a_later_insert_fails(self):
+        batch = [{"name": "reviews", "amount": 1, "authorization": {**AUTH, "request_id": ident}}
+                 for ident in ("fresh", "later")]
+        with core.Ledger(self.root, "retained", PR) as ledger:
+            ledger.extend(AUTH["request_id"], "repairs", 1, AUTH)
+            original = [tuple(row) for row in ledger.db.execute("SELECT * FROM extensions")]
+            ledger.db.execute("""CREATE TEMP TRIGGER fail_later BEFORE INSERT ON extensions
+                WHEN NEW.id='later' BEGIN SELECT RAISE(ABORT, 'fixture insert failure'); END""")
+            changes = ledger.db.total_changes
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "fixture insert failure"):
+                ledger.extend_many(batch)
+            self.assertGreater(ledger.db.total_changes, changes, "the earlier insert ran before the injected failure")
+            self.assertFalse(ledger.db.in_transaction)
+            self.assertEqual([tuple(row) for row in ledger.db.execute("SELECT * FROM extensions")], original)
+            self.assertEqual(ledger.granted("reviews"), 0)
+            ledger.db.execute("DROP TRIGGER fail_later")
+            self.assertEqual(ledger.extend_many(batch), batch)
+            self.assertEqual(ledger.granted("reviews"), 2)
+
+    def test_extension_batch_replay_preserves_original_grants_and_consumption(self):
+        original = {"name": "reviews", "amount": 1, "authorization": AUTH}
+        added = {"name": "reviews", "amount": 2, "authorization": {**AUTH, "request_id": "second"}}
+        batch = [original, added, added]
+        with core.Ledger(self.root, "retained", PR) as ledger:
+            ledger.reserve("reviews", "first", 1)
+            ledger.extend(AUTH["request_id"], "reviews", 1, AUTH)
+            retained = tuple(ledger.db.execute("SELECT * FROM reservations").fetchone())
+            original_row = tuple(ledger.db.execute("SELECT * FROM extensions").fetchone())
+            self.assertEqual(ledger.extend_many(batch), batch)
+        with core.Ledger(self.root, "retained", PR) as ledger:
+            self.assertEqual(ledger.extend_many(batch), batch)
+            self.assertEqual(ledger.extend_many(list(reversed(batch))), list(reversed(batch)))
+            self.assertEqual(ledger.granted("reviews"), 3)
+            self.assertEqual(tuple(ledger.db.execute("SELECT * FROM extensions WHERE id=?", (AUTH["request_id"],)).fetchone()),
+                             original_row)
+            self.assertEqual(tuple(ledger.db.execute("SELECT * FROM reservations WHERE operation='first'").fetchone()), retained)
+            self.assertEqual(ledger.reserve("reviews", "remaining", 99, amount=3), 4)
+            self.assertEqual(ledger.reserve("reviews", "first", 99), 4)
+            with self.assertRaisesRegex(ValueError, "exhausted"):
+                ledger.reserve("reviews", "extra", 99)
+            self.assertEqual(ledger.db.execute("SELECT count(*) FROM extensions").fetchone()[0], 2)
+
+    def test_concurrent_extension_batch_replay_has_one_effect(self):
+        batch = [{"name": "reviews", "amount": 1, "authorization": AUTH},
+                 {"name": "repairs", "amount": 2, "authorization": {**AUTH, "request_id": "repairs"}}]
+        with core.Ledger(self.root, "concurrent", PR):
+            pass
+        ready = threading.Barrier(2, timeout=5)
+
+        def extend():
+            with core.Ledger(self.root, "concurrent", PR) as ledger:
+                ready.wait()
+                return ledger.extend_many(batch)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: extend(), range(2)))
+        self.assertEqual(results, [batch, batch])
+        with core.Ledger(self.root, "concurrent", PR) as ledger:
+            self.assertEqual(ledger.granted("reviews"), 1)
+            self.assertEqual(ledger.granted("repairs"), 2)
+            self.assertEqual(ledger.db.execute("SELECT count(*) FROM extensions").fetchone()[0], 2)
+
     def test_absolute_deadline_reopens_without_reset_or_duplicate_record(self):
         with core.Ledger(self.root, "retained", PR) as ledger:
             deadline = ledger.deadline("ci", 30)

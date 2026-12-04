@@ -391,19 +391,47 @@ class Ledger:
                             (name, started + seconds, started))
             return started + seconds
 
-    def extend(self, request_id, name, amount, authorization):
+    @staticmethod
+    def _continuation(name, amount, authorization):
         value = {"name": text(name), "amount": amount, "authorization": auth(authorization)}
         if type(amount) is not int or amount < 1 or amount > 10:
             raise ValueError("continuation amount out of bounds")
+        return value
+
+    def extend(self, request_id, name, amount, authorization):
+        value = self._continuation(name, amount, authorization)
         if request_id != value["authorization"]["request_id"]:
             raise ValueError("continuation identity differs from authorization")
-        encoded = canonical(value).decode()
-        with self.transaction():
-            old = self.db.execute("SELECT value FROM extensions WHERE id=?", (request_id,)).fetchone()
-            if old and old[0] != encoded:
+        return self.extend_many([value])[0]
+
+    def extend_many(self, grants):
+        """Atomically retain at most 64 explicit local allowance grants.
+
+        Validate the whole batch before writing. Identical request IDs replay
+        without adding capacity; any conflicting identity rejects the batch.
+        Return normalized grants in input order, including identical duplicates.
+        Existing reservations, original ceilings and prior grant rows remain.
+        """
+        if not isinstance(grants, list) or len(grants) > 64:
+            raise ValueError("continuations must be an array of at most 64 grants")
+        values, encoded = [], {}
+        for grant in grants:
+            if not isinstance(grant, dict) or set(grant) != {"name", "amount", "authorization"}:
+                raise ValueError("continuation needs name, amount and authorization")
+            value = self._continuation(grant["name"], grant["amount"], grant["authorization"])
+            ident = value["authorization"]["request_id"]
+            raw = canonical(value).decode()
+            if ident in encoded and encoded[ident] != raw:
                 raise ValueError("continuation request identity conflict")
-            self.db.execute("INSERT OR IGNORE INTO extensions VALUES(?,?)", (request_id, encoded))
-        return value
+            values.append(value)
+            encoded[ident] = raw
+        with self.transaction():
+            for ident, raw in encoded.items():
+                old = self.db.execute("SELECT value FROM extensions WHERE id=?", (ident,)).fetchone()
+                if old and old[0] != raw:
+                    raise ValueError("continuation request identity conflict")
+            self.db.executemany("INSERT OR IGNORE INTO extensions VALUES(?,?)", encoded.items())
+        return values
 
 
 def writer_lease(root, logical_run, claim, *, acquire=False, release=False):
