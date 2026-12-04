@@ -324,6 +324,7 @@
     {"id": "test-piece-catalog", "tier": "unit", "selectors": ["test_test_piece_catalog.Catalog"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "test-piece-discovery-oracle", "tier": "unit", "selectors": ["test_test_piece_catalog.DiscoveryOracle"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "test-piece-runner", "tier": "unit", "selectors": ["test_test_piece_runner.CliFixture", "test_test_piece_runner.PieceRunner"], "timeout_seconds": 30, "requires_engine": false},
-    {"id": "acceptance-receipt-reuse", "tier": "unit", "selectors": ["test_acceptance_receipt_reuse.AcceptanceReceiptReuse"], "timeout_seconds": 30, "requires_engine": false}
+    {"id": "acceptance-receipt-reuse", "tier": "unit", "selectors": ["test_acceptance_receipt_reuse.AcceptanceReceiptReuse"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "acceptance-piece-plan", "tier": "unit", "selectors": ["test_acceptance_piece_plan.AcceptancePiecePlan"], "timeout_seconds": 30, "requires_engine": false}
   ]
 }
