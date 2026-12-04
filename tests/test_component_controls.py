@@ -84,6 +84,25 @@ class ComponentControls(unittest.TestCase):
         self.mutate = lambda report: report.pop('scoped')
         self.assertEqual(self.inspect()['status'], 'unsupported')
 
+    def test_omitted_or_empty_baseline_fields_are_valid(self):
+        self.assertEqual(self.inspect()['status'], 'inspected')
+        for scoped, key in ((False, 'reason'), (True, 'reason'), (True, 'skill_identity')):
+            with self.subTest(scoped=scoped, key=key):
+                self.mutate = lambda report, s=scoped, k=key: (report['scoped'] if s else report).update({k: ''})
+                result = self.inspect()
+                self.assertEqual(result['status'], 'inspected')
+                checked = result['evidence']['scoped'] if scoped else result['evidence']
+                self.assertEqual(checked[key], '')
+
+    def test_present_baseline_fields_reject_nonempty_or_nonstring_values(self):
+        for scoped, key, reason in ((False, 'reason', 'component_domain_invalid'),
+                                   (True, 'reason', 'component_scoped_not_admitted'),
+                                   (True, 'skill_identity', 'component_baseline_only')):
+            for value in (False, 0, None, [], {}, True, 1, 'unsupported'):
+                with self.subTest(scoped=scoped, key=key, value=value):
+                    self.mutate = lambda report, s=scoped, k=key, v=value: (report['scoped'] if s else report).update({k: v})
+                    self.assertEqual(self.inspect(), {'status': 'unsupported', 'reason': reason})
+
     def test_foreign_captured_provenance_and_definition_reject(self):
         fields = ('original_package_digest', 'derived_package_digest', 'host_digest', 'request_digest',
                   'workspace_digest', 'component', 'coordinate', 'original_component_file_sha256',

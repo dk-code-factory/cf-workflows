@@ -32,6 +32,10 @@ def _sha(value):
     _require(isinstance(value, str) and admission.SHA256.fullmatch(value), 'component_identity_invalid')
 
 
+def _empty_optional(value, key):
+    return key not in value or (type(value[key]) is str and value[key] == '')
+
+
 def digest(value, domain):
     """Go encoding/json's nonsecret JSON digest, with its own proof domain."""
     raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
@@ -52,7 +56,7 @@ def validate(report, *, component, config_sha256, definition_sha256, selected_ro
     _fields(report, FIELDS, ('reason',))
     _require(type(report['version']) is int and report['version'] == 1 and
         report['kind'] == 'dispatcher-component-controls-v1' and report['execution_authority'] == 'none' and
-        report['task_payload'] == 'not_validated' and not report.get('reason'), 'component_domain_invalid')
+        report['task_payload'] == 'not_validated' and _empty_optional(report, 'reason'), 'component_domain_invalid')
     scope, intent = component['intent']['scope'], component['intent']
     expected = {'original_package_digest': scope['original_digest'], 'derived_package_digest': intent['derived_digest'],
         'host_digest': scope['host_digest'], 'request_digest': scope['request_digest'],
@@ -82,8 +86,8 @@ def validate(report, *, component, config_sha256, definition_sha256, selected_ro
     scoped = _fields(report['scoped'], ('version', 'status', 'identity', 'runtime_identity', 'workspace_identity',
                                       'skill_status'), ('reason', 'skill_identity'))
     _require(type(scoped['version']) is int and scoped['version'] == 1 and scoped['status'] == 'admitted' and
-             not scoped.get('reason'), 'component_scoped_not_admitted')
-    _require(scoped['skill_status'] == 'none' and not scoped.get('skill_identity'), 'component_baseline_only')
+             _empty_optional(scoped, 'reason'), 'component_scoped_not_admitted')
+    _require(scoped['skill_status'] == 'none' and _empty_optional(scoped, 'skill_identity'), 'component_baseline_only')
     for key in ('identity', 'runtime_identity', 'workspace_identity'):
         _sha(scoped[key])
     domain = 'native-occurrence-reuse-v1'
