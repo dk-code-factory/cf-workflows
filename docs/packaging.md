@@ -18,17 +18,23 @@ certified. Runtime qualification remains blocked.
 ## Current development engine pin
 
 The descriptor and development builder pin Agent Workflow source
-`27d643fe37fdf35b7b8107657ef93c30e6bdcb5d`, whose embedded version is `0.2.15`.
+`8c2fb3e84270917da1496b449a0c30cba7b4491c`, whose embedded version is `0.2.15`.
 Its exact archived-source fingerprint is
-`7659f4b31937af70f0e16376ebf82439c433bb6f79e336321ec6be98e60aaf0a`.
-Its Git tree is `3a019295e04f80c3f024f0c11678f4414d864cff`.
-This includes the authenticated runtime component API from upstream
+`9673666d9f0b56951575625e30375b9b52f5349129c68e4c80de707493900069`.
+Its Git tree is `c462e07812e59bb8e2169264b9e30eb8228514a8`.
+This includes declared workflow-result readback from upstream
+[PR #333](https://github.com/dk-code-factory/agent-workflow/pull/333), following
+the authenticated runtime component API from
 [PR #332](https://github.com/dk-code-factory/agent-workflow/pull/332).
+The embedded version remains `0.2.15`; the descriptor and generated closure
+therefore keep their existing bytes. This pin supplies the result API prerequisite;
+public-entry adapters and actual runtime qualification remain separate changes.
 The source commit and fingerprint identify the required tree; the version string
 alone does not.
 
 Earlier recorded package and fixture evidence retains its original source
-attribution, including the prior `a9de1b419603f18093b8fd31f098bcc2984e3b9d`
+attribution, including `27d643fe37fdf35b7b8107657ef93c30e6bdcb5d`
+(`0.2.15`) build/component receipts, the prior `a9de1b419603f18093b8fd31f098bcc2984e3b9d`
 (`0.2.14`) component receipts and `63c5cde219c723439f089cf715ec61ca3c0fb1b8`
 (`0.2.12`) in
 [installed configuration](installed-configuration.md). Updating the pin does not
@@ -46,7 +52,7 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
 - `engine-version: 0.2.15` matches the exact merged development source
-  `27d643fe37fdf35b7b8107657ef93c30e6bdcb5d`, as recorded
+  `8c2fb3e84270917da1496b449a0c30cba7b4491c`, as recorded
   [above](#current-development-engine-pin). Release and runtime qualification
   remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -219,7 +225,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`27d643fe37fd`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`8c2fb3e84270`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
 #227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`

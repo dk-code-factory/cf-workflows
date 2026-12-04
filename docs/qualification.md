@@ -207,7 +207,7 @@ no-skill path.
 ### Delivered source capabilities
 
 The development build pins Agent Workflow
-`27d643fe37fdf35b7b8107657ef93c30e6bdcb5d` (embedded version `0.2.15`), recorded
+`8c2fb3e84270917da1496b449a0c30cba7b4491c` (embedded version `0.2.15`), recorded
 in the [current development pin](packaging.md#current-development-engine-pin).
 Existing fixture evidence keeps its recorded source attribution; this pin change
 supplies no new fixture or released-runtime qualification. That source contains:
