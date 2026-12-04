@@ -1,11 +1,14 @@
 """Bounded synthetic compiler checks; no guardian, engine or container is run."""
 import json
+from contextlib import contextmanager
+import fcntl
 import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
@@ -234,13 +237,113 @@ else: raise SystemExit('unsupported fixture command')
         self.assertEqual(list(self.root.glob('.stage-*')), [])
 
     def test_concurrent_requests_publish_one_complete_bundle(self):
-        with ThreadPoolExecutor(max_workers=2) as workers:
-            futures = [workers.submit(self.build) for _ in range(2)]
-            results = [future.result(timeout=10) for future in futures]
-        self.assertEqual(results[0], results[1])
+        entered, release, contender = threading.Event(), threading.Event(), threading.Event()
+        real_run, real_flock = subprocess.run, fcntl.flock
+        def blocked_build(argv, **kwargs):
+            if argv[0] == str(self.go) and argv[1] == 'build' and not entered.is_set():
+                entered.set()
+                if not release.wait(2): raise AssertionError('fixture build release timed out')
+            return real_run(argv, **kwargs)
+        def observe_contention(descriptor, operation):
+            try:
+                return real_flock(descriptor, operation)
+            except BlockingIOError:
+                if operation & fcntl.LOCK_NB: contender.set()
+                raise
+        with patch.object(bundle.subprocess, 'run', side_effect=blocked_build), \
+                patch.object(artifacts.fcntl, 'flock', side_effect=observe_contention), \
+                ThreadPoolExecutor(max_workers=2) as workers:
+            first = workers.submit(self.build)
+            try:
+                self.assertTrue(entered.wait(1), 'first build did not enter')
+                second = workers.submit(self.build)
+                self.assertTrue(contender.wait(0.5), 'second request did not encounter real lock contention')
+                self.assertFalse(second.done())
+                self.assertEqual(self.entries(), [])
+            finally:
+                release.set()
+            result = first.result(timeout=3)
+            self.assertEqual(result, second.result(timeout=3))
         self.assertEqual(len(self.builds()), 2)
         self.assertEqual(len(self.entries()), 1)
-        bundle._load(results[0])
+        bundle._load(result)
+
+    def test_inconsistent_or_unbounded_elf_sections_are_refused(self):
+        table, names_header = 136, 200
+        data = bytearray(table + 128)
+        data[:7] = b'\x7fELF\x02\x01\x01'
+        struct.pack_into('<HHI', data, 16, 2, 62, 1)
+        struct.pack_into('<Q', data, 32, 64)
+        struct.pack_into('<Q', data, 40, table)
+        struct.pack_into('<HHHHHH', data, 52, 64, 56, 1, 64, 2, 1)
+        struct.pack_into('<I', data, 64, 1)
+        strings = b'\0.shstrtab\0'
+        data[120:120 + len(strings)] = strings
+        struct.pack_into('<IIQQQQIIQQ', data, names_header, 1, 3, 0, 0, 120, len(strings), 0, 0, 1, 0)
+        path = self.root / 'elf'
+        path.write_bytes(data); path.chmod(0o555)
+        bundle._elf(path, 62)
+        cases = {'missing_table': (40, '<Q', 0), 'short_table': None,
+                 'wrong_entry_size': (58, '<H', 63), 'bad_names_index': (62, '<H', 2),
+                 'extended_count': (60, '<H', 0), 'out_of_bounds_data': (names_header + 24, '<Q', 300),
+                 'negative_data_offset': (names_header + 24, '<Q', 1 << 63),
+                 'bad_name': (names_header, '<I', 1000), 'bad_names_type': (names_header + 4, '<I', 1),
+                 'compressed_section': (names_header + 8, '<Q', 0x800)}
+        for case, mutation in cases.items():
+            with self.subTest(case=case):
+                changed = bytearray(data)
+                if mutation is None: changed = changed[:-1]
+                else: struct.pack_into(mutation[1], changed, mutation[0], mutation[2])
+                path.chmod(0o755); path.write_bytes(changed); path.chmod(0o555)
+                with self.assertRaisesRegex(artifacts.ArtifactError, 'guardian ELF'):
+                    bundle._elf(path, 62)
+
+    @contextmanager
+    def fail_final_check(self, port, *, existing):
+        calls = 0
+        if port == 'archive':
+            original = artifacts._archive
+            @contextmanager
+            def failure(*args):
+                with original(*args) as source:
+                    yield source
+                raise artifacts.ArtifactError('injected archive exit failure')
+            with patch.object(artifacts, '_archive', side_effect=failure): yield
+        else:
+            name = '_cli_record' if port == 'cli' else '_compiler'
+            original = getattr(bundle, name)
+            last_call = (2 if existing else 3) if port == 'cli' else (3 if existing else 5)
+            def failure(*args):
+                nonlocal calls
+                calls += 1
+                value = original(*args)
+                if calls == last_call: raise artifacts.ArtifactError('injected final ' + port + ' failure')
+                return value
+            with patch.object(bundle, name, side_effect=failure): yield
+
+    def test_final_input_and_archive_checks_fail_before_new_bundle_publication(self):
+        for port in ('cli', 'compiler', 'archive'):
+            with self.subTest(port=port):
+                self.cache = self.root / ('late-' + port)
+                with self.fail_final_check(port, existing=False):
+                    with self.assertRaisesRegex(artifacts.ArtifactError, 'injected'): self.build()
+                self.assertEqual(self.entries(), [])
+                self.assertEqual([p for p in self.cache.glob('.*-*')
+                                  if not p.name.startswith('.compiler-')], [])
+
+    def test_lookup_check_failure_preserves_preexisting_valid_bundle(self):
+        for port in ('cli', 'compiler', 'archive'):
+            with self.subTest(port=port):
+                self.cache = self.root / ('lookup-' + port)
+                entry = self.build()
+                record = (entry / 'bundle.json').read_bytes()
+                builds = len(self.builds())
+                with self.fail_final_check(port, existing=True):
+                    with self.assertRaisesRegex(artifacts.ArtifactError, 'injected'): self.build()
+                self.assertEqual(self.entries(), [entry / 'bundle.json'])
+                self.assertEqual((entry / 'bundle.json').read_bytes(), record)
+                self.assertEqual(len(self.builds()), builds)
+                bundle._load(entry)
 
     def test_staging_rejects_a_copied_symlink_without_changing_its_target(self):
         artifact = self.build()

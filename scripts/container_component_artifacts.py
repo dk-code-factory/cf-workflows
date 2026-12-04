@@ -4,6 +4,7 @@ The existing CLI cache is read and verified, never extended or rewritten. A
 separate cache binds its bytes to canonical static guardians from the same Git
 archive. No artifact is executed. Consumers explicitly stage independent copies.
 """
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -50,7 +51,7 @@ def _read_json(path):
 
 
 def _elf(path, machine):
-    """Check complete ELF64 program headers, including absence of PT_INTERP."""
+    """Check canonical static ELF64 headers and bounded uncompressed sections."""
     artifacts._regular(path, 0o555)
     data = path.read_bytes()
     _require(len(data) >= 64 and data[:7] == b'\x7fELF\x02\x01\x01',
@@ -65,6 +66,31 @@ def _elf(path, machine):
     for index in range(count):
         _require(struct.unpack_from('<I', data, offset + index * entry_size)[0] != 3,
                  'guardian must be static (no PT_INTERP)')
+    section_offset = struct.unpack_from('<Q', data, 40)[0]
+    section_size, section_count, names_index = struct.unpack_from('<HHH', data, 58)
+    if section_offset == 0:
+        _require(section_count == 0 and names_index == 0 and section_size in (0, 64),
+                 'guardian ELF section headers differ')
+    else:
+        # Canonical stripped guardians use ordinary ELF64 sections, not extended
+        # section numbering or compressed sections. Reject unsupported encodings.
+        _require(section_offset >= 64 and section_size == 64 and 0 < section_count < 0xff00
+                 and names_index < section_count
+                 and section_offset + section_size * section_count <= len(data),
+                 'guardian ELF section headers differ')
+        sections = [struct.unpack_from('<IIQQQQIIQQ', data, section_offset + index * section_size)
+                    for index in range(section_count)]
+        _require(not any(sections[0]), 'guardian ELF initial section must be null')
+        for name, kind, flags, _, start, size, _, _, _, _ in sections:
+            _require(start < 1 << 63 and size < 1 << 63 and not flags & 0x800
+                     and (kind == 8 or start + size <= len(data)),
+                     'guardian ELF section data differs')
+        if names_index:
+            names = sections[names_index]
+            _require(names[1] == 3, 'guardian ELF section names must use a string table')
+            strings = data[names[4]:names[4] + names[5]]
+            _require(all(name < len(strings) and b'\0' in strings[name:]
+                         for name, *_ in sections), 'guardian ELF section name index differs')
     return _digest(data)
 
 
@@ -199,7 +225,8 @@ def build_bundle(repository, commit, cli, cache, *, build_timeout_seconds=600, l
     _require(found is not None, 'bundle build requires Go')
     go = Path(found).resolve(strict=True)
     environments = _environments(cache, go)
-    with artifacts._archive(repository, commit) as (source, fingerprint):
+    with ExitStack() as source_scope:
+        source, fingerprint = source_scope.enter_context(artifacts._archive(repository, commit))
         cli_record = _cli_record(cli, commit, fingerprint)
         compilers = {arch: _compiler(go, env, source) for arch, env in environments.items()}
         expected = {'commit': commit, 'source_fingerprint': fingerprint, 'cli': cli_record,
@@ -209,11 +236,12 @@ def build_bundle(repository, commit, cli, cache, *, build_timeout_seconds=600, l
         key = _digest(artifacts._json(expected))
         entry = cache / key
         with artifacts._lock(cache / (key + '.lock'), lock_timeout_seconds):
-            if entry.exists() or entry.is_symlink():
-                _load(entry, expected)
-            else:
-                staged = Path(tempfile.mkdtemp(prefix='.' + key + '-', dir=cache))
-                try:
+            staged = None
+            try:
+                if entry.exists() or entry.is_symlink():
+                    _load(entry, expected)
+                else:
+                    staged = Path(tempfile.mkdtemp(prefix='.' + key + '-', dir=cache))
                     guardians = staged / 'guardians'
                     guardians.mkdir()
                     shutil.copyfile(cli, staged / 'agent-workflow', follow_symlinks=False)
@@ -243,16 +271,20 @@ def build_bundle(repository, commit, cli, cache, *, build_timeout_seconds=600, l
                     _require(_cli_record(cli, commit, fingerprint) == cli_record, 'CLI changed during build')
                     _require({a: _compiler(go, e, source) for a, e in environments.items()} == compilers,
                              'Go toolchain changed during guardian build')
+                _require(_cli_record(cli, commit, fingerprint) == cli_record, 'CLI changed during lookup')
+                _require({a: _compiler(go, e, source) for a, e in environments.items()} == compilers,
+                         'Go toolchain changed during bundle lookup')
+                _load(staged if staged is not None else entry, expected, check_key=staged is None)
+                # Archive exit independently checks source again. Finish it under
+                # this key's lock before exposing an operation-owned new entry.
+                source_scope.close()
+                if staged is not None:
                     os.rename(staged, entry)
-                finally:
-                    if staged.exists():
-                        artifacts._writable(staged)
-                        shutil.rmtree(staged)
-            _require(_cli_record(cli, commit, fingerprint) == cli_record, 'CLI changed during lookup')
-            _require({a: _compiler(go, e, source) for a, e in environments.items()} == compilers,
-                     'Go toolchain changed during bundle lookup')
-            _load(entry, expected)
-            return entry
+                return entry
+            finally:
+                if staged is not None and staged.exists():
+                    artifacts._writable(staged)
+                    shutil.rmtree(staged)
 
 
 def stage_bundle(bundle, destination):

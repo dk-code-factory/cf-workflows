@@ -46,12 +46,18 @@ inspection 60 seconds, Git archive inspection 60 seconds, and the cache lock
 30 seconds. The build deadline and lock deadline can be shortened explicitly.
 Guardians must be executable regular static little-endian ELF64 files with
 complete program headers, the correct machine (62/183), and no PT_INTERP.
+Ordinary section tables must have complete bounded headers, bounded file-backed
+data and valid section-name string-table references. Canonical stripped output
+uses neither extended section numbering nor compressed sections; those encodings
+are refused. A file without a section table must declare zero sections/names.
 Missing, extra, symlinked, mode-changed or hash-changed entries fail on reuse;
 the adapter never repairs an existing rejected entry in place.
 
 A separate input-key lock serializes builders. Only a complete verified bundle
-is renamed into the cache. Files have mode 0555 or 0444, directories 0555;
-failed or timed-out builds leave no published bundle. Staging verifies the
+is renamed into the cache, after all CLI/compiler checks and the independent
+archive-exit source check complete under that key's lock. Files have mode 0555 or
+0444, directories 0555; failed or timed-out builds leave no new published bundle.
+A failed lookup leaves a preexisting valid entry untouched. Staging verifies the
 bundle, copies into a private sibling directory, verifies again, then renames
 into an absent consumer directory. Copies have independent inodes, so making
 one consumer's copy writable cannot change another consumer or the cache.
