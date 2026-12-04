@@ -87,6 +87,8 @@ class Engine:
         self.started.append(copy.deepcopy(workflow))
         [path] = list((self.case.retained / 'workflows').glob('*.json'))
         saved = derived_package.read(path)
+        assert type(saved['schema_version']) is int and saved['schema_version'] == 1
+        assert saved['kind'] == 'installed_workflow_request' and 'version' not in saved
         assert saved['attempted'] and saved['workflow'] == workflow
         assert 'expected_pure_identity' in workflow and 'expected_identity' in workflow
         request = workflow['intent']['inputs']['request']
@@ -344,7 +346,14 @@ class FeedbackRead(Fixture):
                 recovery.backup(self.state, backup, install=self.install)
         saved = derived_package.read(path)
         mutations = (
-            lambda v: v.update(version=True),
+            lambda v: v.update(schema_version=True),
+            lambda v: v.update(schema_version='1'),
+            lambda v: v.update(schema_version=2),
+            lambda v: v.update(kind='installed_session_request'),
+            lambda v: v.pop('kind'),
+            lambda v: (v.pop('kind'), v.update(version=v.pop('schema_version'))),
+            lambda v: v.update(unexpected=True),
+            lambda v: v.update(attempted=1),
             lambda v: v['binding'].update(request_inputs_digest='wrong'),
             lambda v: v['binding']['pure'].update(inputs_digest='a' * 64),
             lambda v: v['binding']['pure'].update(request_digest='a' * 64),
@@ -359,6 +368,8 @@ class FeedbackRead(Fixture):
             derived_package.write(path, changed)
             with self.subTest(mutate=mutate), self.assertRaises(recovery.RecoveryError):
                 recovery.audit(self.state / 'cf-workflows')
+            with self.subTest(mutate=mutate):
+                self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
         derived_package.write(path, saved)
         staging = path.parent / '.pending-abandoned'
         staging.write_bytes(b'incomplete workflow reservation')

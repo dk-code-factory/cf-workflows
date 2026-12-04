@@ -45,8 +45,9 @@ def validate(record, root, scope, *, archive=False):
     """
     at = 'workflow_reservation'
     bounded(record)
-    admission.fields(record, at, ('version', 'binding', 'workflow', 'attempted'), ('configured',))
-    admission.require(type(record['version']) is int and record['version'] == 1 and
+    admission.fields(record, at, ('schema_version', 'kind', 'binding', 'workflow', 'attempted'), ('configured',))
+    admission.require(type(record['schema_version']) is int and record['schema_version'] == 1 and
+                      record['kind'] == 'installed_workflow_request' and
                       type(record['attempted']) is bool, at, 'invalid original workflow reservation')
     binding = admission.fields(record['binding'], at + '.binding',
         ('scope', 'prepared_digest', 'workflow', 'pure', 'request_inputs_digest', 'identity'))

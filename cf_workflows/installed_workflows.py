@@ -183,7 +183,8 @@ class FeedbackReadTransport(SemanticTransport):
                     'workflow_reservation', 'original workflow request or capture changed')
                 workflow = saved['workflow']
             else:
-                saved = {'version': 1, 'binding': binding, 'workflow': workflow, 'attempted': False}
+                saved = {'schema_version': 1, 'kind': 'installed_workflow_request',
+                         'binding': binding, 'workflow': workflow, 'attempted': False}
                 installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
                 derived_package.write(path, saved)
             if not saved['attempted']:
