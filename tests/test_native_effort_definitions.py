@@ -16,11 +16,12 @@ class Definitions(PreflightFixture):
     def record(self, agents):
         selected = ['review' if agent is None else {'task':'review','agent':agent} for agent in agents]
         result = admission.prepare(request=self.request, configuration=None,
-            invocation={'options':{'tasks':[], 'finalizers':[], 'reviewers':selected}},
+            invocation={'options':{'tasks':[{'stage':'reviews'}], 'finalizers':[], 'reviewers':selected}},
             deployment=self.deployment, roles=dk_pr_fix.role_catalog(self.clean),
             roots={'repository':self.repo, dk_pr_fix.INSTALL_ROOT:self.clean})
         self.assertEqual(result['preflight'], 'prepared', result)
         self.assertEqual(result['structural'], 'pending')
+        self.assertEqual(len(result['prepared']['tasks']), len(agents))
         return result['prepared']
 
     def source(self):
