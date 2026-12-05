@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "entry": "dk-pr-feedback-reply",
+  "workflow": "workflows/feedback-reply.yml",
+  "work_seconds": 45,
+  "cleanup_seconds": 15,
+  "cap_seconds": 60,
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "alignment_gate",
+    "claim",
+    "native_accept",
+    "task_status",
+    "publication_list",
+    "publication_prepare",
+    "claim"
+  ],
+  "runtime_binding": null,
+  "image_receipt_compatibility": null,
+  "image_id": "bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
+  "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
+  "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
+  "original_contract_sha256": "53c9e1e01be7c5c1b1638d22b1b0153f96b916160504940487d051dfd8e8c752",
+  "d2_sha256": "1e6ba60732ac83bc4e6c7143ccabbfefab62d3b93b6468a2851eb294689c2350",
+  "hook_sha256": "5091464b09b2902f2aaf0254c1ff2f240ead6b78cc58de921cea16fa75995cb7",
+  "files": {
+    "README.md": "b10312f0eb1eba4f92f741f7a412dfdf8a456ff25828ba609f9ab5b376d6523b",
+    "contract.json": "41083d9f967da0abe76ef932e8fd92b5859fd3675dc346ba5409b832d06120c0",
+    "expected-gh.json": "813caa8c2a3af8d732afc13c715a67dfc633acf630eb353d4662bf4383c61e2d",
+    "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
+  }
+}

@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "public-reply-runtime-protocol-contract", "tier": "unit", "selectors": ["test_public_entry_reply_runtime.ReplyRuntimeProtocol"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "public-reply-runtime-helper-barrier", "tier": "unit", "selectors": ["test_public_entry_reply_runtime.ReplyRuntimeHelperBarrier"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "public-entry-reply-codex-granted-audience-held", "tier": "component", "selectors": ["test_public_entry_reply_runtime.InstalledPublicReplyRuntime"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "ci-grant-image-prerequisite", "tier": "unit", "selectors": ["test_ci_grant_image_prerequisite.ImagePrerequisite"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-runtime-registry-capture", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryCapture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-runtime-registry-refusal", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryRefusal"], "timeout_seconds": 30, "requires_engine": false},

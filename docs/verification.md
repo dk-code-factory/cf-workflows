@@ -15,6 +15,18 @@ CI/reply overrides and actual runtime qualification remain separate. The raw
 producer-info JSON preserves two original trailing-space lines for byte identity;
 code-only whitespace validation is recorded separately from that raw evidence.
 
+The two `public-reply-runtime-*` unit groups exercise the original granted reply
+helper sequence and a closed responder/audience MODEL protocol. The exact nine
+helpers leave one genuine prepared intent and an independent audience claim held,
+with no accepted audience, publication effect, receipt or lock. Their literal gh
+transcript is frozen from source before proof. The separately selected
+`public-entry-reply-codex-granted-audience-held` component retains45s work plus15s
+cleanup and inherited D2 ownership. It has not run and refuses until the inherited
+6770/current014a pin and P1 content-receipt compatibility prerequisites receive
+separate reviewed bindings. P1 content verification is no runtime qualification.
+Default empty-reply terminal/Claude, address, CI and final Main remain separate.
+See [the reply fixture](../tests/fixtures/public_entry_reply/README.md).
+
 The `public-read-runtime-codex-terminal` and `public-read-runtime-claude-ingress`
 component pieces reuse the owned F03f boundary and the unchanged original public
 read graph. The first requires eight actual helper executes, one native
