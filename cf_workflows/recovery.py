@@ -514,7 +514,7 @@ _DRAFTING_ROLE_PROMPT = ('Read the diff, repository guidance, commit template an
                        '`max_line_length` fallbacks and use [the field conventions](../../../../runtime/'
                        'dk-commit-message/references/field-schema.md) when repository formatting rules leave a '
                        'choice open.\n\n')
-_DRAFTING_CONTRACT = 'Return the draft in deliverables.draft and propose no operations: the helper derives the one exact '
+_DRAFTING_CONTRACT = ('Return the draft in deliverables.draft and propose no operations: the helper derives the one exact '
     'publication intent from the accepted draft and publishes it only under separate authority. Do not write, '
     'commit or publish. A description or issue draft is {title, body, template, omitted: [{section, reason}], '
     'claims: [{text, sources}], questions, summary}; a disabled title or body is null. A commit message draft is '
@@ -523,7 +523,7 @@ _DRAFTING_CONTRACT = 'Return the draft in deliverables.draft and propose no oper
     'source and a reproduction section a reproduction source. Name only issues and URLs the evidence names, pin '
     'code links to a full commit SHA, use no path:line reference, template comment or tool attribution, follow '
     'the governing template (name it in template) or the fallback sections, keep every quoted phrase of the '
-    'request verbatim and keep the current Decisions section unchanged.'
+    'request verbatim and keep the current Decisions section unchanged.')
 
 
 def _drafting_context(context, settings):
