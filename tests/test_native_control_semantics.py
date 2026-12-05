@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cf_workflows import acceptance, admission, dk_pr_fix, reviewers, semantic
+from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, reviewers, semantic
 from test_dk_pr_fix import FakeTransport, PreflightFixture
 from test_semantic import Engine, verdict
 
@@ -161,6 +161,28 @@ class Controls(PreflightFixture):
         self.held(moved)
         self.assertTrue(all(x['key'] != y['key'] for x,y in zip(acceptance.units(moved), new)))
         self.assertEqual(transport.calls['validator_session'], 1)
+
+    def test_composed_original_review_uses_same_closed_units_and_hold(self):
+        selected = [{'task':'review','agent':{'model':'composed-request','reasoning_effort':'medium'}}]
+        transport = FakeTransport()
+        observations = []
+        def respond(task):
+            observations.append(copy.deepcopy(task))
+            return verdict('accepted')(task)
+        transport.configured.update(validator_session=respond, open_input_gate=self.engine.open,
+            input_gates=lambda request_id: [])
+        result = dk_pr_review.preflight(request=self.request, configuration=None,
+            invocation={'options':{'reviewers':selected}}, deployment=self.deployment,
+            repository=self.repo, home=self.home, install=self.clean, transport=transport,
+            ledger=self.ledger)
+        self.held(result)
+        [control] = result['admission_input']['custom']['native_controls']
+        self.assertEqual(control['requested'], selected[0]['agent'])
+        self.assertEqual(control['path'], 'invocation.options.reviewers[0].agent')
+        self.assertEqual(observations[0]['input'], result['admission_input'])
+        self.assertEqual(transport.calls['validator_session'], 1)
+        self.assertLessEqual(set(transport.calls), {'capabilities','input_gates','validator_session'})
+        self.assertFalse(self.home.exists())
 
     def test_closed_shapes_other_custom_inputs_and_nonreview_refuse_before_session(self):
         for agent in [None, [], {'provider':'claude'}, {'model':''}, {'model':'${{ inputs.model }}'},
