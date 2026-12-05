@@ -29,6 +29,10 @@ def identity(info):
     return (info.st_dev, info.st_ino, info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
 
 
+class _DelegatedEvidenceDeadline(BaseException):
+    """Unwind only the original failure collector's catch-and-continue blocks."""
+
+
 class OwnedDirectory:
     """No implicit deletion; only this boundary's verified finish can release it."""
     def __init__(self, prefix):
@@ -79,7 +83,7 @@ class WitnessBoundary(FeedbackBoundary):
         self.receipt['witness_preservation'] = {'reason': self.preserve_reason, 'base': str(self.base)}
 
     @contextmanager
-    def bounded(self, end):
+    def bounded(self, end, *, abort_delegated=False):
         """One-shot local alarm, never a new allowance after a parent returns."""
         entered = time.monotonic()
         handler, timer = signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)
@@ -90,6 +94,8 @@ class WitnessBoundary(FeedbackBoundary):
             raise TimeoutError('retained witness deadline exhausted')
         def expired(*_):
             self.deny('deadline-exhausted')
+            if abort_delegated:
+                raise _DelegatedEvidenceDeadline()
             raise TimeoutError('retained witness deadline exhausted')
         try:
             signal.signal(signal.SIGALRM, expired)
@@ -349,8 +355,12 @@ class WitnessBoundary(FeedbackBoundary):
             self.snapshot_witness('failure')
             # Original evidence keeps its own phase budget, capped by the same
             # retained absolute end; unlike new raw copies, this is not a .25s phase.
-            with self.bounded(self.stopped_end):
-                return super().capture_failure_evidence()
+            try:
+                with self.bounded(self.stopped_end, abort_delegated=True):
+                    return super().capture_failure_evidence()
+            except _DelegatedEvidenceDeadline:
+                # Convert only after the original collector has fully unwound.
+                raise TimeoutError('retained delegated evidence deadline exhausted') from None
         finally:
             self.stopped_end = prior
 

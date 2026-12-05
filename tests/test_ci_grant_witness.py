@@ -295,9 +295,9 @@ class Capture(Fixture):
                 entered, parent_timers = [], []
                 bounded = c.bounded
                 @contextmanager
-                def observe_parent(end):
+                def observe_parent(end, **options):
                     parent_timers.append(signal.getitimer(signal.ITIMER_REAL)[0])
-                    with bounded(end): yield
+                    with bounded(end, **options): yield
                 def original_io(kind):
                     if phase == kind:
                         entered.append((kind, signal.getitimer(signal.ITIMER_REAL)[0]))
