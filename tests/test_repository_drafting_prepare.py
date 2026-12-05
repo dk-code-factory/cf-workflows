@@ -1,5 +1,8 @@
 """Compiler-only local drafting; real Git, helper artifacts and nullable protocol Ledger."""
+import base64
 import copy
+import hashlib
+import os
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -90,6 +93,13 @@ class RepositoryCompiler(Fixture):
         self.assertIn('staged original change', sources['diff:staged']['text'])
         self.assertIn('unstaged original change', sources['diff:unstaged']['text'])
         self.assertIn('new.txt', sources['untracked']['text'])
+        raw = ctx['evidence']['changes']['raw']
+        originals = {base64.b64decode(row['path_base64']): row for row in raw['untracked']}
+        original = originals[b'new.txt']
+        self.assertEqual(original['kind'], 'regular')
+        self.assertEqual(base64.b64decode(original['content']['data']), b'untracked original note\n')
+        self.assertEqual(original['content']['bytes'], len(b'untracked original note\n'))
+        self.assertEqual(original['content']['sha256'], hashlib.sha256(b'untracked original note\n').hexdigest())
         self.assertIn('changed stuff', sources['history']['text'])
         self.assertIn('repository subject', sources['commit-template']['text'])
         self.assertIn('guidance:AGENTS.md', sources)
@@ -114,6 +124,13 @@ class RepositoryCompiler(Fixture):
                     action.handle('invoke', {'protocol': 'action-v1', 'phase': phase,
                         'input': {'operation': 'claim', 'payload': {'plan': result['output']['plan']}},
                         'context': {'operation_key': 'claim', 'execution_fingerprint': 'exec-repository'}}, self.root)
+        (self.root / 'new.txt').write_bytes(b'changed after immutable preparation\n')
+        (self.root / 'new.txt').unlink()
+        saved = read_artifact(self.root, result['output']['plan'])
+        self.assertEqual(saved, plan)
+        retained = {base64.b64decode(row['path_base64']): row for row in
+            saved['snapshot']['drafting']['evidence']['changes']['raw']['untracked']}
+        self.assertEqual(base64.b64decode(retained[b'new.txt']['content']['data']), b'untracked original note\n')
 
     def test_closed_subject_controls_and_context_refuse_before_ledger(self):
         from prfix import repository_drafting as local
