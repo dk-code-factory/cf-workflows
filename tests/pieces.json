@@ -4549,6 +4549,51 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "profile-cold-raw-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_profile_cold_raw_retention.RawRetention"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-profile-cold-codex-local",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_profile_cold_engine.ClaudeProfileCold.test_codex_host_local_genuine_transcript"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-profile-cold-codex-one-read-child",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_profile_cold_engine.ClaudeProfileCold.test_codex_host_one_read_child_genuine_transcript"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-profile-cold-claude-local",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_profile_cold_engine.ClaudeProfileCold.test_claude_host_local_genuine_transcript"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-profile-cold-claude-one-read-child",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_profile_cold_engine.ClaudeProfileCold.test_claude_host_one_read_child_genuine_transcript"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
     }
   ]
 }
