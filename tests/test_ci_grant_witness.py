@@ -1,0 +1,272 @@
+"""Pure real filesystem/lifecycle witness contracts; no engine or image execution."""
+from contextlib import contextmanager
+import gc
+import importlib.util
+import io
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import unittest
+import weakref
+from unittest.mock import patch
+
+import dk_pr_fix  # checked-in helper import path only
+from prfix.core import Ledger, state_directory
+from cf_workflows import admission, recovery
+from tests.ci_grant_witness import WitnessBoundary, OwnedDirectory, FIXTURE, sha
+from tests.installed_feedback_component import FeedbackBoundary
+from tests.installed_session_component import Leaf
+
+COMMAND = ('api', '--hostname', 'github.com', '--method', 'GET', 'user')
+spec = importlib.util.spec_from_file_location('witness_fixture_stub', FIXTURE / 'fake_gh.py')
+stub = importlib.util.module_from_spec(spec); spec.loader.exec_module(stub)
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.saved_handler, self.saved_timer = signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)
+        self.entered = time.monotonic()
+        self.storage = tempfile.TemporaryDirectory(prefix='witness-evidence-')
+        self.addCleanup(self.restore)
+        self.components = []
+        self.environment = patch.dict(os.environ, {'CF_PLAN_ENGINE': sys.executable,
+            'CF_F03F_RECEIPTS': self.storage.name})
+        self.environment.start(); self.addCleanup(self.environment.stop)
+
+    def restore(self):
+        signal.setitimer(signal.ITIMER_REAL, 0); signal.signal(signal.SIGALRM, self.saved_handler)
+        for component in self.components:
+            if getattr(component, 'short_tmp_fd', None) is not None:
+                os.close(component.short_tmp_fd); component.short_tmp_fd = None
+            for path in (component.base, getattr(component, 'short_tmp', component.base)):
+                if path.exists(): shutil.rmtree(path)
+        self.storage.cleanup()
+        if self.saved_timer[0]:
+            signal.setitimer(signal.ITIMER_REAL, max(.001, self.saved_timer[0] - (time.monotonic() - self.entered)), self.saved_timer[1])
+
+    def make(self, case=None):
+        case = case or unittest.TestCase()
+        component = WitnessBoundary(case); self.components.append(component)
+        component.completed = True
+        component.namespace.mkdir(parents=True, mode=0o700)
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(component.namespace)}):
+            state_directory(component.workspace, create=True)
+        descriptor = component.workspace / '.fixture-observations/scenario.json'
+        descriptor.parent.mkdir(mode=0o700)
+        descriptor.write_bytes((FIXTURE / 'ci-success-v1.descriptor.json').read_bytes()); descriptor.chmod(0o444)
+        component.reserve_fixture_witness('ci-success-v1', (COMMAND,))
+        self.emit(component)
+        return component
+
+    def emit(self, component):
+        return stub.execute(list(COMMAND), b'', descriptor=component.reservation['descriptor'],
+                            manifests=FIXTURE, log=component.reservation['log'])
+
+    def stopped(self, component, seconds=2):
+        component.cleanup_end = min(component.started + 60, time.monotonic() + 15)
+        component.stopped_end = time.monotonic() + seconds
+
+    @contextmanager
+    def no_runtime(self, stable=None):
+        with patch.object(Leaf, 'leftovers', return_value=[]), \
+                patch.object(FeedbackBoundary, 'capture_stable', side_effect=stable or (lambda *_: {})):
+            yield
+
+
+class Lifecycle(Fixture):
+    def test_unsafe_finish_preserves_original_base_log_and_primary_failure(self):
+        parent = self
+        class FailingCase(unittest.TestCase):
+            def runTest(inner):
+                c = parent.make(inner); c.work_failed = True
+                (c.reservation['log'].parent / 'unknown').write_bytes(b'original unknown')
+                inner.fail('original work sentinel')
+        result = unittest.TestResult()
+        with self.no_runtime(), patch('sys.stdout', new=io.StringIO()): FailingCase().run(result)
+        c = self.components[-1]
+        self.assertEqual(len(result.failures), 1); self.assertIn('original work sentinel', result.failures[0][1])
+        self.assertEqual(result.errors, [])
+        self.assertTrue(c.base.exists(), 'original base deleted after witness refusal')
+        self.assertTrue(c.reservation['log'].is_file(), 'original witness deleted after refusal')
+        self.assertEqual((c.reservation['log'].parent / 'unknown').read_bytes(), b'original unknown')
+        self.assertIsInstance(c.temp, OwnedDirectory); self.assertFalse(c.temp.allowed)
+
+    def test_abandoned_setup_survives_real_automatic_finalization(self):
+        # Real Leaf constructor and actual object collection: no finish or cleanup monkeypatch.
+        case = unittest.TestCase(); component = WitnessBoundary(case)
+        base, scratch, scratch_fd = component.base, component.short_tmp, component.short_tmp_fd
+        token = base / 'setup-sentinel'; token.write_bytes(b'original setup bytes')
+        reference = weakref.ref(component.temp)
+        os.close(scratch_fd); component.short_tmp_fd = None
+        handler, timer = component.previous_handler, component.previous_alarm
+        del component, case
+        gc.collect()
+        signal.setitimer(signal.ITIMER_REAL, 0); signal.signal(signal.SIGALRM, handler)
+        if timer[0]: signal.setitimer(signal.ITIMER_REAL, timer[0], timer[1])
+        try:
+            self.assertIsNone(reference(), 'allocation still referenced; finalizer not exercised')
+            self.assertTrue(token.exists(), 'actual automatic finalizer deleted original setup evidence')
+            self.assertEqual(token.read_bytes(), b'original setup bytes')
+        finally:
+            if base.exists(): shutil.rmtree(base)
+            shutil.rmtree(scratch)
+
+    def test_success_disposes_only_after_full_parent_receipt_and_final_copy(self):
+        c = self.make(); source = c.reservation['log']; raw = source.read_bytes()
+        with self.no_runtime(), patch('sys.stdout', new=io.StringIO()): c.finish()
+        self.assertFalse(c.base.exists()); self.assertEqual(c.receipt['base_disposal'], 'removed')
+        self.assertTrue((c.evidence / 'receipt.json').is_file())
+        self.assertTrue((c.evidence / 'fixture-gh-deletion-decision.json').is_file())
+        self.assertTrue(any(Path(r['path']).read_bytes() == raw for r in c.witnesses if r['status'] == 'captured'))
+
+    def test_holder_denies_direct_cleanup_and_legacy_factory_retains_default(self):
+        c = self.make(); self.assertFalse(c.temp.cleanup()); self.assertTrue(c.base.exists())
+        legacy = Leaf.__new__(Leaf); legacy.temp = legacy._temporary_directory('legacy-witness-contract-')
+        legacy.base = Path(legacy.temp.name)
+        self.assertIsInstance(legacy.temp, tempfile.TemporaryDirectory)
+        legacy._dispose_base(); self.assertFalse(legacy.base.exists())
+
+    def test_post_parent_decision_fsync_is_interruptible_with_zero_previous_alarm(self):
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('post-parent original work sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.work_failed = True
+        real = c.immutable; visited = []
+        def decision(name, raw):
+            if name == 'fixture-gh-deletion-decision.json':
+                visited.append(name)
+                with patch('tests.ci_grant_witness.os.fsync', side_effect=lambda *_: signal.pause()):
+                    return real(name, raw)
+            return real(name, raw)
+        started = time.monotonic()
+        result = unittest.TestResult()
+        with self.no_runtime(), patch.object(c, 'immutable', side_effect=decision), patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('post-parent original work sentinel', result.failures[0][1])
+        self.assertEqual(visited, ['fixture-gh-deletion-decision.json'])
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertTrue(c.base.exists()); self.assertFalse(c.temp.allowed)
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+
+    def test_parent_receipt_timeout_and_stop_failure_keep_primary_and_base(self):
+        for injury in ('receipt', 'stop'):
+            class PrimaryCase(unittest.TestCase):
+                def runTest(inner): inner.fail('parent original work sentinel')
+            inner = PrimaryCase(); c = self.make(inner); c.work_failed = True
+            if injury == 'receipt':
+                context = patch.object(FeedbackBoundary, '_write_receipt', side_effect=lambda *_: signal.pause())
+            else:
+                context = patch.object(Leaf, 'leftovers', side_effect=AssertionError('original stopped proof failed'))
+            result = unittest.TestResult()
+            with self.no_runtime(), context, patch('sys.stdout', new=io.StringIO()): inner.run(result)
+            self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+            self.assertIn('parent original work sentinel', result.failures[0][1])
+            self.assertTrue(c.base.exists()); self.assertFalse(c.temp.allowed)
+            self.assertIsNotNone(c.preserve_reason)
+
+
+class Capture(Fixture):
+    def test_capture_precedes_material_assertion_and_keeps_partial_diagnostic(self):
+        c = self.make(); raw = b'{"partial":'; c.reservation['log'].write_bytes(raw)
+        def assert_first(_label):
+            self.assertEqual(Path(c.witnesses[-1]['path']).read_bytes(), raw)
+            raise AssertionError('original material failure')
+        with patch.object(FeedbackBoundary, 'capture_materials', side_effect=assert_first):
+            with self.assertRaisesRegex(AssertionError, 'original material failure'): c.capture_materials('first')
+        self.assertTrue(c.base.exists())
+        first = Path(c.witnesses[-1]['path']); self.assertEqual(first.stat().st_mode & 0o777, 0o400)
+        with self.assertRaises(ValueError): c.verdict(c.witnesses[-1])
+
+    def test_live_snapshots_are_exclusive_immutable_and_descriptor_bound(self):
+        c = self.make(); a = c.snapshot_witness('live'); b = c.snapshot_witness('live')
+        self.assertNotEqual(a['path'], b['path']); self.assertEqual(Path(a['path']).read_bytes(), Path(b['path']).read_bytes())
+        d = c.reservation['descriptor']; d.chmod(0o600); d.write_bytes(d.read_bytes()); d.chmod(0o444)
+        self.assertEqual(c.snapshot_witness('live')['status'], 'error'); self.assertIsNotNone(c.preserve_reason)
+
+    def test_link_mode_missing_fifo_oversize_and_foreign_descriptor_refuse(self):
+        for injury in ('mode', 'link', 'fifo', 'missing', 'oversize', 'descriptor'):
+            c = self.make(); source = c.reservation['log']; raw = source.read_bytes()
+            if injury == 'mode': source.chmod(0o666)
+            elif injury == 'link': os.link(source, c.base / 'other-link')
+            elif injury == 'fifo': source.unlink(); os.mkfifo(source)
+            elif injury == 'missing': source.unlink()
+            elif injury == 'oversize': source.write_bytes(b'x' * 131073)
+            else:
+                d = c.reservation['descriptor']; d.chmod(0o600)
+                d.write_bytes((FIXTURE / 'ci-failure-v1.descriptor.json').read_bytes()); d.chmod(0o444)
+            record = c.snapshot_witness('live')
+            self.assertEqual(record['status'], 'error', injury); self.assertIsNotNone(c.preserve_reason)
+            if injury == 'oversize': self.assertEqual(Path(record['path']).stat().st_size, 131072)
+            if injury == 'link': self.assertEqual((c.base / 'other-link').read_bytes(), raw)
+
+    def test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries(self):
+        c = self.make(); self.stopped(c, .08); c.receipt['final_stable_capture'] = {'status': 'captured'}
+        entered = []
+        def block(*_): entered.append(True); signal.pause()
+        with patch.object(FeedbackBoundary, 'leftovers', return_value=[]), \
+                patch('tests.ci_grant_witness.os.fsync', side_effect=block):
+            before = time.monotonic(); self.assertIn('fixture-witness-preserved', c.leftovers())
+        self.assertLess(time.monotonic() - before, .5); self.assertEqual(entered, [True])
+        self.assertTrue(c.reservation['log'].exists()); self.assertFalse(c.temp.allowed)
+        count = len(c.witnesses)
+        with patch.object(FeedbackBoundary, 'leftovers', return_value=[]): c.leftovers()
+        self.assertEqual(len(c.witnesses), count)
+
+    def test_alarm_restoration_and_expired_allowance_do_not_allocate_new_time(self):
+        c = self.make(); handler = lambda *_: None
+        signal.signal(signal.SIGALRM, handler); signal.setitimer(signal.ITIMER_REAL, 1, .7)
+        before = signal.getitimer(signal.ITIMER_REAL)[0]
+        with c.bounded(time.monotonic() + .1): pass
+        after, interval = signal.getitimer(signal.ITIMER_REAL)
+        self.assertIs(signal.getsignal(signal.SIGALRM), handler); self.assertGreater(after, .5)
+        self.assertLessEqual(after, before); self.assertEqual(interval, .7)
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        self.stopped(c, -1)
+        with patch.object(c, 'immutable') as write:
+            self.assertEqual(c.snapshot_witness('stopped')['status'], 'error'); write.assert_not_called()
+        self.assertTrue(c.base.exists())
+
+
+class Disposition(Fixture):
+    def test_exact_disposition_precedes_real_recovery_and_preserves_original_ledger(self):
+        c = self.make(); self.stopped(c)
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(c.namespace)}):
+            with Ledger(c.workspace, 'witness-clock', 'https://github.com/fixture/one-leaf/pull/17') as ledger:
+                ledger.deadline('original-clock', 60)
+        original_files = {p.relative_to(c.namespace).as_posix(): p.read_bytes() for p in c.namespace.rglob('*')
+                          if p.is_file() and p != c.reservation['log']}
+        prefix = 'mounted/' + 'a' * 64 + '/'
+        with self.assertRaisesRegex(recovery.RecoveryError, 'not retained'): recovery.audit(c.namespace, prefix=prefix)
+        c.finalize_witness(); self.assertTrue(c.eligible, c.preserve_reason)
+        recovery.audit(c.namespace, prefix=prefix)
+        self.assertEqual(original_files, {p.relative_to(c.namespace).as_posix(): p.read_bytes()
+                          for p in c.namespace.rglob('*') if p.is_file()})
+        self.assertTrue(c.base.exists())  # disposition is not deletion or backup.
+
+    def test_refused_foreign_duplicate_nonfinite_and_wrong_transcript_keep_original(self):
+        for injury in ('refused', 'foreign', 'duplicate', 'nonfinite', 'sequence'):
+            c = self.make(); self.stopped(c); path = c.reservation['log']; raw = path.read_bytes()
+            if injury == 'refused': raw = raw.replace(b'"accepted":true', b'"accepted":false')
+            elif injury == 'foreign': raw = raw.replace(b'ci-success-v1', b'ci-failure-v1')
+            elif injury == 'duplicate': raw = raw.replace(b'{', b'{"accepted":true,', 1)
+            elif injury == 'nonfinite': raw = raw.replace(b'"accepted":true', b'"accepted":NaN')
+            else: raw += raw
+            path.write_bytes(raw); c.finalize_witness()
+            self.assertFalse(c.eligible, injury); self.assertEqual(path.read_bytes(), raw)
+
+    def test_unknown_entry_and_post_unlink_failure_never_remove_application_state(self):
+        for injury in ('unknown', 'rmdir', 'write'):
+            c = self.make(); self.stopped(c); path = c.reservation['log']; original = path.read_bytes()
+            marker = c.namespace / '.owned-by-cf-workflows-dk-pr-fix'; before = marker.read_bytes()
+            if injury == 'unknown': (path.parent / 'unknown').write_bytes(b'keep me')
+            context = patch('tests.ci_grant_witness.os.rmdir', side_effect=OSError('refused')) if injury == 'rmdir' else \
+                      patch.object(c, 'immutable', side_effect=OSError('refused')) if injury == 'write' else patch.dict(os.environ, {})
+            with context: c.finalize_witness()
+            self.assertFalse(c.eligible); self.assertEqual(marker.read_bytes(), before); self.assertTrue(c.base.exists())
+            if injury == 'rmdir':
+                self.assertFalse(path.exists())
+                self.assertTrue(any(Path(r['path']).read_bytes() == original for r in c.witnesses if r['status'] == 'captured'))
+            else: self.assertTrue(path.exists())
