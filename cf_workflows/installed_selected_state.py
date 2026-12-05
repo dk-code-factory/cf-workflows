@@ -28,20 +28,51 @@ def digest(value):
 def _content(root,relative,mode,limit):
     dk_pr_fix._state_directory_chain(root)
     relative=admission.relative(relative,'selected.state')
-    path,_=admission.lookup(root,relative,'selected.state')
-    descriptor=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-    with os.fdopen(descriptor,'rb') as stream:
-        before=os.fstat(stream.fileno())
-        admission.require(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and
-            stat.S_IMODE(before.st_mode)==mode and before.st_size<=limit,
-            'selected.state','retained file mode, links or bound differ')
-        content=stream.read(limit+1)
-        after=os.fstat(stream.fileno());current=path.lstat()
-        identity=lambda info:(info.st_dev,info.st_ino,info.st_mode,info.st_nlink,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
-        admission.require(len(content)==before.st_size and identity(before)==identity(after)==identity(current),
-                          'selected.state','retained file changed during read')
-    dk_pr_fix._state_directory_chain(root)
-    return content
+    root=Path(root);names=(*root.parts[1:],*relative.split('/')[:-1])
+    descriptors=[];identities=[]
+    def identity(info):
+        return (info.st_dev,info.st_ino,info.st_mode,info.st_uid,info.st_gid)
+    def association():
+        for index,descriptor in enumerate(descriptors):
+            current=os.fstat(descriptor)
+            admission.require(identity(current)==identities[index][0],'selected.state','retained directory changed')
+            if index>=len(root.parts)-1:
+                admission.require((current.st_mtime_ns,current.st_ctime_ns)==identities[index][1],
+                                  'selected.state','retained directory changed during read')
+            if index:
+                linked=os.stat(names[index-1],dir_fd=descriptors[index-1],follow_symlinks=False)
+                admission.require(identity(linked)==identity(current),'selected.state','retained directory association changed')
+    try:
+        descriptor=os.open('/',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        descriptors.append(descriptor)
+        info=os.fstat(descriptor);identities.append((identity(info),(info.st_mtime_ns,info.st_ctime_ns)))
+        for index,name in enumerate(names,1):
+            descriptor=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=descriptors[-1])
+            descriptors.append(descriptor);info=os.fstat(descriptor)
+            admission.require(index<len(root.parts)-1 or info.st_uid==os.getuid(),
+                              'selected.state','retained directory owner differs')
+            identities.append((identity(info),(info.st_mtime_ns,info.st_ctime_ns)))
+        descriptor=os.open(relative.split('/')[-1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,
+                           dir_fd=descriptors[-1])
+        with os.fdopen(descriptor,'rb') as stream:
+            association()
+            before=os.fstat(stream.fileno())
+            admission.require(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and before.st_uid==os.getuid() and
+                stat.S_IMODE(before.st_mode)==mode and before.st_size<=limit,
+                'selected.state','retained file mode, links, owner or bound differ')
+            content=stream.read(limit+1)
+            after=os.fstat(stream.fileno())
+            current=os.stat(relative.split('/')[-1],dir_fd=descriptors[-1],follow_symlinks=False)
+            same=lambda info:(identity(info),info.st_nlink,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+            admission.require(len(content)==before.st_size and same(before)==same(after)==same(current),
+                              'selected.state','retained file changed during read')
+            association()
+        dk_pr_fix._state_directory_chain(root)
+        return content
+    except (FileNotFoundError,NotADirectoryError):
+        raise admission.AdmissionError('selected.state','missing or changed resource '+relative) from None
+    finally:
+        for descriptor in reversed(descriptors):os.close(descriptor)
 
 
 def read(root,relative):

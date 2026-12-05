@@ -44,6 +44,42 @@ class ClosedRecords(unittest.TestCase):
                         'injured':injured,'returned_outside_bytes':returned==content,
                         'same_digest':hashlib.sha256((outside/sha).read_bytes()).hexdigest()==sha}))
 
+    def test_nested_directory_restore_still_refuses_and_closes_held_descriptors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home=Path(directory);root=home/'request';root.mkdir()
+            parent=root/'selected-targets'/'capture'/'skill-inputs';parent.mkdir(parents=True)
+            leaf=parent/'bytes';leaf.write_bytes(b'original');leaf.chmod(0o600)
+            outside=home/'outside';original=os.open;opened=[];injured=False
+            def raced(path,flags,*args,**kwargs):
+                nonlocal injured
+                descriptor=original(path,flags,*args,**kwargs);opened.append(descriptor)
+                if not flags&os.O_DIRECTORY and Path(path).name=='bytes':
+                    self.assertIsNotNone(kwargs.get('dir_fd'),'leaf open must use held parent')
+                    parent.rename(outside);outside.rename(parent);injured=True
+                return descriptor
+            with patch.object(state.os,'open',side_effect=raced):
+                with self.assertRaisesRegex(admission.AdmissionError,'retained directory changed'):
+                    state._content(root,'selected-targets/capture/skill-inputs/bytes',0o600,8)
+            self.assertTrue(injured);self.assertEqual(leaf.read_bytes(),b'original')
+            for descriptor in opened:
+                with self.assertRaises(OSError):os.fstat(descriptor)
+
+    def test_missing_original_pool_byte_holds_until_exact_restored_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);content=b'original complete preparation'
+            sha=hashlib.sha256(content).hexdigest();relative='selected-preparation-blobs/'+sha
+            ref={'relative':relative,'sha256':sha,'size':len(content),'mode':0o600}
+            target={'manifest':{'key':'a'*64}}
+            with self.assertRaisesRegex(derived_package.SelectedCaptureMissing,'restore|missing'):
+                state.owned_bytes(root,ref,target)
+            self.assertFalse((root/relative).exists())
+            (root/'selected-preparation-blobs').mkdir();leaf=root/relative
+            leaf.write_bytes(b'changed complete preparation!');leaf.chmod(0o600)
+            with self.assertRaisesRegex(admission.AdmissionError,'restore original capture'):
+                state.owned_bytes(root,ref,target)
+            leaf.write_bytes(content)
+            self.assertEqual(state.owned_bytes(root,ref,target),content)
+
     def test_read_rejects_duplicate_json_modes_links_and_path_escape(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);path=root/'record.json'
