@@ -47,8 +47,11 @@ def configure_storage(environment, store, runtime_dir):
 class FeedbackBoundary(Leaf):
     host_target = 'codex'
 
+    def public_fixture(self):
+        return fixture
+
     def provider_fixture(self):
-        return fixture.FIXTURE / 'hold_codex.py'
+        return self.public_fixture().FIXTURE / 'hold_codex.py'
 
     def prepare_provider(self):
         bridge = self.workspace / 'bridge/hold_codex.py'
@@ -62,7 +65,7 @@ class FeedbackBoundary(Leaf):
         if boundary not in ('pending-reentry', 'stopped-restart', 'stopped-attention-reentry', 'public-canceled-restart'):
             raise ValueError('explicit fixed public boundary required')
         self.boundary = boundary
-        self.receipt.update(contract=fixture.check_contract(), boundary=boundary,
+        self.receipt.update(contract=self.public_fixture().check_contract(), boundary=boundary,
             transport='SCRIPTED Codex app-server HOLD fixture; no completion')
         self.evidence = Path(tempfile.mkdtemp(prefix='feedback-boundary-',
             dir=os.environ['CF_F03F_RECEIPTS'])).resolve()
@@ -76,7 +79,7 @@ class FeedbackBoundary(Leaf):
         self.environment['CF_WORKFLOWS_GITHUB_TOKEN'] = self.environment['INSTALLED_FIXTURE_TOKEN']
         self.namespace = dk_pr_fix.state_namespace(Path(self.environment['XDG_STATE_HOME']), self.workspace)
         self.request_key = installed_recovery.request_key({'workspace': str(self.workspace),
-            'request_id': self.request_id, 'skill': fixture.ENTRY})
+            'request_id': self.request_id, 'skill': self.public_fixture().ENTRY})
         self.retained = Path(self.environment['XDG_STATE_HOME']) / 'cf-workflows/installed-sessions' / self.request_key
 
     def configure_short_tmp(self):
@@ -327,24 +330,24 @@ class FeedbackBoundary(Leaf):
         actual = self.command('version', limit=3)
         self.case.assertEqual({k: actual[k] for k in ('commit', 'version', 'dirty', 'source_fingerprint')},
             {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
-             'source_fingerprint': fixture.ENGINE_FINGERPRINT})
+             'source_fingerprint': self.public_fixture().ENGINE_FINGERPRINT})
         self.receipt.update(source=runner.source_identity(Path(__file__).resolve().parents[1]),
             helper_sha256=digest(Path(__file__).read_bytes()),
-            fixture_helper_sha256=digest(Path(fixture.__file__).read_bytes()),
+            fixture_helper_sha256=digest(Path(self.public_fixture().__file__).read_bytes()),
             provider_fixture_sha256=digest(self.provider_fixture().read_bytes()),
             engine={'version': actual, 'sha256': digest(Path(self.cli).read_bytes()),
                     'bundle': json.loads((self.base / 'engine/bundle.json').read_bytes())})
         image_receipt_path = Path(os.environ['CF_F03F_IMAGE_RECEIPT']).resolve(strict=True)
         image_receipt = json.loads(image_receipt_path.read_bytes())
-        context = json.loads((fixture.FIXTURE / 'image-context.json').read_bytes())
+        context = json.loads((self.public_fixture().FIXTURE / 'image-context.json').read_bytes())
         self.case.assertIs(image_receipt['passed'], True)
         self.case.assertEqual(image_receipt['context'], context)
         self.case.assertEqual(image_receipt['leftover_containers'], [])
-        self.case.assertEqual(image_receipt['image_id'], fixture.IMAGE_ID)
-        self.case.assertIn(fixture.IMAGE, image_receipt['image']['RepoDigests'])
-        self.image = fixture.IMAGE
+        self.case.assertEqual(image_receipt['image_id'], self.public_fixture().IMAGE_ID)
+        self.case.assertIn(self.public_fixture().IMAGE, image_receipt['image']['RepoDigests'])
+        self.image = self.public_fixture().IMAGE
         self.receipt['image_prerequisite'] = {'path': str(image_receipt_path),
-            'sha256': digest(image_receipt_path.read_bytes()), 'image_id': fixture.IMAGE_ID, 'image_reference': self.image}
+            'sha256': digest(image_receipt_path.read_bytes()), 'image_id': self.public_fixture().IMAGE_ID, 'image_reference': self.image}
         self.podman = shutil.which('podman')
         self.case.assertIsNotNone(self.podman, 'explicit rootless Podman prerequisite')
         self.podman = str(Path(self.podman).resolve(strict=True))
@@ -375,36 +378,36 @@ class FeedbackBoundary(Leaf):
         for key in ('graphRoot', 'runRoot', 'graphDriverName', 'graphOptions'):
             self.case.assertEqual(current_info['store'][key], store[key])
         [current_image] = self.runtime('image', 'inspect', self.image)
-        self.case.assertEqual(current_image['Id'].removeprefix('sha256:'), fixture.IMAGE_ID.removeprefix('sha256:'))
+        self.case.assertEqual(current_image['Id'].removeprefix('sha256:'), self.public_fixture().IMAGE_ID.removeprefix('sha256:'))
         self.case.assertEqual(current_image['Config'], image_receipt['image']['Config'])
         self.receipt['storage_config_sha256'] = digest(storage.read_bytes())
         self.receipt['storage_config_path'] = str(storage)
         self.runtime_ready = True
         self.case.assertEqual(self.owned_containers(), [])
-        commits = fixture.seed(self.workspace)
+        commits = self.public_fixture().seed(self.workspace)
         self.case.assertEqual(commits, context['commits'])
         self.receipt['git'] = commits
         (self.workspace / '.fixture-observations').mkdir()
         bridge = self.prepare_provider()
-        configuration = {'agent-runtime': 'native', **fixture.deployment()}
+        configuration = {'agent-runtime': 'native', **self.public_fixture().deployment()}
         configuration['execution']['cleanup'] = 'strict'
         configuration['agents']['native'].update(command=str(bridge), model='configured-model',
             authentication={'mode': 'api-key', 'credential-env': 'INSTALLED_FIXTURE_TOKEN'})
         agents = self.workspace / 'agents.yml'
         agents.write_text(yaml.safe_dump(configuration, sort_keys=False))
         self.receipt['agents_sha256'] = digest(agents.read_bytes())
-        project = fixture.stage(self.base / 'project')
+        project = self.public_fixture().stage(self.base / 'project')
         self.command('plugin', 'build', '--target', self.host, '--output', str(self.base / 'built'), str(project), limit=8)
         self.installed = self.base / 'relocated installation'
         shutil.copytree(self.base / 'built/cf-workflows/plugins/cf-workflows', self.installed)
         read_only(self.installed); self.original = snapshot(self.installed)
         self.receipt['installation'] = self.original
         self.request_path = self.base / 'request.json'
-        self.request_path.write_bytes(fixture.canonical(fixture.public_request()))
+        self.request_path.write_bytes(self.public_fixture().canonical(self.public_fixture().public_request()))
         self.receipt['request_sha256'] = digest(self.request_path.read_bytes())
         binding = next(x for x in package.parse_descriptor((project / 'plugin.yaml').read_bytes())['skills']
-                       if x['name'] == fixture.ENTRY)
-        self.case.assertEqual(json.loads((self.installed / ('dispatchers/' + fixture.ENTRY + '.json')).read_bytes()),
+                       if x['name'] == self.public_fixture().ENTRY)
+        self.case.assertEqual(json.loads((self.installed / ('dispatchers/' + self.public_fixture().ENTRY + '.json')).read_bytes()),
                               package.dispatcher_manifest(project, binding, build_modes=True))
 
     def start_controller(self):
@@ -453,7 +456,7 @@ class FeedbackBoundary(Leaf):
         try:
             value = self.command('plugin', 'dispatch', '--plugin-root', str(self.installed),
                 '--workspace', str(self.workspace), '--request-id', self.request_id,
-                '--request-file', str(self.request_path), fixture.ENTRY, limit=30)
+                '--request-file', str(self.request_path), self.public_fixture().ENTRY, limit=30)
             self.receipt.setdefault('public_dispatches', []).append({'label': label,
                 'started_monotonic': started, 'started_unix': stamp,
                 'finished_monotonic': time.monotonic(), 'response': value})
@@ -540,7 +543,7 @@ class FeedbackBoundary(Leaf):
         if not isinstance(run_id, str) or not re.fullmatch('[0-9a-f]{32}', run_id):
             raise ValueError('public dispatcher did not return a known original root')
         expected = {'version': 1, 'id': run_id, 'origin_run_id': run_id,
-            'execution_generation': 1, 'workflow_ref': fixture.WORKFLOW,
+            'execution_generation': 1, 'workflow_ref': self.public_fixture().WORKFLOW,
             'native_plan_sha': status['plan_identity']}
         root = self.owned_get('/runs/' + run_id, expected, **({'until': until} if until is not None else {}))
         self.receipt['root_observation'] = root
@@ -628,12 +631,12 @@ class FeedbackBoundary(Leaf):
         self.case.assertEqual(saved['configured']['selected_role'], 'native')
         self.case.assertEqual(saved['configured']['selected_runtime'], 'codex-app-server@0.172.0')
         self.case.assertEqual(saved['workflow']['expected_identity'], saved['configured']['identity'])
-        self.case.assertEqual(saved['binding']['request_inputs_digest'], admission.digest(fixture.public_request()['inputs']))
+        self.case.assertEqual(saved['binding']['request_inputs_digest'], admission.digest(self.public_fixture().public_request()['inputs']))
         self.case.assertEqual(outer['scope']['workspace'], str(self.workspace))
         self.case.assertEqual(outer['scope']['original_root'], str(self.installed))
         self.case.assertEqual(outer['scope']['request_id'], self.request_id)
         self.case.assertEqual(values['package-receipt.json']['identity'], saved['binding']['identity'])
-        self.case.assertEqual(digest(fixture.canonical(values['private-request.json'])),
+        self.case.assertEqual(digest(self.public_fixture().canonical(values['private-request.json'])),
                               Path(saved['workflow']['intent']['inputs']['request']).stem)
         return saved
 
@@ -674,7 +677,7 @@ class FeedbackBoundary(Leaf):
 
     def require_one_root(self, snapshot, run_id):
         self.case.assertEqual([row['id'] for row in snapshot['roots']], [run_id])
-        self.case.assertEqual(snapshot['roots'][0]['workflow_ref'], fixture.WORKFLOW)
+        self.case.assertEqual(snapshot['roots'][0]['workflow_ref'], self.public_fixture().WORKFLOW)
         self.case.assertEqual(snapshot['admission_root_ids'], [run_id])
         for held in snapshot['provider_observations']:
             self.case.assertIs(held['report_emitted'], False)
@@ -716,7 +719,7 @@ class FeedbackBoundary(Leaf):
         self.case.assertEqual({key: record.get(key) for key in
             ('id', 'origin_run_id', 'execution_generation', 'native_plan_sha', 'status', 'workflow_ref')},
             {'id': run_id, 'origin_run_id': run_id, 'execution_generation': generation,
-             'native_plan_sha': plan_identity, 'status': status, 'workflow_ref': fixture.WORKFLOW})
+             'native_plan_sha': plan_identity, 'status': status, 'workflow_ref': self.public_fixture().WORKFLOW})
         files = {}
         for name, path, expected in (
                 ('agents', self.workspace / 'agents.yml', self.receipt['agents_sha256']),
@@ -954,7 +957,7 @@ class FeedbackBoundary(Leaf):
 
     def _write_receipt(self):
         path = self.evidence / 'receipt.json'
-        path.write_bytes(fixture.canonical(self.receipt) + b'\n')
+        path.write_bytes(self.public_fixture().canonical(self.receipt) + b'\n')
         print('INSTALLED_FEEDBACK_BOUNDARY_RECEIPT ' + str(path), flush=True)
 
     def finish(self):
