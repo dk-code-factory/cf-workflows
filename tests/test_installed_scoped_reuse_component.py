@@ -111,6 +111,45 @@ class ScopedReuseContracts(unittest.TestCase):
             changed = copy.deepcopy(assignment); changed[key] = {'changed': key}
             self.assertNotEqual(first, initial_candidate.render(changed, turns=8))
 
+    def test_native_prompt_preserves_original_base_schema_and_exact_engine_appendix(self):
+        component = ScopedPhase.__new__(ScopedPhase); component.case = self
+        component.installed = self.root / 'installed'
+        (component.installed / 'workflows').mkdir(parents=True)
+        original = fixture.original.package.ROOT / 'workflows/native.yml'
+        (component.installed / 'workflows/native.yml').write_bytes(original.read_bytes())
+        schema = yaml.safe_load(original.read_text())['schemas']['task-report']
+        candidate = {'prompt': 'Inspect the exact original assignment.', 'turns': 8}
+        # Independent expected packet, matching the actual native AgentTaskInput:
+        # the engine records output instructions before its later typed-input suffix.
+        appendix = ('Structured output contract:\n'
+            '- Return only valid JSON.\n'
+            '- Do not wrap the JSON in markdown.\n'
+            '- Do not include prose before or after the JSON.\n'
+            '- The JSON must match this schema:\n' +
+            json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + '\n')
+        native = {'prompt': candidate['prompt'] + '\n\n' + appendix, 'turns': 8,
+                  'output': {'format': 'json', 'schema': schema}}
+        component.assert_native_prompt(native, candidate)
+        changes = {
+            'base': {'prompt': native['prompt'].replace('exact original', 'different', 1)},
+            'base_only': {'prompt': candidate['prompt']},
+            'missing_appendix': {'prompt': candidate['prompt'] + '\n\n'},
+            'duplicate_appendix': {'prompt': native['prompt'] + appendix},
+            'extra_suffix': {'prompt': native['prompt'] + 'extra'},
+            'prose': {'prompt': native['prompt'].replace('only valid JSON', 'any text', 1)},
+            'schema': {'output': {'format': 'json', 'schema': {'type': 'string'}}},
+            'repair': {'output': {**native['output'], 'repair_attempts': 1}},
+            'turns': {'turns': 7},
+        }
+        changed_schema = copy.deepcopy(schema); changed_schema['additionalProperties'] = True
+        changes['matching_changed_schema_and_prompt'] = {
+            'output': {'format': 'json', 'schema': changed_schema},
+            'prompt': native['prompt'].replace('"additionalProperties": false',
+                                               '"additionalProperties": true', 1)}
+        for name, change in changes.items():
+            with self.subTest(name=name), self.assertRaises(AssertionError):
+                component.assert_native_prompt({**native, **change}, candidate)
+
     def test_action_observation_binds_actual_child_coordinates_to_new_root(self):
         workspace = self.root / 'workspace'; state = workspace / '.agent-workflow'; state.mkdir(parents=True)
         with sqlite3.connect(state / 'state.db') as db:
