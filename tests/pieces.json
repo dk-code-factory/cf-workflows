@@ -363,6 +363,16 @@
     {"id": "test-piece-discovery-oracle", "tier": "unit", "selectors": ["test_test_piece_catalog.DiscoveryOracle"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "test-piece-runner", "tier": "unit", "selectors": ["test_test_piece_runner.CliFixture", "test_test_piece_runner.PieceRunner"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "acceptance-receipt-reuse", "tier": "unit", "selectors": ["test_acceptance_receipt_reuse.AcceptanceReceiptReuse"], "timeout_seconds": 30, "requires_engine": false},
-    {"id": "acceptance-piece-plan", "tier": "unit", "selectors": ["test_acceptance_piece_plan.AcceptancePiecePlan"], "timeout_seconds": 30, "requires_engine": false}
+    {"id": "acceptance-piece-plan", "tier": "unit", "selectors": ["test_acceptance_piece_plan.AcceptancePiecePlan"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-report-acceptance", "tier": "unit", "selectors": ["test_main_fixture_reports.NativeReports"], "timeout_seconds": 60, "requires_engine": false},
+    {"id": "main-fixture-controller-configuration", "tier": "unit", "selectors": ["test_main_fixture_reports.ControllerConfiguration"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-github-boundary", "tier": "unit", "selectors": ["test_main_fixture_reports.GitHubBoundary"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-root-observation", "tier": "unit", "selectors": ["test_main_fixture_reports.RootObservation"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-cleanup-ownership", "tier": "unit", "selectors": ["test_main_fixture_reports.MainCleanup"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-fixture-bindings", "tier": "unit", "selectors": ["test_main_fixture_reports.FixtureBindings"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "main-fixture-controller-build-contract", "tier": "unit", "selectors": ["test_main_fixture_reports.ControllerBuild"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-full-main-codex", "tier": "e2e", "selectors": ["test_installed_main_engine.InstalledMainEngine.test_codex_full_default_main_original_root"], "timeout_seconds": 3780, "requires_engine": true},
+    {"id": "installed-full-main-claude", "tier": "e2e", "selectors": ["test_installed_main_engine.InstalledMainEngine.test_claude_full_default_main_original_root"], "timeout_seconds": 3780, "requires_engine": true},
+    {"id": "package-full-main-gate", "tier": "unit", "selectors": ["test_package.MainGate"], "timeout_seconds": 30, "requires_engine": false}
   ]
 }

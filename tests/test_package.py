@@ -4,7 +4,8 @@ Every case checks disposable copies of the plugin root, including read-only
 copies under paths with spaces. The build comparison runs against a scripted
 fake toolchain whose unconfigured commands fail; with CF_AGENT_WORKFLOW set to
 a local agent-workflow clone it also builds the real CLI from the pinned,
-unreleased source commit. No live providers, helpers, credentials or GitHub operations run; these
+unreleased source commit. Its opt-in full-main gate executes real Python helpers
+through a deterministic boundary. No live providers, credentials or GitHub operations run; these
 results do not certify any engine, host, package or release.
 """
 import copy
@@ -861,7 +862,9 @@ class PackageBuild(unittest.TestCase):
                                                         'test_installed_plans_engine.InstalledProspectivePlans',
                                                         'test_installed_session_engine.InstalledSessionEngine',
                                                         'test_installed_semantic_engine.InstalledSemanticEngine',
-                                                        'test_installed_configuration_engine.InstalledConfigurationEngine')))
+                                                        'test_installed_configuration_engine.InstalledConfigurationEngine',
+                                                        'tests.test_main_fixture_reports.NativeReports.',
+                                                        'tests.test_installed_main_engine.InstalledMainEngine.')))
                     gates.append(argv)
                     if len(gates) == 1:
                         if fault == 'timeout':
@@ -870,19 +873,22 @@ class PackageBuild(unittest.TestCase):
                     report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
                               else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
                               else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.',
-                                                                                     'test_installed_configuration_engine.'))
+                                                                                     'test_installed_configuration_engine.', 'tests.test_main_fixture_reports.',
+                                                                                     'tests.test_installed_main_engine.'))
                               else b'')
                     return subprocess.CompletedProcess(argv, 0, b'', report)
 
+                (self.base / 'fixture-controller.json').write_bytes(b'synthetic trusted controller build receipt')
                 with self.staged_gate_inputs(), \
                      patch.object(build_check, 'build_cli', return_value=cli), \
+                     patch('tests.test_installed_main_engine.build_controller', return_value=(cli, self.base / 'fixture-controller')), \
                      patch.object(build_check.subprocess, 'run', side_effect=gate):
                     error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
                     with self.assertRaises(error):
                         build_check.main(self.base / 'unused source', output=destination)
                     self.assertFalse(destination.exists())
                     summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 21)
+                self.assertEqual(len(gates), 24)
                 self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
                 self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
                 self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
@@ -1177,6 +1183,8 @@ class PackageBuild(unittest.TestCase):
         self.assertEqual(summary['installed_session_tests'], 2)
         self.assertEqual(summary['installed_semantic_tests'], 3)
         self.assertEqual(summary['installed_configuration_tests'], 8)
+        self.assertEqual(summary['installed_main_tests'], 2)
+        self.assertEqual(summary['installed_main_report_tests'], 1)
         self.assertEqual(summary['installed_session_fixture_cases'], 3)
         self.assertEqual(summary['fixture_evidence'], 'fixture-control-flow')
         self.assertEqual(summary['fixture_project'], 'source-workflows')
@@ -1261,6 +1269,71 @@ class InventoryStatus(unittest.TestCase):
             self.assertEqual([item['prerequisite'] for item in status['blockers']],
                              [name for name, _ in package.UPSTREAM_BLOCKERS] + ['acceptance matrix'])
             self.assertIn('native_execution must be pending', status['blockers'][-1]['missing'])
+
+
+class MainGate(unittest.TestCase):
+    def test_report_and_each_host_are_fail_fast_independently_bounded_and_never_skipped(self):
+        from tests import test_installed_main_engine as fixture
+        for target in range(3):
+            for fault in ('failure', 'timeout', 'skipped', 'missing'):
+                calls = []
+                def run(argv, **kwargs):
+                    self.assertEqual(kwargs['timeout'], 60 if not calls else 3780)
+                    calls.append(argv[-1])
+                    if len(calls) - 1 == target:
+                        if fault == 'timeout': raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        message = {'failure': b'failed', 'skipped': b'Ran 1 test in 0s\nOK (skipped=1)\n',
+                                   'missing': b'Ran 0 tests in 0s\nOK\n'}[fault]
+                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', message)
+                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
+                with tempfile.TemporaryDirectory() as directory, \
+                     patch.object(build_check.subprocess, 'run', side_effect=run), \
+                     patch.object(fixture, 'build_controller', return_value=('/cli', Path(directory) / 'controller')) as build, \
+                     self.subTest(target=target, fault=fault):
+                    (Path(directory) / 'controller.json').write_bytes(b'fresh trusted build receipt')
+                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                    with self.assertRaises(error): build_check.installed_main_gate({}, Path('/engine'), Path(directory), '/cli')
+                    self.assertEqual(len(calls), target + 1)
+                    self.assertEqual(build.call_count, int(target > 0))
+                    if target < 2: self.assertFalse(any('claude_full_default' in call for call in calls))
+
+    def test_gate_supplies_fresh_whole_receipt_pin_to_both_host_processes(self):
+        from tests import test_installed_main_engine as fixture
+        with tempfile.TemporaryDirectory() as directory:
+            controller = Path(directory) / 'controller'
+            receipt = b'{"fresh":"trusted build producer provenance"}'
+            controller.with_suffix('.json').write_bytes(receipt)
+            expected = hashlib.sha256(receipt).hexdigest()
+            calls = []
+            def run(argv, **kwargs):
+                calls.append((argv[-1], kwargs['env'].copy()))
+                return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
+            with patch.object(build_check.subprocess, 'run', side_effect=run), \
+                 patch.object(fixture, 'build_controller', return_value=('/cli', controller)):
+                result = build_check.installed_main_gate(
+                    {'CF_MAIN_CONTROLLER_RECEIPT_SHA256': 'untrusted-inherited-value'}, Path('/engine'), Path(directory), '/cli')
+            self.assertEqual(result['installed_main_tests'], 2)
+            self.assertEqual(len(calls), 3)
+            for _, environment in calls[1:]:
+                self.assertEqual(environment['CF_MAIN_CONTROLLER'], str(controller))
+                self.assertEqual(environment['CF_MAIN_CONTROLLER_RECEIPT_SHA256'], expected)
+
+    def test_gate_and_controller_failure_prevent_output_retention(self):
+        from tests import test_installed_main_engine as fixture
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'output'
+            def existing_gates(argv, **kwargs):
+                self.assertFalse(destination.exists())
+                count = 4 if argv[-1].startswith('test_installed_dispatch_engine.') else 2 if argv[-1].startswith('test_installed_plans_engine.') else 1
+                return subprocess.CompletedProcess(argv, 0, b'', ('Ran ' + str(count) + ' test' + ('s' if count > 1 else '') + ' in 0s\nOK\n').encode())
+            with patch.object(build_check, 'build_cli', return_value='/cli'), \
+                 patch.object(build_check, 'verify', return_value={}), \
+                 patch.object(build_check.subprocess, 'run', side_effect=existing_gates), \
+                 patch.object(fixture, 'build_controller', side_effect=ValueError('controller build refusal')), \
+                 patch.object(build_check.shutil, 'copytree') as retain:
+                with self.assertRaisesRegex(ValueError, 'controller build refusal'):
+                    build_check.main(Path('/engine'), output=destination)
+                retain.assert_not_called(); self.assertFalse(destination.exists())
 
 
 if __name__ == '__main__':
