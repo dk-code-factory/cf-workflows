@@ -333,9 +333,10 @@ class MinigraphFixtureContract(unittest.TestCase):
             locator.parent.mkdir(); locator.write_text(str(address) + '\n'); locator.chmod(0o600)
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             listener.bind(str(address)); address.chmod(0o600); listener.listen(); listener.settimeout(.02)
-            stop = threading.Event(); paths = []; errors = []
+            stop = threading.Event(); ready = threading.Event(); paths = []; errors = []
             def serve():
                 try:
+                    ready.set()
                     for reply in replies:
                         while not stop.is_set():
                             try:
@@ -367,6 +368,9 @@ class MinigraphFixtureContract(unittest.TestCase):
                     errors.append(error)
             thread = threading.Thread(target=serve); thread.start()
             try:
+                # Thread.start only schedules the fixture. Establish its
+                # readiness before the caller creates the original work end.
+                self.assertTrue(ready.wait(.4), 'local observer fixture failed to start')
                 with patch.object(runner, '_leader_exited', return_value=False):
                     yield component, paths
             finally:
@@ -524,6 +528,31 @@ class MinigraphFixtureContract(unittest.TestCase):
         self.assertEqual(result.errors, [])
         self.assertEqual(len(result.failures), 4, 'burst-only phase traffic was incorrectly accepted')
         self.assertTrue(all('continuing phase traffic' in error for _, error in result.failures))
+        self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_trickle_fixture_waits_for_scheduled_server_before_work_deadline(self):
+        # Delay only startup of the actual socket server. The original test
+        # still creates and verifies its .12/.4 deadlines in all four phases.
+        actual_thread = threading.Thread
+        startups = []
+        def delayed_thread(*args, **kwargs):
+            target = kwargs.get('target')
+            if getattr(target, '__name__', '') == 'serve':
+                def delayed():
+                    started = time.monotonic()
+                    time.sleep(.105)
+                    startups.append(time.monotonic() - started)
+                    target()
+                kwargs['target'] = delayed
+            return actual_thread(*args, **kwargs)
+        original = type(self)('test_observer_absolute_deadline_interrupts_trickled_http')
+        result = unittest.TestResult()
+        with patch('threading.Thread', side_effect=delayed_thread):
+            original.run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.failures, [])
+        self.assertEqual(len(startups), 4)
+        self.assertTrue(all(seconds >= .105 for seconds in startups))
         self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
 
     def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
