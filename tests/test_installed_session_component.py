@@ -114,3 +114,68 @@ finally:
         receipt = json.loads(output.getvalue().split('INSTALLED_LEAF_RECEIPT ', 1)[1])
         self.assertEqual(receipt['cleanup']['leftover_pids'], [])
         self.assertIs(receipt['cleanup']['address_removed'], True)
+
+
+class ExpiredWorkAlarm(unittest.TestCase):
+    def test_explicit_expiration_consumes_imminent_and_pending_owned_alarm_before_reporting(self):
+        for pending in (False, True):
+            with self.subTest(pending=pending), tempfile.TemporaryDirectory() as directory:
+                previous_handler = signal.getsignal(signal.SIGALRM)
+                previous_alarm = signal.getitimer(signal.ITIMER_REAL)
+                previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+                alarms, cleaned = [], []
+                def expired(_signum, _frame):
+                    alarms.append('duplicate expiration')
+                    raise TimeoutError('duplicate work alarm interrupted failure reporting')
+                leaf = Leaf.__new__(Leaf)
+                leaf.deadline = time.monotonic() - .001
+                leaf.work_alarm_handler = expired
+                class RecordingResult(unittest.TestResult):
+                    def addError(inner, test, error):
+                        time.sleep(.02)  # The imminent alarm must not fire here.
+                        super().addError(test, error)
+                def work():
+                    if pending:
+                        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})
+                        signal.raise_signal(signal.SIGALRM)
+                    try:
+                        leaf.budget(0)
+                    finally:
+                        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+                failed = unittest.FunctionTestCase(work)
+                failed.addCleanup(lambda: cleaned.append('registered cleanup ran'))
+                signal.signal(signal.SIGALRM, expired)
+                signal.setitimer(signal.ITIMER_REAL, .005)
+                try:
+                    result = RecordingResult()
+                    failed.run(result)
+                    self.assertEqual(alarms, [])
+                    self.assertEqual(cleaned, ['registered cleanup ran'])
+                    self.assertEqual(len(result.errors), 1)
+                    self.assertIn('45-second work deadline', result.errors[0][1])
+                    self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
+                    self.assertIs(signal.getsignal(signal.SIGALRM), expired)
+                finally:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                    signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+                    signal.signal(signal.SIGALRM, previous_handler)
+                    signal.setitimer(signal.ITIMER_REAL, *previous_alarm)
+
+    def test_expired_check_does_not_disarm_another_handlers_timer(self):
+        previous_handler = signal.getsignal(signal.SIGALRM)
+        previous_alarm = signal.getitimer(signal.ITIMER_REAL)
+        leaf = Leaf.__new__(Leaf)
+        leaf.deadline = time.monotonic() - .001
+        leaf.work_alarm_handler = lambda _s, _f: None
+        other = lambda _s, _f: None
+        try:
+            signal.signal(signal.SIGALRM, other)
+            signal.setitimer(signal.ITIMER_REAL, 2)
+            with self.assertRaisesRegex(TimeoutError, '45-second work deadline'):
+                leaf.budget(0)
+            self.assertIs(signal.getsignal(signal.SIGALRM), other)
+            self.assertGreater(signal.getitimer(signal.ITIMER_REAL)[0], 1)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous_handler)
+            signal.setitimer(signal.ITIMER_REAL, *previous_alarm)

@@ -2,6 +2,15 @@
   "schema_version": 1,
   "pieces": [
     {
+      "id": "installed-session-expired-work-alarm",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_session_component.ExpiredWorkAlarm"
+      ],
+      "timeout_seconds": 5,
+      "requires_engine": false
+    },
+    {
       "id": "ci-grant-image-prerequisite",
       "tier": "unit",
       "selectors": [
