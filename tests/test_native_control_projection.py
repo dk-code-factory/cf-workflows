@@ -23,6 +23,7 @@ class NativeControlProjection(unittest.TestCase):
 
 # These are new-contract tests, separately attributed from the OLD parser proof.
 import copy
+import os
 import hashlib
 import importlib.util
 import json
@@ -74,7 +75,9 @@ class ProjectionSource(PreflightFixture):
         def stop(root, provider, plan, **kwargs):
             reached.append(copy.deepcopy(plan))
             raise _ProjectionReached()
-        with patch.object(capture, 'capture', side_effect=stop):
+        state = self.base / 'compiled-state'
+        state.mkdir(exist_ok=True)
+        with patch.dict(os.environ, CF_WORKFLOWS_STATE=str(state)), patch.object(capture, 'capture', side_effect=stop):
             with self.assertRaises(_ProjectionReached):
                 compiler.prepare(self.repo, request, controls, 'f' * 64, object())
         self.assertEqual(len(reached), 1)

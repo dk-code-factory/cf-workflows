@@ -33,7 +33,7 @@ def agent(raw):
         require(type(value) is str and value.strip() == value and value and
                 not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value), 'invalid task.agent.' + key)
         if key == 'model':
-            require(len(value) <= 512 and '${' not in value and '{{' not in value, 'invalid task.agent.model')
+            require(len(value.encode('utf-8')) <= 512 and '${' not in value and '{{' not in value, 'invalid task.agent.model')
         else:
             require(value in (*EFFORTS, 'max', 'ultra'), 'invalid task.agent.reasoning_effort')
     return copy.deepcopy(raw)
@@ -197,7 +197,8 @@ def validate_package(root=PACKAGE):
         expected = set(source) | set(expected_assets) | {MANIFEST, ORIGINALS + 'closure.json', ORIGINALS + 'native.yml'}
         require(set(files) == expected, 'foreign native control package file')
         for name, value in source.items():
-            if name not in ('closure.json', 'workflows/native.yml'): require(files[name] == value)
+            if name != 'closure.json' and name not in expected_assets: require(files[name] == value)
+        require(files['closure.json'][0] == source['closure.json'][0] and files[MANIFEST][0] == 0o644)
         final_closure = _json(files['closure.json'][1])
         require(final_closure['files'] == {n: hashlib.sha256(b).hexdigest() for n, (_, b) in files.items()
                                           if n != 'closure.json'}, 'current native control closure differs')
