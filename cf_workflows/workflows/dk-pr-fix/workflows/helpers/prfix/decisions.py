@@ -204,7 +204,8 @@ def _normalize_issues(pr, response, head):
     seen = {}; numbers = {}; actors = {}; actor_numbers = {}
     def identity(value, kind):
         opaque = string(value['id']);number = big(value['fullDatabaseId'])
-        require(opaque not in seen and (kind,number) not in numbers, path, 'duplicate source identity')
+        require(opaque not in seen and opaque not in actors and opaque not in (repo['id'],pull['id'])
+                and (kind,number) not in numbers, path, 'duplicate source identity')
         seen[opaque] = (kind,number);numbers[kind,number] = opaque
         return number
 
@@ -215,9 +216,10 @@ def _normalize_issues(pr, response, head):
         string(value['login']);string(value['url'],2048)
         require(kind in ('User','Bot') and value['url'].startswith('https://'+pr['host']+'/') and
                 not any(c in value['url'] for c in ('?','#','%','@')), path, 'unsupported author identity')
-        require(actors.get(opaque,(kind,number)) == (kind,number) and
-                actor_numbers.get((kind,number),opaque) == opaque, path, 'account identity differs')
-        actors[opaque]=(kind,number);actor_numbers[kind,number]=opaque
+        require(opaque not in seen and opaque not in (repo['id'],pull['id']) and
+                actors.get(opaque,(kind,number)) == (kind,number) and
+                actor_numbers.get(number,(kind,opaque)) == (kind,opaque), path, 'account identity differs')
+        actors[opaque]=(kind,number);actor_numbers[number]=(kind,opaque)
         return {'id':number,'login':value['login'],'type':kind}
 
     def content(value):

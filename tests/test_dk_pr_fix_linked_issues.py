@@ -175,6 +175,18 @@ class LinkedIssues(unittest.TestCase):
         draft=decisions.draft(value,'','Decisions',sources)
         self.assertIn(self.links[0]['url'],draft['body'])
         self.assertEqual(decisions.reference(self.ledger),accepted['report'])
+        # Replay the same genuine acceptance; immutable accepted order must not move.
+        self.assertEqual(self.submit(a,value)['report'],accepted['report'])
+        self.links[0]['body']='New linked instruction before interrupted acceptance.'
+        pending=self.claim();pending_output=result([decision('linked','settled',['issue:3','comment:50'])])
+        # Crash at the real Ledger transaction AFTER genuine decisions.retain, before acceptance.
+        with patch.object(self.ledger,'transaction',side_effect=RuntimeError('interrupted acceptance')):
+            with self.assertRaisesRegex(RuntimeError,'interrupted acceptance'):
+                self.submit(pending,pending_output)
+        self.assertEqual(decisions._latest(self.root,self.ledger,self.plan)['report'],accepted['report'])
+        record=decisions._open(self.root,self.plan,read_only=True)
+        try:self.assertIsNotNone(record.result(pending['claim']))
+        finally:record.close()
 
     def test_plan_without_decisions_keeps_exact_original_capture_and_empty_relationship_is_explicit(self):
         self.plan['tasks']=[]
