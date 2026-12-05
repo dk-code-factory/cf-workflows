@@ -367,7 +367,9 @@ class ScopedPhase(Minigraph):
         try:
             signal.setitimer(signal.ITIMER_REAL, 0)
             cleanup_deadline = time.monotonic() + 15
-            def expired(*_): raise TimeoutError('scoped phase 15-second cleanup deadline')
+            class CleanupExpired(BaseException):
+                pass
+            def expired(*_): raise CleanupExpired('scoped phase 15-second cleanup deadline')
             signal.signal(signal.SIGALRM, expired); signal.setitimer(signal.ITIMER_REAL, 15)
             disposition = self.receipt['cleanup_disposition'] = {'status': 'HOLD', 'errors': {}}
             def failed(stage, error):
@@ -398,7 +400,7 @@ class ScopedPhase(Minigraph):
             poststop = False
             try:
                 if time.monotonic() >= cleanup_deadline:
-                    raise TimeoutError('scoped phase 15-second cleanup deadline')
+                    raise CleanupExpired('scoped phase 15-second cleanup deadline')
                 leftovers = self.leftovers()
                 self.receipt['cleanup'] = {'leftover_pids': leftovers,
                     'address_removed': not (self.workspace / '.agent-workflow/controller.address').exists()}
@@ -410,7 +412,7 @@ class ScopedPhase(Minigraph):
             if stopped and poststop:
                 try:
                     if time.monotonic() + 2 >= cleanup_deadline:
-                        raise TimeoutError('insufficient original cleanup budget for scratch removal')
+                        raise CleanupExpired('insufficient original cleanup budget for scratch removal')
                     self.cleanup_short_tmp()
                     self.case.assertIs(self.receipt['short_tmp']['removed'], True)
                     disposition['status'] = 'complete'
