@@ -228,3 +228,55 @@ class ProjectionSource(PreflightFixture):
              patch.object(prepare, 'Ledger', side_effect=AssertionError('state must precede Ledger')):
             with self.assertRaises(OriginalStateReached):
                 prepare.prepare(self.repo, request, controls, 'f' * 64, object())
+
+    def test_all_five_admitted_roles_checked_for_empty_and_model_only(self):
+        # No effort assets exist here: the genuine admitted catalog still binds
+        # every original role, including the independent verifier.
+        for agent in ({}, {'model': 'requested'}):
+            for role in ('leaf', 'verifier', 'fixer', 'audience'):
+                for field in ('path', 'sha256'):
+                    prepared = self.record([agent])
+                    prepared['prepared']['catalog'][role][field] = ('foreign.yaml' if field == 'path' else '0' * 64)
+                    prepared['prepared_digest'] = admission.preparation_digest(prepared['prepared'])
+                    destination = self.base / ('denied-' + role + '-' + field + '-' + str(bool(agent)))
+                    with self.subTest(agent=agent, role=role, field=field), self.assertRaisesRegex(
+                            ValueError, 'native control.*role'):
+                        derived_package.stage_native_controls(prepared, self.clean, destination)
+                    self.assertFalse(destination.exists())
+
+    def test_mounted_control_package_holds_when_both_task_markers_removed(self):
+        prepared, staged = self.stage([{'model': 'requested'}])
+        plan, app, consumer = self.project(prepared, staged)
+        controlled = next(t for t in plan['tasks'] if t['kind'] == 'review')
+        # Actual compiler occurrence remains the same; only both mutable markers
+        # are removed. The immutable mounted manifest is still authoritative.
+        bad = copy.deepcopy(controlled)
+        bad.pop('agent'); bad.pop('native_control')
+        changed = copy.deepcopy(plan)
+        changed['tasks'] = [bad if t['id'] == bad['id'] else t for t in changed['tasks']]
+        class SnapshotReached(Exception):
+            pass
+        class Forbidden:
+            def __getattr__(self, name):
+                raise AssertionError('claim/provider/ledger reached: ' + name)
+        for task in (bad, next(t for t in plan['tasks'] if t['kind'] != 'review')):
+            outcome = None
+            with self.subTest(task=task['id']), patch.object(app, '_snapshot', side_effect=SnapshotReached) as snapshot:
+                try:
+                    app.prepare_claim(self.repo, Forbidden(), Forbidden(), changed, {'task': task['id']})
+                except ValueError as error:
+                    outcome = str(error)
+                except SnapshotReached:
+                    outcome = 'snapshot-reached'
+                self.assertEqual(snapshot.call_count, 0, 'inspection-only mounted package reached snapshot')
+                self.assertIn('controlled execution remains HOLD', outcome)
+        # Deleting the manifest must not turn its retained-original coordinates
+        # into an ordinary package; current source validation still refuses.
+        manifest = Path(staged['root']) / consumer.MANIFEST
+        raw = manifest.read_bytes(); manifest.unlink()
+        try:
+            with patch.object(app, '_snapshot', side_effect=AssertionError('missing manifest dispatched')):
+                with self.assertRaises(ValueError):
+                    app.prepare_claim(self.repo, Forbidden(), Forbidden(), changed, {'task': bad['id']})
+        finally:
+            manifest.write_bytes(raw)
