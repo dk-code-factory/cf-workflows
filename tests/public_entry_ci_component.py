@@ -7,7 +7,7 @@ import sqlite3
 import time
 from unittest.mock import patch
 
-from cf_workflows import admission
+from cf_workflows import admission, dk_pr_fix
 from tests import public_entry_ci_fixture as fixture
 from tests.ci_grant_image_prerequisite import content_prerequisite
 from tests.ci_grant_witness import WitnessBoundary
@@ -169,7 +169,13 @@ class CIRuntimeBoundary(WitnessBoundary):
 
     def prepare_provider(self):
         bridge = FeedbackBoundary.prepare_provider(self)
-        directory = self.workspace / '.fixture-observations'; directory.chmod(0o700)
+        directory = self.workspace / '.fixture-observations'
+        fd = self.directory(directory)
+        try:
+            if os.fstat(fd).st_uid != os.getuid(): raise ValueError('owned fixture directory required')
+            os.fchmod(fd, 0o700)
+        finally:
+            os.close(fd)
         path = directory / 'scenario.json'
         path.write_bytes((fixture.SERVICES / (fixture.descriptor(self.ci_case) + '.descriptor.json')).read_bytes())
         path.chmod(0o444)
@@ -180,6 +186,9 @@ class CIRuntimeBoundary(WitnessBoundary):
             FeedbackBoundary.prepare(self)
             from tests import dk_pr_fix as _helpers  # noqa: F401
             from prfix.core import STATE_ENV, state_directory
+            self.case.assertEqual(dk_pr_fix.state_namespace(Path(self.environment['XDG_STATE_HOME']), self.workspace), self.namespace)
+            self.namespace.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.case.assertEqual(dk_pr_fix.state_namespace(Path(self.environment['XDG_STATE_HOME']), self.workspace), self.namespace)
             with patch.dict(os.environ, {STATE_ENV:str(self.namespace)}):
                 self.case.assertEqual(state_directory(self.workspace, create=True), self.namespace)
             self.reserve_fixture_witness(fixture.descriptor(self.ci_case), fixture.commands(self.ci_case))

@@ -229,6 +229,36 @@ class CIEntryEvidence(Fixture):
         with patch.object(FeedbackBoundary, 'prepare', return_value=None): c.prepare()
         owner.stopped(c); return c
 
+    def test_real_helper_evidence_is_unchanged_by_SCRIPTED_same_request_public_lookup(self):
+        value = compose(self, 'success')
+        before = (read_rows(Path(self.state_dir) / 'runs' / value['closure']['ledgers'][0], LEDGER_TABLES),
+            read_rows(Path(self.state_dir) / registry.NAME, ('observations','reads')), self.log.read_bytes(), list(self.calls))
+        port = CICase(); port.setUp(); self.addCleanup(port.doCleanups)
+        port.context['request']['inputs'].update(fixture.Case('success').public_request()['inputs'])
+        first = port.dispatch(); second = port.dispatch()
+        self.assertEqual(first, second); self.assertEqual((port.engine.calls['start'], port.engine.calls['lookup']), (1,1))
+        verify_result(self, 'success', second, second['run_id'], port.engine.started[0]['expected_identity'])
+        after = (read_rows(Path(self.state_dir) / 'runs' / value['closure']['ledgers'][0], LEDGER_TABLES),
+            read_rows(Path(self.state_dir) / registry.NAME, ('observations','reads')), self.log.read_bytes(), list(self.calls))
+        self.assertEqual(after, before)
+
+    def test_same_inherited_verdict_refuses_partial_extra_refused_wrong_case_and_reordered_raw(self):
+        compose(self, 'success'); raw = self.log.read_bytes(); lines = raw.splitlines(keepends=True)
+        c = CIRuntimeBoundary.__new__(CIRuntimeBoundary)
+        c.reservation = {'case':'ci-success-v1', 'expected':fixture.commands('success'),
+            'descriptor_sha256':fixture.digest((fixture.SERVICES / 'ci-success-v1.descriptor.json').read_bytes())}
+        path = self.base / 'actual-gh-copy.jsonl'; path.write_bytes(raw)
+        def record(): return {'status':'captured','complete':True,'path':str(path),'sha256':fixture.digest(path.read_bytes())}
+        self.assertEqual(c.verdict(record()), raw)
+        changed = json.loads(lines[0]); changed['accepted'] = False
+        foreign = json.loads(lines[0]); foreign['case'] = 'ci-failure-v1'
+        for injury in (b''.join(lines[:-1]), raw + lines[0], fixture.canonical(changed) + b'\n' + b''.join(lines[1:]),
+                       fixture.canonical(foreign) + b'\n' + b''.join(lines[1:]), b''.join([lines[1],lines[0],*lines[2:]])):
+            path.write_bytes(injury)
+            with self.assertRaises(ValueError): c.verdict(record())
+        path.write_bytes(raw); saved = record(); path.write_bytes(raw[:-1])
+        with self.assertRaisesRegex(ValueError, 'framing'): c.verdict(saved)
+
     def test_shared_helper_joins_reject_foreign_keys_head_registry_grants_and_missing_cycles(self):
         value = compose(self, 'success')
         for injury in ('key','head','grant','worker','registry','missing','artifact'):
