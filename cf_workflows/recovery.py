@@ -451,6 +451,189 @@ def _issue_identity(plan):
     return run
 
 
+def _drafting_raw(changes):
+    """Reconstruct the original local input digest from retained raw bytes, never a checkout."""
+    import base64
+    raw = changes['raw']
+    admission.fields(raw, 'drafting raw', ('staged', 'unstaged', 'untracked'))
+    def content(value):
+        admission.fields(value, 'drafting raw bytes', ('encoding', 'bytes', 'sha256', 'data'))
+        if (value['encoding'] != 'base64' or type(value['bytes']) is not int or value['bytes'] < 0
+                or not isinstance(value['data'], str)):
+            raise RecoveryError('repository drafting raw encoding differs')
+        try:
+            data = base64.b64decode(value['data'], validate=True)
+        except (ValueError, TypeError) as error:
+            raise RecoveryError('repository drafting raw bytes unreadable') from error
+        if (base64.b64encode(data).decode('ascii') != value['data'] or len(data) != value['bytes']
+                or hashlib.sha256(data).hexdigest() != value['sha256']):
+            raise RecoveryError('repository drafting raw content association differs')
+        return data
+    staged, unstaged = content(raw['staged']), content(raw['unstaged'])
+    if not isinstance(raw['untracked'], list):
+        raise RecoveryError('repository drafting raw paths differ')
+    names, total = [], hashlib.sha256()
+    for row in raw['untracked']:
+        admission.fields(row, 'drafting raw file', ('path_base64', 'kind', 'content'))
+        if not isinstance(row['path_base64'], str) or row['kind'] not in ('regular', 'symlink'):
+            raise RecoveryError('repository drafting raw source kind differs')
+        try:
+            name = base64.b64decode(row['path_base64'], validate=True)
+        except (ValueError, TypeError) as error:
+            raise RecoveryError('repository drafting raw path unreadable') from error
+        if (not name or b'\0' in name or name.startswith(b'/')
+                or any(part in (b'', b'.', b'..') for part in name.split(b'/'))
+                or base64.b64encode(name).decode('ascii') != row['path_base64']):
+            raise RecoveryError('repository drafting raw path association differs')
+        names.append(name)
+        data = content(row['content'])
+        item = hashlib.sha256((b'link\0' if row['kind'] == 'symlink' else b'') + data).digest()
+        total.update(name + b'\0' + item)
+    displayed = sorted(name.decode(errors='replace') for name in names)
+    displayed = [name for name in displayed if not name.startswith('workflows/.pr-fix-portable/')]
+    if (names != sorted(set(names)) or changes['untracked'] != displayed
+            or not set(displayed) <= set(changes['paths'])
+            or changes['staged'] != staged.decode('utf-8', 'replace')[:256 << 10]
+            or changes['unstaged'] != unstaged.decode('utf-8', 'replace')[:256 << 10]
+            or changes['truncated'] is not (len(staged.decode('utf-8', 'replace')) > 256 << 10
+                or len(unstaged.decode('utf-8', 'replace')) > 256 << 10)
+            or changes['content'] != admission.digest({'staged': hashlib.sha256(staged).hexdigest(),
+                'unstaged': hashlib.sha256(unstaged).hexdigest(), 'untracked': total.hexdigest()})):
+        raise RecoveryError('repository drafting raw input digest differs')
+
+
+# Finite original producer constants: prfix/drafting.py ENTRIES/CONTRACT.
+# Recovery never imports or executes retained helpers to derive its expectation.
+_DRAFTING_ROLE_PROMPT = ('Read the diff, repository guidance, commit template and recent human commits. When supplied '
+                       'by cleanup, apply the verified [commit policy](../../../../docs/commit-policy.md) message '
+                       'instructions. Explicit policy instructions replace built-in stylistic defaults and '
+                       'historical style preferences; required repository conventions and current user constraints '
+                       'still apply. Preserve authorship and source records. Return the reviewed message, policy and '
+                       'sources. Commit only when requested.\n\nWithout explicit message instructions, match '
+                       'repository style and apply the configured `subject_target_length`, `body_wrap_length` and '
+                       '`max_line_length` fallbacks and use [the field conventions](../../../../runtime/'
+                       'dk-commit-message/references/field-schema.md) when repository formatting rules leave a '
+                       'choice open.\n\n')
+_DRAFTING_CONTRACT = ('Return the draft in deliverables.draft and propose no operations: the helper derives the one exact '
+    'publication intent from the accepted draft and publishes it only under separate authority. Do not write, '
+    'commit or publish. A description or issue draft is {title, body, template, omitted: [{section, reason}], '
+    'claims: [{text, sources}], questions, summary}; a disabled title or body is null. A commit message draft is '
+    '{message, scope: {included, excluded: [{path, reason}]}, claims, questions, summary}. Every claim cites '
+    'evidence source IDs from drafting.evidence.sources. A validation or testing section cites a validation '
+    'source and a reproduction section a reproduction source. Name only issues and URLs the evidence names, pin '
+    'code links to a full commit SHA, use no path:line reference, template comment or tool attribution, follow '
+    'the governing template (name it in template) or the fallback sections, keep every quoted phrase of the '
+    'request verbatim and keep the current Decisions section unchanged.')
+
+
+def _drafting_context(context, settings):
+    """Join the saved effective context to the original closed entry and settings."""
+    if not isinstance(settings, dict) or set(settings) - {'drafting'}:
+        raise RecoveryError('repository drafting settings differ')
+    scoped = settings.get('drafting', {})
+    if not isinstance(scoped, dict) or set(scoped) - {'dk-commit-message'}:
+        raise RecoveryError('repository drafting settings entry differs')
+    overrides = scoped.get('dk-commit-message', {})
+    expected = {'subject_target_length': 72, 'body_wrap_length': 72, 'max_line_length': 80}
+    if (not isinstance(overrides, dict) or set(overrides) - set(expected)
+            or any(type(value) is not int or not 1 <= value <= 1000 for value in overrides.values())):
+        raise RecoveryError('repository drafting settings options differ')
+    expected.update(overrides)
+    observed = context.get('options')
+    if (type(observed) is not dict or set(observed) != set(expected)
+            or any(type(value) is not int for value in observed.values())
+            or observed != expected or context.get('role_prompt') != _DRAFTING_ROLE_PROMPT
+            or context.get('contract') != _DRAFTING_CONTRACT):
+        raise RecoveryError('repository drafting effective context association differs')
+
+
+def _drafting_identity(plan):
+    """Decode accepted F14 preparation identity only; no current workspace or execution grant."""
+    admission.fields(plan, 'drafting plan', ('format', 'mode', 'logical_run', 'pr', 'instructions',
+        'options', 'settings', 'runtime', 'execution_fingerprint', 'turns', 'authorizations', 'limits',
+        'tasks', 'stages', 'resources', 'definitions', 'review_contract', 'target', 'helper_manifest',
+        'snapshot', 'fingerprint'), ('assignment_contract',))
+    target = plan['target']
+    admission.fields(target, 'drafting target', ('version', 'kind', 'entry', 'repository', 'request', 'request_digest'))
+    request = target['request']
+    admission.fields(request, 'drafting request', ('repository', 'instructions'), ('logical_run',))
+    run, execution = plan['logical_run'], plan['execution_fingerprint']
+    if (plan['format'] != 'cf-workflows-dk-pr-fix-v1' or plan['pr'] is not None or plan['mode'] != 'fix'
+            or plan['authorizations'] != {} or plan.get('assignment_contract', 'legacy') != 'legacy'
+            or type(target['version']) is not int or target['version'] != 1
+            or target['kind'] != 'repository_drafting' or target['entry'] != 'dk-commit-message'
+            or not isinstance(target['repository'], str)
+            or not re.fullmatch(r'[a-z0-9.-]+/[a-z0-9_.-]+/[a-z0-9_.-]+', target['repository'])
+            or request['repository'] != target['repository'] or target['request_digest'] != admission.digest(request)
+            or not isinstance(plan['instructions'], str) or not plan['instructions'].strip()
+            or '\0' in plan['instructions'] or plan['instructions'] != request['instructions']
+            or not isinstance(run, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', run)
+            or not isinstance(execution, str) or not execution.strip() or '\0' in execution
+            or plan['runtime'] != {'execution_fingerprint': execution}
+            or run != request.get('logical_run', 'drafting_' + admission.digest([target, execution])[:64])
+            or plan['fingerprint'] != admission.digest({k: v for k, v in plan.items() if k != 'fingerprint'})
+            or any(not isinstance(plan[k], dict) for k in ('options', 'settings', 'limits', 'resources'))
+            or plan['options'].get('permissions', {})):
+        raise RecoveryError('repository drafting plan identity association differs')
+    hashes, definitions = plan['helper_manifest'], plan['definitions']
+    if (not isinstance(hashes, dict) or not hashes or len(hashes) > 4096
+            or any(not isinstance(k, str) or not k or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
+                   for k, v in hashes.items())
+            or not isinstance(definitions, dict) or set(definitions) != {'leaf', 'reviewer', 'verifier', 'fixer', 'audience'}
+            or any(not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v) for v in definitions.values())
+            or any(not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
+                   for k, v in plan['resources'].items())
+            or not isinstance(plan['tasks'], list) or len(plan['tasks']) != 1
+            or not isinstance(plan['stages'], list) or len(plan['stages']) != 1):
+        raise RecoveryError('repository drafting plan compiler association differs')
+    task, stage = plan['tasks'][0], plan['stages'][0]
+    if (not isinstance(task, dict) or task.get('skill') != 'draft-commit-message' or task.get('kind') != 'task'
+            or task.get('writes') is not False or task.get('definition') != 'leaf'
+            or task.get('definition_digest') != definitions['leaf'] or task.get('implementation') != admission.digest(hashes)
+            or task.get('runtime_fingerprint') != execution or not isinstance(stage, dict)
+            or stage.get('kind') != 'tasks' or stage.get('phase') != 'tasks' or stage.get('review') is not False
+            or stage.get('groups') != [{'id': 'group_1', 'tasks': [{'id': task['id']}], 'concurrency': 1}]):
+        raise RecoveryError('repository drafting task occurrence differs')
+    snapshot = plan['snapshot']
+    admission.fields(snapshot, 'drafting snapshot', ('version', 'kind', 'target', 'head', 'local_head', 'local_tree',
+        'paths', 'instructions', 'settings', 'resource_digests', 'definitions', 'drafting'))
+    context = snapshot['drafting']
+    if (type(snapshot['version']) is not int or snapshot['version'] != 1
+            or snapshot['kind'] != 'repository_drafting_snapshot' or snapshot['target'] != target
+            or snapshot['instructions'] != plan['instructions'] or snapshot['settings'] != plan['settings']
+            or snapshot['definitions'] != definitions or snapshot['resource_digests'] != plan['resources']
+            or not isinstance(snapshot['head'], str) or not re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', snapshot['head'])
+            or snapshot['head'] != snapshot['local_head'] or not isinstance(context, dict)
+            or context.get('schema_version') != 1 or context.get('kind') != 'drafting_context'
+            or context.get('entry') != target['entry'] or context.get('adapter') != task['skill']
+            or context.get('writes') is not False or context.get('publication') is not False
+            or context.get('tools') != 'read-only' or context.get('skills') != []):
+        raise RecoveryError('repository drafting retained snapshot differs')
+    _drafting_context(context, plan['settings'])
+    changes = context['evidence']['changes']
+    admission.fields(changes, 'drafting changes', ('head', 'staged', 'unstaged', 'untracked', 'paths', 'truncated', 'content', 'raw'))
+    if (changes['head'] != snapshot['head'] or changes['paths'] != snapshot['paths']
+            or changes['content'] != snapshot['local_tree'] or not isinstance(changes['paths'], list)
+            or changes['paths'] != sorted(set(changes['paths']))):
+        raise RecoveryError('repository drafting local inputs association differs')
+    _drafting_raw(changes)
+    sources = context['evidence']['sources']
+    if (not isinstance(sources, list) or any(not isinstance(row, dict) or not isinstance(row.get('id'), str)
+                                           for row in sources)
+            or len({row['id'] for row in sources}) != len(sources)):
+        raise RecoveryError('repository drafting retained source identities differ')
+    by_id = {row['id']: row for row in sources}
+    for name, expected in [('instruction:request', plan['instructions']), ('diff:staged', changes['staged']),
+                           ('diff:unstaged', changes['unstaged']), ('untracked', '\n'.join(changes['untracked']))]:
+        if by_id.get(name, {}).get('text') != expected[:64 << 10]:
+            raise RecoveryError('repository drafting raw and displayed source association differs')
+    for source in context['evidence']['sources']:
+        if (not isinstance(source, dict) or not isinstance(source.get('text'), str)
+                or hashlib.sha256(source['text'].encode()).hexdigest() != source.get('sha256')):
+            raise RecoveryError('repository drafting retained source differs')
+    return run
+
+
 def _run_identity(db, path, namespace):
     runs = [row[0] for row in db.execute('SELECT id FROM groups')]
     has_operations = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'").fetchone()
@@ -458,14 +641,14 @@ def _run_identity(db, path, namespace):
                          "('issue_prepare_binding','drafting_prepare_binding')").fetchall() if has_operations else []
     if len(runs) == 1 and not markers:
         run = runs[0]  # Original PR ledgers retain their original identity rule.
-    elif not runs and len(markers) == 1 and markers[0][1] == 'issue_prepare_binding':
+    elif not runs and len(markers) == 1 and markers[0][1] in ('issue_prepare_binding', 'drafting_prepare_binding'):
         ident, kind, fingerprint, state, reference = markers[0]
         plan = _issue_plan(namespace, reference)
-        run = _issue_identity(plan)
+        run = (_issue_identity(plan) if kind == 'issue_prepare_binding' else _drafting_identity(plan))
         if (ident != admission.digest([kind, run]) or fingerprint != plan['fingerprint'] or state != 'complete'):
             raise RecoveryError('repository run ownership marker differs')
     else:
-        raise RecoveryError('logical-run ledger requires one original group or one F11 ownership marker')
+        raise RecoveryError('logical-run ledger requires one original group or one known repository ownership marker')
     if hashlib.sha256(run.encode()).hexdigest() != Path(path).stem:
         raise RecoveryError('logical-run ledger identity differs from its name: ' + str(path))
     return run
