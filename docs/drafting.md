@@ -405,3 +405,8 @@ Git grandchild on reader cancellation depends on the original dispatcher guardia
 a separate selected Go API conformance control remains required. Custom/profile
 inputs, repository issue publication, both-host native execution and the complete
 original workflow qualification remain separate requirements.
+
+The bounded `repository-drafting-git-deadline` control starts actual Git and its
+child under the fixed reader owner, then verifies that both stop and are reaped
+within the same original caller end. This proves that reader boundary; the
+original engine dispatcher guardian and complete native graph remain unqualified.
