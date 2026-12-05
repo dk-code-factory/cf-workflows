@@ -142,6 +142,9 @@ class PhaseEvidence:
                 return checked_staged_source(fixture.RuntimeFixture.stage(destination))
         return BoundRuntimeFixture
 
+    def witness_schedule(self):
+        return certificate.witness_schedule()
+
     def _fixture_binding(self, case):
         certificate.require(case == CASE)
         return FIXTURE, MANIFEST_SHA256, (True,) * 236 + (False,)

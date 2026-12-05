@@ -60,6 +60,26 @@ def commands():
     return tuple(argv for letter in WORD for argv in {'C': old[:7], 'I': (old[5],), 'R': (old[-1],)}[letter])
 
 
+def witness_schedule():
+    """Fixed original WORD only; no caller schedule or new grammar."""
+    from tests.ci_grant_witness import closed_schedule
+    segments = []; position = 0
+    for letter in WORD:
+        if letter == 'C':
+            segments.append({'capture': {'prefix': [position, position + 1],
+                'branches': [[position + 2], [position + 3], [position + 4], [position + 5]],
+                'suffix': [position + 6]}})
+            position += 7
+        else:
+            require(letter in ('I', 'R'))
+            segments.append({'serial': [position]}); position += 1
+    expected = commands()
+    require(position == len(expected) == 237 and WORD.count('C') == 28
+        and WORD.count('I') == 40 and WORD[-1] == 'R' and WORD.count('R') == 1)
+    closed_schedule(expected, expected, segments)
+    return segments
+
+
 def replay():
     manifest = strict((FIXTURE / 'manifest.json').read_bytes())
     raw = (FIXTURE / 'replay-v1.json').read_bytes()
@@ -110,14 +130,16 @@ def unpack(raw):
 
 
 def parse(files):
-    """Require the entire closed stream, including same-hook serialized GH spans."""
+    """Preserve raw chronology; associate complete same-hook bounded GH pairs."""
     require(strict(files['budget.json']) == BUDGET and files['lock'] == b'')
     journal = files['journal.jsonl']
     require(journal.endswith(b'\n') and len(journal) <= PHASE_BYTES)
     lines = journal.splitlines(); require(len(lines) == 1974 and len(lines) <= MAX_ROWS, 'complete1974 rows required')
     cells = {name[6:]: raw for name, raw in files.items() if name.startswith('cells/')}
     require(len(cells) <= MAX_CELLS)
-    used = set(); hooks = []; current = None; gh = []; pending_gh = None
+    used = set(); hooks = []; current = None; gh = []; pending_gh = {}
+    branch_slots = [set(i for branch in segment['capture']['branches'] for i in branch)
+                    for segment in witness_schedule() if 'capture' in segment]
     def body(key):
         require(type(key) is str and _HEX.fullmatch(key) and key in cells)
         require(sha(cells[key]) == key and len(cells[key]) <= BODY)
@@ -129,7 +151,7 @@ def parse(files):
             and type(row['data']) is dict)
         data, kind = row['data'], row['kind']
         if kind == 'pending':
-            require(current is None and pending_gh is None and row['hook'] == len(hooks) + 1
+            require(current is None and not pending_gh and row['hook'] == len(hooks) + 1
                 and set(data) == {'request'})
             current = {'request': strict(body(data['request'])), 'request_ref': data['request'], 'GH_start': len(gh)}
         else:
@@ -139,28 +161,35 @@ def parse(files):
                     and data['request'] == current['request_ref'])
                 current['identity'] = strict(body(data['identity']))
             elif kind == 'gh_request':
-                require('identity' in current and pending_gh is None and set(data) == {'ordinal', 'request'}
-                    and type(data['ordinal']) is int and data['ordinal'] == len(gh) + 1)
-                pending_gh = {'ordinal': data['ordinal'], 'request': strict(body(data['request']))}
+                require('identity' in current and set(data) == {'ordinal', 'request'}
+                    and type(data['ordinal']) is int and data['ordinal'] == len(gh) + 1
+                    and data['ordinal'] <= 237 and len(pending_gh) < 4)
+                if pending_gh:
+                    slots = [part for part in branch_slots if data['ordinal'] - 1 in part]
+                    require(len(slots) == 1 and all(ordinal - 1 in slots[0] for ordinal in pending_gh),
+                        'overlap outside one fixed capture branch epoch')
+                item = {'ordinal': data['ordinal'], 'request': strict(body(data['request']))}
+                gh.append(item); pending_gh[data['ordinal']] = item
             elif kind == 'gh_response':
-                require(pending_gh is not None and data.get('ordinal') == pending_gh['ordinal'])
+                require(type(data.get('ordinal')) is int and data['ordinal'] in pending_gh)
+                item = pending_gh[data['ordinal']]
                 if set(data) == {'ordinal', 'stdout'}:
-                    pending_gh['stdout'] = body(data['stdout'])
+                    item['stdout'] = body(data['stdout'])
                 else:
                     require(set(data) == {'ordinal', 'error'} and type(data['error']) is dict)
                     error = data['error']
                     require(set(error) == {'type', 'code', 'stdout', 'stderr'} and error['type'] == 'CommandFailed'
                         and error['code'] == 73 and error['stderr'] == 'not retained by original capture.run'
                         and body(error['stdout']) == b'')
-                    pending_gh['error'] = copy.deepcopy(error)
-                gh.append(pending_gh); pending_gh = None
+                    item['error'] = copy.deepcopy(error)
+                del pending_gh[data['ordinal']]
             elif kind == 'returned':
-                require('identity' in current and pending_gh is None and set(data) == {'response'})
+                require('identity' in current and not pending_gh and set(data) == {'response'})
                 current['response'] = strict(body(data['response'])); current['GH_end'] = len(gh)
                 hooks.append(current); current = None
             else:
                 require(False, 'failed/unknown phase row cannot certify terminal')
-    require(current is None and pending_gh is None and len(hooks) == 500 and len(gh) == 237 and used == set(cells))
+    require(current is None and not pending_gh and len(hooks) == 500 and len(gh) == 237 and used == set(cells))
     return hooks, gh
 
 
@@ -264,11 +293,15 @@ def genuine_helper_replay(value):
 
 def finite_gh(rows):
     from tests.test_public_entry_address_image import stub, WORLD
+    from tests.ci_grant_witness import closed_schedule
     require(len(rows) == 237)
+    closed_schedule([tuple(row['request']['argv'][1:]) for row in rows], commands(), witness_schedule())
     for index, row in enumerate(rows):
         request = row['request']
-        require(set(request) == {'argv', 'stdin'} and request['argv'][0] == 'gh'
-            and tuple(request['argv'][1:]) == commands()[index])
+        require(set(request) == {'argv', 'stdin'} and type(request['argv']) is list
+            and request['argv'][0] == 'gh'
+            and all(type(value) is str for value in request['argv'])
+            and (request['stdin'] is None or type(request['stdin']) is str))
         data = b'' if request['stdin'] is None else request['stdin'].encode()
         try:
             expected = stub.reply(request['argv'][1:], data, WORLD)
@@ -575,7 +608,8 @@ def family_tree(runs, snapshots, root):
 
 def gh_evidence(hooks, gh, action_ids, frozen):
     """Exact global GH proof, called after authenticated physical hook joins."""
-    require(tuple(tuple(row['request']['argv'][1:]) for row in gh) == commands())
+    from tests.ci_grant_witness import closed_schedule
+    closed_schedule([tuple(row['request']['argv'][1:]) for row in gh], commands(), witness_schedule())
     finite_gh(gh)
     # Original observer emits each serialized GH pair inside one authenticated
     # action phase. The frozen proof owns spans by physical action ordinal and
@@ -593,14 +627,21 @@ def gh_evidence(hooks, gh, action_ids, frozen):
             'GH span differs from authenticated source hook')
     require(all(not values for values in spans.values()), 'source GH hook span missing')
     replay_gh = frozen['gh']; cells = frozen['cells']
+    expected = []
+    for index, source in enumerate(replay_gh):
+        request = strict(cells[source['request']].encode())
+        expected.append((request, ('stdout', source['stdout'].encode()) if index < 236 else
+                         ('error', 'CommandFailed', 73)))
+    actual = []
     for index, row in enumerate(gh):
-        source = replay_gh[index]
-        require(row['request'] == strict(cells[source['request']].encode()), 'GH argv/stdin differs from fixed world')
-        if index < 236:
-            require(set(row) == {'ordinal', 'request', 'stdout'} and row['stdout'] == source['stdout'].encode(),
-                'GH stdout differs from finite world')
+        require(row['ordinal'] == index + 1)
+        if 'stdout' in row:
+            require(set(row) == {'ordinal', 'request', 'stdout'})
+            actual.append((row['request'], ('stdout', row['stdout'])))
         else:
-            require('error' in row and row['error']['code'] == 73)
+            require(set(row) == {'ordinal', 'request', 'error'})
+            actual.append((row['request'], ('error', row['error']['type'], row['error']['code'])))
+    closed_schedule(actual, expected, witness_schedule())
 
 
 def validate(hooks, gh, barrier, files, expected, frozen, *, stopped=False):

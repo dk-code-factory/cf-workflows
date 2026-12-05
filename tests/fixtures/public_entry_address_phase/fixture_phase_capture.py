@@ -1,5 +1,7 @@
 """Fixed test-derived legacy helper observer. Never installed in shipping source."""
 import fcntl
+from contextlib import contextmanager
+import threading
 import hashlib
 import json
 import os
@@ -105,6 +107,7 @@ class Journal:
         self.fd = opened(self.root, directory=True)
         self.coordinate = identity(os.fstat(self.fd))
         self.lock = None
+        self.thread_lock = threading.Lock()
         try:
             self.lock = opened(self.root / 'lock')
             self.deadline = time.monotonic() + 2
@@ -122,6 +125,18 @@ class Journal:
                 finally: os.close(pinned)
         except BaseException:
             self.close(); raise
+
+    @contextmanager
+    def transaction(self):
+        # Same original hook deadline: never lock across prior_run/child wait.
+        remaining = self.deadline - time.monotonic()
+        require(remaining > 0 and self.thread_lock.acquire(timeout=remaining))
+        try:
+            require(time.monotonic() < self.deadline)
+            yield
+            require(time.monotonic() < self.deadline)
+        finally:
+            self.thread_lock.release()
 
     def close(self):
         if self.lock is not None:
@@ -302,23 +317,26 @@ def observed(original):
                 if argv[:1] != ['gh']:
                     return prior_run(workspace, argv, data, **bounds)
                 require(len(argv) <= 16 and all(type(v) is str and len(v) <= 16384 for v in argv))
-                argv_ref = journal.cell(canonical({'argv': argv, 'stdin': None if data is None else data.decode('utf-8')}), secrets)
-                ordinal = 1 + sum(strict(line)['kind'] == 'gh_request' for line in journal.rows)
-                journal.append(hook, 'gh_request', {'ordinal': ordinal, 'request': argv_ref})
+                with journal.transaction():
+                    argv_ref = journal.cell(canonical({'argv': argv, 'stdin': None if data is None else data.decode('utf-8')}), secrets)
+                    ordinal = 1 + sum(strict(line)['kind'] == 'gh_request' for line in journal.rows)
+                    journal.append(hook, 'gh_request', {'ordinal': ordinal, 'request': argv_ref})
                 try:
                     result = prior_run(workspace, argv, data, **bounds)
                 except BaseException as error:
                     try:
-                        response = {'type': type(error).__name__ if type(error).__name__ in
-                                ('CommandFailed', 'TimeoutError', 'OSError', 'ValueError') else 'other',
-                                    'code': error.code if type(error) is capture.CommandFailed else None,
-                                    'stdout': journal.cell(error.stdout, secrets) if type(error) is capture.CommandFailed else None,
-                                    'stderr': 'not retained by original capture.run'}
-                        journal.append(hook, 'gh_response', {'ordinal': ordinal, 'error': response})
+                        with journal.transaction():
+                            response = {'type': type(error).__name__ if type(error).__name__ in
+                                    ('CommandFailed', 'TimeoutError', 'OSError', 'ValueError') else 'other',
+                                        'code': error.code if type(error) is capture.CommandFailed else None,
+                                        'stdout': journal.cell(error.stdout, secrets) if type(error) is capture.CommandFailed else None,
+                                        'stderr': 'not retained by original capture.run'}
+                            journal.append(hook, 'gh_response', {'ordinal': ordinal, 'error': response})
                     except BaseException: pass  # Pending request still refuses; preserve original error.
                     raise
-                response_ref = journal.cell(result, secrets)
-                journal.append(hook, 'gh_response', {'ordinal': ordinal, 'stdout': response_ref})
+                with journal.transaction():
+                    response_ref = journal.cell(result, secrets)
+                    journal.append(hook, 'gh_response', {'ordinal': ordinal, 'stdout': response_ref})
                 return result
             capture.run = run
             result = original(operation, envelope, root, provider)
