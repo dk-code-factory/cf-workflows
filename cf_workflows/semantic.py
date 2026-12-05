@@ -97,12 +97,14 @@ def locations(admitted):
     for skill in custom['skills'].values():
         index[skill['record']] = 'skill'
         index.update({ref: 'skill_reference' for ref in skill['references']})
+    index.update({entry['path']: 'native_control'
+                  for entry in custom.get('native_controls', [])})
     index.update({key: 'resource' for key in readable(admitted)})
     return dict(sorted(index.items()))
 
 
 EDITS = {'prompt': ('remove',), 'prompt_text': ('replace',), 'instruction': ('remove', 'replace'),
-         'adapter': ('remove',), 'skill_reference': ('remove',)}
+         'adapter': ('remove',), 'skill_reference': ('remove',), 'native_control': ('remove',)}
 
 
 def editable(admitted):
@@ -378,6 +380,10 @@ def outcome(admitted, proposal, request_id, verdict, clarifications, validator=N
         result['gate'] = gate
     if error is not None:
         result['error'] = error
+    if semantic == 'accepted' and result['admission_input']['custom'].get('native_controls'):
+        result['preflight'] = 'blocked'
+        result['error'] = {'path': 'custom.native_controls',
+                           'message': 'native controls were semantically assessed; controlled execution is not supported'}
     return result
 
 

@@ -1494,6 +1494,20 @@ def effective(scopes, request, invocation, resources, defaults=None):
 
 # -- Selections -------------------------------------------------------------------------------
 
+def native_agent(raw, path):
+    """Closed requested controls for assessment only; no native execution authority."""
+    fields(raw, path, (), ('model', 'reasoning_effort'))
+    if 'model' in raw:
+        model = text(raw['model'], path + '.model', 512)
+        require(model == model.strip() and not any(ord(char) < 32 for char in model)
+                and '${' not in model and '{{' not in model, path + '.model',
+                'must be a nonempty literal model without controls or expressions')
+    if 'reasoning_effort' in raw:
+        require(raw['reasoning_effort'] in ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'),
+                path + '.reasoning_effort', 'unknown original effort literal; runtime support is not implied')
+    return dict(raw)
+
+
 def selection(raw, path):
     call = {'task': raw} if isinstance(raw, str) else raw
     require(isinstance(call, dict), path, 'must be a task name or selection object')
@@ -1507,11 +1521,13 @@ def selection(raw, path):
     require(isinstance(name, str), path + '.task', 'must be a string')
     require(':' not in name, path + '.task', 'qualified/legacy selectors do not invoke installed skills; use an adapter name')
     require(NAME.fullmatch(name), path + '.task', 'invalid adapter name')
-    require(not set(call) - {'task', 'required', 'instructions', 'skill'}, path,
-            'tasks support task/required/instructions/skill only')
+    require(not set(call) - {'task', 'required', 'instructions', 'skill', 'agent'}, path,
+            'tasks support task/required/instructions/skill/agent only')
     require(type(call.get('required', True)) is bool, path + '.required', 'must be boolean')
     if 'instructions' in call:
         text(call['instructions'], path + '.instructions')
+    if 'agent' in call:
+        native_agent(call['agent'], path + '.agent')
     if 'skill' in call:
         require(isinstance(call['skill'], str) and IDENT.fullmatch(call['skill']), path + '.skill',
                 'must reference a supplied skill id')
@@ -1582,6 +1598,10 @@ def build_plan(options, adapters, roles, skills, resources, locations):
                  'assignment_sha256': hashlib.sha256(adapter['assignment'].encode()).hexdigest(),
                  'instructions': call.get('instructions'), 'required': call.get('required', True),
                  'skill': skill, 'resources': adapter['resources'], 'path': path}
+        if 'agent' in call:
+            require(adapter['kind'] == 'review' and not adapter['writes'], path + '.agent',
+                    'per-occurrence agent controls apply only to read-only review adapters')
+            entry['agent'] = native_agent(call['agent'], path + '.agent')
         tasks.append(entry)
         require(len(tasks) <= MAX_TASKS, path, 'plan exceeds bounded task count')
         return entry
@@ -1837,6 +1857,9 @@ def _prepare_checks(request, configuration, invocation, deployment, roles, roots
         'adapters': sorted(name for name in custom_adapters if name in selected),
         'skills': sorted({entry['skill'] for entry in tasks if entry['skill'] is not None}),
     }
+    controlled = [entry for entry in tasks if 'agent' in entry]
+    if controlled:
+        custom['native_controls'] = [entry['id'] for entry in controlled]
     required = set(BASE_CAPABILITIES)
     if effective_permissions['merge']['effective']:
         required.add(MERGE_CAPABILITY)
@@ -2128,6 +2151,17 @@ def _finish(prepared, capability_record):
                     'capability_digest': capability_digest},
         'validator': validator,
     }
+    if custom.get('native_controls'):
+        admission_input['custom']['native_controls'] = [
+            {'task': entry['id'], 'adapter': entry['adapter'], 'path': entry['path'] + '.agent',
+             'definition': entry['definition'], 'definition_sha256': entry['definition_sha256'],
+             'requested': entry['agent'],
+             'selected_skill': ({key: skills[entry['skill']][key]
+                                 for key in ('name', 'sha256', 'files', 'arguments', 'children')}
+                                | ({'model': skills[entry['skill']]['model']}
+                                   if 'model' in skills[entry['skill']] else {})
+                                if entry['skill'] is not None else None)}
+            for entry in tasks if 'agent' in entry]
     require(len(canonical(admission_input)) <= MAX_ADMISSION_INPUT, 'admission_input', 'exceeds byte bound')
     snapshot['admission_input_digest'] = digest(admission_input)
     result = {

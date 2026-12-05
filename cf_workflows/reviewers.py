@@ -56,7 +56,7 @@ INPUTS = {'dk-pr-reviewers-run': SHARED_INPUTS + ('reviewers',), 'dk-code-simpli
 OPERATIONS = ('prepare', 'claim', 'accept', 'turn_result', 'coverage')
 # Selection keys with no supported meaning here. Per-occurrence provider options and native model
 # controls need engine support; the admitted role definition carries model and reasoning effort.
-UNSUPPORTED_CONTROLS = ('options', 'agent', 'model', 'reasoning_effort', 'reasoning-effort', 'execution',
+UNSUPPORTED_CONTROLS = ('options', 'model', 'reasoning_effort', 'reasoning-effort', 'execution',
                         'max_parallel')
 MAX_PARALLEL = admission.LIMIT_BOUNDS['max_parallel_reviewers'][1]
 
@@ -75,6 +75,8 @@ def _reviewers(value, path):
         for number, call in enumerate(group):
             if isinstance(call, dict):
                 where = f'{path}[{index}]' + (f'[{number}]' if isinstance(entry, list) else '')
+                if 'agent' in call:
+                    admission.native_agent(call['agent'], where + '.agent')
                 for key in UNSUPPORTED_CONTROLS:
                     require(key not in call, f'{where}.{key}',
                             'unsupported reviewer control: per-occurrence provider options and native model controls '
