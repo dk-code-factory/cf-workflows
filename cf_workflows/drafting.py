@@ -673,6 +673,59 @@ def collect(name, admitted, *, repository, capture=None, github=None, facts=(), 
     return evidence
 
 
+def repository_request(name, request):
+    """The first read-only repository entry's request; this grants no dispatch authority."""
+    require(name == 'dk-commit-message', 'entry', 'repository input projection supports dk-commit-message only')
+    fields(request, 'request', ('repository', 'instructions'), ('logical_run',))
+    return admission.resolve_request(copy.deepcopy(request))
+
+
+def repository_inputs(name, admitted, *, repository):
+    """Project current local inputs through collect(); no claim, result or readiness is created.
+
+    The caller supplies the genuine current preflight result. This local projection
+    is input evidence only, never an admission receipt or permission to execute it.
+    The complete admitted graph is retained for the later shared-workflow adapter.
+    """
+    require(isinstance(admitted, dict) and admitted.get('preflight') == 'admitted',
+            'admission', 'repository inputs require the current admitted preflight result')
+    snapshot = admitted.get('snapshot')
+    require(isinstance(snapshot, dict) and digest(snapshot) == admitted.get('snapshot_digest'),
+            'admission.snapshot', 'admission snapshot differs from its digest')
+    entry = admitted.get('entry', {})
+    require(isinstance(entry, dict) and entry.get('name') == name,
+            'entry', 'projection must use the admitted entry')
+    request = snapshot['request']
+    require(request['pr'] is None and not request['authorizations'],
+            'request', 'repository input projection admits no PR or remote authority')
+    checked = repository_request(name, {'repository': request['repository'],
+        'instructions': request['original_instructions'], 'logical_run': request['logical_run']})
+    task = occurrence(name, admitted)
+    require(snapshot['plan']['tasks'] == [task] and
+            snapshot['plan']['stages'] == [{'id': 'stage_1', 'kind': 'tasks', 'phase': 'tasks',
+                                            'groups': [[task['id']]]}],
+            'plan', 'repository input projection preserves the complete commit-message preset')
+    require(not any(item['effective'] for item in snapshot['permissions'].values()),
+            'permissions', 'repository input projection grants no write permission')
+    evidence = collect(name, admitted, repository=repository)
+    for key in ('references', 'linked', 'urls'):
+        evidence[key] = sorted(evidence[key])
+    projection = {'schema_version': 1, 'kind': 'repository_drafting_inputs', 'entry': name,
+        'repository': checked['repository'], 'logical_run': checked['logical_run'],
+        'request': copy.deepcopy(request), 'admission_snapshot_digest': admitted['snapshot_digest'],
+        'plan': copy.deepcopy(snapshot['plan']), 'evidence': evidence,
+        'authority': 'none', 'target_execution': 'not_requested'}
+    return {**projection, 'input_digest': digest(projection)}
+
+
+def repository_inputs_current(name, retained, admitted, *, repository):
+    """Read-only comparison with current local inputs; false is a hold, never a new claim."""
+    try:
+        return retained == repository_inputs(name, admitted, repository=repository)
+    except (AdmissionError, configuration.Blocked, OSError, ValueError):
+        return False
+
+
 # -- Result checks ------------------------------------------------------------------------------
 
 def _labels(body):
