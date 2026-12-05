@@ -147,7 +147,7 @@ class Definitions(PreflightFixture):
                 graph = json.loads(bad['skill-graph.json'][1])
                 if kind == 'recipe':
                     recipe = graph['native-control-specialization.yaml']['document']
-                    recipe['operations'][0]['path'] = ['jobs','initial','steps']
+                    recipe['effort_operations'][0]['path'] = ['jobs','initial','steps']
                     data = json.dumps(recipe).encode()
                     bad['native-control-specialization.yaml'] = (0o644,data)
                     graph['native-control-specialization.yaml']['sha256'] = hashlib.sha256(data).hexdigest()
