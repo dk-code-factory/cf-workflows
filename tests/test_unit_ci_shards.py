@@ -3,6 +3,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -64,6 +65,14 @@ class UnitCIShards(unittest.TestCase):
             (root / 'test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
                 ' def test_ok(self): self.assertTrue(True)\n'
                 ' def test_bad(self): self.fail("private-finite-failure")\n')
+            environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+            environment.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+            commands = [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
+                        '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost',
+                        'commit', '-q', '-m', 'Fixture')]
+            for args in commands:
+                subprocess.run(['git', '-C', str(root), *args], env=environment,
+                               check=True, capture_output=True, timeout=5)
             for selector, wanted in [('test_finite.Case.test_ok', 'passed'), ('test_finite.Case.test_bad', 'failed')]:
                 piece = {'id': 'finite', 'tier': 'unit', 'selectors': [selector],
                          'timeout_seconds': 3, 'requires_engine': False}
