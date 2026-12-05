@@ -7,6 +7,8 @@ owns sessions, policy receipts and one-shot starts.
 import copy
 import hashlib
 import os
+import sys
+import time
 from pathlib import Path
 
 from . import admission, configuration_binding, derived_package, package, scoped_admission, semantic
@@ -35,6 +37,8 @@ class EngineTransport:
     def __init__(self, context, engine, *, roots, install, retained_root=None, read_asset=None,
                  inspect_only=False, controls=None):
         self.context, self.engine = copy.deepcopy(context), engine
+        # Ephemeral current-invocation control is excluded from staging/retention.
+        self._caller_deadline = self.context.pop('caller_deadline', None)
         self.roots = dict(roots)
         self.install = _directory_path(install, 'installation')
         workspace = _directory_path(context['scope']['workspace'], 'workspace')
@@ -62,6 +66,33 @@ class EngineTransport:
         self._derived = None
         self.admission_scope = {}
         self.admission_engine = None
+
+    def caller_end_ns(self):
+        """Return only this live CLI's end; future public readers must require it."""
+        value = admission.fields(self._caller_deadline, 'caller_deadline',
+                                 ('version', 'clock', 'end_ns', 'scope'))
+        admission.require(type(value['version']) is int and value['version'] == 1 and
+            type(value['clock']) is str and value['clock'] == 'linux-clock-monotonic-v1' and
+            sys.platform == 'linux' and type(value['end_ns']) is int and
+            0 < value['end_ns'] < 1 << 63, 'caller_deadline', 'invalid live caller end')
+        scope = admission.fields(value['scope'], 'caller_deadline.scope',
+            ('version', 'request_id', 'request_digest', 'skill', 'workspace',
+             'original_root', 'original_digest', 'host_digest'))
+        admission.require(all(type(scope[key]) is (int if key == 'version' else str) for key in scope)
+            and scope == self.context['scope'] and scope['version'] == 1
+            and scope['skill'] == self.context['skill']
+            and scope['original_digest'] == self.context['package_digest']
+            and scope['host_digest'] == self.context['host_digest'],
+            'caller_deadline.scope', 'deadline belongs to another invocation')
+        admission.require(value['end_ns'] > time.clock_gettime_ns(time.CLOCK_MONOTONIC),
+                          'caller_deadline', 'original caller end elapsed')
+        return value['end_ns']
+
+    def caller_budget(self):
+        """Recompute the remainder; do not cache a duration at admission."""
+        remaining = self.caller_end_ns() - time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+        admission.require(remaining > 0, 'caller_deadline', 'original caller end elapsed')
+        return remaining / 1_000_000_000
 
     def verify_installation(self):
         """Check canonical source bytes locally inside the captured installed host.

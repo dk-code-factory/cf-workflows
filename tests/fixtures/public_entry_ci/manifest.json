@@ -20,7 +20,7 @@
     "tests/fixtures/ci_grant/manifest.json": "7bbc6fdb96357961d23c76d1121273eef8a0043d00610495b479fb0d3143618e",
     "tests/fixtures/public_entry_ci/README.md": "c101a48e906c23c2c6ccabe97172e4a22ac3468a8691d5a6a6f41f9124285ffd",
     "tests/fixtures/public_entry_ci/contract.json": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685",
-    "tests/installed_feedback_component.py": "a8a30f150bea93cf30c2888debaf88afbf5a8a4988dfd47f4d2841476ecf203b",
+    "tests/installed_feedback_component.py": "7b87be52ff8e54c709fbdca322b174bbf78429f43ada3891acad507638174202",
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/public_entry_ci_component.py": "6f81377e6dc7c5733899580e0148af805774015f4f566c8bfe675311b533901e",
     "tests/public_entry_ci_fixture.py": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78",
