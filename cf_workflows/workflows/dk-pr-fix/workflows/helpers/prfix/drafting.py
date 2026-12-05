@@ -23,6 +23,7 @@ The constants and result checks between the markers are a verbatim copy of
 cf_workflows/drafting.py; tests/test_dk_pr_fix_drafting.py keeps the two
 identical. Nothing here starts a model or writes to Git or the remote.
 """
+import base64
 import copy
 import hashlib
 import os
@@ -32,7 +33,7 @@ import stat
 import subprocess
 
 from . import decisions
-from .core import GENERATED, digest, read_artifact
+from .core import GENERATED, canonical, digest, read_artifact
 
 MAX_SOURCE = 64 << 10
 MAX_PATCH = 256 << 10
@@ -233,30 +234,104 @@ def _form_labels(body):
     return labels
 
 
-def _untracked_digest(repository, names):
-    """The content of untracked paths (raw Git names): file bytes, link targets, or the kind of anything else."""
+def _raw_source(data):
+    return {'encoding': 'base64', 'bytes': len(data),
+            'sha256': hashlib.sha256(data).hexdigest(),
+            'data': base64.b64encode(data).decode('ascii')}
+
+
+def _untracked_digest(repository, names, *, retained=None):
+    """The original content hash; the closed repository mode retains those SAME read bytes."""
     total = hashlib.sha256()
     root = os.fsencode(str(repository))
+    retained_size = len(canonical(retained)) if retained is not None else 0
     for raw in names:
         path = os.path.join(root, raw)
         item = hashlib.sha256()
-        try:
-            mode = os.lstat(path).st_mode
-            if stat.S_ISLNK(mode):
-                item.update(b'link\0' + os.readlink(path))
-            elif stat.S_ISREG(mode):
-                with open(path, 'rb') as handle:
-                    for chunk in iter(lambda: handle.read(1 << 20), b''):
-                        item.update(chunk)
-            else:
-                item.update(b'other')
-        except OSError as error:
-            item.update(b'unreadable\0' + type(error).__name__.encode())
+        if retained is not None:
+            # No new item/file cap: the existing immutable JSON artifact ceiling
+            # bounds all encoded raw evidence together, including paths/metadata.
+            limit = 16 << 20
+            require(raw and not raw.startswith(b'/') and
+                    all(part not in (b'', b'.', b'..') for part in raw.split(b'/')),
+                    'untracked', 'noncanonical raw Git path')
+            require(os.fsencode(str(Path(repository).resolve(strict=True))) == root,
+                    'untracked', 'canonical repository required')
+            stable = lambda info: (info.st_dev, info.st_ino, info.st_mode, info.st_uid,
+                info.st_gid, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            coordinate = lambda info: (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid)
+            parts = raw.split(b'/')
+            def open_directory():
+                current = os.open(b'/', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                chain = [coordinate(os.fstat(current))]
+                try:
+                    for part in root.split(b'/')[1:] + parts[:-1]:
+                        child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=current)
+                        os.close(current); current = child
+                        chain.append(coordinate(os.fstat(current)))
+                    return current, chain
+                except BaseException:
+                    os.close(current)
+                    raise
+            directory, parents = open_directory()
+            try:
+                before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+                if stat.S_ISREG(before.st_mode):
+                    descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                         dir_fd=directory)
+                    with os.fdopen(descriptor, 'rb') as handle:
+                        require(stable(os.fstat(handle.fileno())) == stable(before),
+                                'untracked', 'source changed before read')
+                        remaining = max(0, (limit - retained_size) * 3 // 4)
+                        chunks, size = [], 0
+                        for chunk in iter(lambda: handle.read(min(1 << 20, remaining - size + 1)), b''):
+                            size += len(chunk)
+                            require(size <= remaining, 'untracked', 'raw evidence exceeds artifact byte limit')
+                            item.update(chunk); chunks.append(chunk)
+                        data = b''.join(chunks)
+                        require(stable(os.fstat(handle.fileno())) == stable(before),
+                                'untracked', 'source changed during read')
+                    kind = 'regular'
+                elif stat.S_ISLNK(before.st_mode):
+                    data = os.readlink(parts[-1], dir_fd=directory)
+                    item.update(b'link\0' + data)
+                    kind = 'symlink'
+                else:
+                    raise Blocked('untracked', 'unsupported source kind')
+                require(stable(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) == stable(before),
+                        'untracked', 'source coordinate changed after read')
+                check, current = open_directory()
+                try:
+                    require(current == parents, 'untracked', 'ancestor coordinate changed')
+                    require(stable(os.stat(parts[-1], dir_fd=check, follow_symlinks=False)) == stable(before),
+                            'untracked', 'source path changed after read')
+                finally:
+                    os.close(check)
+                record = {'path_base64': base64.b64encode(raw).decode('ascii'),
+                    'kind': kind, 'content': _raw_source(data)}
+                retained_size += len(canonical(record)) + bool(retained['untracked'])
+                require(retained_size <= limit, 'untracked', 'raw evidence exceeds artifact byte limit')
+                retained['untracked'].append(record)
+            finally:
+                os.close(directory)
+        else:
+            try:
+                mode = os.lstat(path).st_mode
+                if stat.S_ISLNK(mode):
+                    item.update(b'link\0' + os.readlink(path))
+                elif stat.S_ISREG(mode):
+                    with open(path, 'rb') as handle:
+                        for chunk in iter(lambda: handle.read(1 << 20), b''):
+                            item.update(chunk)
+                else:
+                    item.update(b'other')
+            except OSError as error:
+                item.update(b'unreadable\0' + type(error).__name__.encode())
         total.update(raw + b'\0' + item.digest())
     return total.hexdigest()
 
 
-def local_changes(repository):
+def local_changes(repository, *, retain_untracked=False):
     """Read-only capture of HEAD, staged and unstaged patches and untracked paths; never refreshes the index.
 
     content binds the whole patches and the untracked files' content, past the text bounds.
@@ -276,10 +351,16 @@ def local_changes(repository):
     untracked = sorted(item.decode(errors='replace') for item in raw)
     staged_text, staged_cut = _bounded(staged, MAX_PATCH)
     unstaged_text, unstaged_cut = _bounded(unstaged, MAX_PATCH)
+    retained = {'staged': _raw_source(staged), 'unstaged': _raw_source(unstaged), 'untracked': []} if retain_untracked else None
+    if retained is not None:
+        require(len(canonical(retained)) <= 16 << 20, 'changes', 'raw evidence exceeds artifact byte limit')
     content = digest({'staged': hashlib.sha256(staged).hexdigest(), 'unstaged': hashlib.sha256(unstaged).hexdigest(),
-                      'untracked': _untracked_digest(repository, raw)})
-    return {'head': head, 'staged': staged_text, 'unstaged': unstaged_text, 'untracked': untracked,
-            'paths': sorted(names | set(untracked)), 'truncated': staged_cut or unstaged_cut, 'content': content}
+                      'untracked': _untracked_digest(repository, raw, retained=retained)})
+    result = {'head': head, 'staged': staged_text, 'unstaged': unstaged_text, 'untracked': untracked,
+              'paths': sorted(names | set(untracked)), 'truncated': staged_cut or unstaged_cut, 'content': content}
+    if retained is not None:
+        result['raw'] = retained
+    return result
 
 
 def _identity(repository):
@@ -636,7 +717,11 @@ def context(root, provider, plan, task, snapshot):
     request = plan['instructions']
     sources = [_source('instruction:request', 'instruction', request, public=False)]
     sources += _guidance(root, snapshot.get('paths'))
-    evidence = {'entry': name, 'current': None, 'templates': [], 'references': {pr['number']}, 'linked': set(),
+    if pr is None:
+        from .repository_drafting import validate_target
+        target = validate_target(plan.get('target'))
+        require(name == target['entry'] == 'dk-commit-message', 'target', 'repository target is commit-message only')
+    evidence = {'entry': name, 'current': None, 'templates': [], 'references': set() if pr is None else {pr['number']}, 'linked': set(),
                 'urls': set(), 'decisions': None, 'identity': None, 'changes': None, 'metadata': None,
                 'number': None, 'policy': False, 'notes': []}
     if name == 'dk-pr-description':
@@ -667,7 +752,10 @@ def context(root, provider, plan, task, snapshot):
                         changes={'head': head, 'base': base, 'truncated': cut})
         evidence['templates'] = templates(root, name, values['template'])
     elif name == 'dk-commit-message':
-        changes = local_changes(root)
+        if pr is None:
+            changes = local_changes(root, retain_untracked=True)
+        else:
+            changes = local_changes(root)
         # The engine's own generated directory is never part of the described changes.
         owned = GENERATED.rstrip('/') + '/'
         for key in ('untracked', 'paths'):

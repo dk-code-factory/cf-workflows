@@ -315,6 +315,14 @@ class CIEntryEvidence(Fixture):
             with self.subTest(injury=injury), self.assertRaises((AssertionError,KeyError)):
                 verify_helper_state(self, 'success', changed['plan'], changed['ledger'], changed['registry'],
                     changed['actions'], changed['artifacts'], changed['preparations'])
+        # A genuine recursively retained plan is not a direct action-result artifact.
+        # Its bytes must still be checked, independently of content-hash ordering.
+        reference = next(a['result']['output']['plan'] for a in value['actions']
+                         if a['input']['operation'] == 'prepare')
+        changed = copy.deepcopy(value['artifacts']); changed[reference] += b' '
+        with self.assertRaises(AssertionError):
+            verify_helper_state(self, 'success', value['plan'], value['ledger'], value['registry'],
+                value['actions'], changed, value['preparations'])
 
     def test_actual_result_consumer_distinguishes_readiness_attention_and_terminal_failure(self):
         for name, attention in (('success',False),('configured-exception',False),('failure',True),('failure',False)):
