@@ -1,0 +1,20 @@
+{
+  "utc": "2026-12-05T09:20:28.314166+00:00",
+  "status": "ROOT_ACCEPTED_PHASE_A_CONFIG_ONLY_CONTENT_PENDING",
+  "freeze_sha256": "6084b61bf4b03e541d89d3e89b08fe1d26a40e790a0a507233893635e3f9b737",
+  "verified_evidence_files": 56,
+  "verified_launch_files": 5,
+  "commands_all_reaped_groups_empty": 10,
+  "parent_both_refs_preserved": true,
+  "external_IDs_unchanged": 19,
+  "COPY_history_entries": 5,
+  "receipt_sha256": "e46f25c4c32f41c63adbb7d60c0a67bdf4a2229fc2826028755b3189afccf28f",
+  "image_id": "sha256:a2b0af4c774be9035e481f4d047fd936d043466e5dabbc29fa6fe5537f94501a",
+  "RepoDigests": [
+    "localhost/cf-address-linked-fixture@sha256:aba06402e6018197ff21d8845c3548ffaa7371a810f6014c1f029f8c0059e659"
+  ],
+  "config_sha256": "641120b06f43e150547dea7c3f2b31c79ec10b07a26327b4c8a1dc75252a252c",
+  "phaseB_proposal_may_be_bound": true,
+  "phaseB_execution_authorized": false,
+  "runtime_authorized": false
+}
