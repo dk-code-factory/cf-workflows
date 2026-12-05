@@ -291,18 +291,14 @@ checks. Nothing starts an engine, provider or host or runs the YAML graph.
   Workflow [#139](https://github.com/dk-code-factory/agent-workflow/issues/139))
   and GitHub publication conformance need separate authorization.
 
+The internal `drafting_prepare` compiler prerequisite accepts only a closed
+repository commit-message request. It uses the original compiler and local
+drafting context/readers without a PR identity, retains complete local inputs,
+and binds the immutable plan in one existing protocol operations row.
+The separate private drafting subject is mutually exclusive with the issue
+subject; absent subjects preserve the ordinary PR compiler.
 
-### Repository input projection prerequisite
-
-`drafting.repository_request('dk-commit-message', request)` checks a read-only
-canonical repository request with exact instructions and an optional logical run.
-`repository_inputs(name, admitted, repository=...)` uses the current genuine
-`drafting.preflight()` result and the existing `collect()` reader to project
-staged, unstaged and untracked inputs, history, templates and guidance. It keeps
-the complete admitted graph and original request, with a digest of those inputs.
-`repository_inputs_current()` compares the retained projection with fresh local
-reads; changed inputs or unreadable evidence hold it.
-
-This prerequisite creates no claim, accepted report, dispatch permission or
-readiness. The repository installed workflow execution, truthful completion and
-issue publication adapter remain separate work; the PR entry path is unchanged.
+This enables no public route, task/native execution, status, completion or
+publication. Generic actions and continuations refuse the new target.
+Typed repository recovery, the complete original main/task graph lifecycle,
+actual public/native qualification and repository issue drafting remain owed.
