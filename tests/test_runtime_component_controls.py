@@ -18,6 +18,8 @@ import time
 import unittest
 from unittest.mock import patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / 'cf_workflows/workflows/dk-pr-fix/workflows'
 sys.dont_write_bytecode = True
@@ -219,6 +221,22 @@ class RuntimeJSONTests(unittest.TestCase):
 
 
 class RuntimeContractTests(unittest.TestCase):
+    def test_declared_claim_and_accept_assets_supply_retained_contract(self):
+        for workflow, job in [('helper.yml', 'action'), ('native.yml', 'accept')]:
+            with self.subTest(workflow=workflow, job=job), tempfile.TemporaryDirectory() as directory:
+                destination = Path(directory) / 'actions'
+                destination.mkdir()
+                document = yaml.safe_load((WORKFLOWS / workflow).read_bytes())
+                for relative in document['jobs'][job]['container']['files']:
+                    source, target = WORKFLOWS / relative, destination / relative
+                    if source.is_dir():
+                        shutil.copytree(source, target, ignore=shutil.ignore_patterns('__pycache__'))
+                    else:
+                        shutil.copyfile(source, target)
+                contract, definition = rc._contract(destination, 'leaf', self.bindings())
+                self.assertEqual(contract, json.loads((WORKFLOWS / generator.RESOURCE).read_bytes()))
+                self.assertEqual(definition, (WORKFLOWS / 'agents/leaf.yaml').read_bytes())
+
     def test_checked_resource_matches_all_actual_source_bytes(self):
         self.assertEqual(json.loads((WORKFLOWS / generator.RESOURCE).read_text()), generator.derive())
         self.assertEqual(generator.main([]), 0)
@@ -304,6 +322,17 @@ class RuntimeContractTests(unittest.TestCase):
             path = destination / 'helper.yml'
             path.write_text(path.read_text().replace('      - native.yml\n', ''))
             with self.assertRaises(ValueError):
+                generator.derive(destination)
+
+    def test_native_accept_capture_path_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'actions'
+            shutil.copytree(WORKFLOWS, destination, ignore=shutil.ignore_patterns('__pycache__'))
+            path = destination / 'native.yml'
+            document = yaml.safe_load(path.read_bytes())
+            document['jobs']['accept']['container']['files'].remove('native.yml')
+            path.write_text(yaml.safe_dump(document, sort_keys=False))
+            with self.assertRaisesRegex(ValueError, 'native accept must capture actual native.yml'):
                 generator.derive(destination)
 
 
