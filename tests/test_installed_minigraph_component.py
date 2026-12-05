@@ -469,6 +469,10 @@ class MinigraphFixtureContract(unittest.TestCase):
 
     def _observer_trickle_phase(self, client, stop, prefix, chunk, sent):
         client.sendall(prefix)
+        # Establish real phase traffic before requiring scheduled wakeups;
+        # the continuous loop still challenges the original absolute end.
+        for _ in range(3):
+            client.sendall(chunk); sent.append(time.monotonic())
         while not stop.wait(.01):
             client.sendall(chunk); sent.append(time.monotonic())
 
