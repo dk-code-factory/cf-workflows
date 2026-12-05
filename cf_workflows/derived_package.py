@@ -90,7 +90,7 @@ def _files(root):
 
 def stage(context, engine, retained_root, *, target=TARGET, public=False):
     """Select a shipped leaf, or retain the existing public workflow for inspection."""
-    allowed = {TARGET, 'workflows/configure-change.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'}
+    allowed = {TARGET, 'workflows/configure-onboard.yml', 'workflows/configure-change.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'}
     scope = context['scope']
     source = Path(scope['original_root'])
     if public:

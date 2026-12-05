@@ -117,7 +117,8 @@ class EngineTransport:
 
     def _package(self):
         if self._derived is None:
-            self._derived = derived_package.stage(self.context, self.engine, self.retained_root)
+            arguments = {'target': self._configuration_target()[0]} if self.admission_mode == 'onboard' else {}
+            self._derived = derived_package.stage(self.context, self.engine, self.retained_root, **arguments)
             _, identity = self._derived
             self.admission_engine = identity['engine_version']
             scope = self.context['scope']
@@ -127,23 +128,42 @@ class EngineTransport:
                 'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()}
         return self._derived
 
+    def _configuration_target(self):
+        if (self.context['skill'], self.admission_mode) == ('dk-repo-onboard', 'onboard'):
+            return 'workflows/configure-onboard.yml', 'onboard'
+        return derived_package.TARGET, 'explain'
+
     def _session(self, inputs, correlation):
         root, identity = self._package()
-        return {'intent': {'scope': copy.deepcopy(self.context['scope']),
+        session = {'intent': {'scope': copy.deepcopy(self.context['scope']),
                           'derived_root': root, 'derived_digest': identity['digest'], 'inputs': inputs},
                 'correlation_key': correlation, 'purpose': 'configuration',
-                'result_workflow': derived_package.TARGET, 'result_job': 'explain', 'result_step': 'session'}
+                'result_workflow': self._configuration_target()[0],
+                'result_job': self._configuration_target()[1], 'result_step': 'session'}
+        if self.admission_mode == 'onboard' and self._binding is not None:
+            session['native_role'] = self._binding['selected_role']
+        return session
 
     def _pure(self, session):
         report = self.engine.inspect_plan_pure_v1(session=copy.deepcopy(session))
-        binding = scoped_admission.binding(report, scope=self.admission_scope)
+        arguments = {}
+        if self.admission_mode == 'onboard':
+            definition = admission.definition_bytes(self.install, configuration_binding.DEFINITION,
+                'configuration_definition', read_asset=self.read_asset)
+            arguments = {'definition_sha256': hashlib.sha256(definition).hexdigest(),
+                         'model': self.controls.get('model'), 'providers': self._providers}
+        binding = scoped_admission.binding(report, scope=self.admission_scope, **arguments)
+        if (self.admission_mode == 'onboard' and binding['occurrence']['coordinate'] !=
+                'workflows/configure-onboard.yml/jobs/onboard/steps/1'):
+            raise BindingError('onboarding capture selected another occurrence')
         return report, binding
 
     def prepare_admission(self, prepared):
         """Inspect exact structural controls before any configured controller call."""
-        if self.context['skill'] != 'dk-config':
-            raise BindingError('only dk-config explain has an installed session route')
-        inputs = {'prompt': configuration_binding.PROMPTS['explain'],
+        if (self.context['skill'], self.admission_mode) not in (
+                ('dk-config', 'explain'), ('dk-repo-onboard', 'onboard')):
+            raise BindingError('unsupported installed configuration inspection route')
+        inputs = {'prompt': configuration_binding.PROMPTS[self.admission_mode],
                   'model': self.controls.get('model', ''),
                   'input': {'assignment': copy.deepcopy(prepared), 'files': {}}}
         session = self._session(inputs, 'cf-config-structural')
@@ -166,11 +186,16 @@ class EngineTransport:
         raise BindingError('installed clarification is not admitted by this bounded route')
 
     def native_session(self, task):
+        if (self.context['skill'], self.admission_mode) not in (
+                ('dk-config', 'explain'), ('dk-repo-onboard', 'onboard')):
+            raise BindingError('unsupported installed configuration inspection route')
         if (task.get('skill'), task.get('mode'), task.get('provider')) != (
-                'cf-workflows:dk-config', 'explain', admission.CLAUDE_PROVIDER):
-            raise BindingError('only the local Claude dk-config explain session is admitted')
+                'cf-workflows:' + self.context['skill'], self.admission_mode, admission.CLAUDE_PROVIDER):
+            raise BindingError('only the admitted local Claude configuration session is supported')
         if self._binding is None:
             raise BindingError('configuration session has no scoped structural admission')
+        if self.admission_mode == 'onboard' and task.get('agent') != self._binding['selected_role']:
+            raise BindingError('onboarding task selected another configured role')
         configuration_binding.check_definition(task, self.install, read_asset=self.read_asset)
         inputs = configuration_binding.session_inputs(task, self.roots)
         session = self._session(inputs, task['claim'])

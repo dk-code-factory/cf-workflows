@@ -128,8 +128,10 @@ class SemanticTransport(EngineTransport):
             self.check_enclosing_scope()
             admission.require(not record['custom']['skills'], 'custom.skills',
                               'installed supplied-skill dispatch remains pending its separate admission')
-            if (self.context['skill'] != 'dk-config' or len(record['tasks']) != 1 or
-                    record['tasks'][0]['adapter'] != 'configure'):
+            onboard = self.context['skill'] == 'dk-repo-onboard'
+            adapter = 'onboard-repository' if onboard else 'configure'
+            if (self.context['skill'] not in ('dk-config', 'dk-repo-onboard') or len(record['tasks']) != 1 or
+                    record['tasks'][0]['adapter'] != adapter):
                 return {'preflight': 'blocked', 'structural': 'pending', 'semantic': None,
                         'error': {'path': 'target.procedure',
                                   'message': 'the selected entry lacks an installed bound execution/completion procedure'},
@@ -137,6 +139,12 @@ class SemanticTransport(EngineTransport):
                         'target_preparation': self.target_preparation(record)}
             admission.require(not any(value['effective'] for value in record['effective_permissions'].values()),
                               'permissions', 'the installed explanation procedure performs no publication')
+            if onboard:
+                self.admission_mode = 'onboard'
+                admission.require(not record['semantic_required'] and not record['profiles'] and
+                                  len(record['stages']) == 1 and record['stages'][0]['kind'] == 'tasks' and
+                                  not record['tasks'][0]['writes'], 'onboard.plan',
+                                  'onboarding accepts only its bundled read-only task')
             self._providers = record['runtime']['providers']
             # The exact target contract is checked first. An unsupported target
             # cannot cause a validator or question to be started.

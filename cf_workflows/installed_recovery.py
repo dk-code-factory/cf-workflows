@@ -46,7 +46,7 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix'),
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix'),
                       'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
@@ -72,7 +72,7 @@ def session(value, attempted, root, original_scope=None):
                    'result_step', 'expected_pure_identity'), ('expected_identity', 'native_role'))
     fields(value['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs'))
     stored = scope(value['intent']['scope'])
-    admission.require(stored['skill'] in ('dk-config', 'dk-preferences'),
+    admission.require(stored['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard'),
                       'installed_recovery', 'unsupported installed session skill')
     if original_scope is not None:
         admission.require(stored == original_scope, 'installed_recovery', 'session scope differs')
@@ -89,10 +89,13 @@ def session(value, attempted, root, original_scope=None):
                    'validation': ('workflows/assess-validate.yml', 'validate', 'validator'),
                    'clarification': ('workflows/assess-clarify.yml', 'clarify', 'question')}
     coordinate = coordinates.get(value['purpose'])
+    if stored['skill'] == 'dk-repo-onboard':
+        coordinate = ('workflows/configure-onboard.yml', 'onboard', 'session') if value['purpose'] == 'configuration' else None
     if (value['purpose'] == 'configuration' and value['result_workflow'] == derived_package.TARGET and
             stored['skill'] != 'dk-config'):
         raise ValueError('preferences has no installed explanation coordinate')
-    if value['purpose'] == 'configuration' and value['result_workflow'] == 'workflows/configure-change.yml':
+    if (stored['skill'] != 'dk-repo-onboard' and value['purpose'] == 'configuration' and
+            value['result_workflow'] == 'workflows/configure-change.yml'):
         coordinate = ('workflows/configure-change.yml', 'change', 'session')
     if coordinate is None or tuple(value[name] for name in ('result_workflow', 'result_job', 'result_step')) != coordinate:
         raise ValueError('unsupported installed session coordinate')
@@ -201,16 +204,17 @@ def audit(root, *, archive=False):
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
         if (identity['name'] != admission.SUITE or identity['skill'] not in
-                ('dk-config', 'dk-preferences', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix') or
+                ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix') or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
         if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
             raise ValueError('preferences has no installed explanation package')
-        public = {'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
+        public = {'dk-repo-onboard': 'workflows/onboard.yml', 'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
                   **{entry: installed_workflow_state.contract(entry).workflow
                      for entry in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix')}}
-        allowed = ((public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix') else
+        allowed = (('workflows/configure-onboard.yml',) if identity['skill'] == 'dk-repo-onboard' else
+                   (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix') else
                    (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
                     'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
         if identity['workflow'] not in allowed:
