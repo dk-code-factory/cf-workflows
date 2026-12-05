@@ -234,8 +234,12 @@ class CIEntryEvidence(Fixture):
         before = (read_rows(Path(self.state_dir) / 'runs' / value['closure']['ledgers'][0], LEDGER_TABLES),
             read_rows(Path(self.state_dir) / registry.NAME, ('observations','reads')), self.log.read_bytes(), list(self.calls))
         port = CICase(); port.setUp(); self.addCleanup(port.doCleanups)
-        port.context['request']['inputs'].update(fixture.Case('success').public_request()['inputs'])
+        literal = fixture.Case('success').public_request()['inputs']
+        # Retain this existing SCRIPTED engine port's selected-role deployment;
+        # the public request/configuration are our unchanged closed literals.
+        port.context['request']['inputs'].update(request=literal['request'], configuration=literal['configuration'])
         first = port.dispatch(); second = port.dispatch()
+        self.assertEqual(first['status'], 'complete', first)
         self.assertEqual(first, second); self.assertEqual((port.engine.calls['start'], port.engine.calls['lookup']), (1,1))
         verify_result(self, 'success', second, second['run_id'], port.engine.started[0]['expected_identity'])
         after = (read_rows(Path(self.state_dir) / 'runs' / value['closure']['ledgers'][0], LEDGER_TABLES),
