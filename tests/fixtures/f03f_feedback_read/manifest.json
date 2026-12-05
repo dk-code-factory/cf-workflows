@@ -20,7 +20,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "bae5187a92527e94c0d4e64d92ba5398af3a03dc8a035ff729682c1359b0f60a",
+    "project/closure.json": "ef6f3dde4393c5bec19857c7f8f1b73f8a394859b068e0d9fb55d4ee487b0e93",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/plugin.yaml": "e00be69afcc399e2a4e73dcd061f6d388eed1d0898a8b2b1363cf3518c2ceb13",
     "project/request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
