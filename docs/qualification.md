@@ -206,16 +206,18 @@ no-skill path.
 
 ### Delivered source capabilities
 
-The development build pins actual merged Agent Workflow `892388848493d3b76b6b58beb7bb285e7b3100c4`
+The development build pins published Agent Workflow candidate `57df9e58f77bc056882a8135f023fdcdcc73d874`
 (version `0.2.15`), canonical source fingerprint
-`b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. The [current development pin](packaging.md#current-development-engine-pin)
-records source identity and reviewed prerequisites #376–#378. Completed history
-matches declared `StepReuse` provenance and prior-step bindings; current effectful
-inspection/admission and native contracts remain unchanged. The source pin and
-its deterministic tests supply no new CLI/bundle, external component result,
-provider/controller run or released-runtime qualification. Existing successful
-and failed evidence retains its original source/status. New artifact, shipping,
-G3 and remaining public/component qualifications require separate authorization.
+`f16e795450cbe9fbf46f5e957b94f47867040a51568f7cc49e7593e95a7d2f5a`. The [current development pin](packaging.md#current-development-engine-pin)
+records the exact source, unmerged PR #380/#379 dependency and actual canonical
+CLI/keyed guardian build. Completed history retains declared `StepReuse`
+provenance and prior-step bindings; bounded startup diagnostics preserve current
+inspection/admission, native contracts, recovery and readiness deadlines.
+The static build reports three compiler calls and no produced-output execution;
+it supplies no external component result, controller/provider run, image
+compatibility or released-runtime qualification. Existing successful and failed
+evidence retains its original source/status. Fresh shipping, G3 and remaining
+public/component qualifications require separate authorization.
 That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
