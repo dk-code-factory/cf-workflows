@@ -417,11 +417,12 @@ class MainCleanup(unittest.TestCase):
     """Real isolated processes exercise failures without running a workflow."""
 
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='main-cleanup-')
+        self.temporary = main_harness.short_root()
         self.addCleanup(self.temporary.cleanup)
         self.base = Path(self.temporary.name)
+        self.base.chmod(0o700)
 
-    def spawn(self, name, *, hang=False, child=False):
+    def spawn(self, name, *, hang=False, child=False, early_exit=False):
         main_harness.require_pidfd()
         import subprocess
         import time
@@ -435,7 +436,12 @@ child = sys.argv[3] == 'True'
 if sys.argv[2] == 'True':
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if child:
-    subprocess.Popen([sys.executable, '-c', 'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(120)'], process_group=0)
+    descendant = subprocess.Popen([sys.executable, '-c', 'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(120)'], process_group=0)
+if sys.argv[4] == 'True':
+    (state / 'descendant.pid').write_text(str(descendant.pid))
+    sys.stderr.write('controlled owner startup failure\n')
+    sys.stderr.flush()
+    raise SystemExit(23)
 sock = socket.socket(socket.AF_UNIX)
 sock.bind(str(state / 'socket'))
 sock.listen()
@@ -455,7 +461,7 @@ else:
     (state / 'socket').unlink()
 sock.close()
 '''
-        process = subprocess.Popen([sys.executable, '-c', script, str(state), str(hang), str(child)],
+        process = subprocess.Popen([sys.executable, '-c', script, str(state), str(hang), str(child), str(early_exit)],
             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         owner = main_harness.process_identity(process.pid)
         process.cf_owner = owner
@@ -471,7 +477,10 @@ sock.close()
         self.addCleanup(release)
         deadline = time.monotonic() + 2
         while not (state / 'controller.address').exists():
-            self.assertIsNone(process.poll(), process.stderr.read() if process.poll() is not None else '')
+            # A descendant can retain this pipe after the owner exits. Never
+            # wait for EOF while reporting the primary startup failure.
+            code = process.poll()
+            self.assertIsNone(code, 'fixture owner exited before publishing controller address; returncode=' + str(code))
             self.assertLess(time.monotonic(), deadline)
             time.sleep(.005)
         process.cf_address = main_harness.address_identity(state / 'controller.address')
@@ -480,6 +489,70 @@ sock.close()
     def stop(self, workspace, process):
         main_harness.InstalledMainEngine.stop_controller(self, workspace, process,
             shutdown_timeout=.05, fallback_timeout=.05)
+
+    def test_long_inherited_TMPDIR_keeps_actual_socket_short_and_private(self):
+        import select
+        import stat
+        long_parent = self.base / ('inherited-' + 'x' * 160)
+        long_parent.mkdir()
+        fixture = MainCleanup('test_normal_stop_reaps_owner_without_cleanup_error')
+        self.addCleanup(fixture.doCleanups)
+        with patch.dict(os.environ, {'TMPDIR': str(long_parent)}), patch.object(tempfile, 'tempdir', None):
+            fixture.setUp()
+            self.assertEqual(fixture.base.parent, Path('/tmp'))
+            self.assertEqual(stat.S_IMODE(fixture.base.stat().st_mode), 0o700)
+            self.assertNotEqual(fixture.base, self.base)
+            workspace, process = fixture.spawn('foreign-peer')
+        address = workspace / '.agent-workflow/socket'
+        self.assertLessEqual(len(os.fsencode(address)), 107)
+        self.assertTrue(address.exists())
+        descriptor = os.pidfd_open(process.pid)
+        try:
+            self.assertEqual(main_harness.process_identity(process.pid), process.cf_owner)
+            fixture.stop(workspace, process)
+            self.assertEqual(select.select([descriptor], [], [], 1)[0], [descriptor])
+            self.assertTrue(fixture.doCleanups())
+            self.assertFalse(fixture.base.exists())
+        finally:
+            os.close(descriptor)
+
+    def test_early_owner_exit_with_inherited_stderr_is_bounded_and_cleans_owned_descendant(self):
+        import select
+        import time
+        fixture = MainCleanup('test_normal_stop_reaps_owner_without_cleanup_error')
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        created = []
+        original = main_harness.subprocess.Popen
+        def retain(*args, **kwargs):
+            process = original(*args, **kwargs)
+            created.append(process)
+            return process
+        started = time.monotonic()
+        with patch.object(main_harness.subprocess, 'Popen', side_effect=retain), \
+             self.assertRaisesRegex(AssertionError, 'fixture owner exited.*returncode=23'):
+            fixture.spawn('early', child=True, early_exit=True)
+        self.assertLess(time.monotonic() - started, 2)
+        [process] = created
+        descendant = int((fixture.base / 'early/.agent-workflow/descendant.pid').read_text())
+        [identity] = [item for item in main_harness.session_processes(process.cf_owner) if item[0] == descendant]
+        descriptor = os.pidfd_open(descendant)
+        try:
+            self.assertEqual(main_harness.process_identity(descendant), identity)
+            self.assertEqual(select.select([descriptor], [], [], 0)[0], [])
+            os.set_blocking(process.stderr.fileno(), False)
+            self.assertIn(b'controlled owner startup failure', os.read(process.stderr.fileno(), 4096))
+            # The exited owner's pipe still has a live writer; an ordinary
+            # stderr.read() here would block until the descendant exits.
+            with self.assertRaises(BlockingIOError):
+                os.read(process.stderr.fileno(), 4096)
+            self.assertTrue(fixture.doCleanups())
+            self.assertEqual(select.select([descriptor], [], [], 1)[0], [descriptor])
+            self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+            self.assertEqual(process.returncode, 23)
+            self.assertFalse(fixture.base.exists())
+        finally:
+            os.close(descriptor)
 
     def test_normal_stop_reaps_owner_without_cleanup_error(self):
         workspace, process = self.spawn('normal')
