@@ -35,6 +35,19 @@ class UnitCIShards(unittest.TestCase):
         self.assertEqual(jobs['acceptance']['name'], 'Acceptance matrix (per-row tests)')
         self.assertEqual(jobs['baselines']['name'], 'Baselines against pinned upstream sources')
 
+    def test_runner_temp_is_only_used_in_the_shared_unit_step_environment(self):
+        jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+        for suffix in ('311', '313'):
+            with self.subTest(python=suffix):
+                job = jobs['unit_shards_' + suffix]
+                self.assertNotIn('runner.', json.dumps(job.get('env', {})),
+                                 'runner context is unavailable in job-level env')
+                step = next(item for item in job['steps'] if item.get('name') == 'Unit tests')
+                self.assertEqual(step['env'], {
+                    'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
+                self.assertIn('scripts/unit_ci_shards.py plan', step['run'])
+                self.assertIn('scripts/run_test_pieces.py', step['run'])
+
     @staticmethod
     def pieces(count=8):
         return [{'id': 'p' + str(n), 'tier': 'unit', 'selectors': ['test_finite.Case.test_' + str(n)],
