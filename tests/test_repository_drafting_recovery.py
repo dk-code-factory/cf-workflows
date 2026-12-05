@@ -226,6 +226,42 @@ class Refusals(RepositoryFixture):
         with self.assertRaises(recovery.RecoveryError): recovery.restore(self.backup, destination)
         self.assertFalse(destination.exists())
 
+    def test_context_option_equality_cannot_substitute_bool_or_float_for_original_integer(self):
+        for label, value, overrides in [('float',72.0,{}), ('bool',True,{'subject_target_length':1})]:
+            controls = self.controls(); controls['settings'] = {'drafting': {'dk-commit-message':overrides}}
+            ref = self.call(self.snapshot(self.request(logical_run='typed_' + label)), controls,
+                            key='typed-' + label)['result']['output']['plan']
+            plan = read_artifact(self.root, ref)
+            recovery.check_store(ledger_path(self.namespace, plan['logical_run']), 'run')
+            # A genuinely prepared integer options object is the independent expectation.
+            self.assertIs(type(plan['snapshot']['drafting']['options']['subject_target_length']),int)
+            bad = copy.deepcopy(plan);bad['snapshot']['drafting']['options']['subject_target_length']=value
+            bad['fingerprint']=digest({k:v for k,v in bad.items() if k!='fingerprint'})
+            forged=artifact(self.root,bad);ident=digest(['drafting_prepare_binding',plan['logical_run']])
+            with Ledger(self.root,plan['logical_run'],None) as ledger:
+                with ledger.transaction():
+                    ledger.db.execute('UPDATE operations SET input=?,result=? WHERE id=?',(bad['fingerprint'],forged,ident))
+            try:
+                with self.subTest(kind=label),self.assertRaises(recovery.RecoveryError):
+                    recovery.check_store(ledger_path(self.namespace,plan['logical_run']),'run')
+            finally:
+                with Ledger(self.root,plan['logical_run'],None) as ledger:
+                    with ledger.transaction():
+                        ledger.db.execute('UPDATE operations SET input=?,result=? WHERE id=?',(plan['fingerprint'],ref,ident))
+            output=self.backup.with_name('typed-archive-' + label);recovery.backup(self.home,output)
+            manifest_path=output/'manifest.json';manifest=json.loads(manifest_path.read_bytes())
+            relative=(self.namespace/ref).relative_to(self.home/recovery.SUITE_DIR);encoded=canonical(bad)
+            archive_ref='artifacts/'+hashlib.sha256(encoded).hexdigest()+'.json'
+            forged_relative=relative.parent/Path(archive_ref).name
+            (output/'state'/relative).unlink();f=output/'state'/forged_relative;f.write_bytes(encoded);f.chmod(0o600)
+            row=manifest['files'].pop(relative.as_posix());manifest['files'][forged_relative.as_posix()]={**row,'sha256':hashlib.sha256(encoded).hexdigest()}
+            run_relative=ledger_path(self.namespace,plan['logical_run']).relative_to(self.home/recovery.SUITE_DIR);run=output/'state'/run_relative
+            with sqlite3.connect(run) as db:
+                db.execute('UPDATE operations SET input=?,result=? WHERE id=?',(bad['fingerprint'],archive_ref,ident))
+            manifest['stores'][run_relative.as_posix()]['sha256']=hashlib.sha256(run.read_bytes()).hexdigest()
+            manifest_path.write_bytes(canonical(manifest))
+            with self.subTest(archive=label),self.assertRaises(recovery.RecoveryError):recovery.verify(output)
+
     def test_missing_noncanonical_linked_and_unsafe_plan_files_refuse(self):
         path = self.namespace / self.reference
         raw = path.read_bytes(); mode = path.stat().st_mode & 0o777
