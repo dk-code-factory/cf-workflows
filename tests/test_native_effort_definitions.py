@@ -136,7 +136,11 @@ class Definitions(PreflightFixture):
         for kind in ('mode','definition-size','files','bytes','recipe','graph'):
             bad = copy.deepcopy(files)
             if kind == 'mode': bad['workflows/agents/reviewer.yaml'] = (0o120777, b'target')
-            if kind == 'definition-size': bad['workflows/agents/reviewer.yaml'] = (0o644, b'x'*(1<<20)+b'x')
+            if kind == 'definition-size':
+                bad['workflows/agents/reviewer.yaml'] = (0o644, b'x'*(1<<20)+b'x')
+                closure = json.loads(bad['closure.json'][1])
+                closure['files']['workflows/agents/reviewer.yaml'] = hashlib.sha256(bad['workflows/agents/reviewer.yaml'][1]).hexdigest()
+                bad['closure.json'] = (0o644,json.dumps(closure).encode())
             if kind == 'files': bad.update({'extra/'+str(n):(0o644,b'') for n in range(derived_package.MAX_FILES)})
             if kind == 'bytes': bad['large'] = (0o644, b'x'*(derived_package.MAX_BYTES+1))
             if kind in ('recipe','graph'):
@@ -195,3 +199,16 @@ class Definitions(PreflightFixture):
             if injury == 'nested-request': bad['tasks'][0]['agent'] = {'reasoning_effort':'low', 'native_control':{}}
             with self.subTest(injury=injury), self.assertRaises(ValueError):
                 derived_package._native_control_assets(bad, files)
+
+    def test_appending_effort_cannot_exceed_the_definition_byte_bound(self):
+        path = self.clean / 'workflows/agents/reviewer.yaml'
+        prefix = b'name: "Reviewer"\ndescription: "Original role"\ninstructions: "'
+        suffix = b'"\n'
+        content = prefix + b'x'*((1<<20)-len(prefix)-len(suffix)) + suffix
+        self.assertEqual(len(content), 1<<20)
+        admission.role_definition(content, 'original role at exact size bound')
+        path.write_bytes(content)
+        dk_pr_fix.write_closure(self.clean)
+        record = self.record([{'reasoning_effort':'low'}])
+        with self.assertRaisesRegex(ValueError, 'definition byte bound'):
+            derived_package._native_control_assets(record, self.source())
