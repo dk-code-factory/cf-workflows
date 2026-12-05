@@ -90,17 +90,21 @@ class ProjectionSource(PreflightFixture):
         prepared, staged = self.stage(agents)
         self.assertFalse(staged['manifest']['execution_authority'])
         plan, app, consumer = self.project(prepared, staged)
+        tasks = [t for t in plan['tasks'] if t['kind'] == 'review']
+        automatic = [t for t in plan['tasks'] if t['kind'] != 'review']
+        self.assertEqual([t['id'] for t in automatic], ['finding_verification', 'finding_fix'])
+        self.assertTrue(all('agent' not in t and 'native_control' not in t for t in automatic))
         expected = skills.prepared_session_plan(prepared['prepared'])['occurrences']
-        self.assertEqual([t['id'] for t in plan['tasks']], [o['occurrence'] for o in expected])
-        self.assertEqual([t['agent'] for t in plan['tasks']], agents)
-        controls = [t['native_control'] for t in plan['tasks']]
+        self.assertEqual([t['id'] for t in tasks], [o['occurrence'] for o in expected])
+        self.assertEqual([t['agent'] for t in tasks], agents)
+        controls = [t['native_control'] for t in tasks]
         self.assertEqual(controls[0]['binding'], controls[2]['binding'])
         self.assertNotEqual(controls[0]['binding'], controls[1]['binding'])
-        self.assertNotEqual(plan['tasks'][0]['id'], plan['tasks'][2]['id'])
+        self.assertNotEqual(tasks[0]['id'], tasks[2]['id'])
         self.assertEqual(set(plan['definitions']), set(dk_pr_fix.ROLES))
-        self.assertEqual([t['definition'] for t in plan['tasks']], ['reviewer'] * 3)
+        self.assertEqual([t['definition'] for t in tasks], ['reviewer'] * 3)
         base = (self.clean / dk_pr_fix.ROLES['reviewer']).read_bytes()
-        for task, requested in zip(plan['tasks'], agents):
+        for task, requested in zip(tasks, agents):
             self.assertEqual(task['definition_digest'], hashlib.sha256(base).hexdigest())
             binding = task['native_control']
             actual = (Path(staged['root']) / binding['definition_path']).read_bytes()
@@ -110,7 +114,7 @@ class ProjectionSource(PreflightFixture):
             def __getattr__(self, name):
                 raise AssertionError('claim/provider/ledger access before HOLD: ' + name)
         with patch.object(app, '_snapshot', side_effect=AssertionError('snapshot before HOLD')):
-            for task in plan['tasks']:
+            for task in tasks:
                 with self.assertRaisesRegex(ValueError, 'controlled execution remains HOLD'):
                     app.prepare_claim(self.repo, Forbidden(), Forbidden(), plan, {'task': task['id']})
 
@@ -120,9 +124,13 @@ class ProjectionSource(PreflightFixture):
         self.assertFalse(self.home.exists())
         prepared, staged = self.stage([{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
         plan, app, consumer = self.project(prepared, staged)
-        self.assertEqual([t['agent'] for t in plan['tasks']], [{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
-        self.assertTrue(all(t['native_control']['selector'] == 'reviewer' for t in plan['tasks']))
-        saved = copy.deepcopy(plan['tasks'][0])
+        tasks = [t for t in plan['tasks'] if t['kind'] == 'review']
+        automatic = [t for t in plan['tasks'] if t['kind'] != 'review']
+        self.assertEqual([t['id'] for t in automatic], ['finding_verification', 'finding_fix'])
+        self.assertTrue(all('agent' not in t and 'native_control' not in t for t in automatic))
+        self.assertEqual([t['agent'] for t in tasks], [{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
+        self.assertTrue(all(t['native_control']['selector'] == 'reviewer' for t in tasks))
+        saved = copy.deepcopy(tasks[0])
         for injury in ('request', 'base', 'occurrence', 'marker', 'source', 'mode', 'missing', 'symlink'):
             task = copy.deepcopy(saved)
             path = Path(staged['root']) / task['native_control']['definition_path']
