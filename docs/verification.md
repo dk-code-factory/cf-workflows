@@ -1,5 +1,20 @@
 # Contracts and inventory verification
 
+The `ci-grant-image-prerequisite` unit piece checks the default-preserving
+`FeedbackBoundary.image_prerequisite()` seam and one fixed P1 content-only
+producer. Seven verbatim historical JSON documents (143,107 bytes) retain their
+original hashes; they qualify only the seven image files, not application or
+runtime behavior. The fixed loader checks private owned evidence, original
+producer/ROOT cleanup and source identities, current source equivalence and an
+independently pinned seed contract. The old original prepare path fails on the
+authentic content-only receipt's absent `passed` field; the same causal method
+reaches checked facts through the new seam. Pure refusal cases and a scripted
+current-image Config mismatch preserve the remaining parent preparation guards.
+No image, controller, engine, provider or runtime probe runs in this piece.
+CI/reply overrides and actual runtime qualification remain separate. The raw
+producer-info JSON preserves two original trailing-space lines for byte identity;
+code-only whitespace validation is recorded separately from that raw evidence.
+
 The `public-read-runtime-codex-terminal` and `public-read-runtime-claude-ingress`
 component pieces reuse the owned F03f boundary and the unchanged original public
 read graph. The first requires eight actual helper executes, one native
