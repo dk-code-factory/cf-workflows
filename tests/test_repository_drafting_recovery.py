@@ -139,6 +139,38 @@ class Refusals(RepositoryFixture):
                 self.check()
             self.marker(**original)
 
+    def test_raw_source_associations_and_self_consistent_forged_archive_refuse(self):
+        bad = copy.deepcopy(self.plan)
+        source = next(row for row in bad['snapshot']['drafting']['evidence']['sources'] if row['id'] == 'diff:staged')
+        source['text'] = 'foreign staged source with a self-consistent text hash'
+        source['sha256'] = hashlib.sha256(source['text'].encode()).hexdigest()
+        bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
+        original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
+        try:
+            with self.assertRaises(recovery.RecoveryError): self.check()
+        finally:
+            self.marker(**original)
+        recovery.backup(self.home, self.backup)
+        manifest_path = self.backup / 'manifest.json'; manifest = json.loads(manifest_path.read_bytes())
+        relative = (self.namespace / self.reference).relative_to(self.home / recovery.SUITE_DIR)
+        bad = copy.deepcopy(self.plan)
+        bad['snapshot']['drafting']['evidence']['changes']['raw']['untracked'][0]['content']['data'] = 'Zm9yZWlnbg=='
+        bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
+        encoded = canonical(bad); reference = 'artifacts/' + hashlib.sha256(encoded).hexdigest() + '.json'
+        forged_relative = relative.parent / Path(reference).name
+        old = self.backup / 'state' / relative; forged = self.backup / 'state' / forged_relative
+        old.unlink(); forged.write_bytes(encoded); forged.chmod(0o600)
+        record = manifest['files'].pop(relative.as_posix())
+        manifest['files'][forged_relative.as_posix()] = {**record, 'sha256': hashlib.sha256(encoded).hexdigest()}
+        run_relative = self.path.relative_to(self.home / recovery.SUITE_DIR)
+        run = self.backup / 'state' / run_relative
+        with sqlite3.connect(run) as db:
+            db.execute('UPDATE operations SET input=?,result=? WHERE kind=?',
+                (bad['fingerprint'], reference, 'drafting_prepare_binding'))
+        manifest['stores'][run_relative.as_posix()]['sha256'] = hashlib.sha256(run.read_bytes()).hexdigest()
+        manifest_path.write_bytes(canonical(manifest))
+        with self.assertRaises(recovery.RecoveryError): recovery.verify(self.backup)
+
     def test_missing_noncanonical_linked_and_unsafe_plan_files_refuse(self):
         path = self.namespace / self.reference
         raw = path.read_bytes(); mode = path.stat().st_mode & 0o777
