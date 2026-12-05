@@ -40,6 +40,7 @@ def verify_result(case, name, value, run_id, plan):
             case.assertIs(value[key], expected); case.assertIs(result['outputs'][key], expected)
     else:
         case.assertIs(result['ready'], False); case.assertIs(result['succeeded'], False)
+        case.assertIs(value['engine_status']['succeeded'], False)
         case.assertNotIn('outputs', result)
         for key in ('complete', 'ready', 'provisional'): case.assertNotIn(key, value)
         status = value['engine_status']['workflow']['status']
@@ -53,6 +54,29 @@ def verify_result(case, name, value, run_id, plan):
             case.assertEqual(status, 'failed'); case.assertEqual(value['status'], 'blocked')
             case.assertIs(result['terminal'], True); case.assertIs(value['engine_status']['terminal'], True)
             case.assertEqual(value['error']['path'], 'workflow_result')
+
+
+def verify_engine_records(case, engine):
+    """Join actual action, task attempt and run identities, with no native role."""
+    case.assertEqual(engine['workers'], []); case.assertEqual(engine['messages'], [])
+    records = lambda table: [admission.load_json(r['record']) for r in engine[table]]
+    runs = {r['id']:r for r in records('runs')}
+    attempts = {r['id']:r for r in records('attempts')}
+    case.assertEqual(len(attempts), len(engine['attempts']))
+    case.assertFalse(any(a.get('agent_task') for a in attempts.values()))
+    case.assertFalse(any(r['workflow_ref'] == 'workflows/native.yml' for r in runs.values()))
+    actions = sorted(records('action_attempts'), key=lambda a:a['attempt']['started_at'])
+    seen = set()
+    for action in actions:
+        embedded = action['attempt']; context = action['context']; ident = embedded['id']
+        case.assertNotIn(ident, seen); seen.add(ident)
+        actual = attempts[ident]
+        for key in ('id','run_id','job_id','step_id','iteration','number'):
+            case.assertEqual(embedded[key], actual[key])
+        case.assertEqual(context['attempt_id'], ident)
+        for key in ('run_id','job_id','step_id','iteration'): case.assertEqual(context[key], actual[key])
+        case.assertEqual(context['attempt'], actual['number']); case.assertIn(actual['run_id'], runs)
+    return actions
 
 
 def verify_helper_state(case, name, plan, ledger, registry, actions, artifacts, preparations):
@@ -207,11 +231,7 @@ class CIRuntimeBoundary(WitnessBoundary):
                 return [dict(row) for row in capture.query(db, 'SELECT * FROM ' + table)]
         engine = {t:rows(root / 'engine.sqlite', t) for t in
             ('runs','attempts','action_attempts','workers','messages','invocations','admission_requests')}
-        records = lambda table: [admission.load_json(r['record']) for r in engine[table]]
-        self.case.assertEqual(engine['workers'], []); self.case.assertEqual(engine['messages'], [])
-        self.case.assertFalse(any(a.get('agent_task') for a in records('attempts')))
-        self.case.assertFalse(any(r['workflow_ref'] == 'workflows/native.yml' for r in records('runs')))
-        actions = sorted(records('action_attempts'), key=lambda a:a['attempt']['started_at'])
+        actions = verify_engine_records(self.case, engine)
         self.case.assertEqual(len(preserved['ledgers']), 1)
         ledger = {t:rows(root / ('ledger-' + preserved['ledgers'][0]), t) for t in LEDGER_TABLES}
         prepared, = [a for a in actions if a['input']['operation'] == 'prepare']

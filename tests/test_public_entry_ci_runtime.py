@@ -23,7 +23,7 @@ from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
 from tests.installed_session_component import Leaf
 from tests.public_entry_ci_component import (CIRuntimeBoundary, EMPTY_TABLES, INCOMPLETE,
-    LEDGER_TABLES, verify_helper_state, verify_result)
+    LEDGER_TABLES, verify_engine_records, verify_helper_state, verify_result)
 from tests.test_ci_grant_fixture import Fixture, stub
 from tests.test_ci_grant_witness import Fixture as WitnessFixture
 from tests.test_installed_ci import CICase, INPUTS
@@ -228,6 +228,36 @@ class CIEntryEvidence(Fixture):
         # concrete namespace, marker and D2 reservation wiring runs unchanged.
         with patch.object(FeedbackBoundary, 'prepare', return_value=None): c.prepare()
         owner.stopped(c); return c
+
+    def test_shared_actual_engine_associations_refuse_foreign_attempt_run_and_native_ports(self):
+        proof = compose(self, 'success')
+        # Explicit SCRIPTED engine read dictionaries wrap genuine helper output;
+        # these are never inserted as accepted engine/native SQLite records.
+        root = {'id':'a'*32, 'workflow_ref':fixture.WORKFLOW}
+        attempts, actions = [], []
+        for i, actual in enumerate(proof['actions']):
+            attempt = {'id':'SCRIPTED-attempt-' + str(i), 'run_id':root['id'], 'job_id':'helper',
+                'step_id':'execute', 'iteration':i, 'number':1, 'started_at':str(i).zfill(3)}
+            context = {**actual['context'], **{k:attempt[k] for k in ('run_id','job_id','step_id','iteration')},
+                'attempt_id':attempt['id'], 'attempt':1}
+            attempts.append(attempt); actions.append({**actual, 'attempt':attempt, 'context':context})
+        encode = lambda rows:[{'record':fixture.canonical(r)} for r in rows]
+        engine = {'runs':encode([root]), 'attempts':encode(attempts), 'action_attempts':encode(actions),
+            'workers':[], 'messages':[]}
+        self.assertEqual(len(verify_engine_records(self, engine)), 8)
+        for injury in ('attempt','run','worker','native','duplicate'):
+            changed = copy.deepcopy(engine)
+            if injury == 'attempt':
+                action_record = json.loads(changed['action_attempts'][0]['record'])
+                action_record['context']['attempt_id'] = 'foreign'
+                changed['action_attempts'][0]['record'] = fixture.canonical(action_record)
+            if injury == 'run': changed['runs'] = []
+            if injury == 'worker': changed['workers'] = [{'record':b'{}'}]
+            if injury == 'native':
+                attempt = {**attempts[0], 'agent_task':{'input':{}}}; changed['attempts'][0]['record'] = fixture.canonical(attempt)
+            if injury == 'duplicate': changed['action_attempts'].append(changed['action_attempts'][0])
+            with self.subTest(injury=injury), self.assertRaises((AssertionError,KeyError)):
+                verify_engine_records(self, changed)
 
     def test_real_helper_evidence_is_unchanged_by_SCRIPTED_same_request_public_lookup(self):
         value = compose(self, 'success')
