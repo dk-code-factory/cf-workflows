@@ -82,6 +82,7 @@ MAX_ITEMS = 256
 # Every source the run captured is reconciled: capture reads at most MAX_PAGES pages of 100 comments, reviews
 # and inline comments each (capture.py), plus the PR body and the request, with MAX_ITEMS left for answers.
 MAX_SOURCES = 3 * MAX_PAGES * 100 + 2 + MAX_ITEMS
+MAX_ISSUE_SOURCES = 8 * (1 + 100)  # Additional issue bodies/comments only; ordinary sources keep their cap.
 MAX_TEXT = 64 << 10
 SCHEMA_VERSION = 1
 LEDGER_KIND = 'decisions_reconciliation'
@@ -452,11 +453,13 @@ def collect(plan, discussion, *, heading, answers=(), baseline=None, alternative
                 continue  # Drafts are not discussion.
             add(f'{kind}:{item["id"]}', kind, item.get('body'), item, item.get('html_url') or pr['url'],
                 item.get('created_at') or item.get('submitted_at') or '')
+    issue_start = len(items)
     for issue in issues:
         add('issue:'+str(issue['number']), 'issue', issue['body'], issue, issue['url'], issue['created_at'])
         for comment in issue['comments']:
             add('issue-comment:'+str(issue['number'])+':'+str(comment['id']), 'issue_comment',
                 comment['body'], comment, comment['html_url'], comment['created_at'])
+    issue_count = len(items) - issue_start
     for item in items:
         item['sha256'] = hashlib.sha256(item['text'].encode()).hexdigest()
     items.sort(key=lambda item: (item['created_at'], item['id']))
@@ -470,7 +473,8 @@ def collect(plan, discussion, *, heading, answers=(), baseline=None, alternative
         sources.append({'id': 'answer:' + answer['answer_id'], 'kind': 'answer', 'public': False, 'url': None,
                         'text': value if isinstance(value, str) else canonical(value).decode(),
                         'author': None, 'authority': 'user', 'created_at': None})
-    require(len(sources) <= MAX_SOURCES + 808, 'sources', 'discussion exceeds the bounded source count')
+    require(len(sources) - issue_count <= MAX_SOURCES and issue_count <= MAX_ISSUE_SOURCES,
+            'sources', 'discussion exceeds the bounded source count')
     require(len({item['id'] for item in sources}) == len(sources), 'sources', 'duplicate source identity')
     for order, item in enumerate(sources):
         item['order'] = order
@@ -667,7 +671,9 @@ def binding(snapshot, task, ledger=None, plan=None):
     keys = ('pr', 'author_id', 'actor_id', 'head_repository', 'head_branch', 'target_branch',
             'discussion', 'instructions', 'settings')
     selected = {key: snapshot[key] for key in keys}
-    selected['decision_issues'] = digest(issue_evidence(snapshot))
+    issues = issue_evidence(snapshot)  # Validate complete current head coherence before the reuse projection.
+    pull = {key: value for key, value in issues['links']['pullRequest'].items() if key != 'headRefOid'}
+    selected['decision_issues'] = digest({**issues, 'links': {**issues['links'], 'pullRequest': pull}})
     resources = task.get('resources', [])
     if any(path not in snapshot.get('resource_digests', {}) for path in resources):
         raise ValueError('task resource is absent from captured resource identities')
