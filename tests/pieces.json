@@ -4459,6 +4459,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "scoped-reuse-cleanup-collector-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_reuse_cleanup.CollectorDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
