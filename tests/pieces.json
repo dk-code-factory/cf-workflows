@@ -4793,6 +4793,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "public-reply-fixed-witness-schedule",
+      "tier": "unit",
+      "selectors": [
+        "test_reply_witness_schedule.ReplySchedule"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

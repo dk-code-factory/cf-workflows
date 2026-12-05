@@ -18,7 +18,7 @@ import yaml
 
 from cf_workflows import admission, dk_ci, dk_pr_fix, package
 from tests import public_entry_ci_fixture as fixture
-from tests.ci_grant_witness import WitnessBoundary
+from tests.ci_grant_witness import WitnessBoundary, closed_schedule
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
 from tests.installed_session_component import Leaf
@@ -102,7 +102,8 @@ def compose(case, name):
         segment = expected['segments'][i]
         case.assertEqual(len(case.calls) - before, segment['rows'], operation)
         phases.append((operation, 'execute', len(case.calls) - before)); records.append(record)
-    case.assertEqual([argv[1:] for argv,_ in case.calls], [list(row) for row in fixture.commands(name)])
+    closed_schedule([argv[1:] for argv,_ in case.calls], [list(row) for row in fixture.commands(name)],
+                    fixture.witness_schedule(name))
     for argv,data in case.calls:
         case.assertEqual(data or b'', stub.canonical(case.manifest['graphql']['input']) if argv[1:6] ==
             ['api','--hostname','github.com','--method','POST'] else b'')
