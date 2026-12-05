@@ -4820,6 +4820,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "installed-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_caller_deadline.CallerDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
