@@ -4959,6 +4959,15 @@
       "requires_engine": false
     },
     {
+      "id": "repository-drafting-public-admission",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_repository_drafting.PublicRepositoryCapture"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "native-control-semantic-precursor",
       "tier": "unit",
       "selectors": [

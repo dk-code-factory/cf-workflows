@@ -246,7 +246,7 @@ ENTRY_WORKFLOWS = {'dk-pr-description': 'workflows/description.yml',
 
 
 def installed(name, *, request, configuration, deployment, repository, transport, invocation=None, options=None,
-              metadata=None, issue=None, roots=None, home=None, install=dk_pr_fix.INSTALL):
+              metadata=None, issue=None, roots=None, home=None, install=dk_pr_fix.INSTALL, ledger=None):
     """Admit one run of the installed entry workflow and return its declared inputs; writes nothing.
 
     The installed preset runs main.yml with the same tasks, finalizers and
@@ -255,9 +255,14 @@ def installed(name, *, request, configuration, deployment, repository, transport
     options set by the invocation, and for dk-issue the requested labels and
     assignees (metadata) and an issue number to update, are passed as
     settings.drafting[name], which the installed helper validates again. The
-    installed workflow drafts for one pull request and runs no invocation prompts;
-    a repository target and prompts use preflight() and draft() instead.
+    installed PR workflows run no invocation prompts. Repository commit-message
+    requests have a separate fixed admission/capture branch; its public run and
+    checked result remain held for their proof/currentness/recovery prerequisite.
     """
+    if name == 'dk-commit-message' and isinstance(request, dict) and 'repository' in request:
+        return _installed_repository(request=request, configuration=configuration, deployment=deployment,
+            repository=repository, transport=transport, invocation=invocation, options=options,
+            metadata=metadata, issue=issue, roots=roots, home=home, install=install, ledger=ledger)
     entry = ENTRIES.get(name)
     if entry is None:
         return _rejected('entry', 'unknown drafting entry')
@@ -308,6 +313,98 @@ def installed(name, *, request, configuration, deployment, repository, transport
     result['entry'].update(adapter=entry['adapter'], publication={
         action: result['inputs']['permissions'][action] for action in entry['actions']})
     return result
+
+
+def _repository_constraints(snapshot):
+    """The closed installed repository preset; ordinary PR constraints stay separate."""
+    request = snapshot['request']
+    require(request['pr'] is None and request == repository_request('dk-commit-message', {
+        'repository': request.get('repository'), 'instructions': request['original_instructions'],
+        'logical_run': request['logical_run']}), 'request', 'repository drafting accepts only its exact read-only request')
+    tasks, stages = snapshot['plan']['tasks'], snapshot['plan']['stages']
+    require(len(tasks) == 1 and tasks[0]['adapter'] == 'draft-commit-message' and
+        tasks[0]['kind'] == 'task' and not tasks[0]['writes'] and tasks[0]['definition'] == 'leaf' and
+        stages == [{'id': 'stage_1', 'kind': 'tasks', 'phase': 'tasks', 'groups': [[tasks[0]['id']]]}],
+        'plan', 'repository drafting requires the complete fixed commit-message preset')
+    require(not any(v['effective'] for v in snapshot['permissions'].values()),
+            'permissions', 'repository drafting accepts no effective write permission')
+    require(not any(snapshot.get('custom', {}).values()) and not any(t['resources'] for t in tasks),
+            'custom', 'repository drafting custom inputs remain pending their separate admission')
+    settings = snapshot['options']['settings']['value']
+    require(isinstance(settings, dict) and set(settings) <= {'drafting'},
+            'settings', 'repository drafting settings belong to commit-message only')
+    scoped = settings.get('drafting', {})
+    require(isinstance(scoped, dict) and set(scoped) <= {'dk-commit-message'},
+            'settings.drafting', 'repository drafting settings belong to commit-message only')
+    check_options('dk-commit-message', scoped.get('dk-commit-message'))
+
+
+def _repository_projection(snapshot, options=None):
+    _repository_constraints(snapshot)
+    projection = dk_pr_fix.workflow_projection(snapshot, repository_only=True)
+    inputs = projection['inputs']
+    inputs['permissions'] = {}
+    chosen = {key: copy.deepcopy(v['value']) for key, v in check_options('dk-commit-message', options).items()
+              if v['source'] == 'invocation'}
+    if chosen:
+        settings = copy.deepcopy(inputs['settings'])
+        scoped = settings.setdefault('drafting', {})
+        scoped['dk-commit-message'] = {**scoped.get('dk-commit-message', {}), **chosen}
+        inputs['settings'] = settings
+    return projection
+
+
+def _installed_repository(*, request, configuration, deployment, repository, transport, invocation, options,
+                          metadata, issue, roots, home, install, ledger):
+    """Genuine admission/capture only; no target start, draft ledger or result authority."""
+    try:
+        repository_request('dk-commit-message', request)
+        check_options('dk-commit-message', options)
+        require(metadata is None and issue is None, 'metadata', 'repository commit-message takes no issue metadata')
+        invocation = {} if invocation is None else invocation
+        require(isinstance(invocation, dict) and set(invocation) <= {'permissions'} and
+                invocation.get('permissions', {}) == {}, 'invocation',
+                'repository commit-message fixes its read-only preset; custom inputs remain pending')
+        require(getattr(transport, 'context', {}).get('skill') == 'dk-commit-message' and
+                callable(getattr(type(transport), 'structural_admission', None)), 'target.procedure',
+                'repository drafting requires its fixed captured admission transport')
+        enclosing = transport.context['request']['inputs']
+        require(request == enclosing['request'] and configuration == enclosing['configuration'] and
+                deployment == enclosing['deployment'] and
+                invocation == (enclosing.get('invocation') or {}) and
+                options == enclosing.get('entry_inputs', {}).get('options'), 'enclosing_request',
+                'repository drafting arguments differ from the original captured request')
+        scope = transport.context['scope']
+        workspace, original_root = Path(scope['workspace']), Path(scope['original_root'])
+        require(Path(repository).resolve(strict=True) == workspace ==
+                Path(transport.roots['repository']).resolve(strict=True) and
+                Path(install).resolve(strict=True) == original_root ==
+                Path(transport.install).resolve(strict=True) ==
+                Path(transport.roots[dk_pr_fix.INSTALL_ROOT]).resolve(strict=True), 'enclosing_roots',
+                'repository drafting roots differ from the original captured workspace or installation')
+        result = preflight('dk-commit-message', request=request, configuration=configuration,
+            deployment=deployment, repository=repository, transport=transport, options=options,
+            roots=roots, install=install, ledger=ledger)
+        if result['preflight'] != 'admitted':
+            return result
+        closure = getattr(transport, '_repository_source_closure', None)
+        require(isinstance(closure, str) and admission.SHA256.fullmatch(closure),
+                'installation', 'repository drafting lacks its checked source closure')
+        projection = _repository_projection(result['snapshot'], options)
+        namespace = dk_pr_fix.state_namespace(home if home is not None else dk_pr_fix.state_home(), repository,
+                                             repository=result['snapshot']['request']['repository'])
+        require(all(dk_pr_fix._disjoint(namespace, other) for other in (repository, install)),
+                'state', 'state namespace must be disjoint from repository and installation')
+        return {**result, 'workflow': ENTRIES['dk-commit-message']['skill'],
+            'installation': {'root': str(Path(install).resolve()), 'entry': ENTRY_WORKFLOWS['dk-commit-message'],
+                             'closure_digest': closure}, 'inputs': projection['inputs'],
+            'state': {'namespace': str(namespace), 'mount': dk_pr_fix.STATE_MOUNT,
+                'request': projection['request_reference'], 'request_document': projection['request_document'],
+                'previous_namespace': str(dk_pr_fix.previous_state_namespace(
+                    home if home is not None else dk_pr_fix.state_home(), result['snapshot']['request']['repository']))}}
+    except (AdmissionError, OSError, ValueError) as error:
+        return _rejected(error.path if isinstance(error, AdmissionError) else 'repository_drafting',
+                         error.message if isinstance(error, AdmissionError) else str(error))
 
 
 def occurrence(name, admitted):

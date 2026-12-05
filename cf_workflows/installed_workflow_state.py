@@ -32,6 +32,10 @@ _CONTRACTS = MappingProxyType({
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
         (), ('complete', 'ready', 'provisional')),
+    'dk-commit-message': _Contract('dk-commit-message', 'workflows/commit-message.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional')),
     'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -80,6 +84,8 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     """
     at = 'workflow_reservation'
     entry, workflow_path = selected_contract.entry, selected_contract.workflow
+    admission.require(entry != 'dk-commit-message', at,
+                      'repository drafting reservations await original result proof and recovery admission')
     bounded(record)
     admission.fields(record, at, ('schema_version', 'kind', 'binding', 'workflow', 'attempted'), ('configured',))
     admission.require(type(record['schema_version']) is int and record['schema_version'] == 1 and
