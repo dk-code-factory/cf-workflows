@@ -442,3 +442,22 @@ are the compiler, lifecycle and typed recovery pieces above plus the original
 repository public proof/deadline boundary. Engine/native delivery ports remain
 scripted; generated-host/native/provider qualification, custom controls and
 issue publication remain separate required work.
+
+Canonical repository draft journals
+
+A genuine generated-host run completed the original native draft but exposed
+that closing the final helper removes WAL/SHM. The earlier port tests kept a
+writer open and therefore did not establish the normal closed-helper case.
+Repository preparation and execution now select a canonical rollback journal
+through the original Ledger; ordinary PR stores keep their existing WAL mode.
+The fixed reader accepts a pinned original SQLite rollback header only with no
+journal/WAL/SHM present, and rechecks absence before returning. Mixed headers,
+hot journals and a new auxiliary during the read refuse. WAL-format originals
+still require the existing exact WAL/SHM pair. The reader opens the canonical
+store with mode=ro under Landlock and creates no copy or immutable database.
+Verified restore returns the same clean canonical representation, so reentry
+needs no helper replay just to make auxiliary files.
+
+`repository-drafting-canonical-journal` checks this boundary within 30 seconds,
+with the original preparation/lifecycle/proof pieces as prerequisites. It uses
+SQLite APIs present in the required Python 3.11 and 3.13 matrix.

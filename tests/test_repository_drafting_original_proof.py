@@ -28,10 +28,13 @@ class OriginalCase(RepositoryCase):
         self.assertTrue(accepted['output']['complete'])
         # Keep the genuine writer open while the real completion operation commits
         # to WAL. The reader must observe that commit, not a copied/main-only DB.
-        self.writer = Ledger(self.root, self.plan['logical_run'], None)
+        self.writer = Ledger(self.root, self.plan['logical_run'], None, journal_mode="DELETE")
         self.addCleanup(self.writer.close)
         result = self.invoke('completion')['result']
         self.assertIn('repository_drafting', result['output'])
+        # Retain the legacy WAL branch as an explicit original-reader control.
+        self.writer.db.execute('PRAGMA journal_mode=WAL')
+        self.writer.db.execute('PRAGMA user_version=3')
         self.proof = result['output']['repository_drafting']
         self.assertIsInstance(self.proof, dict)
         selected = self.plan['target']['request']

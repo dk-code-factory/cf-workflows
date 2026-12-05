@@ -2,7 +2,8 @@
 
 The eventual host caller supplies protected workspace/state/source coordinates.
 Only a staged request reference and the engine-carried original proof are data.
-Missing WAL/SHM holds before SQLite opens; no copied/immutable/checkpointed DB.
+Canonical rollback journals need no auxiliaries. WAL headers require the exact
+existing WAL/SHM pair; no copied, immutable or checkpointed reader database.
 """
 import hashlib
 import os
@@ -131,11 +132,23 @@ def read(root, request_reference, proof):
                 or proof['plan_fingerprint'] != plan['fingerprint'] or proof['target_digest'] != core.digest(plan['target'])):
             raise ValueError('original staged request, plan and proof association differs')
         database = core.ledger_path(namespace,plan['logical_run'])
-        # Existing read-only SQLite may otherwise create WAL auxiliaries. A
-        # missing pair holds without opening SQLite or modifying this namespace.
-        if not all(os.path.lexists(str(database)+suffix) for suffix in ('-wal','-shm')):
-            raise ValueError('original read-only ledger auxiliaries are unavailable')
-        for suffix in ('','-wal','-shm'):
+        # Read the exact pinned canonical header before SQLite. WAL-format
+        # files require their genuine pair. A clean rollback-format original
+        # uses mode=ro without creating any journal; hot/mixed state refuses.
+        database_fd = held.pin(database.relative_to(namespace).as_posix())
+        header = os.pread(database_fd, 100, 0)
+        auxiliaries = tuple(str(database)+suffix for suffix in ('-wal','-shm','-journal'))
+        if len(header) != 100 or header[:16] != b'SQLite format 3\0':
+            raise ValueError('original canonical database header differs')
+        if header[18:20] == b'\x02\x02':
+            if not all(os.path.lexists(path) for path in auxiliaries[:2]) or os.path.lexists(auxiliaries[2]):
+                raise ValueError('original read-only ledger auxiliaries are unavailable')
+            suffixes = ('-wal','-shm')
+        elif header[18:20] == b'\x01\x01' and not any(os.path.lexists(path) for path in auxiliaries):
+            suffixes = ()
+        else:
+            raise ValueError('original canonical database journal state differs')
+        for suffix in suffixes:
             held.pin(database.relative_to(namespace).as_posix()+suffix)
         with core.Ledger(root,plan['logical_run'],None,read_only=True) as ledger:
             ledger.db.execute('BEGIN')
@@ -171,6 +184,8 @@ def read(root, request_reference, proof):
                     raise ValueError('original draft response exceeds byte bound')
                 local.validate_plan(root,plan,plan['execution_fingerprint'])
                 held.check()
+                if not suffixes and any(os.path.lexists(path) for path in auxiliaries):
+                    raise ValueError('original canonical journal appeared during read')
                 return result
             finally:
                 ledger.db.rollback()

@@ -831,7 +831,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         from .core import ledger_path
         directory = state_directory(root, create=True)
         existed = os.path.lexists(ledger_path(directory, logical_run))
-        with Ledger(root, logical_run, None) as ledger:
+        with Ledger(root, logical_run, None, journal_mode="DELETE" if drafting_subject is not None else "WAL") as ledger:
             if drafting_subject is not None:
                 local.bind(ledger, plan, plan_reference, existed=existed)
             else:

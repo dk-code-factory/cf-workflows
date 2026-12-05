@@ -5358,6 +5358,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-canonical-journal",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_journal.CanonicalDraftJournal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

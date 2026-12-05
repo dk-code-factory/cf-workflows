@@ -86,7 +86,7 @@ class PublicCase(MainCase):
         claimed = self.invoke('claim',{'task':self.task_id})['result']['output']
         accepted = self.deliver_native(claimed)
         self.assertTrue(accepted['output']['complete'],accepted)
-        self.writer = Ledger(self.root,self.plan['logical_run'],None)
+        self.writer = Ledger(self.root,self.plan['logical_run'],None,journal_mode='DELETE')
         self.addCleanup(self.writer.close)
         self.completion = self.invoke('completion')['result']['output']
         self.engine.outputs = {k:self.completion[k] for k in ('complete','ready','repository_drafting')}
@@ -217,12 +217,12 @@ class OriginalPublicRecovery(PublicCase):
         shutil.rmtree(self.state)
         recovery.restore(backup,self.state,install=self.install)
         self.assertEqual(self.engine.calls,counts)
-        # Recovery does not manufacture read-only WAL/SHM. The reader holds until
-        # the ORIGINAL helper reopens its already-retained operation/ledger.
-        self.refused(self.dispatch())
+        # Restore preserves a clean canonical rollback database, readable by
+        # the original fixed reader without recreating helper effects or WAL.
+        self.assertEqual(self.dispatch()['local_draft'],observed['local_draft'])
         old = self.invoke('completion')['result']['output']
         self.assertEqual(old,self.completion)
-        self.writer = Ledger(self.root,self.plan['logical_run'],None)
+        self.writer = Ledger(self.root,self.plan['logical_run'],None,journal_mode='DELETE')
         self.addCleanup(self.writer.close)
         self.assertEqual(self.dispatch()['local_draft'],observed['local_draft'])
         self.assertEqual(self.engine.started,[original])
