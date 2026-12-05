@@ -476,6 +476,14 @@ class MinigraphFixtureContract(unittest.TestCase):
         while not stop.wait(.01):
             client.sendall(chunk); sent.append(time.monotonic())
 
+    def _assert_observer_trickle_traffic(self, sent):
+        # The first three sends are a prompt burst, never continuing evidence.
+        self.assertGreaterEqual(len(sent), 5, 'continuing phase traffic needs two post-wait writes')
+        self.assertGreaterEqual(sent[-1] - sent[3], .01,
+                                'continuing phase traffic must span the original producer interval')
+        self.assertTrue(all(0 <= later - earlier < .12 for earlier, later in zip(sent, sent[1:])),
+                        'continuing phase traffic must stay below the original inactivity allowance')
+
     def test_observer_absolute_deadline_interrupts_trickled_http(self):
         starts = {
             'informational': (b'', b'HTTP/1.1 100 Continue\r\n\r\n'),
@@ -494,6 +502,7 @@ class MinigraphFixtureContract(unittest.TestCase):
                     component.wait_for_terminal()
                 self.assertLess(time.monotonic() - started, .4)
                 self.assertGreaterEqual(len(sent), 3)  # Data keeps arriving below the inactivity timeout.
+                self._assert_observer_trickle_traffic(sent)
                 self.assertEqual(component.command.call_count, 1)
                 self.assertTrue(component.receipt['observer_watchdogs'][-1]['joined'])
                 self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
@@ -542,6 +551,14 @@ class MinigraphFixtureContract(unittest.TestCase):
                     self.test_observer_absolute_deadline_interrupts_trickled_http()
                     self.assertEqual(len(traces), 4)
                     self.assertTrue(all(t['waits'] and t['waits'][0]['requested'] == .01 for t in traces))
+                    for trace in traces:
+                        self._assert_observer_trickle_traffic(trace['sent'])
+                        first_wait = trace['waits'][0]
+                        post_wait = [stamp for stamp in trace['sent'] if stamp >= first_wait['after']]
+                        self.assertGreaterEqual(len(post_wait), 2, 'continuing phase traffic after first actual wait')
+                        self.assertGreaterEqual(post_wait[-1] - post_wait[0], first_wait['requested'])
+                        self.assertGreaterEqual(trace['sent'][-1] - trace['sent'][0],
+                                                first_wait['selected'] + first_wait['requested'])
             finally:
                 # This finite local raw record survives even an original guard
                 # failure; it is not a product result or a public CI operand.
