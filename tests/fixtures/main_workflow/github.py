@@ -29,6 +29,15 @@ class GitHub:
 
     def request(self, method, path, body):
         metadata = self.spec['evidence']['metadata']
+        from prfix.decisions import ISSUE_QUERY
+        if (method, path, body) == ('POST', 'graphql', {'query': ISSUE_QUERY,
+                'variables': {'owner': 'owner', 'name': 'repo', 'number': 7}}):
+            repo = {'id': 'R_fixture', 'nameWithOwner': 'owner/repo', 'url': 'https://github.com/owner/repo'}
+            return {'data': {'repository': {**repo, 'pullRequest': {
+                'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 7, 'url': 'https://github.com/owner/repo/pull/7',
+                'headRefOid': self.spec['evidence']['metadata']['head']['sha'], 'repository': repo,
+                'closingIssuesReferences': {'totalCount': 0, 'nodes': [], 'pageInfo': {
+                    'hasNextPage': False, 'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
         owner, name = metadata['base']['repo']['full_name'].split('/')
         assert (method, path) == ('POST', 'graphql'), (method, path)
         assert body == {'query': MERGE_REQUIREMENTS_QUERY, 'variables': {'owner': owner,

@@ -126,7 +126,7 @@ def assessments(view, rename="none", constant="none", migration="none"):
 
 
 class Transport:
-    """Fake GitHub with a mutable discussion: capture only; everything else fails closed."""
+    """Fake discussion and one exact empty linked-issue query; other requests fail closed."""
 
     def __init__(self, head, target):
         self.calls = Counter()
@@ -145,6 +145,18 @@ class Transport:
             raise AssertionError("capture for an unexpected PR")
         self.last_capture = copy.deepcopy(self.evidence)
         return copy.deepcopy(self.last_capture)
+
+    def request(self, method, path, payload=None):
+        from prfix.decisions import ISSUE_QUERY
+        if not (method, path, payload) == ('POST', 'graphql', {'query': ISSUE_QUERY,
+                'variables': {'owner': 'owner', 'name': 'repo', 'number': 7}}):
+            raise AssertionError('unconfigured fixture request')
+        repo = {'id': 'R_fixture', 'nameWithOwner': 'owner/repo', 'url': 'https://github.com/owner/repo'}
+        return {'data': {'repository': {**repo, 'pullRequest': {
+            'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 7, 'url': 'https://github.com/owner/repo/pull/7',
+            'headRefOid': self.evidence['metadata']['head']['sha'], 'repository': repo,
+            'closingIssuesReferences': {'totalCount': 0, 'nodes': [], 'pageInfo': {
+                'hasNextPage': False, 'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
 
     def __getattr__(self, name):
         if name.startswith("__"):
