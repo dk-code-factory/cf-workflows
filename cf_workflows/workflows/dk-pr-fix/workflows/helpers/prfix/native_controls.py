@@ -228,6 +228,19 @@ def project(task, requested, root=PACKAGE, *, base_assignment=None):
             'assignment_sha256': hashlib.sha256(task['assignment'].encode()).hexdigest()}
 
 
+def inspection_only(root=PACKAGE):
+    """Fixed mounted coordinates survive removal of mutable task markers.
+
+    The retained-original directory also prevents a missing manifest from
+    silently converting this inspection-only package into an ordinary one.
+    """
+    root = Path(root)
+    if not (os.path.lexists(root / MANIFEST) or os.path.lexists(root / ORIGINALS)):
+        return False
+    validate_package(root)
+    return True
+
+
 def validate_task(task, root=PACKAGE):
     require('agent' in task and 'native_control' in task, 'native control marker is missing')
     require(task['native_control'] == project(task, task['agent'], root), 'native control task marker differs')

@@ -589,6 +589,16 @@ def stage_native_controls(prepared, source_root, retained_root):
     if len(files) > MAX_FILES or sum(len(b) for _, b in files.values()) > MAX_BYTES:
         raise ValueError('native control source exceeds staging bounds')
     dk_pr_fix.verify_installation(source)
+    # Every admitted role must belong to this captured installation, even when
+    # empty/model-only controls need no derived effort assets.
+    if not isinstance(record['catalog'], dict) or set(record['catalog']) != set(dk_pr_fix.ROLES):
+        raise ValueError('native control requires the original five roles')
+    for role, path in dk_pr_fix.ROLES.items():
+        content = files[path][1]
+        if (record['catalog'][role] != {'root': dk_pr_fix.INSTALL_ROOT, 'path': path,
+                'sha256': hashlib.sha256(content).hexdigest()} or len(content) > 1 << 20):
+            raise ValueError('native control original role catalog differs')
+        admission.role_definition(content, 'native control role.' + role)
     draft = _native_control_assets(record, files)
     assets = {} if draft is None else draft['assets']
     effort = {} if draft is None else {row['task']: row['native_control'] for row in draft['bindings']}
