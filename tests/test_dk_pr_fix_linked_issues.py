@@ -170,7 +170,7 @@ class LinkedIssues(unittest.TestCase):
         a=self.claim();sources=a['task_input']['decisions']['sources'];by={s['id']:s for s in sources}
         self.assertEqual(by['issue:3']['authority'],'participant');self.assertEqual(by['issue-comment:3:2003']['authority'],'bot')
         self.assertEqual(by['issue:3']['url'],self.links[0]['url'])
-        value=result([decision('linked','proposal',['issue:3'])])
+        value=result([decision('linked','settled',['issue:3','comment:50'])])
         accepted=self.submit(a,value)
         draft=decisions.draft(value,'','Decisions',sources)
         self.assertIn(self.links[0]['url'],draft['body'])

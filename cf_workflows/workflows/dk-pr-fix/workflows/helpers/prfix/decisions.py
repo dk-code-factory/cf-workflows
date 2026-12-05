@@ -657,8 +657,7 @@ def binding(snapshot, task, ledger=None, plan=None):
     keys = ('pr', 'author_id', 'actor_id', 'head_repository', 'head_branch', 'target_branch',
             'discussion', 'instructions', 'settings')
     selected = {key: snapshot[key] for key in keys}
-    if 'decision_issues' in snapshot or ledger is not None:
-        selected['decision_issues'] = digest(issue_evidence(snapshot))
+    selected['decision_issues'] = digest(issue_evidence(snapshot))
     resources = task.get('resources', [])
     if any(path not in snapshot.get('resource_digests', {}) for path in resources):
         raise ValueError('task resource is absent from captured resource identities')
