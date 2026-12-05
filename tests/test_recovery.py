@@ -1701,10 +1701,16 @@ class EngineBinding(CliEngineFixture, unittest.TestCase):
 from pathlib import Path
 state=Path(sys.argv[1]); address=Path(sys.argv[2])/'controller.sock'; locator=state/'controller.address'
 channel=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); channel.bind(str(address)); os.chmod(address,0o600)
-channel.listen(); locator.write_text(str(address)+'\\n'); locator.chmod(0o600)
+channel.listen()
 def done(*_):
     locator.unlink(missing_ok=True); address.unlink(missing_ok=True); sys.exit(0)
 signal.signal(signal.SIGTERM,done)
+pending=locator.with_name('.controller.address.ready')
+descriptor=os.open(pending,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+with os.fdopen(descriptor,'w') as output:
+    os.fchmod(output.fileno(),0o600)
+    output.write(str(address)+'\\n')
+os.replace(pending,locator)
 while True:
     peer,_=channel.accept()
     with peer:
