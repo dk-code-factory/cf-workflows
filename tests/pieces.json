@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "ci-runtime-registry-capture", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryCapture"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-runtime-registry-refusal", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryRefusal"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-runtime-registry-ordering", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryOrdering"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-capture", "tier": "unit", "selectors": ["test_ci_grant_witness.Capture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-disposition", "tier": "unit", "selectors": ["test_ci_grant_witness.Disposition"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-lifecycle", "tier": "unit", "selectors": ["test_ci_grant_witness.Lifecycle"], "timeout_seconds": 30, "requires_engine": false},
