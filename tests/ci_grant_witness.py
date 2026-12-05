@@ -242,7 +242,7 @@ class WitnessBoundary(FeedbackBoundary):
                 raise ValueError('evidence owner changed')
             fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
             with os.fdopen(fd, 'wb') as stream:
-                stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+                stream.write(raw); stream.flush()
                 os.fchmod(stream.fileno(), 0o400); os.fsync(stream.fileno())
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
             with os.fdopen(fd, 'rb') as stream:
