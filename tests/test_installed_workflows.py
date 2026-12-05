@@ -339,7 +339,10 @@ class FeedbackRead(Fixture):
         inputs = self.context['request']['inputs']
         for skill in ('dk-pr-fix', 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             self.context['skill'] = self.context['scope']['skill'] = skill
-            self.assertEqual(self.dispatch()['status'], 'rejected')
+            # Address is supported, but this port supplies the read-only package identity.
+            expected = 'blocked' if skill == 'dk-pr-feedback-address' else 'rejected'
+            self.assertEqual(self.dispatch()['status'], expected)
+            self.assertEqual(self.engine.calls['configured'], 0)
         self.context['skill'] = self.context['scope']['skill'] = installed_workflows.ENTRY
         inputs['entry_inputs'] = {'options': {'invented': True}}
         self.assertEqual(self.dispatch()['status'], 'rejected')
