@@ -126,20 +126,60 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
         return None
     install, namespace = Path(install), Path(namespace)
     source_files = closure_digests(install)
+    assets, outputs, metadata, skill_inputs, captured = _materialization(
+        bindings, admitted['snapshot']['resources']['skills'], admitted['snapshot']['adapters'],
+        install, source_files, inputs, entry)
+    assets.update(_capture(captured, roots))
+    descriptor = (install / 'plugin.yaml').read_text()
+    descriptor += '  - skill-inputs/\n  - ' + MANIFEST + '\n'
+    assets['plugin.yaml'] = descriptor.encode()
+    # The content key binds every source file, generated control and captured byte.
+    key = admission.digest({'source': source_digest, 'admission': admitted['snapshot_digest'], 'entry': entry, 'inputs': outputs,
+                            'assets': {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()}})
+    root = namespace / 'specializations' / key
+    for name, relative in skill_inputs.items():
+        outputs[name] = {'directory': str(root / relative)}
+    manifest = {'schema_version': 1, 'kind': 'supplied_skill_specialization', 'source_closure': source_digest,
+                'key': key, 'entry': entry, 'bindings': metadata,
+                'source_files': source_files,
+                'assets': {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()}}
+    return {'root': str(root), 'entry': entry, 'source_root': str(install.resolve()),
+            'manifest': manifest, 'inputs': outputs,
+            'assets': {path: base64.b64encode(data).decode() for path, data in assets.items()}}
+
+
+def _capture(captured, roots):
+    """Read only the resolved, digest-bound file set through admission's boundary."""
+    assets, sizes = {}, {}
+    for target, (skill, path, expected) in captured.items():
+        root = Path(roots[skill['root']]).resolve()
+        data = admission.read_file(root, skill['path'] + '/' + path, 'supplied skill ' + skill['id'])
+        sizes[skill['id']] = sizes.get(skill['id'], 0) + len(data)
+        if sizes[skill['id']] > 32 << 20:
+            raise ValueError('supplied skill exceeds engine 32 MiB retained source bound')
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError('supplied skill source changed after admission: ' + path)
+        assets[target] = data
+    return assets
+
+
+def _materialization(bindings, resolved, adapters, install, source_files, inputs, entry):
+    """Expand the verified recipe; external skill roots are deliberately not opened."""
     templates = admission.load_json((install / TEMPLATE).read_bytes())
     for path, record in templates.items():
-        if source_files.get(path) != record['sha256']:
+        if (source_files.get(path) != record['sha256'] or
+                hashlib.sha256(admission.read_file(install, path, 'skill template')).hexdigest() != record['sha256']):
             raise ValueError('stale supplied-skill graph template: ' + path)
     documents = {path: copy.deepcopy(record['document']) for path, record in templates.items()}
     recipe = documents.pop(MATERIALIZATION)
     if (type(recipe.get('schema_version')) is not int or recipe['schema_version'] != 1
             or recipe.get('kind') != 'supplied_skill_materialization'):
         raise ValueError('unsupported supplied-skill materialization schema')
+    captured = {}
     selected = []
     assets = {}
     metadata = {}
     skill_inputs = {}
-    resolved = admitted['snapshot']['resources']['skills']
     for binding in bindings:
         skill = resolved[binding['skills'][0]['id']]
         model = skill.get('model')
@@ -149,22 +189,11 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
             raise ValueError('supplied skill with a child requires model claude-sonnet-4-6')
         if binding['writes']:
             raise ValueError('shipped supplied-skill profiles support read-only tasks only')
-        if admitted['snapshot']['adapters'][binding['adapter']]['kind'] == admission.ALTERNATIVES_KIND:
+        if adapters[binding['adapter']]['kind'] == admission.ALTERNATIVES_KIND:
             raise ValueError('supplied skills cannot replace the multi-session alternatives procedure')
         name = 'supplied_' + admission.digest(skill['id'])[:20]
-        # Match structural admission's authoritative root boundary. Aliases above
-        # that canonical root are allowed; every component inside it stays link-free.
-        root = Path(roots[skill['root']]).resolve()
-        captured_bytes = 0
         for path, expected in skill['files'].items():
-            data = admission.read_file(root, skill['path'] + '/' + path, 'supplied skill ' + skill['id'])
-            captured_bytes += len(data)
-            # Agent Workflow helper_assets.go/skill.go bounds each captured skill at 32 MiB.
-            if captured_bytes > 32 << 20:
-                raise ValueError('supplied skill exceeds engine 32 MiB retained source bound')
-            if hashlib.sha256(data).hexdigest() != expected:
-                raise ValueError('supplied skill source changed after admission: ' + path)
-            assets['skill-inputs/' + name + '/' + path] = data
+            captured['skill-inputs/' + name + '/' + path] = (skill, path, expected)
         skill_inputs[name] = 'skill-inputs/' + name
         definition = _literal(recipe['role'], {'definition': binding['definition'], 'model': model})
         role_path = 'workflows/agents/' + name + '_' + admission.digest(binding['definition'])[:12] + '.yaml'
@@ -191,25 +220,10 @@ def prepare(admitted, install, namespace, roots, inputs, entry):
         'forwarding': recipe['forwarding']})
     assets.update({path: _json(documents[path]) for path in changed})
     # Generated sources and provenance are explicit resources of the derived package.
-    descriptor = (install / 'plugin.yaml').read_text()
-    descriptor += '  - skill-inputs/\n  - ' + MANIFEST + '\n'
-    assets['plugin.yaml'] = descriptor.encode()
     outputs = {key: _selected(value) if key in ('tasks', 'finalizers', 'reviewers') else value
                for key, value in inputs.items()}
     outputs['supplied_bindings'] = metadata
-    # The content key binds every source file, generated control and captured byte.
-    key = admission.digest({'source': source_digest, 'admission': admitted['snapshot_digest'], 'entry': entry, 'inputs': outputs,
-                            'assets': {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()}})
-    root = namespace / 'specializations' / key
-    for name, relative in skill_inputs.items():
-        outputs[name] = {'directory': str(root / relative)}
-    manifest = {'schema_version': 1, 'kind': 'supplied_skill_specialization', 'source_closure': source_digest,
-                'key': key, 'entry': entry, 'bindings': metadata,
-                'source_files': source_files,
-                'assets': {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()}}
-    return {'root': str(root), 'entry': entry, 'source_root': str(install.resolve()),
-            'manifest': manifest, 'inputs': outputs,
-            'assets': {path: base64.b64encode(data).decode() for path, data in assets.items()}}
+    return assets, outputs, metadata, skill_inputs, captured
 
 
 def verify(specialization):
