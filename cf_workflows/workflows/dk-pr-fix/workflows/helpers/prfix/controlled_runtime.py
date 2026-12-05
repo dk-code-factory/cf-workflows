@@ -37,7 +37,10 @@ def _controls(controls, raw_definition, contract, inputs, requested_model, prove
     profile = effective.pop('effort_profile', None)
     if has_profile:
         rc._require(profile == _CLAUDE_HIGH and effective.get('effort') == 'high' and
-                    effective.get('model') == 'claude-sonnet-4-6')
+                    effective.get('model') == 'claude-sonnet-4-6' and
+                    controls.get('selected_runtime') == 'claude-sdk@0.3.332')
+    if controls.get('selected_runtime') == 'claude-sdk@0.3.332' and effective.get('effort') == 'high':
+        rc._require(has_profile)
     rc._controls(copied, raw_definition, {'output_contract': {
         'format': 'json', 'schema': contract['output_contract']}}, inputs, provenance)
     definition = prepare.agent_definition(raw_definition)

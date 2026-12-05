@@ -80,3 +80,17 @@ same closed controls decoder. Separate scripted transport tests check fence
 and refusal behavior; they do not qualify a helper socket, mounted full-source
 provenance, provider execution, continuation, independent verification or
 recovery. These production prerequisites retain the original execution HOLD.
+
+`selected-configured-inspector` uses the existing supplied-skill specialization,
+the original compiler and complete initial assignment, all forwarded typed
+skill inputs and the actual captured skill source prefix. The same immutable
+probe exercises the separate configured selected inspector on Codex and the
+existing Claude read-child profile. It checks selected controls, resources,
+argument/child identities, the ordinary sibling and independent verifier's
+unselected controls, plus source-remapping and configured-owner refusals.
+Claude verifier controls also exercise the pinned native high-effort decoder;
+its profile must match the actual runtime, model and effort. The fixture's
+captured workspace configuration and unopened symbolic authentication
+references are explicit test inputs. No bridge or child process runs, and these
+observations do not qualify skill invocation, actual children, continuation or
+recovery.

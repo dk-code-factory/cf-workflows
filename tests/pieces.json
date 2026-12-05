@@ -4984,6 +4984,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "selected-configured-inspector",
+      "tier": "component",
+      "selectors": [
+        "test_selected_configured_component.SelectedConfigured"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
     }
   ]
 }

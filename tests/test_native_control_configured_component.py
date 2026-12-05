@@ -53,8 +53,9 @@ class ConfiguredControls(DeliveryFixture):
             'envelope': {'version': 1, 'secret_refs': {'github_token': 'FIXTURE_GITHUB_TOKEN_REFERENCE'}}}
         return staged, app, controls, core, plan, result, ledger, request
 
-    def inspect(self, request, component, injury=''):
-        raw = json.dumps({'request': request, 'component': component, 'injury': injury}, ensure_ascii=False).encode()
+    def inspect(self, request, component, injury='', *, selected=False):
+        raw = json.dumps({'request': request, 'component': component, 'injury': injury,
+                          'selected': selected}, ensure_ascii=False).encode()
         self.assertLess(len(raw), 64 << 20)
         process = subprocess.run([str(self.probe)], input=raw, capture_output=True, timeout=15)
         self.assertEqual(process.returncode, 0, process.stderr.decode())

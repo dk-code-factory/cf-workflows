@@ -16,6 +16,7 @@ type Input struct {
 	Request   clirunner.PlanAdmissionRequest     `json:"request"`
 	Component workflows.NativeComponentSelection `json:"component"`
 	Injury    string                             `json:"injury,omitempty"`
+	Selected  bool                               `json:"selected,omitempty"`
 }
 
 func main() {
@@ -26,6 +27,9 @@ func main() {
 	dec.UseNumber()
 	if err := dec.Decode(&input); err != nil {
 		panic(err)
+	}
+	if input.Selected {
+		input.Component.Skills = input.Request.Skills
 	}
 	cold := clirunner.InspectComponentControls(ctx, input.Request, input.Component)
 	plan := clirunner.InspectPlan(ctx, input.Request)
@@ -53,7 +57,18 @@ func main() {
 				default:
 					panic("unknown probe injury")
 				}
-				controls, err := runner.InspectNativePlanComponentControls(ctx, bound.Capture, bound.Engine, query)
+				var controls *workflows.NativeComponentControls
+				if input.Selected {
+					controls, err = runner.InspectNativePlanSelectedComponentControls(ctx, bound.Capture, bound.Engine, query)
+					baseline, baselineErr := runner.InspectNativePlanComponentControls(ctx, bound.Capture, bound.Engine, query)
+					if baselineErr != nil {
+						out["baseline_error"] = baselineErr.Error()
+					} else {
+						out["baseline_controls"] = baseline
+					}
+				} else {
+					controls, err = runner.InspectNativePlanComponentControls(ctx, bound.Capture, bound.Engine, query)
+				}
 				if err != nil {
 					out["controls_error"] = err.Error()
 				} else {
