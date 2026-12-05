@@ -29,6 +29,21 @@ class ImagePrerequisite(unittest.TestCase):
         for source in DATA.iterdir():
             target = self.evidence / source.name
             target.write_bytes(source.read_bytes()); target.chmod(0o600)
+        # An explicit historical data view, never a current runtime source root.
+        self.historical_source = self.base / 'historical-source'
+        self.historical_source.mkdir(mode=0o700)
+        old_stub = ROOT / 'tests/fixtures/ci_grant_image_historical_source/fake_gh.py.txt'
+        module = self.validator()
+        names = [*module.SOURCE_FILES, 'tests/installed_feedback_fixture.py',
+                 'tests/fixtures/f03f_feedback_read/image-context.json']
+        self.assertEqual(len(names), 6)
+        for name in names:
+            raw = old_stub.read_bytes() if name == 'tests/fixtures/ci_grant/fake_gh.py' else (ROOT / name).read_bytes()
+            if name in module.SOURCE_FILES:
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), module.SOURCE_FILES[name])
+            target = self.historical_source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw); target.chmod(0o600)
 
     def validator(self):
         from tests import ci_grant_image_prerequisite
@@ -61,7 +76,7 @@ class ImagePrerequisite(unittest.TestCase):
     def test_actual_content_receipt_reaches_checked_hook_in_original_prepare(self):
         boundary = self.boundary()
         def finite_hook():
-            boundary.checked = self.validator().content_prerequisite(self.evidence, ROOT)
+            boundary.checked = self.validator().content_prerequisite(self.evidence, self.historical_source)
             raise PreparedFacts
         boundary.image_prerequisite = finite_hook
         # OLD prepare ignores the hook and raises KeyError('passed') on the
@@ -75,7 +90,7 @@ class ImagePrerequisite(unittest.TestCase):
             (original.FIXTURE / 'image-context.json').read_bytes())['commits'])
 
     def test_exact_original_evidence_and_source_yield_only_content_facts(self):
-        facts = self.validator().content_prerequisite(self.evidence, ROOT)
+        facts = self.validator().content_prerequisite(self.evidence, self.historical_source)
         image, = json.loads((DATA / 'image-inspect.json').read_bytes())
         info = json.loads((DATA / 'podman-info.json').read_bytes())
         self.assertEqual(facts['image'], image)
@@ -85,6 +100,17 @@ class ImagePrerequisite(unittest.TestCase):
             'a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50')
         self.assertEqual(len(facts['content_files']), 7)
         self.assertNotIn('passed', facts)
+        self.assertNotIn('context', facts)
+        module = self.validator()
+        self.assertEqual((facts['image_id'], facts['reference']), ('sha256:' + module.IMAGE_ID, module.REFERENCE))
+        self.assertEqual(facts['commits'], module.COMMITS)
+        self.assertEqual(facts['qualification'], 'seven-files-content-only')
+        self.assertIs(facts['application_runtime_qualified'], False)
+        self.assertEqual(facts['provenance']['files'], {name: {'sha256': digest,
+            'bytes': (self.evidence / name).stat().st_size} for name, digest in module.EVIDENCE.items()})
+        # The unmodified validator must NOT relabel the current J1 fixture as P1.
+        with self.assertRaisesRegex(ValueError, '^consumer source equivalence differs$'):
+            self.validator().content_prerequisite(self.evidence, ROOT)
 
     def test_all_evidence_hashes_and_owned_file_shapes_are_required(self):
         module = self.validator()
@@ -93,7 +119,7 @@ class ImagePrerequisite(unittest.TestCase):
                 path = self.evidence / name; raw = path.read_bytes()
                 path.write_bytes(raw + b' ')
                 with self.assertRaisesRegex(ValueError, 'evidence hash'):
-                    module.content_prerequisite(self.evidence, ROOT)
+                    module.content_prerequisite(self.evidence, self.historical_source)
                 path.write_bytes(raw)
         path = self.evidence / 'phase-B-receipt.json'; raw = path.read_bytes()
         for shape in ('symlink', 'hardlink', 'fifo', 'mode'):
@@ -106,7 +132,7 @@ class ImagePrerequisite(unittest.TestCase):
                 elif shape == 'fifo': os.mkfifo(path, 0o600)
                 else: path.write_bytes(raw); path.chmod(0o644)
                 with self.assertRaises((ValueError, OSError)):
-                    module.content_prerequisite(self.evidence, ROOT)
+                    module.content_prerequisite(self.evidence, self.historical_source)
                 path.unlink(); path.write_bytes(raw); path.chmod(0o600)
 
     def test_checked_original_fields_reject_schema_cleanup_config_and_qualification_drift(self):
@@ -130,18 +156,12 @@ class ImagePrerequisite(unittest.TestCase):
             with self.subTest(name=name):
                 changed = deepcopy(docs); change(changed)
                 with self.assertRaises(ValueError):
-                    module._checked_facts(changed, ROOT)
+                    module._checked_facts(changed, self.historical_source)
 
     def test_source_equivalence_and_independent_seed_contract_are_required(self):
         module = self.validator()
-        source = self.base / 'source'; source.mkdir()
-        for name in module.SOURCE_FILES:
-            target = source / name; target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes((ROOT / name).read_bytes())
-        target = source / 'tests/installed_feedback_fixture.py'
-        target.write_bytes((ROOT / 'tests/installed_feedback_fixture.py').read_bytes())
-        target = source / 'tests/fixtures/f03f_feedback_read/image-context.json'
-        target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes((ROOT / target.relative_to(source)).read_bytes())
+        source = self.base / 'source'
+        shutil.copytree(self.historical_source, source)
         module.content_prerequisite(self.evidence, source)
         for name in [*module.SOURCE_FILES, 'tests/fixtures/f03f_feedback_read/image-context.json',
                      'tests/installed_feedback_fixture.py']:
@@ -174,7 +194,7 @@ class ImagePrerequisite(unittest.TestCase):
 
     def test_prepare_keeps_current_image_config_check_after_finite_hook(self):
         boundary = self.boundary()
-        facts = self.validator().content_prerequisite(self.evidence, ROOT)
+        facts = self.validator().content_prerequisite(self.evidence, self.historical_source)
         # SCRIPTED host-runtime port, independently private coordinates; these
         # mutations are not supplied to the finite producer-evidence validator.
         runtime = self.base / 'runtime'; runtime.mkdir()

@@ -4786,6 +4786,15 @@
       "requires_engine": false
     },
     {
+      "id": "ci-grant-journal-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_grant_journal.Journal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "repository-drafting-recovery-roundtrip",
       "tier": "unit",
       "selectors": [
