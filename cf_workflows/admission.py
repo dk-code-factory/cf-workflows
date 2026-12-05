@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import tomllib
+import types
 from urllib.parse import unquote, urlsplit
 
 SUITE = 'cf-workflows'
@@ -1060,6 +1061,31 @@ def matches(selector, request, path):
                   'upstream': ident == request['upstream'], 'pr': pr is not None and ident == pr['url']}[kind]
 
 
+_CI_POLICY_CACHE = {}
+
+
+def _ci_policy():
+    """Load only the package-owned pure schema, in source or generated-host layout."""
+    module = Path(__file__).resolve()
+    if module.parent.name == 'cf_workflows' and module.parent.parent.name == 'host':
+        root = module.parents[2]
+    else:
+        root = module.parent / 'workflows/dk-pr-fix'
+    relative = 'workflows/helpers/prfix/ci_policy.py'
+    source = root / relative
+    if source not in _CI_POLICY_CACHE:
+        try:
+            raw = read_file(root, relative, 'options.ci')
+            policy = types.ModuleType('cf_workflows._ci_policy_schema')
+            policy.__file__ = str(source)
+            exec(compile(raw, str(source), 'exec'), policy.__dict__)
+            require(callable(getattr(policy, 'validate', None)), 'options.ci', 'invalid CI policy schema')
+        except (OSError, ValueError, SyntaxError) as error:
+            raise AdmissionError('options.ci', 'canonical CI policy schema is unavailable') from error
+        _CI_POLICY_CACHE[source] = policy
+    return _CI_POLICY_CACHE[source]
+
+
 def check_option(name, value, path, resources):
     require(name in DEFAULTS, path, 'unsupported option')
     require(value is not None, path, 'null has no declared meaning for this option')
@@ -1089,7 +1115,7 @@ def check_option(name, value, path, resources):
             require(type(item) is int and low <= item <= high, f'{path}.{key}', f'must be an integer in {low}..{high}')
     elif name == 'ci':
         fields(value, path, (), ('timeout_seconds', 'pending_extension_seconds', 'max_pending_extensions',
-                                 *CI_WINDOWS))
+                                 *CI_WINDOWS, 'classifications', 'exceptions'))
         timeout = value.get('timeout_seconds', 1800)
         require(type(timeout) is int and 1 <= timeout <= 86400, path + '.timeout_seconds', 'must be 1..86400')
         # One pending-only extension of the retained window (cf-workflows:dk-ci, docs/ci-skills.md).
@@ -1103,6 +1129,12 @@ def check_option(name, value, path, resources):
             if key in value:
                 require(type(value[key]) is int and low <= value[key] <= high, path + '.' + key,
                         f'must be an integer in {low}..{high}')
+        for key in ('classifications', 'exceptions'):
+            if key in value:
+                try:
+                    _ci_policy().validate(**{key: value[key]})
+                except (ValueError, OSError, SyntaxError) as error:
+                    raise AdmissionError(path + '.' + key, str(error)) from error
     elif name == 'settings':
         # String settings could carry instructions; they need a typed declaration first.
         for key, item in value.items():
