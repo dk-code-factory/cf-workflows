@@ -661,6 +661,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_reuse.py",
       "reason": "Strict completed initial-result reuse across independently validated captures (#15); full candidate and admitted component/control semantics, with original receipts preserved."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_alternatives.py",
+      "reason": "Fixed repository-only issue alternatives compiler subject, local capture and existing protocol ownership binding; no execution enablement (docs/alternatives.md)."
     }
   ],
   "corrections": [
