@@ -266,7 +266,8 @@ def _associate_call(plan, task, assignment, call, inputs):
         require(len(matches) == 1 and canonical(matches[0]) == canonical(task) and
                 canonical(assignment['task']) == canonical(task), 'original complete task differs')
         require(inputs['task'] == task['id'] and type(inputs['plan']) is str and
-                ARTIFACT.fullmatch(inputs['plan']) and call['plan'] == inputs['plan'])
+                ARTIFACT.fullmatch(inputs['plan']) and call['plan'] == inputs['plan'] and
+                inputs['plan'] == 'artifacts/' + digest(plan) + '.json', 'original plan reference differs')
         require(type(call['mode']) is str and call['mode'] == 'initial' and
                 type(call['agent']) is str and call['agent'] == '' and
                 type(call['round']) is int and call['round'] == 0 and

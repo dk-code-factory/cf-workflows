@@ -20,7 +20,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "75faea4415c7218bef4ea8b38dabf5833e5400f11588d7e56bee54aead55a3ad",
+    "project/closure.json": "8681039d658a4656acf6be5eba59d74789d85b9c0ef0bc37788a953401363dec",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/native-control-specialization.yaml": "35995029bf57c89d604132c217ecb196297224596c01b8520c88f77e05b025ca",
     "project/plugin.yaml": "313b83853ec8e190a23d76ed6ffa0653b4aba669b80d5d01bbfed98fe6fd2131",
@@ -114,7 +114,7 @@
     "project/workflows/helpers/prfix/issue_alternatives.py": "300b95f8322bf19208b53f2878bb0c89afbe194b61bd73423572ae942437669a",
     "project/workflows/helpers/prfix/iteration.py": "59da93997b27ef5e6e3d6c12cd07b8d31cfc2cb9554148561878c685bcaae1b8",
     "project/workflows/helpers/prfix/native_contract.json": "bebe1535160ad7bc2236bb412085745894b69cb1846e4ab2d3f32405cda8c955",
-    "project/workflows/helpers/prfix/native_controls.py": "246b00e31b3471127be2eb7e75233b436e18a84c1097a5ac8f0d0e3dc0c4a748",
+    "project/workflows/helpers/prfix/native_controls.py": "f98efe0a4af14a04c7bdd748928a4fa81e675cc1e3621c13802ab29d2cf8062a",
     "project/workflows/helpers/prfix/preferences.py": "a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15",
     "project/workflows/helpers/prfix/preparation.py": "e724f8d817aa8d0a288d9d057de4c68227b3b090557bdad1817a8d9b01459bc4",
     "project/workflows/helpers/prfix/prepare.py": "52f2fa32e618cb362ceb9ab1690493513386c18951d6f8cb6f298e86daf7781b",
