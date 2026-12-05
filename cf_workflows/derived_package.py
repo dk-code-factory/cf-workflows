@@ -1,5 +1,6 @@
 """Retain a bounded descriptor selection over unchanged installed workflow bytes."""
 import contextlib
+import copy
 import fcntl
 import hashlib
 import json
@@ -9,7 +10,7 @@ import shutil
 import stat
 import tempfile
 
-from . import admission, dk_pr_fix, package
+from . import admission, dk_pr_fix, package, skill_installation, skills
 
 TARGET = 'workflows/configure-explain.yml'
 MAX_FILES = 8192
@@ -67,6 +68,9 @@ def _files(root):
     def unreadable(error):
         raise ValueError('cannot completely capture installed package: ' + str(error)) from error
 
+    root = Path(root)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('installed package root must be an unlinked directory')
     files, directories, size = {}, {}, 0
     for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):
         for name in sorted(names + leaves):
@@ -134,22 +138,7 @@ def stage(context, engine, retained_root, *, target=TARGET, public=False):
         files.pop('agents.yml', None)
         mode, _ = files['plugin.yaml']
         files['plugin.yaml'] = mode, json.dumps(descriptor, sort_keys=True, indent=2).encode() + b'\n'
-        temporary = Path(tempfile.mkdtemp(prefix='.package-', dir=parent))
-        try:
-            for name in directories:
-                (temporary / name).mkdir(parents=True, exist_ok=True)
-            for name, (mode, content) in files.items():
-                path = temporary / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(content)
-                path.chmod(mode)
-            if 'closure.json' in files:
-                mode = files['closure.json'][0]
-                (temporary / 'closure.json').chmod(0o600)
-                dk_pr_fix.write_closure(temporary)
-                (temporary / 'closure.json').chmod(mode)
-            for name, mode in sorted(directories.items(), reverse=True):
-                (temporary / name).chmod(mode)
+        with _tree(files, directories, parent) as temporary:
             after = engine.package_identity(root=str(source))
             if after != before:
                 raise ValueError('original installed package changed during staging')
@@ -162,6 +151,194 @@ def stage(context, engine, retained_root, *, target=TARGET, public=False):
             write(receipt, {'schema_version': 1, 'key': key, 'identity': identity})
             os.rename(temporary, destination)
             return str(destination), identity
-        finally:
-            if temporary.exists():
-                shutil.rmtree(temporary)
+
+
+@contextlib.contextmanager
+def _tree(files, directories, parent):
+    """Publishers share only bounded filesystem staging; provenance stays route-owned."""
+    if len(files) > MAX_FILES or sum(len(data) for _, data in files.values()) > MAX_BYTES:
+        raise ValueError('installed package exceeds staging bounds')
+    temporary = Path(tempfile.mkdtemp(prefix='.package-', dir=parent))
+    try:
+        for name in directories:
+            (temporary / name).mkdir(parents=True, exist_ok=True)
+        for name, (mode, content) in files.items():
+            if package.local_path(name, 'derived file') != name:
+                raise ValueError('noncanonical derived file')
+            path = temporary / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+            path.chmod(mode)
+        if 'closure.json' in files:
+            mode = files['closure.json'][0]
+            (temporary / 'closure.json').chmod(0o600)
+            dk_pr_fix.write_closure(temporary)
+            (temporary / 'closure.json').chmod(mode)
+        for name, mode in sorted(directories.items(), reverse=True):
+            (temporary / name).chmod(mode)
+        yield temporary
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+
+
+SELECTED_MANIFEST = 'selected-target.json'
+SELECTED_FIELDS = {'schema_version', 'kind', 'execution_authority', 'scope', 'source_closure_digest',
+                   'source_package_identity', 'prepared_digest', 'entry', 'bindings', 'source_files',
+                   'assets', 'inputs_digest', 'key'}
+
+
+def _records(files):
+    return {name: {'mode': mode, 'sha256': hashlib.sha256(data).hexdigest()}
+            for name, (mode, data) in files.items()}
+
+
+def _selected_preparation(transport, prepared):
+    from .installed_sessions import EngineTransport, _overlap
+    if not isinstance(transport, EngineTransport):
+        raise ValueError('selected target requires the installed engine transport')
+    if (set(prepared) != {'preflight', 'structural', 'semantic', 'prepared', 'prepared_digest'} or
+            prepared['preflight'] != 'prepared' or prepared['structural'] != 'pending' or
+            prepared['semantic'] is not None or
+            admission.preparation_digest(prepared['prepared']) != prepared['prepared_digest']):
+        raise ValueError('selected target requires an intact local preparation')
+    record = prepared['prepared']
+    context = transport.context
+    if (context['skill'] != 'dk-pr-fix' or context['scope']['original_root'] != str(transport.install) or
+            any(_overlap(root, protected) for root in (transport.retained_root, transport.enclosing_root)
+                for protected in (transport.install, Path(context['scope']['workspace'])))):
+        raise ValueError('selected target requires the original dk-pr-fix binding and owned state')
+    plan = skills.prepared_session_plan(record)
+    selected = [item for item in plan['occurrences'] if item['skills']]
+    reviewers = {task for stage in record['stages'] if stage['kind'] == 'reviews'
+                 for group in stage['groups'] for task in group}
+    if (len(selected) != 1 or selected[0]['task'] not in reviewers or selected[0]['findings'] != 'independent_verification' or selected[0]['writes'] or
+            any(record['custom'][name] for name in ('prompts', 'policy_text', 'instructions', 'adapters')) or
+            any(value['effective'] for value in record['effective_permissions'].values())):
+        raise ValueError('selected target supports one read-only reviewer without extra custom inputs or writes')
+    binding = selected[0]
+    skill = record['skills'][binding['skills'][0]['id']]
+    if not skill.get('model') or skill['children'] or skill['arguments']:
+        raise ValueError('selected target requires a pinned model without children or arguments')
+    # Local preparation establishes the declared profile; only the engine can
+    # qualify workspace agents.yml and the actual selected runtime later.
+    if any(profiles != {admission.CODEX_SKILL_PROFILE} for profiles in record['profiles'].values()):
+        raise ValueError('selected target requires the stock local Codex skill profile')
+    return record, binding, skill
+
+
+def _selected_component(transport, root, identity, inputs, binding, selected):
+    component = 'workflows/native.yml'
+    return {'intent': {'scope': copy.deepcopy(transport.context['scope']), 'derived_root': str(root),
+                      'derived_digest': identity['digest'], 'inputs': copy.deepcopy(inputs),
+                      'secret_refs': {'github_token': 'CF_WORKFLOWS_GITHUB_TOKEN'}},
+            'component': component, 'job': 'initial_' + admission.digest(binding['occurrence'])[:20],
+            'step': 1, 'inputs_classification': 'nonsecret',
+            'inputs': {'mode': 'initial', 'definition': binding['definition'], 'turns': inputs['turns'],
+                       'task_input': {'task': {'id': binding['occurrence']}},
+                       selected['input_name']: copy.deepcopy(inputs[selected['input_name']])},
+            'original_component_file_sha256': hashlib.sha256(admission.read_file(
+                transport.install, component, 'original component')).hexdigest(),
+            'derived_component_file_sha256': hashlib.sha256(admission.read_file(
+                root, component, 'derived component')).hexdigest()}
+
+
+def _selected_read(receipt, destination, manifest, inputs, transport):
+    record = read(receipt)
+    if (set(record) != {'manifest', 'inputs', 'identity'} or record['manifest'] != manifest or
+            record['inputs'] != inputs or set(manifest) != SELECTED_FIELDS or
+            type(manifest['schema_version']) is not int or manifest['schema_version'] != 1 or
+            manifest['kind'] != 'installed_selected_skill_target' or manifest['execution_authority'] != 'none' or
+            admission.digest({key: value for key, value in manifest.items() if key != 'key'}) != manifest['key']):
+        raise ValueError('selected target receipt differs from its exact preparation')
+    if destination.is_symlink() or not destination.is_dir():
+        raise ValueError('original selected target is missing; restore its retained bytes')
+    if read(destination / SELECTED_MANIFEST) != manifest:
+        raise ValueError('original selected target manifest differs')
+    actual = _records(_files(destination)[0])
+    actual.pop('closure.json', None)
+    expected = {**manifest['source_files'], **manifest['assets']}
+    expected.pop('agents.yml', None)
+    expected.pop('closure.json', None)
+    expected[SELECTED_MANIFEST] = {'mode': 0o644, 'sha256': hashlib.sha256(admission.canonical(manifest)).hexdigest()}
+    if actual != expected:
+        raise ValueError('original selected target files or modes differ')
+    dk_pr_fix.verify_installation(destination)
+    identity = transport.engine.package_identity(root=str(destination))
+    if identity != record['identity']:
+        raise ValueError('original selected target differs from its engine identity')
+    return identity
+
+
+def stage_selected(transport, prepared, roots):
+    """Retain exact selected-skill inspection inputs; never inspect, admit or execute."""
+    record, binding, skill = _selected_preparation(transport, prepared)
+    source = transport.install
+    engine, scope = transport.engine, transport.context['scope']
+    source_digest = transport.verify_installation()
+    before = engine.package_identity(root=str(source))
+    if before['digest'] != scope['original_digest'] or before['host_digest'] != scope['host_digest']:
+        raise ValueError('original installed package identity differs')
+    files, directories = _files(source)
+    source_files = _records(files)
+    descriptor = package.parse_descriptor(files['plugin.yaml'][1])
+    public = [item for item in descriptor['skills'] if item['name'] == 'dk-pr-fix']
+    if len(public) != 1 or public[0].get('workflow') != 'workflows/main.yml' or not public[0].get('host-dispatcher'):
+        raise ValueError('selected target must preserve the public main dispatcher binding')
+    original = admission.load_json(engine.read_asset('host/cf_workflows/source-installation.json'))
+    projection = dk_pr_fix.prepared_projection(record)
+    assets, inputs, metadata, skill_inputs, captured = skill_installation._materialization(
+        [binding], record['skills'], record['adapters'], source, original['files'], projection['inputs'],
+        'workflows/main.yml')
+    descriptor['resources'] = [name for name in descriptor.get('resources', [])
+                               if package.local_path(name, 'derived.resources') != 'agents.yml']
+    descriptor['resources'] += [name for name in assets if name not in files]
+    descriptor['resources'] += ['skill-inputs/', SELECTED_MANIFEST]
+    assets['plugin.yaml'] = json.dumps(descriptor, sort_keys=True, indent=2).encode() + b'\n'
+    asset_records = _records({name: (files[name][0] if name in files else 0o644, data)
+                              for name, data in assets.items()})
+    asset_records.update({name: {'mode': 0o644, 'sha256': expected}
+                          for name, (_, _, expected) in captured.items()})
+    [input_name] = skill_inputs
+    role = next(name for name in assets if name.startswith('workflows/agents/'))
+    selected = {**metadata[binding['occurrence']], 'files': skill['files'], 'model': skill['model'],
+                'role': role, 'input_name': input_name}
+    manifest = {'schema_version': 1, 'kind': 'installed_selected_skill_target', 'execution_authority': 'none',
+                'scope': copy.deepcopy(scope), 'source_closure_digest': source_digest,
+                'source_package_identity': before, 'prepared_digest': prepared['prepared_digest'],
+                'entry': 'workflows/main.yml', 'bindings': {binding['occurrence']: selected},
+                'source_files': source_files, 'assets': asset_records, 'inputs_digest': admission.digest(inputs)}
+    key = admission.digest(manifest)
+    manifest['key'] = key
+    if len(admission.canonical(manifest)) > 1 << 20:
+        raise ValueError('selected target manifest exceeds retained record bound')
+    parent = safe_directory(transport.retained_root / 'selected-targets')
+    destination, receipt = parent / key, parent / (key + '.json')
+    inputs[input_name] = {'directory': str(destination / skill_inputs[input_name])}
+    with lock(parent / (key + '.lock')):
+        if os.path.lexists(receipt):
+            identity = _selected_read(receipt, destination, manifest, inputs, transport)
+        else:
+            if os.path.lexists(destination):
+                raise ValueError('unowned selected target directory')
+            assets.update(skill_installation._capture(captured, roots))
+            files.pop('agents.yml', None)
+            files.update({name: (asset_records[name]['mode'], data) for name, data in assets.items()})
+            files[SELECTED_MANIFEST] = 0o644, admission.canonical(manifest)
+            with _tree(files, directories, parent) as temporary:
+                if engine.package_identity(root=str(source)) != before:
+                    raise ValueError('original installed package changed during staging')
+                identity = engine.package_identity(root=str(temporary))
+                if (identity['host_digest'] != scope['host_digest'] or identity['workflow'] != 'workflows/main.yml' or
+                        any(identity[name] != before[name] for name in ('name', 'version', 'engine_version', 'skill'))):
+                    raise ValueError('selected target changed protected identity')
+                saved = {'manifest': manifest, 'inputs': inputs, 'identity': identity}
+                if len(admission.canonical(saved)) > 1 << 20:
+                    raise ValueError('selected target receipt exceeds retained record bound')
+                write(receipt, saved)
+                os.rename(temporary, destination)
+        if engine.package_identity(root=str(source)) != before:
+            raise ValueError('original installed package changed during staging')
+        component = _selected_component(transport, destination, identity, inputs, binding, selected)
+        return {'root': str(destination), 'identity': identity, 'manifest': manifest,
+                'inputs': inputs, 'component': component}

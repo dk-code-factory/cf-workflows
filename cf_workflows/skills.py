@@ -82,11 +82,21 @@ def session_plan(admitted):
     if admitted.get('structural') != 'accepted':
         raise ValueError('session bindings need a structurally accepted admission')
     snapshot = admitted['snapshot']
-    reviewers = {task for stage in snapshot['plan']['stages'] if stage['kind'] == 'reviews'
+    return _session_plan(snapshot['plan']['tasks'], snapshot['plan']['stages'], snapshot['resources']['skills'])
+
+
+def prepared_session_plan(record):
+    """Derive inspection bindings from local preparation without granting acceptance."""
+    return _session_plan(record['tasks'], record['stages'],
+                         {name: {key: value for key, value in skill.items() if key != 'path_ref'}
+                          for name, skill in record['skills'].items()})
+
+
+def _session_plan(plan_tasks, plan_stages, admitted_skills):
+    reviewers = {task for stage in plan_stages if stage['kind'] == 'reviews'
                  for group in stage['groups'] for task in group}
-    admitted_skills = snapshot['resources']['skills']
     ordinals, occurrences = {}, []
-    for task in snapshot['plan']['tasks']:
+    for task in plan_tasks:
         if task['kind'] == 'reply':
             # Every response stage shares one responder occurrence, independent of its phase.
             ident = occurrence_id('responses', 'responses', task['adapter'], task['instructions'], ordinals)
