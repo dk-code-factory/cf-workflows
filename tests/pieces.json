@@ -4811,6 +4811,24 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "github-four-branch-parallel-capture",
+      "requires_engine": false,
+      "selectors": [
+        "test_parallel_capture.ParallelCapture"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "parallel-capture-fixed-consumer-integration",
+      "tier": "unit",
+      "selectors": [
+        "test_parallel_capture_consumers.ParallelConsumers"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
