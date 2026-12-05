@@ -28,9 +28,10 @@ def verify_closure(root, plan, execution_fingerprint):
         raise ValueError("prepared helper closure differs before dispatch")
 
 
-def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None):
+def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None, _native_delivery=False):
     if "target" in plan:
-        raise ValueError("repository drafting plan is compiler-only; execution/status/disposal are not enabled")
+        from prfix.repository_drafting import guard
+        guard(plan, operation, inputs, native_delivery=_native_delivery)
     if plan.get("kind") == "issue-alternatives":
         raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
     audience = inputs.get("publication", "")
@@ -39,7 +40,8 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
         plan, inputs = audience_scope(root, provider, ledger, plan, operation, inputs)
     if operation == "native_accept":
         selected, turn_inputs = native_acceptance(inputs)
-        result = dispatch(selected["accept_operation"], root, provider, ledger, plan, turn_inputs)
+        result = dispatch(selected["accept_operation"], root, provider, ledger, plan, turn_inputs,
+                          _native_delivery="target" in plan)
         # Workflow outputs need the native report, not a second copy of findings
         # from acceptance feedback. Large retries keep their original assignment
         # available by immutable reference in the same session.
@@ -94,6 +96,12 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
         # Read-only: the current-alignment gate over retained alternatives analysis (#23).
         return app.alignment_gate(root, plan, app._snapshot(root, provider, plan))
     if operation == "completion":
+        if "target" in plan:
+            from prfix.repository_drafting import completion
+            result = completion(root, ledger, plan)
+            if not _completion_settled(result):
+                raise ValueError("selected task/finalizer plan remains incomplete")
+            return result
         from prfix.publishing import readiness
         result = readiness(root, provider, ledger, plan, runtime_port=runtime_port)
         if not _completion_settled(result):
@@ -233,6 +241,9 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
         valid = validate_operation(root, provider, ledger, plan, inputs, checkpoint.get("output", {}))
     else:
         valid = False
+    if valid and "target" in plan:
+        from prfix.repository_drafting import checkpoint as current_checkpoint
+        return {"valid": bool(current_checkpoint(operation, root, ledger, plan, inputs, checkpoint["output"]))}
     if valid and operation == "native_accept":
         selected, inputs = native_acceptance(inputs)
         operation = selected["accept_operation"]
@@ -321,14 +332,20 @@ def handle(operation, request, root=None, provider=None):
     if not isinstance(inputs, dict) or not isinstance(inputs.get("plan"), str):
         raise ValueError("helper input requires immutable plan reference")
     plan = app.load_plan(root, inputs["plan"])
-    if "target" in plan:
-        raise ValueError("repository drafting plan is compiler-only; execution/status/disposal are not enabled")
+    local = "target" in plan
+    if local:
+        from prfix.repository_drafting import guard, verify_binding
+        guard(plan, operation, inputs)
+        verify_binding(root, plan, inputs["plan"])
     if plan.get("kind") == "issue-alternatives":
         from prfix.issue_alternatives import handle as issue_handle
         return issue_handle(root, plan, inputs, engine_envelope)
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
-    provider = provider or GitHub(root)
-    provider.read_only = phase != "execute"
+    if local:
+        provider = None
+    else:
+        provider = provider or GitHub(root)
+        provider.read_only = phase != "execute"
     key = request.get("context", {}).get("operation_key")
     if not isinstance(key, str) or not key:
         raise ValueError("engine-owned logical operation identity required")
@@ -340,7 +357,11 @@ def handle(operation, request, root=None, provider=None):
                 "read_only_phases": ["bindings", "validate_checkpoint", "reconcile"],
                 "bindings": {"format": FORMAT, "plan": plan["fingerprint"], "logical_run": plan["logical_run"],
                              "execution_fingerprint": plan["execution_fingerprint"], "definitions": plan["definitions"]}}
-    with Ledger(root, plan["logical_run"], plan["pr"]["url"], read_only=phase != "execute") as ledger:
+    with Ledger(root, plan["logical_run"], None if local else plan["pr"]["url"], read_only=phase != "execute") as ledger:
+        if local:
+            from prfix.repository_drafting import _owner
+            if _owner(ledger, plan, inputs["plan"])[1] is None:
+                raise ValueError("repository drafting ownership missing")
         saved = ledger.db.execute("SELECT * FROM operations WHERE id=?", (ident,)).fetchone()
         if saved and (saved["kind"] != operation or saved["input"] != fingerprint):
             raise ValueError("helper operation identity conflict")
