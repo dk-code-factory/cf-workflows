@@ -153,3 +153,27 @@ class Definitions(PreflightFixture):
                 bad['closure.json'] = (0o644,json.dumps(closure).encode())
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 derived_package._native_control_assets(record, bad)
+
+    def test_actual_prepared_model_line_and_missing_effort_append_are_preserved(self):
+        path = self.clean / 'workflows/agents/reviewer.yaml'
+        original = path.read_bytes()
+        changed = original.replace(b'reasoning-effort: "high"\n', b'model: "original-role-model"\n')
+        path.write_bytes(changed)
+        dk_pr_fix.write_closure(self.clean)
+        record = self.record([{'model':'separate-requested-model', 'reasoning_effort':'none'}])
+        result = derived_package._native_control_assets(record, self.source())
+        [binding] = result['bindings']
+        data = result['assets'][binding['definition_path']][1]
+        self.assertEqual(data, changed + b'reasoning-effort: "none"\n')
+        self.assertIn(b'model: "original-role-model"\n', data)
+        self.assertNotIn(b'separate-requested-model', data)
+        self.assertEqual(binding['requested'], record['tasks'][0]['agent'])
+        self.assertEqual(binding['base_sha256'], hashlib.sha256(changed).hexdigest())
+        # A pre-existing file at the exact derived name may never be adopted/overwritten.
+        source = self.source()
+        source[binding['definition_path']] = (0o644, data)
+        closure = json.loads(source['closure.json'][1])
+        closure['files'][binding['definition_path']] = hashlib.sha256(data).hexdigest()
+        source['closure.json'] = (source['closure.json'][0], json.dumps(closure).encode())
+        with self.assertRaisesRegex(ValueError, 'collides with source'):
+            derived_package._native_control_assets(record, source)
