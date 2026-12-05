@@ -241,8 +241,11 @@ def _selection(raw):
             raise ValueError("unsupported managed stage")
         if set(call) - ({"stage", "reviewers"} if stage == "reviews" else {"stage"}):
             raise ValueError("unsupported managed stage controls")
-    elif set(call) - {"task", "options", "required", "instructions"}:
+    elif set(call) - {"task", "options", "required", "instructions", "agent"}:
         raise ValueError("portable tasks support task/options/required/instructions only")
+    if "agent" in call:
+        from . import native_controls
+        native_controls.agent(call['agent'])
     return call
 
 
@@ -542,6 +545,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
             raise ValueError("incoming review tasks cannot write")
         if kind == "alternatives" and (task["writes"] or role != "leaf" or phase != "tasks"):
             raise ValueError("an alternatives occurrence is a read-only leaf task of the tasks phase")
+        if 'agent' in call:
+            from . import native_controls
+            task['agent'] = native_controls.agent(call['agent'])
+            task['native_control'] = native_controls.project(task, task['agent'])
         tasks.append(task)
         return task["id"]
 

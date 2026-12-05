@@ -489,6 +489,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
+    if 'agent' in task or 'native_control' in task:
+        from . import native_controls
+        native_controls.validate_task(task)
+        raise ValueError('controlled execution remains HOLD pending native applied-evidence proof')
     from . import alternatives
     if alternatives.role(task):
         raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
