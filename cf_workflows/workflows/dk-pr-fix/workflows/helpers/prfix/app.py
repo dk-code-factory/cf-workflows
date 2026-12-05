@@ -27,6 +27,9 @@ def load_plan(root, reference):
         raise ValueError("unsupported application plan")
     if plan.get("fingerprint") != digest({k: v for k, v in plan.items() if k != "fingerprint"}):
         raise ValueError("plan fingerprint differs")
+    if "target" in plan:
+        from .repository_drafting import _validate_immutable
+        _validate_immutable(root, plan, plan.get("execution_fingerprint"))
     from .initial_candidate import validate_plan
     validate_plan(plan)
     return plan
@@ -161,6 +164,13 @@ def _task(plan, key):
 
 
 def _snapshot(root, provider, plan):
+    if "target" in plan:
+        from . import repository_drafting
+        repository_drafting._validate_immutable(root, plan, plan.get("execution_fingerprint"))
+        snapshot = repository_drafting.capture(root, {**plan, "_resources": list(plan.get("resources", {}))})
+        if snapshot["resource_digests"] != plan["resources"] or snapshot["definitions"] != plan["definitions"]:
+            raise ValueError("repository drafting resource or definition binding changed")
+        return snapshot
     from .capture import capture
     current = git(root, "rev-parse", "HEAD").decode().strip()
     chain = [current]
@@ -266,6 +276,9 @@ def alignment_gate(root, plan, snapshot):
     the plan selects review and the gate does not release it; no outcome is a
     clean review or readiness.
     """
+    if "target" in plan:
+        from .repository_drafting import alignment
+        return alignment(plan, snapshot)
     from . import alignment as records
     from .core import state_directory
     run = records.pr_run(plan["pr"]["url"])
@@ -285,6 +298,10 @@ def alignment_gate(root, plan, snapshot):
 
 
 def _fingerprint(snapshot, task, ledger=None):
+    if snapshot.get("kind") == "repository_drafting_snapshot":
+        from .repository_drafting import validate_target
+        validate_target(snapshot.get("target"))
+        return digest([snapshot, task])
     from .initial_candidate import CONTRACT, version
     contract = version(task.get("assignment_contract", "legacy"))
     from .capture import fingerprint
@@ -334,6 +351,9 @@ def _claims(ledger, task=None):
 
 
 def _current(ledger, snapshot, task):
+    if snapshot.get("kind") == "repository_drafting_snapshot":
+        from .repository_drafting import current
+        return current(ledger, snapshot, task)
     wanted = _fingerprint(snapshot, task, ledger)
     from . import decisions
     if decisions.role(task):
@@ -522,6 +542,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     if task.get("cacheable", True):
         current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
                           runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
+    if current and "target" in plan:
+        original = read_artifact(root, current["assignment"])
+        if original["payload"] != payload:
+            current = None
     if current:
         return {"claim": current["id"], "invoke": False, "complete": True,
                 "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
@@ -937,6 +961,10 @@ def _assignment_contract(root, plan, task, claim):
             raise ValueError("original strict assignment contract differs from retained candidate")
         from . import initial_runtime
         initial_runtime.validate(root, assignment, candidate, plan)
+    if "target" in plan:
+        from .repository_drafting import assignment as validate_assignment
+        with Ledger(root, plan["logical_run"], None, read_only=True) as original_ledger:
+            validate_assignment(original_ledger, plan, task, claim, assignment)
     return assignment
 
 
@@ -1242,6 +1270,10 @@ def task_status(root, provider, ledger, plan, inputs, *, runtime_port=None):
                           runtime_port=runtime_port, requested_claim=claim["id"])
         if not current or current["id"] != claim["id"]:
             raise ValueError("accepted initial task no longer covers the current candidate")
+    if "target" in plan and claim["state"] == "complete":
+        from .repository_drafting import current
+        if current(ledger, _snapshot(root, provider, plan), task, claim_id=claim["id"]) is None:
+            raise ValueError("repository drafting accepted task no longer covers current inputs")
     if claim["state"] != "complete" and task["required"]:
         raise ValueError("required task checklist remains incomplete")
     return {"complete": claim["state"] == "complete", "claim": claim["id"], "report": claim["report"]}
@@ -1300,6 +1332,9 @@ def review_outcome(ledger, plan, snapshot, originals, verification, missing, gat
 
 
 def coverage(root, provider, ledger, plan, inputs, *, runtime_port=None):
+    if "target" in plan:
+        from .repository_drafting import covered
+        return covered(root, ledger, plan)
     snapshot = _snapshot(root, provider, plan)
     missing = []
     for task in plan["tasks"]:
