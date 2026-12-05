@@ -6,6 +6,8 @@ The caller owns storage of ``GitHub.last_capture`` as immutable evidence.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import hashlib
 import os
 from pathlib import Path
@@ -337,21 +339,8 @@ class GitHub:
                 return rows
         raise ValueError("GitHub collection exceeds bounded pagination")
 
-    def capture(self, pr):
-        prefix = self._bind(pr)
-        route = prefix + "/pulls/" + str(pr["number"])
-        metadata = self.request("GET", route)
-        if (identity(metadata.get("html_url")) != pr
-                or metadata.get("number") != pr["number"]):
-            raise ValueError("GitHub returned another PR")
-        viewer = self.request("GET", "user")
-        _positive(viewer.get("id"), "viewer ID")
-        _text(viewer.get("login"), "viewer login")
-        result = {"metadata": metadata, "viewer": {"id": viewer["id"],
-                                                     "login": viewer["login"]},
-                  "comments": self.pages(prefix + "/issues/" + str(pr["number"]) + "/comments"),
-                  "reviews": self.pages(route + "/reviews"),
-                  "inline": self.pages(route + "/comments"), "threads": []}
+    def _capture_threads(self, pr):
+        collected = []
         cursor = None
         seen = set()
         cursors = set()
@@ -381,9 +370,9 @@ class GitHub:
                     if key in seen:
                         raise ValueError("duplicate review thread")
                     seen.add(key)
-                result["threads"].extend(nodes)
+                collected.extend(nodes)
                 if info["hasNextPage"] is False:
-                    if len(result["threads"]) != total:
+                    if len(collected) != total:
                         raise ValueError("incomplete review thread enumeration")
                     break
                 if info["hasNextPage"] is not True:
@@ -397,6 +386,36 @@ class GitHub:
                 raise ValueError("complete review thread enumeration unavailable") from error
         else:
             raise ValueError("review threads exceed bounded pagination")
+        return collected
+
+    def capture(self, pr):
+        prefix = self._bind(pr)
+        route = prefix + "/pulls/" + str(pr["number"])
+        metadata = self.request("GET", route)
+        if (identity(metadata.get("html_url")) != pr
+                or metadata.get("number") != pr["number"]):
+            raise ValueError("GitHub returned another PR")
+        viewer = self.request("GET", "user")
+        _positive(viewer.get("id"), "viewer ID")
+        _text(viewer.get("login"), "viewer login")
+        # Fixed read branches; each original pagination chain stays serial.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = []
+            try:
+                futures.append(pool.submit(self.pages, prefix + "/issues/" + str(pr["number"]) + "/comments"))
+                futures.append(pool.submit(self.pages, route + "/reviews"))
+                futures.append(pool.submit(self.pages, route + "/comments"))
+                futures.append(pool.submit(self._capture_threads, pr))
+                comments, reviews, inline, threads = [future.result() for future in futures]
+            except BaseException:
+                for future in futures:
+                    future.cancel()
+                # submit() can queue work before raising without returning its Future.
+                # Drain even that queued work, and join every started original owner.
+                pool.shutdown(wait=True, cancel_futures=True)
+                raise
+        result = {"metadata": metadata, "viewer": {"id": viewer["id"], "login": viewer["login"]},
+                  "comments": comments, "reviews": reviews, "inline": inline, "threads": threads}
         after = self.request("GET", route)
         def pin(value):
             refs = []
