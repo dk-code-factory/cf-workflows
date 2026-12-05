@@ -185,7 +185,9 @@
         "test_configuration_skills.Onboarding.test_unreadable_unsafe_and_uninspected_sources_leave_discovery_incomplete",
         "test_configuration_skills.NativeControls.test_controls_are_admitted_assigned_and_observed",
         "test_configuration_binding.EngineBound.test_onboarding_with_controller_policy_reports_from_exact_bytes_and_saves_nothing",
-        "test_installed_onboard.InstalledOnboard.test_public_route_reads_saved_subject_and_embeds_discovered_sources"
+        "test_installed_onboard.InstalledOnboard.test_public_route_reads_saved_subject_and_embeds_discovered_sources",
+        "test_installed_onboard_engine.InstalledOnboardEngine.test_codex_original_report_and_saved_subject_survive_restore",
+        "test_installed_onboard_engine.InstalledOnboardEngine.test_claude_original_report_and_saved_subject_survive_restore"
       ],
       "composed": [
         "test_configuration_skills.Presets.test_composed_onboarding_task_runs_in_the_shared_pr_workflow",
@@ -198,7 +200,10 @@
         "test_configuration_binding.EngineBound.test_onboarding_blocks_without_an_operation_receipt_and_saves_nothing",
         "test_configuration_binding.EngineBound.test_model_control_is_the_step_model_and_must_be_reported",
         "test_installed_onboard.InstalledOnboard.test_backup_restore_pending_onboard_is_lookup_only_and_rejects_foreign_slots",
-        "test_installed_onboard.InstalledOnboard.test_uncertain_start_pending_and_lost_result_reopen_original_only"
+        "test_installed_onboard.InstalledOnboard.test_uncertain_start_pending_and_lost_result_reopen_original_only",
+        "test_installed_onboard_engine.InstalledOnboardEngine.test_codex_original_report_and_saved_subject_survive_restore",
+        "test_installed_onboard_engine.InstalledOnboardEngine.test_claude_original_report_and_saved_subject_survive_restore",
+        "test_installed_onboard_engine.InstalledOnboardEngine.test_incomplete_original_report_remains_incomplete_after_restore"
       ],
       "status": {
         "parity": "not_implemented",
@@ -207,7 +212,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "The installed public dk-repo-onboard configuration envelope (mode onboard, exact prompt/input, null configuration subject) now reaches the original configuration.onboard report procedure through configure-onboard.yml. Generated Codex and Claude host positives use scripted engine ports and source-only plugin builds; they are deterministic adapter evidence, not native/runtime qualification. Canonical saved configuration is read-only subject evidence, never the governing preset. No application settings, acceptance/request/report history or gate is saved; mandatory original engine-transport scope, package and one-start session reservations remain for reconciliation. Generic cf-workflows-admission inspect/admit requests structural admission only; phase run remains refused. Runtime qualification remains pending after a released engine ships the exact pinned capabilities. The installed bridge uses the source APIs from Agent Workflow #191 and Agent Workflow #193; newly pinned per-host runtime component proof for those APIs and separately authorized live acceptance remain pending. Source-selection overrides and broader configuration support are separate operations."
+      "remaining": "The installed public dk-repo-onboard configuration envelope (mode onboard, exact prompt/input, null configuration subject) reaches the original configuration.onboard report procedure through configure-onboard.yml. Its own recorded-engine component dispatches both generated read-only host packages, verifies exact source text reaches the native assignment, checks sourced selected/evidence-only rules and unchanged saved settings, and recovers the original native receipt after suite-state/configuration delete-restore and cold controller restart. A separate original incomplete report preserves its uninspected-source uncertainty after restore. Only the offline SDK provider protocol is scripted; this is bounded source-pinned component evidence, not released host/provider qualification or live adherence. Canonical settings remain read-only subject evidence; no application ledger, report history or gate is saved beyond original transport reservations. Generic cf-workflows-admission inspect/admit requests structural admission only; phase run remains refused. Final native execution and live qualification remain pending after a released engine ships the exact closure. The source provenance includes the delivered native-plan/bound-session APIs (Agent Workflow #191) and public dispatcher hook (Agent Workflow #193). Source-selection overrides and broader configuration support are separate operations."
     },
     {
       "skill": "dk-config",

@@ -476,6 +476,23 @@ case belongs to the E2E catalog tier and can be selected directly with
 `python3 -B -m unittest -v test_installed_preferences_engine.InstalledPreferencesEngine`
 using `PYTHONPATH=tests:.`; the unit/component piece runner refuses that tier.
 
+[`tests/test_installed_onboard_engine.py`](../tests/test_installed_onboard_engine.py)
+provides the onboarding entry's own recorded-engine component. Both generated
+read-only host packages deliver the exact discovered source text to a native
+session and return selected rules, evidence-only rules and saved settings as
+read-only subject evidence. The test deletes and restores suite state and the
+saved settings with the controller stopped; reentry after a cold restart keeps
+the original report, native result and one provider turn. A separate incomplete
+report keeps an uninspected source and its gap across the same restore. No
+configuration ledger, setting change or input gate is created. The local SDK
+protocol is scripted; actual native-run/report identities and controller
+cleanup remain in the selected log, with release and live qualification pending.
+The selectors are `installed-onboard-provider-oracle` (30 seconds) and
+`installed-onboard-recorded-engine` (1200 seconds, E2E). They require Node; the
+runtime case also requires the exact `CF_PLAN_ENGINE` pin and is selected with
+`python3 -B -m unittest -v test_installed_onboard_engine.InstalledOnboardEngine`
+under `PYTHONPATH=tests:.`.
+
 `tests/test_dk_pr_fix.py` covers the [handoff](#per-task-preference-handoff):
 the verbatim selectors, agreement with `resolve()`, a writer keeping a
 preference that selects no captured path while a reviewer drops it, mode
