@@ -492,6 +492,7 @@ def _drafting_raw(changes):
     displayed = sorted(name.decode(errors='replace') for name in names)
     displayed = [name for name in displayed if not name.startswith('workflows/.pr-fix-portable/')]
     if (names != sorted(set(names)) or changes['untracked'] != displayed
+            or not set(displayed) <= set(changes['paths'])
             or changes['staged'] != staged.decode('utf-8', 'replace')[:256 << 10]
             or changes['unstaged'] != unstaged.decode('utf-8', 'replace')[:256 << 10]
             or changes['truncated'] is not (len(staged.decode('utf-8', 'replace')) > 256 << 10
@@ -570,6 +571,16 @@ def _drafting_identity(plan):
             or changes['paths'] != sorted(set(changes['paths']))):
         raise RecoveryError('repository drafting local inputs association differs')
     _drafting_raw(changes)
+    sources = context['evidence']['sources']
+    if (not isinstance(sources, list) or any(not isinstance(row, dict) or not isinstance(row.get('id'), str)
+                                           for row in sources)
+            or len({row['id'] for row in sources}) != len(sources)):
+        raise RecoveryError('repository drafting retained source identities differ')
+    by_id = {row['id']: row for row in sources}
+    for name, expected in [('instruction:request', plan['instructions']), ('diff:staged', changes['staged']),
+                           ('diff:unstaged', changes['unstaged']), ('untracked', '\n'.join(changes['untracked']))]:
+        if by_id.get(name, {}).get('text') != expected[:64 << 10]:
+            raise RecoveryError('repository drafting raw and displayed source association differs')
     for source in context['evidence']['sources']:
         if (not isinstance(source, dict) or not isinstance(source.get('text'), str)
                 or hashlib.sha256(source['text'].encode()).hexdigest() != source.get('sha256')):
