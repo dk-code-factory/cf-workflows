@@ -81,6 +81,10 @@ STORES = {
                    'native_failures': 'evidence: classified native failures',
                    'review_rounds': 'recovery: the round basis each review claim charged',
                    'ci_observations': 'evidence: exact-head CI observations'}},
+    'ci_registry': {
+        'path': NAMESPACE + r'registry/ci-tests\.sqlite', 'kind': None, 'version': 0,
+        'tables': {'observations': 'evidence: named test outcomes and diagnostic lines of exact CI attempts',
+                   'reads': 'recovery: successful-attempt log reads completed for each saved failure-set digest'}},
     'feedback': {
         'path': RUN + r'\.feedback\.sqlite', 'kind': 'feedback_state', 'version': 1,
         'tables': {'meta': IDENTITY, 'sources': 'recovery: feedback source identities',
@@ -146,9 +150,9 @@ SKIPPED = re.compile(r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADE
 # Where each inventory row retains state. Rows without stores keep none of their own:
 # their runs report, route or read only.
 ROWS = {
-    'dk-pr-iter': ('run', 'feedback', 'reconciliation', 'alignment', 'writer'),
-    'dk-pr-fix': ('run', 'feedback', 'reconciliation', 'alignment', 'writer'),
-    'dk-pr-review': ('run', 'alignment'),
+    'dk-pr-iter': ('run', 'ci_registry', 'feedback', 'reconciliation', 'alignment', 'writer'),
+    'dk-pr-fix': ('run', 'ci_registry', 'feedback', 'reconciliation', 'alignment', 'writer'),
+    'dk-pr-review': ('run', 'ci_registry', 'alignment'),
     'dk-repo-onboard': (),
     'dk-config': ('configuration', 'installed_semantic'),
     'dk-preferences': ('configuration',),
@@ -171,7 +175,7 @@ ROWS = {
     'dk-pr-split': ('splitting', 'split_operations', 'run'),
     'dk-pr-publish': ('run',),
     'dk-ci-approve': ('run',),
-    'dk-ci': ('run',),
+    'dk-ci': ('run', 'ci_registry',),
     'dk-ci-flakes': (),
     'dk-commit-message': ('drafting', 'run'),
     'dk-issue': ('drafting', 'run'),
@@ -267,6 +271,45 @@ def classify(relative):
     raise RecoveryError('not retained cf-workflows state: ' + relative)
 
 
+# Exact schema-zero statements from the installed prfix/registry.py SCHEMA.
+# Recovery admits those existing bytes; it never creates or migrates a registry.
+CI_REGISTRY_SCHEMA = {
+    'observations': """CREATE TABLE observations(repository TEXT NOT NULL, head TEXT NOT NULL,
+ workflow TEXT NOT NULL, job TEXT NOT NULL, test TEXT NOT NULL, outcome TEXT NOT NULL,
+ run_id TEXT NOT NULL, job_id TEXT NOT NULL, attempt INTEGER NOT NULL, completed TEXT NOT NULL,
+ lines TEXT NOT NULL, logs_sha256 TEXT NOT NULL, source TEXT NOT NULL, recorded REAL NOT NULL,
+ PRIMARY KEY(repository, run_id, attempt, job_id, test, outcome))""",
+    'reads': """CREATE TABLE reads(repository TEXT NOT NULL, run_id TEXT NOT NULL, job_id TEXT NOT NULL,
+ attempt INTEGER NOT NULL, wanted TEXT NOT NULL, recorded REAL NOT NULL,
+ PRIMARY KEY(repository, run_id, attempt, job_id, wanted))""",
+}
+CI_REGISTRY_KEYS = {
+    'observations': ('repository', 'run_id', 'attempt', 'job_id', 'test', 'outcome'),
+    'reads': ('repository', 'run_id', 'attempt', 'job_id', 'wanted'),
+}
+
+
+def _check_ci_registry(db):
+    def normalized(sql):
+        return re.sub(r'\s+', ' ', sql).strip().lower()
+
+    objects = {(kind, name, table): sql for kind, name, table, sql in
+               db.execute('SELECT type,name,tbl_name,sql FROM sqlite_master')}
+    expected = {('table', name, name): sql for name, sql in CI_REGISTRY_SCHEMA.items()}
+    expected.update({('index', 'sqlite_autoindex_' + name + '_1', name): None
+                     for name in CI_REGISTRY_SCHEMA})
+    if set(objects) != set(expected) or any(
+            objects[key] is not None if sql is None else
+            not isinstance(objects[key], str) or normalized(objects[key]) != normalized(sql)
+            for key, sql in expected.items()):
+        raise RecoveryError('CI registry schema differs from the retained schema-zero contract')
+    for name, columns in CI_REGISTRY_KEYS.items():
+        index = 'sqlite_autoindex_' + name + '_1'
+        if (db.execute('PRAGMA index_list(' + name + ')').fetchall() != [(0, index, 1, 'pk', 0)] or
+                tuple(row[2] for row in db.execute('PRAGMA index_info(' + index + ')')) != columns):
+            raise RecoveryError('CI registry primary-key index differs')
+
+
 def check_store(path, name, relative=None):
     """Integrity, identity, justified tables and schema version of one store; returns its version."""
     spec = STORES[name]
@@ -287,6 +330,8 @@ def check_store(path, name, relative=None):
                 meta = dict(db.execute('SELECT key, value FROM meta').fetchall()) if 'meta' in tables else {}
                 if (meta.get('suite'), meta.get('kind')) != (admission.SUITE, spec['kind']):
                     raise RecoveryError('not a cf-workflows ' + spec['kind'] + ' store: ' + str(relative or path))
+            if name == 'ci_registry':
+                _check_ci_registry(db)
             if name == 'installed_semantic':
                 installed_recovery.index(db, Path(relative or path).parents[1])
             if name == 'run':
