@@ -338,7 +338,8 @@ def handle(operation, request, root=None, provider=None):
         guard(plan, operation, inputs)
         verify_binding(root, plan, inputs["plan"])
     if plan.get("kind") == "issue-alternatives":
-        raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
+        from prfix.issue_alternatives import handle as issue_handle
+        return issue_handle(root, plan, inputs, engine_envelope)
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
     if local:
         provider = None

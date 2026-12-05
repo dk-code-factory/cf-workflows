@@ -46,8 +46,9 @@ class QueryParser(unittest.TestCase):
         }
         log_command = ['gh', 'run', 'view', '702', '--job', '802', '--attempt', '1',
                        '--log-failed', '--repo', 'github.com/fixture/one-leaf']
-        def run(root, command, data=None, *, env=None):
+        def run(root, command, data=None, *, env=None, export_deadline=False):
             self.assertEqual(root, self.root)
+            self.assertEqual(export_deadline, command != log_command)
             self.assertIsNone(data); self.assertIsNone(env)
             records.append(copy.deepcopy(command))
             if command == log_command:
@@ -59,7 +60,7 @@ class QueryParser(unittest.TestCase):
     def test_real_pages_reaches_exact_encoded_search(self):
         with patch.object(capture, 'run', return_value=b'{"total_count":0,"items":[]}') as port:
             self.assertEqual(self.provider.pages(INPUT, key='items'), [])
-        port.assert_called_once_with(self.root, argv(WIRE), None, env=None)
+        port.assert_called_once_with(self.root, argv(WIRE), None, env=None, export_deadline=True)
 
     def test_real_learning_reads_empty_search_without_verifying_waiver(self):
         calls = []
@@ -125,7 +126,8 @@ class QueryParser(unittest.TestCase):
         rows = [{'id': n} for n in range(101)]
         for failure in (None, 'overlap', 'changed-total', 'incomplete'):
             calls = []
-            def run(root, command, data=None, *, env=None):
+            def run(root, command, data=None, *, env=None, export_deadline=False):
+                self.assertIs(export_deadline, True)
                 calls.append(command)
                 page = len(calls)
                 self.assertEqual(command, argv(WIRE[:-1] + str(page)))
@@ -142,7 +144,7 @@ class QueryParser(unittest.TestCase):
     def test_ordinary_get_graphql_and_credentials_remain_separate(self):
         with patch.object(capture, 'run', return_value=b'{}') as port:
             self.provider.request('GET', 'repos/fixture/one-leaf/pulls/17')
-        port.assert_called_once_with(self.root, argv('repos/fixture/one-leaf/pulls/17'), None, env=None)
+        port.assert_called_once_with(self.root, argv('repos/fixture/one-leaf/pulls/17'), None, env=None, export_deadline=True)
         payload = {'query': 'fixed', 'variables': {}}
         with patch.object(capture, 'run', return_value=b'HTTP/1.1 200 OK\r\n\r\n{"data":{}}') as port:
             self.assertEqual(self.provider.request('POST', 'graphql', payload), {'data': {}})
@@ -157,11 +159,12 @@ class QueryParser(unittest.TestCase):
     def test_unsupported_learning_query_remains_failed_without_search_command(self):
         calls = []
         original = self.port(calls)
-        def port(root, command, data=None, *, env=None):
+        def port(root, command, data=None, *, env=None, export_deadline=False):
             if command[:3] == ['gh', 'run', 'view']:
+                self.assertIs(export_deadline, False)
                 calls.append(command)
                 return b'fixture-tests\ttest\t--- FAIL: Test#Secret (0.00s)\n'
-            return original(root, command, data, env=env)
+            return original(root, command, data, env=env, export_deadline=export_deadline)
         with patch.object(capture, 'run', side_effect=port):
             result = ci.classify_current(self.provider, {'pr': PR, 'options': {},
                 'snapshot': {'author_id': 1}}, {'head': HEAD, 'checks': [CHECK]})
