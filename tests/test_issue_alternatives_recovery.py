@@ -1,0 +1,194 @@
+"""F11 compiler-owned repository ledgers round-trip without invented PR identities."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+from unittest.mock import patch
+
+from test_dk_pr_review_findings import Fixture
+import test_issue_alternatives_prepare as compiler_tests
+from prfix import issue_alternatives
+from prfix.core import Ledger, artifact, canonical, digest, ledger_path, read_artifact
+from cf_workflows import dk_pr_fix, recovery
+
+
+class RepositoryFixture(Fixture):
+    request = compiler_tests.IssueCompiler.request
+    controls = compiler_tests.IssueCompiler.controls
+    call = compiler_tests.IssueCompiler.call
+    snapshot = compiler_tests.IssueCompiler.snapshot
+
+    def setUp(self):
+        super().setUp()
+        self.home = self.root.parent / 'state-home'
+        self.namespace = self.home / recovery.SUITE_DIR / 'repositories' / ('0' * 32)
+        self.namespace.mkdir(parents=True, mode=0o700)
+        context = patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.namespace)})
+        context.start(); self.addCleanup(context.stop)
+        output = self.call(self.snapshot(self.request(logical_run='repository_run')))['result']['output']
+        self.reference = output['plan']
+        self.plan = read_artifact(self.root, self.reference)
+        self.path = ledger_path(self.namespace, self.plan['logical_run'])
+        self.backup = self.root.parent / 'backup'
+
+    def check(self):
+        return recovery.check_store(self.path, 'run')
+
+    def rows(self, namespace=None):
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            return list(ledger.db.iterdump())
+
+    def marker(self, **changes):
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            key = digest(['issue_prepare_binding', self.plan['logical_run']])
+            original = dict(ledger.db.execute('SELECT * FROM operations WHERE id=?', (key,)).fetchone())
+            value = {**original, **changes}
+            with ledger.transaction():
+                ledger.db.execute('DELETE FROM operations WHERE id=?', (key,))
+                ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
+                    tuple(value[k] for k in ('id', 'kind', 'input', 'state', 'result')))
+        return original
+
+
+class RoundTrip(RepositoryFixture):
+    def test_genuine_compiler_ledger_backup_verify_restore_without_source_checkout(self):
+        before = self.rows()
+        raw = (self.namespace / self.reference).read_bytes()
+        self.assertEqual(self.plan['pr'], None)
+        try:
+            recovery.backup(self.home, self.backup)
+        except recovery.RecoveryError as error:
+            print('F11_RECOVERY_CAUSAL ' + json.dumps({'error': str(error), 'marker': 'genuine compiler',
+                'groups': 0, 'logical_run': self.plan['logical_run']}), flush=True)
+            raise
+        recovery.verify(self.backup)
+        self.assertEqual(recovery.unsettled(self.backup / 'state'), {})
+        moved = self.root.with_name('unavailable-original-checkout')
+        self.root.rename(moved)
+        self.addCleanup(lambda: moved.rename(self.root))
+        shutil.rmtree(self.home)
+        with patch.object(issue_alternatives, 'capture', side_effect=AssertionError('recovery must not recapture')):
+            report = recovery.restore(self.backup, self.home)
+        self.assertEqual(report['blocked'], [])
+        self.assertEqual((self.namespace / self.reference).read_bytes(), raw)
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(list(db.iterdump()), before)
+            self.assertEqual(db.execute('SELECT count(*) FROM groups').fetchone()[0], 0)
+        self.assertEqual(self.check(), 3)
+        self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
+        print('F11_RECOVERY_CAUSAL ' + json.dumps({'roundtrip': True, 'groups': 0,
+            'logical_run': self.plan['logical_run'], 'plan_sha256': hashlib.sha256(raw).hexdigest()}), flush=True)
+
+    def test_original_pr_group_and_current_repository_migration_remain_supported(self):
+        with Ledger(self.root, 'original_pr', 'https://github.com/o/r/pull/7') as ledger:
+            ledger.reserve('fixture', 'retained', 3)
+        prpath = ledger_path(self.namespace, 'original_pr')
+        self.assertEqual(recovery.check_store(prpath, 'run'), 3)
+        before = self.rows()
+        recovery._migrate_run(self.path, dk_pr_fix.INSTALL)
+        self.assertEqual(self.rows(), before)
+        recovery.backup(self.home, self.backup)
+        recovery.verify(self.backup)
+        self.assertEqual(recovery.unsettled(self.backup / 'state'), {})
+
+
+class Refusals(RepositoryFixture):
+    def test_owner_and_complete_plan_associations_refuse_corruption(self):
+        for changes in [{'id': 'foreign'}, {'input': 'foreign'}, {'kind': 'drafting_prepare_binding'},
+                        {'state': 'uncertain'}, {'result': '/outside/plan.json'}, {'result': '../plan.json'}]:
+            original = self.marker(**changes)
+            with self.subTest(marker=changes), self.assertRaises(recovery.RecoveryError):
+                self.check()
+            # Restore only our compiler-created ownership row after each negative corruption.
+            with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+                with ledger.transaction():
+                    ledger.db.execute('DELETE FROM operations')
+                    ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', tuple(original.values()))
+        variants = []
+        for key, value in [('repository', 'github.com/foreign/repo'), ('logical_run', 'foreign'),
+                           ('pr', {'url': 'https://github.com/o/r/pull/7'}), ('kind', 'future-issue'),
+                           ('runtime', {'execution_fingerprint': 'foreign'}), ('helper_manifest', {})]:
+            variants.append((key, value))
+        for key, value in variants:
+            bad = {**self.plan, key: value}
+            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
+            ref = artifact(self.root, bad)
+            original = self.marker(input=bad['fingerprint'], result=ref)
+            with self.subTest(plan=key), self.assertRaises(recovery.RecoveryError):
+                self.check()
+            self.marker(**original)
+        for label, mutate in [
+            ('entry', lambda p: p['issue_subject']['controls'].update(entry='dk-commit-message')),
+            ('request', lambda p: p['issue_subject']['request'].update(instructions='foreign')),
+            ('capture', lambda p: p['issue_subject']['capture'].update(dirty=True)),
+            ('pins', lambda p: p['snapshot']['pins'].update(head='f' * 40)),
+            ('missing', lambda p: p.pop('definitions')),
+        ]:
+            bad = copy.deepcopy(self.plan); mutate(bad)
+            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
+            original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
+            with self.subTest(plan=label), self.assertRaises(recovery.RecoveryError):
+                self.check()
+            self.marker(**original)
+
+    def test_missing_noncanonical_linked_and_unsafe_plan_files_refuse(self):
+        path = self.namespace / self.reference
+        raw = path.read_bytes(); mode = path.stat().st_mode & 0o777
+        outside = self.root.parent / 'outside-plan.json'; outside.write_bytes(raw)
+        for kind in ['missing', 'symlink', 'hardlink', 'fifo', 'mode', 'noncanonical', 'oversize']:
+            path.unlink()
+            if kind == 'symlink': path.symlink_to(outside)
+            elif kind == 'hardlink': os.link(outside, path)
+            elif kind == 'fifo': os.mkfifo(path, 0o600)
+            elif kind != 'missing':
+                path.write_bytes(raw + b'\n' if kind == 'noncanonical' else b'x' * ((16 << 20) + 1) if kind == 'oversize' else raw)
+                path.chmod(0o666 if kind == 'mode' else mode)
+            with self.subTest(file=kind), self.assertRaises(recovery.RecoveryError):
+                self.check()
+            if os.path.lexists(path): path.unlink()
+            path.write_bytes(raw); path.chmod(mode)
+        directory = path.parent; hidden = directory.with_name('held-artifacts')
+        directory.rename(hidden); directory.symlink_to(hidden, target_is_directory=True)
+        try:
+            with self.assertRaises(recovery.RecoveryError): self.check()
+        finally:
+            directory.unlink(); hidden.rename(directory)
+
+
+class Snapshot(RepositoryFixture):
+    def test_committed_wal_is_retained_and_uncommitted_rows_are_excluded(self):
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            ledger.reserve('fixture', 'committed', 4)
+            ledger.db.execute('BEGIN IMMEDIATE')
+            ledger.db.execute('INSERT INTO reservations VALUES(?,?,?,?)', ('fixture', 'uncommitted', 1, 4))
+            try:
+                recovery.backup(self.home, self.backup)
+            finally:
+                ledger.db.rollback()
+        relative = self.path.relative_to(self.home / recovery.SUITE_DIR)
+        with sqlite3.connect(self.backup / 'state' / relative) as db:
+            self.assertEqual(db.execute('SELECT operation FROM reservations ORDER BY operation').fetchall(), [('committed',)])
+            self.assertEqual(db.execute('SELECT kind FROM operations').fetchall(), [('issue_prepare_binding',)])
+        recovery.verify(self.backup)
+
+    def test_cross_cut_change_retries_and_unbound_or_mixed_ledgers_refuse(self):
+        calls = []
+        def change(index):
+            calls.append(index)
+            if len(calls) == 1:
+                with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+                    ledger.reserve('fixture', 'committed-after-cut', 4)
+        with patch.object(recovery, '_acquired', change):
+            recovery.backup(self.home, self.backup, attempts=2)
+        self.assertEqual(calls, [0, 0])
+        with Ledger(self.root, 'unbound', None) as ledger:
+            ledger.reserve('fixture', 'unbound', 1)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.check_store(ledger_path(self.namespace, 'unbound'), 'run')
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            with ledger.transaction():
+                ledger.db.execute('INSERT INTO groups VALUES(?,?)', (self.plan['logical_run'], 'https://github.com/o/r/pull/7'))
+        with self.assertRaises(recovery.RecoveryError): self.check()
