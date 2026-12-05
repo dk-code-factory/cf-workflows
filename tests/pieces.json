@@ -4829,6 +4829,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "ci-grant-direct-command-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_direct_stub_deadline.DirectDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
