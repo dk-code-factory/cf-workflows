@@ -412,3 +412,244 @@ def stage_selected(transport, prepared, roots):
         component = _selected_component(transport, destination, identity, inputs, binding, selected)
         return {'root': str(destination), 'identity': identity, 'manifest': manifest,
                 'inputs': inputs, 'component': component}
+
+
+NATIVE_CONTROL_RECIPE = 'native-control-specialization.yaml'
+NATIVE_CONTROL_OPERATIONS = [{
+    'action': 'set', 'document': 'workflows/native.yml',
+    'path': ['jobs', 'initial', 'steps', 0, 'with', 'agent', 'definitions'],
+    'value': {'$value': 'definitions'},
+}]
+
+
+def _native_control_assets(record, original_files):
+    """Derive effort source assets only; this draft grants no execution authority.
+
+    The caller owns source capture and semantic admission. No staging, native
+    inspection, claim or recovery consumer is enabled by this pure codec.
+    """
+    tasks = record['tasks']
+    if not isinstance(tasks, list) or len(tasks) > admission.MAX_TASKS:
+        raise ValueError('native control task bound exceeded')
+    controlled = []
+    identifiers = set()
+    occurrences = []
+    for stage in record['stages']:
+        for group in stage.get('groups', []):
+            if not isinstance(group, list) or not all(isinstance(item, str) for item in group):
+                raise ValueError('invalid native control stage association')
+            occurrences.extend(group)
+    for task in tasks:
+        identifier = task['id']
+        if not isinstance(identifier, str) or not identifier or identifier in identifiers:
+            raise ValueError('invalid native control task identity')
+        identifiers.add(identifier)
+        if 'agent' in task:
+            agent = admission.native_agent(task['agent'], 'task.agent')
+            if 'reasoning_effort' in agent:
+                if agent['reasoning_effort'] not in ('none', 'minimal', 'low', 'medium', 'high', 'xhigh'):
+                    raise ValueError('unsupported effort definition')
+                if occurrences.count(identifier) != 1:
+                    raise ValueError('native control task/stage association differs')
+                controlled.append((task, agent))
+    if not controlled:
+        return None
+    if (not isinstance(original_files, dict) or len(original_files) > MAX_FILES or
+            any(not isinstance(name, str) or package.local_path(name, 'native control source') != name or
+                not isinstance(value, tuple) or len(value) != 2 or type(value[0]) is not int or
+                not 0 <= value[0] <= 0o777 or type(value[1]) is not bytes
+                for name, value in original_files.items())):
+        raise ValueError('invalid native control source files')
+    if sum(len(data) for _, data in original_files.values()) > MAX_BYTES:
+        raise ValueError('native control source byte bound exceeded')
+    try:
+        closure = admission.load_json(original_files['closure.json'][1])
+        actual = {name: hashlib.sha256(data).hexdigest() for name, (_, data) in original_files.items()
+                  if name != 'closure.json'}
+        if actual != closure['files']:
+            raise ValueError('native control source closure differs')
+        graph = admission.load_json(original_files['skill-graph.json'][1])
+        for name in ('workflows/native.yml', NATIVE_CONTROL_RECIPE):
+            if (set(graph[name]) != {'sha256', 'document'} or
+                    graph[name]['sha256'] != actual[name]):
+                raise ValueError('native control template source differs')
+        recipe = graph[NATIVE_CONTROL_RECIPE]['document']
+        if recipe != {'schema_version': 1, 'kind': 'native_control_materialization',
+                      'operations': NATIVE_CONTROL_OPERATIONS}:
+            raise ValueError('unsupported native control recipe')
+        documents = {'workflows/native.yml': copy.deepcopy(graph['workflows/native.yml']['document'])}
+        definitions = documents['workflows/native.yml']['jobs']['initial']['steps'][0]['with']['agent']['definitions']
+        expected = {role: 'agents/' + role + '.yaml' for role in admission.ADMITTED_ROLES}
+        if definitions != expected or set(record['catalog']) != set(expected):
+            raise ValueError('native control requires the original five roles')
+        for role, name in dk_pr_fix.ROLES.items():
+            content = original_files[name][1]
+            if (len(content) > 1 << 20 or record['catalog'][role]['path'] != name or
+                    record['catalog'][role]['sha256'] != actual[name]):
+                raise ValueError('native control base definition differs')
+            admission.role_definition(content, 'native control role.' + role)
+        definitions = dict(definitions)
+        assets, bindings, hashes, aliases = {}, [], {}, {}
+        for task, requested in controlled:
+            role = task['definition']
+            if (role not in expected or task['kind'] != 'review' or task['writes'] is not False or
+                    record['adapters'][task['adapter']]['definition'] != role or
+                    task['definition_sha256'] != actual[dk_pr_fix.ROLES[role]]):
+                raise ValueError('native control task/base association differs')
+            base_path = dk_pr_fix.ROLES[role]
+            base = original_files[base_path][1]
+            key_input = {'base_role': role, 'base_sha256': actual[base_path], 'requested': requested}
+            full = admission.digest(key_input)
+            if not isinstance(full, str) or len(full) != 64 or any(c not in '0123456789abcdef' for c in full):
+                raise ValueError('invalid native control binding hash')
+            canonical = admission.canonical(key_input)
+            if full in hashes and hashes[full] != canonical:
+                raise ValueError('native control full hash collision')
+            hashes[full] = canonical
+            effort = ('reasoning-effort: ' + json.dumps(requested['reasoning_effort']) + '\n').encode()
+            lines = base.splitlines(keepends=True)
+            positions = [index for index, line in enumerate(lines) if line.startswith(b'reasoning-effort: ')]
+            if positions:
+                lines[positions[0]] = effort
+            else:
+                lines.append(effort)
+            derived = b''.join(lines)
+            if len(derived) > 1 << 20:
+                raise ValueError('native control definition byte bound exceeded')
+            admission.role_definition(derived, 'native control derived role')
+            selector, path = role, base_path
+            if derived != base:
+                selector = 'controlled_' + full[:20]
+                path = 'workflows/agents/' + selector + '.yaml'
+                if selector in aliases and aliases[selector] != full:
+                    raise ValueError('native control alias collision')
+                if path in original_files:
+                    raise ValueError('native control alias collides with source')
+                aliases[selector] = full
+                definitions[selector] = 'agents/' + selector + '.yaml'
+                assets[path] = (0o644, derived)
+            bindings.append({'task': task['id'], 'native_control': {'version': 1, 'binding': full, 'base_role': role,
+                'base_sha256': actual[base_path], 'requested': copy.deepcopy(requested), 'selector': selector,
+                'definition_path': path, 'definition_sha256': hashlib.sha256(derived).hexdigest()}})
+        if assets:
+            changed = skill_installation._materialize(documents, recipe['operations'], {'definitions': definitions})
+            if changed != {'workflows/native.yml'}:
+                raise ValueError('native control recipe changed foreign documents')
+            assets['workflows/native.yml'] = (0o644, skill_installation._json(documents['workflows/native.yml']))
+        if len(original_files) + len(assets) > MAX_FILES or sum(len(data) for _, data in assets.values()) + sum(
+                len(data) for _, data in original_files.values()) > MAX_BYTES:
+            raise ValueError('native control derived package bound exceeded')
+        manifest = {'schema_version': 1, 'kind': 'native_control_specialization',
+                    'execution_authority': False, 'prepared_digest': admission.preparation_digest(record),
+                    'source_files': _records(original_files), 'assets': _records(assets), 'bindings': bindings}
+        manifest['key'] = admission.digest(manifest)
+        if len(admission.canonical(manifest)) > 1 << 20:
+            raise ValueError('native control manifest bound exceeded')
+        return {'assets': assets, 'bindings': bindings, 'definitions': definitions, 'manifest': manifest}
+    except (KeyError, TypeError, IndexError, AttributeError) as error:
+        raise ValueError('invalid native control source or preparation') from error
+
+
+def stage_native_controls(prepared, source_root, retained_root):
+    """Stage internal requested-control source; no acceptance or execution grant.
+
+    Public semantic admission remains HOLD. Only the original retained compiler
+    consumes this inspection-only package, and its preclaim path always refuses.
+    """
+    if (set(prepared) != {'preflight', 'structural', 'semantic', 'prepared', 'prepared_digest'} or
+            prepared['preflight'] != 'prepared' or prepared['structural'] != 'pending' or
+            prepared['semantic'] is not None or
+            admission.preparation_digest(prepared['prepared']) != prepared['prepared_digest']):
+        raise ValueError('native controls require intact local preparation')
+    record = prepared['prepared']
+    if not any('agent' in task for task in record['tasks']):
+        return None
+    # Import the fixed consumer from this installation, never a caller module.
+    import importlib.util
+    consumer_path = Path(__file__).parent / 'workflows/dk-pr-fix/workflows/helpers/prfix/native_controls.py'
+    # Its relative imports require the original helper package; no second codec.
+    import sys
+    name = '_cf_native_control_source'
+    helper = consumer_path.parent
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, helper / '__init__.py',
+                                                     submodule_search_locations=[str(helper)])
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    consumer = __import__(name + '.native_controls', fromlist=['native_controls'])
+    source = Path(source_root)
+    retained = Path(retained_root)
+    if (not source.is_absolute() or not retained.is_absolute() or
+            str(source) != os.path.normpath(str(source)) or str(retained) != os.path.normpath(str(retained))):
+        raise ValueError('native control package paths must be canonical absolute paths')
+    if source == retained or source in retained.parents or retained in source.parents:
+        raise ValueError('native control package must be separate from its source')
+    files = consumer._files(source)
+    if len(files) > MAX_FILES or sum(len(b) for _, b in files.values()) > MAX_BYTES:
+        raise ValueError('native control source exceeds staging bounds')
+    dk_pr_fix.verify_installation(source)
+    # Every admitted role must belong to this captured installation, even when
+    # empty/model-only controls need no derived effort assets.
+    if not isinstance(record['catalog'], dict) or set(record['catalog']) != set(dk_pr_fix.ROLES):
+        raise ValueError('native control requires the original five roles')
+    for role, path in dk_pr_fix.ROLES.items():
+        content = files[path][1]
+        if (record['catalog'][role] != {'root': dk_pr_fix.INSTALL_ROOT, 'path': path,
+                'sha256': hashlib.sha256(content).hexdigest()} or len(content) > 1 << 20):
+            raise ValueError('native control original role catalog differs')
+        admission.role_definition(content, 'native control role.' + role)
+    draft = _native_control_assets(record, files)
+    assets = {} if draft is None else draft['assets']
+    effort = {} if draft is None else {row['task']: row['native_control'] for row in draft['bindings']}
+    occurrences = {row['task']: row['occurrence'] for row in skills.prepared_session_plan(record)['occurrences']}
+    bindings = []
+    for task in record['tasks']:
+        if 'agent' not in task:
+            continue
+        requested = admission.native_agent(task['agent'], 'task.agent')
+        role = task['definition']; path = dk_pr_fix.ROLES[role]
+        if (task['kind'] != 'review' or task['writes'] is not False or
+                record['adapters'][task['adapter']]['definition'] != role or
+                record['catalog'][role]['sha256'] != hashlib.sha256(files[path][1]).hexdigest() or
+                task['definition_sha256'] != record['catalog'][role]['sha256']):
+            raise ValueError('native control original task/role differs')
+        control = effort.get(task['id'])
+        if control is None:
+            base = record['catalog'][role]['sha256']
+            control = {'version': 1, 'binding': admission.digest({'base_role': role, 'base_sha256': base,
+                'requested': requested}), 'base_role': role, 'base_sha256': base, 'requested': requested,
+                'selector': role, 'definition_path': path, 'definition_sha256': base}
+        bindings.append({'task': task['id'], 'occurrence': occurrences[task['id']], 'adapter': task['adapter'],
+                         'assignment_sha256': task['assignment_sha256'], 'native_control': control})
+    manifest = {'schema_version': 1, 'kind': 'native_control_specialization', 'execution_authority': False,
+        'prepared_digest': prepared['prepared_digest'],
+        'source_closure_sha256': hashlib.sha256(files['closure.json'][1]).hexdigest(),
+        'source_files': _records(files), 'assets': _records(assets),
+        'draft': None if draft is None else draft['manifest'], 'bindings': bindings}
+    manifest['key'] = admission.digest(manifest)
+    if len(admission.canonical(manifest)) > 1 << 20:
+        raise ValueError('native control manifest bound exceeded')
+    changed = dict(files)
+    for name in ('closure.json', 'workflows/native.yml'):
+        changed[consumer.ORIGINALS + name.split('/')[-1]] = files[name]
+    changed.update(assets)
+    changed[consumer.MANIFEST] = (0o644, admission.canonical(manifest))
+    parent = safe_directory(retained / 'packages')
+    destination = parent / manifest['key']; receipt = parent / (manifest['key'] + '.json')
+    result = {'root': str(destination), 'manifest': manifest}
+    with lock(parent / (manifest['key'] + '.lock')):
+        if os.path.lexists(receipt):
+            if read(receipt) != manifest or consumer.validate_package(destination) != manifest:
+                raise ValueError('retained native control source differs')
+            return result
+        if os.path.lexists(destination):
+            raise ValueError('unowned native control package')
+        with _tree(changed, {}, parent) as temporary:
+            if consumer._files(source) != files:
+                raise ValueError('native control source changed during staging')
+            if consumer.validate_package(temporary) != manifest:
+                raise ValueError('staged native control source differs')
+            write(receipt, manifest)
+            os.rename(temporary, destination)
+    return result

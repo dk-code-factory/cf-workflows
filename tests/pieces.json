@@ -4847,6 +4847,34 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-semantic-precursor",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_semantics.Controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-effort-definition-assets",
+      "tier": "unit",
+      "selectors": [
+        "test_native_effort_definitions.Definitions"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-projection",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_projection.NativeControlProjection",
+        "test_native_control_projection.ProjectionSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

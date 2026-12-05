@@ -167,7 +167,7 @@ class ReviewerPreflight(ReviewerFixture):
 
     def test_unsupported_controls_and_authority_reject_before_the_engine(self):
         cases = [
-            ({'options': {'reviewers': [{'task': 'review', 'agent': {'model': 'm'}}]}}, 'options.reviewers[0].agent'),
+            ({'options': {'reviewers': [{'task': 'review', 'agent': {'provider': 'm'}}]}}, 'options.reviewers[0].agent'),
             ({'options': {'reviewers': [['review', {'task': 'review', 'options': {'detail': 'high'}}]]}},
              'options.reviewers[0][1].options'),
             ({'options': {'reviewers': [{'task': 'review', 'model': 'm'}]}}, 'options.reviewers[0].model'),

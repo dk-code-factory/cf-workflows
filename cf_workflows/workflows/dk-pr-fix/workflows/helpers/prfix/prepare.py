@@ -241,8 +241,11 @@ def _selection(raw):
             raise ValueError("unsupported managed stage")
         if set(call) - ({"stage", "reviewers"} if stage == "reviews" else {"stage"}):
             raise ValueError("unsupported managed stage controls")
-    elif set(call) - {"task", "options", "required", "instructions"}:
+    elif set(call) - {"task", "options", "required", "instructions", "agent"}:
         raise ValueError("portable tasks support task/options/required/instructions only")
+    if "agent" in call:
+        from . import native_controls
+        native_controls.agent(call['agent'])
     return call
 
 
@@ -483,7 +486,17 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     logical_run = request.get("logical_run", "drafting_" + digest([drafting_subject["target"], execution_fingerprint])[:64]
                               if drafting_subject is not None else "pr_" + digest(pr)[:32] if issue_subject is None
                               else "issue_" + digest(issue_subject)[:64])
-    if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None:
+    # Presence only: defaults keep their original state/validation ordering.
+    # Controlled calls use the SAME task compiler below before any Ledger open.
+    def controlled_presence(value, depth=0):
+        if depth > 64:
+            raise ValueError('native control selection nesting exceeds bound')
+        if isinstance(value, dict):
+            return 'agent' in value or 'native_control' in value or (
+                'reviewers' in value and controlled_presence(value['reviewers'], depth + 1))
+        return isinstance(value, list) and any(controlled_presence(item, depth + 1) for item in value)
+    controlled = any(controlled_presence(options.get(key, [])) for key in ('tasks', 'finalizers', 'reviewers'))
+    if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None and not controlled:
         state_directory(root, create=True)
         ledger = Ledger(root, logical_run, pr["url"])
         ledger.close()
@@ -542,6 +555,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
             raise ValueError("incoming review tasks cannot write")
         if kind == "alternatives" and (task["writes"] or role != "leaf" or phase != "tasks"):
             raise ValueError("an alternatives occurrence is a read-only leaf task of the tasks phase")
+        if 'agent' in call:
+            from . import native_controls
+            task['agent'] = native_controls.agent(call['agent'])
+            task['native_control'] = native_controls.project(task, task['agent'], base_assignment=adapter['assignment'])
         tasks.append(task)
         return task["id"]
 
@@ -603,6 +620,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
                 stage["decisions"] = reconciled[0]
             stages.append(stage)
 
+    if controlled and assignment_contract == "legacy" and issue_subject is None and drafting_subject is None:
+        state_directory(root, create=True)
+        ledger = Ledger(root, logical_run, pr["url"])
+        ledger.close()
     if sum(task["kind"] == "decisions" for task in tasks) > 1:
         raise ValueError("a plan reconciles decisions in exactly one occurrence")
     from . import alternatives
