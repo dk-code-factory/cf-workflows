@@ -35,7 +35,8 @@ class ParallelCI(unittest.TestCase):
         self.assertIn('--report "$RUNNER_TEMP/unit-piece-report.json"', command)
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
-        self.assertEqual(self.unit['env'],
+        self.assertNotIn('env', self.unit)
+        self.assertEqual(self.steps['Unit tests']['env'],
                          {'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
 
     def test_public_receipts_are_retained_after_failure_without_raw_report_upload(self):

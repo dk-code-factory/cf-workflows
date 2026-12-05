@@ -38,8 +38,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3]
-    env:
-      CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,6 +63,8 @@ jobs:
       - name: Plan unit pieces
         run: python3 -B scripts/test_piece_catalog.py --check
       - name: Unit tests
+        env:
+          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
         run: |
           run_id=$(python3 -B scripts/unit_ci_shards.py plan --python 3.11 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json")
           python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 4 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
@@ -143,8 +143,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3]
-    env:
-      CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
     steps:
       - uses: actions/checkout@v7
         with:
@@ -170,6 +168,8 @@ jobs:
       - name: Plan unit pieces
         run: python3 -B scripts/test_piece_catalog.py --check
       - name: Unit tests
+        env:
+          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
         run: |
           run_id=$(python3 -B scripts/unit_ci_shards.py plan --python 3.13 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json")
           python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 4 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
