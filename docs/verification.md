@@ -1,5 +1,26 @@
 # Contracts and inventory verification
 
+The three `public-ci-contract`, `public-ci-helper-composition` and
+`public-ci-evidence` unit pieces exercise the closed dk-ci adapter without an
+engine, each with cap30 and jobs1/no retry. Literal transcripts were signed before
+the first helper proof. Real original Git/helpers/Ledger/Registry execute all8
+success/configured helpers and64/70 gh reads, or all24 helpers and216 reads over
+the unchanged five-cycle failure. Only the low-level gh port is scripted by the
+fixed fixture; engine read examples are explicitly SCRIPTED contract evidence.
+The incomplete failure completion, empty versus deduplicated Registry, retained
+deadlines, per-action artifact/key joins, zero native state and D2 stopped-capture
+before witness disposition are checked independently of engine acceptance.
+
+The separate `public-ci-success-codex`, `public-ci-failure-codex`,
+`public-ci-configured-exception-codex` and `public-ci-success-claude` component
+selectors remain UNRUN and require a later exact-pin runtime proposal. They
+retain45 seconds work plus15 cleanup/cap60 and lookup-only reentry. The default
+failure owes all five cycles before its incomplete completion; early timeout or
+attention is not qualification. The inherited development6770 pin has not been
+updated here. The finite P1 image hook verifies original content-only receipts;
+it supplies no application runtime qualification. See the
+[closed CI contract](../tests/fixtures/public_entry_ci/README.md).
+
 The `ci-grant-image-prerequisite` unit piece checks the default-preserving
 `FeedbackBoundary.image_prerequisite()` seam and one fixed P1 content-only
 producer. Seven verbatim historical JSON documents (143,107 bytes) retain their

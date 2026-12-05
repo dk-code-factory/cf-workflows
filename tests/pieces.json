@@ -4308,6 +4308,69 @@
       "requires_engine": false
     },
     {
+      "id": "public-ci-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_ci_runtime.CIEntryContract"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-helper-composition",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_ci_runtime.CIHelperComposition"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_ci_runtime.CIEntryEvidence"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-success-codex",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-ci-failure-codex",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-ci-configured-exception-codex",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-ci-success-claude",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
       "id": "public-reply-runtime-protocol-contract",
       "tier": "unit",
       "selectors": [
