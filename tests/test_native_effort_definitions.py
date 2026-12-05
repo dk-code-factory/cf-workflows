@@ -36,9 +36,13 @@ class Definitions(PreflightFixture):
         base = files['workflows/agents/reviewer.yaml'][1]
         self.assertEqual(len(result['bindings']), 6)
         self.assertEqual(set(result['definitions']) & set(dk_pr_fix.ROLES), set(dk_pr_fix.ROLES))
-        for task, binding in zip(record['tasks'], result['bindings']):
+        for task, occurrence in zip(record['tasks'], result['bindings']):
+            self.assertEqual(set(occurrence), {'task','native_control'})
+            self.assertEqual(occurrence['task'], task['id'])
+            binding = occurrence['native_control']
+            self.assertEqual(set(binding), {'version','binding','base_role','base_sha256','requested',
+                                            'selector','definition_path','definition_sha256'})
             effort = task['agent']['reasoning_effort']
-            self.assertEqual(binding['task'], task['id'])
             self.assertEqual(binding['requested'], task['agent'])
             expected_key = {'base_role':'reviewer', 'base_sha256':hashlib.sha256(base).hexdigest(),
                             'requested':task['agent']}
@@ -80,11 +84,11 @@ class Definitions(PreflightFixture):
         result = derived_package._native_control_assets(record, files)
         self.assertEqual([b['task'] for b in result['bindings']], [t['id'] for t in record['tasks']])
         self.assertNotEqual(result['bindings'][0]['task'], result['bindings'][1]['task'])
-        self.assertEqual(result['bindings'][0]['binding'], result['bindings'][1]['binding'])
-        self.assertNotEqual(result['bindings'][0]['binding'], result['bindings'][2]['binding'])
+        self.assertEqual(result['bindings'][0]['native_control']['binding'], result['bindings'][1]['native_control']['binding'])
+        self.assertNotEqual(result['bindings'][0]['native_control']['binding'], result['bindings'][2]['native_control']['binding'])
         self.assertEqual(len(result['assets']), 3)  # two role files and the one original native document
-        self.assertEqual(result['assets'][result['bindings'][2]['definition_path']][1],
-                         result['assets'][result['bindings'][0]['definition_path']][1])
+        self.assertEqual(result['assets'][result['bindings'][2]['native_control']['definition_path']][1],
+                         result['assets'][result['bindings'][0]['native_control']['definition_path']][1])
         many = self.record([{'reasoning_effort':'low'}]*40)
         self.assertEqual(len(derived_package._native_control_assets(many, files)['bindings']), 40)
         many['tasks'].append(copy.deepcopy(many['tasks'][0]))
@@ -162,7 +166,9 @@ class Definitions(PreflightFixture):
         dk_pr_fix.write_closure(self.clean)
         record = self.record([{'model':'separate-requested-model', 'reasoning_effort':'none'}])
         result = derived_package._native_control_assets(record, self.source())
-        [binding] = result['bindings']
+        [occurrence] = result['bindings']
+        self.assertEqual(occurrence['task'], record['tasks'][0]['id'])
+        binding = occurrence['native_control']
         data = result['assets'][binding['definition_path']][1]
         self.assertEqual(data, changed + b'reasoning-effort: "none"\n')
         self.assertIn(b'model: "original-role-model"\n', data)
@@ -177,3 +183,15 @@ class Definitions(PreflightFixture):
         source['closure.json'] = (source['closure.json'][0], json.dumps(closure).encode())
         with self.assertRaisesRegex(ValueError, 'collides with source'):
             derived_package._native_control_assets(record, source)
+
+    def test_original_occurrence_and_closed_nested_request_associations_refuse(self):
+        files = self.source()
+        record = self.record([{'reasoning_effort':'low'}, {'reasoning_effort':'medium'}])
+        for injury in ('foreign-task','duplicate-task','duplicate-stage','nested-request'):
+            bad = copy.deepcopy(record)
+            if injury == 'foreign-task': bad['tasks'][0]['id'] = 'foreign-original-task'
+            if injury == 'duplicate-task': bad['tasks'][1]['id'] = bad['tasks'][0]['id']
+            if injury == 'duplicate-stage': bad['stages'][0]['groups'].append([bad['tasks'][0]['id']])
+            if injury == 'nested-request': bad['tasks'][0]['agent'] = {'reasoning_effort':'low', 'native_control':{}}
+            with self.subTest(injury=injury), self.assertRaises(ValueError):
+                derived_package._native_control_assets(bad, files)
