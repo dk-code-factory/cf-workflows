@@ -366,23 +366,58 @@ class ScopedPhase(Minigraph):
         failure = None
         try:
             signal.setitimer(signal.ITIMER_REAL, 0)
+            cleanup_deadline = time.monotonic() + 15
             def expired(*_): raise TimeoutError('scoped phase 15-second cleanup deadline')
             signal.signal(signal.SIGALRM, expired); signal.setitimer(signal.ITIMER_REAL, 15)
+            disposition = self.receipt['cleanup_disposition'] = {'status': 'HOLD', 'errors': {}}
+            def failed(stage, error):
+                nonlocal failure
+                disposition['errors'][stage] = type(error).__name__
+                if failure is None:
+                    failure = error
+            stopped = self.controller is None
             if self.controller is not None:
                 try:
                     self.command('stop', '--workspace', str(self.workspace), limit=3, cleanup=True)
                     until = time.monotonic() + 3
                     while (self.workspace / '.agent-workflow/controller.address').exists() and time.monotonic() < until:
                         time.sleep(.02)
+                except BaseException as error:
+                    failed('stop_command', error)
                 finally:
-                    runner._stop(self.controller); self.controller_log.close()
-            leftovers = self.leftovers()
-            self.receipt['cleanup'] = {'leftover_pids': leftovers,
-                'address_removed': not (self.workspace / '.agent-workflow/controller.address').exists()}
-            self.case.assertEqual(leftovers, [])
-            self.case.assertTrue(self.receipt['cleanup']['address_removed'])
-            self.cleanup_short_tmp()
-            self.case.assertIs(self.receipt['short_tmp']['removed'], True)
+                    try:
+                        runner._stop(self.controller)
+                        stopped = True
+                    except BaseException as error:
+                        failed('owned_stop', error)
+                    finally:
+                        try:
+                            self.controller_log.close()
+                        except BaseException as error:
+                            failed('log_close', error)
+            poststop = False
+            try:
+                if time.monotonic() >= cleanup_deadline:
+                    raise TimeoutError('scoped phase 15-second cleanup deadline')
+                leftovers = self.leftovers()
+                self.receipt['cleanup'] = {'leftover_pids': leftovers,
+                    'address_removed': not (self.workspace / '.agent-workflow/controller.address').exists()}
+                self.case.assertEqual(leftovers, [])
+                self.case.assertTrue(self.receipt['cleanup']['address_removed'])
+                poststop = True
+            except BaseException as error:
+                failed('poststop_evidence', error)
+            if stopped and poststop:
+                try:
+                    if time.monotonic() + 2 >= cleanup_deadline:
+                        raise TimeoutError('insufficient original cleanup budget for scratch removal')
+                    self.cleanup_short_tmp()
+                    self.case.assertIs(self.receipt['short_tmp']['removed'], True)
+                    disposition['status'] = 'complete'
+                except BaseException as error:
+                    failed('scratch', error)
+            if failure is not None:
+                raise failure.with_traceback(failure.__traceback__)
             if self.completed and self.phase == 'seed':
                 self.retained['paths'] = {str(p.relative_to(self.base)): identity(p)
                     for p in (self.base / 'owner.json', self.workspace / '.agent-workflow/state.db',

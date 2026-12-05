@@ -115,6 +115,20 @@ class ShutdownHold(CleanupCase):
         self.assertFalse(c.short_tmp.exists())
 
 
+    def test_exhausted_original_cleanup_budget_holds_without_more_evidence_or_scratch(self):
+        c = self.component; primary = RuntimeError('first stop refusal')
+        c.command.side_effect = primary
+        with patch('tests.installed_scoped_reuse_component.time.monotonic', side_effect=[0, 15]):
+            with self.assertRaises(RuntimeError) as caught:
+                c.finish()
+        self.assertIs(caught.exception, primary)
+        self.stop.assert_called_once_with(c.controller); c.controller_log.close.assert_called_once_with()
+        c.leftovers.assert_not_called()
+        receipt = self.assert_failed_receipt()
+        self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
+        self.assertTrue(c.short_tmp.exists())
+
+
 class ScratchGuards(CleanupCase):
     def test_live_address_or_owned_leftover_blocks_scratch_deletion(self):
         c = self.component
