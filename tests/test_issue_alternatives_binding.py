@@ -2,16 +2,16 @@
 from unittest.mock import patch
 
 from test_dk_pr_review_findings import Fixture
-from test_issue_alternatives_prepare import IssueCompiler
+import test_issue_alternatives_prepare as source
 from prfix import preparation
 from prfix.core import Ledger, digest, read_artifact
 
 
 class IssueOwnership(Fixture):
-    request = IssueCompiler.request
-    controls = IssueCompiler.controls
-    call = IssueCompiler.call
-    snapshot = IssueCompiler.snapshot
+    request = source.IssueCompiler.request
+    controls = source.IssueCompiler.controls
+    call = source.IssueCompiler.call
+    snapshot = source.IssueCompiler.snapshot
     # unittest only collects these two methods; keep original compiler cases in their own group.
     def test_nonempty_unbound_and_foreign_run_cannot_be_adopted(self):
         request = self.request(logical_run='unbound_run')
