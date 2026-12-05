@@ -48,12 +48,12 @@
   "image_id": "sha256:bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
   "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
   "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
-  "original_contract_sha256": "dd7f9dc3399fb3739eb48185078f61cf93f5589542be37d780f86ece3c1b4fb1",
-  "d2_sha256": "ffd632d323d95820da3a35bcc9f5f6d8aec1edaa4c93575d2f399c55ec214524",
+  "original_contract_sha256": "6f66ba1b6742d8bb8e86c21409a1f0321b8593783f93fa8de41ba69e66fbfeb6",
+  "d2_sha256": "d693b2a0d91a1c39d56dea462862198d52e716802e413e7373de83b6214f102c",
   "hook_sha256": "a8a30f150bea93cf30c2888debaf88afbf5a8a4988dfd47f4d2841476ecf203b",
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
-    "contract.json": "c4142573c133084fe996841937e56b9a00289cc8ec3488806a30ae8b5f471891",
+    "contract.json": "1e99f3b007c31abe0d61aaf497db42d0761fc9ce53429b0682ae9f3c25a7dd90",
     "expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
   }

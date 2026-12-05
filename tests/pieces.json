@@ -4874,6 +4874,42 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-lifecycle",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryLifecycle"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-checkpoints",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryCheckpoints"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-associations",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryAssociations"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryRouteRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

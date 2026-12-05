@@ -668,7 +668,7 @@
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_drafting.py",
-      "reason": "Closed repository commit-message compiler subject, original local drafting readers and existing protocol ownership binding; execution remains disabled (docs/drafting.md)."
+      "reason": "Closed repository commit-message compiler and retained read-only lifecycle using original canonical assignments, native acceptance and current checkpoints (docs/drafting.md)."
     }
   ],
   "corrections": [
