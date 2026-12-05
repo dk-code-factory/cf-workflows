@@ -310,23 +310,43 @@ class CIHelperState(Fixture):
         self.assertEqual([tuple(row) for row in rows], [('fixture-ci-1',HEAD,'success'),('fixture-ci-2',HEAD,'success')])
         self.assertTrue(all(row['accepted'] for row in self.rows()))
 
-    def test_failed_attempt_parser_error_never_dispatches_search_or_exempts(self):
+    def test_failed_attempt_empty_search_stays_failed_with_original_deadline(self):
         self.world('ci-failure-v1')
         _, plan, ledger = self.plan()
-        result = action.dispatch('ci', self.root, self.provider, ledger, plan, {'_operation':'fixture-ci-failed'})
-        self.assertEqual((result['status'],result['ready'],result['classifications']), ('failed',False,[]))
-        self.assertEqual(result['rejected'], [{'check_id':'902','reason':'relative GitHub API route required'}])
-        self.assertFalse(any('search/issues' in argv for argv, _ in self.calls))
+        route = 'search/issues?q=repo%3Afixture%2Fone-leaf+is%3Aissue+is%3Aopen+%22TestFixture%22&per_page=100&page=1'
+        argv = ['gh','api','--hostname','github.com','--method','GET',route]
+        results = []
+        for number in (1, 2):
+            before = len(self.calls)
+            result = action.dispatch('ci', self.root, self.provider, ledger, plan,
+                                     {'_operation':'fixture-ci-failed-' + str(number)})
+            results.append(result)
+            self.assertEqual((result['status'],result['ready'],result['classifications'],result['outcome'],result['repair']),
+                             ('failed',False,[],'failure',False))
+            self.assertEqual(result['rejected'], [])
+            calls = [call for call, _ in self.calls[before:]]
+            self.assertEqual([call for call in calls if any(arg.startswith('search/issues?') for arg in call)], [argv])
+            self.assertEqual(calls[-4:], [
+                ['gh','api','--hostname','github.com','--method','GET','repos/fixture/one-leaf/actions/runs/702'],
+                ['gh','api','--hostname','github.com','--method','GET','repos/fixture/one-leaf/actions/jobs/802'],
+                ['gh','run','view','702','--job','802','--attempt','1','--log-failed','--repo','github.com/fixture/one-leaf'], argv])
+            self.assertEqual(self.rows()[-1], {'accepted':True,'case':'ci-failure-v1',
+                'descriptor_sha256':stub.ALLOWED['ci-failure-v1'][0], 'argv_sha256':stub.sha(stub.canonical(argv[1:])),
+                'category':'api','method':'GET','route_sha256':stub.sha(route.encode())})
+        self.assertEqual(results[0]['original_deadline'], results[1]['original_deadline'])
+        self.assertEqual([tuple(row) for row in ledger.db.execute(
+            'SELECT operation,head,status FROM ci_observations ORDER BY operation')],
+            [('fixture-ci-failed-1',HEAD,'failed'),('fixture-ci-failed-2',HEAD,'failed')])
         before = len(self.calls)
-        with self.assertRaisesRegex(ValueError, 'relative GitHub API route required'):
-            self.provider.pages('search/issues?q=repo%3Afixture%2Fone-leaf%20is%3Aissue%20is%3Aopen%20%22TestFixture%22', key='items')
-        self.assertEqual(len(self.calls), before)
+        self.assertEqual(self.provider.pages('search/issues?q=repo%3Afixture%2Fone-leaf%20is%3Aissue%20is%3Aopen%20%22TestFixture%22', key='items'), [])
+        self.assertEqual(self.calls[before:], [(argv, None)])
         from prfix.registry import Registry
         registry = Registry(self.root)
         self.addCleanup(registry.close)
         saved = registry.failed_at('github.com/fixture/one-leaf', HEAD)
-        self.assertEqual([(row['run_id'],row['job_id'],row['attempt'],row['test']) for row in saved],
-                         [('702','802',1,'TestFixture')])
+        logs = 'fixture-tests\ttest\t--- FAIL: TestFixture (0.00s)\nfixture-tests\ttest\tfixture assertion failed\n'
+        self.assertEqual([(row['head'],row['workflow'],row['job'],row['run_id'],row['job_id'],row['attempt'],row['test'],row['logs_sha256']) for row in saved],
+                         [(HEAD,WORKFLOW,'fixture-tests','702','802',1,'TestFixture',ci.digest(logs))])
         self.assertTrue(all(row['accepted'] for row in self.rows()))
 
     def test_real_parser_rejects_foreign_check_job_head_attempt_and_totals(self):
