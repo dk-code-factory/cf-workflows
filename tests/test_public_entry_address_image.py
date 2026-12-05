@@ -3,8 +3,11 @@ import ast
 import copy
 import hashlib
 import importlib.util
+import itertools
 import json
 import os
+import subprocess
+import threading
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,6 +25,10 @@ ARGS = ['api', '--hostname', 'github.com', '--method', 'POST', 'graphql', '--inc
 
 class ClosedHelper(HelperFixture):
     """Use the existing address lifecycle, changing only its low-level gh port."""
+    def __init__(self, *args, **kwargs):
+        self.fixture_writer = threading.Lock()
+        super().__init__(*args, **kwargs)
+
     def command(self, root, argv, data=None, *, env=None, **bounds):
         if argv[:1] == ['git']:
             return self.original_run(root, argv, data, env=env, **bounds)
@@ -34,8 +41,11 @@ class ClosedHelper(HelperFixture):
             self.descriptor.chmod(0o444)
             parent = self.namespace / 'fixture-observations'; parent.mkdir(mode=0o700)
             self.log = parent / 'gh.jsonl'; self.log.touch(mode=0o600)
-        self.raw_calls.append({'argv': argv, 'data': (data or b'').decode()})
-        return stub.execute(argv[1:], data or b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+        # The historical image stub has a nonwaiting single-writer journal.
+        # Keep that frozen evidence; serialize only this in-process fixture writer.
+        with self.fixture_writer:
+            self.raw_calls.append({'argv': argv, 'data': (data or b'').decode()})
+            return stub.execute(argv[1:], data or b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
 
 
 class AddressImage(unittest.TestCase):
@@ -60,7 +70,12 @@ class AddressImage(unittest.TestCase):
         # OLD reaches reply with the exact real query and manifest: refusal is the cause, not descriptor setup.
         self.assertEqual(stub.reply(ARGS, raw, WORLD), expected)
         self.assertEqual(self.execute(), expected)
-        original = ast.parse((FIXTURE.parent / 'ci_grant/fake_gh.py').read_bytes())
+        manifest = json.loads((FIXTURE / 'manifest.json').read_bytes())
+        original_raw = subprocess.run(['git', 'show', manifest['source_base'] +
+            ':tests/fixtures/ci_grant/fake_gh.py'], cwd=Path(__file__).parents[1],
+            capture_output=True, check=True, timeout=2).stdout
+        self.assertEqual(hashlib.sha256(original_raw).hexdigest(), manifest['original_stub_sha256'])
+        original = ast.parse(original_raw)
         current = ast.parse((FIXTURE / 'fake_gh.py').read_bytes())
         functions = lambda tree: {n.name: ast.dump(n, include_attributes=False) for n in tree.body
                                   if isinstance(n, ast.FunctionDef) and n.name != 'reply'}
@@ -68,6 +83,24 @@ class AddressImage(unittest.TestCase):
         manifest = json.loads((FIXTURE / 'manifest.json').read_bytes())
         for name, expected_hash in manifest['files'].items():
             self.assertEqual(hashlib.sha256((FIXTURE / name).read_bytes()).hexdigest(), expected_hash, name)
+
+    def test_original156_schedule_accepts_only_four_branch_capture_permutations(self):
+        from tests.ci_grant_witness import closed_schedule
+        from tests.public_entry_address_image_component import AddressImageCodexTerminal, commands
+        expected = list(commands())
+        schedule = AddressImageCodexTerminal.__new__(AddressImageCodexTerminal).witness_schedule()
+        captures = [segment['capture'] for segment in schedule if 'capture' in segment]
+        self.assertEqual((len(expected), len(captures)), (156, 19))
+        for capture in captures:
+            start = capture['prefix'][0]
+            for permutation in itertools.permutations(expected[start + 2:start + 6]):
+                actual = list(expected); actual[start + 2:start + 6] = permutation
+                closed_schedule(actual, expected, schedule)
+            for a, b in ((start + 1, start + 2), (start + 5, start + 6)):
+                actual = list(expected); actual[a], actual[b] = actual[b], actual[a]
+                with self.assertRaises(ValueError): closed_schedule(actual, expected, schedule)
+        actual = list(expected); actual[2] = ('foreign',)
+        with self.assertRaises(ValueError): closed_schedule(actual, expected, schedule)
 
     def test_owned_descriptor_and_exact_grammar_refusals(self):
         self.execute()

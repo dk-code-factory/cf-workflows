@@ -145,8 +145,9 @@ class PhaseCapture(unittest.TestCase):
                     inner.gh_descriptor.chmod(0o444)
                     inner.gh_log = inner.namespace / 'fixture-observations/gh.jsonl'
                     inner.gh_log.touch(mode=0o600)
-                return stub.execute(argv[1:], data or b'', descriptor=inner.gh_descriptor,
-                                    manifests=GH_FIXTURE, log=inner.gh_log)
+                with inner.fixture_writer:
+                    return stub.execute(argv[1:], data or b'', descriptor=inner.gh_descriptor,
+                                        manifests=GH_FIXTURE, log=inner.gh_log)
             def operation(inner, name, payload):
                 inner.number += 1
                 operation = 'native_accept' if name == 'native_accept' else 'invoke'

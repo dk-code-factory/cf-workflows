@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from cf_workflows import dk_pr_fix
 from tests import public_entry_address_fixture as original
-from tests.ci_grant_witness import WitnessBoundary
+from tests.ci_grant_witness import WitnessBoundary, closed_schedule
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.public_entry_address_component import AddressCodexTerminal
 from tests.public_entry_address_image_prerequisite import IMAGE_ID, REFERENCE, content_prerequisite
@@ -14,6 +14,7 @@ from tests.public_entry_address_image_prerequisite import IMAGE_ID, REFERENCE, c
 FIXTURE = Path(__file__).parent / 'fixtures/public_entry_address_image'
 MANIFEST_SHA256 = '5b52be1b6e929b4ff6a656378cdce539fe1a84295ce34fd69d3bed0660527b7e'
 CASE = 'address-empty-v1'
+WORD = 'CCIICIICCCIICIICCIICIICIICIICCCIICIICCIICR'
 
 
 def commands():
@@ -27,7 +28,7 @@ def commands():
     refusal = get('repos/fixture/one-leaf/commits/a22d2a7aa9bf18290c4acb61f601eee6c950c355/check-runs?filter=latest&per_page=100&page=1')
     # 19 complete ordinary captures,22 issue-query calls,one known refused CI read.
     parts = {'C': capture, 'I': (query,), 'R': (refusal,)}
-    return tuple(argv for symbol in 'CCIICIICCCIICIICCIICIICIICIICCCIICIICCIICR' for argv in parts[symbol])
+    return tuple(argv for symbol in WORD for argv in parts[symbol])
 
 
 class AddressImageFixture:
@@ -77,6 +78,24 @@ class AddressImageCodexTerminal(AddressCodexTerminal, WitnessBoundary):
         if case != CASE:
             raise ValueError('one fixed fixture case required')
         return FIXTURE, MANIFEST_SHA256, (True,) * 155 + (False,)
+
+    def witness_schedule(self):
+        segments = []; position = 0
+        for letter in WORD:
+            if letter == 'C':
+                segments.append({'capture': {'prefix': [position, position + 1],
+                    'branches': [[position + 2], [position + 3], [position + 4], [position + 5]],
+                    'suffix': [position + 6]}})
+                position += 7
+            else:
+                if letter not in ('I', 'R'):
+                    raise ValueError('fixed original Address word required')
+                segments.append({'serial': [position]}); position += 1
+        expected = commands()
+        if position != len(expected) or position != 156 or WORD.count('C') != 19 or WORD.count('I') != 22:
+            raise ValueError('fixed original Address schedule differs')
+        closed_schedule(expected, expected, segments)
+        return segments
 
     def image_prerequisite(self):
         path = Path(os.environ['CF_F03F_IMAGE_RECEIPT'])

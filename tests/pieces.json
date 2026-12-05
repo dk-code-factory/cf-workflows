@@ -4968,6 +4968,24 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "address-current-engine-artifact-binding",
+      "tier": "component",
+      "selectors": [
+        "test_address_engine_artifact.CurrentArtifact"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "address-historical-engine-artifact-binding",
+      "tier": "component",
+      "selectors": [
+        "test_address_engine_artifact.HistoricalArtifact"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
     }
   ]
 }

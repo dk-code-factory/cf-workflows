@@ -7,13 +7,14 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
 
 from cf_workflows import admission, dk_pr_fix
 from tests import public_entry_address_fixture as original
-from tests.ci_grant_witness import identity
+from tests.ci_grant_witness import identity, closed_schedule
 from tests.public_entry_address_component import AddressCodexTerminal
 from tests.public_entry_address_image_component import (AddressImageCodexTerminal, AddressImageFixture,
     CASE, FIXTURE, commands)
@@ -33,6 +34,7 @@ EVIDENCE = Path(__file__).parent / 'fixtures/public_entry_address_image_prerequi
 class OwnedHelper(HelperFixture):
     """Existing helper operations with canonical state and only a low-level gh port."""
     def __init__(self, root, case):
+        self.fixture_writer = threading.Lock()
         self.base = Path(root); self.workspace = self.base / 'workspace'; self.workspace.mkdir()
         original.seed(self.workspace)
         for key, value in (('user.name', 'F03c Fixture'), ('user.email', 'fixture@example.invalid'), ('commit.gpgsign', 'false')):
@@ -88,9 +90,10 @@ class OwnedHelper(HelperFixture):
             print('ADDRESS_RESERVATION_BEFORE_FIRST_GH', self.namespace, flush=True)
             c.reserve_fixture_witness(CASE, commands())
             self.witness = c
-        self.raw_calls.append({'argv': argv, 'data': (data or b'').decode()})
-        return stub.execute(argv[1:], data or b'', descriptor=self.witness.reservation['descriptor'],
-                            manifests=FIXTURE, log=self.witness.reservation['log'])
+        with self.fixture_writer:
+            self.raw_calls.append({'argv': argv, 'data': (data or b'').decode()})
+            return stub.execute(argv[1:], data or b'', descriptor=self.witness.reservation['descriptor'],
+                                manifests=FIXTURE, log=self.witness.reservation['log'])
 
 
 class AddressImageBinding(WitnessFixture):
@@ -198,7 +201,8 @@ class AddressImageBinding(WitnessFixture):
         print('ADDRESS_GENUINE_REQUESTS', json.dumps(h.raw_calls, sort_keys=True))
         print('ADDRESS_GENUINE_LOG', raw.decode()); print('ADDRESS_GENUINE_ACCEPTED', json.dumps(accepted, sort_keys=True))
         self.assertEqual(len(accepted), 3); self.assertTrue(all(v['complete'] for v in accepted))
-        self.assertEqual(tuple(tuple(r['argv'][1:]) for r in h.raw_calls), commands())
+        closed_schedule([tuple(r['argv'][1:]) for r in h.raw_calls], list(commands()),
+                        h.witness.witness_schedule())
         self.assertEqual([r['accepted'] for r in map(admission.load_json, raw.splitlines())], [True] * 155 + [False])
         c.cleanup_end = c.stopped_end = time.monotonic() + 1
         c.finalize_witness()

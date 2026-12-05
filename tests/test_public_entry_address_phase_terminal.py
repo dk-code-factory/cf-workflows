@@ -516,7 +516,7 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
-        self.assertEqual(len(binding['staged_source']['files']), 176)
+        self.assertEqual(len(binding['staged_source']['files']), 178)
         self.assertIsNone(contract()['native_plan_identity']); self.assertIsNone(contract()['distribution_identity'])
         for value in (True, {}, {**binding, 'unknown': True}):
             with self.subTest(shape=value), self.assertRaises(ValueError): phase.runtime_contract(value)
@@ -544,8 +544,7 @@ class PhaseRetention(unittest.TestCase):
                 else: os.link(original, path)
             with self.subTest(injury=injury), self.assertRaises(ValueError): phase.checked_staged_source(destination)
         expected = {'CF_PLAN_ENGINE': binding['engine']['CLI'], 'CF_F03F_BUNDLE': binding['engine']['bundle']}
-        with patch.dict(os.environ, expected):
-            self.assertEqual(phase.runtime_binding(), binding)  # read-only hashes; no CLI invocation
+        # The genuine artifact-positive read has its own mandatory component selector.
         with patch.dict(os.environ, {**expected, 'CF_PLAN_ENGINE': '/SCRIPTED-wrong-cli'}), self.assertRaises(ValueError):
             phase.runtime_binding()
 
