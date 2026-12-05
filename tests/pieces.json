@@ -4594,6 +4594,33 @@
       ],
       "timeout_seconds": 60,
       "requires_engine": true
+    },
+    {
+      "id": "installed-splitting-policy-admission",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_policy.Admission"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-splitting-policy-coverage",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_policy.Coverage"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-splitting-policy-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_policy.Refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
