@@ -283,7 +283,18 @@ class SelectedChecks:
         result = self.structural()
         self.assertEqual(result['preflight'], 'semantic_required', result)
         target = Path(self.engine.components[-1]['intent']['derived_root'])
-        (target / next(iter(admission.load_json((target / derived_package.SELECTED_MANIFEST).read_bytes())['bindings'].values()))['role']).write_text('changed')
+        role = target / next(iter(admission.load_json((target / derived_package.SELECTED_MANIFEST).read_bytes())['bindings'].values()))['role']
+        original = role.read_bytes()
+        def late_change(report, session):
+            if session['purpose'] == 'clarification':
+                role.write_text('changed during question capture')
+        self.engine.mutate_pure = late_change
+        with patch.object(admission, '_finish', wraps=admission._finish) as finish:
+            self.assertEqual(self.structural()['preflight'], 'blocked')
+            finish.assert_not_called()
+        role.write_bytes(original)
+        self.engine.mutate_pure = lambda report, session: None
+        role.write_text('changed')
         with patch.object(admission, '_finish', wraps=admission._finish) as finish:
             self.assertEqual(self.structural()['preflight'], 'blocked')
             finish.assert_not_called()
