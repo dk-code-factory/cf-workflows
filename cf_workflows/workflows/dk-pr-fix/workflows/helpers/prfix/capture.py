@@ -164,7 +164,7 @@ def _included(raw):
     return int(status.group(1)), parts[1] if len(parts) == 2 else ""
 
 
-def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None):
+def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export_deadline=False):
     """Bound both pipes while the process runs, including diagnostic output.
 
     Reading after ``communicate`` would only discover an oversized result after
@@ -175,10 +175,14 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None):
         raise ValueError("invalid command arguments")
     if data is not None and len(data) > 1 << 20:
         raise ValueError("command input exceeds 1 MiB")
+    # One existing command end, shared with a bounded child journal waiter.
+    deadline = time.monotonic() + timeout
+    if export_deadline:
+        env = dict(os.environ if env is None else env)
+        env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
     with subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if data is not None
                           else subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, start_new_session=True, env=env) as child:
-        deadline = time.monotonic() + timeout
         streams = {child.stdout: (bytearray(), limit),
                    child.stderr: (bytearray(), MAX_STDERR)}
         selector = selectors.DefaultSelector()
@@ -270,7 +274,7 @@ class GitHub:
             data = canonical(payload)
             args += ["--input", "-"]
         try:
-            observed = run(self.root, args, data, env=self._environment())
+            observed = run(self.root, args, data, env=self._environment(), export_deadline=True)
         except CommandFailed as failed:
             if not include:
                 raise
