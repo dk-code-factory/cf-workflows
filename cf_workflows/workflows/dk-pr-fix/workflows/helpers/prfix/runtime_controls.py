@@ -425,10 +425,11 @@ def _controls(controls, raw_definition, contract, inputs, provenance):
 
 class RuntimeComponentPort:
     """Private transport from one original engine action-v1 envelope only."""
-    def __init__(self, descriptor, context, owner, phase, *, _caller_end_ns=None, _seal=None):
+    def __init__(self, descriptor, context, owner, phase, *, _caller_end_ns=None, _operation=None, _seal=None):
         _require(_seal is _VALIDATED)
         self._descriptor, self._context, self._owner, self._phase = descriptor, context, owner, phase
         self._caller_end_ns = _caller_end_ns
+        self._operation = _operation
 
     @classmethod
     def from_engine_envelope(cls, envelope):
@@ -438,7 +439,7 @@ class RuntimeComponentPort:
             context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
             _keys(envelope['input'], ('operation', 'payload'))
             _require((envelope['phase'] == 'execute' and envelope['input']['operation'] in
-                      ('claim', 'task_status', 'coverage', 'completion')
+                      ('prepare', 'claim', 'task_status', 'coverage', 'completion')
                       or envelope['phase'] == 'validate_checkpoint' and envelope['input']['operation'] == 'completion')
                      and type(envelope['input']['payload']) is dict)
             _keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation', 'operation_key'),
@@ -464,7 +465,7 @@ class RuntimeComponentPort:
             caller_end = _caller_deadline_end(envelope)
             # Retain only the original private absolute end, never input or a duration.
             return cls(dict(descriptor), dict(context), dict(owner), envelope['phase'],
-                       _caller_end_ns=caller_end, _seal=_VALIDATED)
+                       _caller_end_ns=caller_end, _operation=envelope['input']['operation'], _seal=_VALIDATED)
         except (KeyError, TypeError, UnicodeError):
             raise RuntimeUnavailable('invalid private runtime envelope') from None
 

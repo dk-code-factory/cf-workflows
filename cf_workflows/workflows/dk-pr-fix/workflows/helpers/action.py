@@ -316,7 +316,7 @@ def handle(operation, request, root=None, provider=None):
                      "approvers_check", "flakes_snapshot_request", "flakes_collect", "flakes_check",
                      "issue_alternatives_snapshot_request", "prepare_issue", "drafting_prepare"}:
         from prfix.preparation import handle as preparation
-        return preparation(operation, request, root, provider)
+        return preparation(operation, request, root, provider, engine_envelope=engine_envelope)
     inputs = request.get("input")
     if not isinstance(inputs, dict) or not isinstance(inputs.get("plan"), str):
         raise ValueError("helper input requires immutable plan reference")

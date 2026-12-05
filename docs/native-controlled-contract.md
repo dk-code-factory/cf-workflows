@@ -129,3 +129,13 @@ actual engine-owned helper bundle and authenticated socket while mapping their
 host locations explicitly. Such a deterministic fixture does not qualify a
 container runtime, the public main workflow, applied native controls, actual
 children, continuation or recovery. The public execution HOLD remains.
+
+Controlled preparation uses the same authenticated source read and a sealed,
+immutable source context. Only the original `prepare` envelope can create that
+context; the compiler accepts its exact private type and projects tasks from
+the already reconstructed source manifest. A dictionary, source path or expired
+context cannot substitute. The original compiler produces the same plan and
+task markers without reopening the missing full-stage directory. A generated
+controlled contract makes the preparation route require this proof; ordinary
+preparation retains its existing path. This source wiring grants no claim,
+reservation, native dispatch or acceptance, and the early claim HOLD remains.
