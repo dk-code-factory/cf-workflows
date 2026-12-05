@@ -105,7 +105,7 @@ native execution and live acceptance are `pending` and every parity status is
 | `cf-workflows:dk-pr-feedback-reply` | shared_workflow | pending | #30 | listed | 2 / 1 / 2 |
 | `cf-workflows:dk-pr-review-post` | shared_workflow | pending | #31 | listed | 4 / 1 / 3 |
 | `cf-workflows:dk-pr-description` | shared_workflow | pending | #32 | listed | 5 / 2 / 5 |
-| `cf-workflows:dk-pr-decisions` | shared_workflow | pending | #27, #28 | listed | 4 / 4 / 5 |
+| `cf-workflows:dk-pr-decisions` | shared_workflow | pending | #27, #28 | listed | 5 / 4 / 6 |
 | `cf-workflows:dk-commit-split` | shared_workflow | pending | #34 | listed | 5 / 2 / 6 |
 | `cf-workflows:dk-pr-split` | shared_workflow | pending | #34 | listed | 4 / 2 / 7 |
 | `cf-workflows:dk-pr-publish` | shared_workflow | pending | #31 | listed | 3 / 1 / 3 |

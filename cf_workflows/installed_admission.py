@@ -62,6 +62,9 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     if phase == 'run':
+        if name == 'dk-pr-decisions':
+            from . import installed_decisions
+            return installed_decisions.dispatch(context, engine, retained_root=retained_root)
         admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows
