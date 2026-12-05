@@ -458,3 +458,14 @@ read).
 - **Live evidence.** GitHub's search, run-listing, rerun and fork-approval
   behavior is exercised only against fakes. Live provider adherence (including
   the diagnosis session) and GitHub conformance need separate authorization.
+
+
+Fixture journal deadline prerequisite
+-------------------------------------
+
+The read-only GitHub command transport can export its existing absolute command
+deadline to the finite CI fixture journal writer. Contending authenticated writers
+wait only within that same deadline while retaining the original append/fsync and
+file-authority checks. Raw rows and the serial witness order stay unchanged. This
+is an engine-free journal prerequisite; concurrent capture, schedule validation,
+a new fixture image and original public runtime qualification remain separate.

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import time
 
 DESCRIPTOR = Path('/workspace/.fixture-observations/scenario.json')
 MANIFESTS = Path('/fixture/ci-grant')
@@ -148,6 +149,41 @@ def reply(argv, data, manifest):
     raise Refused('unlisted fixture request')
 
 
+def journal_end():
+    raw = os.environ.get('CF_WORKFLOWS_COMMAND_DEADLINE_NS')
+    if raw is None:
+        return None
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 20:
+        raise Refused('invalid original command deadline')
+    end = int(raw)
+    now = time.monotonic_ns()
+    if end <= now or end - now > 60000000000:
+        raise Refused('expired or foreign command deadline')
+    return end
+
+
+def require_journal_time(end):
+    if end is not None and time.monotonic_ns() >= end:
+        raise Refused('original command deadline exhausted')
+
+
+def journal_lock(fd, end):
+    while True:
+        require_journal_time(end)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            require_journal_time(end)
+            return
+        except BlockingIOError:
+            if end is None:
+                # Original standalone serial callers acquire once, never wait.
+                raise Refused('contended journal requires original command deadline')
+            remaining = end - time.monotonic_ns()
+            if remaining <= 0:
+                raise Refused('original command deadline exhausted')
+            time.sleep(min(remaining / 1000000000, .005))
+
+
 def observe(argv, accepted, selected, descriptor_sha, log=LOG):
     row = {'accepted': accepted, 'case': selected['case'], 'descriptor_sha256': descriptor_sha,
            'argv_sha256': sha(canonical(argv)), 'category': 'api' if argv[:1] == ['api'] else 'command',
@@ -157,10 +193,13 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
     entry = canonical(row) + b'\n'
     if len(entry) > 1024:
         raise Refused('observation entry bound')
+    end = journal_end()
+    require_journal_time(end)
     ancestry = []
     fd = opened(log, write=True, owned=True, ancestry=ancestry)
     with os.fdopen(fd, 'r+b') as stream:
-        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        journal_lock(stream.fileno(), end)
+        require_journal_time(end)
         stream.seek(0)
         raw = stream.read(LOG_LIMIT + 1)
         if (len(raw) + len(entry) > LOG_LIMIT or raw.count(b'\n') >= 256 or
@@ -171,9 +210,11 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
             if (not isinstance(prior, dict) or set(prior) != set(row) or prior['case'] != selected['case'] or
                     prior['descriptor_sha256'] != descriptor_sha or type(prior['accepted']) is not bool):
                 raise Refused('foreign observation')
+        require_journal_time(end)
         stream.write(entry)
         stream.flush()
         os.fsync(stream.fileno())
+        require_journal_time(end)
         # Reopen through every no-follow ancestor while retaining the locked fd.
         # The response requires the same private path and full file authority.
         current_ancestry = []
@@ -189,6 +230,7 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
                 raise Refused('observation path changed')
         finally:
             os.close(verified)
+        require_journal_time(end)
 
 
 def execute(argv, data, *, descriptor=DESCRIPTOR, manifests=MANIFESTS, log=LOG):
