@@ -514,6 +514,8 @@ def _native_control_assets(record, original_files):
             else:
                 lines.append(effort)
             derived = b''.join(lines)
+            if len(derived) > 1 << 20:
+                raise ValueError('native control definition byte bound exceeded')
             admission.role_definition(derived, 'native control derived role')
             selector, path = role, base_path
             if derived != base:
