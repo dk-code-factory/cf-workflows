@@ -461,6 +461,48 @@ class AppTests(unittest.TestCase):
         fix = self.claim("finding_fix")
         self.assertEqual([v["id"] for v in fix["task_input"]["findings"]], [original["id"]])
 
+    def test_empty_verification_preserves_completed_fix_without_original_findings(self):
+        self.accept(self.claim())
+        self.assertEqual(app.candidates(self.root, self.ledger, self.plan), [])
+        fix = next(task for task in self.plan["tasks"] if task["id"] == "finding_fix")
+        claim = self.claim(fix["id"])
+        self.assertTrue(self.accept(claim, agent=FIXER)["complete"])
+        snapshot = app._snapshot(self.root, self.provider, self.plan)
+        original = app._current(self.ledger, snapshot, fix)
+        original_report = read_artifact(self.root, original["report"])
+        self.assertEqual(self.ledger.db.execute(
+            "SELECT count(*) FROM accepted_reports WHERE kind='verification'").fetchone()[0], 0)
+
+        verification = self.claim("finding_verification")
+        self.assertEqual(verification["task_input"]["findings"], [])
+        self.assertTrue(self.accept(verification, self.fixture.report(dispositions=[]), agent=VERIFIER)["complete"])
+        self.assertEqual(self.ledger.db.execute(
+            "SELECT count(*) FROM accepted_reports WHERE kind='verification'").fetchone()[0], 1)
+        self.assertEqual(app.candidates(self.root, self.ledger, self.plan), [])
+        current_snapshot = app._snapshot(self.root, self.provider, self.plan)
+        self.assertEqual(current_snapshot, snapshot)
+        self.assertEqual(app._current(self.ledger, current_snapshot, fix), original)
+        reservations = [tuple(row) for row in self.ledger.db.execute("SELECT * FROM reservations ORDER BY rowid")]
+        retained = self.claim(fix["id"])
+        self.assertFalse(retained["invoke"])
+        self.assertEqual((retained["claim"], retained["report"]), (original["id"], original["report"]))
+        self.assertEqual(self.ledger.db.execute(
+            "SELECT count(*) FROM claims WHERE task=?", (fix["id"],)).fetchone()[0], 1)
+        self.assertEqual([tuple(row) for row in self.ledger.db.execute(
+            "SELECT * FROM reservations ORDER BY rowid")], reservations)
+        self.assertEqual(read_artifact(self.root, original["report"]), original_report)
+        self.assertTrue(app.coverage(self.root, self.provider, self.ledger, self.plan, {})["complete"])
+
+        later = copy.deepcopy(self.review)
+        later["id"] += "_later"
+        self.plan["tasks"].append(later)
+        self.accept(self.claim(later["id"]), self.fixture.report(findings=[
+            {"id": "R2", "text": "Later independently found defect", "sources": ["source"]}]))
+        snapshot = app._snapshot(self.root, self.provider, self.plan)
+        verifier = next(task for task in self.plan["tasks"] if task["id"] == "finding_verification")
+        self.assertIsNone(app._current(self.ledger, snapshot, fix))
+        self.assertIsNone(app._current(self.ledger, snapshot, verifier))
+
     def test_later_review_findings_invalidate_verification_and_fix_coverage(self):
         self.accept(self.claim())
         self.accept(self.claim("finding_verification"), agent=VERIFIER)
