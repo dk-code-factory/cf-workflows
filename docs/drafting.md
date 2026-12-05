@@ -316,3 +316,20 @@ Repository commit-message preparations retain their existing nullable protocol
 run through backup, verification, restore and upgrade. Recovery recognizes only
 the exact canonical drafting ownership row and complete immutable plan/raw input
 associations; it neither reloads current source nor grants execution or readiness.
+
+
+Retained repository drafting main routing
+-----------------------------------------
+
+The internal commit-message wrapper now carries its entry through the original
+main request snapshot and preparation operations. Only the closed repository
+request for dk-commit-message selects the existing local compiler. The original
+cycle, stage, batch, group, task, native, checklist and retry graph is retained;
+preparation replay still checks the complete initial capture and canonical owner.
+Local completion retains the accepted draft with PR readiness fields false.
+
+The focused helper tests use real Git, immutable artifacts and the canonical
+ledger, with scripted native delivery envelopes. They do not execute the YAML
+graph or qualify either generated host. The public installed repository entry,
+required custom/profile semantics, repository issue publication and full original
+graph/runtime qualification remain separate required work.

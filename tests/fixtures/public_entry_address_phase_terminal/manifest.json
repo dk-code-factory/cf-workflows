@@ -23,7 +23,7 @@
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "5430ae54bfc439c1cb80e3204b9cf375f9959528708bc4fc01dca61005efb0e1",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "17294fa578fd84e23ca49b4817cdea062de5d3580cf10536cbe16125a211617b",
     "tests/installed_feedback_component.py": "7b87be52ff8e54c709fbdca322b174bbf78429f43ada3891acad507638174202",
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "9fb8cd9cb91116814b6607c17df675a435ac8cd2c8d09ee392fe66cb4ca6ad1a",
+    "tests/public_entry_address_phase_component.py": "4885f4adc8566e58864fe710e14fc3d9c1357a4003479d5323f3d3cf824efcb1",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 19506,
-      "closure_sha256": "23047c590c764579cd65aae19600d35fddce431e3409e7cb85d8d7971c75c41b",
+      "closure_sha256": "b878ac54f98d6590d6ed97446f09b6e1b16dbe17e2c0ddf70470703f698a91c8",
       "descriptor_sha256": "484850e6f6445e91d9989b607189c0f6561f97725d32c4834d106518d0fe61e8",
       "files": {
         "LICENSE": {
@@ -457,7 +457,7 @@
         "host/cf_workflows/source-installation.json": {
           "bytes": 67867,
           "executable": false,
-          "sha256": "fb25b2c3403189bfc398013ada5345b49cfa665e9bac4a869d6c7f803a5dbf76"
+          "sha256": "f6ad4817f524046ecf5be045da791a0225a3dfc780880500b7a71d6794044792"
         },
         "host/cf_workflows/splitting.py": {
           "bytes": 83598,
@@ -495,9 +495,9 @@
           "sha256": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f"
         },
         "skill-graph.json": {
-          "bytes": 144361,
+          "bytes": 144391,
           "executable": false,
-          "sha256": "3d2a12524c76917bd464d8de989757b47aae15fe9f8b30fb02d3b83b67c43af9"
+          "sha256": "b07af560bda8efdc8ef481139a55775863a390a015fdf475064f41a2b19d20ce"
         },
         "skill-specialization.yaml": {
           "bytes": 7081,
@@ -960,9 +960,9 @@
           "sha256": "a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15"
         },
         "workflows/helpers/prfix/preparation.py": {
-          "bytes": 11658,
+          "bytes": 13537,
           "executable": false,
-          "sha256": "e724f8d817aa8d0a288d9d057de4c68227b3b090557bdad1817a8d9b01459bc4"
+          "sha256": "431af3fea125ca6831e22667fd0a88a3e4ecbf3e1ea6f26ee547263ceb974664"
         },
         "workflows/helpers/prfix/prepare.py": {
           "bytes": 53139,
@@ -1025,9 +1025,9 @@
           "sha256": "000df7e37fcbf868c14235e37432a595128e67c54fd92f2142d5a970981d684b"
         },
         "workflows/main.yml": {
-          "bytes": 14785,
+          "bytes": 14820,
           "executable": false,
-          "sha256": "5c811edf13cf36cd754454ab6b1d3430c2fabde81c08dfe344fb8a53ca128774"
+          "sha256": "7403f03253493c339d577815068d4a0598f3448dd336909f778ab71cd325f295"
         },
         "workflows/native.yml": {
           "bytes": 12242,
