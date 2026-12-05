@@ -357,6 +357,19 @@ sessions, pushes and writes. It covers:
 Nothing starts an engine, provider or host, runs the YAML graph or certifies
 GitHub conformance.
 
+The `installed-manual-split-restore` catalog piece runs
+[`ManualSplitRestore`](../tests/test_installed_manual_split_restore.py) with a
+30-second limit. Its prerequisites are the installed manual-approval helper,
+the action result journal and suite backup/restore. It uses disposable Git
+repositories and real SQLite/artifact stores, closes all helper writers, backs
+up the suite, deletes its original state and restores it. A pending proposal
+keeps its original claim, proposal bytes, consumed allowance and deadline; a
+decline remains answered after another restore. An applied split and a lost
+publication response retain their original operations and reconcile without
+another build, assessment or send. Gate answers and GitHub responses are
+scripted, so this piece establishes application-state recovery only. Engine,
+public-host and native-session recovery still need their own evidence.
+
 ## What remains
 
 - **Runtime.** The installed entries are wired and checked structurally with

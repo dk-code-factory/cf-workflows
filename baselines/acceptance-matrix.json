@@ -918,7 +918,9 @@
         "test_splitting.PrSplit.test_interrupted_split_reconciles_refs_and_the_moved_paths",
         "test_dk_pr_fix_splitting.PrSplit.test_split_publishes_each_split_before_the_source_and_reconciles_a_lost_response",
         "test_dk_pr_fix_splitting.PrSplit.test_an_existing_split_branch_blocks_the_build",
-        "test_recovery.InstalledSplittingRecovery.test_an_interrupted_installed_apply_stays_unsettled_until_it_settles"
+        "test_recovery.InstalledSplittingRecovery.test_an_interrupted_installed_apply_stays_unsettled_until_it_settles",
+        "test_installed_manual_split_restore.ManualSplitRestore.test_pending_proposal_and_decline_restore_original_authority_without_new_assessment",
+        "test_installed_manual_split_restore.ManualSplitRestore.test_applied_split_and_uncertain_publication_restore_without_rebuild_or_resend"
       ],
       "status": {
         "parity": "not_implemented",
