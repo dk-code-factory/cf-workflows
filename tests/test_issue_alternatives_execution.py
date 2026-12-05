@@ -93,7 +93,9 @@ class RetainedFixture(Fixture):
             return value
         script['comparison'] = issue_comparison
         if manual_gate:
-            script['selection'] = manual
+            script['selection'] = lambda task: manual(task) if task['context']['user_choice'] else {
+                'mode': 'auto', 'choice': None, 'confident': False, 'sensitivity': 'User choice required.',
+                'evidence': ['git:code.py']}
         for _ in range(40):
             step = self.invoke('alternatives_next')['result']['output']
             if step['settled']:
@@ -227,11 +229,15 @@ class IssueDisposition(RetainedFixture):
         self.stage()
         with self.assertRaises(ValueError):
             self.invoke('issue_alternatives_dispose', key='uncommitted', status=artifact(self.root, {'complete': True}))
-        # The failed operation is honestly unresolved; use another fresh invocation for independent normal path.
-        # No scratch existed and this bad dispose has no prepared intent, but remains a consumed helper key.
+        self.assertFalse(self.scratch().exists())
         status = self.terminal()
-        with self.assertRaisesRegex(ValueError, 'unresolved'):
-            self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
+        for number, name in enumerate(('.owner', '.lock', 'unknown', 'issue.alignment.sqlite-extra')):
+            extra = self.scratch() / name; extra.write_text('foreign')
+            with self.subTest(unlisted=name), self.assertRaisesRegex(ValueError, 'unexpected'):
+                self.invoke('issue_alternatives_dispose', key='bad-' + str(number), status=status['evidence']['artifact'])
+            self.assertEqual(extra.read_text(), 'foreign'); extra.unlink()
+        output = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']['output']
+        self.assertTrue(output['disposed'])
 
     def test_canonical_gate_waiter_and_prepared_fence_prevent_scratch_reopen(self):
         self.stage()

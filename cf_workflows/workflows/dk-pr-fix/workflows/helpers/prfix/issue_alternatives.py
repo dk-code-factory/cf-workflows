@@ -462,10 +462,12 @@ def _retained(root, row, ident, fingerprint):
     return result
 
 
-def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference):
+def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference, envelope):
     from .core import artifact
     # A: durable prepared intent and original operation precede the first unlink.
     with ledger.transaction():
+        if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+            raise ValueError('original owner changed before disposition')
         fence = disposition(ledger, owner)
         saved = ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone()
         if saved and (saved['kind'] != 'issue_alternatives_dispose' or saved['input'] != fingerprint):
@@ -501,6 +503,8 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
             _status(root, ledger, plan, owner, owner_reference, intent['status'])
     # B: every contender rechecks this durable fence under the SAME canonical DB gate.
     with ledger.transaction():
+        if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+            raise ValueError('original owner changed before disposition')
         fence = disposition(ledger, owner)
         if fence is None or fence['state'] != 'uncertain' or fence['result'] != intent_ref:
             raise ValueError('issue disposition fence changed')
@@ -572,7 +576,7 @@ def handle(root, plan, inputs, envelope):
             return {**response, **({'valid': False} if phase == 'validate_checkpoint' else
                     {'outcome': 'no_effect' if saved is None else 'unknown', 'proof': {'operation': ident}})}
         if operation == 'issue_alternatives_dispose':
-            result = _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference)
+            result = _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference, envelope)
         else:
             # Preserve an interrupted effect as UNCERTAIN even if Walk raises.
             with ledger.transaction():
@@ -587,6 +591,8 @@ def handle(root, plan, inputs, envelope):
                     raise ValueError('interrupted issue helper effect remains unresolved')
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', (ident, operation, fingerprint, 'uncertain', ''))
             with ledger.transaction():
+                if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+                    raise ValueError('original owner changed before scoped read')
                 if disposition(ledger, owner) is not None:
                     raise ValueError('issue assessment disposition prevents new effects')
                 with _scratch(root, ledger, owner, owner_reference, create=True) as scope:
