@@ -349,6 +349,47 @@ class Capture(Fixture):
         self.assertFalse(c.temp.allowed); self.assertIsNotNone(c.preserve_reason)
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
 
+    def test_nested_live_snapshot_cannot_downgrade_delegated_deadline(self):
+        previous = lambda *_: None
+        signal.signal(signal.SIGALRM, previous); signal.setitimer(signal.ITIMER_REAL, 1, .7)
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('nested live snapshot original sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
+        c.cleanup_end = time.monotonic() + .08
+        controller_log = c.base / 'controller.log'; controller_log.write_bytes(b'original controller bytes')
+        nested_reads, later_io = [], []
+        read = c.read
+        def nested_read(*args, **kwargs):
+            if c.witnesses[-1]['phase'] == 'live':
+                nested_reads.append(signal.getitimer(signal.ITIMER_REAL)[0]); signal.pause()
+            return read(*args, **kwargs)
+        def original_material(_label): later_io.append('original material')
+        def runtime(_label): later_io.append('runtime_snapshot')
+        opened = Path.open
+        def observed_open(path, *args, **kwargs):
+            if path == controller_log: later_io.append('controller.log')
+            return opened(path, *args, **kwargs)
+        result = unittest.TestResult(); before = time.monotonic()
+        # Keep both the actual parent collector and WitnessBoundary's live wrapper.
+        # Only its nested raw read blocks; later original I/O is independently guarded.
+        with self.no_runtime(), patch.object(c, 'read', side_effect=nested_read), \
+                patch.object(FeedbackBoundary, 'capture_materials', side_effect=original_material), \
+                patch.object(c, 'runtime_snapshot', side_effect=runtime), patch.object(Path, 'open', observed_open), \
+                patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('nested live snapshot original sentinel', result.failures[0][1])
+        self.assertEqual(len(nested_reads), 1); self.assertLess(nested_reads[0], .2)
+        self.assertLess(time.monotonic() - before, .5)
+        self.assertEqual(later_io, [], 'nested snapshot swallowed abort and continued original evidence I/O')
+        self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
+        self.assertEqual(controller_log.read_bytes(), b'original controller bytes')
+        self.assertFalse(c.temp.allowed); self.assertIsNotNone(c.preserve_reason)
+        remaining, interval = signal.getitimer(signal.ITIMER_REAL)
+        self.assertIs(signal.getsignal(signal.SIGALRM), previous)
+        self.assertGreater(remaining, .2); self.assertLessEqual(remaining, c.previous_alarm[0])
+        self.assertEqual(interval, .7)
+        signal.setitimer(signal.ITIMER_REAL, 0)
+
     def test_alarm_restoration_and_expired_allowance_do_not_allocate_new_time(self):
         c = self.make(); handler = lambda *_: None
         signal.signal(signal.SIGALRM, handler); signal.setitimer(signal.ITIMER_REAL, 1, .7)
