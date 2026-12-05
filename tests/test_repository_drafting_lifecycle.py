@@ -35,7 +35,7 @@ class RepositoryCase(Fixture):
         with patch.object(action,'GitHub',side_effect=AssertionError('local lifecycle cannot construct PR provider')):
             return action.handle(operation,envelope,self.root)
 
-    def native(self, claimed, *, complete=True, mode='initial', round_number=0, key='native'):
+    def deliver_native(self, claimed, *, complete=True, mode='initial', round_number=0, key='native'):
         report = self.report(complete=complete, deliverables={'draft':message(
             text='Describe the local changes\n\nRetain the staged and unstaged input.\n', included=('code.py','new.txt'))})
         if not complete:
@@ -54,7 +54,7 @@ class RepositoryLifecycle(RepositoryCase):
         empty = self.invoke('coverage')['result']['output'];self.assertEqual(empty['missing'],[self.task_id])
         claimed_result = self.invoke('claim',{'task':self.task_id})['result'];claimed=claimed_result['output']
         self.assertTrue(claimed['invoke']);self.assertEqual(claimed['task_input']['snapshot']['target'],self.plan['target'])
-        accepted = self.native(claimed);self.assertTrue(accepted['output']['complete'],accepted)
+        accepted = self.deliver_native(claimed);self.assertTrue(accepted['output']['complete'],accepted)
         status = self.invoke('task_status',{'claim':claimed['claim']})['result']['output']
         self.assertEqual(status,{'complete':True,'claim':claimed['claim'],'report':accepted['output']['report']})
         reused = self.invoke('claim',{'task':self.task_id},key='reuse')['result']['output']
@@ -73,12 +73,12 @@ class RepositoryLifecycle(RepositoryCase):
 class RepositoryCheckpoints(RepositoryCase):
     def test_all_seven_checkpoints_reject_changed_governing_bytes_without_another_claim(self):
         first=self.invoke('claim',{'task':self.task_id})['result'];claim=first['output']
-        incomplete=self.native(claim,complete=False)
+        incomplete=self.deliver_native(claim,complete=False)
         self.assertFalse(incomplete['output']['complete'])
         preparation=self.invoke('check_prepare',{'claim':claim['claim'],'agent':AGENTS[0],'round':1})['result']
         self.assertTrue(self.invoke('check_prepare',{'claim':claim['claim'],'agent':AGENTS[0],'round':1},
             phase='validate_checkpoint',checkpoint=preparation)['valid'])
-        accepted=self.native(claim,mode='checklist',round_number=1,key='native-checklist')
+        accepted=self.deliver_native(claim,mode='checklist',round_number=1,key='native-checklist')
         self.assertTrue(accepted['output']['complete'],accepted)
         native_payload={'claim':claim['claim'],'mode':'checklist','round':1,'publication':'',
             'results':{k:{'status':'skipped','output':{}} for k in ('initial','retry','checklist')}}
@@ -125,13 +125,13 @@ class RepositoryCheckpoints(RepositoryCase):
             rows=[dict(r) for r in ledger.db.execute('SELECT * FROM reservations')]
             self.assertEqual([(r['operation'],r['amount']) for r in rows],[('original-session-retry',1)])
         with self.assertRaises(ValueError):self.invoke('claim',{'task':self.task_id},key='replacement')
-        accepted=self.native(claimed,mode='retry',key='retry-delivery');self.assertTrue(accepted['output']['complete'])
+        accepted=self.deliver_native(claimed,mode='retry',key='retry-delivery');self.assertTrue(accepted['output']['complete'])
         self.assertFalse(self.invoke('native_accept',inputs,key='original-failure',phase='validate_checkpoint',checkpoint=result)['valid'])
 
 
 class RepositoryAssociations(RepositoryCase):
     def test_original_assignment_native_submission_and_accepted_rows_are_one_current_chain(self):
-        claimed=self.invoke('claim',{'task':self.task_id})['result']['output'];accepted=self.native(claimed)
+        claimed=self.invoke('claim',{'task':self.task_id})['result']['output'];accepted=self.deliver_native(claimed)
         with Ledger(self.root,self.plan['logical_run'],None) as ledger:
             original={table:[tuple(row) for row in ledger.db.execute('SELECT * FROM '+table)]
                 for table in ('claims','submissions','accepted_reports')}
@@ -159,7 +159,7 @@ class RepositoryAssociations(RepositoryCase):
             self.assertTrue(self.invoke('task_status',{'claim':claimed['claim']},key='restored')['result']['output']['complete'])
 
     def test_changed_raw_template_history_resource_and_definition_never_reuse_old_coverage(self):
-        claimed=self.invoke('claim',{'task':self.task_id})['result']['output'];self.native(claimed)
+        claimed=self.invoke('claim',{'task':self.task_id})['result']['output'];self.deliver_native(claimed)
         path=self.root/'new.txt';before=path.read_bytes();path.write_bytes(b'changed raw\x00binary')
         with self.assertRaises(ValueError):self.invoke('task_status',{'claim':claimed['claim']},key='changed-raw')
         self.assertFalse(self.invoke('coverage',key='coverage-changed')['result']['output']['complete'])
