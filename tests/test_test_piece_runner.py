@@ -26,7 +26,7 @@ def fixture_process_fields(path):
     """Independent fixture cleanup tolerates a process disappearing at read."""
     try:
         return path.read_text().rsplit(') ', 1)[1].split()
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
         return None
 
 
