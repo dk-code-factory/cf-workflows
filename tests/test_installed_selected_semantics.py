@@ -315,8 +315,11 @@ class SelectedChecks:
                 elif field == 'question': report['boundaries'][0]['coordinate'] = 'foreign'
             self.engine.mutate_pure = mutate
             with self.subTest(field=field), patch.object(admission, '_finish', wraps=admission._finish) as finish:
-                self.assertEqual(self.structural()['preflight'], 'blocked')
+                expected = 'rejected' if field in ('role', 'runtime', 'definition', 'tools', 'policy') else 'blocked'
+                self.assertEqual(self.structural()['preflight'], expected)
                 finish.assert_not_called()
+                self.assertIsNone(self.transport._validator_binding)
+                self.assertIsNone(self.transport._question_binding)
         self.assertEqual(self.engine.started, [])
 
     def test_inherited_validator_results_reuse_and_changed_proposal_invalidate(self):
@@ -389,12 +392,34 @@ class SelectedChecks:
         self.assertEqual(len(self.engine.started), 2)
         self.assert_no_target_effect()
 
+    def test_real_verdict_and_policy_checks_cannot_grant_target_authority(self):
+        for verdict in ('rejected', 'blocked'):
+            self.setup_transport('verdict-' + verdict)
+            self.engine.verdict['verdict'] = verdict
+            result = self.assess()
+            self.assertEqual(result['preflight'], verdict, result)
+            self.assertEqual(len(self.engine.started), 1)
+            self.assert_no_target_effect()
+        for field in ('grant', 'plan', 'role', 'attempt', 'authority'):
+            self.setup_transport('result-' + field)
+            def change(result, field=field):
+                if field == 'grant': result['policy']['grant']['native_tools'] = ['Read']
+                elif field == 'plan': result['plan_identity'] = '0' * 64
+                elif field == 'role': result['selected_role'] = 'task'
+                elif field == 'attempt': result['task_attempt_id'] = 'another-attempt'
+                else: result['structured']['execution_authority'] = 'target'
+            self.engine.mutate_result = change
+            result = self.assess()
+            self.assertNotEqual(result['preflight'], 'admitted', result)
+            self.assertEqual(len(self.engine.started), 1)
+            self.assert_no_target_effect()
+
     def test_removed_source_blocks_real_assignment_before_start(self):
         self.setup_transport()
         result = self.structural()
         self.assertEqual(result['preflight'], 'semantic_required', result)
         shutil.rmtree(self.skills_root)
-        with self.assertRaises(BindingError):
+        with self.assertRaisesRegex(admission.AdmissionError, 'missing resource'):
             task = semantic.assignment(result, result['admission']['request_id'], [], acceptance.plan(result, None))
             self.transport.validator_session(task)
         self.assertEqual(self.engine.started, [])
