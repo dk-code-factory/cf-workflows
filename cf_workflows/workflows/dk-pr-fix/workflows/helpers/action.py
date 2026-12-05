@@ -324,7 +324,8 @@ def handle(operation, request, root=None, provider=None):
     if "target" in plan:
         raise ValueError("repository drafting plan is compiler-only; execution/status/disposal are not enabled")
     if plan.get("kind") == "issue-alternatives":
-        raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
+        from prfix.issue_alternatives import handle as issue_handle
+        return issue_handle(root, plan, inputs, engine_envelope)
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
     provider = provider or GitHub(root)
     provider.read_only = phase != "execute"
