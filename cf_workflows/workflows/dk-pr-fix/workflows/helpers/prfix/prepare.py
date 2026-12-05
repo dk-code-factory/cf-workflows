@@ -558,7 +558,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         if 'agent' in call:
             from . import native_controls
             task['agent'] = native_controls.agent(call['agent'])
-            task['native_control'] = native_controls.project(task, task['agent'])
+            task['native_control'] = native_controls.project(task, task['agent'], base_assignment=adapter['assignment'])
         tasks.append(task)
         return task["id"]
 

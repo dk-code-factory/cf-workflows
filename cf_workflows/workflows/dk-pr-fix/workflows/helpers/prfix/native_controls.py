@@ -207,7 +207,7 @@ def validate_package(root=PACKAGE):
         raise ValueError('invalid native control projection') from error
 
 
-def project(task, requested, root=PACKAGE):
+def project(task, requested, root=PACKAGE, *, base_assignment=None):
     manifest = validate_package(root)
     requested = agent(requested)
     matches = [row for row in manifest['bindings'] if row['occurrence'] == task['id']]
@@ -218,9 +218,10 @@ def project(task, requested, root=PACKAGE):
             TASK_ALIASES.get(task['skill'], task['skill']) == row['adapter'] and
             task['definition'] == control['base_role'] and task['definition_digest'] == control['base_sha256'] and
             requested == control['requested'] and
-            hashlib.sha256(task['base_assignment'].encode()).hexdigest() == row['assignment_sha256'],
+            (base_assignment is None or hashlib.sha256(base_assignment.encode()).hexdigest() == row['assignment_sha256']),
             'native control task/source binding differs')
-    return {**copy.deepcopy(control), 'manifest': manifest['key'], 'task': row['task']}
+    return {**copy.deepcopy(control), 'manifest': manifest['key'], 'task': row['task'],
+            'assignment_sha256': hashlib.sha256(task['assignment'].encode()).hexdigest()}
 
 
 def validate_task(task, root=PACKAGE):
