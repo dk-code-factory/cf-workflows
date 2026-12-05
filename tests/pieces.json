@@ -4504,6 +4504,51 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "default-preflight-cold-codex",
+      "tier": "component",
+      "selectors": [
+        "test_installed_default_preflight_engine.DefaultPreflightEngine.test_codex_no_custom_original_main_preflight"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "default-preflight-cold-claude",
+      "tier": "component",
+      "selectors": [
+        "test_installed_default_preflight_engine.DefaultPreflightEngine.test_claude_no_custom_original_main_preflight"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "default-preflight-raw-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_default_preflight_raw_retention.RawRetention"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "cold-outer-retention-causal",
+      "tier": "unit",
+      "selectors": [
+        "test_cold_outer_runner_retention.OuterLifetime.test_failed_host_raw_and_primary_survive_real_outer_runner_cleanup"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "cold-outer-retention-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_cold_outer_runner_retention.OuterLifetime.test_success_disposal_root_refusals_and_failed_receipt_preserve_ownership"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
