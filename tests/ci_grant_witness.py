@@ -17,6 +17,8 @@ FIXTURE = Path(__file__).parent / 'fixtures/ci_grant'
 PHASES = ('live', 'failure', 'stopped')
 FIELDS = {'accepted', 'case', 'descriptor_sha256', 'argv_sha256', 'category', 'method', 'route_sha256'}
 BODY_LIMIT = 131072
+# Exact corrected b978 fixture predecessor inherited by reviewed base 61e3.
+MANIFEST_SHA256 = '4acf28fa0494d8a2ca17532df21c3545c07da6c045bddb787b509dd9a3f66d94'
 
 
 def sha(raw):
@@ -126,14 +128,15 @@ class WitnessBoundary(FeedbackBoundary):
 
     def opened(self, path, *, reserved=None):
         path = Path(path)
-        if self.base != self.base.resolve() or not path.is_relative_to(self.base):
+        root, expected = (self.evidence, self.evidence_identity) if path == self.evidence / 'receipt.json' else (self.base, self.base_identity)
+        if root != root.resolve() or not path.is_relative_to(root):
             raise ValueError('fixed owned coordinate required')
-        fd = self.directory(self.base)
+        fd = self.directory(root)
         chain = [identity(os.fstat(fd))]
         try:
-            if chain[0] != self.base_identity or chain[0][2:4] != (os.getuid(), os.getgid()):
+            if chain[0] != expected or chain[0][2:4] != (os.getuid(), os.getgid()):
                 raise ValueError('owned root changed')
-            for part in path.relative_to(self.base).parts[:-1]:
+            for part in path.relative_to(root).parts[:-1]:
                 child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                 os.close(fd); fd = child
                 info = os.fstat(fd)
@@ -163,7 +166,7 @@ class WitnessBoundary(FeedbackBoundary):
         check, current = self.opened(path, reserved=coordinate)
         try:
             final = os.fstat(check)
-            stable = lambda info: (identity(info), info.st_nlink, info.st_size, info.st_mtime_ns)
+            stable = lambda info: (identity(info), info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
             if stable(before) != stable(after) or stable(after) != stable(final):
                 raise ValueError('witness changed during read')
         finally:
@@ -179,9 +182,13 @@ class WitnessBoundary(FeedbackBoundary):
         if self.namespace != expected or not expected.is_relative_to(self.base):
             raise ValueError('original namespace differs')
         marker = expected / dk_pr_fix.STATE_MARKER
-        if admission.load_json(marker.read_bytes()) != {'format': dk_pr_fix.STATE_FORMAT}:
+        marker_raw, marker_coordinate, _ = self.read(marker, 1024)
+        if admission.load_json(marker_raw) != {'format': dk_pr_fix.STATE_FORMAT}:
             raise ValueError('original state ownership marker differs')
-        frozen = admission.load_json((FIXTURE / 'manifest.json').read_bytes())
+        manifest_raw = (FIXTURE / 'manifest.json').read_bytes()
+        if sha(manifest_raw) != MANIFEST_SHA256:
+            raise ValueError('reviewed fixture manifest differs')
+        frozen = admission.load_json(manifest_raw)
         for name, digest in frozen['files'].items():
             if sha((FIXTURE / name).read_bytes()) != digest:
                 raise ValueError('reviewed fixture bytes differ')
@@ -192,8 +199,6 @@ class WitnessBoundary(FeedbackBoundary):
                 raw != (FIXTURE / (case + '.descriptor.json')).read_bytes()):
             raise ValueError('fixed descriptor differs')
         parent = self.namespace / 'fixture-observations'
-        marker_fd, marker_coordinate = self.opened(marker)
-        os.close(marker_fd)
         namespace_fd = self.directory(self.namespace)
         try:
             if identity(os.fstat(namespace_fd)) != marker_coordinate[0][-1]:
@@ -231,7 +236,7 @@ class WitnessBoundary(FeedbackBoundary):
             with os.fdopen(fd, 'rb') as stream:
                 info = os.fstat(stream.fileno())
                 if (info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o400 or
-                        info.st_uid != os.getuid() or stream.read(len(raw) + 1) != raw):
+                        info.st_uid != os.getuid() or info.st_gid != os.getgid() or stream.read(len(raw) + 1) != raw):
                     raise ValueError('immutable evidence differs')
         finally:
             os.close(directory)
@@ -256,7 +261,8 @@ class WitnessBoundary(FeedbackBoundary):
                 name = 'fixture-gh-' + phase + '-' + format(len(self.witnesses), '02')
                 record['path'] = self.immutable(name + '.jsonl', raw)
                 self.immutable(name + '.json', admission.canonical({**record, 'case': r['case'],
-                    'descriptor_sha256': r['descriptor_sha256'], 'source': str(r['log'])}) + b'\n')
+                    'descriptor_sha256': r['descriptor_sha256'], 'source': str(r['log']),
+                    'coordinate': r['coordinate'], 'ordinal': len(self.witnesses)}) + b'\n')
                 if truncated:
                     raise ValueError('witness body bound')
                 record['status'] = 'captured'
@@ -390,9 +396,13 @@ class WitnessBoundary(FeedbackBoundary):
         try:
             super().finish()
             with self.bounded(self.phase_end()):
+                if not self.completed and not self.work_failed:
+                    self.deny('work-outcome-unknown')
                 if self.preserve_reason or not self.eligible:
                     raise ValueError('base disposal remains denied')
-                raw = (self.evidence / 'receipt.json').read_bytes()
+                raw, _, _ = self.read(self.evidence / 'receipt.json', 1048576)
+                if len(raw) > 1048576:
+                    raise ValueError('parent receipt bound')
                 self.immutable('fixture-gh-deletion-decision.json', admission.canonical({
                     'base': str(self.base), 'receipt_sha256': sha(raw), 'decision': 'release'}) + b'\n')
             with self.bounded(self.cleanup_end):

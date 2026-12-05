@@ -161,7 +161,11 @@ class Lifecycle(Fixture):
             else:
                 context = patch.object(Leaf, 'leftovers', side_effect=AssertionError('original stopped proof failed'))
             result = unittest.TestResult()
-            with self.no_runtime(), context, patch('sys.stdout', new=io.StringIO()): inner.run(result)
+            started = time.monotonic()
+            with self.no_runtime(), context as injured, patch('sys.stdout', new=io.StringIO()): inner.run(result)
+            self.assertTrue(injured.called, injury); self.assertLess(time.monotonic() - started, 1.5)
+            if injury == 'receipt':
+                self.assertEqual(injured.call_count, 1); self.assertIs(c.receipt['short_tmp']['removed'], True)
             self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
             self.assertIn('parent original work sentinel', result.failures[0][1])
             self.assertTrue(c.base.exists()); self.assertFalse(c.temp.allowed)
@@ -179,6 +183,36 @@ class Capture(Fixture):
         self.assertTrue(c.base.exists())
         first = Path(c.witnesses[-1]['path']); self.assertEqual(first.stat().st_mode & 0o777, 0o400)
         with self.assertRaises(ValueError): c.verdict(c.witnesses[-1])
+
+    def test_failure_and_stable_copies_precede_original_failing_hooks(self):
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('capture original work sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
+        raw = b'{"trailing":'; c.reservation['log'].write_bytes(raw); visited = []
+        def failing_hook(phase):
+            visited.append(phase)
+            self.assertEqual(c.witnesses[-1]['phase'], phase)
+            self.assertEqual(Path(c.witnesses[-1]['path']).read_bytes(), raw)
+            raise AssertionError('original ' + phase + ' hook failure')
+        result = unittest.TestResult()
+        with self.no_runtime(stable=lambda *_: failing_hook('stopped')), \
+                patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: failing_hook('failure')), \
+                patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(visited, ['failure', 'stopped'])
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('capture original work sentinel', result.failures[0][1])
+        self.assertEqual(c.witnesses[-1]['phase'], 'stopped')
+        self.assertTrue(c.base.exists()); self.assertEqual(c.reservation['log'].read_bytes(), raw)
+
+    def test_manifest_self_consistency_does_not_replace_reviewed_source_identity(self):
+        c = self.make(); c.reservation['log'].unlink(); c.reservation['log'].parent.rmdir()
+        c.reservation = None
+        copied = Path(self.storage.name) / 'changed-fixture'; shutil.copytree(FIXTURE, copied)
+        manifest = copied / 'manifest.json'; manifest.write_bytes(manifest.read_bytes() + b'\n')
+        with patch('tests.ci_grant_witness.FIXTURE', copied):
+            with self.assertRaisesRegex(ValueError, 'reviewed fixture manifest differs'):
+                c.reserve_fixture_witness('ci-success-v1', (COMMAND,))
+        self.assertIsNone(c.reservation); self.assertFalse((c.namespace / 'fixture-observations').exists())
 
     def test_live_snapshots_are_exclusive_immutable_and_descriptor_bound(self):
         c = self.make(); a = c.snapshot_witness('live'); b = c.snapshot_witness('live')
@@ -203,16 +237,31 @@ class Capture(Fixture):
             if injury == 'link': self.assertEqual((c.base / 'other-link').read_bytes(), raw)
 
     def test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries(self):
-        c = self.make(); self.stopped(c, .08); c.receipt['final_stable_capture'] = {'status': 'captured'}
-        entered = []
-        def block(*_): entered.append(True); signal.pause()
-        with patch.object(FeedbackBoundary, 'leftovers', return_value=[]), \
-                patch('tests.ci_grant_witness.os.fsync', side_effect=block):
-            before = time.monotonic(); self.assertIn('fixture-witness-preserved', c.leftovers())
-        self.assertLess(time.monotonic() - before, .5); self.assertEqual(entered, [True])
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('stopped original work sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.work_failed = True; self.stopped(c, .08)
+        entered, handed_off = [], []
+        immutable, finalize = c.immutable, c.finalize_witness
+        def block(name, raw):
+            if name == 'fixture-gh-stopped-03.jsonl':
+                entered.append(name)
+                with patch('tests.ci_grant_witness.os.fsync', side_effect=lambda *_: signal.pause()):
+                    return immutable(name, raw)
+            return immutable(name, raw)
+        def after_parent():
+            handed_off.append(signal.getitimer(signal.ITIMER_REAL)[0])
+            return finalize()
+        result = unittest.TestResult(); before = time.monotonic()
+        with self.no_runtime(), patch.object(c, 'immutable', side_effect=block), \
+                patch.object(c, 'finalize_witness', side_effect=after_parent), \
+                patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(handed_off, [0]); self.assertEqual(entered, ['fixture-gh-stopped-03.jsonl'])
+        self.assertLess(time.monotonic() - before, .5)
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('stopped original work sentinel', result.failures[0][1])
         self.assertTrue(c.reservation['log'].exists()); self.assertFalse(c.temp.allowed)
         count = len(c.witnesses)
-        with patch.object(FeedbackBoundary, 'leftovers', return_value=[]): c.leftovers()
+        with self.no_runtime(): c.leftovers()
         self.assertEqual(len(c.witnesses), count)
 
     def test_alarm_restoration_and_expired_allowance_do_not_allocate_new_time(self):
