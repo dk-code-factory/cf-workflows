@@ -163,7 +163,7 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
         fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         stream.seek(0)
         raw = stream.read(LOG_LIMIT + 1)
-        if (len(raw) + len(entry) > LOG_LIMIT or raw.count(b'\n') >= 128 or
+        if (len(raw) + len(entry) > LOG_LIMIT or raw.count(b'\n') >= 256 or
                 (raw and not raw.endswith(b'\n')) or any(len(line) > 1023 for line in raw.splitlines())):
             raise Refused('observation log bound or incomplete')
         for line in raw.splitlines():

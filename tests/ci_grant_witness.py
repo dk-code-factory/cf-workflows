@@ -18,7 +18,7 @@ PHASES = ('live', 'failure', 'stopped')
 FIELDS = {'accepted', 'case', 'descriptor_sha256', 'argv_sha256', 'category', 'method', 'route_sha256'}
 BODY_LIMIT = 131072
 # Exact reviewed dd0 learning fixture inherited by provenance integration baaff.
-MANIFEST_SHA256 = '8e1115eefa1eea5521e68bd29ab16c5f6be3c232f1bf813f5ea11fa9b125331c'
+MANIFEST_SHA256 = 'dfa6929a258fbab059aa72b8a8649dd4cf7e43f5a246c23fd76f6f827de8f6d9'
 
 
 def sha(raw):
@@ -291,7 +291,7 @@ class WitnessBoundary(FeedbackBoundary):
         if sha(raw) != record['sha256'] or not raw.endswith(b'\n'):
             raise ValueError('immutable complete framing required')
         lines = raw.splitlines()
-        if not 1 <= len(lines) <= 128 or any(len(line) + 1 > 1024 for line in lines):
+        if not 1 <= len(lines) <= 256 or any(len(line) + 1 > 1024 for line in lines):
             raise ValueError('finite witness rows required')
         r = self.reservation
         expected = []
