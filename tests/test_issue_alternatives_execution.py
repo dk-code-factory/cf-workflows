@@ -1,0 +1,265 @@
+"""Retained issue Walk with genuine compiler/Record/protocol APIs, scripted original-owner RPC only."""
+import copy
+import json
+import multiprocessing
+import os
+from pathlib import Path
+from unittest.mock import patch
+
+from test_dk_pr_review_findings import Fixture
+from test_issue_alternatives_prepare import IssueCompiler
+from test_dk_pr_fix_alternatives import SCRIPT, comparison, manual
+import action
+from prfix import alignment, alternatives, issue_alternatives as issue, runtime_controls
+from prfix.core import Ledger, artifact, digest, ledger_path, read_artifact, state_directory
+
+EXECUTION = 'e' * 64
+
+
+class RetainedFixture(Fixture):
+    request = IssueCompiler.request
+    controls = IssueCompiler.controls
+    snapshot = IssueCompiler.snapshot
+    call = IssueCompiler.call
+
+    def setUp(self):
+        super().setUp()
+        compiled = self.call(self.snapshot(self.request()), execution=EXECUTION)['result']['output']
+        self.reference = compiled['plan']
+        self.plan = read_artifact(self.root, self.reference)
+        self.task = alternatives.occurrence(self.plan)['id']
+        self.context = {'run_id': 'a' * 32, 'job_id': 'action', 'step_id': 'action', 'iteration': 0,
+            'attempt_id': 'attempt', 'attempt': 1, 'generation': 1, 'execution_fingerprint': EXECUTION}
+        self.current = {'version': 1, 'phase': 'execute',
+            'original_action': {'workflow': 'workflows/helper.yml', **{k: v for k, v in self.context.items()
+                if k != 'execution_fingerprint'}}, 'runtime_owner': {'run_id': 'b' * 32, 'generation': 2},
+            'root_run_id': 'c' * 32, 'native_plan_identity': 'd' * 64,
+            'package': {'name': 'cf-workflows', 'version': 'fixture', 'engine_version': 'fixture',
+                'skill': 'dk-issue-alternatives', 'workflow': 'workflows/issue-alternatives.yml',
+                'digest': '1' * 64, 'host_digest': '2' * 64},
+            'provenance': {'version': 1, 'request_id': 'scripted-original-reservation',
+                'request_digest': '3' * 64, 'workspace_digest': '4' * 64, 'source_digest': '5' * 64,
+                'host_digest': '2' * 64, 'skill': 'dk-issue-alternatives', 'purpose': 'workflow'}}
+        self.owner = {'version': 1, 'kind': 'issue-alternatives-original-owner',
+            'plan': self.plan['fingerprint'], 'repository': self.plan['repository'],
+            'request': digest(self.plan['issue_request']), 'logical_run': self.plan['logical_run'],
+            'occurrence': self.task, 'execution_fingerprint': EXECUTION,
+            **{k: copy.deepcopy(self.current[k]) for k in ('root_run_id', 'native_plan_identity', 'package', 'provenance')}}
+        self.calls = 0
+        self.native = 0
+        self.rpc_calls = 0
+
+    def stage(self):
+        # This is the explicitly scripted, independently held reservation producer, never accepted SQL/report data.
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            issue.stage_original_owner(ledger, self.plan, self.owner)
+
+    def invoke(self, operation, *, key=None, phase='execute', checkpoint=None, **inputs):
+        self.calls += 1
+        context = {**self.context, 'operation_key': key or 'operation-' + str(self.calls)}
+        request = {'protocol': 'action-v1', 'phase': phase, 'context': context,
+            'runtime_owner': self.current['runtime_owner'],
+            'task_state': {'socket': '/engine-task-state/rpc.sock', 'token': 'f' * 64},
+            'input': {'operation': operation, 'payload': {'plan': self.reference, 'task': self.task, **inputs}}}
+        if checkpoint is not None:
+            request['checkpoint'] = {'result': checkpoint}
+        def rpc(descriptor, query, deadline):
+            self.rpc_calls += 1
+            self.assertEqual(query, {'operation': 'get_current_run'})
+            return {**copy.deepcopy(self.current), 'phase': phase}
+        with patch.object(action, 'GitHub', side_effect=AssertionError('PR provider forbidden')), \
+                patch.object(runtime_controls, '_rpc', side_effect=rpc):
+            return action.handle('invoke', request, self.root)
+
+    def start(self):
+        # First invoke on OLD must reach the actual compiler-only guard, not fail fixture setup.
+        try:
+            result = self.invoke('alternatives_next', key='first')
+        except ValueError as error:
+            print('F11_EXECUTION_CAUSAL ' + json.dumps({'type': type(error).__name__, 'message': str(error),
+                'plan': self.plan['kind'], 'pr': self.plan['pr']}), flush=True)
+            raise
+        return result
+
+    def drive(self, *, manual_gate=False):
+        script = dict(SCRIPT)
+        def issue_comparison(task):
+            value = comparison(task)
+            value['solutions'] = [s for s in value['solutions'] if s['kind'] != 'pr']
+            return value
+        script['comparison'] = issue_comparison
+        if manual_gate:
+            script['selection'] = manual
+        for _ in range(40):
+            step = self.invoke('alternatives_next')['result']['output']
+            if step['settled']:
+                self.assertEqual(step['status'], 'complete', step)
+                return step
+            if step['ask']:
+                self.invoke('alternatives_answer', evidence_id=step['evidence_id'], answer='smallest',
+                    answer_id='user-answer', gate_id='original-gate')
+                continue
+            self.native += 1
+            task = step['task_input']
+            accepted = self.invoke('alternatives_accept', claim=step['claim'], status='succeeded',
+                agent='agent_' + format(self.native, '032x'),
+                report={'stage': step['stage'], 'result': json.dumps(script[task['mode']](task))})['result']['output']
+            self.assertTrue(accepted['accepted'], accepted)
+        self.fail('original full Walk did not settle')
+
+    def terminal(self):
+        self.drive()
+        return self.invoke('alternatives_status', key='terminal')['result']
+
+    def scratch(self):
+        return state_directory(self.root) / 'issue-assessments' / digest(self.owner)
+
+
+class IssueWalk(RetainedFixture):
+    def test_full_walk_retains_all_results_before_disposition_and_exact_replay(self):
+        # Staging follows the OLD compiler guard so this same test has a genuine original causal refusal.
+        self.start()
+        self.stage()
+        first = self.invoke('alternatives_next', key='admitted')['result']
+        self.assertTrue(first['output']['invoke'])
+        replay = self.invoke('alternatives_next', key='admitted')['result']
+        self.assertEqual(first, replay)
+        settled = self.drive()
+        self.assertEqual(self.native, 5)
+        self.assertEqual(settled['outcome']['selections']['whole']['choice'], 'smallest')
+        status = self.invoke('alternatives_status', key='terminal')['result']
+        terminal = read_artifact(self.root, status['output']['terminal'])
+        self.assertTrue(status['output']['complete'])
+        self.assertEqual((terminal['persisted'], terminal['ready'], terminal['clean_review'], terminal['publication']),
+                         (False, False, False, False))
+        self.assertEqual(len(terminal['attempts']), 5)
+        for reference in terminal['attempts']:
+            self.assertIsNotNone(read_artifact(self.root, reference)['result'])
+        before = self.rpc_calls
+        for phase in ('reconcile', 'validate_checkpoint'):
+            observed = self.invoke('alternatives_status', key='terminal', phase=phase, checkpoint=status)
+            self.assertTrue(observed.get('valid', observed.get('outcome') == 'completed'))
+        self.assertGreater(self.rpc_calls, before)
+        disposed = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']
+        self.assertTrue(disposed['output']['disposed'])
+        self.assertFalse(self.scratch().exists())
+        self.assertEqual(self.invoke('issue_alternatives_dispose', key='dispose',
+            status=status['evidence']['artifact'])['result'], disposed)
+        self.assertEqual(self.invoke('alternatives_status', key='terminal')['result'], status)
+        with self.assertRaisesRegex(ValueError, 'dispos'):
+            self.invoke('alternatives_next', key='new-after-dispose')
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            for table in ('groups', 'claims', 'accepted_reports'):
+                self.assertEqual(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0], 0)
+        print('F11_EXECUTION_CAUSAL ' + json.dumps({'stages': self.native, 'disposed': True,
+            'scope': 'pure scripted original-owner/native boundary; no public qualification'}), flush=True)
+
+    def test_manual_gate_same_root_claim_resume_and_unresolved_key_hold(self):
+        controls = self.controls()
+        controls['settings']['alternatives']['options'] = {'selection': {'mode': 'manual'}}
+        result = self.call(self.snapshot(self.request(instructions='Manual complete issue.')), controls,
+                           execution=EXECUTION, key='manual')['result']['output']
+        self.reference = result['plan']; self.plan = read_artifact(self.root, self.reference)
+        self.task = alternatives.occurrence(self.plan)['id']
+        self.owner.update(plan=self.plan['fingerprint'], request=digest(self.plan['issue_request']),
+                          logical_run=self.plan['logical_run'], occurrence=self.task)
+        self.stage()
+        first = self.invoke('alternatives_next', key='claim')['result']['output']
+        self.assertEqual(self.invoke('alternatives_next')['result']['output']['claim'], first['claim'])
+        self.drive(manual_gate=True)
+        status = self.invoke('alternatives_status')['result']['output']
+        self.assertTrue(status['complete'])
+        with patch.object(alternatives, 'next_step', side_effect=OSError('lost helper effect')):
+            with self.assertRaisesRegex(OSError, 'lost helper'):
+                self.invoke('alternatives_next', key='lost')
+        observed = self.invoke('alternatives_next', key='lost', phase='reconcile')
+        self.assertEqual(observed['outcome'], 'unknown')
+        with self.assertRaisesRegex(ValueError, 'unresolved'):
+            self.invoke('alternatives_next', key='lost')
+
+
+class IssueAuthority(RetainedFixture):
+    def test_closed_owner_and_current_identity_refuse_before_scratch(self):
+        with self.assertRaisesRegex(ValueError, 'original.owner'):
+            self.invoke('alternatives_next')
+        self.stage()
+        original = copy.deepcopy(self.current)
+        variants = [('root_run_id', '0' * 32), ('native_plan_identity', '0' * 64),
+            ('package', {**original['package'], 'digest': '0' * 64}),
+            ('provenance', {**original['provenance'], 'source_digest': '0' * 64}),
+            ('version', 2), ('original_action', {**original['original_action'], 'step_id': 'foreign'}),
+            ('package', {**original['package'], 'name': 'foreign'}),
+            ('provenance', {**original['provenance'], 'request_id': 'other'})]
+        for key, value in variants:
+            self.current = {**copy.deepcopy(original), key: value}
+            with self.subTest(identity=key), self.assertRaises(ValueError):
+                self.invoke('alternatives_next')
+            self.assertFalse(self.scratch().exists())
+        self.current = original
+        for operation in ('claim', 'native_accept', 'completion', 'ci', 'decisions_status', 'publication_execute', 'continue'):
+            with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, 'closed issue'):
+                self.invoke(operation)
+            self.assertFalse(self.scratch().exists())
+
+    def test_source_native_contract_and_unsafe_scratch_preserve_evidence(self):
+        self.stage()
+        first = self.invoke('alternatives_next')['result']['output']
+        self.assertTrue(first['invoke'])
+        for name in ('.owner', '.lock'):
+            path = self.scratch() / name; path.write_text('foreign')
+            with self.subTest(path=name), self.assertRaisesRegex(ValueError, 'unexpected'):
+                self.invoke('alternatives_next')
+            self.assertEqual(path.read_text(), 'foreign'); path.unlink()
+        accepted = self.invoke('alternatives_accept', claim=first['claim'], status='succeeded', agent='session',
+            report={'stage': 'inventory', 'result': '{}'})['result']['output']
+        self.assertFalse(accepted['accepted'])
+        (self.root / 'AGENTS.md').write_text('drift\n')
+        with self.assertRaisesRegex(ValueError, 'local issue capture changed'):
+            self.invoke('alternatives_next')
+
+
+class IssueDisposition(RetainedFixture):
+    def test_status_closure_and_partial_disposal_same_intent_only(self):
+        self.stage()
+        with self.assertRaises(ValueError):
+            self.invoke('issue_alternatives_dispose', key='uncommitted', status=artifact(self.root, {'complete': True}))
+        # The failed operation is honestly unresolved; use another fresh invocation for independent normal path.
+        # No scratch existed and this bad dispose has no prepared intent, but remains a consumed helper key.
+        status = self.terminal()
+        with self.assertRaisesRegex(ValueError, 'unresolved'):
+            self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
+
+    def test_canonical_gate_waiter_and_prepared_fence_prevent_scratch_reopen(self):
+        self.stage()
+        status = self.terminal()
+        real = os.unlink
+        def fail_once(name, *args, **kw):
+            if name == 'issue.alignment.sqlite':
+                real(name, *args, **kw)
+                raise OSError('after exact unlink')
+            return real(name, *args, **kw)
+        with patch.object(issue.os, 'unlink', side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'after exact unlink'):
+                self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
+        with self.assertRaisesRegex(ValueError, 'dispos'):
+            self.invoke('alternatives_next', key='waiter')
+        path = ledger_path(state_directory(self.root), self.plan['logical_run']); inode = path.stat().st_ino
+        parent, child = multiprocessing.Pipe()
+        def contender():
+            with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+                child.send('opened')
+                with ledger.transaction():
+                    child.send(issue.disposition(ledger, self.owner) is not None)
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            with ledger.transaction():
+                process = multiprocessing.get_context('fork').Process(target=contender)
+                process.start()
+                self.assertTrue(parent.poll(3)); self.assertEqual(parent.recv(), 'opened')
+                self.assertFalse(parent.poll(.05))
+            self.assertTrue(parent.poll(3)); self.assertTrue(parent.recv())
+            process.join(3); self.assertEqual(process.exitcode, 0)
+        self.assertEqual(path.stat().st_ino, inode)
+        done = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']
+        self.assertTrue(done['output']['disposed'])
+        self.assertFalse(self.scratch().exists())
+        self.assertTrue(read_artifact(self.root, status['output']['terminal'])['complete'])
