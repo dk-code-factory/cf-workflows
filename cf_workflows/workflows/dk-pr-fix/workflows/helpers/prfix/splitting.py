@@ -993,7 +993,7 @@ def _manual_approval(root, plan, task, claim, assignment, value, values, extra, 
         raise ValueError('manual split answer must approve or decline the exact concrete plan digest')
     approval = {key: copy.deepcopy(inputs[key]) for key in ('proposal', 'evidence_id', 'gate_id', 'answer_id', 'answer')}
     if answer['decision'] == 'decline':
-        return {**base, 'approval': 'declined'}
+        return {**base, 'approval': 'declined', 'approval_evidence': approval}
     return approval
 
 

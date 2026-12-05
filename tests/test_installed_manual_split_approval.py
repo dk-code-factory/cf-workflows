@@ -73,6 +73,7 @@ class ManualApproval(Case):
         declined = splitting.build(self.root, self.github, ledger, plan, self.answer(first, 'decline'))
         self.assertEqual((declined['status'], declined['approval'], declined['operation'], declined['items']),
                          ('proposed', 'declined', None, []))
+        self.assertEqual(declined['approval_evidence'], self.answer(first, 'decline'))
         self.assertFalse(declined.get('ask', False))
         self.assertEqual(before, self.effects())
         self.assertEqual(self.listed(plan, ledger)['items'], [])
