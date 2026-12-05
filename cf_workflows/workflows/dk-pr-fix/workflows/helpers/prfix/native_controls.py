@@ -93,8 +93,12 @@ def _files(root):
             require(_signature(os.fstat(directory)) == before, 'native control package changed during capture')
         walk(held[-1][0], '')
         for fd, parent, name, original in associations:
-            require(_signature(os.fstat(fd)) == original and
-                    _signature(os.stat(name, dir_fd=parent, follow_symlinks=False)) == original,
+            # Ancestors outside this owned package can gain unrelated siblings.
+            # Bind their identity/type/owner; the package itself retains all
+            # change metadata so a transient package-directory replacement holds.
+            limit = None if fd == held[-1][0] else 5
+            require(_signature(os.fstat(fd))[:limit] == original[:limit] and
+                    _signature(os.stat(name, dir_fd=parent, follow_symlinks=False))[:limit] == original[:limit],
                     'native control ancestor association changed')
         return files
     except OSError as error:
