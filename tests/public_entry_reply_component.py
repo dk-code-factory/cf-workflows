@@ -107,7 +107,9 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
                         before=os.fstat(stream.fileno());raw=stream.read(1048577);after=os.fstat(stream.fileno())
                     if (not stat.S_ISREG(before.st_mode) or before.st_nlink!=1
                             or identity(before)[2:]!=(os.getuid(),os.getgid(),0o400)
-                            or before!=after or len(raw)!=record['bytes'] or fixture.digest(raw)!=record['sha256']
+                            or (identity(before),before.st_nlink,before.st_size,before.st_mtime_ns,before.st_ctime_ns)
+                               !=(identity(after),after.st_nlink,after.st_size,after.st_mtime_ns,after.st_ctime_ns)
+                            or len(raw)!=record['bytes'] or fixture.digest(raw)!=record['sha256']
                             or len(raw)>1048576 or not raw.endswith(b'\n') or len(raw.splitlines())!=1):
                         raise ValueError('immutable complete provider JSON record required')
                     turns.append(admission.load_json(raw))

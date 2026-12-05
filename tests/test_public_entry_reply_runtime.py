@@ -290,6 +290,31 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         self.assertIsNotNone(c.preserve_reason)
         self.assertEqual(Path(c.receipt['reply_provider_witnesses'][-1]['path']).read_bytes(),b'{partial')
 
+    def test_poststop_missing_barrier_expired_budget_and_detached_copy_refuse(self):
+        from tests.ci_grant_witness import WitnessBoundary
+        c=self.poststop_component()
+        accepted=c.reply_barrier_provider
+        del c.reply_barrier_provider
+        with patch.object(WitnessBoundary,'capture_stable',return_value={}):c.capture_stable('no-barrier')
+        self.assertIsNotNone(c.preserve_reason);self.assertFalse(c.eligible)
+        c.reply_barrier_provider=accepted;c.preserve_reason=None;c.eligible=True
+        c.deadline=time.monotonic()-1
+        with patch.object(WitnessBoundary,'capture_stable',return_value={}),patch.object(c,'read') as reader:
+            c.capture_stable('expired');reader.assert_not_called()
+        self.assertIsNotNone(c.preserve_reason);self.assertFalse(c.eligible)
+        c.deadline=time.monotonic()+2;c.preserve_reason=None;c.eligible=True
+        validate=c.provider_turns;moved=c.evidence.with_name('detached-evidence')
+        def detached(records):
+            c.evidence.rename(moved);c.evidence.mkdir(mode=0o700)
+            return validate(records)
+        try:
+            with patch.object(WitnessBoundary,'capture_stable',return_value={}),patch.object(c,'provider_turns',side_effect=detached):
+                c.capture_stable('detached')
+            self.assertIsNotNone(c.preserve_reason);self.assertFalse(c.eligible)
+            self.assertEqual(len(list(moved.glob('reply-provider-*.raw'))),4)
+        finally:
+            c.evidence.rmdir();moved.rename(c.evidence)
+
     def test_partial_raw_capture_is_retained_symlink_refuses_and_primary_failure_survives(self):
         component=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld)
         component.base=self.base;component.workspace=self.root;component.evidence=self.base / 'evidence';component.evidence.mkdir(mode=0o700)
