@@ -28,3 +28,11 @@ inspection, supplied-skill composition, actual control observations,
 continuation, independent verification and recovery are still required before
 controlled execution can be enabled. Two bounded catalog pieces cover the
 source contract and refusals without an engine or provider.
+
+The private component port also consumes the optional engine-authored
+`caller_deadline` action envelope. It validates the closed original context,
+runtime owner, phase and Linux monotonic nanosecond end, then clips its existing
+read cap to that end. Nanosecond conversion rounds conservatively and expiry is
+rechecked before source reads. Absence preserves the original `action-v1`
+behavior; a controlled inspector must require the carrier explicitly. This
+source decoder neither enables the workflow opt-in nor creates new time.

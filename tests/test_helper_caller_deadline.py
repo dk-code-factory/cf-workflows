@@ -1,0 +1,99 @@
+"""Pure decoder checks for the engine-carried original helper deadline."""
+import copy
+import hashlib
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_runtime_component_controls import envelope, rc, current, evidence, native_inputs, WORKFLOWS
+
+
+def carried(end=100_500_000_000):
+    value = envelope()
+    value['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1', 'end_ns': end,
+        'scope': {'phase': value['phase'], 'context': {key: item for key, item in value['context'].items()
+            if key not in ('execution_fingerprint', 'credential_refs')}, 'runtime_owner': dict(value['runtime_owner'])}}
+    return value
+
+
+class CallerDeadline(unittest.TestCase):
+    def test_original_end_clips_read_cap_and_absent_envelope_keeps_legacy(self):
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
+             patch.object(rc.time, 'monotonic', return_value=100.0):
+            port = rc.RuntimeComponentPort.from_engine_envelope(carried())
+            self.assertAlmostEqual(port._inspection_deadline(require_caller=True), 100.5)
+            self.assertLessEqual(port._inspection_deadline(require_caller=True), 100.5)
+            wide = rc.RuntimeComponentPort.from_engine_envelope(carried(150_000_000_000))
+            self.assertEqual(wide._inspection_deadline(require_caller=True), 102.0)
+            legacy = rc.RuntimeComponentPort.from_engine_envelope(envelope())
+            self.assertEqual(legacy._inspection_deadline(), 102.0)
+            with self.assertRaises(rc.RuntimeUnavailable):
+                legacy._inspection_deadline(require_caller=True)
+
+    def test_closed_types_scope_and_clock_refuse_before_any_rpc(self):
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
+             patch.object(rc, '_rpc', side_effect=AssertionError('decoder called RPC')):
+            for injury in ('version', 'clock', 'end-bool', 'end-float', 'end-text', 'end-wide', 'expired',
+                           'phase', 'context', 'owner', 'extra', 'context-extra', 'context-bool'):
+                value = carried(); deadline = value['caller_deadline']
+                if injury == 'version': deadline['version'] = True
+                elif injury == 'clock': deadline['clock'] = 'wall-clock'
+                elif injury == 'end-bool': deadline['end_ns'] = True
+                elif injury == 'end-float': deadline['end_ns'] = float(deadline['end_ns'])
+                elif injury == 'end-text': deadline['end_ns'] = str(deadline['end_ns'])
+                elif injury == 'end-wide': deadline['end_ns'] = 1 << 63
+                elif injury == 'expired': deadline['end_ns'] = 100_000_000_000
+                elif injury == 'phase': deadline['scope']['phase'] = 'validate_checkpoint'
+                elif injury == 'context': deadline['scope']['context']['operation_key'] = 'foreign'
+                elif injury == 'owner': deadline['scope']['runtime_owner']['generation'] += 1
+                elif injury == 'extra': deadline['timeout'] = 2
+                elif injury == 'context-extra': deadline['scope']['context']['credential_refs'] = 'foreign'
+                else: deadline['scope']['context']['attempt'] = True
+                with self.subTest(injury=injury), self.assertRaises(rc.RuntimeUnavailable):
+                    rc.RuntimeComponentPort.from_engine_envelope(value)
+
+    def test_expiry_is_rechecked_and_payload_cannot_create_original_authority(self):
+        original = carried()
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000):
+            port = rc.RuntimeComponentPort.from_engine_envelope(original)
+        original['caller_deadline']['end_ns'] = 999_000_000_000
+        with patch.object(rc.time, 'monotonic_ns', return_value=101_000_000_000), \
+             patch.object(rc.time, 'monotonic', return_value=101.0):
+            with self.assertRaises(rc.RuntimeUnavailable):
+                port._inspection_deadline(require_caller=True)
+        value = envelope(); value['input']['payload']['caller_deadline'] = copy.deepcopy(carried()['caller_deadline'])
+        with patch.object(rc.time, 'monotonic', return_value=100.0):
+            port = rc.RuntimeComponentPort.from_engine_envelope(value)
+            with self.assertRaises(rc.RuntimeUnavailable):
+                port._inspection_deadline(require_caller=True)
+
+
+    def test_original_expiry_precedes_source_reads_and_rpc(self):
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000):
+            port = rc.RuntimeComponentPort.from_engine_envelope(carried())
+        with patch.object(rc.time, 'monotonic_ns', return_value=101_000_000_000), \
+             patch.object(rc, '_contract', side_effect=AssertionError('source read after expiry')), \
+             patch.object(rc, '_rpc', side_effect=AssertionError('RPC after expiry')):
+            with self.assertRaises(rc.RuntimeUnavailable):
+                port.inspect_initial({}, object())
+
+    def test_all_original_fence_reads_share_one_clipped_end(self):
+        # This invents RPC controls deliberately; it verifies deadline plumbing,
+        # never authenticates a runtime or provider observation.
+        ends = []
+        def read(descriptor, query, deadline):
+            ends.append(deadline)
+            return current() if query['operation'] == 'get_current_run' else evidence(query['component']['inputs'])
+        raw = (WORKFLOWS / 'agents/leaf.yaml').read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        bindings = rc.DefinitionBindings(sha, sha, sha)
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
+             patch.object(rc.time, 'monotonic', return_value=100.0), patch.object(rc, '_rpc', side_effect=read):
+            port = rc.RuntimeComponentPort.from_engine_envelope(carried())
+            port.inspect_initial(native_inputs(), bindings, _actions_root=WORKFLOWS)
+        self.assertEqual(len(ends), 3)
+        self.assertEqual(len(set(ends)), 1)
+        self.assertLessEqual(ends[0], 100.5)
+        self.assertAlmostEqual(ends[0], 100.5)

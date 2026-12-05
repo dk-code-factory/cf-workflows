@@ -4948,6 +4948,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "helper-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_helper_caller_deadline.CallerDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
