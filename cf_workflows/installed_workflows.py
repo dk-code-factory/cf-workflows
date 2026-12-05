@@ -1,4 +1,4 @@
-"""Three fixed captured public workflows; no caller-selected orchestration.
+"""Four fixed captured public workflows; no caller-selected orchestration.
 
 Requires the separately pinned engine workflow-result API. Scripted port tests
 establish this adapter's contract, not real helper/native runtime qualification.
@@ -32,18 +32,23 @@ class _PublicWorkflowTransport(SemanticTransport):
         self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
         projection = dk_pr_fix.prepared_projection(record)
-        if self.contract.entry in (ENTRY, 'dk-pr-feedback-address'):
+        if self.contract.entry in (ENTRY, 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
             projection['inputs'] = dk_pr_feedback.workflow_projection(self.contract.entry, projection['inputs'],
                 dk_pr_feedback.check_options(self.contract.entry, options))
+        scope = self.context['scope']
         try:
+            # Refuse a stale enclosing source/host before capture creates any
+            # retained directories. Staging still rechecks under its own lock.
+            original = self.engine.package_identity(root=scope['original_root'])
+            if original['digest'] != scope['original_digest'] or original['host_digest'] != scope['host_digest']:
+                raise ValueError('original installed package identity differs')
             root, identity = derived_package.stage(self.context, self.engine, self.retained_root,
                                                    target=self.contract.workflow, public=True)
         except ValueError as error:
             if self.contract.entry == 'dk-pr-fix':
                 raise admission.AdmissionError('workflow_capture', str(error)) from None
             raise BindingError(str(error)) from None
-        scope = self.context['scope']
         config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
         self.workflow = {'intent': {'scope': copy.deepcopy(scope), 'derived_root': root,
             'derived_digest': identity['digest'], 'inputs': projection['inputs'],
@@ -248,6 +253,24 @@ class FeedbackAddressTransport(FeedbackReadTransport):
             raise admission.AdmissionError(*failure)
 
 
+class FeedbackReplyTransport(FeedbackReadTransport):
+    _entry = 'dk-pr-feedback-reply'
+    _scope_error = 'feedback-reply scope required'
+
+    def _check_prepared(self, record):
+        admission.require(self.context['skill'] == self._entry, 'target.procedure', 'feedback-reply binding required')
+        admission.require(not record['semantic_required'] and not record['custom']['skills'],
+                          'custom', 'the installed feedback-reply preset accepts no custom inputs')
+        effective = {action for action, value in record['effective_permissions'].items() if value['effective']}
+        admission.require(effective <= set(dk_pr_feedback.ENTRIES[self._entry]['actions']),
+                          'permissions', 'feedback-reply accepts only reply and resolve_thread permissions')
+        snapshot = dk_pr_fix.prepared_snapshot(record)
+        failure = (dk_pr_fix._constraints({'snapshot': snapshot}, 'fix', 'cf-workflows:' + self._entry) or
+                   dk_pr_feedback._check_plan(self._entry, snapshot))
+        if failure:
+            raise admission.AdmissionError(*failure)
+
+
 class MainTransport(_PublicWorkflowTransport):
     _entry = 'dk-pr-fix'
     _scope_error = 'main scope required'
@@ -271,17 +294,21 @@ class MainTransport(_PublicWorkflowTransport):
 def dispatch(context, engine, *, retained_root=None):
     main = context.get('skill') == 'dk-pr-fix'
     address = context.get('skill') == 'dk-pr-feedback-address'
-    entry = 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else ENTRY
+    reply = context.get('skill') == 'dk-pr-feedback-reply'
+    entry = 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
     admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
                       context['scope']['skill'] == entry, 'dispatcher.scope',
-                      'main scope required' if main else 'feedback-address scope required' if address else 'feedback-read scope required')
+                      'main scope required' if main else 'feedback-address scope required' if address else
+                      'feedback-reply scope required' if reply else 'feedback-read scope required')
     admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
                       'installed main requires the separately pinned workflow-result API' if main else
                       'installed feedback-address requires the separately pinned workflow-result API' if address else
+                      'installed feedback-reply requires the separately pinned workflow-result API' if reply else
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = MainTransport if main else FeedbackAddressTransport if address else FeedbackReadTransport
+    transport_type = (MainTransport if main else FeedbackAddressTransport if address else
+                      FeedbackReplyTransport if reply else FeedbackReadTransport)
     transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
     try:

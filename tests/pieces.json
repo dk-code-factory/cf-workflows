@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-feedback-reply-capture", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyCapture"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-authority", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyAuthority"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-refusals", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyRefusals"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-results", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyResults"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-reentry", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyReentry"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-generated", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyGenerated"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-recovery", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyRecovery"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-reply-recovery-refusals", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyRecoveryRefusals"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-address-admission", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressAdmission"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-address-results", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressResults"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-address-reentry", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressReentry"], "timeout_seconds": 30, "requires_engine": false},

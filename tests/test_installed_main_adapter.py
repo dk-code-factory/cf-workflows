@@ -298,12 +298,16 @@ class MainAdmission(MainCase):
         self.assertIn('custom', result.get('admission', result)['error']['path'])
         self.assertEqual(self.engine.calls['start'], 0)
         self.context['request']['inputs'].pop('invocation')
-        for skill in ('dk-pr-review', 'dk-pr-feedback-reply'):
+        for skill, expected in (
+                ('dk-pr-review', {'path': 'target.procedure', 'message':
+                    'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply and dk-pr-fix'}),
+                ('dk-pr-feedback-reply', {'path': 'installed_workflow',
+                    'message': 'derived package changed protected identity'})):
             self.context['skill'] = self.context['scope']['skill'] = skill
             result = self.dispatch()
             self.refused(result)
-            self.assertEqual(result['error']['message'],
-                'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address and dk-pr-fix')
+            self.assertEqual(result['error'], expected)
+            self.assertEqual(self.engine.calls['configured'], 0)
         self.assertEqual(self.engine.calls['start'], 0)
 
     def test_capture_change_refuses_before_reservation(self):
