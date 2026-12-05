@@ -24,7 +24,7 @@
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/public_entry_ci_component.py": "6f81377e6dc7c5733899580e0148af805774015f4f566c8bfe675311b533901e",
     "tests/public_entry_ci_fixture.py": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78",
-    "tests/test_public_entry_ci_runtime.py": "6534f6671dfc2550c1d26e65f8c554e525fbdc45555260e94020f8b5eb009240",
+    "tests/test_public_entry_ci_runtime.py": "a0303b49e7ad8dc8ac98b88679faab5abbbf0710c984a4ca972c597133181ee7",
     "tests/test_ci_witness_schedule.py": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d"
   },
   "kind": "public-ci-source-bound-fixture",
