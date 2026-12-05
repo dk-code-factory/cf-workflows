@@ -674,6 +674,24 @@ class InstalledPreflight(PreflightFixture):
                           result['inputs']['permissions']['rewrite_commits']), (True, False))
 
 
+def _validation_child_alive(pid, birth, *, read_stat=None, pause=None):
+    """Observe only the original child; terminal identity is never read again."""
+    read_stat = read_stat or (lambda: Path(f'/proc/{pid}/stat').read_text())
+    pause = pause or time.sleep
+    for _ in range(50):
+        try:
+            prefix, fields = read_stat().rsplit(') ', 1)
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+        fields = fields.split()
+        if int(prefix.split(' ', 1)[0]) != pid or len(fields) < 20:
+            raise ValueError('original child observation is malformed')
+        if int(fields[19]) != birth or fields[0] in ('Z', 'X'):
+            return False
+        pause(0.1)
+    return True
+
+
 class Failures(unittest.TestCase):
     def test_a_git_timeout_or_missing_git_is_blocked(self):
         for error in (subprocess.TimeoutExpired(['git'], 60), FileNotFoundError('git')):
@@ -683,20 +701,50 @@ class Failures(unittest.TestCase):
                 self.assertEqual(caught.exception.path, 'git')
 
     def test_a_validation_timeout_kills_the_processes_the_command_started(self):
-        def alive(pid):
-            try:
-                return Path(f'/proc/{pid}/stat').read_text().split(')')[-1].split()[0] != 'Z'
-            except (FileNotFoundError, ProcessLookupError):
-                return False
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(splitting, 'VALIDATION_TIMEOUT', 1):
-            result = splitting._run(['sh', '-c', 'sleep 60 & echo $! > child; wait'], directory)
+            # Only the command's own $! child is observed; no external process probe.
+            command = ('sleep 60 & child=$!; '
+                       'IFS= read -r birth < /proc/$child/stat; '
+                       'printf "%s\n%s\n" "$child" "$birth" > child; wait')
+            result = splitting._run(['sh', '-c', command], directory)
             self.assertEqual((result['exit'], result['output']), (None, 'timed out after 1 seconds'))
-            child = int((Path(directory) / 'child').read_text())
-            for _ in range(50):
-                if not alive(child):
-                    break
-                time.sleep(0.1)
-            self.assertFalse(alive(child))
+            child, original = (Path(directory) / 'child').read_text().splitlines()
+            child = int(child)
+            prefix, fields = original.rsplit(') ', 1)
+            self.assertEqual(int(prefix.split(' ', 1)[0]), child)
+            fields = fields.split()
+            self.assertGreaterEqual(len(fields), 20)
+            birth = int(fields[19])  # Kernel field22, recorded before timeout.
+            self.assertGreater(birth, 0)
+            self.assertFalse(_validation_child_alive(child, birth))
+
+    def test_validation_child_oracle_latches_terminal_identity_and_refuses_live_child(self):
+        pid, birth = 117, 91234
+        def row(state, started=birth):
+            # Parenthesized comm deliberately includes ') ' to exercise real framing.
+            return f'{pid} (sleep ) fixture) {state} ' + ' '.join(['0'] * 18 + [str(started)]) + '\n'
+        cases = (
+            ('Z_then_X', (row('Z'), row('X')), False),
+            ('terminal_X', (row('X'),), False),
+            ('Z_then_reused_PID', (row('Z'), row('R', birth + 1)), False),
+            ('already_replaced_birth', (row('R', birth + 1),), False),
+            ('live_same_birth', (row('S'),), True),
+        )
+        for name, observations, expected_alive in cases:
+            with self.subTest(oracle=name):
+                reads, pauses = [], []
+                def read():
+                    value = observations[min(len(reads), len(observations) - 1)]
+                    reads.append(value)
+                    return value
+                alive = _validation_child_alive(pid, birth, read_stat=read, pause=pauses.append)
+                self.assertIs(alive, expected_alive)
+                if not expected_alive:
+                    self.assertEqual(len(reads), 1, 'terminal original identity was reread after release')
+                    self.assertEqual(pauses, [])
+                else:
+                    self.assertEqual(pauses, [0.1] * 50)
+                    self.assertLessEqual(len(reads), 51)
 
     def test_non_utf8_commit_data_and_paths_block_and_dirty_names_stay_encodable(self):
         with tempfile.TemporaryDirectory() as directory:
