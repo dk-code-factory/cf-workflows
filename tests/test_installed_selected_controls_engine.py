@@ -21,7 +21,7 @@ import unittest
 from cf_workflows import admission, dk_pr_fix, package, runtime_package
 from scripts import run_test_pieces as runner
 
-ENGINE_COMMIT = 'ebde0175212c4d491e126f2ccb712753b467751f'
+ENGINE_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
 HOST = r'''import copy
 import hashlib
 from pathlib import Path
