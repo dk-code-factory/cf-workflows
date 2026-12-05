@@ -1,4 +1,4 @@
-"""Two fixed captured public workflows; no caller-selected orchestration.
+"""Three fixed captured public workflows; no caller-selected orchestration.
 
 Requires the separately pinned engine workflow-result API. Scripted port tests
 establish this adapter's contract, not real helper/native runtime qualification.
@@ -32,8 +32,10 @@ class _PublicWorkflowTransport(SemanticTransport):
         self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
         projection = dk_pr_fix.prepared_projection(record)
-        if self.contract.entry == ENTRY:
-            projection['inputs'] = dk_pr_feedback.workflow_projection(ENTRY, projection['inputs'], {})
+        if self.contract.entry in (ENTRY, 'dk-pr-feedback-address'):
+            options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
+            projection['inputs'] = dk_pr_feedback.workflow_projection(self.contract.entry, projection['inputs'],
+                dk_pr_feedback.check_options(self.contract.entry, options))
         try:
             root, identity = derived_package.stage(self.context, self.engine, self.retained_root,
                                                    target=self.contract.workflow, public=True)
@@ -229,6 +231,23 @@ class FeedbackReadTransport(_PublicWorkflowTransport):
         return outputs
 
 
+class FeedbackAddressTransport(FeedbackReadTransport):
+    _entry = 'dk-pr-feedback-address'
+    _scope_error = 'feedback-address scope required'
+
+    def _check_prepared(self, record):
+        admission.require(self.context['skill'] == self._entry, 'target.procedure', 'feedback-address binding required')
+        admission.require(not record['semantic_required'] and not record['custom']['skills'],
+                          'custom', 'the installed feedback-address preset accepts no custom inputs')
+        admission.require(not any(v['effective'] for v in record['effective_permissions'].values()),
+                          'permissions', 'feedback-address accepts no effective remote-write permission')
+        snapshot = dk_pr_fix.prepared_snapshot(record)
+        failure = (dk_pr_fix._constraints({'snapshot': snapshot}, 'fix', 'cf-workflows:' + self._entry) or
+                   dk_pr_feedback._check_plan(self._entry, snapshot))
+        if failure:
+            raise admission.AdmissionError(*failure)
+
+
 class MainTransport(_PublicWorkflowTransport):
     _entry = 'dk-pr-fix'
     _scope_error = 'main scope required'
@@ -251,16 +270,18 @@ class MainTransport(_PublicWorkflowTransport):
 
 def dispatch(context, engine, *, retained_root=None):
     main = context.get('skill') == 'dk-pr-fix'
-    entry = 'dk-pr-fix' if main else ENTRY
+    address = context.get('skill') == 'dk-pr-feedback-address'
+    entry = 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else ENTRY
     admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
                       context['scope']['skill'] == entry, 'dispatcher.scope',
-                      'main scope required' if main else 'feedback-read scope required')
+                      'main scope required' if main else 'feedback-address scope required' if address else 'feedback-read scope required')
     admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
                       'installed main requires the separately pinned workflow-result API' if main else
+                      'installed feedback-address requires the separately pinned workflow-result API' if address else
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = MainTransport if main else FeedbackReadTransport
+    transport_type = MainTransport if main else FeedbackAddressTransport if address else FeedbackReadTransport
     transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
     try:
@@ -273,7 +294,7 @@ def dispatch(context, engine, *, retained_root=None):
                 invocation=copy.deepcopy(inputs.get('invocation')), repository=repository,
                 transport=transport, install=install)
         else:
-            prepared = dk_pr_feedback.preflight(ENTRY, request=copy.deepcopy(inputs['request']),
+            prepared = dk_pr_feedback.preflight(entry, request=copy.deepcopy(inputs['request']),
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
                 invocation=copy.deepcopy(inputs.get('invocation')), options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
                 repository=repository, transport=transport, install=install)

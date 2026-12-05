@@ -24,6 +24,8 @@ class _Contract(NamedTuple):
 
 _CONTRACTS = MappingProxyType({
     ENTRY: _Contract(ENTRY, WORKFLOW, dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
+    'dk-pr-feedback-address': _Contract('dk-pr-feedback-address', 'workflows/feedback-address.yml',
+        dk_pr_feedback.INPUTS + ('validation_commands',), (), ('complete', 'provisional')),
     'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),

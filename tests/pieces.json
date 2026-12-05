@@ -1,6 +1,11 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-feedback-address-admission", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressAdmission"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-address-results", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressResults"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-address-reentry", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressReentry"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-address-generated-hosts", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressGenerated"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-feedback-address-recovery", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-main-admission", "tier": "unit", "selectors": ["test_installed_main_adapter.MainAdmission"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-main-original", "tier": "unit", "selectors": ["test_installed_main_adapter.MainOriginal"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-main-results", "tier": "unit", "selectors": ["test_installed_main_adapter.MainResults"], "timeout_seconds": 30, "requires_engine": false},

@@ -62,8 +62,8 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     if phase == 'run':
-        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-fix'), 'target.procedure',
-                          'installed workflow execution supports only dk-pr-feedback-read and dk-pr-fix')
+        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-fix'), 'target.procedure',
+                          'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address and dk-pr-fix')
         from . import installed_workflows
         return installed_workflows.dispatch(context, engine, retained_root=retained_root)
     # No on-disk configuration path or model process is accepted from the caller.
