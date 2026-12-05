@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-ci-observation-capture", "tier": "unit", "selectors": ["test_installed_ci.CICapture"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-refusals", "tier": "unit", "selectors": ["test_installed_ci.CIRefusals"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-guards", "tier": "unit", "selectors": ["test_installed_ci.CIGuards"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-results", "tier": "unit", "selectors": ["test_installed_ci.CIResults"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-reentry", "tier": "unit", "selectors": ["test_installed_ci.CIReentry"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-generated", "tier": "unit", "selectors": ["test_installed_ci.CIGenerated"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-recovery", "tier": "unit", "selectors": ["test_installed_ci.CIRecovery"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-ci-observation-clock-wiring", "tier": "unit", "selectors": ["test_installed_ci.CIClockWiring"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-capture", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyCapture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-authority", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyAuthority"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-refusals", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyRefusals"], "timeout_seconds": 30, "requires_engine": false},

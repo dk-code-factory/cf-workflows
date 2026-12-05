@@ -28,6 +28,10 @@ _CONTRACTS = MappingProxyType({
         dk_pr_feedback.INPUTS + ('validation_commands',), (), ('complete', 'provisional')),
     'dk-pr-feedback-reply': _Contract('dk-pr-feedback-reply', 'workflows/feedback-reply.yml',
         dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
+    'dk-ci': _Contract('dk-ci', 'workflows/ci.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional')),
     'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -111,7 +115,7 @@ def validate(record, root, scope, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
-    if entry == 'dk-pr-fix':
+    if entry in ('dk-pr-fix', 'dk-ci'):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
         for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
@@ -120,6 +124,13 @@ def validate(record, root, scope, *, archive=False):
             type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
             ('assignment_contract' not in inputs or inputs['assignment_contract'] in
              ('legacy', 'cf-initial-assignment-v1')), at, 'invalid main input projection')
+    if entry == 'dk-ci':
+        admission.require(inputs['tasks'] == [{'stage': 'ci'}] and
+            inputs['finalizers'] == inputs['reviewers'] == [] and inputs['adapters'] == {} and
+            type(inputs['limits'].get('ci_repairs_per_cycle')) is int and
+            inputs['limits']['ci_repairs_per_cycle'] == 0 and
+            all(type(v) is bool and not v for v in inputs['permissions'].values()),
+            at, 'CI observation input projection differs from its fixed preset')
     admission.require(isinstance(inputs['request'], str) and
         re.fullmatch(r'requests/[0-9a-f]{64}\.json', inputs['request']), at,
         'workflow request must retain its original content reference')
