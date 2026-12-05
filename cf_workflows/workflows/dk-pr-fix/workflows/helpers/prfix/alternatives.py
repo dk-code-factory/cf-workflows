@@ -1118,15 +1118,23 @@ def _walk(root, provider, ledger, plan, task, delivered=None):
     from . import app
     from .core import state_directory
     setting = task['alternatives']
-    snapshot = app._snapshot(root, provider, plan)
+    issue = plan.get('kind') == 'issue-alternatives'
+    if issue:
+        from .issue_alternatives import walk_inputs
+        record, pinned, guidance, namespace = walk_inputs(root, ledger, plan)
+        handed = None
+    else:
+        snapshot = app._snapshot(root, provider, plan)
     try:
-        handed = reconciled(_handoff(root, ledger, plan))
-        pinned = pins(root, scope=setting['scope'], pr=plan['pr'], target=snapshot['base'], head=snapshot['head'],
-                      priority=['AGENTS.md'])
+        if not issue:
+            handed = reconciled(_handoff(root, ledger, plan))
+            pinned = pins(root, scope=setting['scope'], pr=plan['pr'], target=snapshot['base'], head=snapshot['head'],
+                          priority=['AGENTS.md'])
     except StageError as error:
         raise ValueError('alternatives inputs: ' + str(error)) from None
     state = state_directory(root)
-    record = pr_ledger(state, setting['scope'], plan['pr'])
+    if not issue:
+        record = pr_ledger(state, setting['scope'], plan['pr'])
     identity = {'entry': 'cf-workflows:' + (setting['entry'] or setting['delegate']),
                 'skill': 'cf-workflows:' + setting['delegate'], 'adapter': task['skill'], 'role': task['definition'],
                 'definition_sha256': task['definition_digest'],
@@ -1136,10 +1144,11 @@ def _walk(root, provider, ledger, plan, task, delivered=None):
     sessions = _Installed(record, delivered)
     walk = Walk(ledger=record, scope=setting['scope'], pins_=pinned, requirements=setting['requirements'],
                 evidence=[], sessions=sessions, request=setting['direct'], identity=identity,
-                values=setting['values'], logical_run=plan['logical_run'], namespace=str(record.path.resolve()),
-                inputs={'instructions': plan['instructions'], 'guidance': snapshot['instructions'],
+                values=setting['values'], logical_run=plan['logical_run'],
+                namespace=namespace if issue else str(record.path.resolve()), persisted=not issue,
+                inputs={'instructions': plan['instructions'], 'guidance': guidance if issue else snapshot['instructions'],
                         'prompts': task.get('prompts', [])},
-                decisions=handed, shared=shared(state, setting['scope'], plan['pr']))
+                decisions=handed, shared=None if issue else shared(state, setting['scope'], plan['pr']))
     try:
         outcome = walk.run(setting['through'], handed)
     except Dispatch as needed:

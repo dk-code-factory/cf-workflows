@@ -4748,6 +4748,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-retained-issuewalk",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_execution.IssueWalk"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-retained-issueauthority",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_execution.IssueAuthority"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-retained-issuedisposition",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_execution.IssueDisposition"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
