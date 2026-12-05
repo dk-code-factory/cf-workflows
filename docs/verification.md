@@ -1,5 +1,14 @@
 # Contracts and inventory verification
 
+The pure installed main-adapter cases in `tests/test_installed_main_adapter.py`
+exercise the fixed `dk-pr-fix` run ingress, full prepared inputs, original-root
+reservation and uncertain-start lookup, typed declared-result readback, and
+backup/restore through a scripted engine port. Four separately selected groups
+retain the existing 30-second unit cap. They preserve the feedback-read contract
+and distinguish engine result-readiness from application readiness. They execute
+no engine, helper, native session, container or provider and establish no full
+default-main completion, both-host runtime, live or release qualification.
+
 `tests/test_installed_plans.py` checks prospective-plan evidence scope and state
 consistency, exact input digest encoding, local constraints and capture drift.
 With `CF_PLAN_ENGINE` set to the recorded pinned CLI,

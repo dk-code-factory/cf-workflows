@@ -1,6 +1,10 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-main-admission", "tier": "unit", "selectors": ["test_installed_main_adapter.MainAdmission"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-original", "tier": "unit", "selectors": ["test_installed_main_adapter.MainOriginal"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-results", "tier": "unit", "selectors": ["test_installed_main_adapter.MainResults"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-recovery", "tier": "unit", "selectors": ["test_installed_main_adapter.MainRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "helper-revalidation-contract", "tier": "unit", "selectors": ["test_helper_revalidation.HelperRevalidation"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "initial-scoped-reuse", "tier": "unit", "selectors": ["test_initial_reuse.ScopedReuse"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-read-admission", "tier": "unit", "selectors": ["test_installed_workflows.FeedbackRead.test_configured_refusal_and_missing_result_port_never_start", "test_installed_workflows.FeedbackRead.test_exact_record_boundary_refuses_before_staging_and_reopens_unattempted", "test_installed_workflows.FeedbackRead.test_large_configuration_refs_bind_full_inputs_without_duplicate_payload", "test_installed_workflows.FeedbackRead.test_original_public_binding_one_start_and_unchanged_reentry", "test_installed_workflows.FeedbackRead.test_other_routes_options_writes_and_unsupported_runtime_refuse_before_start", "test_installed_workflows.FeedbackRead.test_oversized_initial_capture_refuses_before_reservation_or_configured_inspection"], "timeout_seconds": 30, "requires_engine": false},
