@@ -81,9 +81,13 @@ class AddressCodexTerminal(ReadCodexTerminal):
         return executable
 
     def repository_state(self):
-        result=subprocess.run(['git','rev-parse','HEAD','HEAD^{tree}'],cwd=self.workspace,
+        binding=self.receipt['host_tools']['git'];git=Path(binding['path'])
+        self.case.assertEqual(git,git.resolve(strict=True))
+        self.case.assertTrue(git.is_file())
+        self.case.assertEqual(original.digest(git.read_bytes()),binding['sha256'])
+        result=subprocess.run([str(git),'rev-parse','HEAD','HEAD^{tree}'],cwd=self.workspace,
             env=self.environment,capture_output=True,timeout=self.budget(1),check=True)
-        status=subprocess.run(['git','status','--porcelain'],cwd=self.workspace,
+        status=subprocess.run([str(git),'status','--porcelain'],cwd=self.workspace,
             env=self.environment,capture_output=True,timeout=self.budget(1),check=True)
         self.case.assertLessEqual(len(result.stdout)+len(status.stdout),4096)
         self.case.assertEqual(status.stdout,b'')
@@ -121,9 +125,12 @@ class AddressCodexTerminal(ReadCodexTerminal):
         worker_by_id={w['id']:w for w in workers};message_by_worker={m['worker_id']:m for m in messages}
         native_by_claim={r['agent_task']['input']['input']['claim']:r for r in native}
         self.case.assertEqual(len(native_by_claim),3)
+        self.case.assertEqual(len(message_by_worker),3)
+        worker_by_claim={}
         for turn in turns:
             attempt=native_by_claim[turn['assignment']['claim']]
             worker=worker_by_id[attempt['result']['outputs']['agent']]
+            worker_by_claim[turn['assignment']['claim']]=worker
             verify_report_association(self.case,worker,message_by_worker[worker['id']],attempt,turn)
             verify_native_input(self.case,attempt['agent_task']['input'],turn)
             self.case.assertEqual(worker['agent_definition']['bytes'],(self.installed/'workflows/agents/leaf.yaml').read_text())
@@ -146,10 +153,20 @@ class AddressCodexTerminal(ReadCodexTerminal):
         ledger_rows={t:rows(ledger,t) for t in ('claims','submissions','accepted_reports','operations')}
         verify_claims(self.case,ledger_rows['claims'],ledger_rows['accepted_reports'],turns)
         self.case.assertEqual(len(ledger_rows['submissions']),3)
+        accept_by_claim={a['input']['payload']['claim']:a['result']['output'] for a in actions
+                         if a['input'].get('operation','native_accept')=='native_accept'}
+        self.case.assertEqual(set(accept_by_claim),set(worker_by_claim))
         for turn in turns:
             [claim]=[c for c in ledger_rows['claims'] if c['id']==turn['assignment']['claim']]
             [submission]=[r for r in ledger_rows['submissions'] if r['claim_id']==claim['id']]
+            [accepted]=[r for r in ledger_rows['accepted_reports'] if r['reference']==claim['report']]
+            worker=worker_by_claim[claim['id']]
             wrapper=admission.load_json((root/claim['report'].replace('/','-')).read_bytes())
+            self.case.assertEqual((claim['agent'],accepted['agent'],submission['agent'],wrapper['agent']),
+                                  (worker['id'],)*4)
+            output=accept_by_claim[claim['id']]
+            self.case.assertEqual((output['claim'],output['agent'],output['report']),
+                                  (claim['id'],worker['id'],claim['report']))
             self.case.assertEqual((wrapper['agent'],wrapper['claim']),(claim['agent'],claim['id']))
             self.case.assertEqual(wrapper['report'],decoded_report(turn['report']))
             self.case.assertEqual((submission['agent'],submission['round']),(claim['agent'],0))

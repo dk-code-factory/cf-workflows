@@ -41,7 +41,7 @@ def owned_descriptor(path, base):
             os.close(directory); directory = child
             if os.fstat(directory).st_uid != os.getuid():
                 raise ValueError('evidence directory owner differs')
-        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
             raise ValueError('evidence requires one owned regular file')
@@ -228,6 +228,14 @@ class Closure:
                     raise ValueError('known evidence directory entry limit')
         return sorted(entries)
 
+    def reconciliation_sidecar(self, path):
+        descriptor = owned_descriptor(path, self.base)
+        try:
+            if stat.S_IMODE(os.fstat(descriptor).st_mode) != 0o600:
+                raise ValueError('reconciliation sidecar requires private mode')
+        finally:
+            os.close(descriptor)
+
     def reconciliation(self, path, known_ledgers):
         """Only the original decisions Record, bound to its genuine claim ledger."""
         from tests import dk_pr_fix as _helpers  # noqa: F401
@@ -235,6 +243,15 @@ class Closure:
         match = re.fullmatch(r'([0-9a-f]{64})\.reconciliation\.sqlite', path.name)
         if not match or match[1] + '.sqlite' not in known_ledgers:
             raise ValueError('unbound reconciliation coordinate')
+        # SQLite can consult these names while opening the main file. Inspect
+        # every present sidecar first, including ignored DELETE-mode orphans.
+        for suffix in ('-wal', '-shm', '-journal'):
+            sidecar = path.with_name(path.name + suffix)
+            try:
+                sidecar.lstat()
+            except FileNotFoundError:
+                continue
+            self.reconciliation_sidecar(sidecar)
         target = self.backup(path, 'reconciliation-' + path.name)
         with closing(sqlite3.connect(':memory:')) as expected:
             for statement in decisions.SCHEMA.split(';'):
@@ -312,6 +329,7 @@ class Closure:
                 if main.name[:64] + '.sqlite' not in self.logical_runs | set(self.request_coordinates):
                     raise ValueError('unbound reconciliation sidecar')
                 owned_file(main, self.base)
+                self.reconciliation_sidecar(path)
                 continue  # Consistent SQLite backup above owns committed WAL content.
             if re.fullmatch(r'[0-9a-f]{64}\.sqlite-(?:wal|shm|journal)', path.name):
                 continue  # Captured consistently through SQLite backup, never copied raw.
