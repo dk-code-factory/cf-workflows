@@ -372,6 +372,27 @@ another build, assessment or send. Gate answers and GitHub responses are
 scripted, so this piece establishes application-state recovery only. Engine,
 public-host and native-session recovery still need their own evidence.
 
+The public admission envelope supports `phase: run` for the two fixed splitting
+entries. In addition to their existing baseline `options`, these entries alone
+accept the original installed procedure's `rewrite`, `owners` and
+`validation_commands` parameters in `entry_inputs`. These local parameters are
+execution-only; other entries and admission-only phases refuse them. A local
+grant does not enable a remote action, and remote grants do not create local
+rewrite authority. Only each entry's existing publication actions can be
+effective. The original wrapper, assessment adapter, publication stage and
+helper Git/manual-approval procedures remain unchanged.
+
+The `installed-public-splitting` catalog piece runs
+[`PublicSplitting`](../tests/test_installed_splitting.py) with a 30-second limit.
+It requires the workflow-result API and original public-workflow reservation
+and recovery contracts. Scripted ports and real package/request/backup files
+check each entry's generated Codex and Claude package shapes, local parameters,
+separate publication permissions, original lost-start restore and foreign
+retained-state refusal. It does not execute Git operations, a real manual gate,
+native sessions or publication. Literal/configured policy and supplied-skill
+requests stay held at the public boundary until their semantic admission is
+connected; existing installed-helper policy tests remain separate evidence.
+
 ## What remains
 
 - **Runtime.** The installed entries are wired and checked structurally with
@@ -380,8 +401,8 @@ public-host and native-session recovery still need their own evidence.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). No
   release contains them yet, and nothing has run the YAML graph. Both inventory
   rows stay `not_implemented`, and native execution stays pending.
-- **Installed gaps.** The public dispatcher still refuses splitting execution.
-  Literal and configured cleanup policies reach the installed helper, and
+- **Installed gaps.** Public policy/custom-input admission still needs its
+  semantic authority. Literal and configured cleanup policies reach the installed helper, and
   manual approval reaches its original builder in deterministic tests.
   Arbitrary invocation prompts, policy-provider execution, full legacy
   saved-policy resolution and dirty-checkout workflow execution remain

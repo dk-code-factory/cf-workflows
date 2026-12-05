@@ -49,6 +49,11 @@ _CONTRACTS = MappingProxyType({
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
         (), ('complete', 'ready', 'provisional'))
        for entry, adapter in (('dk-plain-english', 'plain-english'), ('dk-asd-ste100', 'asd-ste100'))},
+    **{entry: _Contract(entry, workflow,
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional'))
+       for entry, workflow in (('dk-commit-split', 'workflows/commit-split.yml'), ('dk-pr-split', 'workflows/pr-split.yml'))},
 })
 
 
@@ -133,6 +138,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     if entry in ('dk-plain-english', 'dk-asd-ste100'):
         from . import installed_prose
         installed_prose.check_inputs(entry, inputs)
+    if entry in ('dk-commit-split', 'dk-pr-split'):
+        from . import installed_splitting
+        installed_splitting.check_inputs(entry, inputs)
     if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message'):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
