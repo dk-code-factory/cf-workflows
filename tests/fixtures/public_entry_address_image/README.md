@@ -1,0 +1,1 @@
+Finite address-only scripted GitHub fixture. Two exact GraphQL inputs, one complete empty linked-issue world; no network/provider or runtime qualification. Original P1 stub remains unchanged. Image/producer/runtime IDs are pending separate ROOT approval. The owned descriptor and bounded raw log belong to the later consumer; neither is image authority.

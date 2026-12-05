@@ -4847,6 +4847,127 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "address-phase-evidence-collector",
+      "tier": "unit",
+      "selectors": [
+        "test_address_phase_evidence_collector.Collector"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-linked-image-fixture",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image.AddressImage"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-content-binding",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_binding.AddressImageBinding.test_actual_image_seed_has_local_identity_without_changing_original_commits",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_fixed_eight_file_evidence_and_consumer_source_binding",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_primary_error_unknown_entries_and_default_binding_preserve_owned_evidence"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-owned-witness",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_binding.AddressImageBinding.test_address_reservation_precedes_first_genuine_helper_read_and_closed_stopped_disposition",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_nondefault_binding_keeps_original_three_roles_and_exact_156_request_witness"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-codex-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_image_binding.InstalledPublicAddressImageRuntime.test_codex_original_three_roles_terminal_and_lookup_with_address_image"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-image-claude-terminal-binding",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_generated_claude_preserves_original_method_origins_and_default_host",
+        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_inherited_terminal_protocol_refuses_partial_or_changed_binding"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_image_claude_terminal_binding.InstalledPublicAddressImageClaudeTerminalRuntime.test_claude_original_three_roles_terminal_and_lookup_with_address_image"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-authenticated-hook-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_capture.PhaseCapture"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-certificate",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.PhaseCertificate"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.PhaseRetention"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-codex-full-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.AuthenticatedCodexRuntime"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-phase-claude-full-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.AuthenticatedClaudeRuntime"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-parallel-recorder-codec-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_address_parallel_compat.AddressParallel"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
