@@ -1,4 +1,4 @@
-"""Captured host entry for configuration explanation and shared typed admission.
+"""Captured host entry for configuration inspection and shared typed admission.
 
 Inputs preserve the public workflow's envelope. Its ``input`` object contains
 the original suite request, deployment and captured configuration document.
@@ -37,14 +37,19 @@ def dispatch(context, engine):
                 isinstance(inputs, dict) and inputs.get('mode') == 'change'):
             from . import installed_configuration
             return installed_configuration.dispatch(context, engine)
-        admission.require(context.get('version') == 1 and context.get('skill') == 'dk-config',
-                          'dispatcher', 'only version 1 dk-config inspection is supported')
+        skill = context.get('skill')
+        admission.require(type(context.get('version')) is int and context['version'] == 1 and
+                          skill in ('dk-config', 'dk-repo-onboard'),
+                          'dispatcher', 'only version 1 configuration inspection is supported')
         scope = context['scope']
-        admission.require(isinstance(scope, dict) and scope.get('skill') == 'dk-config',
-                          'dispatcher.scope', 'the enclosing engine scope must select dk-config')
+        admission.require(isinstance(scope, dict) and scope.get('skill') == skill,
+                          'dispatcher.scope', 'the enclosing engine scope must select the public entry')
         inputs = context['request']['inputs']
-        admission.fields(inputs, 'inputs', ('mode', 'prompt', 'input'), ('model', 'turns'))
-        admission.require(inputs['mode'] == 'explain', 'inputs.mode', 'installed changes are not supported')
+        required = ('prompt', 'input') if skill == 'dk-repo-onboard' else ('mode', 'prompt', 'input')
+        optional = ('mode', 'model', 'turns') if skill == 'dk-repo-onboard' else ('model', 'turns')
+        admission.fields(inputs, 'inputs', required, optional)
+        mode = 'onboard' if skill == 'dk-repo-onboard' else 'explain'
+        admission.require(inputs.get('mode', mode) == mode, 'inputs.mode', 'mode differs from the public entry')
         admission.require(isinstance(inputs.get('model', ''), str), 'inputs.model', 'must be text')
         admission.require(inputs.get('turns', 8) == 8 and type(inputs.get('turns', 8)) in (int, float),
                           'inputs.turns', 'this route uses the declared eight-turn bound')
@@ -61,19 +66,29 @@ def dispatch(context, engine):
         admission.require(not request.get('authorizations'), 'request.authorizations',
                           'configuration inspection accepts no remote-write authorization')
         admission.resolve_deployment(payload['deployment'])
-        if payload['configuration'] is not None:
+        if mode == 'onboard':
+            admission.require(payload['configuration'] is None, 'configuration',
+                              'onboarding reads the canonical suite store')
+        elif payload['configuration'] is not None:
             admission.check_configuration(payload['configuration'])
         install = Path(scope['original_root'])
         repository = Path(scope['workspace'])
         # These paths originate in the verified enclosing scope, never request data.
         from .installed_semantics import SemanticTransport
         controls = {'model': inputs['model']} if inputs.get('model') else {}
-        def explain(retained_root=None):
+        def inspect_configuration(retained_root=None):
             transport = SemanticTransport(context, engine, roots={'repository': repository, 'cf-workflows': install},
                                         install=install, retained_root=retained_root, controls=controls,
                                         inspect_only=payload.get('phase') == 'inspect')
+            transport.admission_mode = mode
             invocation = copy.deepcopy(payload.get('invocation'))
             admission.require(invocation is None or isinstance(invocation, dict), 'invocation', 'must be an object')
+            if mode == 'onboard':
+                from .installed_configuration import ConfigurationStore
+                store = ConfigurationStore(transport)
+                return configuration.onboard(request=request, store=store, deployment=payload['deployment'],
+                                             repository=repository, transport=transport, install=install,
+                                             controls=controls, invocation=invocation)
             ledger = None
             if not transport.inspect_only and invocation and invocation.get('prompts'):
                 ledger = transport.deferred_ledger()
@@ -87,8 +102,10 @@ def dispatch(context, engine):
         if payload.get('phase') == 'inspect':
             # Pure inspection needs a derived package, never a retained target journal.
             with tempfile.TemporaryDirectory(prefix='cf-workflows-inspection-') as scratch:
-                return explain(Path(scratch))
-        return explain()
+                return inspect_configuration(Path(scratch))
+        return inspect_configuration()
+    except configuration.SessionPending as pending:
+        return {'status': pending.status, 'session': pending.evidence}
     except BindingError as error:
         return {'status': 'blocked', 'error': {'path': 'installed_session', 'message': str(error)}}
     except acceptance.LedgerError as error:
