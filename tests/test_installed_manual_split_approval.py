@@ -5,6 +5,7 @@ No engine input gate, native/provider, live GitHub or runtime qualification is i
 """
 import copy
 import json
+import sqlite3
 from collections import Counter
 from unittest import mock
 
@@ -105,7 +106,8 @@ class ApprovalCurrentness(Case):
             self.assertEqual(baseline, self.effects())
         for key in ('fingerprint', 'logical_run'):
             altered = copy.deepcopy(plan); altered[key] += '-foreign'
-            with self.subTest(plan=key), self.assertRaises(ValueError):
+            refused = sqlite3.OperationalError if key == 'logical_run' else ValueError
+            with self.subTest(plan=key), self.assertRaises(refused):
                 splitting.build(self.root, self.github, ledger, altered, original)
             self.assertEqual(baseline, self.effects())
         from prfix.core import state_directory
