@@ -366,6 +366,20 @@ class ReadRuntimeContract(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b'outside-body')
 
 
+class DefaultFeedbackFixtureHook(unittest.TestCase):
+    def test_default_hook_keeps_original_read_entry_request_and_provider(self):
+        component = FeedbackBoundary.__new__(FeedbackBoundary)
+        self.assertIs(component.public_fixture(), original)
+        self.assertEqual(component.public_fixture().ENTRY, 'dk-pr-feedback-read')
+        self.assertEqual(component.public_fixture().public_request(), original.public_request())
+        self.assertEqual(component.provider_fixture(), original.FIXTURE / 'hold_codex.py')
+        from tests.public_entry_address_component import AddressCodexTerminal
+        address = AddressCodexTerminal.__new__(AddressCodexTerminal)
+        self.assertEqual(address.public_fixture().ENTRY, 'dk-pr-feedback-address')
+        self.assertEqual(address.provider_fixture().name, 'terminal_codex.py')
+        self.assertIs(component.public_fixture(), original)
+
+
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_F03F_RUN_BOUNDARIES') == '1',
                      'explicit reviewed public-boundary execution authorization required')
 class InstalledPublicReadRuntime(unittest.TestCase):
