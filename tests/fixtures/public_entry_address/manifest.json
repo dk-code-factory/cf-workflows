@@ -32,7 +32,7 @@
   "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
   "files": {
     "README.md": "de30f2f99ee2c386983d9eb895848694aee4f71ac3b675a771734f2c6fb80f4a",
-    "contract.json": "6a21a27e93af830c5bfbbfa99f2747ec00cb0f2ba5510b780f2304c5c6dfde5f",
+    "contract.json": "b3d55cf0ee353deb4eec587a1cd95c70b79be5e3b22787920ebd5a532df7ddb6",
     "terminal_codex.py": "1ebb9b12b8845d66de6cfeb9fb3087f99f192988f24ac17b7c61d8bf9ce298f1"
   }
 }
