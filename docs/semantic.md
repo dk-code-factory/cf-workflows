@@ -278,3 +278,12 @@ no durable application or controller state. Main-target procedures retain their
 actual local presets and stop before the validator with the precise #258 binding
 blocker. This infrastructure and the bounded explanation evidence do not complete
 issue #12's full installed all-entry acceptance or qualify a real provider.
+
+The internal native-control source projection can retain an effort definition for
+one original reviewer occurrence. It preserves the requested model and effort,
+base role, original task identity and current package bytes. This projection is
+inspection data: its manifest has `execution_authority: false`, and both public
+semantic admission and the retained helper's preclaim boundary keep controlled
+execution on HOLD. It does not prove that a provider applied the request. Native
+worker/attempt/message acceptance, continuation and specialization recovery
+support require separate evidence and integration before that HOLD can change.

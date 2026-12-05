@@ -4838,6 +4838,16 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-projection",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_projection.NativeControlProjection",
+        "test_native_control_projection.ProjectionSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
