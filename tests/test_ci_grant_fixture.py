@@ -5,6 +5,7 @@ Git seed, helper preparation/acceptance and SQLite state are genuine.
 """
 import copy
 import importlib.util
+import inspect
 import json
 import os
 from pathlib import Path
@@ -85,7 +86,14 @@ class Fixture(unittest.TestCase):
         self.assertEqual(set(kwargs), {'env', 'export_deadline'} if argv[:2] == ['gh', 'api'] else {'env'})
         if argv[:2] == ['gh', 'api']: self.assertIs(kwargs['export_deadline'], True)
         self.calls.append((copy.deepcopy(argv), data))
-        return stub.execute(argv[1:], data or b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+        # This direct SCRIPTED port bypasses real run's child environment export.
+        # Derive its same command end once from the actual original signature.
+        end = None
+        if kwargs.get('export_deadline') is True:
+            timeout = inspect.signature(self.original_run).parameters['timeout'].default
+            end = str(int((time.monotonic() + timeout) * 1000000000))
+        return stub.execute(argv[1:], data or b'', descriptor=self.descriptor, manifests=FIXTURE,
+                            log=self.log, command_deadline_ns=end)
 
     def rows(self):
         return [stub.decode(line) for line in self.log.read_bytes().splitlines()]
