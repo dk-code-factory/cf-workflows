@@ -310,7 +310,168 @@ def _check_ci_registry(db):
             raise RecoveryError('CI registry primary-key index differs')
 
 
-def check_store(path, name, relative=None, *, _installed_root=None):
+def _issue_plan(namespace, reference):
+    """Read only the F11 marker's canonical artifact beneath its audited namespace."""
+    if not isinstance(reference, str) or not re.fullmatch(r'artifacts/[0-9a-f]{64}\.json', reference):
+        raise RecoveryError('repository run needs an owned plan artifact')
+    namespace = Path(namespace)
+    if not namespace.is_absolute() or '..' in namespace.parts:
+        raise RecoveryError('repository run namespace must be an absolute owned coordinate')
+    held, names = [], []
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid
+    try:
+        held.append(os.open('/', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW))
+        for number, part in enumerate((*namespace.parts[1:], 'artifacts')):
+            parent = held[-1]
+            descriptor = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            held.append(descriptor)
+            info = os.fstat(descriptor)
+            if number >= len(namespace.parts) - 2 and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise RecoveryError('repository plan directories must be private and owned')
+            names.append((parent, part, descriptor, identity(info)))
+        name = reference.split('/')[1]
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=held[-1])
+        held.append(descriptor)
+        before = os.fstat(descriptor)
+        def regular(info):
+            return (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_nlink == 1
+                    and not info.st_mode & 0o077 and info.st_mode & 0o7000 == 0
+                    and 0 < info.st_size <= 16 << 20)
+        if not regular(before):
+            raise RecoveryError('repository plan must be one private bounded regular file')
+        chunks, size = [], 0
+        while True:
+            raw = os.read(descriptor, min(65536, (16 << 20) + 1 - size))
+            if not raw:
+                break
+            chunks.append(raw); size += len(raw)
+            if size > 16 << 20:
+                raise RecoveryError('repository plan exceeds 16 MiB')
+        after = os.fstat(descriptor)
+        named = os.stat(name, dir_fd=held[-2], follow_symlinks=False)
+        version = lambda s: (*identity(s), s.st_nlink, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+        if not regular(after) or version(before) != version(after) or version(after) != version(named):
+            raise RecoveryError('repository plan changed while being read')
+        for parent, part, child, original in names:
+            if (identity(os.fstat(child)) != original or
+                    identity(os.stat(part, dir_fd=parent, follow_symlinks=False)) != original):
+                raise RecoveryError('repository plan directory association changed')
+        raw = b''.join(chunks)
+        value = json.loads(raw)
+        if (raw != admission.canonical(value) or hashlib.sha256(raw).hexdigest() != Path(reference).stem):
+            raise RecoveryError('repository plan is not its canonical content-addressed artifact')
+        return value
+    except (OSError, ValueError, TypeError, RecursionError) as error:
+        raise RecoveryError('unreadable repository plan: ' + str(error)) from error
+    finally:
+        for descriptor in reversed(held):
+            os.close(descriptor)
+
+
+def _issue_identity(plan):
+    """Decode accepted F11 identity only; current compiler/native validity stays separate."""
+    admission.fields(plan, 'issue plan', ('format', 'mode', 'logical_run', 'pr', 'instructions',
+        'options', 'settings', 'runtime', 'execution_fingerprint', 'turns', 'authorizations', 'limits',
+        'tasks', 'stages', 'resources', 'definitions', 'review_contract', 'kind', 'repository',
+        'issue_request', 'issue_subject', 'helper_manifest', 'snapshot', 'fingerprint'), ('assignment_contract',))
+    subject, request = plan['issue_subject'], plan['issue_request']
+    admission.fields(subject, 'issue subject', ('kind', 'repository', 'root', 'request', 'controls',
+                                               'execution_fingerprint', 'capture'))
+    admission.fields(request, 'issue request', ('repository', 'instructions'), ('logical_run', 'authorizations'))
+    repository, run, execution = plan['repository'], plan['logical_run'], plan['execution_fingerprint']
+    controls = subject['controls']
+    if (plan['format'] != 'cf-workflows-dk-pr-fix-v1' or plan['kind'] != 'issue-alternatives'
+            or plan['pr'] is not None or plan['mode'] != 'review' or plan['authorizations'] != {}
+            or plan.get('assignment_contract', 'legacy') != 'legacy'
+            or not isinstance(run, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', run)
+            or not isinstance(repository, str) or not admission.REPOSITORY.fullmatch(repository)
+            or not isinstance(execution, str) or not execution.strip() or '\0' in execution
+            or plan['runtime'] != {'execution_fingerprint': execution}
+            or plan['fingerprint'] != admission.digest({k: v for k, v in plan.items() if k != 'fingerprint'})
+            or subject['kind'] != 'issue-alternatives-subject-v1' or subject['repository'] != repository
+            or request['repository'] != repository or request != subject['request']
+            or request['instructions'] != plan['instructions'] or not isinstance(plan['instructions'], str)
+            or not plan['instructions'].strip() or request.get('authorizations', {}) != {}
+            or subject['execution_fingerprint'] != execution
+            or not isinstance(subject['root'], str) or not subject['root'].startswith('/')
+            or not isinstance(controls, dict) or controls.get('entry') not in ('dk-issue-alternatives', 'dk-alternatives-review')
+            or controls.get('mode') != 'review' or controls.get('assignment_contract', 'legacy') != 'legacy'
+            or any(controls.get(k) for k in ('finalizers', 'reviewers', 'permissions', 'prompts', 'policy',
+                                            'validation_commands', 'supplied_bindings'))
+            or any(not isinstance(plan[k], dict) for k in ('options', 'settings', 'limits', 'resources'))
+            or plan['settings'] != controls.get('settings', {})
+            or run != request.get('logical_run', 'issue_' + admission.digest(subject)[:64])):
+        raise RecoveryError('repository issue plan identity association differs')
+    capture = subject['capture']
+    admission.fields(capture, 'issue capture', ('target', 'target_tree', 'pins', 'guidance', 'resource_digests', 'dirty'))
+    pins = capture['pins']
+    admission.fields(pins, 'issue pins', ('target', 'head', 'pr', 'changed', 'readable', 'gaps'))
+    hashes = plan['helper_manifest']
+    definitions = plan['definitions']
+    if (plan['snapshot'] != capture or capture['dirty'] is not False
+            or any(not isinstance(capture[k], str) or not re.fullmatch('[0-9a-f]{40}', capture[k])
+                   for k in ('target', 'target_tree'))
+            or pins['target'] != capture['target'] or pins['head'] != capture['target']
+            or pins['pr'] is not None or pins['changed'] != []
+            or not isinstance(pins['readable'], dict) or len(pins['readable']) > 4096
+            or not isinstance(pins['gaps'], list) or not isinstance(capture['guidance'], dict)
+            or plan['resources'] != capture['resource_digests']
+            or not isinstance(hashes, dict) or not hashes or len(hashes) > 4096
+            or any(not isinstance(k, str) or not k or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
+                   for k, v in hashes.items())
+            or not isinstance(definitions, dict) or set(definitions) != {'leaf', 'reviewer', 'verifier', 'fixer', 'audience'}
+            or any(not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v) for v in definitions.values())
+            or not isinstance(plan['tasks'], list) or len(plan['tasks']) != 1
+            or not isinstance(plan['stages'], list) or len(plan['stages']) != 1):
+        raise RecoveryError('repository issue plan retained capture differs')
+    for path, record in capture['guidance'].items():
+        admission.fields(record, 'issue guidance', ('sha256', 'text'))
+        if (not isinstance(path, str) or Path(path).name != 'AGENTS.md'
+                or not isinstance(record['text'], str)
+                or hashlib.sha256(record['text'].encode()).hexdigest() != record['sha256']):
+            raise RecoveryError('repository issue guidance association differs')
+    if (not isinstance(capture['resource_digests'], dict) or
+            any(not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
+                for k, v in capture['resource_digests'].items()) or
+            any(not isinstance(k, str) or not k.startswith('git:') or not isinstance(v, str)
+                or not re.fullmatch('[0-9a-f]{40}', v) for k, v in pins['readable'].items())):
+        raise RecoveryError('repository issue input digests differ')
+    task, stage = plan['tasks'][0], plan['stages'][0]
+    if (not isinstance(task, dict) or task.get('kind') != 'alternatives' or task.get('writes') is not False
+            or task.get('skill') != 'issue-alternatives'
+            or not isinstance(task.get('alternatives'), dict)
+            or any(task['alternatives'].get(k) != v for k, v in
+                   [('entry', controls['entry']), ('delegate', 'dk-issue-alternatives'),
+                    ('scope', 'whole-problem'), ('through', 'analysis'), ('caller', None)])
+            or task.get('implementation') != admission.digest(hashes) or task.get('runtime_fingerprint') != execution
+            or task.get('definition') not in definitions or task.get('definition_digest') != definitions[task['definition']]
+            or not isinstance(stage, dict) or (stage.get('kind'), stage.get('phase')) != ('alternatives', 'tasks')):
+        raise RecoveryError('repository issue plan compiler association differs')
+    return run
+
+
+def _run_identity(db, path, namespace):
+    runs = [row[0] for row in db.execute('SELECT id FROM groups')]
+    has_operations = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'").fetchone()
+    markers = db.execute("SELECT id,kind,input,state,result FROM operations WHERE kind IN "
+                         "('issue_prepare_binding','drafting_prepare_binding')").fetchall() if has_operations else []
+    if len(runs) == 1 and not markers:
+        run = runs[0]  # Original PR ledgers retain their original identity rule.
+    elif not runs and len(markers) == 1 and markers[0][1] == 'issue_prepare_binding':
+        ident, kind, fingerprint, state, reference = markers[0]
+        plan = _issue_plan(namespace, reference)
+        run = _issue_identity(plan)
+        if (ident != admission.digest([kind, run]) or fingerprint != plan['fingerprint'] or state != 'complete'):
+            raise RecoveryError('repository run ownership marker differs')
+    else:
+        raise RecoveryError('logical-run ledger requires one original group or one F11 ownership marker')
+    if hashlib.sha256(run.encode()).hexdigest() != Path(path).stem:
+        raise RecoveryError('logical-run ledger identity differs from its name: ' + str(path))
+    return run
+
+
+def check_store(path, name, relative=None, *, _installed_root=None, _run_root=None):
     """Integrity, identity, justified tables and schema version of one store; returns its version."""
     spec = STORES[name]
     try:
@@ -337,9 +498,7 @@ def check_store(path, name, relative=None, *, _installed_root=None):
                 scope,selected,has_selected=installed_recovery.installed_selected_state.audit(owned,archive=True)
                 installed_recovery.index(db,Path(relative or path).parents[1],scope,selected if has_selected else None)
             if name == 'run':
-                runs = [row[0] for row in db.execute('SELECT id FROM groups')] if 'groups' in tables else []
-                if len(runs) != 1 or hashlib.sha256(runs[0].encode()).hexdigest() != Path(path).stem:
-                    raise RecoveryError('logical-run ledger identity differs from its name: ' + str(relative or path))
+                _run_identity(db, path, Path(_run_root) if _run_root is not None else Path(path).absolute().parents[1])
         finally:
             db.close()
     except (sqlite3.DatabaseError, ValueError, KeyError, TypeError, BindingError) as error:
@@ -526,6 +685,40 @@ def _snapshot(home, target, attempts, *, allow_upgrade=False):
         raise RecoveryError('state could not be snapshotted: ' + str(error)) from error
 
 
+def _private_run_copy(target, namespace, created):
+    """Normalize only this attempt's new output namespace through held owned directories."""
+    held, names = [], []
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_nlink, info.st_uid
+    try:
+        root = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        held.append(root)
+        if (identity(os.fstat(root))[:2] != created or
+                os.fstat(root).st_uid != os.getuid() or os.fstat(root).st_mode & 0o077):
+            raise RecoveryError('new backup output directory association differs')
+        for part in namespace.relative_to(target).parts:
+            parent = held[-1]
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            held.append(child)
+            info = os.fstat(child)
+            if info.st_uid != os.getuid() or info.st_nlink < 2:
+                raise RecoveryError('new backup namespace is not an owned directory')
+            names.append((parent, part, child, identity(info)))
+        def associated():
+            if ((target.lstat().st_dev, target.lstat().st_ino) != created or target.is_symlink()):
+                raise RecoveryError('new backup output directory changed')
+            for parent, part, child, original in names:
+                named = os.stat(part, dir_fd=parent, follow_symlinks=False)
+                if not stat.S_ISDIR(named.st_mode) or identity(named) != original or identity(os.fstat(child)) != original:
+                    raise RecoveryError('new backup namespace association changed')
+        associated()
+        os.fchmod(held[-1], 0o700)
+        associated()
+    finally:
+        for descriptor in reversed(held):
+            os.close(descriptor)
+
+
 def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
     for _ in range(attempts):
         probes, sources = [], []
@@ -558,6 +751,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             if target.exists():
                 shutil.rmtree(target)
             target.mkdir(mode=0o700)
+            output_identity = (target.lstat().st_dev, target.lstat().st_ino)
             for relative in directories:
                 (target / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
             versions = {}
@@ -571,8 +765,13 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 finally:
                     copy.close()
                 os.chmod(path, 0o600)
+                if stores[relative] == 'run' and not source.execute('SELECT 1 FROM groups LIMIT 1').fetchone():
+                    # mkdir(parents=True) does not apply its private mode to intermediate parents.
+                    # This is this attempt's new output namespace, never the source namespace.
+                    _private_run_copy(target, path.parents[1], output_identity)
                 versions[relative] = check_store(path,stores[relative],relative,
-                    _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None)
+                    _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
+                    _run_root=paths[relative].parents[1] if stores[relative]=='run' else None)
             order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
@@ -1000,7 +1199,8 @@ def verify(source):
             copy = Path(scratch) / Path(relative).name
             shutil.copyfile(state / relative, copy)
             if check_store(copy,record['store'],relative,
-                _installed_root=(state/relative).parents[1] if record['store']=='installed_semantic' else None) != record['schema_version']:
+                _installed_root=(state/relative).parents[1] if record['store']=='installed_semantic' else None,
+                _run_root=(state/relative).parents[1] if record['store']=='run' else None) != record['schema_version']:
                 raise RecoveryError('backup store version differs from its manifest: ' + relative)
     for relative, record in manifest['files'].items():
         if found['files'][relative] != record['file']:
@@ -1061,7 +1261,7 @@ def unsettled(state):
                 db = _connect(copy)
                 try:
                     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                    [run] = [row[0] for row in db.execute('SELECT id FROM groups')]
+                    run = _run_identity(db, path, root)
                     marks = ', '.join('?' * len(UNSETTLED_CLAIMS))
                     claims = [row[0] for row in db.execute(f'SELECT id FROM claims WHERE state IN ({marks}) ORDER BY id',
                                                            UNSETTLED_CLAIMS)] if 'claims' in tables else []
@@ -1273,7 +1473,7 @@ def _migrate_run(path, install):
     """Open a logical-run ledger with the installed helpers, which migrate it in one transaction."""
     db = _connect(path)
     try:
-        [run] = [row[0] for row in db.execute('SELECT id FROM groups')]
+        run = _run_identity(db, path, Path(path).absolute().parents[1])
     finally:
         db.close()
     namespace = Path(path).parents[1]
