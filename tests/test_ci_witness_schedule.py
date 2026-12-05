@@ -34,7 +34,7 @@ class ClosedCISchedule(Fixture):
         return c, commands
 
     def emit_order(self, c, commands, order):
-        manifest = admission.load_json((FIXTURE / 'manifest.json').read_bytes())
+        manifest = admission.load_json((FIXTURE / 'ci-success-v1.json').read_bytes())
         for index in order:
             argv = commands[index]
             body = admission.canonical(manifest['graphql']['input']) if argv[4:6] == ('POST', 'graphql') else b''
