@@ -4820,6 +4820,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-original-journal",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalJournal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-holds",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalHolds"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalRecovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

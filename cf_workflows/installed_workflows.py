@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from . import admission, derived_package, dk_ci, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state
+from . import admission, derived_package, dk_ci, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state, installed_issue_journal
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -19,7 +19,9 @@ WORKFLOW = 'workflows/feedback-read.yml'
 
 class _PublicWorkflowTransport(SemanticTransport):
     def __init__(self, context, *args, **kwargs):
-        self.contract = installed_workflow_state.contract(context['scope']['skill'])
+        self.contract = (installed_workflow_state._issue_contract(context['scope']['skill'])
+            if context['scope']['skill'] in installed_issue_journal.ENTRIES else
+            installed_workflow_state.contract(context['scope']['skill']))
         admission.require(context['skill'] == self.contract.entry == self._entry,
                           'dispatcher.scope', self._scope_error)
         super().__init__(context, *args, **kwargs)
@@ -31,7 +33,11 @@ class _PublicWorkflowTransport(SemanticTransport):
         record = prepared['prepared']
         self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
-        projection = dk_pr_fix.prepared_projection(record)
+        projection = dk_pr_fix.prepared_projection(record, repository_only=True) if self.contract.entry in (
+            installed_issue_journal.ENTRIES) else dk_pr_fix.prepared_projection(record)
+        if self.contract.entry in installed_issue_journal.ENTRIES:
+            original = installed_issue_journal.reserve(self, projection)
+            projection['inputs']['owner_nonce'] = original['issue']['nonce']
         if self.contract.entry in (ENTRY, 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
             projection['inputs'] = dk_pr_feedback.workflow_projection(self.contract.entry, projection['inputs'],
@@ -119,6 +125,12 @@ class _PublicWorkflowTransport(SemanticTransport):
         self.check_enclosing_scope(reserve=False)
         directory = self.retained_root / 'workflows'
         path = directory / (self.request_key + '.json')
+        if self.contract.entry in installed_issue_journal.ENTRIES:
+            if not os.path.lexists(path):
+                installed_issue_journal._H.require(not os.path.lexists(self.retained_root / 'outer-request.json'),
+                    'original ISSUE index missing; restore original state')
+                return None
+            return installed_issue_journal.resume(self)
         if not os.path.lexists(path):
             return None
         # Validate the directory chain before creating/opening its lock.
@@ -171,7 +183,7 @@ class _PublicWorkflowTransport(SemanticTransport):
         return response
 
     def execute(self, prepared):
-        self.check_enclosing_scope(reserve=True)
+        self.check_enclosing_scope(reserve=False if self.contract.entry in installed_issue_journal.ENTRIES else True)
         directory = derived_package.safe_directory(self.retained_root / 'workflows')
         path = directory / (self.request_key + '.json')
         with derived_package.lock(directory / (self.request_key + '.lock')):
@@ -180,17 +192,23 @@ class _PublicWorkflowTransport(SemanticTransport):
                        'workflow': copy.deepcopy(workflow), 'pure': self.pure,
                        'request_inputs_digest': admission.digest(self.context['request']['inputs']),
                        'identity': copy.deepcopy(self.identity)}
-            if os.path.lexists(path):
-                saved = derived_package.read(path)
-                installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
-                admission.require(saved['binding'] == binding,
-                    'workflow_reservation', 'original workflow request or capture changed')
+            if self.contract.entry in installed_issue_journal.ENTRIES:
+                saved = installed_issue_journal.for_execute(self, binding)
+                if saved['attempted']:
+                    return installed_issue_journal._lookup(self, saved)
                 workflow = saved['workflow']
             else:
-                saved = {'schema_version': 1, 'kind': 'installed_workflow_request',
-                         'binding': binding, 'workflow': workflow, 'attempted': False}
-                installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
-                derived_package.write(path, saved)
+                if os.path.lexists(path):
+                    saved = derived_package.read(path)
+                    installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
+                    admission.require(saved['binding'] == binding,
+                        'workflow_reservation', 'original workflow request or capture changed')
+                    workflow = saved['workflow']
+                else:
+                    saved = {'schema_version': 1, 'kind': 'installed_workflow_request',
+                             'binding': binding, 'workflow': workflow, 'attempted': False}
+                    installed_workflow_state.validate(saved, self.retained_root, self.context['scope'])
+                    derived_package.write(path, saved)
             if not saved['attempted']:
                 plan = self.engine.inspect_workflow(workflow=copy.deepcopy(workflow))
                 plan = installed_workflow_state.configured(plan, self.pure)
@@ -198,11 +216,19 @@ class _PublicWorkflowTransport(SemanticTransport):
                 attempted = {**saved, 'workflow': workflow, 'configured': plan, 'attempted': True}
                 # Check the exact bytes the existing bounded reader will reopen,
                 # before staging the private request or attempting any start.
-                installed_workflow_state.validate(attempted, self.retained_root, self.context['scope'])
+                if self.contract.entry in installed_issue_journal.ENTRIES:
+                    installed_workflow_state._issue_attempt(attempted, self.retained_root, self.context['scope'])
+                else:
+                    installed_workflow_state.validate(attempted, self.retained_root, self.context['scope'])
                 # Stage only the existing preflight's private request, never an
                 # arbitrary assignment or workflow. Persist before one start.
+                if self.contract.entry in installed_issue_journal.ENTRIES:
+                    installed_issue_journal.check_request(self, prepared)
                 dk_pr_fix.stage_request(prepared)
-                derived_package.write(path, attempted)
+                if self.contract.entry in installed_issue_journal.ENTRIES:
+                    installed_issue_journal.commit(self, attempted)
+                else:
+                    derived_package.write(path, attempted)
                 try:
                     run = self.engine.start_workflow(workflow=copy.deepcopy(workflow))
                 except Exception:
