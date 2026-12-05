@@ -10,7 +10,7 @@ from test_dk_pr_fix_drafting import message
 from test_dk_pr_review import AGENTS
 import action
 from prfix import app, repository_drafting
-from prfix.core import Ledger, artifact, read_artifact, digest, canonical
+from prfix.core import Ledger, artifact, read_artifact, digest, canonical, state_directory
 
 
 class RepositoryCase(Fixture):
@@ -39,7 +39,7 @@ class RepositoryCase(Fixture):
         report = self.report(complete=complete, deliverables={'draft':message(
             text='Describe the local changes\n\nRetain the staged and unstaged input.\n', included=('code.py','new.txt'))})
         if not complete:
-            report['checklist'][0]['status']='pending';report['checklist'][0]['evidence']=[]
+            report['checklist'][0]['status']='incomplete';report['checklist'][0]['evidence']=[]
         outputs = {k:{'status':'skipped','output':{}} for k in ('initial','retry','checklist')}
         outputs[mode] = {'status':'succeeded','output':{'agent':AGENTS[0],'report':report,
             'status':'succeeded','error':None,'failure_class':None,'unsafe_failure_class':None}}
@@ -145,7 +145,7 @@ class RepositoryAssociations(RepositoryCase):
                         delivered=copy.deepcopy(claimed['task_input']);delivered['invocation']+=1
                         ledger.db.execute('UPDATE claims SET assignment=?',(artifact(self.root,delivered),))
                     if injury=='missing-wrapper':
-                        path=ledger.root/accepted['output']['report'];hidden=path.with_suffix('.held');path.rename(hidden)
+                        path=state_directory(self.root)/accepted['output']['report'];hidden=path.with_suffix('.held');path.rename(hidden)
                     try:
                         with self.assertRaises((ValueError,FileNotFoundError)):
                             self.invoke('task_status',{'claim':claimed['claim']},key='bad-'+injury)
