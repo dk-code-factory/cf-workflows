@@ -1,0 +1,84 @@
+{
+  "status": "PASS_SEVEN_FILES_CONTENT_ONLY",
+  "seconds": 0.7011124949785881,
+  "source": {
+    "commit": "e38de204dfc797b37c0ee7cbe94ab6877dfedd81",
+    "fingerprint": "4daa17ad22db20ec55a4830a7034a5488933803311c1ad8c6c41d20f098b2210",
+    "runtime_qualification": false,
+    "mechanical_ROOT_verification_pending": true
+  },
+  "image_id": "bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
+  "RepoDigests": [
+    "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11"
+  ],
+  "content": {
+    "PATH": "/fixture/bin:/usr/local/bin:/usr/bin:/bin",
+    "content_only": true,
+    "files": {
+      "/bin/gh": {
+        "bytes": 10067,
+        "gid": 0,
+        "mode": 365,
+        "sha256": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
+        "uid": 0
+      },
+      "/fixture/bin/gh": {
+        "bytes": 10067,
+        "gid": 0,
+        "mode": 365,
+        "sha256": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
+        "uid": 0
+      },
+      "/fixture/ci-grant/ci-failure-v1.json": {
+        "bytes": 3808,
+        "gid": 0,
+        "mode": 292,
+        "sha256": "081d74ef00aae1993ffd2d3e8306da25ab089d7cae2f2ab1c18bd5e3fe81137d",
+        "uid": 0
+      },
+      "/fixture/ci-grant/ci-success-v1.json": {
+        "bytes": 3582,
+        "gid": 0,
+        "mode": 292,
+        "sha256": "d81563db1980cb4f2ba43594ddac4891405201134e077c0c51ac1603a0d3b106",
+        "uid": 0
+      },
+      "/fixture/ci-grant/reply-held-v1.json": {
+        "bytes": 1993,
+        "gid": 0,
+        "mode": 292,
+        "sha256": "7c9ac1fb8b237a29c645c3d6f805a3cb910cc9391925562d8dd198a4b515de25",
+        "uid": 0
+      },
+      "/usr/bin/gh": {
+        "bytes": 10067,
+        "gid": 0,
+        "mode": 365,
+        "sha256": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
+        "uid": 0
+      },
+      "/usr/local/bin/gh": {
+        "bytes": 10067,
+        "gid": 0,
+        "mode": 365,
+        "sha256": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
+        "uid": 0
+      }
+    },
+    "fixture_executed": false
+  },
+  "owned_CID": null,
+  "cleanup": {
+    "fixed_name_absent": true,
+    "original_parent_both_refs_config_layers_history_unchanged": true
+  },
+  "primary_failure_type": null,
+  "primary_failure_frames": [],
+  "cleanup_failure_type": null,
+  "cleanup_failure_frames": [],
+  "all_children_reaped_groups_empty": true,
+  "application_runtime_qualification": false,
+  "fixture_or_helpers_executed": false,
+  "automatic_retries": 0,
+  "images_deleted": false
+}
