@@ -421,6 +421,24 @@ class Compatibility(Installed):
 
 
 class Composition(Installed):
+    def setUp(self):
+        super().setUp()
+        original = self.github.request
+
+        def request(method, path, payload=None):
+            from prfix.decisions import ISSUE_QUERY
+            if (method, path, payload) == ('POST', 'graphql', {'query': ISSUE_QUERY,
+                    'variables': {'owner': 'owner', 'name': 'repo', 'number': 7}}):
+                repo = {'id': 'R_fixture', 'nameWithOwner': 'owner/repo', 'url': 'https://github.com/owner/repo'}
+                return {'data': {'repository': {**repo, 'pullRequest': {
+                    'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 7, 'url': 'https://github.com/owner/repo/pull/7',
+                    'headRefOid': self.github.evidence['metadata']['head']['sha'], 'repository': repo,
+                    'closingIssuesReferences': {'totalCount': 0, 'nodes': [], 'pageInfo': {
+                        'hasNextPage': False, 'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
+            return original(method, path, payload)
+
+        self.github.request = request
+
     def test_fix_route_hands_settled_choices_to_its_fix_occurrences(self):
         tasks = ['issue-alternatives', 'address-feedback']
         settings = {'alternatives': {'requirements': ISSUE}}

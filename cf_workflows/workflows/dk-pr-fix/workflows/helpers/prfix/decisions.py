@@ -30,6 +30,7 @@ Nothing here starts a session, writes Git or publishes. Original role prompts
 and options come from the pinned dk-workflows baseline (MIT; see
 licenses/dk-workflows-MIT.txt).
 """
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -81,6 +82,7 @@ MAX_ITEMS = 256
 # Every source the run captured is reconciled: capture reads at most MAX_PAGES pages of 100 comments, reviews
 # and inline comments each (capture.py), plus the PR body and the request, with MAX_ITEMS left for answers.
 MAX_SOURCES = 3 * MAX_PAGES * 100 + 2 + MAX_ITEMS
+MAX_ISSUE_SOURCES = 8 * (1 + 100)  # Additional issue bodies/comments only; ordinary sources keep their cap.
 MAX_TEXT = 64 << 10
 SCHEMA_VERSION = 1
 LEDGER_KIND = 'decisions_reconciliation'
@@ -132,6 +134,156 @@ def fields(value, path, required, optional=()):
     missing = set(required) - set(value)
     require(not missing, path, 'missing field(s): ' + ', '.join(sorted(missing)))
     return value
+
+
+
+
+# -- Bounded linked closing issues (decisions only) -----------------------------------------------
+
+ISSUE_QUERY = 'query LinkedDecisionIssues($owner: String!, $name: String!, $number: Int!) {\n  repository(owner: $owner, name: $name, followRenames: false) {\n    id nameWithOwner url\n    pullRequest(number: $number) {\n      id fullDatabaseId number url headRefOid\n      repository { id nameWithOwner url }\n      closingIssuesReferences(first: 9, excludeUserLinked: false, userLinkedOnly: false,\n                              orderBy: {field: CREATED_AT, direction: ASC}) {\n        totalCount\n        pageInfo { hasNextPage hasPreviousPage startCursor endCursor }\n        nodes {\n          id fullDatabaseId number url\n          repository { id nameWithOwner url }\n          body author { ...DecisionIssueActor } authorAssociation createdAt updatedAt\n          comments(first: 100, orderBy: {field: UPDATED_AT, direction: ASC}) {\n            totalCount\n            pageInfo { hasNextPage hasPreviousPage startCursor endCursor }\n            nodes {\n              id fullDatabaseId url body\n              author { ...DecisionIssueActor } authorAssociation createdAt updatedAt\n              repository { id nameWithOwner url }\n              issue { id fullDatabaseId number url repository { id nameWithOwner url } }\n            }\n          }\n        }\n      }\n    }\n  }\n}\nfragment DecisionIssueActor on Actor {\n  __typename login url\n  ... on User { id databaseId }\n  ... on Bot { id databaseId }\n}\n'
+
+
+def _issue_capture(pr, response, head):
+    """Validate both service observations and replay the exact retained evidence without IO."""
+    try:
+        return _normalize_issues(pr, response, head)
+    except (KeyError, TypeError, AttributeError, UnicodeError) as error:
+        raise DecisionError('decision_issues', 'malformed linked issue evidence') from error
+
+
+def _normalize_issues(pr, response, head):
+    path = 'decision_issues'
+    fields(response, path, ('data',), ('errors',))
+    require('errors' not in response or type(response['errors']) is list and not response['errors'],
+            path, 'complete GraphQL result required')
+    data = fields(response['data'], path, ('repository',))
+    repo = fields(data['repository'], path, ('id', 'nameWithOwner', 'url', 'pullRequest'))
+    expected_url = 'https://' + pr['host'] + '/' + pr['owner'] + '/' + pr['name']
+
+    def string(value, limit=256):
+        text(value, path, limit)
+        require(not any(ord(c) < 32 for c in value), path, 'control character in identity')
+        return value
+
+    def integer(value, maximum):
+        require(type(value) is int and 0 < value <= maximum, path, 'positive numeric identity required')
+        return value
+
+    def big(value):
+        require(isinstance(value, str) and re.fullmatch('[1-9][0-9]{0,18}', value), path,
+                'canonical fullDatabaseId required')
+        integer(int(value), 2**63-1)
+        return int(value)
+
+    def repository(value):
+        fields(value, path, ('id', 'nameWithOwner', 'url'))
+        string(value['id']);string(value['nameWithOwner']);string(value['url'], 2048)
+        require(value['id'] == repo['id'] and value['nameWithOwner'].lower() ==
+                (pr['owner']+'/'+pr['name']).lower() and value['url'].lower() == expected_url.lower(),
+                path, 'repository identity differs')
+
+    repository({k: repo[k] for k in ('id', 'nameWithOwner', 'url')})
+    pull = fields(repo['pullRequest'], path, ('id','fullDatabaseId','number','url','headRefOid','repository',
+                                             'closingIssuesReferences'))
+    string(pull['id']);big(pull['fullDatabaseId']);integer(pull['number'], 2**31-1)
+    require(pull['number'] == pr['number'] and pull['url'].lower() == pr['url'].lower()
+            and pull['headRefOid'] == head, path, 'PR identity or metadata head differs')
+    repository(pull['repository'])
+
+    def rows(value, maximum):
+        fields(value, path, ('nodes','totalCount','pageInfo'))
+        require(type(value['nodes']) is list and type(value['totalCount']) is int and
+                0 <= value['totalCount'] == len(value['nodes']) <= maximum, path, 'incomplete collection')
+        info = fields(value['pageInfo'], path, ('hasNextPage','hasPreviousPage','startCursor','endCursor'))
+        require(info['hasNextPage'] is False and info['hasPreviousPage'] is False, path, 'incomplete pages')
+        for key in ('startCursor','endCursor'):
+            if value['nodes']: string(info[key], 4096)
+            else: require(info[key] is None, path, 'empty connection cursor differs')
+        return value['nodes']
+
+    # Each opaque/numeric pair must stay bijective. Never decode an opaque ID or infer an account from login.
+    seen = {}; numbers = {}; actors = {}; actor_numbers = {}
+    def identity(value, kind):
+        opaque = string(value['id']);number = big(value['fullDatabaseId'])
+        require(opaque not in seen and opaque not in actors and opaque not in (repo['id'],pull['id'])
+                and (kind,number) not in numbers, path, 'duplicate source identity')
+        seen[opaque] = (kind,number);numbers[kind,number] = opaque
+        return number
+
+    def actor(value):
+        if value is None: return None
+        fields(value, path, ('__typename','id','databaseId','login','url'))
+        kind = value['__typename'];opaque = string(value['id']);number = integer(value['databaseId'],2**31-1)
+        string(value['login']);string(value['url'],2048)
+        require(kind in ('User','Bot') and value['url'].startswith('https://'+pr['host']+'/') and
+                not any(c in value['url'] for c in ('?','#','%','@')), path, 'unsupported author identity')
+        require(opaque not in seen and opaque not in (repo['id'],pull['id']) and
+                actors.get(opaque,(kind,number)) == (kind,number) and
+                actor_numbers.get(number,(kind,opaque)) == (kind,opaque), path, 'account identity differs')
+        actors[opaque]=(kind,number);actor_numbers[number]=(kind,opaque)
+        return {'id':number,'login':value['login'],'type':kind}
+
+    def content(value):
+        require(type(value['body']) is str and len(value['body'].encode('utf-8')) <= 65536, path,
+                'body exceeds bound or is unavailable')
+        dates=[]
+        for key in ('createdAt','updatedAt'):
+            stamp=value[key]
+            require(type(stamp) is str and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z',stamp),
+                    path, 'canonical service timestamp required')
+            dates.append(datetime.strptime(stamp,'%Y-%m-%dT%H:%M:%SZ'))
+        require(dates[0] <= dates[1], path, 'source chronology differs')
+        require(value['authorAssociation'] in ('COLLABORATOR','CONTRIBUTOR','FIRST_TIMER','FIRST_TIME_CONTRIBUTOR',
+                                              'MANNEQUIN','MEMBER','NONE','OWNER'), path, 'unknown association')
+        author = actor(value['author'])
+        return {'body':value['body'],'user':author,'author_association':value['authorAssociation'] if author else 'NONE',
+                'created_at':value['createdAt'],'updated_at':value['updatedAt']}
+
+    issues=[]
+    link_rows=rows(pull['closingIssuesReferences'],8)
+    issue_numbers=set()
+    for node in link_rows:
+        fields(node,path,('id','fullDatabaseId','number','url','repository','body','author','authorAssociation',
+                          'createdAt','updatedAt','comments'))
+        number=integer(node['number'],2**31-1);numeric=identity(node,'issue');repository(node['repository'])
+        require(number not in issue_numbers and node['url'].lower() == (expected_url+'/issues/'+str(number)).lower(),
+                path, 'issue coordinate differs')
+        issue_numbers.add(number)
+        parent={k:node[k] for k in ('id','fullDatabaseId','number','url','repository')}
+        comments=[]
+        for comment in rows(node['comments'],100):
+            fields(comment,path,('id','fullDatabaseId','url','body','author','authorAssociation','createdAt',
+                                 'updatedAt','repository','issue'))
+            ident=identity(comment,'comment');repository(comment['repository'])
+            require(comment['issue'] == parent and comment['url'].lower() ==
+                    (node['url']+'#issuecomment-'+str(ident)).lower(), path, 'comment parent identity differs')
+            comments.append({'id':ident,'html_url':comment['url'],**content(comment)})
+        comments.sort(key=lambda c:(c['created_at'],c['id']))
+        node['comments']['nodes'].sort(key=lambda c:(c['createdAt'],int(c['fullDatabaseId'])))
+        issues.append({'id':numeric,'number':number,'url':node['url'],**content(node),'comments':comments})
+    link_rows.sort(key=lambda n:n['number']);issues.sort(key=lambda n:n['number'])
+    value={'schema_version':1,'pr':pr,'links':repo,'issues':issues}
+    require(len(canonical(value)) <= 131072, path, 'aggregate evidence exceeds bound')
+    return value
+
+
+def capture_issues(provider, pr, head):
+    """Two complete same-query observations; no mutable provider capture cache or REST fanout."""
+    payload={'query':ISSUE_QUERY,'variables':{k:pr[k] for k in ('owner','name','number')}}
+    first=_issue_capture(pr,provider.request('POST','graphql',payload),head)
+    second=_issue_capture(pr,provider.request('POST','graphql',payload),head)
+    require(canonical(first) == canonical(second),'decision_issues','linked discussion changed during capture')
+    return first
+
+
+def issue_evidence(snapshot):
+    value=fields(snapshot.get('decision_issues'),'decision_issues',('schema_version','pr','links','issues'))
+    require(type(value['schema_version']) is int and value['schema_version'] == 1 and value['pr'] == snapshot['pr'],
+            'decision_issues','capture binding differs')
+    head=snapshot['identities']['metadata_head']
+    checked=_issue_capture(snapshot['pr'],{'data':{'repository':json.loads(canonical(value['links']))}},head)
+    require(canonical(checked) == canonical(value),'decision_issues','retained evidence differs')
+    return checked
 
 
 # -- Plan ---------------------------------------------------------------------------------------
@@ -261,7 +413,7 @@ def fingerprint(source):
     return digest({key: source[key] for key in ('id', 'kind', 'authority', 'author', 'sha256')})
 
 
-def collect(plan, discussion, *, heading, answers=(), baseline=None, alternatives=()):
+def collect(plan, discussion, *, heading, answers=(), baseline=None, alternatives=(), issues=()):
     """Sources with durable identities, helper-assigned authority and discussion order.
 
     discussion is the PR discussion with this run's own exact effects removed
@@ -301,6 +453,13 @@ def collect(plan, discussion, *, heading, answers=(), baseline=None, alternative
                 continue  # Drafts are not discussion.
             add(f'{kind}:{item["id"]}', kind, item.get('body'), item, item.get('html_url') or pr['url'],
                 item.get('created_at') or item.get('submitted_at') or '')
+    issue_start = len(items)
+    for issue in issues:
+        add('issue:'+str(issue['number']), 'issue', issue['body'], issue, issue['url'], issue['created_at'])
+        for comment in issue['comments']:
+            add('issue-comment:'+str(issue['number'])+':'+str(comment['id']), 'issue_comment',
+                comment['body'], comment, comment['html_url'], comment['created_at'])
+    issue_count = len(items) - issue_start
     for item in items:
         item['sha256'] = hashlib.sha256(item['text'].encode()).hexdigest()
     items.sort(key=lambda item: (item['created_at'], item['id']))
@@ -314,7 +473,8 @@ def collect(plan, discussion, *, heading, answers=(), baseline=None, alternative
         sources.append({'id': 'answer:' + answer['answer_id'], 'kind': 'answer', 'public': False, 'url': None,
                         'text': value if isinstance(value, str) else canonical(value).decode(),
                         'author': None, 'authority': 'user', 'created_at': None})
-    require(len(sources) <= MAX_SOURCES, 'sources', 'discussion exceeds the bounded source count')
+    require(len(sources) - issue_count <= MAX_SOURCES and issue_count <= MAX_ISSUE_SOURCES,
+            'sources', 'discussion exceeds the bounded source count')
     require(len({item['id'] for item in sources}) == len(sources), 'sources', 'duplicate source identity')
     for order, item in enumerate(sources):
         item['order'] = order
@@ -511,6 +671,9 @@ def binding(snapshot, task, ledger=None, plan=None):
     keys = ('pr', 'author_id', 'actor_id', 'head_repository', 'head_branch', 'target_branch',
             'discussion', 'instructions', 'settings')
     selected = {key: snapshot[key] for key in keys}
+    issues = issue_evidence(snapshot)  # Validate complete current head coherence before the reuse projection.
+    pull = {key: value for key, value in issues['links']['pullRequest'].items() if key != 'headRefOid'}
+    selected['decision_issues'] = digest({**issues, 'links': {**issues['links'], 'pullRequest': pull}})
     resources = task.get('resources', [])
     if any(path not in snapshot.get('resource_digests', {}) for path in resources):
         raise ValueError('task resource is absent from captured resource identities')
@@ -593,21 +756,36 @@ def _current(root, ledger, plan, snapshot=None, provider=None):
     return task, claim, row
 
 
-def _latest(root, ledger, plan):
-    """The newest retained result whose claim completed with that exact report."""
-    record = _open(root, plan, read_only=True)
+def _latest_accepted(root, ledger, plan):
+    """Only the newest accepted decision report, with its genuine completed claim and Record."""
+    require(root == ledger.root and plan['logical_run'] == ledger.logical_run, 'record', 'ledger scope differs')
+    group=ledger.db.execute('SELECT pr FROM groups WHERE id=?',(ledger.logical_run,)).fetchone()
+    require(group and group['pr'] == plan['pr']['url'],'record','logical run PR differs')
+    accepted=ledger.db.execute('SELECT * FROM accepted_reports WHERE kind=? ORDER BY rowid DESC LIMIT 1',
+                               (KIND,)).fetchone()
+    if accepted is None:
+        return None, None
+    claims=ledger.db.execute("SELECT * FROM claims WHERE report=? AND state='complete'",
+                             (accepted['reference'],)).fetchall()
+    require(len(claims) == 1,'record','latest accepted claim is unavailable')
+    claim=dict(claims[0])
+    require(claim['task'] == accepted['task'] and claim['agent'] == accepted['agent'] and claim['agent']
+            and claim['coverage'] == accepted['fingerprint'],'record','latest accepted association differs')
+    record=_open(root,plan,read_only=True)
     try:
-        for claim in record.claims():
-            row = ledger.db.execute("SELECT state, report FROM claims WHERE id=?", (claim,)).fetchone()
-            result = record.result(claim)
-            if row and row['state'] == 'complete' and row['report'] == result['report']:
-                return result
+        value=record.result(claim['id'])
     finally:
         record.close()
-    return None
+    require(value is not None and value['report'] == claim['report'] and value['claim'] == claim['id'],
+            'record','latest accepted reconciliation is unavailable')
+    return claim,value
 
 
-def context(root, provider, ledger, plan, task):
+def _latest(root, ledger, plan):
+    return _latest_accepted(root,ledger,plan)[1]
+
+
+def context(root, provider, ledger, plan, task, *, snapshot=None):
     """The reconciliation context of a new claim (assignment['decisions']).
 
     Unchanged governing inputs refresh only the decisions and contradictions that
@@ -616,19 +794,23 @@ def context(root, provider, ledger, plan, task):
     refreshes everything with the previous result as history.
     """
     values = options(plan)
+    if snapshot is None:
+        from . import app
+        snapshot = app._snapshot(root, provider, plan)
+    issues = issue_evidence(snapshot)['issues']
     discussion = _discussion(ledger, plan, provider.capture(plan['pr']))
     record = _open(root, plan, read_only=False)
     try:
         answers = record.answers()
         heading = values['section_heading']
         advised = _alternatives(root, plan['pr'], task)
-        sources, _ = collect(plan, discussion, heading=heading, answers=answers, alternatives=advised)
+        sources, _ = collect(plan, discussion, heading=heading, answers=answers, alternatives=advised, issues=issues)
         baseline = record.baseline({item['id']: fingerprint(item) for item in sources
                                     if item['kind'] not in ('instruction', 'answer', 'alternatives')})
     finally:
         record.close()
     sources, published = collect(plan, discussion, heading=heading, answers=answers, baseline=baseline,
-                                 alternatives=advised)
+                                 alternatives=advised, issues=issues)
     governing = _governing(task, values, plan)
     bound = {item['id']: fingerprint(item) for item in sources}
     latest = _latest(root, ledger, plan)
@@ -1007,7 +1189,8 @@ def compose(root, provider, ledger, plan, snapshot, listed):
         answers = record.answers()
     finally:
         record.close()
-    sources, _ = collect(plan, discussion, heading=heading, answers=answers, baseline=baseline)
+    sources, _ = collect(plan, discussion, heading=heading, answers=answers, baseline=baseline,
+                         issues=issue_evidence(snapshot)['issues'])
     source = row['report']
     result, composed = [], False
     for proposal in listed:

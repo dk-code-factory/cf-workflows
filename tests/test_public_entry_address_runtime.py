@@ -85,6 +85,18 @@ class HelperFixture:
             return admission.canonical(self.service['get'][argv[6]])
         if argv[5:] == ['POST','graphql','--include','--input','-'] and json.loads(data) == self.service['graphql']['input']:
             return b'HTTP/1.1 200 OK\r\n\r\n' + admission.canonical(self.service['graphql']['result'])
+        if (argv[5:] == ['POST','graphql','--include','--input','-'] and json.loads(data) == {
+                'query': decisions.ISSUE_QUERY,
+                'variables': {'owner': 'fixture', 'name': 'one-leaf', 'number': 17}}):
+            repo = {'id': 'R_fixture', 'nameWithOwner': 'fixture/one-leaf',
+                    'url': 'https://github.com/fixture/one-leaf'}
+            value = {'data': {'repository': {**repo, 'pullRequest': {
+                'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 17,
+                'url': 'https://github.com/fixture/one-leaf/pull/17',
+                'headRefOid': self.service['commits']['head'], 'repository': repo,
+                'closingIssuesReferences': {'totalCount': 0, 'nodes': [], 'pageInfo': {
+                    'hasNextPage': False, 'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
+            return b'HTTP/1.1 200 OK\r\n\r\n' + admission.canonical(value)
         raise AssertionError('unlisted immutable fixture command')
 
     def operation(self, name, payload):

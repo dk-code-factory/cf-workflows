@@ -61,6 +61,8 @@ jobs:
       - name: Plan unit pieces
         run: python3 -B scripts/test_piece_catalog.py --json > "$RUNNER_TEMP/unit-pieces.json"
       - name: Unit tests
+        env:
+          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
         run: >-
           python3 -B scripts/run_test_pieces.py
           --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 4
@@ -78,6 +80,14 @@ jobs:
         with:
           name: unit-piece-receipts-py-${{ matrix.python }}
           path: ${{ runner.temp }}/unit-piece-receipts.json
+          if-no-files-found: error
+
+      - name: Retain sanitized stopped witness diagnostic
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-stopped-witness-diagnostic-py-${{ matrix.python }}
+          path: ${{ runner.temp }}/unit-stopped-witness-diagnostic/stopped-witness.json
           if-no-files-found: error
 
   acceptance:

@@ -73,6 +73,14 @@ class GitHub(FakeGitHub):
         return super().capture(pr)
 
     def request(self, method, path, payload=None):
+        if method == "POST" and path == "graphql" and payload['query'] == decisions.ISSUE_QUERY:
+            # Existing handcrafted snapshot fixture models only a complete empty relationship.
+            repo = {'id': 'R_fixture', 'nameWithOwner': 'o/r', 'url': 'https://github.com/o/r'}
+            return {'data': {'repository': {**repo, 'pullRequest': {
+                'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 7, 'url': URL,
+                'headRefOid': HEAD, 'repository': repo, 'closingIssuesReferences': {
+                    'totalCount': 0, 'nodes': [], 'pageInfo': {'hasNextPage': False,
+                        'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
         if method in ("PATCH", "PUT", "POST") and not (path == "graphql" and payload["query"].startswith("query")):
             self.counts["write"] += 1
         return super().request(method, path, payload)
@@ -134,7 +142,8 @@ class Fixture(unittest.TestCase):
                       **{key: ev[key] for key in ("comments", "reviews", "inline", "threads")}}
         with Ledger(self.root, "fixture", self.pr["url"], read_only=True) as ledger:
             discussion = original_discussion(ledger, self.plan, discussion)
-        return {"pr": self.pr, "author_id": 11, "actor_id": 11, "head_repository": "github.com/o/r",
+        return {"decision_issues": decisions.capture_issues(self.github, self.pr, HEAD),
+                "pr": self.pr, "author_id": 11, "actor_id": 11, "head_repository": "github.com/o/r",
                 "head_branch": "feature", "target_branch": "main", "target_tree": "target-tree",
                 "base_tree": "base-tree", "local_tree": self.tree, "diff": "diff-" + self.tree,
                 "discussion": digest(discussion), "instructions": digest(self.plan["instructions"]),

@@ -33,7 +33,8 @@ class ParallelCI(unittest.TestCase):
         self.assertIn('--report "$RUNNER_TEMP/unit-piece-report.json"', command)
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
-        self.assertNotIn('env', self.steps['Unit tests'])
+        self.assertEqual(self.steps['Unit tests']['env'],
+                         {'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
 
     def test_public_receipts_are_retained_after_failure_without_raw_report_upload(self):
         prepare, retain = self.steps['Prepare public unit receipts'], self.steps['Retain unit outcomes']
@@ -46,6 +47,13 @@ class ParallelCI(unittest.TestCase):
         self.assertEqual(retain['with']['name'], 'unit-piece-receipts-py-${{ matrix.python }}')
         self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit-piece-receipts.json')
         self.assertEqual(retain['with']['if-no-files-found'], 'error')
+        diagnostic = self.steps['Retain sanitized stopped witness diagnostic']
+        self.assertEqual(diagnostic['if'], '${{ always() }}')
+        self.assertEqual(diagnostic['uses'], 'actions/upload-artifact@v6')
+        self.assertEqual(diagnostic['with'], {
+            'name': 'unit-stopped-witness-diagnostic-py-${{ matrix.python }}',
+            'path': '${{ runner.temp }}/unit-stopped-witness-diagnostic/stopped-witness.json',
+            'if-no-files-found': 'error'})
 
     def test_summary_retains_each_test_outcome_and_discards_diagnostic_values(self):
         secret = 'fixture-secret-do-not-publish'
