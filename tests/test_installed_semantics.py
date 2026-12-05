@@ -284,7 +284,7 @@ class AdmissionProtocol(RejectedRequest):
         for name in installed_admission.PROCEDURES:
             for extra in ({'workflow_inputs': {'assignment': 'bypass'}}, {'schema_version': True},
                           {'entry_inputs': {'policy': 'waive'}}, {'phase': 'unsupported'}, {'phase': 'run'}):
-                if extra == {'phase': 'run'} and name in {'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix'}:
+                if extra == {'phase': 'run'} and name in {'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci'}:
                     continue  # Their supported run routes have separate adapter tests.
                 with self.subTest(name=name, extra=extra):
                     context = self.envelope(name)
