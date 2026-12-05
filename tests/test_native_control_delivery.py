@@ -26,6 +26,7 @@ class DeliveryFixture(PreflightFixture):
         projection = dk_pr_fix.prepared_projection(prepared['prepared'])
         inputs = dict(projection['inputs']); inputs.pop('request')
         namespace = self.base / 'original-ledger'
+        namespace.mkdir()
         environment = patch.dict(os.environ, CF_WORKFLOWS_STATE=str(namespace))
         environment.start(); self.addCleanup(environment.stop)
         # Only remote capture is SCRIPTED: actual Git head/tree/paths, no fake
@@ -152,7 +153,6 @@ class Boundary(DeliveryFixture):
         case = strict_fixture.InitialCandidate(methodName='runTest')
         case.setUp(); self.addCleanup(case.doCleanups)
         from prfix import initial_runtime, native_controls
-        invocation, _, claim = case.fixture.plan['logical_run'], None, None
         invocation, _, claim = strict_fixture.app._claim_route(case.ledger, case.plan,
                                                               strict_fixture.digest(case.plan['snapshot']))
         assignment = strict_fixture.app._initial_assignment(case.root, case.provider, case.ledger,
