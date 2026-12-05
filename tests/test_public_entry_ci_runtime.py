@@ -287,9 +287,10 @@ class CIEntryEvidence(Fixture):
 
     def test_same_inherited_verdict_refuses_partial_extra_refused_wrong_case_and_reordered_raw(self):
         compose(self, 'success'); raw = self.log.read_bytes(); lines = raw.splitlines(keepends=True)
-        c = CIRuntimeBoundary.__new__(CIRuntimeBoundary)
-        c.reservation = {'case':'ci-success-v1', 'expected':fixture.commands('success'),
-            'descriptor_sha256':fixture.digest((fixture.SERVICES / 'ci-success-v1.descriptor.json').read_bytes())}
+        c = self.ci_witness()
+        self.assertEqual(c.reservation['schedule'], c.witness_schedule())
+        self.assertEqual(c.receipt['fixture_witness_reservation']['schedule_sha256'],
+            fixture.digest(fixture.canonical(c.reservation['schedule'])))
         path = self.base / 'actual-gh-copy.jsonl'; path.write_bytes(raw)
         def record(): return {'status':'captured','complete':True,'path':str(path),'sha256':fixture.digest(path.read_bytes())}
         self.assertEqual(c.verdict(record()), raw)

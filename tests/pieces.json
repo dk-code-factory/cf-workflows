@@ -4813,6 +4813,15 @@
       "requires_engine": false
     },
     {
+      "id": "unit-ci-four-shards",
+      "tier": "unit",
+      "selectors": [
+        "test_unit_ci_shards.UnitCIShards"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "github-four-branch-parallel-capture",
       "requires_engine": false,
       "selectors": [
@@ -4826,6 +4835,15 @@
       "tier": "unit",
       "selectors": [
         "test_parallel_capture_consumers.ParallelConsumers"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "ci-grant-direct-command-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_direct_stub_deadline.DirectDeadline"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

@@ -38,18 +38,27 @@ Check the scheduling contract locally without starting an engine:
 python3 -B -m unittest -v tests.test_ci_test_tiers
 ```
 
-The unit jobs retain Python 3.11 and 3.13, package validation and static acceptance
-validation. They now plan the catalog's default unit tier and run at most four
-pieces concurrently, with each piece's existing timeout. Plans and reports live
-under `RUNNER_TEMP`, outside the checkout used for source identity. Required
-skips, worker failures and changed source or configuration fail the run; they
-are not accepted as passing unit coverage.
+Python 3.11 and 3.13 each use four runner shards. Each shard keeps the original
+four-worker scheduler, piece boundaries and timeouts. The complete default unit
+selection is partitioned in catalog order by ordinal modulo four; no pieces are
+skipped or split. Package validation and static acceptance validation run once
+per Python version on shard zero. Plans and raw reports remain under
+`RUNNER_TEMP`, outside the source checkout.
 
-Each unit job retains an outcomes-only artifact even after a test failure. It
-contains source and configuration identities and each test's ID, outcome and
-duration. Child output, traceback text, skip reasons and subtest parameters stay
-in the temporary raw report. A missing report is explicitly recorded as missing;
-the public artifact is not a reusable full runner receipt.
+The required `Unit tests (Python 3.11)` and `Unit tests (Python 3.13)` checks are
+independent always-run aggregators. Each requires all four corresponding shard
+jobs to succeed and checks their exact source, catalog, assignment and test-ID
+union. Missing or duplicate shards, skips, failures, changed source or runner
+context and failed package/static validation prevent a passing required check.
+
+Each shard retains the original sanitized `cf-test-piece-outcomes-v1` outcome
+file plus its checked assignment, including after failure. The existing
+`unit-piece-receipts-py-<version>` artifact contains all four v1 files and a new
+`cf-unit-shard-outcomes-v1` union. It preserves four distinct runner contexts
+rather than fabricating one reusable runner receipt. Consumers expecting a
+single v1 JSON must use the included shard files or understand the union format.
+Child output, traceback text, skip reasons and subtest parameters stay private.
+Missing or invalid reports are explicit failures, never empty successful shards.
 For failed or errored tests, it can also include validated test-file paths and
 line numbers from structured worker frames. Only the test's own source file
 is allowed; exception messages, source lines and traceback text remain private.
