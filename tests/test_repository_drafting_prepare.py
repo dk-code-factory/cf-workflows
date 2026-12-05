@@ -3,13 +3,13 @@ import copy
 import json
 from unittest.mock import patch
 
+from test_dk_pr_review_findings import Fixture, git
 import action
 import git_fixture
 from cf_workflows import admission
 from prfix import app, drafting, preparation
 from prfix import prepare as compiler
 from prfix.core import Ledger, artifact, digest, read_artifact
-from test_dk_pr_review_findings import Fixture, git
 from test_dk_pr_review import PR_URL
 
 
