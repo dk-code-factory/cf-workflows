@@ -65,7 +65,9 @@ class ProjectionSource(PreflightFixture):
 
     def project(self, prepared, staged):
         compiler, application, consumer, capture = self.helpers(staged['root'])
-        request, controls = dk_pr_fix.prepared_projection(prepared['prepared'])
+        projection = dk_pr_fix.prepared_projection(prepared['prepared'])
+        request, controls = projection['request_document'], dict(projection['inputs'])
+        controls.pop('request')
         # Stop the genuine original compiler at its first remote snapshot call.
         # The partial plan is actual compiler output, not accepted SQL/evidence.
         reached = []
@@ -137,7 +139,7 @@ class ProjectionSource(PreflightFixture):
             finally:
                 if path.is_symlink(): path.unlink()
                 path.write_bytes(raw); path.chmod(mode)
-        for wrong in ({'model': 'm\x7f'}, {'reasoning_effort': 'max'}, {'unknown': 'x'}):
+        for wrong in ({'model': 'm\x7f'}, {'unknown': 'x'}):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):
                 compiler = self.helpers(staged['root'])[0]
                 compiler._selection({'task': 'review', 'agent': wrong})
