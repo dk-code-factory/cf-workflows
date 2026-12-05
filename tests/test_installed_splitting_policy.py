@@ -110,6 +110,11 @@ class Coverage(PolicyFixture):
     def applied_policy(self, name):
         original = self.admitted(name, 'Explain all boundaries.', installed=False)
         plan = self.retained_plan(name, original)
+        # Both immutable proposals are genuinely prepared while the checkout
+        # is still the PR head. Later currentness must honor the changed task
+        # on the original operation's applied local result.
+        changed = self.admitted(name, 'Preserve the complete series; explain all boundaries.', installed=False)
+        changed_plan = self.retained_plan(name, changed)
         ledger = self.ledger(plan)
         claimed = self.assessed(plan, ledger, reorganize if name == 'dk-commit-split' else split)
         self.assertEqual(claimed['task_input']['splitting']['policy'], 'Explain all boundaries.')
@@ -120,8 +125,6 @@ class Coverage(PolicyFixture):
         saved = splitting.binding(ledger, task, snapshot)
         self.assertTrue(saved)
         self.assertIsNotNone(app._current(ledger, snapshot, task))
-        changed = self.admitted(name, 'Preserve the complete series; explain all boundaries.', installed=False)
-        changed_plan = self.retained_plan(name, changed)
         changed_task = splitting.occurrence(changed_plan)
         self.assertEqual(task['id'], changed_task['id'])
         self.assertNotEqual(task['prompts'], changed_task['prompts'])
