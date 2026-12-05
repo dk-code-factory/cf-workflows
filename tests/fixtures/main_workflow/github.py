@@ -29,16 +29,19 @@ class GitHub:
 
     def request(self, method, path, body):
         metadata = self.spec['evidence']['metadata']
+        owner, name = metadata['base']['repo']['full_name'].split('/')
+        number = metadata['number']
+        url = self.spec['pr']
         from prfix.decisions import ISSUE_QUERY
         if (method, path, body) == ('POST', 'graphql', {'query': ISSUE_QUERY,
-                'variables': {'owner': 'owner', 'name': 'repo', 'number': 7}}):
-            repo = {'id': 'R_fixture', 'nameWithOwner': 'owner/repo', 'url': 'https://github.com/owner/repo'}
+                'variables': {'owner': owner, 'name': name, 'number': number}}):
+            repo = {'id': 'R_fixture', 'nameWithOwner': owner + '/' + name,
+                    'url': url.rsplit('/pull/', 1)[0]}
             return {'data': {'repository': {**repo, 'pullRequest': {
-                'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': 7, 'url': 'https://github.com/owner/repo/pull/7',
+                'id': 'PR_fixture', 'fullDatabaseId': '117', 'number': number, 'url': url,
                 'headRefOid': self.spec['evidence']['metadata']['head']['sha'], 'repository': repo,
                 'closingIssuesReferences': {'totalCount': 0, 'nodes': [], 'pageInfo': {
                     'hasNextPage': False, 'hasPreviousPage': False, 'startCursor': None, 'endCursor': None}}}}}}
-        owner, name = metadata['base']['repo']['full_name'].split('/')
         assert (method, path) == ('POST', 'graphql'), (method, path)
         assert body == {'query': MERGE_REQUIREMENTS_QUERY, 'variables': {'owner': owner,
             'name': name, 'number': metadata['number'], 'cursor': None}}, body
