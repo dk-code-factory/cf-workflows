@@ -4795,6 +4795,24 @@
       "requires_engine": false
     },
     {
+      "id": "public-ci-closed-witness-schedule",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_witness_schedule.ClosedCISchedule"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-reply-fixed-witness-schedule",
+      "tier": "unit",
+      "selectors": [
+        "test_reply_witness_schedule.ReplySchedule"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "native-control-semantic-precursor",
       "tier": "unit",
       "selectors": [
