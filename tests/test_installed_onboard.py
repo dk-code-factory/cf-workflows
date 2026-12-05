@@ -334,6 +334,64 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
         self.assertEqual(result['status'], 'blocked', result)
         self.assertFalse((self.workspace / 'config').exists())
 
+    def late_unsafe_state(self, stage):
+        for subject in ('configuration', 'sidecar'):
+            for kind in ('symlink', 'directory', 'hardlink'):
+                with self.subTest(stage=stage, subject=subject, kind=kind):
+                    path = self.store.path if subject == 'configuration' else self.store.path.with_name(
+                        self.store.path.name + '.lock')
+                    outside = self.base / ('late-' + stage + '-' + subject + '-' + kind)
+                    outside.write_bytes(self.original)
+                    self.engine = OnboardEngine(self.install)
+                    mutated = False
+                    def make_unsafe(*args):
+                        nonlocal mutated
+                        if mutated:
+                            return
+                        mutated = True
+                        path.unlink(missing_ok=True)
+                        if kind == 'symlink':
+                            path.symlink_to(outside)
+                        elif kind == 'directory':
+                            path.mkdir()
+                        else:
+                            os.link(outside, path)
+                    context = self.context('late-' + stage + '-' + subject + '-' + kind)
+                    try:
+                        if stage == 'preflight':
+                            self.engine.pure_mutation = make_unsafe
+                            result = self.dispatch(context)
+                        else:
+                            original_discover = configuration.discover
+                            def discover(*args, **kwargs):
+                                inventory = original_discover(*args, **kwargs)
+                                make_unsafe()
+                                return inventory
+                            with patch.object(configuration, 'discover', side_effect=discover):
+                                result = self.dispatch(context)
+                        self.assertTrue(mutated)
+                        self.assertEqual(self.engine.calls['start_configuration'], 0)
+                        self.assertEqual(self.engine.calls['configured_configuration'], 0)
+                        self.assertEqual(result['status'], 'blocked', result)
+                        self.assertNotIn('report', result)
+                        self.assertEqual(self.engine.calls['start_validation'], 0)
+                        self.assertEqual(self.engine.calls['start_clarification'], 0)
+                        self.assertEqual(outside.read_bytes(), self.original)
+                    finally:
+                        if path.is_dir() and not path.is_symlink():
+                            path.rmdir()
+                        else:
+                            path.unlink(missing_ok=True)
+                        if subject == 'configuration':
+                            path.write_bytes(self.original)
+                        outside.unlink()
+
+    def test_unsafe_canonical_state_introduced_during_preflight_blocks_before_start(self):
+        self.late_unsafe_state('preflight')
+
+    def test_unsafe_canonical_state_introduced_during_discovery_blocks_before_start(self):
+        self.late_unsafe_state('discovery')
+
     def test_changed_source_and_oversized_mailbox_stop_before_configured_start(self):
         original = configuration_binding.session_inputs
         def changed(task, roots):

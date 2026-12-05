@@ -246,6 +246,11 @@ class SemanticTransport(EngineTransport):
             check()
 
     def native_session(self, task):
+        if (self.context['skill'], self.admission_mode) == ('dk-repo-onboard', 'onboard'):
+            # The generic subject reader reports ordinary read failures as gaps.
+            # Recheck installed path admission after discovery before dispatch.
+            from .installed_configuration import state_paths
+            state_paths(self)
         self.check_enclosing_scope(reserve=not self.inspect_only)
         return super().native_session(task)
 
