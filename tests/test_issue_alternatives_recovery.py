@@ -214,3 +214,25 @@ class Snapshot(RepositoryFixture):
             with ledger.transaction():
                 ledger.db.execute('INSERT INTO groups VALUES(?,?,?)', (self.plan['logical_run'], 'https://github.com/o/r/pull/7', 0.0))
         with self.assertRaises(recovery.RecoveryError): self.check()
+
+        target = self.root.parent / 'fresh-backup-output'; target.mkdir(mode=0o700)
+        namespace = target / 'repositories' / 'owned'; namespace.mkdir(parents=True)
+        namespace.chmod(0o775)
+        original = (target.stat().st_dev, target.stat().st_ino)
+        held = namespace.with_name('held-owned')
+        foreign = self.root.parent / 'foreign-namespace'; foreign.mkdir(); foreign.chmod(0o775)
+        opened, changed = os.open, []
+        def injury(name, flags, *args, **kwargs):
+            descriptor = opened(name, flags, *args, **kwargs)
+            if name == 'owned' and not changed:
+                changed.append(True); namespace.rename(held)
+                namespace.symlink_to(foreign, target_is_directory=True)
+            return descriptor
+        try:
+            with patch.object(recovery.os, 'open', injury), self.assertRaises(recovery.RecoveryError):
+                recovery._private_run_copy(target, namespace, original)
+            self.assertEqual(changed, [True])
+            self.assertEqual(foreign.stat().st_mode & 0o777, 0o775)
+            self.assertEqual(held.stat().st_mode & 0o777, 0o775)
+        finally:
+            namespace.unlink(); held.rename(namespace)
