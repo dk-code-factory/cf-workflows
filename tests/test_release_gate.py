@@ -80,11 +80,12 @@ class Gate(unittest.TestCase):
             root = Path(temporary)
             (root / 'baselines').mkdir()
             (root / 'baselines/inventory.json').write_text(json.dumps(inventory))
+            tests = qualification.index_tests(ROOT / 'tests')
 
             def check(candidate=matrix, records=documents):
                 with patch.object(qualification, 'load', return_value=candidate), \
                         patch.object(qualification, 'read_records', return_value=records), \
-                        patch.object(qualification, 'index_tests', return_value=qualification.index_tests(ROOT / 'tests')), \
+                        patch.object(qualification, 'index_tests', return_value=tests), \
                         patch.object(qualification, 'check_paths'), patch.object(qualification, 'check_provenance'):
                     release_gate.functional_coverage(current, root)
 
