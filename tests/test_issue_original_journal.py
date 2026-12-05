@@ -231,6 +231,57 @@ class OriginalHolds(JournalFixture):
         self.assertEqual(self.engine.calls, Counter())
 
 
+    def test_closed_reader_refuses_unsafe_bytes_types_and_paths_without_ports(self):
+        self.reserve(); pointer, original, raw, index = self.bytes()
+        path = self.port.retained_root / self.journal._index_relative(self.port)
+        foreign = self.base / 'foreign-record'; foreign.write_bytes(index)
+        for injury in ('duplicate_json', 'noncanonical', 'unknown_field', 'bool_version',
+                       'oversized', 'linked', 'fifo', 'directory_mode'):
+            with self.subTest(injury=injury):
+                if injury == 'duplicate_json': path.write_bytes(b'{"schema_version":1,"schema_version":1}')
+                elif injury == 'noncanonical': path.write_bytes(index + b'\n')
+                elif injury == 'unknown_field': path.write_bytes(self.journal._H.canonical({**pointer, 'foreign': True}))
+                elif injury == 'bool_version': path.write_bytes(self.journal._H.canonical({**pointer, 'schema_version': True}))
+                elif injury == 'oversized': path.write_bytes(b'x' * ((1 << 20) + 1))
+                elif injury == 'linked': path.unlink(); path.symlink_to(foreign)
+                elif injury == 'fifo': path.unlink(); os.mkfifo(path, 0o600)
+                else: self.port.retained_root.chmod(0o755)
+                with self.assertRaises((ValueError, OSError)):
+                    self.journal._read(self.port)
+                self.assertEqual(self.engine.calls, Counter())
+                self.port.retained_root.chmod(0o700)
+                path.unlink(); path.write_bytes(index); path.chmod(0o600)
+        self.assertEqual(self.bytes()[2:], (raw, index))
+
+    def test_held_parent_detects_directory_swap_before_and_after_leaf_open(self):
+        self.reserve(); pointer, original, raw, index = self.bytes()
+        root = Path(pointer['namespace']); relative = pointer['attempt_ref']
+        original_open = os.open
+        for phase in ('before', 'after'):
+            with self.subTest(phase=phase):
+                parent = root / 'issue-original-attempts'; saved = parent.with_name('owned-saved')
+                replaced = False
+                def replace():
+                    nonlocal replaced
+                    parent.rename(saved); parent.mkdir(mode=0o700)
+                    path = parent / Path(relative).name; path.write_bytes(raw); path.chmod(0o600)
+                    replaced = True
+                def opening(name, *args, **kwargs):
+                    leaf = name == Path(relative).name and 'dir_fd' in kwargs
+                    if leaf and phase == 'before': replace()
+                    descriptor = original_open(name, *args, **kwargs)
+                    if leaf and phase == 'after': replace()
+                    return descriptor
+                try:
+                    with patch.object(self.journal._H.os, 'open', opening):
+                        with self.assertRaises(ValueError): self.journal._H.read(root, relative)
+                    self.assertTrue(replaced)
+                    self.assertEqual(self.engine.calls, Counter())
+                finally:
+                    if replaced: shutil.rmtree(parent); saved.rename(parent)
+                self.assertEqual(self.bytes()[2:], (raw, index))
+
+
 class OriginalRecovery(JournalFixture):
     def test_reserved_original_backup_restore_and_attempted_package_absence_stays_hold(self):
         self.reserve(); before = self.bytes()
