@@ -231,8 +231,10 @@ a verbatim copy of the library's, and a test keeps the two identical.
 - **Build, validate, apply.** The entry's publication stage first runs
   `workflows/splitting.yml`. `split_build` rebuilds the current accepted result
   as objects, under the local grant only. A result that changes nothing, a
-  manual-mode split, a missing grant and dk-commit-split's `max_passes` build
-  nothing. The operation, with its exact ref updates and recovery ref, is
+  manual-mode split awaiting its original answer, a missing grant and
+  dk-commit-split's `max_passes` build nothing. An exact approved manual answer
+  reaches this same builder under the existing local grant. The operation,
+  with its exact ref updates and recovery ref, is
   recorded in `runs/<run>.split-operations.sqlite` before anything moves.
   `split_validate` then runs once per new intermediate commit (every rebuilt
   commit, or each split commit and the source commit). Each configured command
@@ -378,10 +380,13 @@ public-host and native-session recovery still need their own evidence.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). No
   release contains them yet, and nothing has run the YAML graph. Both inventory
   rows stay `not_implemented`, and native execution stays pending.
-- **Installed gaps.** A commit policy, invocation prompts, manual-mode approval
-  and dirty-checkout runs use the library procedure only. The installed
-  workflow starts from a clean checkout. A composed dk-pr-fix plan does not run
-  the splitting procedure.
+- **Installed gaps.** The public dispatcher still refuses splitting execution.
+  Literal and configured cleanup policies reach the installed helper, and
+  manual approval reaches its original builder in deterministic tests.
+  Arbitrary invocation prompts, policy-provider execution, full legacy
+  saved-policy resolution and dirty-checkout workflow execution remain
+  separate work. The installed workflow starts from a clean checkout. A
+  composed dk-pr-fix plan does not run the splitting procedure.
 - **Granularity.** Units and splits are whole paths. A single file's hunks are
   not split, and split PRs are not stacked on each other.
 - **Policy providers and supplied skills.** They need #16 and Agent Workflow
