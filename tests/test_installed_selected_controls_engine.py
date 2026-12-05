@@ -342,7 +342,7 @@ class SelectedControlsEngine(unittest.TestCase):
             sdk.write_text('{"version":"0.3.332"}\n')
             (repository / 'agents.yml').write_text('agent-runtime: task\nagents:\n  task:\n'
                 '    provider: codex-app-server\n    model: gpt-5.4\n    sandbox: read-only\n'
-                '    command: ' + json.dumps(str(tools / 'probe')) + '\n    authentication: {mode: native}\n'
+                '    command: ' + json.dumps(str(tools / 'probe')) + '\n    authentication: {mode: native, credential-file: absent-cold-native-auth-reference}\n'
                 '  configuration-validator:\n    provider: claude-sdk\n    model: validator-model\n'
                 '    bridge: bridge/bridge.mjs\n    tools: []\n    limits: {max-turns: 8}\n'
                 '    authentication: {mode: native, credential-env: CF_COLD_CONTROLS_TOKEN}\n')
