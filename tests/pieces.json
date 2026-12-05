@@ -1,6 +1,10 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-main-admission", "tier": "unit", "selectors": ["test_installed_main_adapter.MainAdmission"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-original", "tier": "unit", "selectors": ["test_installed_main_adapter.MainOriginal"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-results", "tier": "unit", "selectors": ["test_installed_main_adapter.MainResults"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "installed-main-recovery", "tier": "unit", "selectors": ["test_installed_main_adapter.MainRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "component-rpc-fixture-prechecks", "tier": "unit", "selectors": ["test_installed_component_rpc.ComponentRPCFixture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-component-rpc-positive", "tier": "component", "selectors": ["test_installed_component_rpc.InstalledComponentRPCPositive.test_original_installed_claim_retains_actual_rpc_evidence_without_native"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "installed-component-rpc-unsupported-turns", "tier": "component", "selectors": ["test_installed_component_rpc.InstalledComponentRPCUnsupported.test_actual_private_inspector_refuses_unsupported_turns_without_extra_claim"], "timeout_seconds": 60, "requires_engine": true},
