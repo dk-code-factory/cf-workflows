@@ -23,6 +23,9 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
     def public_fixture(self):
         return fixture
 
+    def witness_schedule(self):
+        return fixture.witness_schedule()
+
     def __init__(self, case):
         super().__init__(case)
         self.receipt['reply_contract'] = fixture.check_contract()
