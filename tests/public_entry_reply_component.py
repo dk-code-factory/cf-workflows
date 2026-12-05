@@ -88,7 +88,10 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
 
     def capture_stable(self, label):
         try: return super().capture_stable(label)
-        finally: self.capture_provider_witness('poststop-'+label)
+        finally:
+            records=self.capture_provider_witness('poststop-'+label)
+            if len(records)!=2 or any(r['status']!='captured' or not r.get('complete') for r in records):
+                self.deny('reply-poststop-provider-witness-incomplete')
 
     def require_one_root(self, snapshot, run_id):
         self.case.assertEqual([r['id'] for r in snapshot['roots']],[run_id])

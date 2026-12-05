@@ -138,9 +138,9 @@ class ReplyRuntimeProtocol(ReplyHelper):
         from tests.public_entry_read_component import verify_native_input
         turn={'assignment':self.assignment,'prompt':prompt,'schema':fixture.CONTRACT['schema']}
         inputs={'turns':8,'input':self.assignment,'prompt':prompt.rsplit('\n\nTask input (JSON):\n',1)[0],
-                'output_schema_json':json.dumps(fixture.CONTRACT['schema']),'repair_attempts':0}
+                'output':{'format':'json','schema':fixture.CONTRACT['schema'],'repair_attempts':0}}
         verify_native_input(self,inputs,turn)
-        for key,value in (('turns',7),('repair_attempts',1),('output_schema_json','{}'),('prompt','other')):
+        for key,value in (('turns',7),('output',{'format':'json','schema':fixture.CONTRACT['schema'],'repair_attempts':1}),('output',{'format':'json','schema':{}}),('prompt','other')):
             with self.subTest(native_control=key),self.assertRaises(AssertionError):verify_native_input(self,{**inputs,key:value},turn)
         (self.root / 'source.txt').write_text('changed')
         with self.assertRaises(ValueError):self.endpoint.report(self.root)
@@ -212,4 +212,4 @@ class InstalledPublicReplyRuntime(unittest.TestCase):
     def test_codex_granted_reply_independent_audience_held_and_lookup(self):
         component=ReplyCodexAudienceHeld(self)
         try:component.prepare();component.execute()
-        except BaseException:component.work_failed=True;raise
+        except BaseException:component.work_failed=True;component.deny('reply-work-failed');raise
