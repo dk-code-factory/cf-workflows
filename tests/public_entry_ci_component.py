@@ -184,6 +184,9 @@ class CIRuntimeBoundary(WitnessBoundary):
     def public_fixture(self):
         return self.facade
 
+    def witness_schedule(self):
+        return fixture.witness_schedule(self.ci_case)
+
     def image_prerequisite(self):
         path = Path(os.environ['CF_F03F_IMAGE_RECEIPT'])
         if path.name != 'phase-B-receipt.json': raise ValueError('original P1 phase-B receipt required')

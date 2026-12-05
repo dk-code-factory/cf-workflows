@@ -4793,6 +4793,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "public-ci-closed-witness-schedule",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_witness_schedule.ClosedCISchedule"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
