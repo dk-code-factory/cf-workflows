@@ -539,7 +539,10 @@ def _drafting_context(context, settings):
             or any(type(value) is not int or not 1 <= value <= 1000 for value in overrides.values())):
         raise RecoveryError('repository drafting settings options differ')
     expected.update(overrides)
-    if (context.get('options') != expected or context.get('role_prompt') != _DRAFTING_ROLE_PROMPT
+    observed = context.get('options')
+    if (type(observed) is not dict or set(observed) != set(expected)
+            or any(type(value) is not int for value in observed.values())
+            or observed != expected or context.get('role_prompt') != _DRAFTING_ROLE_PROMPT
             or context.get('contract') != _DRAFTING_CONTRACT):
         raise RecoveryError('repository drafting effective context association differs')
 
