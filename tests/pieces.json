@@ -3718,6 +3718,16 @@
       "requires_engine": false
     },
     {
+      "id": "release-gate-functional-assets",
+      "tier": "unit",
+      "selectors": [
+        "test_release_gate.ReleaseAssets.test_functional_mode_rejects_unqualified_shipped_package_before_writing",
+        "test_release_gate.ReleaseAssets.test_functional_mode_qualifies_the_shipped_runtime_closure"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "review-skill-installation-review-fixtures",
       "tier": "e2e",
       "selectors": [

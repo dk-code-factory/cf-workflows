@@ -39,13 +39,23 @@ whole CI on the tag, then
 
 - rejects a tag that is not `v` plus the plugin version, a tag that does not
   point at the checked-out commit and a failing package check;
-- for a numbered version (no prerelease part), requires a verified dual-host
-  package and publishes a normal GitHub release; `0.1.1` uses this path;
+- for a numbered version (no prerelease part), uses `--require-functional`:
+  requires a verified dual-host package, `releasable: true`, no runtime blockers,
+  all 29 implemented entries and current acceptance evidence for every entry
+  and procedure on both Codex and Claude before publishing a normal release;
 - for a prerelease version, marks the GitHub release as a prerelease and never
   marks it latest; source-only snapshots remain available through the gate;
 - for every version, reports runtime qualification and lists all its blockers
-  in the notes and package-check asset. Runtime gaps do not force a `-dev`
-  suffix or change the requested package version.
+  in the notes and package-check asset. Prerelease snapshots may retain gaps.
+
+Functional mode revalidates the acceptance matrix's existing records against
+the exact staged runtime closure, suite version and pinned engine release.
+Each host needs its own per-entry provider, supplied-skill and publication
+evidence, and a verified host/engine combination. One host's evidence cannot
+qualify the other. It reads separately authorized conformance results; invoking
+the gate does not authorize or execute those scenarios. The complete original
+workflow and fresh-session qualification still precede tagging as described in
+[verification](verification.md#preserved-complete-default-main-fixture).
 
 The assets are the tagged source (`git archive`), package check report,
 dual-host marketplace ZIP, toolchain build report and `SHA256SUMS`. The release
@@ -55,8 +65,11 @@ so an older package cannot leak into the release.
 
 The ZIP is installable through [these steps](installation.md). Its exact engine
 pin still has no released download, and workflow execution has additional
-[blockers](packaging.md#what-remains-blocked). A numbered package version claims
-no runtime support. The package check's legacy `releasable` field remains the
+[blockers](packaging.md#what-remains-blocked). The previously published `0.1.1`
+numbered package claims no runtime support. Direct gate invocations without
+`--require-functional` preserve that historical distribution-only behavior;
+the release pipeline now requires functional mode for every numbered version.
+The package check's legacy `releasable` field remains the
 runtime qualification result; `distribution_ready` in the release summary is
 true only after the supplied package passes verification. A numbered release
 without `--package-dir` fails. The release workflow requires the verified build

@@ -1,4 +1,5 @@
 import importlib.util
+import copy
 import hashlib
 import json
 import sys
@@ -8,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from cf_workflows import package
+from cf_workflows import package, qualification
 from scripts import check_package_build as build_check
 from tests.test_package import FAKE_TOOLCHAIN, policy_report_cases
 
@@ -26,7 +27,94 @@ def report(version, releasable=False):
             'listed': [], 'inventory_rows': 29}
 
 
+def functional_fixture():
+    """Synthetic evidence exercises admission only; no host or provider runs."""
+    from tests.test_qualification import record
+    inventory = json.loads((ROOT / 'baselines/inventory.json').read_text())
+    matrix = qualification.load(ROOT)
+    current = report('0.1.2', releasable=True)
+    current['listed'] = [{'skill': row['entrypoint'], 'parity_status': 'implemented'}
+                         for row in inventory['skills']]
+    for row in inventory['skills']:
+        row['parity_status'] = 'implemented'
+    for row in matrix['rows']:
+        row['status'].update(parity='implemented', native_execution='verified', live_acceptance='recorded')
+    documents = {}
+    for procedure in qualification.PROCEDURES:
+        paths = []
+        for row in inventory['skills']:
+            for host in qualification.HOSTS:
+                item = record(procedure, row['name'])
+                item['host']['name'] = host
+                item['plugin'] = {'version': current['version'], 'closure_digest': current['closure_digest']}
+                item['engine'] = {'version': current['engine_version'], 'release':
+                                  'https://github.com/dk-code-factory/agent-workflow/releases/tag/v'
+                                  + current['engine_version']}
+                for scenario in item['scenarios']:
+                    scenario['evidence_refs'] = [ref + '-' + host for ref in scenario['evidence_refs']]
+                path = f'baselines/evidence/{procedure}-{row["name"]}-{host}.json'
+                documents[path] = item
+                paths.append(path)
+                if procedure == 'live_provider':
+                    matrix['verified_combinations'].append({'host': host, 'provider': 'provider',
+                        'engine_version': current['engine_version'], 'record': path})
+        matrix['live_acceptance'][procedure] = {'status': 'recorded', 'records': paths}
+    return current, inventory, matrix, documents
+
+
 class Gate(unittest.TestCase):
+    def test_functional_mode_requires_package_readiness_and_both_hosts(self):
+        current, _, _, _ = functional_fixture()
+        self.assertEqual(release_gate.gate('v0.1.2', current, packaged=True, require_functional=True),
+                         ('0.1.2', False))
+        for changes in ({'releasable': False}, {'releasable': 1}, {'blockers': [BLOCKER]},
+                        {'hosts': ['codex']}, {'inventory_rows': 28}, {'listed': []}):
+            with self.subTest(changes=changes), self.assertRaises(release_gate.ReleaseError):
+                release_gate.gate('v0.1.2', {**current, **changes}, packaged=True, require_functional=True)
+        with self.assertRaises(release_gate.ReleaseError):
+            release_gate.gate('v0.1.2-dev', {**current, 'version': '0.1.2-dev'}, require_functional=True)
+
+    def test_functional_coverage_rejects_missing_host_stale_evidence_and_unqualified_combinations(self):
+        current, inventory, matrix, documents = functional_fixture()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'baselines').mkdir()
+            (root / 'baselines/inventory.json').write_text(json.dumps(inventory))
+
+            def check(candidate=matrix, records=documents):
+                with patch.object(qualification, 'load', return_value=candidate), \
+                        patch.object(qualification, 'read_records', return_value=records), \
+                        patch.object(qualification, 'index_tests', return_value=qualification.index_tests(ROOT / 'tests')), \
+                        patch.object(qualification, 'check_paths'), patch.object(qualification, 'check_provenance'):
+                    release_gate.functional_coverage(current, root)
+
+            check()
+            for procedure in qualification.PROCEDURES:
+                candidate = copy.deepcopy(matrix)
+                paths = candidate['live_acceptance'][procedure]['records']
+                paths[:] = [path for path in paths if documents[path]['host']['name'] == 'codex']
+                if procedure == 'live_provider':
+                    candidate['verified_combinations'][:] = [item for item in candidate['verified_combinations']
+                                                              if item['host'] == 'codex']
+                with self.subTest(procedure=procedure), self.assertRaisesRegex(
+                        release_gate.ReleaseError, 'lacks ' + procedure):
+                    check(candidate)
+            candidate = copy.deepcopy(matrix)
+            candidate['verified_combinations'][:] = [item for item in candidate['verified_combinations']
+                                                      if item['host'] == 'codex']
+            with self.assertRaisesRegex(release_gate.ReleaseError, 'verified host/engine'):
+                check(candidate)
+            for field, value, message in (('version', '0.1.1', 'different suite version'),
+                                          ('closure_digest', 'e' * 64, 'different plugin closure')):
+                records = copy.deepcopy(documents)
+                next(iter(records.values()))['plugin'][field] = value
+                with self.subTest(field=field), self.assertRaisesRegex((ValueError, release_gate.ReleaseError), message):
+                    check(records=records)
+            records = copy.deepcopy(documents)
+            next(iter(records.values()))['engine']['version'] = '0.0.1'
+            with self.assertRaisesRegex(ValueError, 'exact pinned engine'):
+                check(records=records)
+
     def test_prerelease_is_a_snapshot_even_while_blocked(self):
         self.assertEqual(release_gate.gate('v0.1.0-dev', report('0.1.0-dev')), ('0.1.0-dev', True))
 
@@ -81,6 +169,8 @@ class Gate(unittest.TestCase):
         self.assertEqual(release_gate.gate(f'v{current["version"]}', current, packaged=True), ('0.1.1', False))
         if not current['releasable']:
             self.assertTrue(current['blockers'])
+            with self.assertRaisesRegex(release_gate.ReleaseError, 'no runtime blockers'):
+                release_gate.gate(f'v{current["version"]}', current, packaged=True, require_functional=True)
 
 
 class ReleaseAssets(unittest.TestCase):
@@ -100,7 +190,7 @@ class ReleaseAssets(unittest.TestCase):
         self.build_summary = build_check.verify(cli, work, output=self.built)
         self.version = package.report()['version']
 
-    def assemble(self, out, package_dir=None):
+    def assemble(self, out, package_dir=None, **options):
         def git(argv, **kwargs):
             if argv[3] == 'rev-parse':
                 return SimpleNamespace(stdout=b'a' * 40 + b'\n')
@@ -108,7 +198,26 @@ class ReleaseAssets(unittest.TestCase):
                 return SimpleNamespace(stdout=b'tagged source archive')
             self.fail(f'unconfigured git command: {argv}')
         with patch.object(release_gate.subprocess, 'run', side_effect=git):
-            return release_gate.assemble(f'v{self.version}', out, package_dir=package_dir)
+            return release_gate.assemble(f'v{self.version}', out, package_dir=package_dir, **options)
+
+    def test_functional_mode_rejects_unqualified_shipped_package_before_writing(self):
+        out = self.base / 'functional'
+        with self.assertRaisesRegex(release_gate.ReleaseError, 'no runtime blockers'):
+            self.assemble(out, self.built, require_functional=True)
+        self.assertFalse(out.exists())
+
+    def test_functional_mode_qualifies_the_shipped_runtime_closure(self):
+        developer = package.report()
+        shipped = {**developer, 'closure_digest': self.build_summary['closure_digest'],
+                   'releasable': True, 'blockers': [],
+                   'listed': [{**item, 'parity_status': 'implemented'} for item in developer['listed']]}
+        self.assertNotEqual(developer['closure_digest'], shipped['closure_digest'])
+        with patch.object(release_gate.package, 'report', side_effect=[developer, shipped]), \
+                patch.object(release_gate, 'functional_coverage') as coverage:
+            summary = self.assemble(self.base / 'qualified-synthetic', self.built, require_functional=True)
+        coverage.assert_called_once_with(shipped, release_gate.ROOT)
+        self.assertTrue(summary['releasable'])
+        self.assertTrue(summary['require_functional'])
 
     def test_verified_zip_and_report_join_source_assets_and_checksums(self):
         out = self.base / 'release'
