@@ -20,6 +20,7 @@ import unittest
 
 from cf_workflows import admission, dk_pr_fix, package, runtime_package
 from scripts import run_test_pieces as runner
+from tests.selected_cold_fixture import cold_fixture, digest, snapshot, finish_fixture
 
 ENGINE_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
 HOST = r'''import copy
@@ -162,71 +163,14 @@ def dispatch(context, engine):
 '''
 
 
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def snapshot(root):
-    result = {}
-    for path in sorted(root.rglob('*')):
-        mode = path.lstat().st_mode
-        if stat.S_ISREG(mode):
-            result[path.relative_to(root).as_posix()] = [mode & 0o777, digest(path.read_bytes())]
-        elif stat.S_ISDIR(mode):
-            result[path.relative_to(root).as_posix()] = [mode & 0o777, None]
-        else:
-            raise AssertionError('nonregular cold fixture path: ' + str(path))
-    return result
-
-
-def finish_fixture(base, destination, receipt, *, disposable):
-    """Release only this successful fixture after exact durable receipt readback."""
-    receipt['base'] = str(base)
-    receipt['base_disposal'] = 'eligible' if disposable else 'preserved'
-    if destination is not None:
-        raw = (json.dumps(receipt, indent=2) + '\n').encode()
-        with destination.open('xb') as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-        if destination.read_bytes() != raw:
-            raise ValueError('cold receipt readback differs')
-        if disposable:
-            shutil.rmtree(base)
-
-
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'requires an explicitly approved current engine artifact')
 class SelectedControlsEngine(unittest.TestCase):
     def _case(self, host):
-        started = time.monotonic()
-        work_end, cleanup_end = started + 45, started + 60
-        prior_handler = signal.getsignal(signal.SIGALRM)
-        prior_delay, prior_interval = signal.getitimer(signal.ITIMER_REAL)
-        prior_end = started + prior_delay if prior_delay else None
-        # Explicit ownership has no TemporaryDirectory finalizer: failure
-        # evidence remains until a reviewer disposes this exact fixture.
-        base = Path(tempfile.mkdtemp(prefix='selected-cold-' + host + '-')).resolve()
-        process = None
-        receipt = {'host': host, 'commands': [], 'qualification': 'cold-controls-only',
-                   'configured_semantic_execution': None, 'native_consumption': None}
-        def expired(_signum, _frame):
-            raise TimeoutError('selected cold controls original case deadline expired')
-        signal.signal(signal.SIGALRM, expired)
-        signal.setitimer(signal.ITIMER_REAL, max(.001, min(work_end, prior_end or work_end) - time.monotonic()))
-        destination = None
-        primary = None
-        cleanup_deadline = None
-        def begin_cleanup():
-            nonlocal cleanup_deadline
-            if cleanup_deadline is None:
-                cleanup_deadline = min(cleanup_end, time.monotonic() + 15, prior_end or cleanup_end)
-            signal.setitimer(signal.ITIMER_REAL, max(.001, cleanup_deadline - time.monotonic()))
-        try:
+        with cold_fixture(self, prefix='selected-cold-' + host + '-',
+                receipt={'host': host, 'commands': [], 'qualification': 'cold-controls-only',
+                         'configured_semantic_execution': None, 'native_consumption': None}) as owned:
+            base, receipt, command = owned['base'], owned['receipt'], owned['command']
+            work_end, prior_end = owned['work_end'], owned['prior_end']
             # Mandatory external exact-artifact binding. No source build,
             # fallback binary, historical pin or implicit execution opt-in.
             binding_path = Path(os.environ['CF_SELECTED_CONTROLS_BINDING'])
@@ -244,6 +188,7 @@ class SelectedControlsEngine(unittest.TestCase):
             self.assertTrue(requested_receipt.is_absolute() and not requested_receipt.exists())
             self.assertFalse(requested_receipt.resolve().is_relative_to(Path(__file__).resolve().parents[1]))
             destination = requested_receipt
+            owned['destination'] = requested_receipt
             tools = base / 'forbidden processes'
             tools.mkdir()
             marker = base / 'unexpected effect'
@@ -255,70 +200,7 @@ class SelectedControlsEngine(unittest.TestCase):
                 'XDG_CONFIG_HOME': str(base / 'absent config'), 'XDG_STATE_HOME': str(base / 'owned state'),
                 'TMPDIR': str(base), 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
                 'AGENT_WORKFLOW_DISPATCH_PYTHON': sys.executable}
-
-            def command(argv, cwd, limit):
-                nonlocal process
-                remaining = min(work_end, prior_end or work_end) - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError('cold command has no original work budget')
-                end = time.monotonic() + min(limit, remaining)
-                at = time.monotonic()
-                number = len(receipt['commands'])
-                record = {'argv': argv, 'cwd': str(cwd), 'returncode': None,
-                    'stdout_path': f'command-{number}.stdout', 'stderr_path': f'command-{number}.stderr',
-                    'capture_complete': False, 'stopped': False}
-                receipt['commands'].append(record)  # Reserve identity before launch.
-                failure = None
-                stdout = stderr = ''
-                with (base / record['stdout_path']).open('x+b') as output, \
-                        (base / record['stderr_path']).open('x+b') as errors:
-                    try:
-                        process = subprocess.Popen(argv, cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
-                            stdout=output, stderr=errors, start_new_session=True)
-                        while not runner._leader_exited(process):
-                            if time.monotonic() >= end:
-                                raise TimeoutError('bounded cold command expired')
-                            time.sleep(.01)
-                    except BaseException as error:
-                        failure = error
-                        record['failure'] = type(error).__name__ + ': ' + str(error)
-                        begin_cleanup()
-                        raise
-                    finally:
-                        cleanup_error = None
-                        try:
-                            if process is not None:
-                                runner._stop(process)
-                                record.update(returncode=process.returncode, stopped=process.returncode is not None)
-                        except BaseException as error:
-                            record['stop_failure'] = type(error).__name__ + ': ' + str(error)
-                            cleanup_error = error
-                            # A work alarm may have interrupted stop itself;
-                            # raw capture still uses the original cleanup end.
-                            begin_cleanup()
-                        finally:
-                            # Persistent owned files survive every failed stop/read/write.
-                            # Capture while handles still exist, including on alarm unwind.
-                            try:
-                                for stream in (output, errors):
-                                    stream.flush()
-                                    os.fsync(stream.fileno())
-                                raw = [os.pread(stream.fileno(), (16 << 20) + 1, 0) for stream in (output, errors)]
-                                stdout, stderr = [value.decode('utf-8', errors='replace') for value in raw]
-                                record.update(stdout=stdout, stderr=stderr,
-                                    stdout_sha256=digest(raw[0]), stderr_sha256=digest(raw[1]))
-                                if any(len(value) > 16 << 20 for value in raw):
-                                    raise ValueError('cold command raw capture exceeds bound')
-                                record['capture_complete'] = True
-                            except BaseException as error:
-                                record['capture_failure'] = type(error).__name__ + ': ' + str(error)
-                                cleanup_error = cleanup_error or error
-                            record['seconds'] = time.monotonic() - at
-                        if cleanup_error is not None and failure is None:
-                            raise cleanup_error
-                self.assertEqual(process.returncode, 0, stdout + stderr)
-                process = None
-                return stdout
+            owned['environment'] = environment
 
             source_root = Path(__file__).resolve().parents[1]
             git_environment = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
@@ -427,30 +309,6 @@ class SelectedControlsEngine(unittest.TestCase):
                 staged_source=staged, generated_manifest=expected_manifest, before=before,
                 retained=snapshot(retained), source_workspace_unchanged=True,
                 forbidden_processes=False, controller_state_created=False, success=True)
-        except BaseException as error:
-            primary = error
-            receipt.update(success=False, failure=type(error).__name__ + ': ' + str(error))
-            raise
-        finally:
-            # Existing runner ports retain each CLI leader until owned-group
-            # stop; no controller, provider or unowned process is discovered.
-            try:
-                begin_cleanup()
-                if process is not None and process.returncode is None:
-                    runner._stop(process)
-                receipt['seconds'] = time.monotonic() - started
-                disposable = primary is None and receipt.get('success') is True and all(
-                    item['capture_complete'] and item['stopped'] for item in receipt['commands'])
-                finish_fixture(base, destination, receipt, disposable=disposable)
-            except BaseException:
-                if primary is None:
-                    raise
-            finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
-                signal.signal(signal.SIGALRM, prior_handler)
-                if prior_end is not None:
-                    signal.setitimer(signal.ITIMER_REAL, max(.001, prior_end - time.monotonic()), prior_interval)
-
     def test_codex_host_selected_controls_and_plain_sibling_verifier(self):
         self._case('codex')
 
