@@ -1466,7 +1466,10 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
                      record['mode'] if (record.get('file', '').startswith('specialization') or
                                        record.get('file') in ('installed_package','installed_selected_package')) else 0o600)
         for relative, mode in sorted(manifest.get('directories', {}).items(), reverse=True):
-            os.chmod(staged[''] / 'state' / relative, mode)
+            parts = relative.split('/')
+            key = '/'.join(parts[:2]) if parts[0] == 'mounted' else ''
+            local = '/'.join(parts[2:]) if key else relative
+            os.chmod(staged[key] / 'state' / local, mode)
         if isinstance(engine, Engine) and engine.owned():
             raise RecoveryError('stop the engine controller before restoring state')
         for key, target in targets.items():
