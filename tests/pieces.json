@@ -4966,6 +4966,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-configured-inspector",
+      "tier": "component",
+      "selectors": [
+        "test_native_control_configured_component.ConfiguredControls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
     }
   ]
 }

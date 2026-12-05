@@ -44,3 +44,22 @@ the original staged validator's mode checks. The compact contract or a capture
 directory cannot replace the full staged source. Its returned record remains
 source association only. A production mounted route still needs an authentic
 engine-owned full-source proof; no caller path or JSON can create that proof.
+
+The `native-control-configured-inspector` component piece consumes an explicit
+standalone probe built by `scripts/build_native_control_probe.py`. The probe
+links the actual engine packages from clean qualified source, recording the
+real source fingerprint, commit, fixture hash and executable hash. Build it
+once with an existing Go compiler that meets the engine's `go.mod`, then pass
+that probe to the component runner's `--engine` argument. The fixture source
+hash is embedded in its executable; the build report is retained separately. This probe is a deterministic test artifact,
+not the Agent Workflow CLI or a released runtime engine.
+
+The piece uses genuine local admission, staging, original compiler and complete
+assignment projection, plus explicitly captured workspace configuration and
+synthetic unopened credential/secret references. The actual engine binds the
+unchanged main graph, restores a configured runner and inspects the exact native
+occurrence. It checks requested models/efforts, unchanged ordinary siblings,
+inactive occurrence guards, definition bytes, turn limits and scoped controls.
+Actual configured-owner, record, classification and cancellation injuries must
+refuse. Whole-plan pending branches remain pending; no helper socket, container,
+provider turn, acceptance or public workflow executes.
