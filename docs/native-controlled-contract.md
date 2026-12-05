@@ -63,3 +63,20 @@ inactive occurrence guards, definition bytes, turn limits and scoped controls.
 Actual configured-owner, record, classification and cancellation injuries must
 refuse. Whole-plan pending branches remain pending; no helper socket, container,
 provider turn, acceptance or public workflow executes.
+
+`controlled_runtime.inspect` is a separate private consumer for complete original
+controlled calls. It requires the original caller deadline, recomputes the full
+assignment projection, checks full source and captured byte/mode association,
+and performs the authenticated current-run/component/current-run fence using
+one clipped end. It checks raw and structural definitions, output schema,
+requested model/effort, turns and unselected scoped controls; the baseline
+decoder is unchanged. Source inventories are checked again after transport.
+Its sealed immutable result contains read evidence only. Selected compositions
+still refuse before transport.
+
+The full source argument remains a component fixture seam, with no public
+route or environment setting. Genuine configured engine results exercise the
+same closed controls decoder. Separate scripted transport tests check fence
+and refusal behavior; they do not qualify a helper socket, mounted full-source
+provenance, provider execution, continuation, independent verification or
+recovery. These production prerequisites retain the original execution HOLD.

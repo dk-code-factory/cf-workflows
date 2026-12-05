@@ -20,7 +20,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "3181c06d8a587c88047e6a0f99e71b871e889cc0bb35b08a6af80f9c0bf5c185",
+    "project/closure.json": "1ade6fc9fac7fd20c8f8b7ae80cc3832335dd4de0aa9f92ea3903ccb3be09123",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/native-control-specialization.yaml": "302763a4cf9731a205ad7a4fa4b1f1234e0d0d282274f2055c5a7b9bd1ac3ff2",
     "project/plugin.yaml": "313b83853ec8e190a23d76ed6ffa0653b4aba669b80d5d01bbfed98fe6fd2131",
@@ -102,6 +102,7 @@
     "project/workflows/helpers/prfix/ci.py": "f2d13878d1a959515ed910a7dfa0e5df25d18c6d5cc3a29e1f126e4f1326d8a4",
     "project/workflows/helpers/prfix/ci_policy.py": "2107d78b38f3680a905e81e9c81ce1688a567a9df963b8ccbf7fe0de9246e634",
     "project/workflows/helpers/prfix/ci_retry.py": "c6aa11d72c4efe9c45fb5240901967a782f134ecf02b581a91fe28cc3028b667",
+    "project/workflows/helpers/prfix/controlled_runtime.py": "2fde19b495230fd20d638fdccf6fd101c761ac98d355a8fa686be6668658c8ce",
     "project/workflows/helpers/prfix/core.py": "709f07053e75df86215febc8d78649c056a3489992d7fca1aba0c739340a4e46",
     "project/workflows/helpers/prfix/decisions.py": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25",
     "project/workflows/helpers/prfix/drafting.py": "d1f6924002bbef42a9182debb590de70964e3c714b6f1b09629aa98a89f41916",

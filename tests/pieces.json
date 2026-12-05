@@ -4975,6 +4975,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": true
+    },
+    {
+      "id": "native-controlled-runtime-reader",
+      "tier": "unit",
+      "selectors": [
+        "test_controlled_runtime.ControlledReader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

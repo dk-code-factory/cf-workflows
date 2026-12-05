@@ -6,6 +6,7 @@ scripts/build_native_control_probe.py; its immutable bytes carry the fixture has
 import base64
 import copy
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
@@ -93,6 +94,10 @@ class ConfiguredControls(DeliveryFixture):
             self.assertTrue(actual['scoped']['identity'])
             definition = (Path(staged['root']) / ('workflows/agents/' + native['definition'] + '.yaml')).read_bytes()
             self.assertEqual(actual['definition_sha256'], hashlib.sha256(definition).hexdigest())
+            if requested is not None:
+                reader = importlib.import_module(controls.__package__ + '.controlled_runtime')
+                contract = json.loads((Path(staged['root']) / 'workflows/helpers/prfix/native_control_contract.json').read_bytes())
+                reader._controls(actual, definition, contract, native, projected['requested_model'], {})
             # Querying another occurrence with this task input keeps its genuine
             # original guard inactive; no sibling can borrow a selected branch.
             if requested is not None and coordinate['job'] != 'initial':
