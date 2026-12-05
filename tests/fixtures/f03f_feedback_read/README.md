@@ -66,8 +66,10 @@ separate. No live provider is qualified.
 The immutable synthetic-gh image is copied from the reviewed prerequisite and
 bound by RepoDigest/image ID. Unknown requests fail closed. There is no
 build/pull fallback, real credential, network, workspace HOME, host runtime
-socket or engine-database container grant. Existing AW6770 CLI/canonical
-guardian consumers are reused without rebuilding.
+socket or engine-database container grant. Recorded runs reused the existing AW6770 CLI/canonical guardian consumers
+without rebuilding. The current fixture contract selects AW8b910 and its exact
+source fingerprint; this source rebind supplies no new actual-run qualification.
+Historical AW6770 receipts retain their original engine/source attribution.
 
 Each case owns fresh Git, SQLite/state, controller and receipts. Cleanup uses
 stock stop for the current workspace owner, followed by the reserved original

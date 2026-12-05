@@ -16,8 +16,8 @@ REQUEST = {'pr': 'https://github.com/fixture/one-leaf/pull/17',
 IGNORE = '.agent-workflow/\nagents.yml\nbridge/\n.fixture-observations/\n'
 IMAGE_ID = 'sha256:bc4e15946941744d1c0b9020d2a3a1d2c05f54799ae272c855c5ad7db30ab2df'
 IMAGE = 'localhost/cf-f03c1-one-leaf@sha256:50b3c1198284df244323235e6db4b5c7e641d0d592f68ebc673e6baf461581f0'
-ENGINE = '6770f5cc3c0960a6e178c729c60e02aac7ebbc49'
-ENGINE_FINGERPRINT = 'bf6ddfd28a9e6abcb048c5310cc2bc23d9964aab6df12df61a87742454576723'
+ENGINE = '8b9104cf2dceb3e203301a53e87a8aac2f1cf412'
+ENGINE_FINGERPRINT = '6116b4d829b9378d4e89b127220ae7f75d896d9df949b24583968084e9fd2304'
 
 
 def digest(data):

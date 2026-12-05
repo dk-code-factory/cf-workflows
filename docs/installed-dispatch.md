@@ -2,12 +2,12 @@
 
 ## Feedback read adapter (workflow-result API dependency)
 
-The admission envelope accepts `phase: run` only for `dk-pr-feedback-read`.
+The feedback-read adapter accepts `phase: run` for `dk-pr-feedback-read`.
 It uses that entry's existing preflight, fixed options and read-only preset,
 then preserves the public `workflows/feedback-read.yml` binding and every original
 workflow/helper/agent byte. It stages the existing private request in the normal
 package state namespace. Supplied skills, custom inputs, effective write
-permissions and other entries' execution requests refuse. `inspect` and `admit`
+permissions refuse. Requests outside the two fixed public adapters refuse. `inspect` and `admit`
 retain their existing behavior.
 
 This adapter requires Agent Workflow's separately reviewed
@@ -410,6 +410,22 @@ The development build remains pinned to unreleased engine source. All 29 skill
 rows retain their unfinished qualification status, and no host/provider/engine
 combination is verified. Released-engine, complete installed-runtime recovery
 and separately authorized native/live/publication qualification remain pending.
+
+The installed admission envelope also accepts `phase: run` for the fixed public
+`dk-pr-fix` entry. It preserves the full prepared main inputs and default legacy
+assignment contract; semantic custom inputs and supplied skills remain refused.
+The original source, request, host, package and configured plan identities bind
+one durable attempted root. Reentry and uncertain starts reconcile that original
+through lookup rather than start a replacement. Existing publication permission
+and explicit authorization guards remain in force.
+
+Its typed `workflow_result.ready` means that the engine can read the declared
+result. Main returns the original boolean `complete`, `ready`, `provisional` and
+`clean_review` outputs only with that result. Application `ready` remains separate
+from engine success and result-readiness; application completion alone does not
+establish readiness. Pure scripted-port evidence supports this adapter contract;
+actual main execution and the full both-host/default-main fresh repeat remain
+separate qualification requirements.
 
 The pinned source includes [Agent Workflow #249](https://github.com/dk-code-factory/agent-workflow/pull/249),
 which keeps the scheduler live during dispatcher admission. The actual two-host

@@ -40,9 +40,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
-# Exact merged development source with opt-in container revalidation.
+# Exact merged development source with pinned native Claude high effort.
 # Version labels alone do not identify this required tree.
-TOOLCHAIN_COMMIT = '6770f5cc3c0960a6e178c729c60e02aac7ebbc49'
+TOOLCHAIN_COMMIT = '8b9104cf2dceb3e203301a53e87a8aac2f1cf412'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -516,6 +516,35 @@ def installed_configuration_gate(environment):
             'installed_configuration_cases': list(CONFIGURATION_METHODS)}
 
 
+def installed_main_gate(environment, engine, work, cli):
+    """Each generated host executes the full default root with its own 3600s bound."""
+    completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
+        'tests.test_main_fixture_reports.NativeReports.test_full_default_reports_finish_and_invalidate_only_on_real_findings'],
+        cwd=ROOT, env=environment, capture_output=True, timeout=60)
+    evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+    require(completed.returncode == 0 and re.search(r'^Ran 1 test in ', evidence, re.M)
+            and 'skipped' not in evidence, 'full main synthetic report acceptance failed: ' + evidence)
+    from tests.test_installed_main_engine import build_controller
+    _, controller = build_controller(engine, work, cli=cli)
+    fixture_environment = {**environment, 'CF_MAIN_CONTROLLER': str(controller),
+        'CF_MAIN_CONTROLLER_RECEIPT_SHA256': hashlib.sha256(controller.with_suffix('.json').read_bytes()).hexdigest()}
+    if os.environ.get('CF_MAIN_ARTIFACTS'):
+        artifacts = Path(os.environ['CF_MAIN_ARTIFACTS']).resolve()
+        artifacts.mkdir(parents=True, exist_ok=True)
+        fixture_environment['CF_MAIN_ARTIFACTS'] = str(artifacts)
+    methods = ('test_codex_full_default_main_original_root', 'test_claude_full_default_main_original_root')
+    for method in methods:
+        completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
+            'tests.test_installed_main_engine.InstalledMainEngine.' + method],
+            cwd=ROOT, env=fixture_environment, capture_output=True, timeout=3780)
+        evidence = (completed.stderr + completed.stdout).decode(errors='replace')
+        require(completed.returncode == 0, 'installed full main fixture failed: ' + evidence)
+        require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
+                'installed full main fixture must execute without skips: ' + evidence)
+    return {'installed_main_tests': len(methods), 'installed_main_cases': list(methods),
+            'installed_main_report_tests': 1}
+
+
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
     if output is not None:
         output = Path(output).absolute()
@@ -617,6 +646,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                         'installed semantic fixture must execute without skips: ' + evidence)
             summary['installed_semantic_tests'] = 3
             summary.update(installed_configuration_gate(environment))
+            summary.update(installed_main_gate(environment, engine, work, cli))
             if output is not None:
                 shutil.copytree(work / 'build output 1', output)
             return summary

@@ -2,7 +2,9 @@ Fixed installed component-controls qualification fixture, not executed evidence.
 
 This independent fixture captures the current installed sources, including the
 UTF-8 definition-string digest fix and strict scoped-reuse consumers, and pins
-Agent Workflow 6770f5cc. It remains a claim-only qualification.
+Agent Workflow 8b9104cf. This source rebind supplies no new actual qualification;
+the separately authorized positive shipping-RPC run remains required. It remains
+a claim-only qualification.
 It stages byte-identical production helper/group/task/native/agent files. A
 statically false catalog edge reaches original task/native workflows for capture
 but cannot schedule them. The only selected application operations are original

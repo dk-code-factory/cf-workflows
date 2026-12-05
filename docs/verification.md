@@ -1,5 +1,14 @@
 # Contracts and inventory verification
 
+The pure installed main-adapter cases in `tests/test_installed_main_adapter.py`
+exercise the fixed `dk-pr-fix` run ingress, full prepared inputs, original-root
+reservation and uncertain-start lookup, typed declared-result readback, and
+backup/restore through a scripted engine port. Four separately selected groups
+retain the existing 30-second unit cap. They preserve the feedback-read contract
+and distinguish engine result-readiness from application readiness. They execute
+no engine, helper, native session, container or provider and establish no full
+default-main completion, both-host runtime, live or release qualification.
+
 `tests/test_installed_plans.py` checks prospective-plan evidence scope and state
 consistency, exact input digest encoding, local constraints and capture drift.
 With `CF_PLAN_ENGINE` set to the recorded pinned CLI,
@@ -409,3 +418,47 @@ engine job therefore has a finite 90-minute overall limit. This overall limit
 can stop a job before every subprocess reaches its individual maximum; it does
 not increase a fixture deadline. The timing calibrates the job budget and does
 not replace validation against the final source revision.
+
+
+## Preserved complete default-main fixture
+
+The restored full-main fixture comes from committed8539f223 source. Its custom
+source-bound Go controller executes current real Python action helpers in fresh
+processes through the engine's deterministic execution boundary. Both generated
+Codex and Claude package targets use the same synthetic Codex app-server and
+exhaustive local GitHub responses. This does not qualify containers, stock
+Claude, live providers or release behavior.
+
+The unchanged scenario requires57 distinct helper executes,11 native turns and
+accepted agents, original discovery isolation, independent review/verification,
+full default controls, actual complete AND ready, original-root public reentry
+and completed-controller restart with no replay. Typed declared-result readback
+must agree with the independently accepted completion artifact's four outputs.
+Default assignment remains legacy; strict initial read-only components cannot
+substitute for the complete publication/CI graph or supply routing authority.
+
+Before invoking the CLI or spawning a controller, the fixture requires
+`CF_MAIN_CONTROLLER_RECEIPT_SHA256` to match the complete raw controller JSON
+sidecar. The package gate supplies the SHA256 of the receipt freshly produced by
+its trusted controller build. A separately authorized direct invocation must
+independently pin that exact reviewed build receipt SHA256, alongside the CLI
+and controller paths. Computing a replacement pin from an untrusted sidecar is
+not validation. The full receipt binding covers compiler settings/tool hashes,
+flags and environment hash; the core source/CLI/binary identity checks remain.
+These checks bind the trusted producer's provenance, without independently
+proving that a compiler with merely well-formed metadata was trustworthy.
+
+Pure report, observation, cleanup and package-gate contracts are separate catalog
+pieces. The exact Codex and Claude full-main selectors each retain3780-second
+outer bounds,3600-second root work and5-second polling; those catalog selectors
+are diagnostic seams. Final qualification requires the ordinary package script
+running both hosts sequentially, then the separately authorized source-enabled
+package test plus validator/recovery/dk-pr-fix modules using genuinely fresh
+packages and roots. An earlier lane failure stops the gate. The existing5400s
+package-catalog aggregate cap stays unchanged; hitting it is a failure.
+
+This restoration is prepared against a signed main-adapter candidate. Its pure
+evidence does not qualify the final merged main or authorize a controller build
+or either complete gate. Exact accepted source/pins, build receipts and ROOT
+ordinary-then-repeat approval remain required. No historical checkpoint replay,
+claim synthesis, reduced graph, raised cap or full-main success is implied.
