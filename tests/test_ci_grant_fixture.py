@@ -82,6 +82,8 @@ class Fixture(unittest.TestCase):
         if argv[0] != 'gh':
             return self.original_run(root, argv, data, **kwargs)
         self.assertEqual(Path(root), self.root)
+        self.assertEqual(set(kwargs), {'env', 'export_deadline'} if argv[:2] == ['gh', 'api'] else {'env'})
+        if argv[:2] == ['gh', 'api']: self.assertIs(kwargs['export_deadline'], True)
         self.calls.append((copy.deepcopy(argv), data))
         return stub.execute(argv[1:], data or b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
 
@@ -395,6 +397,8 @@ class CIHelperState(Fixture):
                 changed['get'][prefix+'actions/jobs/801'][key] = 'b'*40 if field=='job-head' else 0
             def malformed(root, argv, data=None, **kwargs):
                 if argv[0] != 'gh': return self.original_run(root, argv, data, **kwargs)
+                self.assertEqual(set(kwargs), {'env', 'export_deadline'})
+                self.assertIs(kwargs['export_deadline'], True)
                 return stub.reply(argv[1:], data or b'', changed)
             with self.subTest(field=field), patch.object(capture, 'run', side_effect=malformed), self.assertRaises(ValueError):
                 self.provider.observe_ci(capture.identity(URL), HEAD)
