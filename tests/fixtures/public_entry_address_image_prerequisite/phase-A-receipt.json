@@ -1,0 +1,3037 @@
+{
+  "status": "PASS_PHASE_A_CONFIG_ONLY_CONTENT_PROBE_PENDING",
+  "source": {
+    "commit": "19791265f6fa024b87668089fe669f8c5683dbf9",
+    "fingerprint": "a0cc4b916a4541cb116b59f2c58eb569cc4a4c3734ebcb389fbd76c04d3496a7",
+    "runtime_qualification": false,
+    "mechanical_ROOT_verification_pending": true
+  },
+  "seconds": 0.8182725090009626,
+  "primary_failure_type": null,
+  "primary_errno": null,
+  "primary_source_frames": [],
+  "cleanup_failure_type": null,
+  "cleanup_source_frames": [],
+  "cleanup_evidence": {
+    "parent_both_refs_content_config_unchanged": true,
+    "external_before": {
+      "ids": [
+        "15172657169bf82e329767fc6bfc62afe83d73b1e7b7ae68c639b22696a6b075",
+        "1d03fead460ed21de405ebfa0c25a0eda1b38acf53ea07d494c96ca6cbcddbcd",
+        "1e05070c7caf4e0e691cc84667416b485c35ea6d0204e0b02515821a6f4afcb3",
+        "2ae679aff1a6318c68f449856e5bc4390f4bc335be334dd48e868ef8bffe2549",
+        "2e85f7fea9206163ac1b87267405764ae34fa47e4f90ce7828d631756250ac38",
+        "3142aeab32b6ef2821a68119b7257bdcbad3d53849fd71938cf59d9cbde90662",
+        "33cad8b9cf81c6d970488aea355401e36533ce811fb77164b8bd10e98e49d5e1",
+        "3583d48b43a8e22450d4c4058682ba459c0a9b3a9eac03a86f7bc277056f09bf",
+        "45cff4683c16f383d8f2bb825e57c78d1036673608d592a644b13d77d1080791",
+        "4630b2aada008f912afbdbd525e9763dafc1151390d5fcd1720877db18efb518",
+        "4c21a62480f384be2e1767867cab9b933a92a5a646cb23ca28d1160893c87e26",
+        "51ebbcb2018b206e8a8d85a9fe24f57d9c24248417de4a945111eaf3efc0f75a",
+        "5ab9f6327ebac74bd5562a8720e8ef6b67deecd55979c37979abb1a4ed6d3401",
+        "a07f80a0dd2716374dddc04fc27307e304e8379e66e5c2567f067b719cbde3c5",
+        "d16fb4324c66a61d5fbf923abee2a9ab73d0fd12b7e65943ab9577cef1369aaf",
+        "e61f29f4c15c9b5ba44d03fa82006a5dc7575e1a6a3f1205dc88e5c2bd194313",
+        "e8771e21760661330315729b56658f6380873c8b78286e43259526eb51461219",
+        "f750472d0c3efe7097932a64bebced55aa4252d539789fae8e313c570469017a",
+        "fb80ea88e21d1a131c535c320d8c203d822b5f7995be9650b452e6116ebc79fb"
+      ],
+      "rows": [
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cqlsh scylla --file /schema.cql"
+          ],
+          "CreatedAt": "4 months ago",
+          "CIDFile": "",
+          "Exited": true,
+          "ExitedAt": 1785398041,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "2ae679aff1a6318c68f449856e5bc4390f4bc335be334dd48e868ef8bffe2549",
+          "Image": "docker.io/scylladb/scylla:2026.2.2",
+          "ImageID": "45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-07-15T05:22:58Z",
+            "com.docker.compose.config-hash": "2577aaeb37759655afb244346c7e878f70887d555554f12661be112ac02a448d",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "scylla:service_healthy:false",
+            "com.docker.compose.image": "sha256:45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "scylla-init",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-07-15T05:22:58Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "org.opencontainers.image.version": "2026.2.2-0.20260719.0d1dd27d50b2",
+            "release": "0.20260719.0d1dd27d50b2",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.2.2"
+          },
+          "Mounts": [
+            "/schema.cql",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "tradingmaster-scylla-init-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1785398041,
+          "State": "exited",
+          "Status": "Exited (0) 4 months ago",
+          "Created": 1785398029
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--smp=1",
+            "--memory=1G",
+            "--overprovisioned=1",
+            "--developer-mode=1",
+            "--broadcast-rpc-address=127.0.0.1"
+          ],
+          "CreatedAt": "4 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1786262341,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "33cad8b9cf81c6d970488aea355401e36533ce811fb77164b8bd10e98e49d5e1",
+          "Image": "docker.io/scylladb/scylla:2026.2.2",
+          "ImageID": "45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-07-15T05:22:58Z",
+            "com.docker.compose.config-hash": "610cb31b021c38b72bd7d4b451efd9214c11fa433f027271d39d52a9050f391d",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "scylla",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-07-15T05:22:58Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "org.opencontainers.image.version": "2026.2.2-0.20260719.0d1dd27d50b2",
+            "release": "0.20260719.0d1dd27d50b2",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.2.2"
+          },
+          "Mounts": [
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "tradingmaster-scylla-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 9042,
+              "host_port": 9042,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786561280,
+          "State": "exited",
+          "Status": "Exited (0) 3 months ago",
+          "Created": 1785413891
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "postgres"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "5432": [
+              "tcp"
+            ]
+          },
+          "Id": "51ebbcb2018b206e8a8d85a9fe24f57d9c24248417de4a945111eaf3efc0f75a",
+          "Image": "docker.io/library/postgres:17",
+          "ImageID": "1edc8e87e53194e0cc8006c4e9df9b626c6c72cb43ad3385f0f34af7922065b1",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "97ce8d6f38f071574e4895cba7716d5149fb23509283c38d3ac745c5b345bb8b",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:1edc8e87e53194e0cc8006c4e9df9b626c6c72cb43ad3385f0f34af7922065b1",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "postgres",
+            "com.docker.compose.version": "5.3.1"
+          },
+          "Mounts": [
+            "/var/lib/postgresql/data"
+          ],
+          "Names": [
+            "tradingmaster-postgres-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 5432,
+              "host_port": 5432,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786466610,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786466610
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "server",
+            "/data",
+            "--console-address",
+            ":9001"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "9000": [
+              "tcp"
+            ],
+            "9001": [
+              "tcp"
+            ]
+          },
+          "Id": "4c21a62480f384be2e1767867cab9b933a92a5a646cb23ca28d1160893c87e26",
+          "Image": "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z",
+          "ImageID": "69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2025-08-06T08:12:37",
+            "com.docker.compose.config-hash": "ba4a6decfddfdf06792f4c0dc1c4e59a7838097e6d70ed94f84e69680e6f3866",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "minio",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-micro-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "description": "MinIO object storage is fundamentally different. Designed for performance and the S3 API, it is 100% open-source. MinIO is ideal for large, private cloud environments with stringent security requirements and delivers mission-critical availability across a diverse range of workloads.",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.40.1",
+            "io.k8s.description": "Very small image which doesn't install the package manager.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Micro",
+            "io.openshift.expose-services": "",
+            "maintainer": "MinIO Inc <dev@min.io>",
+            "name": "MinIO",
+            "release": "RELEASE.2025-09-07T16-13-09Z",
+            "summary": "MinIO is a High Performance Object Storage, API compatible with Amazon S3 cloud storage service.",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "32d8e5209f029a1fb7235308ab32253bface1001",
+            "vcs-type": "git",
+            "vendor": "MinIO Inc <dev@min.io>",
+            "version": "RELEASE.2025-09-07T16-13-09Z"
+          },
+          "Mounts": [
+            "/data"
+          ],
+          "Names": [
+            "tradingmaster-minio-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 9000,
+              "host_port": 9000,
+              "range": 2,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467242,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467242
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "mc alias set local http://minio:9000 tradingmaster-minio-local tradingmaster-minio-local-secret; mc mb --ignore-existing local/tradingmaster-raw; mc version enable local/tradingmaster-raw; mc anonymous set none local/tradingmaster-raw; mc stat local/tradingmaster-raw"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": true,
+          "ExitedAt": 1786467253,
+          "ExitCode": 0,
+          "ExposedPorts": null,
+          "Id": "fb80ea88e21d1a131c535c320d8c203d822b5f7995be9650b452e6116ebc79fb",
+          "Image": "docker.io/minio/mc:RELEASE.2025-08-13T08-35-41Z",
+          "ImageID": "c2ad77420d33bb4ad8694457d3edf7188076428582bd24e3dd4d09d6a1d52872",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2025-08-06T08:12:37",
+            "com.docker.compose.config-hash": "8a09630ee8922d9163023eecfad5532aa5909d087a20374a88eecbc6680a5667",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "minio:service_healthy:false",
+            "com.docker.compose.image": "sha256:c2ad77420d33bb4ad8694457d3edf7188076428582bd24e3dd4d09d6a1d52872",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "minio-init",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-micro-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "description": "Very small image which doesn't install the package manager.",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.40.1",
+            "io.k8s.description": "Very small image which doesn't install the package manager.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Micro",
+            "io.openshift.expose-services": "",
+            "maintainer": "MinIO Inc <dev@min.io>",
+            "name": "ubi9/ubi-micro",
+            "release": "1754467928",
+            "summary": "ubi9 micro image",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "32d8e5209f029a1fb7235308ab32253bface1001",
+            "vcs-type": "git",
+            "vendor": "Red Hat, Inc.",
+            "version": "9.6"
+          },
+          "Mounts": [],
+          "Names": [
+            "tradingmaster-minio-init-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467253,
+          "State": "exited",
+          "Status": "Exited (0) 3 months ago",
+          "Created": 1786467242
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "-storageDataPath=/storage",
+            "-retentionPeriod=30d",
+            "-httpListenAddr=:8428"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8428": [
+              "tcp"
+            ]
+          },
+          "Id": "a07f80a0dd2716374dddc04fc27307e304e8379e66e5c2567f067b719cbde3c5",
+          "Image": "docker.io/victoriametrics/victoria-metrics:v1.149.0",
+          "ImageID": "2896b9d56723898eaf7d7f53f0102892dcedbfd00d1accd04a848e1be1164ee2",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "8797cb79cbbda870db0fca5189046d8671d1d9bf18e50f15ee5418f2c1f16661",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:2896b9d56723898eaf7d7f53f0102892dcedbfd00d1accd04a848e1be1164ee2",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.replace": "victoriametrics-1",
+            "com.docker.compose.service": "victoriametrics",
+            "com.docker.compose.version": "5.3.1",
+            "org.opencontainers.image.created": "2026-07-31T11:13:09Z",
+            "org.opencontainers.image.documentation": "https://docs.victoriametrics.com/",
+            "org.opencontainers.image.source": "https://github.com/VictoriaMetrics/VictoriaMetrics",
+            "org.opencontainers.image.title": "victoria-metrics",
+            "org.opencontainers.image.vendor": "VictoriaMetrics",
+            "org.opencontainers.image.version": "v1.149.0"
+          },
+          "Mounts": [
+            "/storage"
+          ],
+          "Names": [
+            "tradingmaster-victoriametrics-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 8428,
+              "host_port": 8428,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467736,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467736
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "-promscrape.config=/etc/vmagent/prometheus.yml",
+            "-remoteWrite.url=http://victoriametrics:8428/api/v1/write",
+            "-httpListenAddr=:8429"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8429": [
+              "tcp"
+            ]
+          },
+          "Id": "4630b2aada008f912afbdbd525e9763dafc1151390d5fcd1720877db18efb518",
+          "Image": "docker.io/victoriametrics/vmagent:v1.149.0",
+          "ImageID": "442b5bf9379a52cc4aa0eb0352fbb9a85a848ab013e7f19fb42246cdb4a38701",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "10ed263699a94d952c4d977dfc498ebb2fb0b3a13cf077b21012fdcd4b5be216",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "victoriametrics:service_healthy:false",
+            "com.docker.compose.image": "sha256:442b5bf9379a52cc4aa0eb0352fbb9a85a848ab013e7f19fb42246cdb4a38701",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.replace": "vmagent-1",
+            "com.docker.compose.service": "vmagent",
+            "com.docker.compose.version": "5.3.1",
+            "org.opencontainers.image.created": "2026-07-31T11:14:06Z",
+            "org.opencontainers.image.documentation": "https://docs.victoriametrics.com/",
+            "org.opencontainers.image.source": "https://github.com/VictoriaMetrics/VictoriaMetrics",
+            "org.opencontainers.image.title": "vmagent",
+            "org.opencontainers.image.vendor": "VictoriaMetrics",
+            "org.opencontainers.image.version": "v1.149.0"
+          },
+          "Mounts": [
+            "/etc/vmagent/prometheus.yml"
+          ],
+          "Names": [
+            "tradingmaster-vmagent-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 8429,
+              "host_port": 8429,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467747,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467736
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "node",
+            "/opt/dyno-proxy/proxy.mjs"
+          ],
+          "CreatedAt": "2 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8080": [
+              "tcp"
+            ]
+          },
+          "Id": "e61f29f4c15c9b5ba44d03fa82006a5dc7575e1a6a3f1205dc88e5c2bd194313",
+          "Image": "localhost/agent-dyno-openai-proxy@sha256:dd42bf7b696b3e4916325f0afc744ececff55604f1b82b9891f6465a14ec8c88",
+          "ImageID": "f761f29f48658a402929b6c165d7330bac937ac94a9fc0fe5f82f3837f8cdf54",
+          "IsInfra": false,
+          "Labels": {
+            "dev.agent-dyno.allowed-hosts": "api.openai.com:443,auth.openai.com:443,chatgpt.com:443",
+            "io.buildah.version": "1.42.1",
+            "org.opencontainers.image.title": "Agent Dyno OpenAI allowlist proxy"
+          },
+          "Mounts": [],
+          "Names": [
+            "dyno-egress-proxy"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "dyno-provider-proxy",
+            "podman"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1790176816,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1790176816
+        },
+        {
+          "AutoRemove": false,
+          "Command": null,
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "1e05070c7caf4e0e691cc84667416b485c35ea6d0204e0b02515821a6f4afcb3",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-image-inspect"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": -62135596800,
+          "State": "created",
+          "Status": "Created",
+          "Created": 1793249570
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "1",
+            "--developer-mode",
+            "1",
+            "--listen-address",
+            "127.0.20.1",
+            "--rpc-address",
+            "127.0.20.1",
+            "--api-address",
+            "127.0.20.1",
+            "--prometheus-address",
+            "127.0.20.1",
+            "--seeds",
+            "127.0.20.1"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "3583d48b43a8e22450d4c4058682ba459c0a9b3a9eac03a86f7bc277056f09bf",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249581,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249581
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "5ab9f6327ebac74bd5562a8720e8ef6b67deecd55979c37979abb1a4ed6d3401",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249655,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249655
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "15172657169bf82e329767fc6bfc62afe83d73b1e7b7ae68c639b22696a6b075",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249655,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249655
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "2e85f7fea9206163ac1b87267405764ae34fa47e4f90ce7828d631756250ac38",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra-image-inspect"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": -62135596800,
+          "State": "created",
+          "Status": "Created",
+          "Created": 1793249837
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250986,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "1d03fead460ed21de405ebfa0c25a0eda1b38acf53ea07d494c96ca6cbcddbcd",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/test-pki",
+            "/etc/cassandra",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250986,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793249891
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250992,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "3142aeab32b6ef2821a68119b7257bdcbad3d53849fd71938cf59d9cbde90662",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/etc/cassandra",
+            "/test-pki",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250992,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793249926
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250998,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "f750472d0c3efe7097932a64bebced55aa4252d539789fae8e313c570469017a",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/etc/cassandra",
+            "/test-pki",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250998,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793250026
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "45cff4683c16f383d8f2bb825e57c78d1036673608d592a644b13d77d1080791",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250113,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250113
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "d16fb4324c66a61d5fbf923abee2a9ab73d0fd12b7e65943ab9577cef1369aaf",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250153,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250153
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "e8771e21760661330315729b56658f6380873c8b78286e43259526eb51461219",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250154,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250154
+        }
+      ]
+    },
+    "external_after": {
+      "ids": [
+        "15172657169bf82e329767fc6bfc62afe83d73b1e7b7ae68c639b22696a6b075",
+        "1d03fead460ed21de405ebfa0c25a0eda1b38acf53ea07d494c96ca6cbcddbcd",
+        "1e05070c7caf4e0e691cc84667416b485c35ea6d0204e0b02515821a6f4afcb3",
+        "2ae679aff1a6318c68f449856e5bc4390f4bc335be334dd48e868ef8bffe2549",
+        "2e85f7fea9206163ac1b87267405764ae34fa47e4f90ce7828d631756250ac38",
+        "3142aeab32b6ef2821a68119b7257bdcbad3d53849fd71938cf59d9cbde90662",
+        "33cad8b9cf81c6d970488aea355401e36533ce811fb77164b8bd10e98e49d5e1",
+        "3583d48b43a8e22450d4c4058682ba459c0a9b3a9eac03a86f7bc277056f09bf",
+        "45cff4683c16f383d8f2bb825e57c78d1036673608d592a644b13d77d1080791",
+        "4630b2aada008f912afbdbd525e9763dafc1151390d5fcd1720877db18efb518",
+        "4c21a62480f384be2e1767867cab9b933a92a5a646cb23ca28d1160893c87e26",
+        "51ebbcb2018b206e8a8d85a9fe24f57d9c24248417de4a945111eaf3efc0f75a",
+        "5ab9f6327ebac74bd5562a8720e8ef6b67deecd55979c37979abb1a4ed6d3401",
+        "a07f80a0dd2716374dddc04fc27307e304e8379e66e5c2567f067b719cbde3c5",
+        "d16fb4324c66a61d5fbf923abee2a9ab73d0fd12b7e65943ab9577cef1369aaf",
+        "e61f29f4c15c9b5ba44d03fa82006a5dc7575e1a6a3f1205dc88e5c2bd194313",
+        "e8771e21760661330315729b56658f6380873c8b78286e43259526eb51461219",
+        "f750472d0c3efe7097932a64bebced55aa4252d539789fae8e313c570469017a",
+        "fb80ea88e21d1a131c535c320d8c203d822b5f7995be9650b452e6116ebc79fb"
+      ],
+      "rows": [
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cqlsh scylla --file /schema.cql"
+          ],
+          "CreatedAt": "4 months ago",
+          "CIDFile": "",
+          "Exited": true,
+          "ExitedAt": 1785398041,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "2ae679aff1a6318c68f449856e5bc4390f4bc335be334dd48e868ef8bffe2549",
+          "Image": "docker.io/scylladb/scylla:2026.2.2",
+          "ImageID": "45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-07-15T05:22:58Z",
+            "com.docker.compose.config-hash": "2577aaeb37759655afb244346c7e878f70887d555554f12661be112ac02a448d",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "scylla:service_healthy:false",
+            "com.docker.compose.image": "sha256:45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "scylla-init",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-07-15T05:22:58Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "org.opencontainers.image.version": "2026.2.2-0.20260719.0d1dd27d50b2",
+            "release": "0.20260719.0d1dd27d50b2",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.2.2"
+          },
+          "Mounts": [
+            "/schema.cql",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "tradingmaster-scylla-init-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1785398041,
+          "State": "exited",
+          "Status": "Exited (0) 4 months ago",
+          "Created": 1785398029
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--smp=1",
+            "--memory=1G",
+            "--overprovisioned=1",
+            "--developer-mode=1",
+            "--broadcast-rpc-address=127.0.0.1"
+          ],
+          "CreatedAt": "4 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1786262341,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "33cad8b9cf81c6d970488aea355401e36533ce811fb77164b8bd10e98e49d5e1",
+          "Image": "docker.io/scylladb/scylla:2026.2.2",
+          "ImageID": "45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-07-15T05:22:58Z",
+            "com.docker.compose.config-hash": "610cb31b021c38b72bd7d4b451efd9214c11fa433f027271d39d52a9050f391d",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:45c5ad5d081a8b66eba0429899b4a48532bfee169a16cc6e082849c2854726dc",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "scylla",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-07-15T05:22:58Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "org.opencontainers.image.version": "2026.2.2-0.20260719.0d1dd27d50b2",
+            "release": "0.20260719.0d1dd27d50b2",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "16f88afee7519f22ef5135afbe7398092df3f543",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.2.2"
+          },
+          "Mounts": [
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "tradingmaster-scylla-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 9042,
+              "host_port": 9042,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786561280,
+          "State": "exited",
+          "Status": "Exited (0) 3 months ago",
+          "Created": 1785413891
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "postgres"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "5432": [
+              "tcp"
+            ]
+          },
+          "Id": "51ebbcb2018b206e8a8d85a9fe24f57d9c24248417de4a945111eaf3efc0f75a",
+          "Image": "docker.io/library/postgres:17",
+          "ImageID": "1edc8e87e53194e0cc8006c4e9df9b626c6c72cb43ad3385f0f34af7922065b1",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "97ce8d6f38f071574e4895cba7716d5149fb23509283c38d3ac745c5b345bb8b",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:1edc8e87e53194e0cc8006c4e9df9b626c6c72cb43ad3385f0f34af7922065b1",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "postgres",
+            "com.docker.compose.version": "5.3.1"
+          },
+          "Mounts": [
+            "/var/lib/postgresql/data"
+          ],
+          "Names": [
+            "tradingmaster-postgres-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 5432,
+              "host_port": 5432,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786466610,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786466610
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "server",
+            "/data",
+            "--console-address",
+            ":9001"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "9000": [
+              "tcp"
+            ],
+            "9001": [
+              "tcp"
+            ]
+          },
+          "Id": "4c21a62480f384be2e1767867cab9b933a92a5a646cb23ca28d1160893c87e26",
+          "Image": "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z",
+          "ImageID": "69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2025-08-06T08:12:37",
+            "com.docker.compose.config-hash": "ba4a6decfddfdf06792f4c0dc1c4e59a7838097e6d70ed94f84e69680e6f3866",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "minio",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-micro-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "description": "MinIO object storage is fundamentally different. Designed for performance and the S3 API, it is 100% open-source. MinIO is ideal for large, private cloud environments with stringent security requirements and delivers mission-critical availability across a diverse range of workloads.",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.40.1",
+            "io.k8s.description": "Very small image which doesn't install the package manager.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Micro",
+            "io.openshift.expose-services": "",
+            "maintainer": "MinIO Inc <dev@min.io>",
+            "name": "MinIO",
+            "release": "RELEASE.2025-09-07T16-13-09Z",
+            "summary": "MinIO is a High Performance Object Storage, API compatible with Amazon S3 cloud storage service.",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "32d8e5209f029a1fb7235308ab32253bface1001",
+            "vcs-type": "git",
+            "vendor": "MinIO Inc <dev@min.io>",
+            "version": "RELEASE.2025-09-07T16-13-09Z"
+          },
+          "Mounts": [
+            "/data"
+          ],
+          "Names": [
+            "tradingmaster-minio-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 9000,
+              "host_port": 9000,
+              "range": 2,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467242,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467242
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "mc alias set local http://minio:9000 tradingmaster-minio-local tradingmaster-minio-local-secret; mc mb --ignore-existing local/tradingmaster-raw; mc version enable local/tradingmaster-raw; mc anonymous set none local/tradingmaster-raw; mc stat local/tradingmaster-raw"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": true,
+          "ExitedAt": 1786467253,
+          "ExitCode": 0,
+          "ExposedPorts": null,
+          "Id": "fb80ea88e21d1a131c535c320d8c203d822b5f7995be9650b452e6116ebc79fb",
+          "Image": "docker.io/minio/mc:RELEASE.2025-08-13T08-35-41Z",
+          "ImageID": "c2ad77420d33bb4ad8694457d3edf7188076428582bd24e3dd4d09d6a1d52872",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2025-08-06T08:12:37",
+            "com.docker.compose.config-hash": "8a09630ee8922d9163023eecfad5532aa5909d087a20374a88eecbc6680a5667",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "minio:service_healthy:false",
+            "com.docker.compose.image": "sha256:c2ad77420d33bb4ad8694457d3edf7188076428582bd24e3dd4d09d6a1d52872",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.service": "minio-init",
+            "com.docker.compose.version": "5.3.1",
+            "com.redhat.component": "ubi9-micro-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "description": "Very small image which doesn't install the package manager.",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.40.1",
+            "io.k8s.description": "Very small image which doesn't install the package manager.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Micro",
+            "io.openshift.expose-services": "",
+            "maintainer": "MinIO Inc <dev@min.io>",
+            "name": "ubi9/ubi-micro",
+            "release": "1754467928",
+            "summary": "ubi9 micro image",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "32d8e5209f029a1fb7235308ab32253bface1001",
+            "vcs-type": "git",
+            "vendor": "Red Hat, Inc.",
+            "version": "9.6"
+          },
+          "Mounts": [],
+          "Names": [
+            "tradingmaster-minio-init-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467253,
+          "State": "exited",
+          "Status": "Exited (0) 3 months ago",
+          "Created": 1786467242
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "-storageDataPath=/storage",
+            "-retentionPeriod=30d",
+            "-httpListenAddr=:8428"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8428": [
+              "tcp"
+            ]
+          },
+          "Id": "a07f80a0dd2716374dddc04fc27307e304e8379e66e5c2567f067b719cbde3c5",
+          "Image": "docker.io/victoriametrics/victoria-metrics:v1.149.0",
+          "ImageID": "2896b9d56723898eaf7d7f53f0102892dcedbfd00d1accd04a848e1be1164ee2",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "8797cb79cbbda870db0fca5189046d8671d1d9bf18e50f15ee5418f2c1f16661",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "",
+            "com.docker.compose.image": "sha256:2896b9d56723898eaf7d7f53f0102892dcedbfd00d1accd04a848e1be1164ee2",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.replace": "victoriametrics-1",
+            "com.docker.compose.service": "victoriametrics",
+            "com.docker.compose.version": "5.3.1",
+            "org.opencontainers.image.created": "2026-07-31T11:13:09Z",
+            "org.opencontainers.image.documentation": "https://docs.victoriametrics.com/",
+            "org.opencontainers.image.source": "https://github.com/VictoriaMetrics/VictoriaMetrics",
+            "org.opencontainers.image.title": "victoria-metrics",
+            "org.opencontainers.image.vendor": "VictoriaMetrics",
+            "org.opencontainers.image.version": "v1.149.0"
+          },
+          "Mounts": [
+            "/storage"
+          ],
+          "Names": [
+            "tradingmaster-victoriametrics-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 8428,
+              "host_port": 8428,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467736,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467736
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "-promscrape.config=/etc/vmagent/prometheus.yml",
+            "-remoteWrite.url=http://victoriametrics:8428/api/v1/write",
+            "-httpListenAddr=:8429"
+          ],
+          "CreatedAt": "3 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8429": [
+              "tcp"
+            ]
+          },
+          "Id": "4630b2aada008f912afbdbd525e9763dafc1151390d5fcd1720877db18efb518",
+          "Image": "docker.io/victoriametrics/vmagent:v1.149.0",
+          "ImageID": "442b5bf9379a52cc4aa0eb0352fbb9a85a848ab013e7f19fb42246cdb4a38701",
+          "IsInfra": false,
+          "Labels": {
+            "com.docker.compose.config-hash": "10ed263699a94d952c4d977dfc498ebb2fb0b3a13cf077b21012fdcd4b5be216",
+            "com.docker.compose.container-number": "1",
+            "com.docker.compose.depends_on": "victoriametrics:service_healthy:false",
+            "com.docker.compose.image": "sha256:442b5bf9379a52cc4aa0eb0352fbb9a85a848ab013e7f19fb42246cdb4a38701",
+            "com.docker.compose.oneoff": "False",
+            "com.docker.compose.project": "tradingmaster",
+            "com.docker.compose.project.config_files": "/extra/dkropachev/tradingmaster/infra/compose.yaml",
+            "com.docker.compose.project.working_dir": "/extra/dkropachev/tradingmaster/infra",
+            "com.docker.compose.replace": "vmagent-1",
+            "com.docker.compose.service": "vmagent",
+            "com.docker.compose.version": "5.3.1",
+            "org.opencontainers.image.created": "2026-07-31T11:14:06Z",
+            "org.opencontainers.image.documentation": "https://docs.victoriametrics.com/",
+            "org.opencontainers.image.source": "https://github.com/VictoriaMetrics/VictoriaMetrics",
+            "org.opencontainers.image.title": "vmagent",
+            "org.opencontainers.image.vendor": "VictoriaMetrics",
+            "org.opencontainers.image.version": "v1.149.0"
+          },
+          "Mounts": [
+            "/etc/vmagent/prometheus.yml"
+          ],
+          "Names": [
+            "tradingmaster-vmagent-1"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "tradingmaster_default"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": [
+            {
+              "host_ip": "",
+              "container_port": 8429,
+              "host_port": 8429,
+              "range": 1,
+              "protocol": "tcp"
+            }
+          ],
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1786467747,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1786467736
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "node",
+            "/opt/dyno-proxy/proxy.mjs"
+          ],
+          "CreatedAt": "2 months ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "8080": [
+              "tcp"
+            ]
+          },
+          "Id": "e61f29f4c15c9b5ba44d03fa82006a5dc7575e1a6a3f1205dc88e5c2bd194313",
+          "Image": "localhost/agent-dyno-openai-proxy@sha256:dd42bf7b696b3e4916325f0afc744ececff55604f1b82b9891f6465a14ec8c88",
+          "ImageID": "f761f29f48658a402929b6c165d7330bac937ac94a9fc0fe5f82f3837f8cdf54",
+          "IsInfra": false,
+          "Labels": {
+            "dev.agent-dyno.allowed-hosts": "api.openai.com:443,auth.openai.com:443,chatgpt.com:443",
+            "io.buildah.version": "1.42.1",
+            "org.opencontainers.image.title": "Agent Dyno OpenAI allowlist proxy"
+          },
+          "Mounts": [],
+          "Names": [
+            "dyno-egress-proxy"
+          ],
+          "Namespaces": {},
+          "Networks": [
+            "dyno-provider-proxy",
+            "podman"
+          ],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1790176816,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1790176816
+        },
+        {
+          "AutoRemove": false,
+          "Command": null,
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "1e05070c7caf4e0e691cc84667416b485c35ea6d0204e0b02515821a6f4afcb3",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-image-inspect"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": -62135596800,
+          "State": "created",
+          "Status": "Created",
+          "Created": 1793249570
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "1",
+            "--developer-mode",
+            "1",
+            "--listen-address",
+            "127.0.20.1",
+            "--rpc-address",
+            "127.0.20.1",
+            "--api-address",
+            "127.0.20.1",
+            "--prometheus-address",
+            "127.0.20.1",
+            "--seeds",
+            "127.0.20.1"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "3583d48b43a8e22450d4c4058682ba459c0a9b3a9eac03a86f7bc277056f09bf",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249581,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249581
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "5ab9f6327ebac74bd5562a8720e8ef6b67deecd55979c37979abb1a4ed6d3401",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249655,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249655
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "15172657169bf82e329767fc6bfc62afe83d73b1e7b7ae68c639b22696a6b075",
+          "Image": "docker.io/scylladb/scylla:2026.3",
+          "ImageID": "ae6d996ec593faef2a0cbdce559de45f8fbaa397309b23c4f461d73047d40bcf",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-13T13:35:30Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-13T13:35:30Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "org.opencontainers.image.version": "2026.3.4-0.20261018.daef9dad4a01",
+            "release": "0.20261018.daef9dad4a01",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "31c16e4570d0b2dd27707ce88c88f65b1212cf78",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2026.3.4"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-node3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793249655,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793249655
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "2e85f7fea9206163ac1b87267405764ae34fa47e4f90ce7828d631756250ac38",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra-image-inspect"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": -62135596800,
+          "State": "created",
+          "Status": "Created",
+          "Created": 1793249837
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250986,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "1d03fead460ed21de405ebfa0c25a0eda1b38acf53ea07d494c96ca6cbcddbcd",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/test-pki",
+            "/etc/cassandra",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250986,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793249891
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250992,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "3142aeab32b6ef2821a68119b7257bdcbad3d53849fd71938cf59d9cbde90662",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/etc/cassandra",
+            "/test-pki",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250992,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793249926
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "cassandra",
+            "-f"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": 1793250998,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "7199": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ]
+          },
+          "Id": "f750472d0c3efe7097932a64bebced55aa4252d539789fae8e313c570469017a",
+          "Image": "docker.io/library/cassandra:5.0",
+          "ImageID": "fc06f68aeda10243280761b99da9ec3e50cf96feed5395f5174dfabfb582a4dd",
+          "IsInfra": false,
+          "Labels": null,
+          "Mounts": [
+            "/etc/cassandra",
+            "/test-pki",
+            "/var/lib/cassandra"
+          ],
+          "Names": [
+            "gocql-api-cassandra3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250998,
+          "State": "exited",
+          "Status": "Exited (0) 5 weeks ago",
+          "Created": 1793250026
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "45cff4683c16f383d8f2bb825e57c78d1036673608d592a644b13d77d1080791",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly1"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250113,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250113
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "d16fb4324c66a61d5fbf923abee2a9ab73d0fd12b7e65943ab9577cef1369aaf",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly2"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250153,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250153
+        },
+        {
+          "AutoRemove": false,
+          "Command": [
+            "--options-file",
+            "/etc/scylla/scylla.yaml",
+            "--workdir",
+            "/var/lib/scylla",
+            "--smp",
+            "2",
+            "--memory",
+            "2G",
+            "--overprovisioned",
+            "--developer-mode",
+            "1",
+            "--log-to-syslog",
+            "0"
+          ],
+          "CreatedAt": "5 weeks ago",
+          "CIDFile": "",
+          "Exited": false,
+          "ExitedAt": -62135596800,
+          "ExitCode": 0,
+          "ExposedPorts": {
+            "10000": [
+              "tcp"
+            ],
+            "22": [
+              "tcp"
+            ],
+            "7000": [
+              "tcp"
+            ],
+            "7001": [
+              "tcp"
+            ],
+            "9042": [
+              "tcp"
+            ],
+            "9160": [
+              "tcp"
+            ],
+            "9180": [
+              "tcp"
+            ]
+          },
+          "Id": "e8771e21760661330315729b56658f6380873c8b78286e43259526eb51461219",
+          "Image": "docker.io/scylladb/scylla-nightly:latest",
+          "ImageID": "ba0725b0c7e049636182764760c7b9d5477f59bd8ec117562f3ba927d70264b1",
+          "IsInfra": false,
+          "Labels": {
+            "architecture": "x86_64",
+            "build-date": "2026-10-26T21:33:49Z",
+            "com.redhat.component": "ubi9-minimal-container",
+            "com.redhat.license_terms": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements#UBI",
+            "cpe": "cpe:/a:redhat:enterprise_linux:9::appstream",
+            "description": "ScyllaDB",
+            "distribution-scope": "public",
+            "io.buildah.version": "1.43.0",
+            "io.k8s.description": "The Universal Base Image Minimal is a stripped down image that uses microdnf as a package manager. This base image is freely redistributable, but Red Hat only supports Red Hat technologies through subscriptions for Red Hat products. This image is maintained by Red Hat and updated regularly.",
+            "io.k8s.display-name": "Red Hat Universal Base Image 9 Minimal",
+            "io.openshift.expose-services": "",
+            "io.openshift.tags": "minimal rhel9",
+            "maintainer": "ScyllaDB, Inc.",
+            "name": "ScyllaDB",
+            "org.opencontainers.image.created": "2026-10-26T21:33:49Z",
+            "org.opencontainers.image.ref.name": "ScyllaDB",
+            "org.opencontainers.image.revision": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "org.opencontainers.image.version": "2027.1.0~dev-0.20261028.24d4faafa6a9",
+            "release": "0.20261028.24d4faafa6a9",
+            "summary": "NoSQL data store using the Seastar framework, compatible with Apache Cassandra And Amazon DynamoDB protocols",
+            "url": "https://catalog.redhat.com/en/search?searchType=containers",
+            "vcs-ref": "8b3700629f01b12b6b7b939daabd7c1a5c7026bb",
+            "vcs-type": "git",
+            "vendor": "ScyllaDB, Inc.",
+            "version": "2027.1.0~dev"
+          },
+          "Mounts": [
+            "/etc/scylla/scylla.yaml",
+            "/test-pki",
+            "/var/lib/scylla"
+          ],
+          "Names": [
+            "gocql-api-nightly3"
+          ],
+          "Namespaces": {},
+          "Networks": [],
+          "Pid": 0,
+          "Pod": "",
+          "PodName": "",
+          "Ports": null,
+          "Restarts": 0,
+          "Size": null,
+          "StartedAt": 1793250154,
+          "State": "exited",
+          "Status": "Exited (0) 292 years ago",
+          "Created": 1793250154
+        }
+      ]
+    },
+    "new_or_unproven_build_containers": []
+  },
+  "image_id": "sha256:a2b0af4c774be9035e481f4d047fd936d043466e5dabbc29fa6fe5537f94501a",
+  "RepoDigests": [
+    "localhost/cf-address-linked-fixture@sha256:aba06402e6018197ff21d8845c3548ffaa7371a810f6014c1f029f8c0059e659"
+  ],
+  "config_sha256": "641120b06f43e150547dea7c3f2b31c79ec10b07a26327b4c8a1dc75252a252c",
+  "phaseB_probe_performed": false,
+  "result_file_content_qualification": false,
+  "application_runtime_qualification": false,
+  "parent_and_prior_images_deleted": false,
+  "automatic_retries": 0,
+  "new_containers_automatically_removed": false,
+  "ownership_rule": "Only reserved command children signaled/reaped. New external container delta is unresolved ownership, blocks PASS and is retained; no discovered-ID deletion."
+}
