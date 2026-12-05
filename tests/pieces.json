@@ -4802,6 +4802,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-effort-definition-assets",
+      "tier": "unit",
+      "selectors": [
+        "test_native_effort_definitions.Definitions"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

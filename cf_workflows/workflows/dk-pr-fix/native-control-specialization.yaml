@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "native_control_materialization",
+  "operations": [
+    {
+      "action": "set",
+      "document": "workflows/native.yml",
+      "path": [
+        "jobs",
+        "initial",
+        "steps",
+        0,
+        "with",
+        "agent",
+        "definitions"
+      ],
+      "value": {
+        "$value": "definitions"
+      }
+    }
+  ]
+}
