@@ -61,7 +61,54 @@ def check_contract():
                != [(8, 64), (24, 216), (8, 70)]
             or any(len(commands(n)) != transcript(n)['gh_count'] for n in CASES)):
         raise ValueError('source-frozen public CI fixture differs')
+    for name in CASES:
+        _checked_schedule(value, name)
     return frozen
+
+
+# These positions are independently frozen from the original serial vectors.
+CAPTURE_STARTS = {'success': [0, 7, 14, 21, 32, 39, 46, 57], 'failure': [0, 7, 14, 21, 36, 43, 50, 57, 72, 79, 86, 93, 108, 115, 122, 129, 144, 151, 158, 165, 180, 187, 194, 209], 'configured-exception': [0, 7, 14, 21, 35, 42, 49, 63]}
+BRANCH_ORDER = ('comments', 'reviews', 'inline', 'threads')
+CAPTURE_COMMANDS = [['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17'], ['api', '--hostname', 'github.com', '--method', 'GET', 'user'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/issues/17/comments?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17/reviews?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17/comments?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'POST', 'graphql', '--include', '--input', '-'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17']]
+
+
+def _checked_schedule(value, name):
+    from tests.ci_grant_witness import closed_schedule
+    if name not in CASES:
+        raise ValueError('one closed CI case required')
+    spec = value['witness_schedules']
+    if (type(spec) is not dict or set(spec) != {'version', 'branch_order', 'cases'}
+            or type(spec['version']) is not int or spec['version'] != 1
+            or spec['branch_order'] != list(BRANCH_ORDER)
+            or type(spec['cases']) is not dict or set(spec['cases']) != set(CASES)):
+        raise ValueError('fixed CI witness schedule required')
+    vector = value['transcripts']['transcripts'][name]['argv_without_executable']
+    schedule = spec['cases'][name]
+    # Canonical execution validates every index/type/range and exact coverage.
+    closed_schedule(vector, vector, schedule)
+    epochs = [segment['capture'] for segment in schedule if 'capture' in segment]
+    if [epoch['prefix'][0] for epoch in epochs] != CAPTURE_STARTS[name]:
+        raise ValueError('original CI capture positions differ')
+    block = value['transcripts']['blocks']['capture']
+    if (block != CAPTURE_COMMANDS or len(block) != 7 or block[0] != block[6]
+            or block[1] != ['api', '--hostname', 'github.com', '--method', 'GET', 'user']
+            or [row[4:6] for row in block[2:6]] != [
+                ['GET', 'repos/fixture/one-leaf/issues/17/comments?per_page=100&page=1'],
+                ['GET', 'repos/fixture/one-leaf/pulls/17/reviews?per_page=100&page=1'],
+                ['GET', 'repos/fixture/one-leaf/pulls/17/comments?per_page=100&page=1'],
+                ['POST', 'graphql']]):
+        raise ValueError('original CI capture routes differ')
+    for epoch in epochs:
+        flat = epoch['prefix'] + [i for branch in epoch['branches'] for i in branch] + epoch['suffix']
+        if ([len(branch) for branch in epoch['branches']] != [1, 1, 1, 1]
+                or [vector[i] for i in flat] != block):
+            raise ValueError('original CI branch vectors differ')
+    return copy.deepcopy(schedule)
+
+
+def witness_schedule(name):
+    check_contract()
+    return _checked_schedule(contract(), name)
 
 
 @dataclass(frozen=True)
