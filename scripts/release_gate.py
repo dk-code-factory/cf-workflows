@@ -29,6 +29,9 @@ class ReleaseError(Exception):
     pass
 
 
+RELEASE_INPUTS = ('.github', 'baselines', 'cf_workflows', 'docs', 'scripts', 'tests')
+
+
 def gate(tag, report, *, packaged=False, require_functional=False):
     """Return (version, prerelease) for `tag`, or raise ReleaseError when it may not be released."""
     if 'error' in report:
@@ -141,6 +144,16 @@ def assemble(tag, out, repository=ROOT, package_dir=None, *, require_functional=
     tagged = git('rev-parse', f'{tag}^{{commit}}').decode().strip()
     if tagged != commit:
         raise ReleaseError(f'tag {tag} points at {tagged}, not the checked-out HEAD {commit}')
+    def frozen_source():
+        try:
+            git('diff', '--exit-code', commit, '--')
+        except subprocess.CalledProcessError as error:
+            raise ReleaseError('functional release source differs from the tagged commit') from error
+        if git('ls-files', '--others', '--', *RELEASE_INPUTS).strip():
+            raise ReleaseError('functional release has untracked source or acceptance inputs')
+
+    if require_functional:
+        frozen_source()
     name = f'cf-workflows-{version}'
     assets = {
         f'{name}.tar.gz': git('archive', '--format=tar.gz', f'--prefix={name}/', commit),
@@ -161,6 +174,7 @@ def assemble(tag, out, repository=ROOT, package_dir=None, *, require_functional=
             gate(tag, report, packaged=True, require_functional=require_functional)
             if require_functional:
                 functional_coverage(report, repository)
+                frozen_source()
         assets[built['archive']] = (Path(package_dir) / built['archive']).read_bytes()
         assets[f'{name}-build.json'] = (Path(package_dir) / 'build.json').read_bytes()
         assets[f'{name}-package-check.json'] = (json.dumps(report, indent=2) + '\n').encode()

@@ -52,7 +52,9 @@ Functional mode revalidates the acceptance matrix's existing records against
 the exact staged runtime closure, suite version and pinned engine release.
 Each host needs its own per-entry provider, supplied-skill and publication
 evidence, and a verified host/engine combination. One host's evidence cannot
-qualify the other. It reads separately authorized conformance results; invoking
+qualify the other. Tracked source must match the tag, and source/evidence
+directories must contain no untracked inputs. Build outputs stay outside those
+directories. It reads separately authorized conformance results; invoking
 the gate does not authorize or execute those scenarios. The complete original
 workflow and fresh-session qualification still precede tagging as described in
 [verification](verification.md#preserved-complete-default-main-fixture).

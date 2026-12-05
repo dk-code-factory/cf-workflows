@@ -3,6 +3,7 @@ import copy
 import hashlib
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -191,12 +192,18 @@ class ReleaseAssets(unittest.TestCase):
         self.build_summary = build_check.verify(cli, work, output=self.built)
         self.version = package.report()['version']
 
-    def assemble(self, out, package_dir=None, **options):
+    def assemble(self, out, package_dir=None, *, source_fault=None, **options):
         def git(argv, **kwargs):
             if argv[3] == 'rev-parse':
                 return SimpleNamespace(stdout=b'a' * 40 + b'\n')
             if argv[3] == 'archive':
                 return SimpleNamespace(stdout=b'tagged source archive')
+            if argv[3] == 'diff':
+                if source_fault == 'dirty':
+                    raise subprocess.CalledProcessError(1, argv)
+                return SimpleNamespace(stdout=b'')
+            if argv[3] == 'ls-files':
+                return SimpleNamespace(stdout=b'cf_workflows/untracked.py\n' if source_fault == 'untracked' else b'')
             self.fail(f'unconfigured git command: {argv}')
         with patch.object(release_gate.subprocess, 'run', side_effect=git):
             return release_gate.assemble(f'v{self.version}', out, package_dir=package_dir, **options)
@@ -219,6 +226,14 @@ class ReleaseAssets(unittest.TestCase):
         coverage.assert_called_once_with(shipped, release_gate.ROOT)
         self.assertTrue(summary['releasable'])
         self.assertTrue(summary['require_functional'])
+
+    def test_functional_mode_rejects_source_changes_before_writing_assets(self):
+        for fault, message in [('dirty', 'differs from the tagged commit'),
+                               ('untracked', 'untracked source or acceptance inputs')]:
+            out = self.base / fault
+            with self.subTest(fault=fault), self.assertRaisesRegex(release_gate.ReleaseError, message):
+                self.assemble(out, self.built, source_fault=fault, require_functional=True)
+            self.assertFalse(out.exists())
 
     def test_verified_zip_and_report_join_source_assets_and_checksums(self):
         out = self.base / 'release'
