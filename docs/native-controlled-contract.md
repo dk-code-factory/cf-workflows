@@ -1,0 +1,30 @@
+# Controlled native source contract
+
+A newly staged version 2 controlled package includes the fixed
+`workflows/helpers/prfix/native_control_contract.json` resource. Its closed
+version 1 schema binds the original and generated native source hashes, all ten
+original input declarations, the complete output report schema and every
+controlled occurrence's original task, role, requested model, definition and
+component coordinate. The source-association anchor excludes the final
+manifest key, which prevents a hash cycle. The manifest binds the actual
+contract resource hash and mode.
+
+`native_control_contract.parse(root, task, projection)` checks the complete
+staged package through the mounted source reconstructor before comparing the
+contract, original task marker and complete projected delivery. Missing or
+changed original files, null contracts, version 1 packages, changed descriptors,
+boolean versions/coordinates and rehashed contract injuries refuse. The
+returned record has `execution_authority: none`; it is neither an engine
+inspection result nor observed provider control evidence.
+
+The independent development checker reads actual original and generated YAML,
+reconstructs the complete allowed graph and compares its declarations, role
+bytes and occurrence tuples to the contract. It imports neither the producer
+nor the mounted parser. The existing baseline native contract, its checker and
+its runtime decoder retain their original source and behavior.
+
+The original early preclaim HOLD remains. Authenticated currentness, engine
+inspection, supplied-skill composition, actual control observations,
+continuation, independent verification and recovery are still required before
+controlled execution can be enabled. Two bounded catalog pieces cover the
+source contract and refusals without an engine or provider.

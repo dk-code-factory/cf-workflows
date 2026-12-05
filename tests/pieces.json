@@ -4930,6 +4930,24 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-controlled-source-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_contract.SourceContract"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-controlled-source-contract-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_contract.ContractRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

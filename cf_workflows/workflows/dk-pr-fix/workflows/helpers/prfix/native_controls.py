@@ -344,8 +344,7 @@ def _validate_v2(files):
         'prepared_digest', 'source_closure_sha256', 'source_files', 'assets', 'draft', 'bindings',
         'components', 'controlled_contract', 'key'})
     require(type(manifest['schema_version']) is int and manifest['schema_version'] == 2 and
-            manifest['kind'] == 'native_control_specialization' and manifest['execution_authority'] is False and
-            manifest['controlled_contract'] is None)
+            manifest['kind'] == 'native_control_specialization' and manifest['execution_authority'] is False)
     require(manifest['key'] == digest({k: v for k, v in manifest.items() if k != 'key'}))
     for key in ('prepared_digest', 'source_closure_sha256'):
         require(type(manifest[key]) is str and re.fullmatch('[0-9a-f]{64}', manifest[key]))
@@ -456,6 +455,16 @@ def _validate_v2(files):
             "needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'" + extra + ' }}')
     if expected_assets or models:
         expected_assets['workflows/native.yml'] = (0o644, (json.dumps(native, ensure_ascii=False, indent=2) + '\n').encode())
+    descriptor = manifest['controlled_contract']
+    if descriptor is not None:
+        from . import native_control_contract as contract
+        require(type(descriptor) is dict and set(descriptor) == {'version', 'path', 'sha256'} and
+                type(descriptor['version']) is int and descriptor['version'] == 1 and descriptor['path'] == contract.PATH and
+                contract.PATH not in source, 'invalid controlled source contract descriptor')
+        native_raw = expected_assets.get('workflows/native.yml', source['workflows/native.yml'])[1]
+        contract_raw = contract.build(manifest, original, native_raw)
+        require(descriptor['sha256'] == hashlib.sha256(contract_raw).hexdigest())
+        expected_assets[contract.PATH] = (0o644, contract_raw)
     require(records(expected_assets) == manifest['assets'])
     for name, entry in expected_assets.items(): require(files[name] == entry, 'native control reconstructed graph differs')
     expected = set(source) | set(expected_assets) | {MANIFEST, ORIGINALS + 'closure.json', ORIGINALS + 'workflows/native.yml'}

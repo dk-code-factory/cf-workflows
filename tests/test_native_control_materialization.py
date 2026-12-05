@@ -28,7 +28,7 @@ class Materialization(MaterializationFixture):
         manifest = staged['manifest']
         self.assertEqual(manifest['schema_version'], 2)
         self.assertFalse(manifest['execution_authority'])
-        self.assertIsNone(manifest['controlled_contract'])
+        self.assertEqual(manifest['controlled_contract']['version'], 1)
         original = yaml.safe_load((self.clean / 'workflows/native.yml').read_bytes())
         actual = yaml.safe_load((Path(staged['root']) / 'workflows/native.yml').read_bytes())
         occurrences = skills.prepared_session_plan(prepared['prepared'])['occurrences']
@@ -129,7 +129,9 @@ class Compatibility(MaterializationFixture):
         consumer = self.helpers(root)[2]
         manifest = copy.deepcopy(staged['manifest'])
         manifest['schema_version'] = 1
-        manifest.pop('components'); manifest.pop('controlled_contract')
+        contract = manifest.pop('controlled_contract')
+        manifest['assets'].pop(contract['path']); (root / contract['path']).unlink()
+        manifest.pop('components')
         manifest['key'] = admission.digest({k: v for k, v in manifest.items() if k != 'key'})
         original = root / '.native-control-originals/workflows/native.yml'
         original.rename(root / '.native-control-originals/native.yml')

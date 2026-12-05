@@ -747,6 +747,16 @@ def stage_native_controls(prepared, source_root, retained_root):
         'source_files': _records(files), 'assets': _records(assets),
         'draft': None if draft is None else draft['manifest'], 'bindings': bindings,
         'components': components, 'controlled_contract': None}
+    contract = __import__(name + '.native_control_contract', fromlist=['native_control_contract'])
+    if contract.PATH in files or contract.PATH in assets:
+        raise ValueError('controlled source contract collides with original source')
+    original = admission.load_json(files['skill-graph.json'][1])['workflows/native.yml']['document']
+    native_raw = assets.get('workflows/native.yml', files['workflows/native.yml'])[1]
+    contract_raw = contract.build(manifest, original, native_raw)
+    assets[contract.PATH] = (0o644, contract_raw)
+    manifest['controlled_contract'] = {'version': 1, 'path': contract.PATH,
+                                       'sha256': hashlib.sha256(contract_raw).hexdigest()}
+    manifest['assets'] = _records(assets)
     manifest['key'] = admission.digest(manifest)
     if len(admission.canonical(manifest)) > 1 << 20:
         raise ValueError('native control manifest bound exceeded')
