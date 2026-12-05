@@ -187,6 +187,9 @@ def _snapshot(root, provider, plan):
     snapshot = capture(root, provider, active)
     if getattr(provider, "last_capture", None) is not None and not getattr(provider, "read_only", False):
         snapshot["evidence_reference"] = artifact(root, provider.last_capture)
+    from . import decisions
+    if decisions.occurrence(plan) is not None:
+        snapshot['decision_issues'] = decisions.capture_issues(provider, plan['pr'], snapshot['identities']['metadata_head'])
     return snapshot
 
 
@@ -332,6 +335,11 @@ def _claims(ledger, task=None):
 
 def _current(ledger, snapshot, task):
     wanted = _fingerprint(snapshot, task, ledger)
+    from . import decisions
+    if decisions.role(task):
+        latest, _ = decisions._latest_accepted(ledger.root, ledger,
+            {'logical_run': ledger.logical_run, 'pr': snapshot['pr']})
+        return latest if latest and latest['task'] == task['id'] and latest['coverage'] == wanted else None
     rows = ledger.db.execute("SELECT * FROM claims WHERE task=? AND state='complete' AND coverage=? ORDER BY rowid DESC",
                              (task["id"], wanted)).fetchall()
     return dict(rows[0]) if rows else None
@@ -533,7 +541,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     from . import decisions
     if decisions.role(task):
         # Sources, retained and affected decisions, prompts and the result contract (decisions.py).
-        assignment["decisions"] = decisions.context(root, provider, ledger, plan, task)
+        assignment["decisions"] = decisions.context(root, provider, ledger, plan, task, snapshot=snapshot)
     elif task["kind"] in decisions.DEPENDENT and decisions.occurrence(plan) is not None:
         handed = decisions.handoff(root, ledger, plan)
         if handed is not None and handed["dependent_work"] == "blocked" and task["writes"]:
