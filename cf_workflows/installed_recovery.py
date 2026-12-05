@@ -46,7 +46,7 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] in ('dk-config', 'dk-preferences', installed_workflow_state.ENTRY),
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-pr-feedback-read', 'dk-pr-fix'),
                       'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
@@ -201,15 +201,16 @@ def audit(root, *, archive=False):
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
         if (identity['name'] != admission.SUITE or identity['skill'] not in
-                ('dk-config', 'dk-preferences', installed_workflow_state.ENTRY) or
+                ('dk-config', 'dk-preferences', 'dk-pr-feedback-read', 'dk-pr-fix') or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
         if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
             raise ValueError('preferences has no installed explanation package')
         public = {'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
-                  installed_workflow_state.ENTRY: installed_workflow_state.WORKFLOW}
-        allowed = ((installed_workflow_state.WORKFLOW,) if identity['skill'] == installed_workflow_state.ENTRY else
+                  **{entry: installed_workflow_state.contract(entry).workflow
+                     for entry in ('dk-pr-feedback-read', 'dk-pr-fix')}}
+        allowed = ((public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-fix') else
                    (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
                     'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
         if identity['workflow'] not in allowed:

@@ -5,11 +5,38 @@ No state traversal, transport, engine operation or writer belongs here.
 import hashlib
 from pathlib import Path
 import re
+from types import MappingProxyType
+from typing import NamedTuple
 
 from . import admission, dk_pr_feedback, installed_plans, package
 
 ENTRY = 'dk-pr-feedback-read'
 WORKFLOW = 'workflows/feedback-read.yml'
+
+
+class _Contract(NamedTuple):
+    entry: str
+    workflow: str
+    required_inputs: tuple
+    optional_inputs: tuple
+    outputs: tuple
+
+
+_CONTRACTS = MappingProxyType({
+    ENTRY: _Contract(ENTRY, WORKFLOW, dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
+    'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        ('assignment_contract',), ('complete', 'ready', 'provisional', 'clean_review')),
+})
+
+
+def contract(entry):
+    admission.require(isinstance(entry, str) and entry in _CONTRACTS,
+                      'dispatcher.scope', 'unsupported installed workflow skill')
+    return _CONTRACTS[entry]
+
+
 MAX_RECORD_BYTES = 1 << 20  # The existing derived_package.read bound.
 CONFIGURED_FIELDS = ('version', 'bound', 'pending', 'admitted', 'selection_binding',
                      'selected_role', 'selected_runtime', 'identity')
@@ -44,6 +71,8 @@ def validate(record, root, scope, *, archive=False):
     Callers separately validate the selected state tree and its package receipt.
     """
     at = 'workflow_reservation'
+    selected_contract = contract(scope['skill'])
+    entry, workflow_path = selected_contract.entry, selected_contract.workflow
     bounded(record)
     admission.fields(record, at, ('schema_version', 'kind', 'binding', 'workflow', 'attempted'), ('configured',))
     admission.require(type(record['schema_version']) is int and record['schema_version'] == 1 and
@@ -51,7 +80,7 @@ def validate(record, root, scope, *, archive=False):
                       type(record['attempted']) is bool, at, 'invalid original workflow reservation')
     binding = admission.fields(record['binding'], at + '.binding',
         ('scope', 'prepared_digest', 'workflow', 'pure', 'request_inputs_digest', 'identity'))
-    admission.require(binding['scope'] == scope and scope['skill'] == ENTRY, at, 'original scope differs')
+    admission.require(binding['scope'] == scope and scope['skill'] == entry, at, 'original scope differs')
     for key in ('prepared_digest', 'request_inputs_digest'):
         admission.require(isinstance(binding[key], str) and admission.SHA256.fullmatch(binding[key]),
                           at, 'invalid original request digest')
@@ -60,7 +89,7 @@ def validate(record, root, scope, *, archive=False):
     intent = admission.fields(workflow['intent'], at + '.intent',
         ('scope', 'derived_root', 'derived_digest', 'inputs', 'secret_refs'))
     key = admission.digest({'source': scope['original_digest'], 'host': scope['host_digest'],
-                            'skill': ENTRY, 'target': WORKFLOW})
+                            'skill': entry, 'target': workflow_path})
     original = Path(intent['derived_root']) if isinstance(intent['derived_root'], str) else Path('.')
     suffix = Path('installed-sessions') / root.name / 'packages' / key
     admission.require(original.is_absolute() and str(original) == intent['derived_root'] and
@@ -69,14 +98,24 @@ def validate(record, root, scope, *, archive=False):
         at, 'workflow derived root differs from its owned package')
     identity = admission.fields(binding['identity'], at + '.identity',
         ('digest', 'host_digest', 'name', 'version', 'engine_version', 'skill', 'workflow'))
-    admission.require(identity['name'] == admission.SUITE and identity['skill'] == ENTRY and
-        identity['workflow'] == WORKFLOW and identity['host_digest'] == scope['host_digest'] and
+    admission.require(identity['name'] == admission.SUITE and identity['skill'] == entry and
+        identity['workflow'] == workflow_path and identity['host_digest'] == scope['host_digest'] and
         package._exact_version(identity['version']) and package._exact_version(identity['engine_version']) and
         isinstance(identity['digest'], str) and admission.SHA256.fullmatch(identity['digest']) and
         intent['scope'] == scope and intent['derived_digest'] == identity['digest'] and
         intent['secret_refs'] == {'github_token': installed_plans.SECRET_REFERENCE}, at,
         'workflow capture identity differs')
-    inputs = admission.fields(intent['inputs'], at + '.inputs', dk_pr_feedback.INPUTS)
+    inputs = admission.fields(intent['inputs'], at + '.inputs',
+                              selected_contract.required_inputs, selected_contract.optional_inputs)
+    if entry == 'dk-pr-fix':
+        for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
+            admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
+        for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
+            admission.require(isinstance(inputs[name], dict), at, 'main input must be an object: ' + name)
+        admission.require(isinstance(inputs['merge_method'], str) and
+            type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
+            ('assignment_contract' not in inputs or inputs['assignment_contract'] in
+             ('legacy', 'cf-initial-assignment-v1')), at, 'invalid main input projection')
     admission.require(isinstance(inputs['request'], str) and
         re.fullmatch(r'requests/[0-9a-f]{64}\.json', inputs['request']), at,
         'workflow request must retain its original content reference')
@@ -87,7 +126,7 @@ def validate(record, root, scope, *, archive=False):
         'request_digest': scope['request_digest'],
         'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()},
         config_sha256=pure.get('config_sha256'), inputs_sha256=installed_plans.inputs_digest(inputs),
-        providers={pure.get('selected_role'): admission.CODEX_PROVIDER}, workflow=WORKFLOW)
+        providers={pure.get('selected_role'): admission.CODEX_PROVIDER}, workflow=workflow_path)
     admission.require(pure['bound'] is True and workflow['expected_pure_identity'] == pure['identity'] and
         {k: v for k, v in workflow.items() if k != 'expected_identity'} == binding['workflow'], at,
         'original bound workflow intent changed')
