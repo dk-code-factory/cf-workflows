@@ -112,6 +112,9 @@ class Endpoint:
             if marker not in prompt:
                 raise ValueError('typed assignment missing')
             assignment = decode(prompt.rsplit(marker, 1)[1])
+            strict = assignment.get('payload_contract') == 'cf-initial-assignment-v1'
+            if strict and ('claim' in assignment or 'invocation' in assignment):
+                raise ValueError('strict delivery excludes routing identity')
             task = assignment['task']
             if (task['skill'] != 'assess-scope' or task['definition'] != 'leaf' or
                     task['kind'] != 'scope' or task['writes'] is not False or task.get('supplied_skill')):
@@ -125,7 +128,11 @@ class Endpoint:
                 'deliverables': json.dumps({'scope': 'One fixture source change; no publication proposed.'})}
             self.events.append(method)
             observation = {'transport': 'SCRIPTED codex-app-server@' + VERSION,
-                'session': self.thread, 'turn': self.turn, 'claim': assignment['claim'],
+                'session': self.thread, 'turn': self.turn,
+                **({'payload_contract': assignment['payload_contract'],
+                    'input_sha256': hashlib.sha256(json.dumps(assignment, sort_keys=True,
+                        separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()}
+                   if strict else {'claim': assignment['claim']}),
                 'task': task['id'], 'definition': task['definition'], 'evidence': evidence,
                 'report': report, 'methods': self.events, 'approval_policy': 'never',
                 'sandbox': 'read-only', 'usage': {'inputTokens': 0, 'outputTokens': 0, 'totalTokens': 0}}

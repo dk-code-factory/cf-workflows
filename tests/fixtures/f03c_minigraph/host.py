@@ -21,6 +21,14 @@ def save(path, value):
 
 
 def dispatch(context, engine):
+    fixed = json.loads(engine.read_asset('host/fixed-input.json'))
+    phase = context['request'].get('phase') if isinstance(context['request'], dict) else None
+    scoped = fixed.get('scoped_reuse') is True
+    if scoped:
+        if (context['request'] != {'fixture_version': 1, 'phase': phase} or phase not in ('seed', 'reuse')
+                or type(context['request'].get('fixture_version')) is not int):
+            raise ValueError('fixed scoped fixture phase required')
+        context = {**context, 'request': {'fixture_version': 1}}
     capture_only = context['request'] == {'fixture_version': 1, 'capture_only': True}
     if (context['skill'] != 'f03c-native-accept' or
             context['request'] not in ({'fixture_version': 1}, {'fixture_version': 1, 'capture_only': True})
@@ -28,7 +36,6 @@ def dispatch(context, engine):
             or type(context['request'].get('fixture_version')) is not int):
         raise ValueError('fixed internal fixture request required')
     scope = context['scope']
-    fixed = json.loads(engine.read_asset('host/fixed-input.json'))
     identity = engine.package_identity(root=scope['original_root'])
     workflow = {'native_role': 'native', 'intent': {'scope': scope,
         'derived_root': scope['original_root'], 'derived_digest': identity['digest'],
@@ -39,6 +46,8 @@ def dispatch(context, engine):
         raise ValueError('fixture state must be canonical and outside workspace')
     key = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
     directory = home / 'f03c-dispatch' / key
+    if scoped:
+        directory = directory / phase
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (directory / 'reservation.lock').open('a') as lock:
         deadline = time.monotonic() + .25
