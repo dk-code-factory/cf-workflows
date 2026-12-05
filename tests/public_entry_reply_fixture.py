@@ -80,7 +80,7 @@ def check_contract():
     read.check_contract()
     native = yaml.safe_load((package.ROOT / 'workflows/native.yml').read_bytes())
     c = json.loads((ROOT / 'contract.json').read_bytes())
-    if (digest((package.ROOT / IMAGE_RECEIPT_COMPATIBILITY['validator']).read_bytes())
+    if (digest((Path(__file__).resolve().parents[1] / IMAGE_RECEIPT_COMPATIBILITY['validator']).read_bytes())
             != IMAGE_RECEIPT_COMPATIBILITY['validator_sha256']
             or json.loads((ROOT / 'manifest.json').read_bytes()) != identity()
             or c['adapter'] != admission.BASELINE_ADAPTERS['reply-feedback']
