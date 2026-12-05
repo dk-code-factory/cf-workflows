@@ -43,7 +43,7 @@ class DeliveryFixture(PreflightFixture):
         return staged, app, controls, initial, core, plan, result, ledger
 
     def delivery(self, app, core, plan, result, ledger, task):
-        invocation, _, claim = app._claim_route(ledger, plan, core.digest(plan['snapshot']))
+        invocation, _, claim = app._claim_route(ledger, plan, task, core.digest(plan['snapshot']))
         payload = {'original': ['input', {'preserve': True}]}
         assignment = app._initial_assignment(self.repo, object(), ledger, plan, task,
                                               plan['snapshot'], payload, claim, invocation)
@@ -153,7 +153,7 @@ class Boundary(DeliveryFixture):
         case = strict_fixture.InitialCandidate(methodName='runTest')
         case.setUp(); self.addCleanup(case.doCleanups)
         from prfix import initial_runtime, native_controls
-        invocation, _, claim = strict_fixture.app._claim_route(case.ledger, case.plan,
+        invocation, _, claim = strict_fixture.app._claim_route(case.ledger, case.plan, case.review,
                                                               strict_fixture.digest(case.plan['snapshot']))
         assignment = strict_fixture.app._initial_assignment(case.root, case.provider, case.ledger,
             case.plan, case.review, case.plan['snapshot'], {}, claim, invocation)
