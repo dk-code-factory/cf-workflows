@@ -828,8 +828,21 @@ class PieceRunner(unittest.TestCase):
         self.assertTrue(all(process.returncode is not None for process in processes))
 
     def test_fixture_process_disappearance_is_gone(self):
-        with patch.object(Path, 'read_text', side_effect=FileNotFoundError):
-            self.assertIsNone(fixture_process_fields(Path('/proc/fixture/stat')))
+        for error in (FileNotFoundError(errno.ENOENT, 'fixture disappeared'),
+                      ProcessLookupError(errno.ESRCH, 'fixture disappeared')):
+            with self.subTest(errno=error.errno), patch.object(
+                    Path, 'read_text', side_effect=error) as read:
+                self.assertIsNone(fixture_process_fields(Path('/proc/fixture/stat')))
+                read.assert_called_once_with()
+        for error in (PermissionError(errno.EACCES, 'fixture unreadable'),
+                      OSError(errno.EIO, 'fixture read failed'),
+                      InterruptedError(errno.EINTR, 'fixture interrupted')):
+            with self.subTest(errno=error.errno), patch.object(
+                    Path, 'read_text', side_effect=error) as read:
+                with self.assertRaises(type(error)) as raised:
+                    fixture_process_fields(Path('/proc/fixture/stat'))
+                self.assertIs(raised.exception, error)
+                read.assert_called_once_with()
 
     def test_fork_during_proc_snapshot_cannot_escape_final_group_cleanup(self):
         original_iterdir = Path.iterdir
