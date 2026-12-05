@@ -35,7 +35,7 @@ _CONTRACTS = MappingProxyType({
     'dk-commit-message': _Contract('dk-commit-message', 'workflows/commit-message.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
-        (), ('complete', 'ready', 'provisional')),
+        (), ('complete', 'ready', 'provisional', 'repository_drafting')),
     'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -84,8 +84,6 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     """
     at = 'workflow_reservation'
     entry, workflow_path = selected_contract.entry, selected_contract.workflow
-    admission.require(entry != 'dk-commit-message', at,
-                      'repository drafting reservations await original result proof and recovery admission')
     bounded(record)
     admission.fields(record, at, ('schema_version', 'kind', 'binding', 'workflow', 'attempted'), ('configured',))
     admission.require(type(record['schema_version']) is int and record['schema_version'] == 1 and
@@ -120,7 +118,7 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
-    if entry in ('dk-pr-fix', 'dk-ci'):
+    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message'):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
         for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
@@ -136,6 +134,19 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
             inputs['limits']['ci_repairs_per_cycle'] == 0 and
             all(type(v) is bool and not v for v in inputs['permissions'].values()),
             at, 'CI observation input projection differs from its fixed preset')
+    if entry == 'dk-commit-message':
+        from . import drafting
+        admission.require(inputs['tasks'] == ['draft-commit-message'] and
+            inputs['finalizers'] == inputs['reviewers'] == inputs['accounts'] == [] and
+            inputs['adapters'] == {'draft-commit-message': admission.check_adapter('draft-commit-message',
+                admission.BUNDLED_ADAPTERS['draft-commit-message'], at)} and
+            all(type(v) is bool and not v for v in inputs['permissions'].values()) and
+            inputs['turns'] == 8 and inputs['resources'] == [],
+            at, 'repository drafting input projection differs from its read-only preset')
+        settings = inputs['settings']
+        admission.require(set(settings) <= {'drafting'} and type(settings.get('drafting', {})) is dict and
+            set(settings.get('drafting', {})) <= {entry}, at, 'repository drafting settings scope differs')
+        drafting.check_options(entry, settings.get('drafting', {}).get(entry, {}))
     admission.require(isinstance(inputs['request'], str) and
         re.fullmatch(r'requests/[0-9a-f]{64}\.json', inputs['request']), at,
         'workflow request must retain its original content reference')

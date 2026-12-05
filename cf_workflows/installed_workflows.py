@@ -301,7 +301,7 @@ class FeedbackReplyTransport(FeedbackReadTransport):
 
 
 class RepositoryDraftingTransport(_PublicWorkflowTransport):
-    """Fixed repository commit-message admission only; original execution stays held."""
+    """Fixed read-only commit-message graph with original current draft proof."""
     _entry = 'dk-commit-message'
     _scope_error = 'repository commit-message scope required'
 
@@ -319,11 +319,31 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
         options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
         return drafting._repository_projection(dk_pr_fix.prepared_snapshot(record), options)
 
+    def resume(self):
+        self.caller_end_ns()
+        return super().resume()
+
     def execute(self, prepared):
-        raise BindingError('repository drafting execution awaits original result proof and currentness admission')
+        self.caller_end_ns()
+        return super().execute(prepared)
+
+    def observe(self, workflow, run):
+        # Both first observation and lookup supply the SAME checked original.
+        self._repository_workflow = workflow
+        return super().observe(workflow, run)
 
     def _outputs(self, result):
-        raise BindingError('repository drafting results are not admitted by the capture-only transport')
+        from . import installed_drafting
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs',
+            ('complete','ready','provisional','repository_drafting'))
+        admission.require(all(type(outputs[k]) is bool for k in ('complete','ready','provisional')) and
+            outputs['ready'] is False and not (outputs['complete'] and outputs['provisional']),
+            'workflow_result.outputs', 'repository drafting cannot assert PR readiness')
+        if not outputs['complete']:
+            admission.require(outputs['repository_drafting'] is None, 'workflow_result.outputs',
+                              'incomplete root cannot supply a completed draft proof')
+            return {k:outputs[k] for k in ('complete','ready','provisional')}
+        return installed_drafting.current_draft(self, outputs['repository_drafting'])
 
 
 class MainTransport(_PublicWorkflowTransport):
@@ -382,7 +402,8 @@ def dispatch(context, engine, *, retained_root=None):
     address = context.get('skill') == 'dk-pr-feedback-address'
     reply = context.get('skill') == 'dk-pr-feedback-reply'
     ci = context.get('skill') == 'dk-ci'
-    entry = 'dk-ci' if ci else 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
+    local = context.get('skill') == 'dk-commit-message'
+    entry = 'dk-commit-message' if local else 'dk-ci' if ci else 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
     admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
                       context['scope']['skill'] == entry, 'dispatcher.scope',
                       'main scope required' if main else 'feedback-address scope required' if address else
@@ -396,7 +417,7 @@ def dispatch(context, engine, *, retained_root=None):
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = (CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
+    transport_type = (RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
                       FeedbackReplyTransport if reply else FeedbackReadTransport)
     transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
@@ -404,7 +425,13 @@ def dispatch(context, engine, *, retained_root=None):
         resumed = transport.resume()
         if resumed is not None:
             return resumed
-        if main:
+        if local:
+            prepared = drafting.installed(entry, request=copy.deepcopy(inputs['request']),
+                configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
+                invocation=copy.deepcopy(inputs.get('invocation')),
+                options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
+                repository=repository, transport=transport, install=install)
+        elif main:
             prepared = dk_pr_fix.preflight(request=copy.deepcopy(inputs['request']),
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
                 invocation=copy.deepcopy(inputs.get('invocation')), repository=repository,

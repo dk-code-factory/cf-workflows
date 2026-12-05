@@ -342,7 +342,12 @@ def _repository_constraints(snapshot):
 def _repository_projection(snapshot, options=None):
     _repository_constraints(snapshot)
     projection = dk_pr_fix.workflow_projection(snapshot, repository_only=True)
+    require(projection['request_document'].get('authorizations') == {}, 'permissions',
+            'repository drafting cannot project authorizations')
+    del projection['request_document']['authorizations']
+    projection['request_reference'] = 'requests/' + admission.digest(projection['request_document']) + '.json'
     inputs = projection['inputs']
+    inputs['request'] = projection['request_reference']
     inputs['permissions'] = {}
     chosen = {key: copy.deepcopy(v['value']) for key, v in check_options('dk-commit-message', options).items()
               if v['source'] == 'invocation'}

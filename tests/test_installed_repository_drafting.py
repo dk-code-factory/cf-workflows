@@ -104,8 +104,7 @@ class PublicRepositoryCapture(MainCase):
         self.assertEqual(prepared['inputs'], inspected['projection']['inputs'])
         self.assertEqual(prepared['workflow'], 'cf-workflows:' + ENTRY)
         self.assertEqual(prepared['installation']['entry'], WORKFLOW)
-        self.assertEqual(prepared['state']['request_document'], {
-            **self.request, 'authorizations': {}})
+        self.assertEqual(prepared['state']['request_document'], self.request)
         self.assertEqual(prepared['inputs']['permissions'], {})
         self.assertEqual(prepared['inputs']['settings']['drafting'][ENTRY],
                          {'subject_target_length': 64, 'body_wrap_length': 68})

@@ -5196,6 +5196,42 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-staged-request",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_staged_request.StagedRepositoryRequest"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-public-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_public_execution.PublicOriginalExecution"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-public-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_public_execution.OriginalPublicRecovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-fixed-reader-ownership",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_public_execution.FixedReaderOwnership"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
