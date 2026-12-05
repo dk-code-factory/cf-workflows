@@ -239,6 +239,70 @@ class IssueAuthority(RetainedFixture):
             self.invoke('alternatives_next')
 
 
+    def test_completed_replay_revalidates_plan_and_original_owner_after_gate_and_read(self):
+        from contextlib import contextmanager
+        from prfix import core
+        self.stage()
+        saved = self.invoke('alternatives_next', key='cached')['result']
+        original_owner = copy.deepcopy(self.current)
+        guidance = (self.root / 'AGENTS.md').read_bytes()
+        real_transaction = core.Ledger.transaction
+        real_retained = issue._retained
+        real_ledger = core.Ledger
+        cases = [(phase, seam, injury) for phase, seam in
+            [('execute', 'gate'), ('execute', 'read'), ('reconcile', 'read'), ('validate_checkpoint', 'read')]
+            for injury in ('root', 'generation', 'guidance')]
+        for phase, seam, injury in cases:
+            self.current = copy.deepcopy(original_owner)
+            (self.root / 'AGENTS.md').write_bytes(guidance)
+            fired, opened = [], []
+            def change():
+                if fired:
+                    return
+                fired.append(True)
+                if injury == 'root':
+                    self.current['root_run_id'] = '0' * 32
+                elif injury == 'generation':
+                    self.current['runtime_owner']['generation'] += 1
+                else:
+                    (self.root / 'AGENTS.md').write_bytes(b'Changed during retained replay.\n')
+            @contextmanager
+            def transaction(ledger):
+                with real_transaction(ledger) as db:
+                    if seam == 'gate':
+                        change()  # Actual BEGIN IMMEDIATE has returned; old earlier proof is now stale.
+                    yield db
+            def retained(*args, **kwargs):
+                value = real_retained(*args, **kwargs)
+                if seam == 'read':
+                    change()  # Preserve real immutable read/return; only the low-level proof/source drifts.
+                return value
+            def ledger(*args, **kwargs):
+                opened.append(kwargs.get('read_only', False))
+                return real_ledger(*args, **kwargs)
+            with self.subTest(phase=phase, seam=seam, injury=injury):
+                try:
+                    with patch.object(core.Ledger, 'transaction', transaction), \
+                            patch.object(issue, '_retained', side_effect=retained), \
+                            patch.object(alignment, 'Ledger', side_effect=AssertionError('replay opened writable assessment')):
+                        if phase == 'execute':
+                            with self.assertRaises(ValueError):
+                                self.invoke('alternatives_next', key='cached', phase=phase, checkpoint=saved)
+                        else:
+                            with patch.object(core, 'Ledger', side_effect=ledger):
+                                with self.assertRaises(ValueError):
+                                    self.invoke('alternatives_next', key='cached', phase=phase, checkpoint=saved)
+                    self.assertEqual(fired, [True])
+                    if phase != 'execute':
+                        self.assertEqual(opened, [True, True, True])
+                finally:
+                    self.current = copy.deepcopy(original_owner)
+                    (self.root / 'AGENTS.md').write_bytes(guidance)
+        self.assertEqual(self.invoke('alternatives_next', key='cached')['result'], saved)
+        self.assertEqual(self.invoke('alternatives_next', key='cached', phase='reconcile')['result'], saved)
+        self.assertTrue(self.invoke('alternatives_next', key='cached', phase='validate_checkpoint', checkpoint=saved)['valid'])
+
+
 class IssueDisposition(RetainedFixture):
     def test_status_closure_and_partial_disposal_same_intent_only(self):
         self.stage()
