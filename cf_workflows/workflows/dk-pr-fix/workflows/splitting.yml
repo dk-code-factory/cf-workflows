@@ -22,24 +22,62 @@ jobs:
         plan: ${{ inputs.plan }}
     secrets:
       github_token: ${{ secrets.github_token }}
-  validate:
+  question:
     needs: build
+    if: ${{ needs.build.outputs.result.ask }}
+    steps:
+    - id: answer
+      uses: input/wait
+      with:
+        prompt: ${{ needs.build.outputs.result.prompt }}
+        evidence-id: ${{ needs.build.outputs.result.evidence_id }}
+        payload: ${{ needs.build.outputs.result.payload }}
+    outputs:
+      answer: ${{ steps.answer.outputs.answer }}
+      answer_id: ${{ steps.answer.outputs.answer_id }}
+      gate_id: ${{ steps.answer.outputs.gate_id }}
+      evidence_id: ${{ steps.answer.outputs.evidence_id }}
+  approved:
+    needs:
+    - build
+    - question
+    if: ${{ needs.build.outputs.result.ask and needs.question.status == 'succeeded' }}
     uses: workflows/helper.yml
+    with:
+      operation: split_build
+      payload:
+        plan: ${{ inputs.plan }}
+        proposal: ${{ needs.build.outputs.result.proposal }}
+        answer: ${{ needs.question.outputs.answer }}
+        answer_id: ${{ needs.question.outputs.answer_id }}
+        gate_id: ${{ needs.question.outputs.gate_id }}
+        evidence_id: ${{ needs.question.outputs.evidence_id }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  validate:
+    needs:
+    - build
+    - question
+    - approved
+    uses: workflows/helper.yml
+    if: ${{ needs.build.outputs.result.operation or needs.approved.outputs.result.operation }}
     for-each:
-      items: ${{ needs.build.outputs.result.items }}
+      items: ${{ needs.approved.outputs.result.items or needs.build.outputs.result.items }}
       key: ${{ item.commit }}
       concurrency: 1
     with:
       operation: split_validate
       payload:
         plan: ${{ inputs.plan }}
-        operation: ${{ needs.build.outputs.result.operation }}
+        operation: ${{ needs.approved.outputs.result.operation or needs.build.outputs.result.operation }}
         commit: ${{ item.commit }}
     secrets:
       github_token: ${{ secrets.github_token }}
   apply:
     needs:
     - build
+    - question
+    - approved
     - validate
     uses: workflows/helper.yml
     with:
@@ -48,5 +86,8 @@ jobs:
         plan: ${{ inputs.plan }}
     secrets:
       github_token: ${{ secrets.github_token }}
-    if: ${{ needs.build.outputs.result.operation and needs.validate.status != 'failed' and needs.validate.status != 'needs_attention'
+    if: ${{ (needs.build.outputs.result.operation or needs.approved.outputs.result.operation)
+      and needs.question.status != 'failed' and needs.question.status != 'needs_attention' and needs.question.status != 'canceled'
+      and needs.approved.status != 'failed' and needs.approved.status != 'needs_attention' and needs.approved.status != 'canceled'
+      and needs.validate.status != 'failed' and needs.validate.status != 'needs_attention'
       and needs.validate.status != 'canceled' }}
