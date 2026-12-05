@@ -266,6 +266,14 @@ class IssueDisposition(RetainedFixture):
         self.assertTrue(output['disposed'])
         from cf_workflows import recovery
         self.assertEqual(recovery.check_store(ledger_path(state_directory(self.root), self.plan['logical_run']), 'run'), 3)
+        import shutil
+        home = self.root.parent / 'recovery-home'
+        namespace = home / recovery.SUITE_DIR / 'repositories' / ('0' * 32)
+        namespace.parent.mkdir(parents=True, mode=0o700)
+        shutil.copytree(state_directory(self.root), namespace)
+        backup = self.root.parent / 'terminal-backup'
+        recovery.backup(home, backup)
+        recovery.verify(backup)
 
     def test_canonical_gate_waiter_and_prepared_fence_prevent_scratch_reopen(self):
         self.stage()
