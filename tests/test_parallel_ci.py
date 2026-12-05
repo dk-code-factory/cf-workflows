@@ -15,44 +15,53 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ParallelCI(unittest.TestCase):
     def setUp(self):
-        self.unit = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit']
+        self.jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+        self.unit = self.jobs['unit_shards_311']
+        self.aggregate = self.jobs['unit_311']
         self.steps = {step.get('name'): step for step in self.unit['steps']}
 
     def test_unit_selection_is_bounded_and_outside_the_checkout(self):
-        self.assertEqual(self.unit['strategy']['matrix']['python'], ['3.11', '3.13'])
+        self.assertEqual(self.unit['strategy']['matrix']['shard'], [0, 1, 2, 3])
         self.assertEqual(self.steps['Package check']['run'], 'python3 -B -m cf_workflows.package')
         self.assertEqual(self.steps['Acceptance matrix']['run'],
                          'python3 -B scripts/check_acceptance.py')
         self.assertEqual(self.steps['Plan unit pieces']['run'],
-                         'python3 -B scripts/test_piece_catalog.py --json > "$RUNNER_TEMP/unit-pieces.json"')
+                         'python3 -B scripts/test_piece_catalog.py --check')
         command = self.steps['Unit tests']['run']
         self.assertIn('scripts/run_test_pieces.py', command)
         self.assertIn('--plan "$RUNNER_TEMP/unit-pieces.json" --jobs 4', command)
-        self.assertIn('--run-id "ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}"',
+        self.assertIn('--run-id "$run_id"',
                       command)
         self.assertIn('--report "$RUNNER_TEMP/unit-piece-report.json"', command)
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
-        self.assertEqual(self.steps['Unit tests']['env'],
+        self.assertEqual(self.unit['env'],
                          {'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
 
     def test_public_receipts_are_retained_after_failure_without_raw_report_upload(self):
         prepare, retain = self.steps['Prepare public unit receipts'], self.steps['Retain unit outcomes']
         self.assertEqual(prepare['if'], '${{ always() }}')
         self.assertEqual(retain['if'], '${{ always() }}')
-        self.assertIn('scripts/test_piece_summary.py', prepare['run'])
+        self.assertIn('scripts/unit_ci_shards.py publish', prepare['run'])
         self.assertIn('--report "$RUNNER_TEMP/unit-piece-report.json"', prepare['run'])
-        self.assertIn('--output "$RUNNER_TEMP/unit-piece-receipts.json"', prepare['run'])
+        self.assertIn('--output "$RUNNER_TEMP/unit-shard-public/outcomes.json"', prepare['run'])
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
-        self.assertEqual(retain['with']['name'], 'unit-piece-receipts-py-${{ matrix.python }}')
-        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit-piece-receipts.json')
+        self.assertEqual(retain['with']['name'], 'unit-piece-shard-py-3.11-${{ matrix.shard }}')
+        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit-shard-public')
         self.assertEqual(retain['with']['if-no-files-found'], 'error')
-        diagnostic = self.steps['Retain sanitized stopped witness diagnostic']
+        self.assertNotIn('unit-piece-report.json', retain['with']['path'])
+        aggregate = {step.get('name'): step for step in self.aggregate['steps']}
+        verify = aggregate['Verify complete original unit coverage']
+        self.assertEqual(verify['if'], '${{ always() }}')
+        self.assertIn('--shards-result "${{ needs.unit_shards_311.result }}"', verify['run'])
+        self.assertIn('scripts/unit_ci_shards.py verify', verify['run'])
+        self.assertEqual(aggregate['Retain unit outcomes']['with']['name'], 'unit-piece-receipts-py-3.11')
+        diagnostic = aggregate['Retain sanitized stopped witness diagnostic']
         self.assertEqual(diagnostic['if'], '${{ always() }}')
         self.assertEqual(diagnostic['uses'], 'actions/upload-artifact@v6')
         self.assertEqual(diagnostic['with'], {
-            'name': 'unit-stopped-witness-diagnostic-py-${{ matrix.python }}',
-            'path': '${{ runner.temp }}/unit-stopped-witness-diagnostic/stopped-witness.json',
+            'name': 'unit-stopped-witness-diagnostic-py-3.11',
+            'path': '${{ runner.temp }}/stopped-witness.json',
             'if-no-files-found': 'error'})
 
     def test_summary_retains_each_test_outcome_and_discards_diagnostic_values(self):
