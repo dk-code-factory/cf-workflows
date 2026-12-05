@@ -19,6 +19,32 @@ def carried(end=100_500_000_000):
 
 
 class CallerDeadline(unittest.TestCase):
+    def test_shared_helper_decoder_requires_only_original_carrier_and_reuses_clipped_end(self):
+        value = carried(); value.pop('task_state')
+        value['input']['operation'] = 'issue-private-procedure'
+        with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
+             patch.object(rc.time, 'monotonic', return_value=100.0):
+            end = rc.caller_deadline(value)
+            self.assertLessEqual(end, 100.5)
+            self.assertAlmostEqual(end, 100.5)
+            self.assertEqual(rc.caller_deadline(envelope(), required=False), 102.0)
+            for injury in ('absent', 'scope', 'owner-type', 'context-type', 'protocol', 'phase', 'payload', 'bool-end'):
+                changed = copy.deepcopy(value)
+                if injury == 'absent': changed.pop('caller_deadline')
+                elif injury == 'scope': changed['caller_deadline']['scope']['context']['operation_key'] = 'foreign'
+                elif injury == 'owner-type':
+                    changed['runtime_owner']['generation'] = True
+                    changed['caller_deadline']['scope']['runtime_owner']['generation'] = True
+                elif injury == 'context-type':
+                    changed['context']['attempt'] = True
+                    changed['caller_deadline']['scope']['context']['attempt'] = True
+                elif injury == 'protocol': changed['protocol'] = 'other'
+                elif injury == 'phase': changed['phase'] = 'other'
+                elif injury == 'payload': changed['input']['payload']['caller_deadline'] = changed.pop('caller_deadline')
+                else: changed['caller_deadline']['end_ns'] = True
+                with self.subTest(injury=injury), self.assertRaises(rc.RuntimeUnavailable):
+                    rc.caller_deadline(changed)
+
     def test_original_end_clips_read_cap_and_absent_envelope_keeps_legacy(self):
         with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
              patch.object(rc.time, 'monotonic', return_value=100.0):
