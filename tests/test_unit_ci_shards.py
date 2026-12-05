@@ -106,13 +106,17 @@ class UnitCIShards(unittest.TestCase):
         """Actual CLI pipeline, real Git and runner; only local minor fixture substitution."""
         with tempfile.TemporaryDirectory(prefix='unit-shard-wire-') as temporary:
             area = Path(temporary); root = area / 'repo'; outputs = area / 'receipts'
+            executable = os.environ.get('CF_UNIT_SHARD_PIPELINE_PYTHON', sys.executable)
+            minor = subprocess.check_output([executable, '-B', '-c',
+                'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))'],
+                text=True, timeout=5).strip()
             (root / 'scripts').mkdir(parents=True); (root / 'tests').mkdir(); outputs.mkdir()
             for name in ('run_test_pieces.py', 'test_piece_catalog.py', 'test_piece_summary.py', 'unit_ci_shards.py'):
                 source = (ROOT / 'scripts' / name).read_text()
                 if name == 'unit_ci_shards.py':
                     # Local3.14 is not production3.11 qualification. Only closed
                     # fixture minor literals change; all original APIs/guards run.
-                    source = source.replace('3.11', f'{sys.version_info.major}.{sys.version_info.minor}')
+                    source = source.replace('3.11', minor)
                 (root / 'scripts' / name).write_text(source)
             (root / 'tests/test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
                 + ''.join(f' def test_{n}(self): self.assertTrue(True)\n' for n in range(4)))
@@ -129,12 +133,11 @@ class UnitCIShards(unittest.TestCase):
                                check=True, capture_output=True, timeout=5)
             job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit_shards_311']
             command = next(x['run'] for x in job['steps'] if x.get('name') == 'Unit tests')
-            command = command.replace('python3', sys.executable).replace('--python 3.11',
-                f'--python {sys.version_info.major}.{sys.version_info.minor}')
-            command = command.replace('-py311-', f'-py{sys.version_info.major}{sys.version_info.minor}-')
+            command = command.replace('python3', executable).replace('--python 3.11', minor.join(['--python ', '']))
+            command = command.replace('-py311-', '-py' + minor.replace('.', '') + '-')
             command = command.replace('${{ matrix.shard }}', '0').replace('${{ github.run_id }}', '123')
             command = command.replace('${{ github.run_attempt }}', '1')
-            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', sys.executable)
+            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', executable)
             shell = area / 'step.sh'; shell.write_text(command)
             result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=env, capture_output=True, timeout=15)
