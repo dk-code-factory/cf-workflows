@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_dk_pr_review_findings import Fixture
-from test_issue_alternatives_prepare import IssueCompiler
+import test_issue_alternatives_prepare as compiler_tests
 from test_dk_pr_fix_alternatives import SCRIPT, comparison, manual
 import action
 from prfix import alignment, alternatives, issue_alternatives as issue, runtime_controls
@@ -17,10 +17,10 @@ EXECUTION = 'e' * 64
 
 
 class RetainedFixture(Fixture):
-    request = IssueCompiler.request
-    controls = IssueCompiler.controls
-    snapshot = IssueCompiler.snapshot
-    call = IssueCompiler.call
+    request = compiler_tests.IssueCompiler.request
+    controls = compiler_tests.IssueCompiler.controls
+    snapshot = compiler_tests.IssueCompiler.snapshot
+    call = compiler_tests.IssueCompiler.call
 
     def setUp(self):
         super().setUp()
@@ -154,6 +154,8 @@ class IssueWalk(RetainedFixture):
         self.assertEqual(self.invoke('alternatives_status', key='terminal')['result'], status)
         with self.assertRaisesRegex(ValueError, 'dispos'):
             self.invoke('alternatives_next', key='new-after-dispose')
+        from cf_workflows import recovery
+        self.assertEqual(recovery.check_store(ledger_path(state_directory(self.root), self.plan['logical_run']), 'run'), 3)
         with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
             for table in ('groups', 'claims', 'accepted_reports'):
                 self.assertEqual(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0], 0)
@@ -178,7 +180,9 @@ class IssueWalk(RetainedFixture):
         with patch.object(alternatives, 'next_step', side_effect=OSError('lost helper effect')):
             with self.assertRaisesRegex(OSError, 'lost helper'):
                 self.invoke('alternatives_next', key='lost')
-        observed = self.invoke('alternatives_next', key='lost', phase='reconcile')
+        with patch.object(alignment, 'Ledger', side_effect=AssertionError('read phase opened writable assessment')):
+            observed = self.invoke('alternatives_next', key='lost', phase='reconcile')
+            self.assertFalse(self.invoke('alternatives_next', key='lost', phase='validate_checkpoint', checkpoint={})['valid'])
         self.assertEqual(observed['outcome'], 'unknown')
         with self.assertRaisesRegex(ValueError, 'unresolved'):
             self.invoke('alternatives_next', key='lost')
@@ -202,6 +206,15 @@ class IssueAuthority(RetainedFixture):
                 self.invoke('alternatives_next')
             self.assertFalse(self.scratch().exists())
         self.current = original
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            row = dict(ledger.db.execute("SELECT * FROM operations WHERE kind='issue_original_owner'").fetchone())
+            with ledger.transaction():
+                ledger.db.execute("UPDATE operations SET state='uncertain' WHERE id=?", (row['id'],))
+        with self.assertRaisesRegex(ValueError, 'original owner'):
+            self.invoke('alternatives_next')
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            with ledger.transaction():
+                ledger.db.execute("UPDATE operations SET state='complete' WHERE id=?", (row['id'],))
         for operation in ('claim', 'native_accept', 'completion', 'ci', 'decisions_status', 'publication_execute', 'continue'):
             with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, 'closed issue'):
                 self.invoke(operation)
@@ -257,6 +270,13 @@ class IssueDisposition(RetainedFixture):
                 self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
         with self.assertRaisesRegex(ValueError, 'dispos'):
             self.invoke('alternatives_next', key='waiter')
+        with self.assertRaisesRegex(ValueError, 'another original intent'):
+            self.invoke('issue_alternatives_dispose', key='foreign-intent', status=status['evidence']['artifact'])
+        replacement = self.scratch() / 'issue.alignment.sqlite'; replacement.write_bytes(b'foreign')
+        replacement.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, 'file changed'):
+            self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
+        self.assertEqual(replacement.read_bytes(), b'foreign'); replacement.unlink()
         path = ledger_path(state_directory(self.root), self.plan['logical_run']); inode = path.stat().st_ino
         parent, child = multiprocessing.Pipe()
         def contender():
@@ -280,6 +300,18 @@ class IssueDisposition(RetainedFixture):
             self.assertTrue(parent.poll(3)); self.assertTrue(parent.recv())
             process.join(3); self.assertEqual(process.exitcode, 0)
         self.assertEqual(path.stat().st_ino, inode)
+        real_rmdir = os.rmdir
+        def after_rmdir(name, *args, **kw):
+            real_rmdir(name, *args, **kw)
+            if name == digest(self.owner):
+                raise OSError('after exact rmdir')
+        with patch.object(issue.os, 'rmdir', side_effect=after_rmdir):
+            with self.assertRaisesRegex(OSError, 'after exact rmdir'):
+                self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])
+        self.assertFalse(self.scratch().exists())
+        with patch.object(alignment, 'Ledger', side_effect=AssertionError('reconcile wrote assessment')):
+            self.assertEqual(self.invoke('issue_alternatives_dispose', key='dispose', phase='reconcile',
+                status=status['evidence']['artifact'])['outcome'], 'unknown')
         done = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']
         self.assertTrue(done['output']['disposed'])
         self.assertFalse(self.scratch().exists())

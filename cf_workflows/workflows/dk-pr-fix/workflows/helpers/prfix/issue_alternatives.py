@@ -1,4 +1,4 @@
-"""Fixed repository-only alternatives compiler input; no Walk or dispatch authority."""
+"""Repository-only compiler and closed retained Walk; public original-owner producer remains separate."""
 import copy
 import hashlib
 from pathlib import Path
@@ -463,7 +463,11 @@ def _save(root, ledger, ident, fingerprint, output, request):
 
 def _retained(root, row, ident, fingerprint):
     value = read_artifact(root, row['result'])
-    if value.get('operation') != ident or value.get('input') != fingerprint:
+    request = read_artifact(root, value['request'])
+    evidence = value.get('result', {}).get('evidence', {})
+    if (value.get('operation') != ident or value.get('input') != fingerprint
+            or evidence != {'operation': ident, 'input': fingerprint}
+            or fingerprint != digest([request.get('plan'), request.get('owner'), request.get('inputs')])):
         raise ValueError('issue operation artifact association differs')
     result = value['result']
     result['evidence']['artifact'] = row['result']
@@ -474,6 +478,7 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
     from .core import artifact
     # A: durable prepared intent and original operation precede the first unlink.
     with ledger.transaction():
+        validate_plan(root, plan, envelope['context']['execution_fingerprint'])
         if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
             raise ValueError('original owner changed before disposition')
         fence = disposition(ledger, owner)
@@ -481,8 +486,12 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
         if saved and (saved['kind'] != 'issue_alternatives_dispose' or saved['input'] != fingerprint):
             raise ValueError('issue operation identity conflict')
         if saved and saved['state'] == 'complete':
-            return _retained(root, saved, ident, fingerprint)
+            result = _retained(root, saved, ident, fingerprint)
+            _disposed_proof(root, ledger, plan, owner, owner_reference, result['output'])
+            return result
         if fence is None:
+            if saved is not None:
+                raise ValueError('interrupted disposition has no committed original intent')
             terminal = _status(root, ledger, plan, owner, owner_reference, inputs.get('status'))
             unresolved = ledger.db.execute("SELECT id FROM operations WHERE state!='complete' AND id!=?", (ident,)).fetchall()
             if unresolved:
@@ -511,6 +520,7 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
             _status(root, ledger, plan, owner, owner_reference, intent['status'])
     # B: every contender rechecks this durable fence under the SAME canonical DB gate.
     with ledger.transaction():
+        validate_plan(root, plan, envelope['context']['execution_fingerprint'])
         if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
             raise ValueError('original owner changed before disposition')
         fence = disposition(ledger, owner)
@@ -540,6 +550,7 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
         with _scratch(root, ledger, owner, owner_reference, absent_ok=True) as absent:
             if absent is not None:
                 raise ValueError('issue disposition absence unproven')
+        _status(root, ledger, plan, owner, owner_reference, intent['status'])
         tombstone = artifact(root, {'version': 1, 'kind': 'issue-assessment-disposed-v1',
                                     'intent': intent_ref, 'owner': owner_reference, 'key': digest(owner),
                                     'terminal': intent['terminal'], 'absent': True})
@@ -549,6 +560,26 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
             raise ValueError('original owner changed after disposition')
         return _save(root, ledger, ident, fingerprint, {'disposed': True, 'tombstone': tombstone},
             artifact(root, {'plan': plan['fingerprint'], 'owner': owner_reference, 'inputs': inputs}))
+
+
+def _disposed_proof(root, ledger, plan, owner, owner_reference, output):
+    tombstone = read_artifact(root, output['tombstone'])
+    fence = disposition(ledger, owner)
+    if (set(output) != {'disposed', 'tombstone'} or output['disposed'] is not True
+            or fence is None or fence['state'] != 'complete' or fence['result'] != output['tombstone']
+            or tombstone.get('version') != 1 or tombstone.get('kind') != 'issue-assessment-disposed-v1'
+            or tombstone.get('owner') != owner_reference or tombstone.get('key') != digest(owner)
+            or tombstone.get('absent') is not True):
+        raise ValueError('issue disposed proof association differs')
+    intent = read_artifact(root, tombstone['intent'])
+    if intent.get('owner') != owner_reference or intent.get('key') != digest(owner):
+        raise ValueError('issue disposition intent association differs')
+    terminal = _status(root, ledger, plan, owner, owner_reference, intent['status'])
+    if terminal != tombstone.get('terminal') or terminal != intent.get('terminal'):
+        raise ValueError('issue disposition terminal association differs')
+    with _scratch(root, ledger, owner, owner_reference, absent_ok=True) as remaining:
+        if remaining is not None:
+            raise ValueError('issue disposition absence no longer holds')
 
 
 def handle(root, plan, inputs, envelope):
@@ -578,6 +609,8 @@ def handle(root, plan, inputs, envelope):
                 raise ValueError('issue operation identity conflict')
             if saved and saved['state'] == 'complete':
                 result = _retained(root, saved, ident, fingerprint)
+                if operation == 'issue_alternatives_dispose':
+                    _disposed_proof(root, ledger, plan, owner, owner_reference, result['output'])
                 if operation == 'alternatives_status':
                     _closure(root, plan, owner, owner_reference, result['output']['terminal'])
                 if phase == 'reconcile':
@@ -595,7 +628,10 @@ def handle(root, plan, inputs, envelope):
                 if saved and (saved['kind'] != operation or saved['input'] != fingerprint):
                     raise ValueError('issue operation identity conflict')
                 if saved and saved['state'] == 'complete':
-                    return {**response, 'result': _retained(root, saved, ident, fingerprint)}
+                    result = _retained(root, saved, ident, fingerprint)
+                    if operation == 'alternatives_status':
+                        _closure(root, plan, owner, owner_reference, result['output']['terminal'])
+                    return {**response, 'result': result}
                 if disposition(ledger, owner) is not None:
                     raise ValueError('issue assessment disposition prevents new effects')
                 if saved:
@@ -605,6 +641,7 @@ def handle(root, plan, inputs, envelope):
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
                                   (ident, operation, fingerprint, 'uncertain', request_reference))
             with ledger.transaction():
+                validate_plan(root, plan, envelope['context']['execution_fingerprint'])
                 if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
                     raise ValueError('original owner changed before scoped read')
                 if disposition(ledger, owner) is not None:
