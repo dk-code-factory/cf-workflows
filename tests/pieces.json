@@ -4630,6 +4630,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-compiler",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_prepare.IssueCompiler"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
