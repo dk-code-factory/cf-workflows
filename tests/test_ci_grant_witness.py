@@ -264,6 +264,63 @@ class Capture(Fixture):
         with self.no_runtime(): c.leftovers()
         self.assertEqual(len(c.witnesses), count)
 
+    def test_expired_retained_end_never_delegates_original_evidence_io(self):
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('expired delegation original sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
+        c.cleanup_end = time.monotonic() - .01
+        delegated = []
+        def original_io(phase):
+            delegated.append((phase, signal.getitimer(signal.ITIMER_REAL)[0]))
+        result = unittest.TestResult()
+        with patch.object(Leaf, 'leftovers', return_value=[]), \
+                patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: original_io('failure')), \
+                patch.object(FeedbackBoundary, 'capture_stable', side_effect=lambda *_: original_io('stable')), \
+                patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('expired delegation original sentinel', result.failures[0][1])
+        self.assertEqual(delegated, [], 'original evidence I/O ran after its retained absolute end')
+        self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
+        self.assertFalse(c.temp.allowed); self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+
+    def test_delegated_blocking_io_obeys_earlier_end_and_restores_original_alarm(self):
+        for phase in ('failure', 'stable'):
+            with self.subTest(phase=phase):
+                previous = lambda *_: None
+                signal.signal(signal.SIGALRM, previous); signal.setitimer(signal.ITIMER_REAL, 1, .7)
+                class PrimaryCase(unittest.TestCase):
+                    def runTest(inner): inner.fail('bounded delegation original sentinel')
+                inner = PrimaryCase(); c = self.make(inner); c.completed = phase != 'failure'; c.work_failed = True
+                c.cleanup_end = time.monotonic() + .08
+                entered, parent_timers = [], []
+                bounded = c.bounded
+                @contextmanager
+                def observe_parent(end):
+                    parent_timers.append(signal.getitimer(signal.ITIMER_REAL)[0])
+                    with bounded(end): yield
+                def original_io(kind):
+                    if phase == kind:
+                        entered.append((kind, signal.getitimer(signal.ITIMER_REAL)[0]))
+                        signal.pause()
+                result = unittest.TestResult(); before = time.monotonic()
+                with patch.object(Leaf, 'leftovers', return_value=[]), \
+                        patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: original_io('failure')), \
+                        patch.object(FeedbackBoundary, 'capture_stable', side_effect=lambda *_: original_io('stable')), \
+                        patch.object(c, 'bounded', side_effect=observe_parent), patch('sys.stdout', new=io.StringIO()):
+                    inner.run(result)
+                self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+                self.assertIn('bounded delegation original sentinel', result.failures[0][1])
+                self.assertEqual([item[0] for item in entered], [phase])
+                self.assertTrue(any(remaining > 1 for remaining in parent_timers), parent_timers)
+                self.assertLess(time.monotonic() - before, .5, 'original delegation outlived retained cleanup end')
+                self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
+                self.assertFalse(c.temp.allowed)
+                remaining, interval = signal.getitimer(signal.ITIMER_REAL)
+                self.assertIs(signal.getsignal(signal.SIGALRM), previous)
+                self.assertGreater(remaining, .2); self.assertLessEqual(remaining, c.previous_alarm[0])
+                self.assertEqual(interval, .7)
+                signal.setitimer(signal.ITIMER_REAL, 0)
+
     def test_alarm_restoration_and_expired_allowance_do_not_allocate_new_time(self):
         c = self.make(); handler = lambda *_: None
         signal.signal(signal.SIGALRM, handler); signal.setitimer(signal.ITIMER_REAL, 1, .7)
