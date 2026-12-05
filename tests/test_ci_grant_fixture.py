@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -169,10 +170,19 @@ class ClosedProtocol(Fixture):
 
     def test_descriptor_and_file_boundaries_fail_closed(self):
         original = self.descriptor.read_bytes()
-        for raw in (b'{}', original + b' ', b'x' * 1025, original.replace(b'ci-success', b'ci-unknown'),
-                    original.replace(b'd81563db', b'00000000')):
-            self.descriptor.chmod(0o600); self.descriptor.write_bytes(raw)
-            with self.assertRaises(stub.Refused): stub.load(self.descriptor, FIXTURE)
+        for raw, reason in ((b'{}', 'unknown descriptor'),
+                (original + b' ', 'unknown descriptor'),
+                (b'x' * 1025, 'file changed or exceeds bound'),
+                (original.replace(b'ci-success', b'ci-unknown'), 'unknown descriptor'),
+                (original.replace(b'd81563db', b'00000000'), 'descriptor hash differs')):
+            with self.subTest(reason=reason, raw=raw[:64]):
+                self.descriptor.chmod(0o600); self.descriptor.write_bytes(raw)
+                self.descriptor.chmod(0o444)
+                with self.assertRaisesRegex(stub.Refused, '^' + reason + '$'):
+                    stub.load(self.descriptor, FIXTURE)
+        self.descriptor.chmod(0o600); self.descriptor.write_bytes(original)
+        with self.assertRaisesRegex(stub.Refused, '^descriptor must be read-only$'):
+            stub.load(self.descriptor, FIXTURE)
         self.descriptor.unlink(); self.descriptor.symlink_to(FIXTURE / 'ci-success-v1.descriptor.json')
         with self.assertRaises(OSError): stub.load(self.descriptor, FIXTURE)
         self.descriptor.unlink(); self.descriptor.write_bytes(original); self.descriptor.chmod(0o444)
@@ -240,6 +250,45 @@ class ClosedProtocol(Fixture):
         self.log.chmod(0o666)
         with self.assertRaises(stub.Refused): stub.observe([], False, {'case':'ci-success-v1'}, 'x', self.log)
         # This is a raw-reader proof only. Runtime lifecycle/disposition guards do not exist here.
+
+    def test_postappend_log_authority_drift_refuses_before_response(self):
+        argv = ['api','--hostname','github.com','--method','GET','user']
+        real_fsync = stub.os.fsync
+        for injury in ('mode', 'hardlink', 'parent-mode', 'ancestor-symlink', 'ancestor-replaced', 'capture-error'):
+            with self.subTest(injury=injury):
+                self.world('ci-success-v1')
+                parent = self.log.parent
+                moved = parent.with_name('moved-observations')
+                linked = self.base / 'linked-log'
+                called = []
+                def injure(fd):
+                    real_fsync(fd)
+                    called.append(fd)
+                    if injury == 'mode': self.log.chmod(0o666)
+                    elif injury == 'hardlink': os.link(self.log, linked)
+                    elif injury == 'parent-mode': parent.chmod(0o777)
+                    elif injury in ('ancestor-symlink', 'ancestor-replaced'):
+                        parent.rename(moved)
+                        if injury == 'ancestor-symlink': parent.symlink_to(moved, target_is_directory=True)
+                        else:
+                            parent.mkdir(mode=0o700)
+                            (moved / self.log.name).rename(self.log)
+                    else: raise OSError('controlled witness capture failure')
+                try:
+                    with patch.object(stub.os, 'fsync', side_effect=injure):
+                        with self.assertRaises((stub.Refused, OSError)):
+                            stub.execute(argv, b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+                    self.assertEqual(len(called), 1)
+                    # Refusal preserves the appended witness; it emits no service response.
+                    self.assertEqual(len(self.rows()), 1)
+                    self.assertTrue(self.rows()[0]['accepted'])
+                finally:
+                    if linked.exists(): linked.unlink()
+                    if injury == 'ancestor-symlink' and parent.is_symlink(): parent.unlink(); moved.rename(parent)
+                    elif injury == 'ancestor-replaced' and moved.exists():
+                        self.log.rename(moved / self.log.name); parent.rmdir(); moved.rename(parent)
+                    parent.chmod(0o700); self.log.chmod(0o600)
+                self.assertEqual(stat.S_IMODE(self.log.stat().st_mode), 0o600)
 
     def test_ordinary_subprocess_cli_has_no_path_or_environment_selection(self):
         result = subprocess.run([sys.executable, '-B', str(FIXTURE / 'fake_gh.py'),

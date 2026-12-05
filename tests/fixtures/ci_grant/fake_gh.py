@@ -56,17 +56,22 @@ def decode(raw):
         raise Refused('invalid bounded JSON') from error
 
 
-def opened(path, *, write=False, owned=False):
+def opened(path, *, write=False, owned=False, ancestry=None):
     """No linked ancestors, one regular inode; never create a caller path."""
     path = Path(path)
     if not path.is_absolute() or path != Path(os.path.abspath(path)):
         raise Refused('absolute canonical path required')
     directory = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
+    parents = []
     try:
+        info = os.fstat(directory)
+        parents.append((info.st_dev, info.st_ino))
         for part in path.parts[1:-1]:
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
             os.close(directory)
             directory = child
+            info = os.fstat(directory)
+            parents.append((info.st_dev, info.st_ino))
         parent = os.fstat(directory)
         if owned and (parent.st_uid != os.getuid() or stat.S_IMODE(parent.st_mode) != 0o700):
             raise Refused('private owned parent required')
@@ -79,6 +84,8 @@ def opened(path, *, write=False, owned=False):
                 (expected is not None and stat.S_IMODE(info.st_mode) != expected)):
             os.close(fd)
             raise Refused('one owned regular file required')
+        if ancestry is not None:
+            ancestry.extend(parents)
         return fd
     finally:
         os.close(directory)
@@ -150,7 +157,8 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
     entry = canonical(row) + b'\n'
     if len(entry) > 1024:
         raise Refused('observation entry bound')
-    fd = opened(log, write=True, owned=True)
+    ancestry = []
+    fd = opened(log, write=True, owned=True, ancestry=ancestry)
     with os.fdopen(fd, 'r+b') as stream:
         fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         stream.seek(0)
@@ -166,11 +174,21 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
         stream.write(entry)
         stream.flush()
         os.fsync(stream.fileno())
-        after = os.fstat(stream.fileno())
-        current = os.stat(log, follow_symlinks=False)
-        if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) !=
-                (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns)):
-            raise Refused('observation path changed')
+        # Reopen through every no-follow ancestor while retaining the locked fd.
+        # The response requires the same private path and full file authority.
+        current_ancestry = []
+        verified = opened(log, write=True, owned=True, ancestry=current_ancestry)
+        try:
+            after = os.fstat(stream.fileno())
+            current = os.fstat(verified)
+            fields = ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_nlink', 'st_size', 'st_mtime_ns')
+            if (ancestry != current_ancestry or not stat.S_ISREG(after.st_mode) or
+                    stat.S_IMODE(after.st_mode) != 0o600 or after.st_uid != os.getuid() or
+                    after.st_nlink != 1 or tuple(getattr(after, key) for key in fields) !=
+                    tuple(getattr(current, key) for key in fields)):
+                raise Refused('observation path changed')
+        finally:
+            os.close(verified)
 
 
 def execute(argv, data, *, descriptor=DESCRIPTOR, manifests=MANIFESTS, log=LOG):
