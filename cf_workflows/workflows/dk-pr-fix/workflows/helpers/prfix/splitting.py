@@ -985,8 +985,6 @@ def _manual_approval(root, ledger, plan, task, claim, assignment, value, values,
                     or saved['result']['evidence'] != evidence or not isinstance(saved['result']['output'], dict)):
                 raise ValueError('retained split answer lost its original journal association')
             output = saved['result']['output']
-            if output.get('proposal') != reference or output.get('evidence_id') != evidence_id:
-                continue
             if output.get('approval') == 'declined':
                 answer = output.get('approval_evidence')
             elif output.get('status') == 'assessed' and isinstance(output.get('approval'), dict):
@@ -995,6 +993,8 @@ def _manual_approval(root, ledger, plan, task, claim, assignment, value, values,
                 continue
             if not isinstance(answer, dict) or not answer:
                 raise ValueError('retained split answer evidence is missing')
+            if answer.get('proposal') != reference or answer.get('evidence_id') != evidence_id:
+                continue
             checked = _manual_approval(root, ledger, plan, task, claim, assignment, value, values, extra, answer)
             if checked.get('status') == 'proposed':
                 expected = checked
