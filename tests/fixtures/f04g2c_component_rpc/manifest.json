@@ -1,8 +1,10 @@
 {
-  "schema_version": 1,
-  "fixture": "f04g2c-component-rpc",
-  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
-  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "component_seconds": 60,
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "claim"
+  ],
   "files": {
     "README.md": "870e61c654bae5b4a44791533ac972feb75c0059b85eb731f8e46643d6814bc5",
     "codex_app_server.py": "9002e0b840681fcdffca8a60d8e19a3e4cf3f8f0f0a6162af1521e83fd771974",
@@ -15,6 +17,8 @@
     "stage.yml": "26065496931d7e95485ae8fb7f3332e71ed09e9aad49455c55d8c88a474d1ecb",
     "task.yml": "382c9b2e8d590f257264530e97dbd89e91fffaf0ad743fcb0836152166c6d716"
   },
+  "fixture": "f04g2c-component-rpc",
+  "native_turns": 0,
   "original_source": {
     "agents/audience.yaml": "f0e77bf7a03c4fcebe21b2b0f5db040374606fbd6e3fdec71aa6e617105403de",
     "agents/configuration.yaml": "f3bc72da061ea9b0e37e449f684b7eda5a393819eeae4308add3e032cd987bc0",
@@ -35,7 +39,7 @@
     "helpers/prfix/ci_policy.py": "2107d78b38f3680a905e81e9c81ce1688a567a9df963b8ccbf7fe0de9246e634",
     "helpers/prfix/ci_retry.py": "c6aa11d72c4efe9c45fb5240901967a782f134ecf02b581a91fe28cc3028b667",
     "helpers/prfix/core.py": "709f07053e75df86215febc8d78649c056a3489992d7fca1aba0c739340a4e46",
-    "helpers/prfix/decisions.py": "bffa372462c3fb4f56b6af97f4e99613890e5b64db8a5c34533ff7f8f18a2ad3",
+    "helpers/prfix/decisions.py": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25",
     "helpers/prfix/drafting.py": "0906ae892f1c54f973c2fd99b97a03328fb679f39cff73ee0dafc73e465c81e5",
     "helpers/prfix/feedback.py": "02dbce1a3e909a056fc64a4a7f51653bf9df4768ee8db8eeff7835923b37d88e",
     "helpers/prfix/findings.py": "10220a1aa7a4f29cb5b8e81d0983b4f19e32d05ed0aca51df9557c8dc9d33efd",
@@ -58,12 +62,8 @@
     "native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976",
     "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac"
   },
-  "execute_operations": [
-    "snapshot_request",
-    "prepare",
-    "claim"
-  ],
-  "native_turns": 0,
-  "work_seconds": 45,
-  "component_seconds": 60
+  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
+  "schema_version": 1,
+  "work_seconds": 45
 }
