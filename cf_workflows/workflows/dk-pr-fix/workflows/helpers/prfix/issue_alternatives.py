@@ -157,3 +157,452 @@ def verify_binding(root, plan, reference):
     with Ledger(root, plan['logical_run'], None, read_only=True) as ledger:
         if _owner(ledger, plan, reference)[1] is None:
             raise ValueError('issue plan ownership missing')
+
+
+# The fixed public producer is deliberately not installed here. Its independently
+# held typed start/lookup reservation must stage this closed ordinary artifact.
+# Pure fixtures stage it explicitly; a helper's first current-run response never owns a run.
+OPERATIONS = frozenset({'alternatives_next', 'alternatives_accept', 'alternatives_answer',
+                        'alternatives_status', 'issue_alternatives_dispose'})
+_FILES = frozenset({'issue.alignment.sqlite', 'issue.alignment.sqlite-wal',
+                    'issue.alignment.sqlite-shm', 'issue.alignment.sqlite-journal'})
+
+
+def original_owner(root, ledger, plan, envelope):
+    from . import runtime_controls as runtime
+    import time
+    try:
+        runtime._keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint',))
+        runtime._require(envelope['protocol'] == 'action-v1' and envelope['phase'] in
+                         ('bindings', 'execute', 'reconcile', 'validate_checkpoint'))
+        runtime._keys(envelope['input'], ('operation', 'payload'))
+        runtime._require(envelope['input']['operation'] in OPERATIONS and type(envelope['input']['payload']) is dict)
+        context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
+        runtime._keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation',
+                               'operation_key', 'execution_fingerprint'), ('credential_refs',))
+        runtime._require(type(context['run_id']) is str and runtime._RUN.fullmatch(context['run_id']))
+        for key in ('attempt_id', 'operation_key'):
+            runtime._text(context[key])
+        runtime._require(context['job_id'] == 'action' and context['step_id'] == 'action')
+        for key in ('iteration', 'attempt', 'generation'):
+            runtime._integer(context[key])
+        runtime._sha(context['execution_fingerprint'])
+        if 'credential_refs' in context:
+            runtime._text(context['credential_refs'])
+        runtime._keys(owner, ('run_id', 'generation'))
+        runtime._require(type(owner['run_id']) is str and runtime._RUN.fullmatch(owner['run_id']))
+        runtime._integer(owner['generation'], 1)
+        runtime._keys(descriptor, ('socket', 'token'), ('group',))
+        runtime._require(descriptor['socket'] == '/engine-task-state/rpc.sock' and type(descriptor['token']) is str
+                         and re.fullmatch(r'[a-f0-9]{64}', descriptor['token']))
+        if 'group' in descriptor:
+            runtime._text(descriptor['group'])
+        row = ledger.db.execute('SELECT * FROM operations WHERE id=?',
+                                (digest(['issue_original_owner', plan['fingerprint']]),)).fetchone()
+        if row is None or row['kind'] != 'issue_original_owner' or row['state'] != 'complete':
+            raise ValueError('independently staged original owner missing or uncertain')
+        expected = read_artifact(root, row['result'])
+        runtime._keys(expected, ('version', 'kind', 'plan', 'repository', 'request', 'logical_run', 'occurrence',
+                                'execution_fingerprint', 'root_run_id', 'native_plan_identity', 'package', 'provenance'))
+        runtime._require(type(expected['version']) is int and expected['version'] == 1
+                         and expected['kind'] == 'issue-alternatives-original-owner'
+                         and expected['plan'] == plan['fingerprint'] and expected['repository'] == plan['repository']
+                         and expected['request'] == digest(plan['issue_request'])
+                         and expected['logical_run'] == plan['logical_run']
+                         and expected['occurrence'] == alternatives.occurrence(plan)['id']
+                         and expected['execution_fingerprint'] == plan['execution_fingerprint']
+                         and row['input'] == digest(expected))
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + 2)
+        runtime._current(current, context, owner, envelope['phase'])
+        if any(expected[key] != current[key] for key in
+               ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
+            raise ValueError('original owner association differs')
+        return expected, row['result']
+    except (KeyError, TypeError):
+        raise ValueError('invalid original owner envelope') from None
+
+
+import os
+import stat
+from contextlib import contextmanager
+
+
+def _directory(value):
+    return (value.st_dev, value.st_ino, value.st_uid, stat.S_IMODE(value.st_mode))
+
+
+def _private(value):
+    if not stat.S_ISDIR(value.st_mode) or value.st_uid != os.getuid() or stat.S_IMODE(value.st_mode) != 0o700:
+        raise ValueError('issue assessment directory must be owned and private')
+
+
+@contextmanager
+def _anchored(root):
+    """Hold the complete nofollow ancestry; no path is resolved through a symlink."""
+    from .core import state_directory
+    path = state_directory(root)
+    descriptors, links = [], []
+    try:
+        fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        descriptors.append(fd)
+        for name in path.parts[1:]:
+            parent = fd
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            descriptors.append(fd)
+            links.append((parent, name, fd, _directory(os.fstat(fd))))
+        _private(os.fstat(fd))
+        def check():
+            for parent, name, held, expected in links:
+                if (_directory(os.fstat(held)) != expected or
+                        _directory(os.stat(name, dir_fd=parent, follow_symlinks=False)) != expected):
+                    raise ValueError('issue assessment ancestor association changed')
+            _private(os.fstat(fd))
+        yield path, fd, check
+        check()
+    finally:
+        for fd in reversed(descriptors):
+            os.close(fd)
+
+
+def disposition(ledger, owner):
+    return ledger.db.execute('SELECT * FROM operations WHERE id=?',
+        (digest(['issue_assessment_disposition', digest(owner)]),)).fetchone()
+
+
+def _marker(ledger, owner):
+    return digest(['issue_assessment_owner', digest(owner)])
+
+
+@contextmanager
+def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=False):
+    """One exact directory, authorized by its immutable ordinary owner artifact."""
+    from .core import artifact
+    key = digest(owner)
+    with _anchored(root) as (namespace, namespace_fd, check):
+        handles = []
+        try:
+            marker = ledger.db.execute('SELECT * FROM operations WHERE id=?', (_marker(ledger, owner),)).fetchone()
+            if create:
+                try:
+                    os.mkdir('issue-assessments', 0o700, dir_fd=namespace_fd)
+                except FileExistsError:
+                    pass
+            try:
+                parent = os.open('issue-assessments', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=namespace_fd)
+            except FileNotFoundError:
+                if absent_ok:
+                    yield None
+                    return
+                raise ValueError('issue assessment directory missing') from None
+            handles.append(parent); _private(os.fstat(parent))
+            parent_identity = _directory(os.fstat(parent))
+            if create and marker is None:
+                try:
+                    os.mkdir(key, 0o700, dir_fd=parent)
+                    os.fsync(parent)
+                except FileExistsError:
+                    raise ValueError('unbound existing issue assessment cannot be adopted') from None
+            try:
+                directory = os.open(key, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            except FileNotFoundError:
+                if absent_ok:
+                    yield None
+                    return
+                raise ValueError('issue assessment directory missing') from None
+            handles.append(directory); _private(os.fstat(directory))
+            identity = _directory(os.fstat(directory))
+            value = {'version': 1, 'kind': 'issue-assessment-owner-v1', 'owner': owner_reference,
+                     'key': key, 'path': 'issue-assessments/' + key, 'directory': list(identity)}
+            if marker is None:
+                if not create:
+                    raise ValueError('issue assessment owner missing')
+                reference = artifact(root, value)
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                    (_marker(ledger, owner), 'issue_assessment_owner', key, 'complete', reference))
+            elif (marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete'
+                  or marker['input'] != key or read_artifact(root, marker['result']) != value):
+                raise ValueError('issue assessment owner association differs')
+            def stable():
+                check()
+                if (_directory(os.fstat(parent)) != parent_identity or
+                        _directory(os.stat('issue-assessments', dir_fd=namespace_fd, follow_symlinks=False)) != parent_identity
+                        or _directory(os.fstat(directory)) != identity
+                        or _directory(os.stat(key, dir_fd=parent, follow_symlinks=False)) != identity):
+                    raise ValueError('issue assessment directory association changed')
+            stable()
+            yield (namespace / 'issue-assessments' / key, directory, parent, stable, value)
+            # A disposer deliberately removes this exact association under the gate.
+            check()
+        finally:
+            for held in reversed(handles):
+                os.close(held)
+
+
+def _files(directory):
+    """Full bounded file bytes and identities observed through the held occurrence."""
+    names = sorted(os.listdir(directory))
+    if set(names) - _FILES:
+        raise ValueError('unexpected issue assessment file')
+    result = {}
+    for name in names:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        try:
+            before = os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or before.st_nlink != 1
+                    or stat.S_IMODE(before.st_mode) != 0o600 or before.st_size > 16 << 20):
+                raise ValueError('unsafe issue assessment file')
+            raw = bytearray()
+            while len(raw) <= 16 << 20:
+                block = os.read(fd, min(65536, (16 << 20) + 1 - len(raw)))
+                if not block:
+                    break
+                raw.extend(block)
+            after = os.fstat(fd)
+            named = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            signature = lambda s: (s.st_dev, s.st_ino, s.st_uid, s.st_mode, s.st_nlink, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+            if signature(before) != signature(after) or signature(after) != signature(named) or len(raw) != before.st_size:
+                raise ValueError('issue assessment file changed during read')
+            result[name] = {'dev': before.st_dev, 'ino': before.st_ino, 'uid': before.st_uid,
+                            'mode': stat.S_IMODE(before.st_mode), 'size': len(raw),
+                            'sha256': hashlib.sha256(raw).hexdigest()}
+        finally:
+            os.close(fd)
+    return result
+
+
+def walk_inputs(root, ledger, plan):
+    """Only the admitted handler can install a live, held scope under its stable gate."""
+    scope = getattr(ledger, '_issue_scope', None)
+    if scope is None:
+        raise ValueError('closed issue Walk requires the original gated envelope')
+    path, fd, _, stable, _, owner = scope
+    stable(); _files(fd)
+    record = alternatives.issue_ledger(path, plan['repository'])
+    try:
+        stable(); _files(fd)
+    except BaseException:
+        record.close()
+        raise
+    return record, plan['snapshot']['pins'], plan['snapshot']['guidance'], 'issue:' + plan['repository'] + ':' + digest(owner)
+
+
+def _terminal(root, ledger, plan, inputs, owner, owner_reference):
+    from . import alignment as records
+    from .core import artifact
+    task = alternatives._task(plan, inputs)
+    walk, record, outcome = alternatives._walk(root, None, ledger, plan, task)
+    usage = walk.usage()
+    record.close()
+    if outcome['status'] not in alternatives.SETTLED['analysis']:
+        raise ValueError('the issue alternatives procedure did not settle: ' + outcome['status'])
+    path = ledger._issue_scope[0] / 'issue.alignment.sqlite'
+    with records.Records.open(path, logical_run='issue', pr_url=None, scope='whole-problem',
+                              _subject='repository:' + plan['repository']) as reader:
+        attempts = [artifact(root, reader._record(row)) for row in reader.db.execute('SELECT * FROM attempts ORDER BY seq')]
+        # Every remaining schema row is retained, including answers and consumed reservations.
+        tables = {name: [dict(row) for row in reader.db.execute('SELECT * FROM ' + name + ' ORDER BY rowid')]
+                  for name in ('meta', 'requests', 'reservations', 'grants', 'answers')}
+    exported = artifact(root, tables)
+    source = artifact(root, {'plan': plan, 'owner': owner, 'snapshot': plan['snapshot']})
+    value = {'version': 1, 'kind': 'issue-alternatives-terminal-v1', 'complete': True,
+        'plan': plan['fingerprint'], 'owner': owner_reference, 'key': digest(owner), 'source': source,
+        'attempts': attempts, 'record': exported, 'outcome': alternatives._summary(walk, outcome),
+        'allowances': usage,
+        'persisted': False, 'ready': False, 'clean_review': False, 'publication': False}
+    reference = artifact(root, value)
+    _closure(root, plan, owner, owner_reference, reference)
+    return {'complete': True, 'terminal': reference, 'status': outcome['status'], 'outcome': value['outcome']}
+
+
+def _closure(root, plan, owner, owner_reference, reference):
+    value = read_artifact(root, reference)
+    if (value.get('version') != 1 or value.get('kind') != 'issue-alternatives-terminal-v1'
+            or value.get('complete') is not True or value.get('plan') != plan['fingerprint']
+            or value.get('owner') != owner_reference or value.get('key') != digest(owner)
+            or any(value.get(k) is not False for k in ('persisted', 'ready', 'clean_review', 'publication'))
+            or read_artifact(root, value['source']) != {'plan': plan, 'owner': owner, 'snapshot': plan['snapshot']}):
+        raise ValueError('issue terminal association differs')
+    records = read_artifact(root, value['record'])
+    for reference in value['attempts']:
+        row = read_artifact(root, reference)
+        if row['state'] == 'complete' and row['result'] is None:
+            raise ValueError('issue terminal stage result missing')
+    if not isinstance(records, dict) or set(records) != {'meta', 'requests', 'reservations', 'grants', 'answers'}:
+        raise ValueError('issue terminal record closure missing')
+    return value
+
+
+def _status(root, ledger, plan, owner, owner_reference, reference):
+    value = read_artifact(root, reference)
+    row = ledger.db.execute('SELECT * FROM operations WHERE id=?', (value.get('operation'),)).fetchone()
+    if (row is None or row['kind'] != 'alternatives_status' or row['state'] != 'complete'
+            or row['result'] != reference or row['input'] != value.get('input')
+            or not value['result']['output'].get('complete')):
+        raise ValueError('disposal requires the exact committed issue status operation')
+    terminal = value['result']['output']['terminal']
+    _closure(root, plan, owner, owner_reference, terminal)
+    return terminal
+
+
+def _save(root, ledger, ident, fingerprint, output):
+    from .core import artifact
+    result = {'output': output, 'evidence': {'operation': ident, 'input': fingerprint}}
+    reference = artifact(root, {'operation': ident, 'input': fingerprint, 'result': result})
+    ledger.db.execute("UPDATE operations SET state='complete',result=? WHERE id=?", (reference, ident))
+    result['evidence']['artifact'] = reference
+    return result
+
+
+def _retained(root, row, ident, fingerprint):
+    value = read_artifact(root, row['result'])
+    if value.get('operation') != ident or value.get('input') != fingerprint:
+        raise ValueError('issue operation artifact association differs')
+    result = value['result']
+    result['evidence']['artifact'] = row['result']
+    return result
+
+
+def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference):
+    from .core import artifact
+    # A: durable prepared intent and original operation precede the first unlink.
+    with ledger.transaction():
+        fence = disposition(ledger, owner)
+        saved = ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone()
+        if saved and (saved['kind'] != 'issue_alternatives_dispose' or saved['input'] != fingerprint):
+            raise ValueError('issue operation identity conflict')
+        if saved and saved['state'] == 'complete':
+            return _retained(root, saved, ident, fingerprint)
+        if fence is None:
+            terminal = _status(root, ledger, plan, owner, owner_reference, inputs.get('status'))
+            unresolved = ledger.db.execute("SELECT id FROM operations WHERE state!='complete' AND id!=?", (ident,)).fetchall()
+            if unresolved:
+                raise ValueError('unresolved issue helper effect prevents disposal')
+            with _scratch(root, ledger, owner, owner_reference) as scope:
+                _, directory, _, stable, marker = scope
+                stable(); files = _files(directory); stable()
+                if 'issue.alignment.sqlite' not in files:
+                    raise ValueError('issue assessment database missing before disposal')
+                intent = {'version': 1, 'kind': 'issue-assessment-disposition-v1', 'owner': owner_reference,
+                          'key': digest(owner), 'marker': marker, 'operation': ident, 'input': fingerprint,
+                          'status': inputs['status'], 'terminal': terminal, 'files': files}
+            intent_ref = artifact(root, intent)
+            if saved is None:
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                    (ident, 'issue_alternatives_dispose', fingerprint, 'uncertain', ''))
+            ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                (digest(['issue_assessment_disposition', digest(owner)]), 'issue_assessment_disposition',
+                 digest(owner), 'uncertain', intent_ref))
+        else:
+            intent_ref = fence['result']; intent = read_artifact(root, intent_ref)
+            if (fence['kind'] != 'issue_assessment_disposition' or fence['state'] != 'uncertain'
+                    or fence['input'] != digest(owner) or intent['operation'] != ident or intent['input'] != fingerprint
+                    or intent['status'] != inputs.get('status') or intent['owner'] != owner_reference):
+                raise ValueError('disposition belongs to another original intent')
+            _status(root, ledger, plan, owner, owner_reference, intent['status'])
+    # B: every contender rechecks this durable fence under the SAME canonical DB gate.
+    with ledger.transaction():
+        fence = disposition(ledger, owner)
+        if fence is None or fence['state'] != 'uncertain' or fence['result'] != intent_ref:
+            raise ValueError('issue disposition fence changed')
+        with _scratch(root, ledger, owner, owner_reference, absent_ok=True) as scope:
+            if scope is not None:
+                _, directory, parent, stable, marker = scope
+                if marker != intent['marker']:
+                    raise ValueError('issue disposition directory replaced')
+                stable(); remaining = _files(directory); stable()
+                if any(name not in intent['files'] or expected != intent['files'][name]
+                       for name, expected in remaining.items()):
+                    raise ValueError('issue disposition file changed')
+                for name in sorted(remaining):
+                    stable()
+                    if _files(directory) != remaining:
+                        raise ValueError('issue disposition files changed before unlink')
+                    os.unlink(name, dir_fd=directory)
+                    os.fsync(directory)
+                    del remaining[name]
+                stable()
+                if os.listdir(directory):
+                    raise ValueError('issue disposition directory is not empty')
+                os.rmdir(digest(owner), dir_fd=parent)
+                os.fsync(parent)
+        with _scratch(root, ledger, owner, owner_reference, absent_ok=True) as absent:
+            if absent is not None:
+                raise ValueError('issue disposition absence unproven')
+        tombstone = artifact(root, {'version': 1, 'kind': 'issue-assessment-disposed-v1',
+                                    'intent': intent_ref, 'owner': owner_reference, 'key': digest(owner),
+                                    'terminal': intent['terminal'], 'absent': True})
+        ledger.db.execute("UPDATE operations SET state='complete',result=? WHERE id=?",
+            (tombstone, fence['id']))
+        return _save(root, ledger, ident, fingerprint, {'disposed': True, 'tombstone': tombstone})
+
+
+def handle(root, plan, inputs, envelope):
+    """Closed repository-only action protocol; PR/default dispatch is untouched."""
+    from .core import FORMAT, Ledger
+    phase = envelope['phase']; operation = envelope['input']['operation']
+    if operation not in OPERATIONS:
+        raise ValueError('closed issue route does not permit this operation')
+    validate_plan(root, plan, envelope.get('context', {}).get('execution_fingerprint'))
+    verify_binding(root, plan, inputs['plan'])
+    # Authenticate and compare before a writable Ledger or the first scratch lookup.
+    with Ledger(root, plan['logical_run'], None, read_only=True) as reader:
+        owner, owner_reference = original_owner(root, reader, plan, envelope)
+    alternatives._task(plan, inputs)
+    ident = digest([plan['logical_run'], operation, envelope['context']['operation_key'], owner_reference])
+    fingerprint = digest([plan['fingerprint'], owner_reference, inputs])
+    response = {'protocol': 'action-v1', 'phase': phase}
+    if phase == 'bindings':
+        return {**response, 'capabilities': ['bindings', 'execute', 'validate_checkpoint', 'reconcile'],
+                'read_only_phases': ['bindings', 'validate_checkpoint', 'reconcile'],
+                'bindings': {'format': FORMAT, 'plan': plan['fingerprint'], 'logical_run': plan['logical_run'],
+                             'execution_fingerprint': plan['execution_fingerprint'], 'definitions': plan['definitions']}}
+    with Ledger(root, plan['logical_run'], None, read_only=phase != 'execute') as ledger:
+        if phase != 'execute':
+            saved = ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone()
+            if saved and (saved['kind'] != operation or saved['input'] != fingerprint):
+                raise ValueError('issue operation identity conflict')
+            if saved and saved['state'] == 'complete':
+                result = _retained(root, saved, ident, fingerprint)
+                if operation == 'alternatives_status':
+                    _closure(root, plan, owner, owner_reference, result['output']['terminal'])
+                if phase == 'reconcile':
+                    return {**response, 'outcome': 'completed', 'result': result,
+                            'proof': {'artifact': saved['result'], 'input': fingerprint}}
+                return {**response, 'valid': envelope.get('checkpoint', {}).get('result') == result}
+            return {**response, **({'valid': False} if phase == 'validate_checkpoint' else
+                    {'outcome': 'no_effect' if saved is None else 'unknown', 'proof': {'operation': ident}})}
+        if operation == 'issue_alternatives_dispose':
+            result = _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_reference)
+        else:
+            # Preserve an interrupted effect as UNCERTAIN even if Walk raises.
+            with ledger.transaction():
+                saved = ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone()
+                if saved and (saved['kind'] != operation or saved['input'] != fingerprint):
+                    raise ValueError('issue operation identity conflict')
+                if saved and saved['state'] == 'complete':
+                    return {**response, 'result': _retained(root, saved, ident, fingerprint)}
+                if disposition(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition prevents new effects')
+                if saved:
+                    raise ValueError('interrupted issue helper effect remains unresolved')
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', (ident, operation, fingerprint, 'uncertain', ''))
+            with ledger.transaction():
+                if disposition(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition prevents new effects')
+                with _scratch(root, ledger, owner, owner_reference, create=True) as scope:
+                    ledger._issue_scope = (*scope, owner)
+                    try:
+                        if operation == 'alternatives_status':
+                            output = _terminal(root, ledger, plan, inputs, owner, owner_reference)
+                        else:
+                            function = {'alternatives_next': alternatives.next_step,
+                                        'alternatives_accept': alternatives.accept,
+                                        'alternatives_answer': alternatives.answer}[operation]
+                            output = function(root, None, ledger, plan, inputs)
+                        scope[3](); _files(scope[1]); scope[3]()
+                        if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+                            raise ValueError('original owner changed after scoped read')
+                        result = _save(root, ledger, ident, fingerprint, output)
+                    finally:
+                        del ledger._issue_scope
+        return {**response, 'result': result}

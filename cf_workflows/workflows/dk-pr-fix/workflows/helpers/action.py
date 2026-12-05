@@ -320,7 +320,8 @@ def handle(operation, request, root=None, provider=None):
         raise ValueError("helper input requires immutable plan reference")
     plan = app.load_plan(root, inputs["plan"])
     if plan.get("kind") == "issue-alternatives":
-        raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
+        from prfix.issue_alternatives import handle as issue_handle
+        return issue_handle(root, plan, inputs, engine_envelope)
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
     provider = provider or GitHub(root)
     provider.read_only = phase != "execute"
