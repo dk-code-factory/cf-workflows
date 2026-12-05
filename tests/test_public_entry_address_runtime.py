@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -294,7 +295,9 @@ class AddressHelperContract(AddressCase):
                 component.namespace=h.namespace;component.evidence=h.base/'evidence';component.evidence.mkdir(mode=0o700)
                 component.installed=h.base/'scripted-install';role=component.installed/'workflows/agents/leaf.yaml'
                 role.parent.mkdir(parents=True);role.write_text(leaf)
-                component.receipt={};component.deadline=time.monotonic()+5;component.environment=dict(os.environ)
+                git=Path(shutil.which('git')).resolve(strict=True)
+                component.receipt={'host_tools':{'git':{'path':str(git),'sha256':fixture.digest(git.read_bytes())}}}
+                component.deadline=time.monotonic()+5;component.environment=dict(os.environ)
                 component.initial_repository_state=component.repository_state()
                 if injury is None:
                     component.terminal_evidence('same-shared-terminal-proof',root)
@@ -304,6 +307,52 @@ class AddressHelperContract(AddressCase):
 
 
 class AddressCaptureContract(AddressCase):
+    def test_repository_state_uses_bound_host_git_with_inherited_forbidden_path(self):
+        from tests.public_entry_address_component import AddressCodexTerminal
+        h=self.helper();component=AddressCodexTerminal.__new__(AddressCodexTerminal)
+        git=Path(shutil.which('git')).resolve(strict=True)
+        component.case=self;component.workspace=h.workspace;component.deadline=time.monotonic()+5
+        component.receipt={'host_tools':{'git':{'path':str(git),'sha256':fixture.digest(git.read_bytes())}}}
+        tools=h.base/'forbidden-tools';tools.mkdir()
+        marker=h.base/'forbidden-git-called'
+        forbidden=tools/'git';forbidden.write_text('#!/bin/sh\n: > "'+str(marker)+'"\nexit 97\n');forbidden.chmod(0o700)
+        component.environment={**os.environ,'PATH':str(tools)}
+        inherited=dict(component.environment)
+        with patch('tests.public_entry_address_component.subprocess.run',wraps=subprocess.run) as run:
+            state=component.repository_state()
+        self.assertEqual(len(state),2);self.assertFalse(marker.exists())
+        self.assertEqual(component.environment,inherited)
+        self.assertEqual([call.args[0] for call in run.call_args_list],
+            [[str(git),'rev-parse','HEAD','HEAD^{tree}'],[str(git),'status','--porcelain']])
+        component.receipt['host_tools']['git']['sha256']='0'*64
+        with patch('tests.public_entry_address_component.subprocess.run') as run:
+            with self.assertRaises(AssertionError):component.repository_state()
+            run.assert_not_called()
+
+    def test_orphan_known_reconciliation_sidecars_require_owned_private_regular_files(self):
+        for injury in (None,'symlink','hardlink','fifo','mode'):
+            with self.subTest(injury=injury):
+                h=self.helper();h.complete();engine,root=h.engine_scaffolding()
+                main=decisions.ledger_path(h.namespace,'address-contract')
+                with sqlite3.connect(main) as db:
+                    self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0],'delete')
+                # A real DELETE-mode Record ignores this known-run orphan; the collector must still inspect it.
+                sidecar=main.with_name(main.name+'-shm');other=h.base/'unrelated-sidecar'
+                other.write_bytes(b'unchanged orphan sidecar');other.chmod(0o600)
+                if injury=='symlink':sidecar.symlink_to(other)
+                elif injury=='hardlink':os.link(other,sidecar)
+                elif injury=='fifo':os.mkfifo(sidecar,0o600)
+                else:sidecar.write_bytes(other.read_bytes());sidecar.chmod(0o644 if injury=='mode' else 0o600)
+                before=sidecar.lstat();other_before=other.read_bytes()
+                collector=Closure(h.base,h.namespace,h.base/'sidecar-capture',time.monotonic()+2)
+                if injury is None:collector.capture(engine,root)
+                else:
+                    with self.assertRaises((ValueError,OSError)):collector.capture(engine,root)
+                after=sidecar.lstat()
+                self.assertEqual((after.st_dev,after.st_ino,after.st_mode,after.st_nlink),
+                                 (before.st_dev,before.st_ino,before.st_mode,before.st_nlink))
+                self.assertEqual(other.read_bytes(),other_before)
+
     def test_real_reconciliation_store_captures_with_original_claim_ledger(self):
         h=self.helper();h.complete();engine,root=h.engine_scaffolding()
         closure=Closure(h.base,h.namespace,h.base/'captured',time.monotonic()+2).capture(engine,root)
