@@ -16,7 +16,7 @@ from unittest.mock import patch
 from test_admission import Fixture
 import test_installed_workflows as read_fixture
 from cf_workflows import (admission, derived_package, dk_pr_feedback, dk_pr_fix, installed_dispatch,
-    installed_recovery, installed_workflow_state, installed_workflows, recovery)
+    installed_recovery, installed_workflow_state, installed_workflows, recovery, runtime_package)
 
 ENTRY = 'dk-pr-feedback-address'
 WORKFLOW = 'workflows/feedback-address.yml'
@@ -58,9 +58,22 @@ def generated_roundtrip(install, context, repository, state):
 
 class AddressCase(Fixture):
     def setUp(self):
-        read_fixture.FeedbackRead.setUp(self)
-        self.context['skill'] = self.context['scope']['skill'] = ENTRY
+        super().setUp()
+        self.install = runtime_package.stage(self.base / 'installed')
+        self.state = self.base / 'state'
+        environment = patch.dict(os.environ, {'XDG_STATE_HOME': str(self.state)})
+        environment.start()
+        self.addCleanup(environment.stop)
+        (self.repo / 'agents.yml').write_text('agent-runtime: selected\n')
+        self.deployment['agents'] = {'selected': {'provider': admission.CODEX_PROVIDER, 'sandbox': 'read-only'}}
         self.engine = AddressEngine(self)
+        identity = self.engine.package_identity(root=self.install)
+        self.context = {'version': 1, 'skill': ENTRY, 'scope': {
+            'version': 1, 'skill': ENTRY, 'request_id': 'original', 'workspace': str(self.repo),
+            'original_root': str(self.install), 'original_digest': identity['digest'],
+            'host_digest': identity['host_digest'], 'request_digest': '6' * 64},
+            'request': {'inputs': {'schema_version': 1, 'kind': 'cf-workflows-admission',
+                'request': self.request, 'deployment': self.deployment, 'configuration': None, 'phase': 'run'}}}
         self.retained = self.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(self.context['scope'])
 
     def dispatch(self):
