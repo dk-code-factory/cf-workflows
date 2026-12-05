@@ -260,6 +260,68 @@ def check_report(output, found):
 # -- End of the verbatim copy -----------------------------------------------------------------
 
 
+def saved(registry, repository, *, context=None, offset=0, limit=20):
+    """Saved named outcomes of earlier checks from the shared CI registry; reads nothing else.
+
+    ``registry`` is the installed helper's prfix.registry.Registry, opened read-only
+    on the mounted state namespace. Follow ``next_offset`` for further pages.
+    """
+    require(isinstance(repository, str) and re.fullmatch(r'[a-z0-9.-]+/[a-z0-9_.-]+/[a-z0-9_.-]+',
+                                                         repository.lower()), 'repository',
+            'must be HOST/OWNER/NAME')
+    if context is not None:
+        fields(context, 'context', CONTEXT)
+        for key in CONTEXT:
+            text(context[key], 'context.' + key)
+    require(type(offset) is int and offset >= 0, 'offset', 'must be a nonnegative integer')
+    require(type(limit) is int and 1 <= limit <= 100, 'limit', 'must be an integer in 1..100')
+    page = registry.page(repository.lower(), offset, limit, context)
+    return {'status': 'complete', 'saved': True, 'verified': False, 'authority': 'none', 'waives': False,
+            'repository': repository.lower(), 'context': copy.deepcopy(context), **page}
+
+
+def check_selection(value):
+    """A closed scan or saved-page request; saved evidence never becomes verification."""
+    if value is None:
+        return {'kind': 'scan'}
+    fields(value, 'selection', ('kind',), ('context', 'offset', 'limit'))
+    require(value['kind'] in ('scan', 'saved'), 'selection.kind', 'must be scan or saved')
+    if value['kind'] == 'scan':
+        fields(value, 'selection', ('kind',))
+    else:
+        fields(value, 'selection', ('kind', 'context', 'offset', 'limit'))
+        context = value['context']
+        if context is not None:
+            fields(context, 'selection.context', CONTEXT)
+            for key in CONTEXT:
+                text(context[key], 'selection.context.' + key)
+        require(type(value['offset']) is int and value['offset'] >= 0,
+                'selection.offset', 'must be a nonnegative integer')
+        require(type(value['limit']) is int and 1 <= value['limit'] <= 100,
+                'selection.limit', 'must be an integer in 1..100')
+    return copy.deepcopy(value)
+
+
+def validate_request(request):
+    """The flakes-only PR/repository request; generic preparation stays PR-only."""
+    fields(request, 'request', ('instructions',), ('pr', 'repository', 'logical_run', 'flakes'))
+    require(('pr' in request) != ('repository' in request), 'request',
+            'target exactly one of pr or repository')
+    text(request['instructions'], 'request.instructions')
+    if 'logical_run' in request:
+        require(isinstance(request['logical_run'], str) and
+                re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', request['logical_run']),
+                'request.logical_run', 'invalid identifier')
+    if 'pr' in request:
+        identity(request['pr'])
+    else:
+        require(isinstance(request['repository'], str) and
+                re.fullmatch(r'[a-z0-9.-]+/[a-z0-9_.-]+/[a-z0-9_.-]+', request['repository']),
+                'request.repository', 'must be a canonical lowercase host/owner/name')
+    check_selection(request.get('flakes'))
+    return request
+
+
 def options(raw):
     """The entry's options in collect()'s {key: {value}} form; unknown or out-of-range values reject."""
     require(isinstance(raw, dict), 'options', 'must be an object')
@@ -308,7 +370,26 @@ def collect_operation(root, provider, request, inputs):
         targets = check_targets(inputs['targets'] or None)
     except AdmissionError as error:
         raise ValueError(f'{error.path}: {error.message}') from None
-    target = identity(request['pr'])
+    validate_request(request)
+    if 'pr' in request:
+        target = identity(request['pr'])
+    else:
+        host, owner, name = request['repository'].split('/')
+        target = {'host': host, 'owner': owner, 'name': name, 'repository': request['repository']}
+    selection = check_selection(request.get('flakes'))
+    if selection['kind'] == 'saved':
+        require(inputs['options'] in ({}, OPTIONS) and not inputs['targets'], 'selection',
+                'saved observations take no scan options or targets')
+        from .registry import Registry
+        registry = Registry(root, read_only=True)
+        try:
+            result = saved(registry, target['repository'], context=selection['context'],
+                           offset=selection['offset'], limit=selection['limit'])
+        finally:
+            registry.close()
+        return {'session': False, 'evidence': artifact(root, {'kind': 'flakes_saved', 'result': result}),
+                'result': None}
+    provider = evidence_provider(root, provider)
     base = {'repository': target['repository'], 'authority': 'none', 'waives': False}
     if hasattr(provider, 'transport'):
         provider.transport.host = target['host']
@@ -339,6 +420,10 @@ def check_operation(root, inputs):
             raise ValueError('no session runs without collected evidence')
         return collected['result']
     record = read_artifact(root, collected['evidence'])
+    if record.get('kind') == 'flakes_saved':
+        if collected.get('session') or session.get('status') not in SKIPPED:
+            raise ValueError('no session runs for saved observations')
+        return record['result']
     if record.get('kind') != 'flakes_evidence':
         raise ValueError('flake evidence reference is not flake evidence')
     base, found = record['base'], record['found']

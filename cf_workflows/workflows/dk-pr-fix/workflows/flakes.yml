@@ -1,5 +1,5 @@
 # Authored for cf-workflows (#35); no upstream counterpart. See docs/ci-skills.md.
-# dk-ci-flakes: bounded flaky-test evidence for one PR's repository, never a waiver. A
+# dk-ci-flakes: bounded flaky-test evidence for one PR/repository, or saved observations, never a waiver. A
 # retained helper collects read-only evidence (failed runs of the lookback window, the
 # failed jobs of each exact attempt and their failed-step logs, and open issues with
 # explicit dk-flaky declarations); one engine-managed session on the admitted leaf role
@@ -32,7 +32,7 @@ name: cf-workflows:dk-ci-flakes
         required: true
     outputs:
       complete:
-        value: ${{ jobs.check.outputs.result.complete }}
+        value: ${{ jobs.check.outputs.result.status == 'complete' }}
       result:
         value: ${{ jobs.check.outputs.result }}
 schemas:
@@ -91,7 +91,7 @@ jobs:
   request:
     uses: workflows/helper.yml
     with:
-      operation: snapshot_request
+      operation: flakes_snapshot_request
       payload:
         request: ${{ inputs.request }}
     secrets:

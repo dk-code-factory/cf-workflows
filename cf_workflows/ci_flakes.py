@@ -327,19 +327,44 @@ def saved(registry, repository, *, context=None, offset=0, limit=20):
             'repository': repository.lower(), 'context': copy.deepcopy(context), **page}
 
 
+def check_selection(value):
+    """A closed scan or saved-page request; saved evidence never becomes verification."""
+    if value is None:
+        return {'kind': 'scan'}
+    fields(value, 'selection', ('kind',), ('context', 'offset', 'limit'))
+    require(value['kind'] in ('scan', 'saved'), 'selection.kind', 'must be scan or saved')
+    if value['kind'] == 'scan':
+        fields(value, 'selection', ('kind',))
+    else:
+        fields(value, 'selection', ('kind', 'context', 'offset', 'limit'))
+        context = value['context']
+        if context is not None:
+            fields(context, 'selection.context', CONTEXT)
+            for key in CONTEXT:
+                text(context[key], 'selection.context.' + key)
+        require(type(value['offset']) is int and value['offset'] >= 0,
+                'selection.offset', 'must be a nonnegative integer')
+        require(type(value['limit']) is int and 1 <= value['limit'] <= 100,
+                'selection.limit', 'must be an integer in 1..100')
+    return copy.deepcopy(value)
+
+
 WORKFLOW = 'workflows/flakes.yml'
 
 
 def installed_preflight(*, request, deployment, repository, transport, options=None, targets=None, invocation=None,
-                        roots=None, home=None, install=dk_pr_fix.INSTALL):
+                        selection=None, roots=None, home=None, install=dk_pr_fix.INSTALL):
     """Admit one run of the installed flakes workflow and return its declared inputs; writes nothing.
 
-    The admission is inspect()'s. The installed run targets the PR's repository,
-    so a request without a PR rejects. Custom prompts reject, since the installed
-    session does not consume semantically admitted text yet.
+    The admission is inspect()'s, with an exclusive PR/repository target. A saved
+    selection reads only the existing Registry and requests no report session.
+    Custom prompts remain refused; no remote write or waiver is admitted.
     """
     try:
         checked = check_targets(targets)
+        selected = check_selection(selection)
+        require(selected['kind'] != 'saved' or not options and targets is None, 'selection',
+                'saved observations take no scan options or targets')
         require(invocation is None or isinstance(invocation, dict) and not invocation.get('prompts'),
                 'invocation.prompts', 'the installed flake report session takes no custom prompts yet')
     except AdmissionError as error:
@@ -352,13 +377,10 @@ def installed_preflight(*, request, deployment, repository, transport, options=N
         return admitted
     snapshot = admitted['snapshot']
     pr = snapshot['request']['pr']
-    if pr is None:
-        return {**admitted, 'preflight': 'rejected',
-                'error': {'path': 'request.pr', 'message': 'the installed entry scans a pull request\'s repository; '
-                          'run a repository scan through inspect()'}}
+    target = pr['repository'] if pr else snapshot['request']['repository']
     home = Path(home) if home is not None else dk_pr_fix.state_home()
     try:
-        namespace = dk_pr_fix.state_namespace(home, repository, repository=pr['repository'])
+        namespace = dk_pr_fix.state_namespace(home, repository, repository=target)
     except (OSError, ValueError) as error:
         return {**admitted, 'preflight': 'rejected',
                 'error': {'path': 'state', 'message': str(error)}}
@@ -366,16 +388,20 @@ def installed_preflight(*, request, deployment, repository, transport, options=N
         if not dk_pr_fix._disjoint(namespace, other):
             return {**admitted, 'preflight': 'rejected',
                     'error': {'path': 'state', 'message': 'state namespace must be disjoint from the ' + name}}
-    staged = {'pr': pr['url'], 'instructions': snapshot['request']['original_instructions'],
+    staged = {**({'pr': pr['url']} if pr else {'repository': target}),
+              'instructions': snapshot['request']['original_instructions'],
               'logical_run': snapshot['request']['logical_run']}
+    if selected['kind'] == 'saved':
+        staged['flakes'] = selected
     reference = 'requests/' + hashlib.sha256(admission.canonical(staged)).hexdigest() + '.json'
     return {**admitted, 'workflow': entries.ENTRIES[NAME]['skill'],
             'installation': {'root': str(Path(install).resolve()), 'entry': WORKFLOW,
                              'closure_digest': dk_pr_fix.verify_installation(install)},
             'inputs': {'request': reference,
-                       'options': {key: value['value'] for key, value in admitted['entry']['options'].items()},
+                       'options': ({} if selected['kind'] == 'saved' else
+                                   {key: value['value'] for key, value in admitted['entry']['options'].items()}),
                        'targets': [] if checked is None else checked,
                        'turns': snapshot['options']['turns']['value']},
             'state': {'namespace': str(namespace), 'mount': dk_pr_fix.STATE_MOUNT, 'request': reference,
-                      'previous_namespace': str(dk_pr_fix.previous_state_namespace(home, pr['repository'])),
+                      'previous_namespace': str(dk_pr_fix.previous_state_namespace(home, target)),
                       'request_document': staged}}

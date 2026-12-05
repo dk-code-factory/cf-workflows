@@ -298,12 +298,20 @@ that the plugin version is not runnable.
 - **dk-ci-flakes** (`workflows/flakes.yml`) is its own entry procedure. The
   retained `flakes_collect` helper
   ([`prfix/flakes.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/flakes.py))
-  collects the evidence of the PR's repository; one `agent/run` session on the
+  collects evidence for an exclusive PR or canonical repository target; one `agent/run` session on the
   `leaf` role writes the report; `flakes_check` holds it to the evidence. Its
   evidence and report checks are a verbatim copy of `ci_flakes.py`'s, and a
   test keeps them identical. `ci_flakes.installed_preflight()` admits a run
-  and returns its inputs. Repository-only scans, custom prompts and
-  `ci_flakes.saved()` stay library procedures.
+  and returns its inputs without writing state. `selection=None` scans; an exact
+  `selection={kind: saved, context: null|{workflow, job, test}, offset: 0, limit: 20}`
+  reads the existing Registry only, with bounds `offset >= 0` and `1 <= limit <= 100`.
+  Saved selections take no scan options/targets and return `saved: true`,
+  `verified: false`, `authority: none`, `waives: false`; no GitHub read or report
+  session runs. Empty scan evidence also skips the report session. The exact
+  selection is retained in the private content-named request. The flakes-only
+  snapshot validator does not broaden generic PR request validation. Custom
+  prompts remain library-only. These deterministic adapter checks do not qualify
+  a real host, engine or live GitHub service.
 
 ## Flaky-test discovery
 
