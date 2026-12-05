@@ -26,6 +26,25 @@ spec = importlib.util.spec_from_file_location('witness_fixture_stub', FIXTURE / 
 stub = importlib.util.module_from_spec(spec); spec.loader.exec_module(stub)
 
 
+def full_failure_commands():
+    """Literal frozen five-cycle graph, independently ordered before any recording."""
+    def get(route): return ('api', '--hostname', 'github.com', '--method', 'GET', route)
+    pr = 'repos/fixture/one-leaf/pulls/17'
+    capture = (get(pr), get('user'), get('repos/fixture/one-leaf/issues/17/comments?per_page=100&page=1'),
+        get(pr + '/reviews?per_page=100&page=1'), get(pr + '/comments?per_page=100&page=1'),
+        ('api', '--hostname', 'github.com', '--method', 'POST', 'graphql', '--include', '--input', '-'), get(pr))
+    head = 'repos/fixture/one-leaf/commits/a22d2a7aa9bf18290c4acb61f601eee6c950c355'
+    observe = (get(head + '/check-runs?filter=latest&per_page=100&page=1'),
+        get(head + '/statuses?per_page=100&page=1'), get('repos/fixture/one-leaf/actions/jobs/802'), get(pr))
+    learn = (get('repos/fixture/one-leaf/actions/runs/702'), get('repos/fixture/one-leaf/actions/jobs/802'),
+        ('run', 'view', '702', '--job', '802', '--attempt', '1', '--log-failed',
+         '--repo', 'github.com/fixture/one-leaf'),
+        get('search/issues?q=repo%3Afixture%2Fone-leaf+is%3Aissue+is%3Aopen+%22TestFixture%22&per_page=100&page=1'))
+    # prepare, alignment_gate; five alignment/ci/publication_list/coverage cycles; completion.
+    cycle = capture + (capture + observe + learn) + capture + capture
+    return capture + capture + cycle * 5 + capture + observe + learn + capture
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.saved_handler, self.saved_timer = signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)
@@ -235,6 +254,50 @@ class Capture(Fixture):
             self.assertEqual(record['status'], 'error', injury); self.assertIsNotNone(c.preserve_reason)
             if injury == 'oversize': self.assertEqual(Path(record['path']).stat().st_size, 131072)
             if injury == 'link': self.assertEqual((c.base / 'other-link').read_bytes(), raw)
+
+    def test_full_five_cycle_literal_failure_transcript_has_exact_D2_verdict(self):
+        c = self.make(); descriptor = c.reservation['descriptor']
+        c.reservation['log'].unlink(); c.reservation['log'].parent.rmdir(); c.reservation = None
+        descriptor.chmod(0o600)
+        descriptor.write_bytes((FIXTURE / 'ci-failure-v1.descriptor.json').read_bytes()); descriptor.chmod(0o444)
+        expected = full_failure_commands(); self.assertEqual(len(expected), 216)
+        c.reserve_fixture_witness('ci-failure-v1', expected)
+        manifest = stub.load(descriptor, FIXTURE)[1]
+        for command in expected:
+            data = admission.canonical(manifest['graphql']['input']) if command[5:6] == ('graphql',) else b''
+            stub.execute(list(command), data, descriptor=descriptor, manifests=FIXTURE, log=c.reservation['log'])
+        raw = c.reservation['log'].read_bytes()
+        self.assertEqual(len(raw.splitlines()), 216); self.assertEqual(len(raw), 69798)
+        record = c.snapshot_witness('live')
+        self.assertEqual(record['status'], 'captured'); self.assertEqual(c.verdict(record), raw)
+        # The stopped verdict must match the entire frozen sequence, not any count tolerance.
+        lines = raw.splitlines(keepends=True)
+        for injury in ('reordered', 'extra', 'refused', 'foreign'):
+            changed = list(lines)
+            if injury == 'reordered': changed[0], changed[1] = changed[1], changed[0]
+            elif injury == 'extra': changed.append(changed[-1])
+            elif injury == 'refused': changed[0] = changed[0].replace(b'"accepted":true', b'"accepted":false')
+            else: changed[0] = changed[0].replace(b'ci-failure-v1', b'ci-success-v1')
+            c.reservation['log'].write_bytes(b''.join(changed)); record = c.snapshot_witness('live')
+            with self.subTest(injury=injury), self.assertRaisesRegex(ValueError, '^closed witness transcript differs$'):
+                c.verdict(record)
+
+    def test_256_real_rows_pass_but_257_and_oversized_rows_refuse(self):
+        c = self.make()
+        c.reservation['log'].unlink(); c.reservation['log'].parent.rmdir(); c.reservation = None
+        c.reserve_fixture_witness('ci-success-v1', (COMMAND,) * 256)
+        for _ in range(256): self.emit(c)
+        raw = c.reservation['log'].read_bytes(); self.assertEqual(len(raw.splitlines()), 256)
+        record = c.snapshot_witness('live'); self.assertEqual(c.verdict(record), raw)
+        lines = raw.splitlines(keepends=True)
+        for injury in ('257-rows', '1025-byte-row'):
+            # Deliberate refusal-only injuries, never synthetic accepted proof.
+            changed = raw + lines[0] if injury == '257-rows' else \
+                lines[0][:-1] + b' ' * (1024 - len(lines[0]) + 1) + b'\n' + b''.join(lines[1:])
+            self.assertLess(len(changed), 131072)
+            c.reservation['log'].write_bytes(changed); record = c.snapshot_witness('live')
+            with self.subTest(injury=injury), self.assertRaisesRegex(ValueError, '^finite witness rows required$'):
+                c.verdict(record)
 
     def test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries(self):
         class PrimaryCase(unittest.TestCase):
