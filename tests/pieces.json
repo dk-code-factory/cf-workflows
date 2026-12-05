@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "selected-original-order", "tier": "component", "selectors": ["test_installed_selected_recovery.OriginalOrder"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-complete-preparation-capture", "tier": "component", "selectors": ["test_installed_selected_recovery.CompleteCapture"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-input-retention", "tier": "component", "selectors": ["test_installed_selected_recovery.InputRetention"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-gate-reentry", "tier": "component", "selectors": ["test_installed_selected_recovery.GateReentry"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-retained-recovery", "tier": "component", "selectors": ["test_installed_selected_recovery.RetainedRecovery"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-preparation-facts-recovery", "tier": "component", "selectors": ["test_installed_selected_recovery.PreparationFactsRecovery"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-state-closed", "tier": "unit", "selectors": ["test_installed_selected_state.ClosedRecords"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "selected-owned-locks", "tier": "unit", "selectors": ["test_installed_selected_state.OwnedLocks"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-runtime-registry-capture", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryCapture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-runtime-registry-refusal", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryRefusal"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-runtime-registry-ordering", "tier": "unit", "selectors": ["test_ci_runtime_registry_capture.RegistryOrdering"], "timeout_seconds": 30, "requires_engine": false},
