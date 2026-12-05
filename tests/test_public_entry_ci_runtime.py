@@ -195,10 +195,11 @@ class CIEntryContract(Fixture):
                 target = root / source.name; target.write_bytes(source.read_bytes()); target.chmod(0o600)
             component = CIRuntimeBoundary.__new__(CIRuntimeBoundary); component.case = self; component.receipt = {}
             with patch.dict(os.environ, {'CF_F03F_IMAGE_RECEIPT':str(root / 'phase-B-receipt.json')}):
-                facts, context = component.image_prerequisite()
-            self.assertEqual(component.image, fixture.IMAGE); self.assertNotIn('passed', facts)
-            self.assertIs(facts['application_runtime_qualified'], False)
-            self.assertEqual(context['commits'], self.commits)
+                with self.assertRaisesRegex(ValueError, '^consumer source equivalence differs$'):
+                    component.image_prerequisite()
+            self.assertNotIn('image_prerequisite', component.receipt)
+            self.assertFalse(hasattr(component, 'image'))
+            # Historical P1 positives remain in ImagePrerequisite's exact six-file view.
             with patch.dict(os.environ, {'CF_F03F_IMAGE_RECEIPT':str(root / 'other.json')}):
                 with self.assertRaisesRegex(ValueError, 'phase-B'): component.image_prerequisite()
 

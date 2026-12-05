@@ -217,15 +217,11 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         c=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld);c.case=self;c.receipt={}
         receipt=directory/'phase-B-receipt.json'
         with patch.dict(os.environ,{'CF_F03F_IMAGE_RECEIPT':str(receipt)}):
-            facts,context=c.image_prerequisite()
-            self.assertEqual((facts['image_id'],facts['reference']),(fixture.IMAGE_ID,fixture.IMAGE))
-            self.assertEqual(c.image,fixture.IMAGE);self.assertIs(c.receipt['image_prerequisite'],facts)
-            self.assertEqual(context,{'commits':prerequisite.COMMITS})
-            self.assertEqual(facts['provenance']['files'],{name:{'sha256':digest,'bytes':(directory/name).stat().st_size}
-                for name,digest in prerequisite.EVIDENCE.items()})
-            self.assertEqual(facts['qualification'],'seven-files-content-only')
-            self.assertIs(facts['application_runtime_qualified'],False)
-            self.assertNotIn('passed',facts);self.assertNotIn('context',facts)
+            with self.assertRaisesRegex(ValueError,'^consumer source equivalence differs$'):
+                c.image_prerequisite()
+            self.assertNotIn('image_prerequisite',c.receipt)
+            self.assertFalse(hasattr(c,'image'))
+            # Historical content-only positives use the exact private six-file P1 view.
             self.assertEqual(fixture.IMAGE_RECEIPT_COMPATIBILITY['documents'],prerequisite.EVIDENCE)
             self.assertEqual(fixture.IMAGE_RECEIPT_COMPATIBILITY['source_equivalence'],prerequisite.SOURCE_FILES)
             raw=receipt.read_bytes()
