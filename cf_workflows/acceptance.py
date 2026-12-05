@@ -132,6 +132,11 @@ def units(admitted):
             content={**{key: skill[key] for key in ('name', 'sha256', 'files', 'arguments', 'children')},
                      **({'model': skill['model']} if 'model' in skill else {})},
             adapter=[adapter(name) for name in used])
+    for entry in custom.get('native_controls', []):
+        add('native_control', 'native_control:' + entry['path'], [entry['path']],
+            content=entry['requested'], adapter=adapter(entry['adapter']),
+            definition={'name': entry['definition'], 'sha256': entry['definition_sha256']},
+            selected_skill=entry['selected_skill'])
     free = [item for item in data['requirements'] + data['prohibitions'] if item['text'] not in admission.ACTIONS]
     if free:
         # Free-text policy is already part of every unit's shared binding; it is one unit of its own.
