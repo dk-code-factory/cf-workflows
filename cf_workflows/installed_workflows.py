@@ -339,7 +339,11 @@ class MainTransport(_PublicWorkflowTransport):
             raise admission.AdmissionError(*failure)
 
     def _outputs(self, result):
-        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', self.contract.outputs)
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs',
+                                   self.contract.outputs, ('repository_drafting',))
+        admission.require(outputs.get('repository_drafting') is None, 'workflow_result.outputs',
+                          'ordinary main cannot return a repository drafting proof')
+        outputs = {key: outputs[key] for key in self.contract.outputs}
         admission.require(all(type(v) is bool for v in outputs.values()) and
             (not outputs['ready'] or outputs['complete'] and outputs['clean_review'] and not outputs['provisional']),
             'workflow_result.outputs', 'invalid main completion and readiness outputs')

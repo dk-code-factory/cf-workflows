@@ -352,3 +352,29 @@ the separate original completion proof, current-state and deadline work.
 Engine-free tests use the real installed dispatcher and capture implementation
 with explicitly scripted low-level pure ports. They do not qualify generated
 host execution, native acceptance, custom/profile support or issue publication.
+
+
+Original repository draft proof and read-only reader
+---------------------------------------------------
+
+Internal completion now carries a private original plan/operation/report proof
+through the complete main graph and commit-message wrapper. Ordinary PR outputs
+accept only an absent or null private field and retain their four public booleans.
+The fixed original-source reader joins that proof to the canonical ownership row,
+original completion artifact and current accepted native report, then returns only
+that report's checked draft. No second acceptance ledger or standalone task graph
+is introduced.
+
+Its fresh Linux child applies actual Landlock write denial before opening the
+original ledger. Read-only SQLite sees committed WAL while database, WAL, SHM and
+artifacts retain their bytes and stable metadata. Missing auxiliaries, stale input,
+foreign associations or unsupported kernel policy hold; no copies, checkpoints or
+weaker fallback are used. Only the exact verified null character sink permits
+writes for original Git reads. The component tests use genuine helper preparation
+and acceptance with scripted native delivery; they do not execute a native session.
+
+This is the producer and reader component only. The public repository transport
+still refuses run and result activation; a caller carrying the original remaining
+physical deadline, public reentry/recovery, the separate staged-request projection
+correction, custom/profile support, issue publication and both-host native runtime
+qualification remain required.

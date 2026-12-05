@@ -4968,6 +4968,33 @@
       "requires_engine": false
     },
     {
+      "id": "repository-drafting-original-proof",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_original_proof.OriginalDraftProof"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-original-associations",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_original_proof.OriginalDraftAssociations"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-original-readonly",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_original_proof.OriginalDraftReadOnly"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "native-control-semantic-precursor",
       "tier": "unit",
       "selectors": [

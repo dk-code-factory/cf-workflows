@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from . import drafting
-from .core import FORMAT, digest, read_artifact, text
+from .core import FORMAT, canonical, digest, read_artifact, text
 
 KIND = 'repository_drafting'
 ENTRY = 'dk-commit-message'
@@ -295,11 +295,39 @@ def covered(root, ledger, plan):
             'input_digest': digest(snapshot), 'waiting': False, 'settled': complete}
 
 
-def completion(root, ledger, plan):
+def public_proof(value):
+    """Closed original completion coordinates, never an acceptance or a task input."""
+    from .core import ARTIFACT
+    fields = {'version', 'kind', 'plan', 'completion_operation', 'plan_fingerprint',
+              'logical_run', 'target_digest', 'input_digest', 'reports'}
+    if (not isinstance(value, dict) or set(value) != fields or type(value['version']) is not int
+            or value['version'] != 1 or value['kind'] != 'repository-drafting-public-proof-v1'
+            or not isinstance(value['plan'], str) or not ARTIFACT.fullmatch(value['plan'])
+            or any(not isinstance(value[k], str) or not re.fullmatch(r'[0-9a-f]{64}', value[k])
+                   for k in ('completion_operation', 'plan_fingerprint', 'target_digest', 'input_digest'))
+            or not isinstance(value['logical_run'], str)
+            or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', value['logical_run'])
+            or not isinstance(value['reports'], list) or len(value['reports']) != 1
+            or any(not isinstance(ref, str) or not ARTIFACT.fullmatch(ref) for ref in value['reports'])):
+        raise ValueError('closed original repository drafting proof differs')
+    return value
+
+
+def completion(root, ledger, plan, *, plan_reference=None, operation=None):
     result = covered(root, ledger, plan)
-    return {**result, 'kind': 'repository_drafting_completion', 'ready': False, 'clean_review': False,
+    value = {**result, 'kind': 'repository_drafting_completion', 'ready': False, 'clean_review': False,
             'verified': False, 'provisional': {'provisional': False, 'kind': 'not_applicable_repository'},
             'unresolved': [], 'withheld': []}
+    if plan_reference is not None or operation is not None:
+        if (read_artifact(root, plan_reference) != plan or _owner(ledger, plan, plan_reference)[1] is None
+                or not isinstance(operation, str) or not re.fullmatch(r'[0-9a-f]{64}', operation)):
+            raise ValueError('original completion plan or operation differs')
+        value['repository_drafting'] = public_proof({
+            'version': 1, 'kind': 'repository-drafting-public-proof-v1', 'plan': plan_reference,
+            'completion_operation': operation, 'plan_fingerprint': plan['fingerprint'],
+            'logical_run': plan['logical_run'], 'target_digest': digest(plan['target']),
+            'input_digest': result['input_digest'], 'reports': result['reports']}) if result['complete'] else None
+    return value
 
 
 def alignment(plan, snapshot):
@@ -311,8 +339,9 @@ def checkpoint(operation, root, ledger, plan, inputs, output):
     """Every local checkpoint is a current proof; reconcile stays historical."""
     from . import app
     if operation in {'coverage', 'completion'}:
-        expected = covered(root, ledger, plan) if operation == 'coverage' else completion(root, ledger, plan)
-        return output == expected
+        expected = (covered(root, ledger, plan) if operation == 'coverage' else
+                    completion(root, ledger, plan, plan_reference=inputs['plan'], operation=inputs['_operation']))
+        return canonical(output) == canonical(expected) if operation == 'completion' else output == expected
     snapshot = app._snapshot(root, None, plan)
     if operation == 'alignment_gate':
         return output == alignment(plan, snapshot)

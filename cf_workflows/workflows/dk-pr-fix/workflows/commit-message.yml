@@ -76,6 +76,8 @@ name: cf-workflows:dk-commit-message
         value: ${{ jobs.drafting.outputs.ready }}
       provisional:
         value: ${{ jobs.drafting.outputs.provisional }}
+      repository_drafting:
+        value: ${{ jobs.drafting.outputs.repository_drafting }}
 jobs:
   drafting:
     uses: workflows/main.yml

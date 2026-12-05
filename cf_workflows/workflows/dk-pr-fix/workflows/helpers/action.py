@@ -98,7 +98,7 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
     if operation == "completion":
         if "target" in plan:
             from prfix.repository_drafting import completion
-            result = completion(root, ledger, plan)
+            result = completion(root, ledger, plan, plan_reference=inputs["plan"], operation=inputs["_operation"])
             if not _completion_settled(result):
                 raise ValueError("selected task/finalizer plan remains incomplete")
             return result
@@ -243,7 +243,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
         valid = False
     if valid and "target" in plan:
         from prfix.repository_drafting import checkpoint as current_checkpoint
-        return {"valid": bool(current_checkpoint(operation, root, ledger, plan, inputs, checkpoint["output"]))}
+        return {"valid": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, "_operation": ident}, checkpoint["output"]))}
     if valid and operation == "native_accept":
         selected, inputs = native_acceptance(inputs)
         operation = selected["accept_operation"]
