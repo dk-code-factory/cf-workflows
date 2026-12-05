@@ -151,6 +151,27 @@ class Refusals(RepositoryFixture):
                 self.check()
             if os.path.lexists(path): path.unlink()
             path.write_bytes(raw); path.chmod(mode)
+        for injury in ['mode-after-read', 'hardlink-after-read', 'ancestor-after-read']:
+            read = os.read; injured = []
+            directory = path.parent; hidden = directory.with_name('held-artifacts')
+            linked = self.root.parent / 'late-hardlink'
+            def capture(descriptor, length):
+                data = read(descriptor, length)
+                if data and not injured:
+                    injured.append(True)
+                    if injury == 'mode-after-read': path.chmod(0o666)
+                    elif injury == 'hardlink-after-read': os.link(path, linked)
+                    else:
+                        directory.rename(hidden); directory.symlink_to(hidden, target_is_directory=True)
+                return data
+            try:
+                with self.subTest(race=injury), patch.object(recovery.os, 'read', capture), self.assertRaises(recovery.RecoveryError):
+                    self.check()
+                self.assertEqual(injured, [True])
+            finally:
+                if injury == 'ancestor-after-read':
+                    directory.unlink(); hidden.rename(directory)
+                linked.unlink(missing_ok=True); path.chmod(mode)
         directory = path.parent; hidden = directory.with_name('held-artifacts')
         directory.rename(hidden); directory.symlink_to(hidden, target_is_directory=True)
         try:

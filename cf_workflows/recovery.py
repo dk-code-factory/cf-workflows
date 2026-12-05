@@ -327,8 +327,8 @@ def _issue_plan(namespace, reference):
             descriptor = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
             held.append(descriptor)
             info = os.fstat(descriptor)
-            if number >= len(namespace.parts) - 2 and (info.st_uid != os.getuid() or info.st_mode & 0o077):
-                raise RecoveryError('repository plan directories must be private and owned')
+            if number >= len(namespace.parts) - 2 and (info.st_uid != os.getuid() or info.st_mode & 0o022):
+                raise RecoveryError('repository plan directories must be owned and not publicly writable')
             names.append((parent, part, descriptor, identity(info)))
         name = reference.split('/')[1]
         descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=held[-1])
@@ -399,6 +399,7 @@ def _issue_identity(plan):
             or controls.get('mode') != 'review' or controls.get('assignment_contract', 'legacy') != 'legacy'
             or any(controls.get(k) for k in ('finalizers', 'reviewers', 'permissions', 'prompts', 'policy',
                                             'validation_commands', 'supplied_bindings'))
+            or any(not isinstance(plan[k], dict) for k in ('options', 'settings', 'limits', 'resources'))
             or plan['settings'] != controls.get('settings', {})
             or run != request.get('logical_run', 'issue_' + admission.digest(subject)[:64])):
         raise RecoveryError('repository issue plan identity association differs')
@@ -424,8 +425,25 @@ def _issue_identity(plan):
             or not isinstance(plan['tasks'], list) or len(plan['tasks']) != 1
             or not isinstance(plan['stages'], list) or len(plan['stages']) != 1):
         raise RecoveryError('repository issue plan retained capture differs')
+    for path, record in capture['guidance'].items():
+        admission.fields(record, 'issue guidance', ('sha256', 'text'))
+        if (not isinstance(path, str) or Path(path).name != 'AGENTS.md'
+                or not isinstance(record['text'], str)
+                or hashlib.sha256(record['text'].encode()).hexdigest() != record['sha256']):
+            raise RecoveryError('repository issue guidance association differs')
+    if (not isinstance(capture['resource_digests'], dict) or
+            any(not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
+                for k, v in capture['resource_digests'].items()) or
+            any(not isinstance(k, str) or not k.startswith('git:') or not isinstance(v, str)
+                or not re.fullmatch('[0-9a-f]{40}', v) for k, v in pins['readable'].items())):
+        raise RecoveryError('repository issue input digests differ')
     task, stage = plan['tasks'][0], plan['stages'][0]
     if (not isinstance(task, dict) or task.get('kind') != 'alternatives' or task.get('writes') is not False
+            or task.get('skill') != 'issue-alternatives'
+            or not isinstance(task.get('alternatives'), dict)
+            or any(task['alternatives'].get(k) != v for k, v in
+                   [('entry', controls['entry']), ('delegate', 'dk-issue-alternatives'),
+                    ('scope', 'whole-problem'), ('through', 'analysis'), ('caller', None)])
             or task.get('implementation') != admission.digest(hashes) or task.get('runtime_fingerprint') != execution
             or task.get('definition') not in definitions or task.get('definition_digest') != definitions[task['definition']]
             or not isinstance(stage, dict) or (stage.get('kind'), stage.get('phase')) != ('alternatives', 'tasks')):
