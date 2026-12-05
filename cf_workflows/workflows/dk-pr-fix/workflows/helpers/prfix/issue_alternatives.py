@@ -1,6 +1,9 @@
 """Repository-only compiler and closed retained Walk; public original-owner producer remains separate."""
 import copy
 import hashlib
+import os
+import stat
+from contextlib import contextmanager
 from pathlib import Path
 import re
 
@@ -222,11 +225,6 @@ def original_owner(root, ledger, plan, envelope):
         raise ValueError('invalid original owner envelope') from None
 
 
-import os
-import stat
-from contextlib import contextmanager
-
-
 def _directory(value):
     return (value.st_dev, value.st_ino, value.st_uid, stat.S_IMODE(value.st_mode))
 
@@ -290,12 +288,17 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
             try:
                 parent = os.open('issue-assessments', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=namespace_fd)
             except FileNotFoundError:
-                if absent_ok:
+                if absent_ok and marker is None:
                     yield None
                     return
-                raise ValueError('issue assessment directory missing') from None
+                raise ValueError('issue assessment parent missing') from None
             handles.append(parent); _private(os.fstat(parent))
             parent_identity = _directory(os.fstat(parent))
+            def parent_stable():
+                check()
+                if (_directory(os.fstat(parent)) != parent_identity or
+                        _directory(os.stat('issue-assessments', dir_fd=namespace_fd, follow_symlinks=False)) != parent_identity):
+                    raise ValueError('issue assessment parent association changed')
             if create and marker is None:
                 try:
                     os.mkdir(key, 0o700, dir_fd=parent)
@@ -306,13 +309,20 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
                 directory = os.open(key, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
             except FileNotFoundError:
                 if absent_ok:
+                    if marker is None or marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete':
+                        raise ValueError('issue assessment absence owner missing')
+                    saved = read_artifact(root, marker['result'])
+                    if saved.get('owner') != owner_reference or saved.get('key') != key or saved.get('parent') != list(parent_identity):
+                        raise ValueError('issue assessment absence parent differs')
+                    parent_stable()
                     yield None
+                    parent_stable()
                     return
                 raise ValueError('issue assessment directory missing') from None
             handles.append(directory); _private(os.fstat(directory))
             identity = _directory(os.fstat(directory))
             value = {'version': 1, 'kind': 'issue-assessment-owner-v1', 'owner': owner_reference,
-                     'key': key, 'path': 'issue-assessments/' + key, 'directory': list(identity)}
+                     'key': key, 'path': 'issue-assessments/' + key, 'parent': list(parent_identity), 'directory': list(identity)}
             if marker is None:
                 if not create:
                     raise ValueError('issue assessment owner missing')
@@ -331,8 +341,8 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
                     raise ValueError('issue assessment directory association changed')
             stable()
             yield (namespace / 'issue-assessments' / key, directory, parent, stable, value)
-            # A disposer deliberately removes this exact association under the gate.
-            check()
+            # Disposition removes the occurrence; its held parent must remain associated.
+            parent_stable()
         finally:
             for held in reversed(handles):
                 os.close(held)
@@ -453,6 +463,10 @@ def _status(root, ledger, plan, owner, owner_reference, reference):
             or row['result'] != reference or row['input'] != value.get('input')
             or not value['result']['output'].get('complete')):
         raise ValueError('disposal requires the exact committed issue status operation')
+    _retained(root, row, row['id'], row['input'])
+    request = read_artifact(root, value['request'])
+    if request.get('plan') != plan['fingerprint'] or request.get('owner') != owner_reference:
+        raise ValueError('committed issue status belongs to another owner')
     terminal = value['result']['output']['terminal']
     _closure(root, plan, owner, owner_reference, terminal)
     return terminal

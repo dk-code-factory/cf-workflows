@@ -251,6 +251,17 @@ class IssueDisposition(RetainedFixture):
             with self.subTest(unlisted=name), self.assertRaisesRegex(ValueError, 'unexpected'):
                 self.invoke('issue_alternatives_dispose', key='bad-' + str(number), status=status['evidence']['artifact'])
             self.assertEqual(extra.read_text(), 'foreign'); extra.unlink()
+        database = self.scratch() / 'issue.alignment.sqlite'
+        database.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'unsafe issue assessment'):
+            self.invoke('issue_alternatives_dispose', key='wrong-mode', status=status['evidence']['artifact'])
+        database.chmod(0o600)
+        link = self.root.parent / 'owned-test-hardlink'; os.link(database, link)
+        try:
+            with self.assertRaisesRegex(ValueError, 'unsafe issue assessment'):
+                self.invoke('issue_alternatives_dispose', key='hardlink', status=status['evidence']['artifact'])
+        finally:
+            link.unlink()
         output = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']['output']
         self.assertTrue(output['disposed'])
         from cf_workflows import recovery
