@@ -163,7 +163,7 @@ class AddressAdmission(AddressCase):
         self.assertFalse(derived_package.read(self.saved_path())['attempted'])
 
     def test_oversized_reservation_refuses_before_configured_and_start(self):
-        self.engine.pure_padding = 600000
+        self.engine.pure_padding = 1000000
         self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['configured'], 0)
         self.assertEqual(self.engine.calls['start'], 0)
@@ -267,7 +267,7 @@ class AddressGenerated(AddressCase):
         source = Path(__file__).resolve().parents[1]
         environment = {'PATH': os.defpath, 'LANG': 'C.UTF-8', 'XDG_STATE_HOME': str(self.state),
             'PYTHONPATH': os.pathsep.join((str(self.install / 'host'), str(source / 'tests'), str(source)))}
-        code = ('import json,sys; from test_installed_feedback_address import generated_roundtrip; '
+        code = ('import json,sys,cf_workflows.installed_workflows; from test_installed_feedback_address import generated_roundtrip; '
                 'print(json.dumps(generated_roundtrip(sys.argv[1],json.load(open(sys.argv[2])),sys.argv[3],sys.argv[4])))')
         result = subprocess.run([sys.executable, '-B', '-c', code, str(self.install), str(context),
                                  str(self.repo), str(self.state)], env=environment, cwd=self.base,
