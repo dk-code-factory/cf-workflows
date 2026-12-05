@@ -156,7 +156,25 @@ class ApprovalCurrentness(Case):
 class ApprovalRecovery(Case):
     def test_pending_lookup_precedes_new_proposal_and_publication_reconciles(self):
         plan, ledger, first = self.proposal()
-        built = splitting.build(self.root, self.github, ledger, plan, self.answer(first))
+        import action
+        from prfix.core import artifact
+        reference = artifact(self.root, plan)
+
+        def invoke(key, payload):
+            envelope = {'protocol': 'action-v1', 'phase': 'execute',
+                        'context': {'operation_key': key, 'execution_fingerprint': plan['execution_fingerprint']},
+                        'input': {'operation': 'split_build', 'payload': {'plan': reference, **payload}}}
+            return action.handle('invoke', envelope, self.root, self.github)['result']['output']
+
+        self.assertEqual(invoke('original-proposal', {}), first)
+        built = invoke('original-answer', self.answer(first))
+        self.assertEqual(invoke('original-answer', self.answer(first)), built)
+        rows = ledger.db.execute("SELECT state,result FROM operations WHERE kind='split_build'").fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(row['state'] == 'complete' for row in rows))
+        retained = [read_artifact(self.root, row['result'])['result']['output'] for row in rows]
+        self.assertIn(built, retained)
+        self.assertEqual(built['approval'], self.answer(first))
         with mock.patch.object(app,
                                '_snapshot', side_effect=AssertionError('fresh capture before pending lookup')):
             resumed = splitting.build(self.root, self.github, ledger, plan, {'proposal': 'foreign'})
