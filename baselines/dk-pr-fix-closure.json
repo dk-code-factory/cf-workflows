@@ -669,6 +669,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_drafting.py",
       "reason": "Closed repository commit-message compiler subject, original local drafting readers and existing protocol ownership binding; execution remains disabled (docs/drafting.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/native-control-specialization.yaml",
+      "reason": "Fixed authority-free occurrence effort definition-map materialization recipe (#12/#16); no upstream counterpart (docs/native-effort-definition-assets.md)."
     }
   ],
   "corrections": [
