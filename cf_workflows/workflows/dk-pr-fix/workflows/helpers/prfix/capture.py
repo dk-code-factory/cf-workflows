@@ -15,7 +15,7 @@ import signal
 import stat
 import subprocess
 import time
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, unquote_plus, urlencode, urlsplit
 
 from .core import GENERATED, LEGACY_FORMAT, bounded_json, canonical, digest, ledger_path, state_directory
 
@@ -84,6 +84,47 @@ def _kill_process_group(child):
         # but never suppress denied cleanup while the child is still running.
         if child.poll() is None:
             raise
+
+
+def _route(method, value):
+    """Keep API paths literal; permit only the CI learner's encoded query."""
+    error = "relative GitHub API route required"
+    if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
+        raise ValueError("unsupported GitHub method")
+    if (not isinstance(value, str) or not value or value.startswith(("/", "-"))
+            or any(ord(c) < 32 or ord(c) == 127 for c in value)
+            or any(c in value for c in ("\\", "#")) or "//" in value):
+        raise ValueError(error)
+    path, separator, query = value.partition("?")
+    if (urlsplit(value).scheme or "%" in path
+            or any(part in (".", "..") for part in path.split("/"))):
+        raise ValueError(error)
+    if path != "search/issues":
+        if "%" in value:
+            raise ValueError(error)
+        return
+    try:
+        if method != "GET" or not separator or len(value.encode("utf-8")) > 16384:
+            raise ValueError(error)
+        pairs = query.split("&")
+        if (not 1 <= len(pairs) <= 3 or not pairs[0].startswith("q=")
+                or len(pairs) > 1 and pairs[1] != "per_page=100"
+                or len(pairs) > 2 and not re.fullmatch(r"page=[1-9][0-9]*", pairs[2])
+                or len(pairs) > 2 and int(pairs[2][5:]) > MAX_PAGES):
+            raise ValueError(error)
+        encoded = pairs[0][2:]
+        if (not encoded.isascii() or re.search(r"%(?![0-9A-F]{2})", encoded)):
+            raise ValueError(error)
+        decoded = unquote_plus(encoded, encoding="utf-8", errors="strict")
+        if (len(decoded.encode("utf-8")) > 4096 or encoded not in
+                (quote(decoded, safe=""), urlencode({"q": decoded})[2:])):
+            raise ValueError(error)
+        match = re.fullmatch(r'repo:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+) is:issue is:open "([^\s"\\%#\x00-\x1f\x7f]+)"', decoded)
+        if (not match or any(part in (".", "..") or part != part.lower()
+                             for part in match.group(1, 2))):
+            raise ValueError(error)
+    except (UnicodeError, ValueError):
+        raise ValueError(error) from None
 
 
 class CommandFailed(RuntimeError):
@@ -217,13 +258,7 @@ class GitHub:
         return None
 
     def _request(self, method, path, payload=None, *, raw=False):
-        if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
-            raise ValueError("unsupported GitHub method")
-        if (not isinstance(path, str) or not path or path.startswith(("/", "-"))
-                or any(c in path for c in ("\0", "\r", "\n", "\\", "#", "%"))
-                or urlsplit(path).scheme or "//" in path
-                or any(p in (".", "..") for p in path.split("?", 1)[0].split("/"))):
-            raise ValueError("relative GitHub API route required")
+        _route(method, path)
         args = ["gh", "api", "--hostname", self.host, "--method", method, path]
         # Writes include the status line so an HTTP failure keeps its exact
         # status and body as evidence; headers are dropped.
@@ -263,6 +298,7 @@ class GitHub:
         return self._request(method, path, payload)
 
     def pages(self, path, *, key=None):
+        _route("GET", path)
         parsed = urlsplit(path)
         query = dict(parse_qsl(parsed.query, keep_blank_values=True))
         if "page" in query or query.get("per_page", "100") != "100":
