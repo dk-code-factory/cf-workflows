@@ -32,7 +32,7 @@ def empty_engine(workspace):
 class CaptureCase(Fixture):
     def setUp(self):
         super().setUp()
-        self.state_dir = str(self.base / 'state')
+        self.state_dir = str(self.base / 'state'); Path(self.state_dir).mkdir(mode=0o700)
         self.mount = patch.dict(os.environ, {'CF_WORKFLOWS_STATE':self.state_dir})
         self.mount.start(); self.addCleanup(self.mount.stop)
         state_directory(self.root, create=True)
