@@ -174,3 +174,38 @@ class ProjectionSource(PreflightFixture):
         manifest_path.unlink()
         with self.assertRaises(ValueError):
             derived_package.stage_native_controls(prepared, self.clean, self.home)
+
+    def test_source_failure_precedes_original_state_and_markers_never_dispatch(self):
+        prepared, staged = self.stage([{'reasoning_effort': 'low'}])
+        compiler, app, consumer, capture = self.helpers(staged['root'])
+        projection = dk_pr_fix.prepared_projection(prepared['prepared'])
+        controls = dict(projection['inputs']); controls.pop('request')
+        role = Path(staged['root']) / dk_pr_fix.ROLES['reviewer']
+        raw = role.read_bytes(); role.write_bytes(raw + b'\n')
+        try:
+            with patch.object(compiler, 'Ledger', side_effect=AssertionError('Ledger before source refusal')), \
+                 patch.object(compiler, 'state_directory', side_effect=AssertionError('state before source refusal')), \
+                 patch.object(capture, 'capture', side_effect=AssertionError('snapshot before source refusal')):
+                with self.assertRaises(ValueError):
+                    compiler.prepare(self.repo, projection['request_document'], controls, 'f' * 64, object())
+        finally:
+            role.write_bytes(raw)
+        plan, app, consumer = self.project(prepared, staged)
+        task = next(t for t in plan['tasks'] if t['kind'] == 'review')
+        original = copy.deepcopy(task)
+        for injury in ('missing-agent', 'missing-marker', 'empty-marker', 'assignment', 'requested'):
+            bad = copy.deepcopy(original)
+            if injury == 'missing-agent': bad.pop('agent')
+            elif injury == 'missing-marker': bad.pop('native_control')
+            elif injury == 'empty-marker': bad['native_control'] = {}
+            elif injury == 'assignment': bad['assignment'] += '\nforeign input'
+            else: bad['agent']['reasoning_effort'] = 'high'
+            changed = copy.deepcopy(plan)
+            changed['tasks'] = [bad if t['id'] == bad['id'] else t for t in changed['tasks']]
+            with self.subTest(injury=injury), patch.object(app, '_snapshot', side_effect=AssertionError('dispatch fallback')):
+                with self.assertRaises(ValueError):
+                    app.prepare_claim(self.repo, object(), object(), changed, {'task': bad['id']})
+        with self.assertRaisesRegex(ValueError, 'unsupported effort'):
+            derived_package.stage_native_controls(self.record([{'reasoning_effort': 'max'}]), self.clean,
+                                                 self.base / 'unsupported-state')
+        self.assertFalse((self.base / 'unsupported-state').exists())
