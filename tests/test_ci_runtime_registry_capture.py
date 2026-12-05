@@ -17,6 +17,7 @@ from tests.installed_session_component import Leaf
 from cf_workflows import admission
 import action
 from prfix import ci, registry
+from prfix.core import state_directory
 
 
 def empty_engine(workspace):
@@ -29,6 +30,15 @@ def empty_engine(workspace):
 
 
 class CaptureCase(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.state_dir = str(self.base / 'state')
+        self.mount = patch.dict(os.environ, {'CF_WORKFLOWS_STATE':self.state_dir})
+        self.mount.start(); self.addCleanup(self.mount.stop)
+        state_directory(self.root, create=True)
+        self.log = Path(self.state_dir) / 'fixture-observations/gh.jsonl'
+        self.log.parent.mkdir(mode=0o700); self.log.write_bytes(b''); self.log.chmod(0o600)
+
     def observe(self, *, failed=False, selected=None):
         self.world('ci-failure-v1' if failed else 'ci-success-v1')
         _, self.actual_plan, self.ledger = self.plan(selected=selected)
@@ -60,7 +70,7 @@ class RegistryCapture(CaptureCase):
             ('github.com/fixture/one-leaf',HEAD,WORKFLOW,'fixture-tests','702','802',1,'TestFixture',ci.digest(logs),URL))
         self.assertEqual((observed['head'],observed['checks'][0]['run_id'],observed['checks'][0]['job_id'],observed['checks'][0]['attempt']),
             (row['head'],row['run_id'],row['job_id'],row['attempt']))
-        retained = json.loads(self.ledger.db.execute('SELECT observation FROM ci_observations').fetchone()[0])
+        retained = json.loads(self.ledger.db.execute('SELECT result FROM ci_observations').fetchone()[0])
         self.assertEqual(retained, observed)
         snapshot = Path(saved['snapshot']); self.assertEqual(snapshot.parent, Path(result['directory']))
         self.assertEqual(saved['sha256'], hashlib.sha256(snapshot.read_bytes()).hexdigest())
