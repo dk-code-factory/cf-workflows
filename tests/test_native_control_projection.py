@@ -19,3 +19,145 @@ class NativeControlProjection(unittest.TestCase):
             selected = {'task': 'review', 'agent': agent}
             self.assertEqual(prepare._selection(selected), selected)
         self.assertEqual(prepare._selection('review'), {'task': 'review'})
+
+
+# These are new-contract tests, separately attributed from the OLD parser proof.
+import copy
+import hashlib
+import importlib.util
+import json
+from unittest.mock import patch
+from cf_workflows import admission, derived_package, dk_pr_fix, skills
+from test_dk_pr_fix import PreflightFixture
+
+
+class _ProjectionReached(Exception):
+    pass
+
+
+class ProjectionSource(PreflightFixture):
+    def record(self, agents):
+        result = admission.prepare(request=self.request, configuration=None,
+            invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
+                'reviewers': ['review' if a is None else {'task': 'review', 'agent': a} for a in agents]}},
+            deployment=self.deployment, roles=dk_pr_fix.role_catalog(self.clean),
+            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean})
+        self.assertEqual(result['preflight'], 'prepared', result)
+        return result
+
+    def stage(self, agents):
+        prepared = self.record(agents)
+        result = derived_package.stage_native_controls(prepared, self.clean, self.home)
+        return prepared, result
+
+    def helpers(self, root):
+        name = 'projection_' + hashlib.sha256(str(root).encode()).hexdigest()[:16]
+        directory = Path(root) / 'workflows/helpers/prfix'
+        spec = importlib.util.spec_from_file_location(name, directory / '__init__.py',
+                                                     submodule_search_locations=[str(directory)])
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        self.addCleanup(lambda: [sys.modules.pop(n, None) for n in list(sys.modules)
+                                if n == name or n.startswith(name + '.')])
+        return (importlib.import_module(name + '.prepare'), importlib.import_module(name + '.app'),
+                importlib.import_module(name + '.native_controls'), importlib.import_module(name + '.capture'))
+
+    def project(self, prepared, staged):
+        compiler, application, consumer, capture = self.helpers(staged['root'])
+        request, controls = dk_pr_fix.prepared_projection(prepared['prepared'])
+        # Stop the genuine original compiler at its first remote snapshot call.
+        # The partial plan is actual compiler output, not accepted SQL/evidence.
+        reached = []
+        def stop(root, provider, plan, **kwargs):
+            reached.append(copy.deepcopy(plan))
+            raise _ProjectionReached()
+        with patch.object(capture, 'capture', side_effect=stop):
+            with self.assertRaises(_ProjectionReached):
+                compiler.prepare(self.repo, request, controls, 'f' * 64, object())
+        self.assertEqual(len(reached), 1)
+        return reached[0], application, consumer
+
+    def test_genuine_staging_compiler_occurrences_and_preclaim_hold(self):
+        agents = [{'model': 'requested-a', 'reasoning_effort': 'low'},
+                  {'model': 'requested-b', 'reasoning_effort': 'medium'},
+                  {'model': 'requested-a', 'reasoning_effort': 'low'}]
+        prepared, staged = self.stage(agents)
+        self.assertFalse(staged['manifest']['execution_authority'])
+        plan, app, consumer = self.project(prepared, staged)
+        expected = skills.prepared_session_plan(prepared['prepared'])['occurrences']
+        self.assertEqual([t['id'] for t in plan['tasks']], [o['occurrence'] for o in expected])
+        self.assertEqual([t['agent'] for t in plan['tasks']], agents)
+        controls = [t['native_control'] for t in plan['tasks']]
+        self.assertEqual(controls[0]['binding'], controls[2]['binding'])
+        self.assertNotEqual(controls[0]['binding'], controls[1]['binding'])
+        self.assertNotEqual(plan['tasks'][0]['id'], plan['tasks'][2]['id'])
+        self.assertEqual(set(plan['definitions']), set(dk_pr_fix.ROLES))
+        self.assertEqual([t['definition'] for t in plan['tasks']], ['reviewer'] * 3)
+        base = (self.clean / dk_pr_fix.ROLES['reviewer']).read_bytes()
+        for task, requested in zip(plan['tasks'], agents):
+            self.assertEqual(task['definition_digest'], hashlib.sha256(base).hexdigest())
+            binding = task['native_control']
+            actual = (Path(staged['root']) / binding['definition_path']).read_bytes()
+            self.assertEqual(actual, base.replace(b'reasoning-effort: "high"\n',
+                ('reasoning-effort: ' + json.dumps(requested['reasoning_effort']) + '\n').encode()))
+        class Forbidden:
+            def __getattr__(self, name):
+                raise AssertionError('claim/provider/ledger access before HOLD: ' + name)
+        with patch.object(app, '_snapshot', side_effect=AssertionError('snapshot before HOLD')):
+            for task in plan['tasks']:
+                with self.assertRaisesRegex(ValueError, 'controlled execution remains HOLD'):
+                    app.prepare_claim(self.repo, Forbidden(), Forbidden(), plan, {'task': task['id']})
+
+    def test_defaults_empty_model_only_and_current_source_refusals(self):
+        absent = self.record([None])
+        self.assertIsNone(derived_package.stage_native_controls(absent, self.clean, self.home))
+        self.assertFalse(self.home.exists())
+        prepared, staged = self.stage([{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
+        plan, app, consumer = self.project(prepared, staged)
+        self.assertEqual([t['agent'] for t in plan['tasks']], [{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
+        self.assertTrue(all(t['native_control']['selector'] == 'reviewer' for t in plan['tasks']))
+        saved = copy.deepcopy(plan['tasks'][0])
+        for injury in ('request', 'base', 'occurrence', 'marker', 'source', 'mode', 'missing', 'symlink'):
+            task = copy.deepcopy(saved)
+            path = Path(staged['root']) / task['native_control']['definition_path']
+            raw, mode = path.read_bytes(), path.stat().st_mode & 0o777
+            try:
+                if injury == 'request': task['agent'] = {'model': 'different'}
+                elif injury == 'base': task['definition_digest'] = '0' * 64
+                elif injury == 'occurrence': task['id'] = 'task_' + '0' * 24
+                elif injury == 'marker': task['native_control']['binding'] = '0' * 64
+                elif injury == 'source': path.write_bytes(raw + b'\n')
+                elif injury == 'mode': path.chmod(mode ^ 0o111)
+                elif injury == 'missing': path.unlink()
+                else:
+                    path.unlink(); path.symlink_to(self.clean / dk_pr_fix.ROLES['reviewer'])
+                with self.subTest(injury=injury), self.assertRaises(ValueError):
+                    consumer.validate_task(task)
+            finally:
+                if path.is_symlink(): path.unlink()
+                path.write_bytes(raw); path.chmod(mode)
+        for wrong in ({'model': 'm\x7f'}, {'reasoning_effort': 'max'}, {'unknown': 'x'}):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                compiler = self.helpers(staged['root'])[0]
+                compiler._selection({'task': 'review', 'agent': wrong})
+
+    def test_stage_currentness_receipt_and_closed_associations(self):
+        prepared, staged = self.stage([{'reasoning_effort': 'low'}])
+        same = derived_package.stage_native_controls(prepared, self.clean, self.home)
+        self.assertEqual(same, staged)
+        manifest_path = Path(staged['root']) / 'native-controls.json'
+        raw = manifest_path.read_bytes()
+        for injury in ('unknown', 'duplicate', 'binding', 'asset'):
+            bad = json.loads(raw)
+            if injury == 'unknown': bad['unknown'] = True
+            elif injury == 'duplicate': bad['bindings'].append(copy.deepcopy(bad['bindings'][0]))
+            elif injury == 'binding': bad['bindings'][0]['occurrence'] = 'task_' + '0' * 24
+            else: bad['assets']['workflows/native.yml']['sha256'] = '0' * 64
+            manifest_path.write_bytes(admission.canonical(bad))
+            with self.subTest(injury=injury), self.assertRaises(ValueError):
+                derived_package.stage_native_controls(prepared, self.clean, self.home)
+            manifest_path.write_bytes(raw)
+        manifest_path.unlink()
+        with self.assertRaises(ValueError):
+            derived_package.stage_native_controls(prepared, self.clean, self.home)
