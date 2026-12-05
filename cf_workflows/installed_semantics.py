@@ -401,7 +401,6 @@ class SemanticTransport(EngineTransport):
     def validator_session(self, task):
         if task.get('provider') != admission.CLAUDE_PROVIDER or self._validator_binding is None:
             raise BindingError('validator has no tool-free scoped admission')
-        inputs = validator_binding.validate_inputs(task, self.roots)
         lifecycle = []
         for answer in task['clarifications']:
             key = (answer['gate_id'], answer['answer_id'])
@@ -411,11 +410,24 @@ class SemanticTransport(EngineTransport):
                 raise BindingError('validator clarification lacks the original answered gate')
             lifecycle.append(authorized)
         correlation = 'cfg-validation-' + admission.digest({'claim': task['claim'], 'answers': lifecycle})[:40]
-        session, scope = self._semantic_session(inputs, correlation, 'validation')
-        report, binding = self._inspect_semantic(session, scope)
-        if binding != self._validator_binding:
-            raise BindingError('exact validator controls differ from structural admission')
+        hook = getattr(type(self), '_selected_semantic_request', None)
+        original = hook(self, 'validation', correlation, task['request_id'], task) if hook else None
+        if original is None:
+            reader = getattr(type(self), '_selected_readable', None)
+            inputs = validator_binding.validate_inputs(task, self.roots,
+                _reader=(lambda key, expected: reader(self, key, expected)) if reader else None)
+            session, scope = self._semantic_session(inputs, correlation, 'validation')
+            report, binding = self._inspect_semantic(session, scope)
+            if binding != self._validator_binding:
+                raise BindingError('exact validator controls differ from structural admission')
+            before = getattr(type(self), '_selected_before_send', None)
+            if before: before(self, session, report, binding, task['request_id'])
+        else:
+            session, report, binding = original
         session, run = self._send(session, report, task['request_id'])
+        return self._validator_result(task, session, report, run)
+
+    def _validator_result(self, task, session, report, run):
         result = self._session_result(session, run['run_id'])
         if (not isinstance(result, dict) or result.get('version') != 1 or
                 result.get('plan_identity') != session['expected_identity'] or
@@ -519,10 +531,17 @@ class SemanticTransport(EngineTransport):
                 else:
                     generation -= 1
         correlation = 'cfg-question-' + admission.digest({'request': request['request_id'], 'generation': generation})[:40]
-        session, scope = self._semantic_session(inputs, correlation, 'clarification')
-        report, binding = self._inspect_semantic(session, scope)
-        if binding != self._question_binding:
-            raise BindingError('exact question declaration differs from structural admission')
+        hook = getattr(type(self), '_selected_semantic_request', None)
+        original = hook(self, 'clarification', correlation, request['request_id'], request) if hook else None
+        if original is None:
+            session, scope = self._semantic_session(inputs, correlation, 'clarification')
+            report, binding = self._inspect_semantic(session, scope)
+            if binding != self._question_binding:
+                raise BindingError('exact question declaration differs from structural admission')
+            before = getattr(type(self), '_selected_before_send', None)
+            if before: before(self, session, report, binding, request['request_id'])
+        else:
+            session, report, binding = original
         session, run = self._send(session, report, request['request_id'])
         mapped, _ = self._read_slot({'session': session, 'run_id': run['run_id'],
                                     'application_request': request['request_id']})

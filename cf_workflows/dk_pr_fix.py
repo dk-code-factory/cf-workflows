@@ -420,8 +420,15 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     (`configuration_write`) after the installed-workflow checks pass.
     """
     failure = {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None}
+    original=None
+    hook=getattr(type(transport),'_selected_original_preflight',None)
+    if hook is not None:
+        original=hook(transport,request=request,configuration=configuration,invocation=invocation,deployment=deployment,
+            roots=roots,install=install,repository=repository,defaults=defaults,mode=mode,workflow=workflow,entry=entry)
+        if original is not None and original.get('kind')!='installed_selected_original_preflight':
+            return original
     try:
-        closure = verify_preflight_installation(install, transport)
+        closure = original['closure_digest'] if original is not None else verify_preflight_installation(install, transport)
     except (InstallationError, OSError, ValueError, KeyError) as error:
         return _reject(failure, 'installation', str(error) or type(error).__name__)
     roots = dict(roots or {})
@@ -448,7 +455,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
             return writes.unavailable(error)
     effective_roots = {**roots, 'repository': repository, INSTALL_ROOT: install}
     result = semantic.admit(request=request, configuration=configuration, invocation=invocation,
-                            deployment=deployment, roles=role_catalog(install),
+                            deployment=deployment, roles=original['roles'] if original is not None else role_catalog(install),
                             roots=effective_roots, transport=transport,
                             ledger=ledger, defaults=defaults,
                             structural_admission=(transport.structural_admission

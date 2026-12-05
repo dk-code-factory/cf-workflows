@@ -42,7 +42,7 @@ class ProjectionChecks:
             invocation=self.prepared['prepared']['invocation'],
             deployment=self.skill_deployment(admission.CODEX_PROVIDER),
             repository=self.repo, install=self.install, transport=self.transport,
-            roots={key: value for key, value in self.roots.items() if key != 'repository'},
+            roots={key: value for key, value in self.roots.items() if key not in ('repository',dk_pr_fix.INSTALL_ROOT)},
             home=self.base / 'state-home', ledger=ledger)
 
     def test_generated_preflight_projects_and_stages_only_original_private_request(self):

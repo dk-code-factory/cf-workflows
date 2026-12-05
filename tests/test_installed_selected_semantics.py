@@ -14,7 +14,7 @@ from test_admission import Fixture
 from test_selected_skill_target import GeneratedCase, IdentityPort, local_preparation
 from test_scoped_admission import report as pure_report
 from cf_workflows import (acceptance, admission, component_controls, derived_package,
-                          scoped_admission, semantic, validator_binding)
+                          scoped_admission, semantic, validator_binding, dk_pr_fix)
 from cf_workflows.installed_semantics import SemanticTransport
 from cf_workflows.installed_selected_semantics import SelectedSemanticTransport, VALIDATOR_ROLE
 from cf_workflows.validator_binding import BindingError
@@ -183,9 +183,15 @@ class LocalGuards(Fixture):
 
 class SelectedChecks:
     def setup_transport(self, name='retained'):
+        self.roles=dk_pr_fix.role_catalog(self.install)
+        self.roots[dk_pr_fix.INSTALL_ROOT]=self.install
+        context=copy.deepcopy(self.transport.context)
+        context['request']={'inputs':{'phase':'run',**{key:SelectedChecks.arguments(self)[key] for key in
+            ('request','configuration','invocation','deployment')}}}
         self.engine = ScriptedPort(self.install, self.repo)
-        self.transport = SelectedSemanticTransport(self.transport.context, self.engine,
-            roots=self.roots, install=self.install, retained_root=self.base / name)
+        key=admission.digest({'workspace':str(self.repo),'request_id':context['scope']['request_id'],'skill':'dk-pr-fix'})
+        self.transport = SelectedSemanticTransport(context, self.engine, roots=self.roots, install=self.install,
+            retained_root=self.base/name/'cf-workflows/installed-sessions'/key)
         (self.repo / 'agents.yml').write_bytes(admission.canonical({'agent-runtime': 'task', 'agents': {
             'task': {'provider': 'codex-app-server'}, VALIDATOR_ROLE: {'provider': 'claude-sdk', 'max-turns': 8}}}))
         return self.transport
