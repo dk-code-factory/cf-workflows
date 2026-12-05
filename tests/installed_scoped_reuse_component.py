@@ -213,6 +213,26 @@ class ScopedPhase(Minigraph):
         self.case.assertEqual(len([r for r in runs if r['id'] == root and r['workflow_ref'] == 'workflows/f03c-minigraph.yml']), 1)
         return engine, selected
 
+    def assert_native_prompt(self, native_input, candidate):
+        original = yaml.safe_load((self.installed / 'workflows/native.yml').read_text())
+        declared = original['jobs']['initial']['steps'][0]['with']['output']
+        self.case.assertEqual(declared,
+            {'format': 'json', 'repair-attempts': 0, 'schema': 'task-report'})
+        schema = original['schemas']['task-report']
+        self.case.assertEqual(native_input['output'], {'format': 'json', 'schema': schema})
+        # AW8b9104cf2dceb3e203301a53e87a8aac2f1cf412:
+        # pkg/workflows/agent_task.go:610 and agent_output.go:141 append this
+        # exact instruction to the author prompt. This fixed original schema's
+        # sorted indent2 encoding matches Go json.MarshalIndent byte for byte.
+        instruction = ('Structured output contract:\n'
+            '- Return only valid JSON.\n'
+            '- Do not wrap the JSON in markdown.\n'
+            '- Do not include prose before or after the JSON.\n'
+            '- The JSON must match this schema:\n' +
+            json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + '\n')
+        self.case.assertEqual(native_input['prompt'], candidate['prompt'] + '\n\n' + instruction)
+        self.case.assertEqual(native_input['turns'], candidate['turns'])
+
     def verify(self, run_id):
         engine, actions = self.observed()
         expected = ['snapshot_request', 'prepare', 'claim'] + (['native_accept'] if self.phase == 'seed' else [])
@@ -261,8 +281,7 @@ class ScopedPhase(Minigraph):
                 self.case.assertEqual(database[table], [])
             self.case.assertEqual((native['step_id'], native['status'], native.get('repair_count', 0)), ('task', 'succeeded', 0))
             self.case.assertEqual(native['agent_task']['input']['input'], candidate['task_input'])
-            self.case.assertEqual((native['agent_task']['input']['prompt'], native['agent_task']['input']['turns']),
-                                  (candidate['prompt'], candidate['turns']))
+            self.assert_native_prompt(native['agent_task']['input'], candidate)
             self.case.assertEqual(evidence['current_run']['root_run_id'], run_id)
             self.case.assertEqual(evidence['current_run']['native_plan_identity'],
                                   self.receipt['result']['engine_status']['plan_identity'])
