@@ -249,14 +249,24 @@ class WitnessBoundary(FeedbackBoundary):
             os.close(check)
         return raw, coordinate, before
 
+    def _fixture_binding(self, case):
+        """Private finite override; original CI/reply cases retain their exact defaults."""
+        if case not in ('ci-success-v1', 'ci-failure-v1', 'reply-held-v1'):
+            raise ValueError('one fixed fixture case required')
+        return FIXTURE, MANIFEST_SHA256, None
+
     def witness_schedule(self):
         return None
 
     def reserve_fixture_witness(self, case, expected_commands):
-        if self.reservation is not None or case not in ('ci-success-v1', 'ci-failure-v1', 'reply-held-v1'):
+        if self.reservation is not None:
             raise ValueError('one fixed fixture case required')
         if type(expected_commands) is not tuple or any(type(row) is not tuple for row in expected_commands):
             raise ValueError('source-frozen tuple transcript required')
+        fixture, manifest_sha256, accepted = self._fixture_binding(case)
+        if accepted is not None and (type(accepted) is not tuple or not 1 <= len(accepted) <= 256 or
+                len(accepted) != len(expected_commands) or any(type(value) is not bool for value in accepted)):
+            raise ValueError('source-frozen acceptance tuple required')
         schedule = self.witness_schedule()
         if schedule is not None:
             schedule = admission.load_json(admission.canonical(schedule))
@@ -268,18 +278,18 @@ class WitnessBoundary(FeedbackBoundary):
         marker_raw, marker_coordinate, _ = self.read(marker, 1024)
         if admission.load_json(marker_raw) != {'format': dk_pr_fix.STATE_FORMAT}:
             raise ValueError('original state ownership marker differs')
-        manifest_raw = (FIXTURE / 'manifest.json').read_bytes()
-        if sha(manifest_raw) != MANIFEST_SHA256:
+        manifest_raw = (fixture / 'manifest.json').read_bytes()
+        if sha(manifest_raw) != manifest_sha256:
             raise ValueError('reviewed fixture manifest differs')
         frozen = admission.load_json(manifest_raw)
         for name, digest in frozen['files'].items():
-            if sha((FIXTURE / name).read_bytes()) != digest:
+            if sha((fixture / name).read_bytes()) != digest:
                 raise ValueError('reviewed fixture bytes differ')
-        allowed = admission.load_json((FIXTURE / 'allowset.json').read_bytes())
+        allowed = admission.load_json((fixture / 'allowset.json').read_bytes())
         descriptor = self.workspace / '.fixture-observations/scenario.json'
         raw, descriptor_coordinate, info = self.read(descriptor, 1024)
         if (descriptor_coordinate[0][-1][-1] != 0o700 or stat.S_IMODE(info.st_mode) != 0o444 or sha(raw) != allowed[case][0] or
-                raw != (FIXTURE / (case + '.descriptor.json')).read_bytes()):
+                raw != (fixture / (case + '.descriptor.json')).read_bytes()):
             raise ValueError('fixed descriptor differs')
         parent = self.namespace / 'fixture-observations'
         namespace_fd = self.directory(self.namespace)
@@ -301,6 +311,8 @@ class WitnessBoundary(FeedbackBoundary):
         self.reservation = {'case': case, 'descriptor': descriptor, 'descriptor_coordinate': descriptor_coordinate,
             'descriptor_stat': (info.st_size, info.st_mtime_ns), 'descriptor_sha256': sha(raw),
             'log': log, 'coordinate': coordinate, 'expected': expected_commands}
+        if accepted is not None:
+            self.reservation['accepted'] = accepted
         self.receipt['fixture_witness_reservation'] = {'case': case, 'descriptor_sha256': sha(raw),
             'namespace': str(self.namespace), 'log': str(log), 'coordinate': coordinate}
         if schedule is not None:
@@ -369,8 +381,8 @@ class WitnessBoundary(FeedbackBoundary):
             raise ValueError('finite witness rows required')
         r = self.reservation
         expected = []
-        for argv in r['expected']:
-            expected.append({'accepted': True, 'case': r['case'], 'descriptor_sha256': r['descriptor_sha256'],
+        for index, argv in enumerate(r['expected']):
+            expected.append({'accepted': r['accepted'][index] if 'accepted' in r else True, 'case': r['case'], 'descriptor_sha256': r['descriptor_sha256'],
                 'argv_sha256': sha(admission.canonical(list(argv))), 'category': 'api' if argv[:1] == ('api',) else 'command',
                 'method': argv[4] if argv[:1] == ('api',) else '',
                 'route_sha256': sha((argv[5] if argv[:1] == ('api',) else '').encode())})
