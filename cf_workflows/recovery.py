@@ -151,7 +151,7 @@ SKIPPED = re.compile(r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADE
 # their runs report, route or read only.
 ROWS = {
     'dk-pr-iter': ('run', 'ci_registry', 'feedback', 'reconciliation', 'alignment', 'writer'),
-    'dk-pr-fix': ('run', 'ci_registry', 'feedback', 'reconciliation', 'alignment', 'writer'),
+    'dk-pr-fix': ('run', 'ci_registry', 'feedback', 'reconciliation', 'alignment', 'writer', 'configuration', 'installed_semantic'),
     'dk-pr-review': ('run', 'ci_registry', 'alignment'),
     'dk-repo-onboard': (),
     'dk-config': ('configuration', 'installed_semantic'),
@@ -310,7 +310,7 @@ def _check_ci_registry(db):
             raise RecoveryError('CI registry primary-key index differs')
 
 
-def check_store(path, name, relative=None):
+def check_store(path, name, relative=None, *, _installed_root=None):
     """Integrity, identity, justified tables and schema version of one store; returns its version."""
     spec = STORES[name]
     try:
@@ -333,7 +333,9 @@ def check_store(path, name, relative=None):
             if name == 'ci_registry':
                 _check_ci_registry(db)
             if name == 'installed_semantic':
-                installed_recovery.index(db, Path(relative or path).parents[1])
+                owned=Path(_installed_root) if _installed_root is not None else Path(path).parents[1]
+                scope,selected,has_selected=installed_recovery.installed_selected_state.audit(owned,archive=True)
+                installed_recovery.index(db,Path(relative or path).parents[1],scope,selected if has_selected else None)
             if name == 'run':
                 runs = [row[0] for row in db.execute('SELECT id FROM groups')] if 'groups' in tables else []
                 if len(runs) != 1 or hashlib.sha256(runs[0].encode()).hexdigest() != Path(path).stem:
@@ -409,7 +411,7 @@ def audit(suite, *, prefix='', archive=False):
                     if not (installed_recovery.DIRECTORY.fullmatch(relative) or
                             installed_recovery.STAGING_DIRECTORY.fullmatch(relative)):
                         raise RecoveryError('unknown installed state directory: ' + relative)
-                    if re.fullmatch(installed_recovery.PACKAGE + r'(?:/.*)?', relative):
+                    if re.fullmatch('(?:'+installed_recovery.PACKAGE+'|'+installed_recovery.SELECTED+r')(?:/.*)?', relative):
                         bits = stat.S_IMODE(mode)
                         if bits > 0o777:
                             raise RecoveryError('unsafe installed package directory mode: ' + relative)
@@ -537,7 +539,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             file_versions = {relative: _file_version(paths[relative]) for relative in files}
             fingerprints = {relative: _sha256(paths[relative]) for relative in files}
             modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
-                     if files[relative].startswith('specialization') or files[relative] == 'installed_package'}
+                     if files[relative].startswith('specialization') or files[relative] in ('installed_package','installed_selected_package')}
             if any(mode > 0o777 for mode in modes.values()):
                 raise RecoveryError('derived installation files must not have setuid, setgid or sticky permission bits')
             directories = collected['directories']
@@ -569,15 +571,18 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 finally:
                     copy.close()
                 os.chmod(path, 0o600)
-                versions[relative] = check_store(path, stores[relative], relative)
+                versions[relative] = check_store(path,stores[relative],relative,
+                    _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None)
             order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
-                     'installed_outer', 'installed_target', 'installed_workflow', 'installed_receipt', 'installed_package')
+                     'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
+                     'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
+                     'installed_selected_preparation','installed_selected_semantic','installed_selected_blob')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 shutil.copyfile(paths[relative], path)
-                os.chmod(path, 0o600)
-                check_file(path, files[relative], relative)
+                os.chmod(path,modes[relative] if files[relative]=='installed_selected_package' else 0o600)
+                check_file(path,files[relative],relative)
             after = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
             current = _collect(home)
             current_files = {relative: name for relative, name in current['files'].items()
@@ -994,13 +999,14 @@ def verify(source):
         with tempfile.TemporaryDirectory() as scratch:  # Never let a check touch the backup itself.
             copy = Path(scratch) / Path(relative).name
             shutil.copyfile(state / relative, copy)
-            if check_store(copy, record['store'], relative) != record['schema_version']:
+            if check_store(copy,record['store'],relative,
+                _installed_root=(state/relative).parents[1] if record['store']=='installed_semantic' else None) != record['schema_version']:
                 raise RecoveryError('backup store version differs from its manifest: ' + relative)
     for relative, record in manifest['files'].items():
         if found['files'][relative] != record['file']:
             raise RecoveryError('backup file kind differs: ' + relative)
         check_file(state / relative, record['file'], relative)
-        if (record['file'].startswith('specialization') or record['file'] == 'installed_package') and (
+        if (record['file'].startswith('specialization') or record['file'] in ('installed_package','installed_selected_package')) and (
                 type(record.get('mode')) is not int or record['mode'] < 0 or record['mode'] > 0o777):
             raise RecoveryError('derived installation file needs safe original permission bits: ' + relative)
     mounted = {relative.split('/')[1] for relative in listed if relative.startswith('mounted/')}
@@ -1118,6 +1124,16 @@ def installed_packages(state):
     for receipt in sorted(parent.glob('*/packages/*.json')):
         key = receipt.parent.parent.name + '/' + receipt.stem
         result[key] = 'retained' if receipt.with_suffix('').is_dir() else 'missing'
+    for root in sorted(parent.glob('*')):
+        holds={}
+        installed_recovery.installed_selected_state.audit(root,archive=True,holds=holds)
+        for receipt in sorted((root/'selected-targets').glob('*.json')):
+            key=root.name+'/selected/'+receipt.stem
+            missing=any('selected-targets/'+receipt.stem in refs for refs in holds.values())
+            result[key]='missing' if missing or not receipt.with_suffix('').is_dir() else 'retained'
+        for key,refs in holds.items():
+            value=installed_recovery.installed_selected_state.read(root,'selected-proposals/'+key+'.json')
+            result[root.name+'/selected-preparation/'+value['preparation_validation']['key']]='missing'
     return result
 
 
@@ -1203,7 +1219,7 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
                 raise RecoveryError('backup changed while staging restore: ' + relative)
             os.chmod(staged[key] / 'state' / local,
                      record['mode'] if (record.get('file', '').startswith('specialization') or
-                                       record.get('file') == 'installed_package') else 0o600)
+                                       record.get('file') in ('installed_package','installed_selected_package')) else 0o600)
         for relative, mode in sorted(manifest.get('directories', {}).items(), reverse=True):
             os.chmod(staged[''] / 'state' / relative, mode)
         if isinstance(engine, Engine) and engine.owned():

@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "selected-original-order", "tier": "component", "selectors": ["test_installed_selected_recovery.OriginalOrder"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-complete-preparation-capture", "tier": "component", "selectors": ["test_installed_selected_recovery.CompleteCapture"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-input-retention", "tier": "component", "selectors": ["test_installed_selected_recovery.InputRetention"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-gate-reentry", "tier": "component", "selectors": ["test_installed_selected_recovery.GateReentry"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-retained-recovery", "tier": "component", "selectors": ["test_installed_selected_recovery.RetainedRecovery"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-preparation-facts-recovery", "tier": "component", "selectors": ["test_installed_selected_recovery.PreparationFactsRecovery"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-state-closed", "tier": "unit", "selectors": ["test_installed_selected_state.ClosedRecords"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "selected-owned-locks", "tier": "unit", "selectors": ["test_installed_selected_state.OwnedLocks"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "admission-canonical-facts-equivalence", "tier": "unit", "selectors": ["test_admission_capture_facts.CanonicalEquivalence"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "admission-canonical-facts-closure", "tier": "unit", "selectors": ["test_admission_capture_facts.CanonicalFacts"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "selected-projection-local-guards", "tier": "unit", "selectors": ["test_installed_selected_projection.ProjectionGuards"], "timeout_seconds": 30, "requires_engine": false},
