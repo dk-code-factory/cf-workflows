@@ -12,8 +12,8 @@ from test_runtime_component_controls import envelope, current
 
 
 class ControlledReader(ContractFixture):
-    def fixture(self):
-        staged, app, controls, _, core, plan, result, ledger = self.compiled([
+    def fixture(self, agents=None):
+        staged, app, controls, _, core, plan, result, ledger = self.compiled(agents or [
             {'model': 'fixture-model', 'reasoning_effort': 'low'}])
         task = next(t for t in plan['tasks'] if t['kind'] == 'review')
         assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)

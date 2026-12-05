@@ -10,7 +10,7 @@ from unittest.mock import patch
 from test_native_control_contract import ContractFixture
 import test_controlled_runtime as controls_fixture
 from test_runtime_component_controls import current
-from cf_workflows import dk_pr_fix
+from cf_workflows import admission, dk_pr_fix
 
 
 def typed_hash(value):
@@ -193,3 +193,31 @@ class RetainedReader(ContractFixture):
         object.__setattr__(context, 'deadline', 1.0)  # Deliberate expired-context injury.
         with self.assertRaises(self.rc.RuntimeUnavailable):
             context.project(task, task['agent'], base_assignment='foreign')
+
+    def test_original_task_limit_fits_one_preparation_read_end(self):
+        def record(agents):
+            prepared = admission.prepare(request=self.request, configuration=None,
+                invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
+                    'reviewers': [{'task': 'review', 'agent': agent} for agent in agents],
+                    'limits': {'review_cycles': 1}}}, deployment=self.deployment,
+                roles=dk_pr_fix.role_catalog(self.clean),
+                roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean})
+            self.assertEqual(prepared['preflight'], 'prepared', prepared)
+            self.adapter_assignments = {name: adapter['assignment']
+                for name, adapter in prepared['prepared']['adapters'].items()}
+            return prepared
+        self.record = record
+        # The original compiler adds its verifier and fixer within the 40-task
+        # limit. Keep their two slots instead of expanding the allowed plan.
+        self.fixture([{'model': 'fixture-model', 'reasoning_effort': 'low'}] * 38)
+        source, proof, mounted = self.proof()
+        def rpc(descriptor, query, deadline):
+            return copy.deepcopy(proof) if query['operation'] == 'get_current_source_closure_v1' else current()
+        with patch.object(self.rc, '_rpc', side_effect=rpc):
+            context = source.preparation(self.port(operation='prepare'), _actions_root=self.actions)
+        tasks = [task for task in self.args[0]['tasks'] if 'native_control' in task]
+        self.assertEqual(len(self.args[0]['tasks']), 40)
+        self.assertEqual(len(tasks), 38)
+        for task in tasks:
+            projected = context.project(task, task['agent'], base_assignment=self.adapter_assignments[task['skill']])
+            self.assertEqual(projected, task['native_control'])
