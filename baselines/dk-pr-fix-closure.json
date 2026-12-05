@@ -523,6 +523,10 @@
       "reason": "Per-task handoff of accepted scoped preferences in the installed dk-pr-fix helpers (#26); no upstream counterpart (docs/configuration-skills.md)."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci_policy.py",
+      "reason": "Local extraction of the shared pure CI candidate-policy schema from the adapted ci.py helper for public admission and installed helper validation; no separate upstream file (docs/ci-skills.md)."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci_retry.py",
       "reason": "CI failure diagnosis and bounded automatic reruns (#35), installed so helper containers hand off, check and list them; no upstream counterpart (docs/ci-skills.md)."
     },
