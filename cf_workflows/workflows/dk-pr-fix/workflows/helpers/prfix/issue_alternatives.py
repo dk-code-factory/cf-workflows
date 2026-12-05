@@ -508,6 +508,7 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
         if saved and saved['state'] == 'complete':
             result = _retained(root, saved, ident, fingerprint)
             _disposed_proof(root, ledger, plan, owner, owner_reference, result['output'])
+            _replay_current(root, ledger, plan, envelope, owner, owner_reference)
             return result
         if fence is None:
             if saved is not None:
@@ -608,6 +609,12 @@ def _disposed_proof(root, ledger, plan, owner, owner_reference, output):
             raise ValueError('issue disposition absence no longer holds')
 
 
+def _replay_current(root, ledger, plan, envelope, owner, owner_reference):
+    validate_plan(root, plan, envelope['context']['execution_fingerprint'])
+    if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+        raise ValueError('original owner changed across retained issue replay')
+
+
 def handle(root, plan, inputs, envelope):
     """Closed repository-only action protocol; PR/default dispatch is untouched."""
     from .core import FORMAT, Ledger
@@ -639,6 +646,7 @@ def handle(root, plan, inputs, envelope):
                     _disposed_proof(root, ledger, plan, owner, owner_reference, result['output'])
                 if operation == 'alternatives_status':
                     _closure(root, plan, owner, owner_reference, result['output']['terminal'])
+                _replay_current(root, ledger, plan, envelope, owner, owner_reference)
                 if phase == 'reconcile':
                     return {**response, 'outcome': 'completed', 'result': result,
                             'proof': {'artifact': saved['result'], 'input': fingerprint}}
@@ -654,9 +662,11 @@ def handle(root, plan, inputs, envelope):
                 if saved and (saved['kind'] != operation or saved['input'] != fingerprint):
                     raise ValueError('issue operation identity conflict')
                 if saved and saved['state'] == 'complete':
+                    _replay_current(root, ledger, plan, envelope, owner, owner_reference)
                     result = _retained(root, saved, ident, fingerprint)
                     if operation == 'alternatives_status':
                         _closure(root, plan, owner, owner_reference, result['output']['terminal'])
+                    _replay_current(root, ledger, plan, envelope, owner, owner_reference)
                     return {**response, 'result': result}
                 if disposition(ledger, owner) is not None:
                     raise ValueError('issue assessment disposition prevents new effects')
