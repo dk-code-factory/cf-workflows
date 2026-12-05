@@ -175,14 +175,14 @@ class Closure:
             else:
                 self.ledger_producer_seen = True  # claim/native_accept/report or other later action
 
-    def backup(self, source, name):
+    def backup(self, source, name, *, immutable=False):
         source = owned_file(source, self.base)
         target = self.target / name
         until = min(self.deadline, time.monotonic() + .4)
         def progress(*_):
             if time.monotonic() >= until:
                 raise TimeoutError('read-only SQLite backup deadline')
-        database = sqlite3.connect(source.as_uri() + '?mode=ro', uri=True, timeout=0)
+        database = sqlite3.connect(source.as_uri() + '?mode=ro' + ('&immutable=1' if immutable else ''), uri=True, timeout=0)
         try:
             destination = sqlite3.connect(target, timeout=0)
             try:
@@ -285,6 +285,91 @@ class Closure:
                 raise ValueError('reconciliation belongs to another original claim ledger')
         return target
 
+    def ci_registry(self):
+        """One original cross-PR store; capture state, never current-check authority."""
+        from tests import dk_pr_fix as _helpers  # noqa: F401
+        from prfix import registry
+        directory = self.namespace / 'registry'
+        entries = self.known_directory(directory, limit=4)
+        if not entries:
+            return None
+        main = directory / 'ci-tests.sqlite'
+        if any(path.name not in ('ci-tests.sqlite', 'ci-tests.sqlite-wal',
+                'ci-tests.sqlite-shm', 'ci-tests.sqlite-journal') for path in entries):
+            raise ValueError('unexpected CI registry coordinate')
+        if main not in entries:
+            raise ValueError('CI registry main missing')
+        def coordinate(path):
+            descriptor = owned_descriptor(path, self.base)
+            try:
+                info = os.fstat(descriptor)
+                if stat.S_IMODE(info.st_mode) != 0o600:
+                    raise ValueError('CI registry requires private mode')
+                return {'device':info.st_dev,'inode':info.st_ino,'uid':info.st_uid,
+                        'gid':info.st_gid,'mode':stat.S_IMODE(info.st_mode),'links':info.st_nlink}
+            finally:
+                os.close(descriptor)
+        # Inspect every recognized sidecar before SQLite, including ignored orphans.
+        coordinates = {path.name:coordinate(path) for path in entries}
+        def main_bytes():
+            descriptor = owned_descriptor(main, self.base)
+            with os.fdopen(descriptor, 'rb') as stream:
+                info = os.fstat(stream.fileno())
+                if info.st_size > MAX_BYTES:
+                    raise ValueError('CI registry main byte limit')
+                raw = stream.read(MAX_BYTES + 1)
+                after = os.fstat(stream.fileno())
+                metadata = lambda value:(value.st_size,value.st_mtime_ns,value.st_ctime_ns)
+                if len(raw) != info.st_size or metadata(info) != metadata(after):
+                    raise ValueError('CI registry main changed during read')
+                return hashlib.sha256(raw).hexdigest(),metadata(info),raw[18:20]
+        before_main = main_bytes()
+        if (before_main[2] == b'\x02\x02' and len(entries) > 1 and
+                not {'ci-tests.sqlite-wal','ci-tests.sqlite-shm'} <= coordinates.keys()):
+            raise ValueError('CI registry incomplete WAL companions')
+        # A closed checkpointed WAL-mode main has no sidecars. mode=ro would
+        # itself create empty WAL/SHM files. Immutable avoids that only for the
+        # verified no-sidecar window; live WAL keeps the legacy mode=ro path.
+        target = self.backup(main, 'registry-ci-tests.sqlite', immutable=len(entries) == 1)
+        if (entries != self.known_directory(directory, limit=4) or
+                coordinates != {path.name:coordinate(path) for path in entries} or before_main != main_bytes()):
+            raise ValueError('CI registry source coordinate or main changed')
+        with closing(sqlite3.connect(':memory:')) as expected:
+            expected.executescript(registry.SCHEMA)
+            schema = expected.execute('SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name').fetchall()
+            columns = {table:[row[1] for row in expected.execute('PRAGMA table_info(' + table + ')')]
+                       for table in ('observations','reads')}
+            keys = {table:(expected.execute('PRAGMA index_list(' + table + ')').fetchall(),
+                expected.execute('PRAGMA index_info(sqlite_autoindex_' + table + '_1)').fetchall()) for table in columns}
+        values = {}
+        with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
+            actual = list(self.query(db,'SELECT type,name,tbl_name,CASE WHEN length(CAST(sql AS BLOB))<=1048576 THEN sql END FROM sqlite_master ORDER BY type,name'))
+            if actual != schema or next(self.query(db,'PRAGMA user_version'))[0] != 0:
+                raise ValueError('CI registry schema differs from original Registry')
+            for table, names in columns.items():
+                if (len(names) > 32 or any(not re.fullmatch('[a-z_][a-z0-9_]*',name) for name in names) or
+                        (list(self.query(db,'PRAGMA index_list(' + table + ')')),
+                         list(self.query(db,'PRAGMA index_info(sqlite_autoindex_' + table + '_1)'))) != keys[table]):
+                    raise ValueError('CI registry schema primary-key index differs')
+                projection = ','.join('CASE WHEN length(CAST("' + name + '" AS BLOB))<=1048576 THEN "' + name + '" END' for name in names)
+                records = []
+                for row in self.query(db,'SELECT ' + projection + ' FROM ' + table + ' ORDER BY rowid'):
+                    if any(value is None for value in row):
+                        raise ValueError('oversized CI registry cell')
+                    value = self.decode(admission.canonical(dict(zip(names,row)))); self.scan(value)
+                    records.append(value)
+                values[table] = records
+        size = target.stat().st_size
+        self.bytes += size; self.check()
+        with target.open('rb') as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        if len(raw) != size or len(raw) > MAX_BYTES:
+            raise ValueError('CI registry snapshot byte limit')
+        return {'source':registry.NAME,'source_coordinate':coordinates[main.name],
+            'sidecars':{name:value for name,value in coordinates.items() if name != main.name},
+            'snapshot':str(target),'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),
+            'schema_version':0,'counts':{name:len(rows) for name,rows in values.items()},**values}
+
     def capture(self, engine_source, root_id=None):
         engine = self.backup(engine_source, 'engine.sqlite')
         with closing(sqlite3.connect(engine.as_uri() + '?mode=ro', uri=True, timeout=0)) as database:
@@ -355,6 +440,7 @@ class Closure:
                         if row[0]:
                             raise ValueError('application ledger oversized record')
                         self.scan(self.decode(admission.canonical(dict(zip(columns, row[1:])))))
+        registry = self.ci_registry()
         enumerated_artifacts = []
         for path in self.known_directory(self.namespace / 'artifacts', limit=128):
             if not re.fullmatch(r'[0-9a-f]{64}\.json', path.name):
@@ -383,5 +469,7 @@ class Closure:
             'directory': str(self.target), 'status': 'captured', 'engine_database': str(engine)}
         if reconciliations:
             result['reconciliations'] = reconciliations
+        if registry is not None:
+            result['registry'] = registry
         (self.target / 'closure.json').write_bytes(admission.canonical(result)); self.check()
         return result
