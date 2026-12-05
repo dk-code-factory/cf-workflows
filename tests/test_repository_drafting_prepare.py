@@ -17,7 +17,7 @@ class RepositoryCompiler(Fixture):
     def request(self, **changes):
         return {'repository': 'github.com/owner/repo', 'instructions': 'Describe only my local changes.', **changes}
 
-    def target(self, request):
+    def local_target(self, request):
         return {'version': 1, 'kind': 'repository_drafting', 'entry': 'dk-commit-message',
                 'repository': request['repository'], 'request': request, 'request_digest': digest(request)}
 
@@ -50,7 +50,7 @@ class RepositoryCompiler(Fixture):
     def test_original_context_handles_a_closed_local_target_without_a_pr(self):
         self.changes()
         request = self.request()
-        plan = {'pr': None, 'target': self.target(request), 'instructions': request['instructions'],
+        plan = {'pr': None, 'target': self.local_target(request), 'instructions': request['instructions'],
                 'settings': self.controls()['settings']}
         before = (self.root / '.git/index').read_bytes()
         try:
@@ -75,7 +75,7 @@ class RepositoryCompiler(Fixture):
         result = self.call(self.snapshot(request))['result']
         plan = app.load_plan(self.root, result['output']['plan'])
         self.assertIsNone(plan['pr'])
-        self.assertEqual(plan['target'], self.target(request))
+        self.assertEqual(plan['target'], self.local_target(request))
         self.assertEqual([s['kind'] for s in plan['stages']], ['tasks'])
         self.assertEqual(plan['tasks'][0]['skill'], 'draft-commit-message')
         self.assertFalse(plan['tasks'][0]['writes'])
@@ -133,7 +133,7 @@ class RepositoryCompiler(Fixture):
             with self.subTest(request=change), self.assertRaises(ValueError):
                 local.subject(self.root, {**request, **change}, controls, 'exec-repository')
         for change in [{'entry': 'dk-issue'}, {'request_digest': 'foreign'}, {'extra': True}]:
-            plan = {'pr': None, 'target': {**self.target(request), **change}, 'instructions': request['instructions'], 'settings': {}}
+            plan = {'pr': None, 'target': {**self.local_target(request), **change}, 'instructions': request['instructions'], 'settings': {}}
             with self.subTest(target=change), self.assertRaises(ValueError):
                 drafting.context(self.root, None, plan, {'skill': 'draft-commit-message'}, {'paths': []})
 
