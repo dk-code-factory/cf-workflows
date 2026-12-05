@@ -467,6 +467,11 @@ class MinigraphFixtureContract(unittest.TestCase):
                 self.assertEqual(paths, ['GET /runs/' + 'a' * 32 + ' HTTP/1.1'])
                 self.assertNotIn('result', component.receipt)
 
+    def _observer_trickle_phase(self, client, stop, prefix, chunk, sent):
+        client.sendall(prefix)
+        while not stop.wait(.01):
+            client.sendall(chunk); sent.append(time.monotonic())
+
     def test_observer_absolute_deadline_interrupts_trickled_http(self):
         starts = {
             'informational': (b'', b'HTTP/1.1 100 Continue\r\n\r\n'),
@@ -476,9 +481,7 @@ class MinigraphFixtureContract(unittest.TestCase):
         for phase, (prefix, chunk) in starts.items():
             sent = []
             def trickle(client, stop):
-                client.sendall(prefix)
-                while not stop.wait(.01):
-                    client.sendall(chunk); sent.append(time.monotonic())
+                self._observer_trickle_phase(client, stop, prefix, chunk, sent)
             with self.subTest(phase=phase), self.observer_server([trickle]) as (component, paths):
                 component.deadline = time.monotonic() + .12
                 component.command = Mock(return_value=self.dispatcher_bound_result())
@@ -491,6 +494,36 @@ class MinigraphFixtureContract(unittest.TestCase):
                 self.assertTrue(component.receipt['observer_watchdogs'][-1]['joined'])
                 self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
                 self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
+        # Actual HTTP observer and original assertion body in all four phases.
+        # Only the fixture's first producer wait is injured; no clock is mocked,
+        # no TimeoutError is fabricated and the original .12/.4 ends stay owned.
+        original = self._observer_trickle_phase
+        for delayed in (False, True):
+            traces = []
+            def traced(client, stop, prefix, chunk, sent):
+                trace = {'delayed': delayed, 'prefix_hex': prefix.hex(),
+                         'chunk_hex': chunk.hex(), 'waits': [], 'sent': sent}
+                traces.append(trace)
+                def wait(timeout):
+                    before = time.monotonic()
+                    selected = .105 if delayed and not trace['waits'] else timeout
+                    trace['waits'].append({'requested': timeout, 'selected': selected,
+                                           'before': before, 'sent_before': len(sent)})
+                    result = stop.wait(selected)
+                    trace['waits'][-1].update(after=time.monotonic(), stopped=result)
+                    return result
+                return original(client, SimpleNamespace(wait=wait), prefix, chunk, sent)
+            try:
+                with self.subTest(delayed=delayed), patch.object(self, '_observer_trickle_phase', side_effect=traced):
+                    self.test_observer_absolute_deadline_interrupts_trickled_http()
+                    self.assertEqual(len(traces), 4)
+                    self.assertTrue(all(t['waits'] and t['waits'][0]['requested'] == .01 for t in traces))
+            finally:
+                # This finite local raw record survives even an original guard
+                # failure; it is not a product result or a public CI operand.
+                print('P244_TRICKLE_TIMESTAMPS ' + json.dumps(traces, sort_keys=True))
 
     def test_observer_early_close_stops_and_joins_deadline_watchdog(self):
         def close_early(client, stop):
