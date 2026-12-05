@@ -239,6 +239,57 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
             ReplyCodexAudienceHeld.prepare(ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld))
         fixture.check_contract()
 
+    def poststop_component(self):
+        self.held()
+        c=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld)
+        c.base=self.base;c.workspace=self.root;c.evidence=self.base/'poststop-evidence';c.evidence.mkdir(mode=0o700)
+        c.base_identity=identity(c.base.lstat());c.evidence_identity=identity(c.evidence.lstat())
+        c.receipt={};c.preserve_reason=None;c.eligible=True;c.deadline=time.monotonic()+2;c.cleanup_end=None
+        c.reply_barrier_provider={}
+        for a in (self.assignment,self.audience):
+            endpoint=self.endpoint.Endpoint(self.root);endpoint.state='turn';endpoint.fixed_role=self.endpoint.role(a)
+            endpoint.handle({'id':9,'method':'turn/start','params':{'threadId':endpoint.thread,
+                'input':[{'type':'text','text':self.endpoint.full_prompt(a)}],'outputSchema':fixture.CONTRACT['schema']}})
+        for name in ('reply-responder.jsonl','reply-audience.jsonl'):
+            c.reply_barrier_provider[name]=json.loads((self.descriptor.parent/name).read_bytes())
+        return c
+
+    def test_poststop_malformed_or_changed_witness_denies_disposal_and_retains_raw(self):
+        from tests.ci_grant_witness import WitnessBoundary
+        c=self.poststop_component()
+        originals={n:(self.descriptor.parent/n).read_bytes() for n in c.reply_barrier_provider}
+        for name in originals:
+            for injury in ('partial','changed-turn','changed-claim','emitted-audience'):
+                for n,raw in originals.items():(self.descriptor.parent/n).write_bytes(raw)
+                c.preserve_reason=None;c.eligible=True
+                changed=json.loads(originals[name])
+                if injury=='partial':raw=b'{partial'
+                else:
+                    if injury=='changed-turn':changed['turn']='other-complete-turn'
+                    elif injury=='changed-claim':changed['assignment']['claim']='claim_'+'0'*64
+                    else:changed['report_emitted']=not changed['report_emitted']
+                    raw=json.dumps(changed,sort_keys=True).encode()+b'\n'
+                (self.descriptor.parent/name).write_bytes(raw)
+                with self.subTest(name=name,injury=injury),patch.object(WitnessBoundary,'capture_stable',return_value={'pure':'stopped-parent'}):
+                    self.assertEqual(c.capture_stable('controlled-poststop'),{'pure':'stopped-parent'})
+                    self.assertIsNotNone(c.preserve_reason,'invalid post-stop MODEL witness must deny whole-base disposal')
+                    self.assertFalse(c.eligible)
+                    records=c.receipt['reply_provider_witnesses'][-2:]
+                    saved=next(r for r in records if r['name']==name)
+                    self.assertEqual(Path(saved['path']).read_bytes(),raw,'diagnostic bytes precede validation/refusal')
+
+    def test_poststop_unchanged_witness_allows_parent_and_primary_failure_stays_primary(self):
+        from tests.ci_grant_witness import WitnessBoundary
+        c=self.poststop_component();deadline=c.deadline
+        with patch.object(WitnessBoundary,'capture_stable',return_value={'pure':'stopped-parent'}):
+            self.assertEqual(c.capture_stable('unchanged'),{'pure':'stopped-parent'})
+        self.assertIsNone(c.preserve_reason);self.assertEqual(c.deadline,deadline)
+        (self.descriptor.parent/'reply-audience.jsonl').write_bytes(b'{partial')
+        with patch.object(WitnessBoundary,'capture_stable',side_effect=RuntimeError('original parent failure')):
+            with self.assertRaisesRegex(RuntimeError,'original parent failure'):c.capture_stable('primary')
+        self.assertIsNotNone(c.preserve_reason)
+        self.assertEqual(Path(c.receipt['reply_provider_witnesses'][-1]['path']).read_bytes(),b'{partial')
+
     def test_partial_raw_capture_is_retained_symlink_refuses_and_primary_failure_survives(self):
         component=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld)
         component.base=self.base;component.workspace=self.root;component.evidence=self.base / 'evidence';component.evidence.mkdir(mode=0o700)
