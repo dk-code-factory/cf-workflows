@@ -254,3 +254,18 @@ after all required pieces have current passing evidence. Component success does
 not establish full workflow, live-provider/publication behavior or release
 qualification. This catalog change supplies selection and coverage only; runner,
 CI, engine artifact verification and receipt reuse are separate deliverables.
+
+The `address-current-engine-artifact-binding` component requires the pinned Go
+source, its locked module cache, and the pinned Go toolchain. The engine CI job
+runs it before the full package gate through
+`scripts/check_address_artifacts.py --agent-workflow PATH --cache PATH --report PATH`.
+The producer reuses verified immutable CLI and guardian bundles, stages an
+independent consumer copy, and runs only the 30-second component selector. Its
+result must contain one executed passing test: both guardian architectures and
+the CLI match the original bundle, the CLI reports the suite's current source
+pin, and the artifacts remain unchanged after inspection.
+
+`address-historical-engine-artifact-binding` separately retains the original
+fixed `892388` artifact tuple and needs `CF_ADDRESS_HISTORICAL_ARTIFACTS=1` plus
+those original files. Its result remains attributed to that historical tuple.
+Neither artifact selector starts an application workflow or provider session.

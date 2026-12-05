@@ -2734,6 +2734,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_caller_deadline.CallerDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "installed-session-cleanup-ownership",
       "tier": "unit",
       "selectors": [
@@ -4822,10 +4831,275 @@
       "requires_engine": false
     },
     {
-      "id": "installed-caller-deadline",
+      "id": "github-four-branch-parallel-capture",
+      "requires_engine": false,
+      "selectors": [
+        "test_parallel_capture.ParallelCapture"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "parallel-capture-fixed-consumer-integration",
       "tier": "unit",
       "selectors": [
-        "test_installed_caller_deadline.CallerDeadline"
+        "test_parallel_capture_consumers.ParallelConsumers"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "ci-grant-direct-command-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_direct_stub_deadline.DirectDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-recovery-roundtrip",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_recovery.RoundTrip"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-recovery-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_recovery.Refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-recovery-snapshot",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_recovery.Snapshot"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-lifecycle",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryLifecycle"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-checkpoints",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryCheckpoints"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-associations",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryAssociations"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_lifecycle.RepositoryRouteRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-semantic-precursor",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_semantics.Controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-evidence-collector",
+      "tier": "unit",
+      "selectors": [
+        "test_address_phase_evidence_collector.Collector"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-linked-image-fixture",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image.AddressImage"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-content-binding",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_binding.AddressImageBinding.test_actual_image_seed_has_local_identity_without_changing_original_commits",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_fixed_eight_file_evidence_and_consumer_source_binding",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_primary_error_unknown_entries_and_default_binding_preserve_owned_evidence"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-owned-witness",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_binding.AddressImageBinding.test_address_reservation_precedes_first_genuine_helper_read_and_closed_stopped_disposition",
+        "test_public_entry_address_image_binding.AddressImageBinding.test_nondefault_binding_keeps_original_three_roles_and_exact_156_request_witness"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-codex-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_image_binding.InstalledPublicAddressImageRuntime.test_codex_original_three_roles_terminal_and_lookup_with_address_image"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-image-claude-terminal-binding",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_generated_claude_preserves_original_method_origins_and_default_host",
+        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_inherited_terminal_protocol_refuses_partial_or_changed_binding"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-image-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_image_claude_terminal_binding.InstalledPublicAddressImageClaudeTerminalRuntime.test_claude_original_three_roles_terminal_and_lookup_with_address_image"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-authenticated-hook-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_capture.PhaseCapture"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-certificate",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.PhaseCertificate"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.PhaseRetention"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-phase-codex-full-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.AuthenticatedCodexRuntime"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-phase-claude-full-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_address_phase_terminal.AuthenticatedClaudeRuntime"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "address-parallel-recorder-codec-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_address_parallel_compat.AddressParallel"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "address-current-engine-artifact-binding",
+      "tier": "component",
+      "selectors": [
+        "test_address_engine_artifact.CurrentArtifact"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "address-historical-engine-artifact-binding",
+      "tier": "component",
+      "selectors": [
+        "test_address_engine_artifact.HistoricalArtifact"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "native-effort-definition-assets",
+      "tier": "unit",
+      "selectors": [
+        "test_native_effort_definitions.Definitions"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-journal",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalJournal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-holds",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalHolds"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_journal.OriginalRecovery"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

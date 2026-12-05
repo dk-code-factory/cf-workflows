@@ -473,7 +473,8 @@ class GraphTemplates(unittest.TestCase):
     def test_templates_match_verified_source_yaml(self):
         import yaml
         records = json.loads((dk_pr_fix.INSTALL / skill_installation.TEMPLATE).read_text())
-        paths = {skill_installation.MATERIALIZATION} | {path.relative_to(dk_pr_fix.INSTALL).as_posix()
+        paths = {skill_installation.MATERIALIZATION, 'native-control-specialization.yaml'} | {
+            path.relative_to(dk_pr_fix.INSTALL).as_posix()
                  for path in (dk_pr_fix.INSTALL / 'workflows').glob('*.yml')}
         self.assertEqual(set(records), paths)
         for path, record in records.items():

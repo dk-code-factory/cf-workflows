@@ -333,9 +333,10 @@ class MinigraphFixtureContract(unittest.TestCase):
             locator.parent.mkdir(); locator.write_text(str(address) + '\n'); locator.chmod(0o600)
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             listener.bind(str(address)); address.chmod(0o600); listener.listen(); listener.settimeout(.02)
-            stop = threading.Event(); paths = []; errors = []
+            stop = threading.Event(); ready = threading.Event(); paths = []; errors = []
             def serve():
                 try:
+                    ready.set()
                     for reply in replies:
                         while not stop.is_set():
                             try:
@@ -367,6 +368,9 @@ class MinigraphFixtureContract(unittest.TestCase):
                     errors.append(error)
             thread = threading.Thread(target=serve); thread.start()
             try:
+                # Thread.start only schedules the fixture. Establish its
+                # readiness before the caller creates the original work end.
+                self.assertTrue(ready.wait(.4), 'local observer fixture failed to start')
                 with patch.object(runner, '_leader_exited', return_value=False):
                     yield component, paths
             finally:
@@ -467,6 +471,23 @@ class MinigraphFixtureContract(unittest.TestCase):
                 self.assertEqual(paths, ['GET /runs/' + 'a' * 32 + ' HTTP/1.1'])
                 self.assertNotIn('result', component.receipt)
 
+    def _observer_trickle_phase(self, client, stop, prefix, chunk, sent):
+        client.sendall(prefix)
+        # Establish real phase traffic before requiring scheduled wakeups;
+        # the continuous loop still challenges the original absolute end.
+        for _ in range(3):
+            client.sendall(chunk); sent.append(time.monotonic())
+        while not stop.wait(.01):
+            client.sendall(chunk); sent.append(time.monotonic())
+
+    def _assert_observer_trickle_traffic(self, sent):
+        # The first three sends are a prompt burst, never continuing evidence.
+        self.assertGreaterEqual(len(sent), 5, 'continuing phase traffic needs two post-wait writes')
+        self.assertGreaterEqual(sent[-1] - sent[3], .01,
+                                'continuing phase traffic must span the original producer interval')
+        self.assertTrue(all(0 <= later - earlier < .12 for earlier, later in zip(sent, sent[1:])),
+                        'continuing phase traffic must stay below the original inactivity allowance')
+
     def test_observer_absolute_deadline_interrupts_trickled_http(self):
         starts = {
             'informational': (b'', b'HTTP/1.1 100 Continue\r\n\r\n'),
@@ -476,9 +497,7 @@ class MinigraphFixtureContract(unittest.TestCase):
         for phase, (prefix, chunk) in starts.items():
             sent = []
             def trickle(client, stop):
-                client.sendall(prefix)
-                while not stop.wait(.01):
-                    client.sendall(chunk); sent.append(time.monotonic())
+                self._observer_trickle_phase(client, stop, prefix, chunk, sent)
             with self.subTest(phase=phase), self.observer_server([trickle]) as (component, paths):
                 component.deadline = time.monotonic() + .12
                 component.command = Mock(return_value=self.dispatcher_bound_result())
@@ -487,10 +506,92 @@ class MinigraphFixtureContract(unittest.TestCase):
                     component.wait_for_terminal()
                 self.assertLess(time.monotonic() - started, .4)
                 self.assertGreaterEqual(len(sent), 3)  # Data keeps arriving below the inactivity timeout.
+                self._assert_observer_trickle_traffic(sent)
                 self.assertEqual(component.command.call_count, 1)
                 self.assertTrue(component.receipt['observer_watchdogs'][-1]['joined'])
                 self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
                 self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_trickle_rejects_burst_only_phase_traffic(self):
+        # A separate real unittest result retains all original phase subtests;
+        # assertRaises cannot observe assertions consumed by subTest itself.
+        def burst_only(client, stop, prefix, chunk, sent):
+            client.sendall(prefix)
+            for _ in range(3):
+                client.sendall(chunk); sent.append(time.monotonic())
+            while not stop.wait(.01):
+                pass
+        original = type(self)('test_observer_absolute_deadline_interrupts_trickled_http')
+        result = unittest.TestResult()
+        with patch.object(original, '_observer_trickle_phase', side_effect=burst_only):
+            original.run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 4, 'burst-only phase traffic was incorrectly accepted')
+        self.assertTrue(all('continuing phase traffic' in error for _, error in result.failures))
+        self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_trickle_fixture_waits_for_scheduled_server_before_work_deadline(self):
+        # Delay only startup of the actual socket server. The original test
+        # still creates and verifies its .12/.4 deadlines in all four phases.
+        actual_thread = threading.Thread
+        startups = []
+        def delayed_thread(*args, **kwargs):
+            target = kwargs.get('target')
+            if getattr(target, '__name__', '') == 'serve':
+                def delayed():
+                    started = time.monotonic()
+                    time.sleep(.105)
+                    startups.append(time.monotonic() - started)
+                    target()
+                kwargs['target'] = delayed
+            return actual_thread(*args, **kwargs)
+        original = type(self)('test_observer_absolute_deadline_interrupts_trickled_http')
+        result = unittest.TestResult()
+        with patch('threading.Thread', side_effect=delayed_thread):
+            original.run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.failures, [])
+        self.assertEqual(len(startups), 4)
+        self.assertTrue(all(seconds >= .105 for seconds in startups))
+        self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
+        # Actual HTTP observer and original assertion body in all four phases.
+        # Only the fixture's first producer wait is injured; no clock is mocked,
+        # no TimeoutError is fabricated and the original .12/.4 ends stay owned.
+        original = self._observer_trickle_phase
+        for delayed in (False, True):
+            traces = []
+            def traced(client, stop, prefix, chunk, sent):
+                trace = {'delayed': delayed, 'prefix_hex': prefix.hex(),
+                         'chunk_hex': chunk.hex(), 'waits': [], 'sent': sent}
+                traces.append(trace)
+                def wait(timeout):
+                    before = time.monotonic()
+                    selected = .105 if delayed and not trace['waits'] else timeout
+                    trace['waits'].append({'requested': timeout, 'selected': selected,
+                                           'before': before, 'sent_before': len(sent)})
+                    result = stop.wait(selected)
+                    trace['waits'][-1].update(after=time.monotonic(), stopped=result)
+                    return result
+                return original(client, SimpleNamespace(wait=wait), prefix, chunk, sent)
+            try:
+                with self.subTest(delayed=delayed), patch.object(self, '_observer_trickle_phase', side_effect=traced):
+                    self.test_observer_absolute_deadline_interrupts_trickled_http()
+                    self.assertEqual(len(traces), 4)
+                    self.assertTrue(all(t['waits'] and t['waits'][0]['requested'] == .01 for t in traces))
+                    for trace in traces:
+                        self._assert_observer_trickle_traffic(trace['sent'])
+                        first_wait = trace['waits'][0]
+                        post_wait = [stamp for stamp in trace['sent'] if stamp >= first_wait['after']]
+                        self.assertGreaterEqual(len(post_wait), 2, 'continuing phase traffic after first actual wait')
+                        self.assertGreaterEqual(post_wait[-1] - post_wait[0], first_wait['requested'])
+                        self.assertGreaterEqual(trace['sent'][-1] - trace['sent'][0],
+                                                first_wait['selected'] + first_wait['requested'])
+            finally:
+                # This finite local raw record survives even an original guard
+                # failure; it is not a product result or a public CI operand.
+                print('P244_TRICKLE_TIMESTAMPS ' + json.dumps(traces, sort_keys=True))
 
     def test_observer_early_close_stops_and_joins_deadline_watchdog(self):
         def close_early(client, stop):

@@ -462,7 +462,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                                 if callable(getattr(type(transport), 'structural_admission', None)) else None),
                             check=lambda admitted: _constraints(admitted, mode, workflow)
                             if custom or not any(value for key, value in admitted['snapshot']['custom'].items()
-                                                 if key != 'skills') else (
+                                                 if key not in ('skills', 'native_controls')) else (
                                 'custom', 'custom configuration inputs are not supported by the installed ' + workflow
                                 + ' entry; run them through cf-workflows:dk-pr-fix or cf-workflows:dk-pr-review'))
     if recovered is not None:
@@ -546,20 +546,8 @@ def _atomic_write(path, data):
         Path(name).unlink(missing_ok=True)
 
 
-def stage_request(prepared):
-    """Write the admitted private request into its state namespace; idempotent.
-
-    Creates the namespace with this suite's ownership marker when absent. An
-    existing directory without the marker is adopted only while empty, so prior
-    dk-workflows or portable-example state is never imported.
-    """
-    namespace = Path(prepared['state']['namespace'])
-    reference = prepared['state']['request']
-    data = admission.canonical(prepared['state']['request_document'])
-    if PurePosixPath(reference) != PurePosixPath('requests') / (hashlib.sha256(data).hexdigest() + '.json'):
-        raise ValueError('staged request reference differs from its content')
-    if 'previous_namespace' in prepared['state']:
-        _refuse_previous_state(prepared['state']['previous_namespace'])
+def _stage_namespace(namespace):
+    """Existing private marker initialization; no request publication."""
     _state_directory_chain(namespace)
     namespace.mkdir(mode=0o700, parents=True, exist_ok=True)
     _state_directory_chain(namespace)
@@ -575,6 +563,23 @@ def stage_request(prepared):
         _atomic_write(marker, expected)
     if marker.is_symlink() or not marker.is_file() or marker.read_bytes() != expected:
         raise ValueError('state namespace ownership marker differs')
+
+
+def stage_request(prepared):
+    """Write the admitted private request into its state namespace; idempotent.
+
+    Creates the namespace with this suite's ownership marker when absent. An
+    existing directory without the marker is adopted only while empty, so prior
+    dk-workflows or portable-example state is never imported.
+    """
+    namespace = Path(prepared['state']['namespace'])
+    reference = prepared['state']['request']
+    data = admission.canonical(prepared['state']['request_document'])
+    if PurePosixPath(reference) != PurePosixPath('requests') / (hashlib.sha256(data).hexdigest() + '.json'):
+        raise ValueError('staged request reference differs from its content')
+    if 'previous_namespace' in prepared['state']:
+        _refuse_previous_state(prepared['state']['previous_namespace'])
+    _stage_namespace(namespace)
     requests = namespace / 'requests'
     requests.mkdir(mode=0o700, exist_ok=True)
     if requests.is_symlink():

@@ -351,6 +351,14 @@ jobs:
           git config --global user.name ci
           git config --global user.email ci@example.invalid
           git config --global init.defaultBranch main
+      - name: Required Address engine artifact component
+        env:
+          GOTOOLCHAIN: local
+        run: >-
+          python3 -B scripts/check_address_artifacts.py
+          --agent-workflow "$CF_AGENT_WORKFLOW"
+          --cache "$RUNNER_TEMP/address-artifact-cache"
+          --report "$RUNNER_TEMP/address-artifact-component.json"
       - name: Reproducible package build
         env:
           GOTOOLCHAIN: local
