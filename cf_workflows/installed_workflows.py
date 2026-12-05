@@ -1,4 +1,4 @@
-"""Four fixed captured public workflows; no caller-selected orchestration.
+"""Five fixed captured public workflows; no caller-selected orchestration.
 
 Requires the separately pinned engine workflow-result API. Scripted port tests
 establish this adapter's contract, not real helper/native runtime qualification.
@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state
+from . import admission, derived_package, dk_ci, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -291,23 +291,53 @@ class MainTransport(_PublicWorkflowTransport):
         return outputs
 
 
+class CIObservationTransport(_PublicWorkflowTransport):
+    _entry = 'dk-ci'
+    _scope_error = 'CI observation scope required'
+
+    def _check_prepared(self, record):
+        admission.require(not record['semantic_required'] and not any(record['custom'].values()),
+                          'custom', 'the installed CI observation preset accepts no custom inputs')
+        admission.require(not any(v['effective'] for v in record['effective_permissions'].values()),
+                          'permissions', 'CI observation accepts no effective write permission')
+        snapshot = dk_pr_fix.prepared_snapshot(record)
+        failure = dk_pr_fix._constraints({'snapshot': snapshot}, 'fix', dk_ci.ENTRY['skill'])
+        if failure:
+            raise admission.AdmissionError(*failure)
+        admission.require([(stage['kind'], stage['phase']) for stage in snapshot['plan']['stages']] ==
+            [('ci', 'tasks')] and not snapshot['plan']['tasks'] and
+            snapshot['options']['finalizers']['value'] == snapshot['options']['reviewers']['value'] == [] and
+            type(snapshot['limits']['ci_repairs_per_cycle']) is int and snapshot['limits']['ci_repairs_per_cycle'] == 0,
+            'plan', 'CI observation runs exactly its fixed stage with no repair allowance')
+
+    def _outputs(self, result):
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', self.contract.outputs)
+        admission.require(all(type(v) is bool for v in outputs.values()) and
+            (not outputs['ready'] or outputs['complete'] and not outputs['provisional']),
+            'workflow_result.outputs', 'invalid CI completion and readiness outputs')
+        return outputs
+
+
 def dispatch(context, engine, *, retained_root=None):
     main = context.get('skill') == 'dk-pr-fix'
     address = context.get('skill') == 'dk-pr-feedback-address'
     reply = context.get('skill') == 'dk-pr-feedback-reply'
-    entry = 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
+    ci = context.get('skill') == 'dk-ci'
+    entry = 'dk-ci' if ci else 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
     admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
                       context['scope']['skill'] == entry, 'dispatcher.scope',
                       'main scope required' if main else 'feedback-address scope required' if address else
-                      'feedback-reply scope required' if reply else 'feedback-read scope required')
+                      'feedback-reply scope required' if reply else
+                      'CI observation scope required' if ci else 'feedback-read scope required')
     admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
                       'installed main requires the separately pinned workflow-result API' if main else
                       'installed feedback-address requires the separately pinned workflow-result API' if address else
                       'installed feedback-reply requires the separately pinned workflow-result API' if reply else
+                      'installed CI observation requires the separately pinned workflow-result API' if ci else
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = (MainTransport if main else FeedbackAddressTransport if address else
+    transport_type = (CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
                       FeedbackReplyTransport if reply else FeedbackReadTransport)
     transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
@@ -320,6 +350,11 @@ def dispatch(context, engine, *, retained_root=None):
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
                 invocation=copy.deepcopy(inputs.get('invocation')), repository=repository,
                 transport=transport, install=install)
+        elif ci:
+            prepared = dk_ci.preflight(request=copy.deepcopy(inputs['request']),
+                configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
+                invocation=copy.deepcopy(inputs.get('invocation')), options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
+                repository=repository, transport=transport, install=install)
         else:
             prepared = dk_pr_feedback.preflight(entry, request=copy.deepcopy(inputs['request']),
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),

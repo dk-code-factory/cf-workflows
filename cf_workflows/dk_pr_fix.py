@@ -491,7 +491,24 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
         # without supplied skills needs only the initial installation check.
         specialized = None
         if any(item['skills'] for item in skills.session_plan(result)['occurrences']):
-            specialized = skill_installation.prepare(result, install, namespace, effective_roots, inputs, entry)
+            # The internal selected transport already retained a generated-host
+            # capture. A refusal cannot fall through to legacy specialization.
+            project = getattr(type(transport), '_selected_specialization', None)
+            if callable(project):
+                try:
+                    selected = project(transport, result, inputs=inputs, entry=entry)
+                except RuntimeError as error:
+                    raise ValueError(str(error)) from None
+                admission.require(isinstance(selected, dict) and
+                    selected.get('kind') == 'installed_selected_skill_projection',
+                    'custom.skills', 'selected projection is unavailable')
+                prepared['selected_specialization'] = selected
+                prepared['inputs'] = selected['inputs']
+                prepared['installation'] = {'root': selected['root'], 'entry': entry,
+                    'source_closure_digest': closure, 'specialization_digest': selected['manifest']['key'],
+                    'certified': False}
+            else:
+                specialized = skill_installation.prepare(result, install, namespace, effective_roots, inputs, entry)
     except (ValueError, OSError, KeyError) as error:
         return _reject(result, 'custom.skills', str(error))
     if specialized is not None:
