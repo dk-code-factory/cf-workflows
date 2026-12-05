@@ -321,6 +321,34 @@ class Capture(Fixture):
                 self.assertEqual(interval, .7)
                 signal.setitimer(signal.ITIMER_REAL, 0)
 
+    def test_actual_failure_capture_cannot_swallow_deadline_and_continue_io(self):
+        class PrimaryCase(unittest.TestCase):
+            def runTest(inner): inner.fail('actual failure capture original sentinel')
+        inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
+        c.cleanup_end = time.monotonic() + .08
+        controller_log = c.base / 'controller.log'; controller_log.write_bytes(b'original controller bytes')
+        material_calls, later_io = [], []
+        def material(_label):
+            material_calls.append(signal.getitimer(signal.ITIMER_REAL)[0]); signal.pause()
+        def runtime(_label): later_io.append(('runtime_snapshot', time.monotonic()))
+        opened = Path.open
+        def observed_open(path, *args, **kwargs):
+            if path == controller_log: later_io.append(('controller.log', time.monotonic()))
+            return opened(path, *args, **kwargs)
+        result = unittest.TestResult(); before = time.monotonic()
+        with self.no_runtime(), patch.object(c, 'capture_materials', side_effect=material), \
+                patch.object(c, 'runtime_snapshot', side_effect=runtime), patch.object(Path, 'open', observed_open), \
+                patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
+        self.assertIn('actual failure capture original sentinel', result.failures[0][1])
+        self.assertEqual(len(material_calls), 1); self.assertLess(material_calls[0], .2)
+        self.assertLess(time.monotonic() - before, .5)
+        self.assertEqual(later_io, [], 'actual parent continued evidence I/O after its retained deadline')
+        self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
+        self.assertEqual(controller_log.read_bytes(), b'original controller bytes')
+        self.assertFalse(c.temp.allowed); self.assertIsNotNone(c.preserve_reason)
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+
     def test_alarm_restoration_and_expired_allowance_do_not_allocate_new_time(self):
         c = self.make(); handler = lambda *_: None
         signal.signal(signal.SIGALRM, handler); signal.setitimer(signal.ITIMER_REAL, 1, .7)
