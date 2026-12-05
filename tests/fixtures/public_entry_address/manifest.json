@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "entry": "dk-pr-feedback-address",
+  "workflow": "workflows/feedback-address.yml",
+  "skills": [
+    "read-feedback",
+    "reconcile-decisions",
+    "address-feedback"
+  ],
+  "work_seconds": 45,
+  "cleanup_seconds": 15,
+  "cap_seconds": 60,
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "alignment_gate",
+    "claim",
+    "native_accept",
+    "task_status",
+    "claim",
+    "native_accept",
+    "task_status",
+    "claim",
+    "native_accept",
+    "task_status",
+    "decisions_gate",
+    "decisions_status",
+    "coverage",
+    "completion"
+  ],
+  "original_contract_sha256": "53c9e1e01be7c5c1b1638d22b1b0153f96b916160504940487d051dfd8e8c752",
+  "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
+  "files": {
+    "README.md": "de30f2f99ee2c386983d9eb895848694aee4f71ac3b675a771734f2c6fb80f4a",
+    "contract.json": "6a21a27e93af830c5bfbbfa99f2747ec00cb0f2ba5510b780f2304c5c6dfde5f",
+    "terminal_codex.py": "48a33bf8384859942adaa6d3df15a183f5516da180b3e9e8e1dafc8e3257a3c4"
+  }
+}

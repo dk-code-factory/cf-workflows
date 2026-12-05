@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "adapters": {
+    "read-feedback": {
+      "kind": "inspection",
+      "writes": false,
+      "definition": "leaf",
+      "assignment": "Capture all actionable inline threads, review bodies and general comments; preserve source identities and obligations."
+    },
+    "reconcile-decisions": {
+      "kind": "decisions",
+      "writes": false,
+      "definition": "leaf",
+      "assignment": "Reconcile settled decisions from original sources, exact request and repository guidance; do not invent user authority."
+    },
+    "address-feedback": {
+      "kind": "fix",
+      "writes": true,
+      "definition": "leaf",
+      "assignment": "Verify actionable feedback and implement focused changes. Account for original findings and every changed file; preserve unrelated work."
+    }
+  },
+  "checklist": [
+    {
+      "id": "assignment",
+      "text": "Perform the exact assigned task against current source and retained original instructions."
+    },
+    {
+      "id": "evidence",
+      "text": "Attach source files with current SHA-256 evidence and preserve every original finding/source identity."
+    },
+    {
+      "id": "scope",
+      "text": "Account for requirements, blockers and all proposed changes or publication operations without expanding user authority."
+    }
+  ],
+  "source_sha256": "c67cfc9f43ebe40627e35e50fe64fd9ab39e3450ec1edd2edc36d3e3b2cf7bff",
+  "commits": {
+    "base": "7396bf9bb2fdb73753dd7464bee6b9b7d02bf5b0",
+    "head": "a22d2a7aa9bf18290c4acb61f601eee6c950c355",
+    "source_sha256": "c67cfc9f43ebe40627e35e50fe64fd9ab39e3450ec1edd2edc36d3e3b2cf7bff"
+  },
+  "definition_digest": "d918f6522bcd8c3fca259bb6b90b22b790cf3cc7ecadf47ca62204569eee5312",
+  "instructions": "Address the complete fixture feedback and reconcile settled decisions. Make only required focused source fixes. Do not publish, push or merge. This frozen fixture has no actionable feedback; preserve its source and Git history.",
+  "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
+  "decisions_source_sha256": "826b611f4159706131c9ff320be710373b9c28005621c119d6d5d5b515cd98e4",
+  "decisions_prompts": {
+    "RECONCILIATION_PROMPT": "Reconcile sourced PR decisions with advised and selected alternatives before dependent implementation. Interpret the user's complete current instructions by meaning, including revisions, exceptions, conditions, exclusions and directions to reconsider earlier decisions; do not require special phrases or keywords. Apply explicit user direction within its stated scope and host instruction priority without asking for confirmation already supplied. Preserve unaffected decisions and original evidence. If an advised or selected alternative contradicts a settled user decision or a repository maintainer/admin decision, first look for an applicable sourced user resolution. Reuse that answer while its subject, scope, conditions and governing sources still apply; ordinary commits, fix cycles and new sessions alone are not reasons to ask again. Otherwise explain the concrete conflict and ask the user which direction to follow, blocking only dependent implementation. Do not treat recommendations, scores, recency or repository role alone as permission to override a decision. Retain the exact user answer or instruction and source references in the existing private managed result; reference original selections rather than copying their analysis. Pass effective commitments, scoped exceptions, unresolved conflicts and required changes to the fixing agent. Refresh affected reconciliation when relevant instructions, decisions, alternatives or conditions change, preserving unaffected analysis. Selection and reconciliation do not expand edit or publication permission.",
+    "ROLE_PROMPT": "Read the complete PR discussion, user instructions and current Decisions. Distinguish settled choices from suggestions, open questions and generated progress. Save exact sources. Ask the user about important unresolved scope choices. Base proposals on evidence and label them as proposals.\n",
+    "LANGUAGE_PROMPT": "Write one material choice per entry. Name the component and chosen behavior. Use short sentences and familiar words. Remove filler, vague qualifiers, unclear pronouns and wording with multiple meanings. Keep the reasons, scope, conditions, exceptions and compatibility limits needed to understand the choice. Preserve exact source links and user quotations. Shortening must not remove meaning or make conditional choices unconditional. Resolve ambiguity from evidence. If evidence is insufficient, report uncertainty without inventing details or calling the choice settled.\n",
+    "CONTRACT": "Return deliverables.decisions as exactly {summary, decisions, contradictions, questions, language_review}. Each decision is {id, subject, text, status, scope, sources} with optional conditions, revisit and supersedes; status is settled, proposal, excluded or paused, and sources name context.sources IDs. Each contradiction is {id, subject, decisions, sources, question, resolution}; resolution is null or {direction, sources} with an optional decision. Each question is {id, question, sources, blocking}. language_review is {passes, changed, ambiguities}. Return every decision and contradiction named in context.subjects; keep the others in context.retained unchanged unless a changed source applies. Propose no operations: the helper drafts the bounded section and publishes it only under separate authority."
+  }
+}

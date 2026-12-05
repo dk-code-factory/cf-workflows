@@ -228,6 +228,46 @@ class Closure:
                     raise ValueError('known evidence directory entry limit')
         return sorted(entries)
 
+    def reconciliation(self, path, known_ledgers):
+        """Only the original decisions Record, bound to its genuine claim ledger."""
+        from tests import dk_pr_fix as _helpers  # noqa: F401
+        from prfix import decisions
+        match = re.fullmatch(r'([0-9a-f]{64})\.reconciliation\.sqlite', path.name)
+        if not match or match[1] + '.sqlite' not in known_ledgers:
+            raise ValueError('unbound reconciliation coordinate')
+        target = self.backup(path, 'reconciliation-' + path.name)
+        with closing(sqlite3.connect(':memory:')) as expected:
+            for statement in decisions.SCHEMA.split(';'):
+                expected.execute(statement)
+            schema = expected.execute("SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name").fetchall()
+        with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
+            actual = list(self.query(db, "SELECT type,name,tbl_name,CASE WHEN length(CAST(sql AS BLOB))<=1048576 THEN sql END FROM sqlite_master ORDER BY type,name"))
+            if actual != schema or next(self.query(db, 'PRAGMA user_version'))[0] != decisions.SCHEMA_VERSION:
+                raise ValueError('reconciliation schema differs from original Record')
+            values = {}
+            for table in ('meta', 'results', 'answers'):
+                columns = [row[1] for row in self.query(db, 'PRAGMA table_info(' + table + ')')]
+                projection = ','.join('CASE WHEN length(CAST("' + name + '" AS BLOB))<=1048576 THEN "' + name + '" END' for name in columns)
+                records = []
+                for row in self.query(db, 'SELECT ' + projection + ' FROM ' + table):
+                    if any(v is None for v in row):
+                        raise ValueError('oversized reconciliation cell')
+                    value = dict(zip(columns, row)); self.scan(self.decode(admission.canonical(value)))
+                    records.append(value)
+                values[table] = records
+            meta = {row['key']: row['value'] for row in values['meta']}
+            meta.pop('request_baseline', None)  # Original helper-managed discussion baseline.
+            logical = meta.get('logical_run', '')
+            if (set(meta) != {'suite','kind','logical_run','pr'} or meta['suite'] != decisions.SUITE
+                    or meta['kind'] != decisions.LEDGER_KIND or not isinstance(logical, str)
+                    or hashlib.sha256(logical.encode()).hexdigest() != match[1]):
+                raise ValueError('reconciliation metadata differs')
+        ledger = owned_file(path.with_name(match[1] + '.sqlite'), self.base)
+        with closing(sqlite3.connect(ledger.as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
+            if list(self.query(db, 'SELECT id,pr FROM groups')) != [(logical, meta['pr'])]:
+                raise ValueError('reconciliation belongs to another original claim ledger')
+        return target
+
     def capture(self, engine_source, root_id=None):
         engine = self.backup(engine_source, 'engine.sqlite')
         with closing(sqlite3.connect(engine.as_uri() + '?mode=ro', uri=True, timeout=0)) as database:
@@ -261,8 +301,18 @@ class Closure:
             if not re.fullmatch(r'[0-9a-f]{64}(?:\.request)?\.json', path.name):
                 raise ValueError('unexpected preparation receipt coordinate')
             self.copy_json(path, 'preparation-' + path.name); preparations.append(path.name)
-        ledgers = []
+        ledgers, reconciliations = [], []
         for path in self.known_directory(self.namespace / 'runs'):
+            if re.fullmatch(r'[0-9a-f]{64}\.reconciliation\.sqlite', path.name):
+                self.reconciliation(path, self.logical_runs | set(self.request_coordinates))
+                reconciliations.append(path.name)
+                continue
+            if re.fullmatch(r'[0-9a-f]{64}\.reconciliation\.sqlite-(?:wal|shm|journal)', path.name):
+                main = path.with_name(path.name.rsplit('-', 1)[0])
+                if main.name[:64] + '.sqlite' not in self.logical_runs | set(self.request_coordinates):
+                    raise ValueError('unbound reconciliation sidecar')
+                owned_file(main, self.base)
+                continue  # Consistent SQLite backup above owns committed WAL content.
             if re.fullmatch(r'[0-9a-f]{64}\.sqlite-(?:wal|shm|journal)', path.name):
                 continue  # Captured consistently through SQLite backup, never copied raw.
             if not re.fullmatch(r'[0-9a-f]{64}\.sqlite', path.name):
@@ -313,5 +363,7 @@ class Closure:
             'references': sorted(self.references), 'files': self.files,
             'bytes': self.bytes, 'nodes': self.nodes, 'rows': self.rows,
             'directory': str(self.target), 'status': 'captured', 'engine_database': str(engine)}
+        if reconciliations:
+            result['reconciliations'] = reconciliations
         (self.target / 'closure.json').write_bytes(admission.canonical(result)); self.check()
         return result
