@@ -1499,7 +1499,7 @@ def native_agent(raw, path):
     fields(raw, path, (), ('model', 'reasoning_effort'))
     if 'model' in raw:
         model = text(raw['model'], path + '.model', 512)
-        require(model == model.strip() and not any(ord(char) < 32 for char in model)
+        require(model == model.strip() and not any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in model)
                 and '${' not in model and '{{' not in model, path + '.model',
                 'must be a nonempty literal model without controls or expressions')
     if 'reasoning_effort' in raw:
