@@ -155,3 +155,14 @@ canonical guardian bytes are reused without a Go build or image build/pull.
 Any actual attempt requires S24 merge, bound production-tree identity, a signed
 clean fixture freeze and separate root authorization; no runtime is authorized
 by pure preparation or this file.
+
+Current post-history source pin requires merged AW `892388848493d3b76b6b58beb7bb285e7b3100c4`
+(version `0.2.15`, canonical source fingerprint
+`b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`). The reviewed strict scoped fixture,
+including its seed snapshot handoff correction, is preserved exactly from CF014a.
+AgentOutputContract source remains byte-identical to its historical 8b910 citation.
+Earlier actual shipping/A/audit/B records retain their original source/status;
+failed B and diagnostic evidence are preserved. No new artifact, actual component
+or runtime qualification is provided. A new canonical CLI/keyed bundle and fresh
+separately authorized components remain required; image/native contracts and
+execution guards are unchanged.

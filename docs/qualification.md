@@ -206,13 +206,17 @@ no-skill path.
 
 ### Delivered source capabilities
 
-The development build pins Agent Workflow
-`6770f5cc3c0960a6e178c729c60e02aac7ebbc49` (embedded version `0.2.15`), recorded
-in the [current development pin](packaging.md#current-development-engine-pin).
-Existing fixture evidence keeps its recorded source attribution; this pin change
-supplies no new fixture or released-runtime qualification. The optional completed
-container revalidation from [PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334)
-requires a separate helper declaration; this pin makes no speed claim. That source contains:
+The development build pins actual merged Agent Workflow `892388848493d3b76b6b58beb7bb285e7b3100c4`
+(version `0.2.15`), canonical source fingerprint
+`b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. The [current development pin](packaging.md#current-development-engine-pin)
+records source identity and reviewed prerequisites #376–#378. Completed history
+matches declared `StepReuse` provenance and prior-step bindings; current effectful
+inspection/admission and native contracts remain unchanged. The source pin and
+its deterministic tests supply no new CLI/bundle, external component result,
+provider/controller run or released-runtime qualification. Existing successful
+and failed evidence retains its original source/status. New artifact, shipping,
+G3 and remaining public/component qualifications require separate authorization.
+That source contains:
 
 | Delivered upstream issue | Capability in the pinned source | Evidence boundary |
 | --- | --- | --- |

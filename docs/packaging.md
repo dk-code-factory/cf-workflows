@@ -17,36 +17,39 @@ certified. Runtime qualification remains blocked.
 
 ## Current development engine pin
 
-The descriptor and development builder pin Agent Workflow source
-`6770f5cc3c0960a6e178c729c60e02aac7ebbc49`, whose embedded version is `0.2.15`.
-Its exact archived-source fingerprint is
-`bf6ddfd28a9e6abcb048c5310cc2bc23d9964aab6df12df61a87742454576723`.
-Its Git tree is `e78b26a8300db449ad1e8a7cfd8b27a54fbd724a`.
-This adds the optional two-operation completed-container revalidation declaration
-from [PR #334](https://github.com/dk-code-factory/agent-workflow/pull/334).
-Workflows without the declaration retain serial validation and their existing
-contract hashes. The helper opt-in and an actual component speed measurement
-remain separate changes. It also includes declared workflow-result readback from
-[PR #333](https://github.com/dk-code-factory/agent-workflow/pull/333), following
-the authenticated runtime component API from
-[PR #332](https://github.com/dk-code-factory/agent-workflow/pull/332).
-The embedded version remains `0.2.15`; the descriptor and generated closure
-therefore keep their existing bytes. This pin supplies the revalidation API
-prerequisite; it does not opt in the shared helper or establish runtime qualification.
-The source commit and fingerprint identify the required tree; the version string
-alone does not.
+The descriptor and development builder pin actual merged Agent Workflow
+`892388848493d3b76b6b58beb7bb285e7b3100c4` (embedded version `0.2.15`), Git tree
+`96a4175d0f9f7e36a1e6eaf05522916e16f81161`. Its canonical all-source/mode
+fingerprint is `b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. The entire tree equals reviewed
+`961f1ee65565848e7dfaa0920604000792d696c4`; the actual merge identity is
+recorded independently. The implementation packet's separate inventory hash is
+not the release-builder fingerprint.
 
-Earlier recorded package and fixture evidence retains its original source
-attribution, including the prior merged result-API source
-`8c2fb3e84270917da1496b449a0c30cba7b4491c` (`0.2.15`) and
-`27d643fe37fdf35b7b8107657ef93c30e6bdcb5d`
-(`0.2.15`) build/component receipts, the prior `a9de1b419603f18093b8fd31f098bcc2984e3b9d`
-(`0.2.14`) component receipts and `63c5cde219c723439f089cf715ec61ca3c0fb1b8`
-(`0.2.12`) in
-[installed configuration](installed-configuration.md). Updating the pin does not
-rerun or relabel that evidence. Pin identity and bounded build/cache/CLI checks
-remain separate from package, controller, workflow and released-runtime
-qualification. No released artifact is qualified by this pin update.
+This includes [PR #378](https://github.com/dk-code-factory/agent-workflow/pull/378),
+which validates retained completed native `StepReuse` provenance against the
+declared parsed step and bound prior-step parameters, plus
+[PR #377](https://github.com/dk-code-factory/agent-workflow/pull/377), which avoids
+a duplicate helper-bundle check within one admitted launch, and retained
+succeeded-native history reads from [PR #376](https://github.com/dk-code-factory/agent-workflow/pull/376).
+CURRENT inspection/admission, sealed native/assignment contracts and lifecycle
+guards remain intact. Source capabilities and deterministic tests establish no
+new external runtime result or measured application speedup.
+
+This source pin supplies no CLI, keyed guardian bundle, controller/provider run
+or runtime qualification. A new canonical source-bound CLI/bundle build requires
+separate authorization after the signed source freeze. Fresh minimum shipping
+cases and G3 seed, original stopped audit and separately authorized reuse remain
+required, followed by the other required public/component boundaries. The A
+cold-controls consumer names this same merged commit; its actual selectors remain
+unrun on this pin and require a new exact-test/artifact binding.
+
+Prior shipping, A, independent committed-WAL audit, failed B and diagnostics keep
+their original CF014a/AWebde (or earlier CF452a/8847 and AW8b910) source/status.
+The old failed B authority and incomplete cleanup are never promoted or reused.
+The previous `6770f5cc3c0960a6e178c729c60e02aac7ebbc49` pin and preceding
+build/component receipts remain historical. No old result is relabeled, repeated
+or turned into qualification by this source change. Broader supported profiles,
+public execution and complete issue12/16 qualification remain separate.
 
 ## Descriptor
 
@@ -58,7 +61,7 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
 - `engine-version: 0.2.15` matches the exact merged development source
-  `6770f5cc3c0960a6e178c729c60e02aac7ebbc49`, as recorded
+  `892388848493d3b76b6b58beb7bb285e7b3100c4`, as recorded
   [above](#current-development-engine-pin). Release and runtime qualification
   remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -231,7 +234,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`6770f5cc3c09`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`892388848493`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
 #227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
