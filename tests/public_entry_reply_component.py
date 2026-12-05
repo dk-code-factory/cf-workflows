@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sqlite3
 import signal
+import stat
 import time
 from cf_workflows import admission
 from tests import public_entry_reply_fixture as fixture
@@ -86,12 +87,53 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
         self.capture_provider_witness('failure-before-cleanup')
         return super().capture_failure_evidence()
 
+    def provider_turns(self, records):
+        names=('reply-responder.jsonl','reply-audience.jsonl')
+        if (len(records)!=2 or tuple(r.get('name') for r in records)!=names
+                or any(r['status']!='captured' or not r.get('complete') for r in records)):
+            raise ValueError('complete fixed provider captures required')
+        turns=[]
+        with self.bounded(self.phase_end()):
+            directory=self.directory(self.evidence)
+            try:
+                if identity(os.fstat(directory))!=self.evidence_identity:
+                    raise ValueError('provider evidence destination changed')
+                for record in records:
+                    path=Path(record['path'])
+                    if path.parent!=self.evidence or not path.name.startswith('reply-provider-') or not path.name.endswith('.raw'):
+                        raise ValueError('fixed private provider copy required')
+                    fd=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=directory)
+                    with os.fdopen(fd,'rb') as stream:
+                        before=os.fstat(stream.fileno());raw=stream.read(1048577);after=os.fstat(stream.fileno())
+                    if (not stat.S_ISREG(before.st_mode) or before.st_nlink!=1
+                            or identity(before)[2:]!=(os.getuid(),os.getgid(),0o400)
+                            or before!=after or len(raw)!=record['bytes'] or fixture.digest(raw)!=record['sha256']
+                            or len(raw)>1048576 or not raw.endswith(b'\n') or len(raw.splitlines())!=1):
+                        raise ValueError('immutable complete provider JSON record required')
+                    turns.append(admission.load_json(raw))
+                if identity(os.stat(self.evidence,follow_symlinks=False))!=self.evidence_identity:
+                    raise ValueError('provider evidence detached')
+            finally:os.close(directory)
+        return turns
+
     def capture_stable(self, label):
         try: return super().capture_stable(label)
         finally:
             records=self.capture_provider_witness('poststop-'+label)
-            if len(records)!=2 or any(r['status']!='captured' or not r.get('complete') for r in records):
-                self.deny('reply-poststop-provider-witness-incomplete')
+            validation={'label':label,'status':'error'}
+            self.receipt.setdefault('reply_poststop_validations',[]).append(validation)
+            try:
+                turns=self.provider_turns(records)
+                expected=self.reply_barrier_provider
+                if (set(expected)!={'reply-responder.jsonl','reply-audience.jsonl'}
+                        or any(turn!=expected[record['name']] for record,turn in zip(records,turns))
+                        or turns[0]['report_emitted'] is not True or turns[1]['report_emitted'] is not False
+                        or turns[1]['report'] is not None):
+                    raise ValueError('provider role/claim/turn/report differs from accepted barrier')
+                validation.update(status='validated',sha256=[record['sha256'] for record in records])
+            except Exception as error:
+                validation['error_type']=type(error).__name__
+                self.deny('reply-poststop-provider-witness-invalid')
 
     def require_one_root(self, snapshot, run_id):
         self.case.assertEqual([r['id'] for r in snapshot['roots']],[run_id])
@@ -99,11 +141,7 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
         self.case.assertEqual(snapshot['admission_root_ids'],[run_id])
 
     def barrier_evidence(self, label, run_id):
-        turns = []
-        for record in self.capture_provider_witness('barrier-'+label):
-            self.case.assertEqual(record['status'],'captured',record);self.case.assertIs(record['complete'],True)
-            raw = Path(record['path']).read_bytes();self.case.assertEqual(fixture.digest(raw),record['sha256'])
-            [turn] = [admission.load_json(line) for line in raw.splitlines()];turns.append(turn)
+        turns = self.provider_turns(self.capture_provider_witness('barrier-'+label))
         responder,audience = turns
         self.case.assertIs(responder['report_emitted'],True);self.case.assertIs(audience['report_emitted'],False)
         self.case.assertIsNone(audience['report'])
@@ -151,6 +189,9 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
             self.case.assertEqual(rows(ledger,table),[])
         self.case.assertEqual(len(rows(ledger,'submissions')),1)
         self.snapshot_witness('live')
+        # Pin only after genuine engine/helper/claim/intent associations passed.
+        self.reply_barrier_provider={name:admission.load_json(admission.canonical(turn))
+            for name,turn in zip(('reply-responder.jsonl','reply-audience.jsonl'),turns)}
         return {'claims':claims,'reports':reports,'intents':intents,'workers':sorted(workers),'messages':sorted(m['id'] for m in messages.values()),
                 'operations':Counter(a['input'].get('operation','native_accept') for a in actions)}
 
