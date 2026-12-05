@@ -104,6 +104,19 @@ class ReplyRuntimeProtocol(ReplyHelper):
             self.assertEqual(observed['report_emitted'],emitted)
             if not emitted: self.assertIsNone(observed['report']);self.assertEqual(endpoint.state,'held')
 
+    def test_original_thread_role_controls_refuse_wrong_scope_before_turn(self):
+        for role in ('leaf','audience'):
+            endpoint=self.endpoint.Endpoint(self.root);endpoint.state='thread'
+            params={'cwd':str(self.root),'approvalPolicy':'never','sandbox':'read-only',
+                    'model':'configured-model','baseInstructions':'\n\n'+fixture.CONTRACT['role_instructions'][role]}
+            for key,value in (('sandbox','danger-full-access'),('approvalPolicy','always'),
+                              ('cwd',str(self.base)),('baseInstructions','arbitrary role')):
+                with self.subTest(role=role,injury=key),self.assertRaises(ValueError):
+                    endpoint.handle({'id':8,'method':'thread/start','params':{**params,key:value}})
+            frames=endpoint.handle({'id':8,'method':'thread/start','params':params})
+            self.assertEqual(endpoint.fixed_role,role);self.assertEqual(endpoint.state,'turn')
+            self.assertEqual(frames,[{'id':8,'result':{'thread':{'id':endpoint.thread}}}])
+
     def test_wrong_role_definition_claim_grant_source_checklist_and_intent_refuse(self):
         changes=[('claim',lambda a:a.update(claim='claim_bad')),('instructions',lambda a:a.update(instructions='other')),
             ('grant',lambda a:a.update(authorization={})),('invocation',lambda a:a.update(invocation=True)),
@@ -167,18 +180,32 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         self.assertEqual(tuple(self.ledger.db.execute('SELECT state,receipt FROM publication_intents').fetchone()),('prepared',''))
         self.assertFalse(self.plan_value['options']['permissions']['resolve_threads'])
         self.assertNotIn('resolve_thread',self.plan_value['authorizations'])
+        print('PURE_REPLY_BARRIER '+json.dumps({'scaffolding_agent':AGENT,'execute_operations':self.executed,
+            'phases':self.phases,'command_count':len(self.calls),'transcript_sha256':fixture.digest((fixture.ROOT/'expected-gh.json').read_bytes()),
+            'plan':self.plan_ref,'claims':claims,'intent':self.prepared,
+            'responder_assignment':self.assignment,'audience_assignment':self.audience},sort_keys=True))
 
     def test_missing_grant_disabled_permission_and_unaccepted_draft_cannot_prepare(self):
         self.setup_reply();proposal=self.accept_responder()
-        for injury in ('grant','permission','draft','source'):
+        for injury in ('grant','permission','draft','source','workspace'):
             plan=copy.deepcopy(self.plan_value);changed=copy.deepcopy(proposal)
             if injury=='grant':del plan['authorizations']['reply']
             elif injury=='permission':plan['options']['permissions']['reply_to_feedback']=False
             elif injury=='draft':changed['payload']['body']='unaccepted draft'
-            else:changed['source']['version']='0'*64
+            elif injury=='source':changed['source']['version']='0'*64
+            else:(self.root/'source.txt').write_text('changed source')
             with self.subTest(injury=injury),self.assertRaises((PublicationError,ValueError)):
                 action.dispatch('publication_prepare',self.root,self.provider,self.ledger,plan,{'proposal':changed})
             self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM publication_intents').fetchone()[0],0)
+
+    def test_foreign_publication_or_task_cannot_claim_the_prepared_audience(self):
+        self.held()
+        for inputs in ({'publication':'foreign','task':'publication_audience'},
+                       {'publication':self.prepared['id'],'task':'other-audience'}):
+            with self.subTest(inputs=inputs),self.assertRaises((PublicationError,ValueError)):
+                action.dispatch('claim',self.root,self.provider,self.ledger,self.plan_value,inputs)
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0],2)
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0],1)
 
     def test_default_address_reply_literal_routing_and_unbound_runtime_refusal(self):
         self.assertIs(FeedbackBoundary.public_fixture(None),original)
