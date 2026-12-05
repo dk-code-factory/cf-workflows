@@ -477,7 +477,7 @@ class Prepare(Fixture):
         names = ('_HEADING', '_FENCE', '_CODE', '_LABEL', 'VALIDATION', 'REPRODUCTION', '_REF', '_URL_REF',
                  '_CLOSING', '_QUALIFIED_REF', '_CLOSING_ELSEWHERE', '_CODE_LINK', '_PATH_LINE', '_ATTRIBUTION', '_TRAILER', '_MARKER', '_SHA', '_BOT',
                  '_names', 'git', '_bounded', '_source', '_strip_code', '_heading', 'headings', '_front_matter', '_form_labels',
-                 'local_changes', '_identity', '_history', '_labels', '_check_sections', '_settled', '_check_text',
+                 '_raw_source', '_untracked_digest', 'local_changes', '_identity', '_history', '_labels', '_check_sections', '_settled', '_check_text',
                  '_check_layout', '_items', '_check_message', 'check_result', 'MAX_SOURCE', 'MAX_PATCH',
                  'MAX_ITEMS', 'HISTORY', 'PR_TEMPLATES', 'ISSUE_TEMPLATES')
         for name in names:
@@ -487,6 +487,39 @@ class Prepare(Fixture):
             self.assertEqual({key: drafting.ENTRIES[name][key] for key in ('adapter', 'actions', 'options',
                                                                            'role_prompt')},
                              {key: entry[key] for key in ('adapter', 'actions', 'options', 'role_prompt')})
+
+
+    def test_shared_local_reader_preserves_default_and_retains_the_same_raw_bytes(self):
+        import base64
+        import os
+        from prfix.core import canonical
+        (self.root / 'code.py').write_bytes(b'staged original\x00change\n')
+        git(self.root, 'add', 'code.py')
+        (self.root / 'code.py').write_bytes(b'unstaged original\xffchange\n')
+        (self.root / 'untracked.bin').write_bytes(b'original raw\x00\xffbytes\n')
+        os.link(self.root / 'untracked.bin', self.root / 'readable-hardlink.bin')
+        (self.root / 'literal-link').symlink_to('missing-literal-target')
+        raw_name = os.fsencode(self.root) + b'/non-utf8-\xff'
+        with open(raw_name, 'wb') as handle:
+            handle.write(b'non-UTF8 filename input\n')
+        before = (self.root / '.git/index').read_bytes()
+        original = library.local_changes(self.root)
+        self.assertEqual(original, drafting.local_changes(self.root))
+        self.assertEqual(set(original), {'head', 'staged', 'unstaged', 'untracked', 'paths', 'truncated', 'content'})
+        retained = library.local_changes(self.root, retain_untracked=True)
+        self.assertEqual(retained, drafting.local_changes(self.root, retain_untracked=True))
+        self.assertEqual({k:v for k,v in retained.items() if k != 'raw'}, original)
+        evidence = canonical(retained)
+        rows = {base64.b64decode(row['path_base64']):row for row in retained['raw']['untracked']}
+        self.assertEqual(base64.b64decode(rows[b'untracked.bin']['content']['data']), b'original raw\x00\xffbytes\n')
+        self.assertEqual(base64.b64decode(rows[b'literal-link']['content']['data']), b'missing-literal-target')
+        self.assertEqual(rows[b'literal-link']['kind'], 'symlink')
+        self.assertIn(b'non-utf8-\xff', rows)
+        (self.root / 'untracked.bin').unlink()
+        self.assertEqual(base64.b64decode(json.loads(evidence)['raw']['untracked'][
+            next(i for i,r in enumerate(retained['raw']['untracked']) if base64.b64decode(r['path_base64']) == b'untracked.bin')
+        ]['content']['data']), b'original raw\x00\xffbytes\n')
+        self.assertEqual((self.root / '.git/index').read_bytes(), before)
 
 
 class InstalledPreflight(PreflightFixture):

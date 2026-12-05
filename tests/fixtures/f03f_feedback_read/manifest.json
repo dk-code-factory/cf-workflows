@@ -165,7 +165,7 @@
     "runtime/dk_pr_fix.py": "aece73f8d7d65ace16f7b5ba428edada1bddf65889de95658c8f86ff61437941",
     "runtime/dk_pr_publish.py": "291baf9350cc767222b13ae326329e34636815beb6ef724d8535751077da65cd",
     "runtime/dk_pr_review.py": "16b81815e1960d0e1e5260530390c74f943a14e56dd8259fe6e2ca83d3ed9a80",
-    "runtime/drafting.py": "0db63e4e3505269fe7e554419b92b5add90d3f85198c66349ab257723bfdd633",
+    "runtime/drafting.py": "1afa6e47339991684979f23444f025ff0ec8cbbb6b02c6d16fa90481a3e6bb9f",
     "runtime/entries.py": "4cd8a2818c536c9f2957f58b9773298ae2cdfc8711bf0fb3b02bb50f46470d56",
     "runtime/entry_inspection.py": "083986fd0dcccf35f57bf7983dc5ff006a286dcf0d7e51ea518e551963a2654a",
     "runtime/installed_admission.py": "af6fbdec3ff02acc32a948453ba336ce2a5f78f783d5a1ed4fda7cd60c8e6007",
