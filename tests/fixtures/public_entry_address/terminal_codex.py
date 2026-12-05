@@ -91,7 +91,11 @@ def append(workspace, observation):
         raise ValueError('private original observation directory required')
     directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        fd = os.open('codex-terminal.jsonl', os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=directory)
+        flags = os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
+        try:
+            fd = os.open('codex-terminal.jsonl', flags | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
+        except FileExistsError:
+            fd = os.open('codex-terminal.jsonl', flags, dir_fd=directory)
         with os.fdopen(fd, 'r+b') as stream:
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             before = os.fstat(stream.fileno())
