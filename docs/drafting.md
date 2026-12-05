@@ -302,3 +302,8 @@ This enables no public route, task/native execution, status, completion or
 publication. Generic actions and continuations refuse the new target.
 Typed repository recovery, the complete original main/task graph lifecycle,
 actual public/native qualification and repository issue drafting remain owed.
+
+Repository commit-message preparations retain their existing nullable protocol
+run through backup, verification, restore and upgrade. Recovery recognizes only
+the exact canonical drafting ownership row and complete immutable plan/raw input
+associations; it neither reloads current source nor grants execution or readiness.
