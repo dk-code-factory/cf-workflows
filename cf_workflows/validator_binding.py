@@ -118,12 +118,15 @@ def resolve(key, task, roots):
     return roots[kind], rest
 
 
-def files(task, roots):
+def files(task, roots, *, _reader=None):
     """{key: text} for every readable file, read again and checked against its admitted digest."""
     result = {}
     for key, expected in task['readable'].items():
-        root, rel = resolve(key, task, roots)
-        content = admission.read_file(Path(root), admission.relative(rel, 'readable.' + key), 'readable.' + key)
+        if _reader is None:
+            root, rel = resolve(key, task, roots)
+            content = admission.read_file(Path(root), admission.relative(rel, 'readable.' + key), 'readable.' + key)
+        else:
+            content = _reader(key, expected)
         if hashlib.sha256(content).hexdigest() != expected:
             raise BindingError('readable file changed since admission: ' + key)
         try:
@@ -133,9 +136,9 @@ def files(task, roots):
     return result
 
 
-def validate_inputs(task, roots):
+def validate_inputs(task, roots, *, _reader=None):
     """The `validate` job inputs; the whole task must fit the engine's task mailbox."""
-    inputs = {'prompt': PROMPT, 'input': {'assignment': task, 'files': files(task, roots)}}
+    inputs = {'prompt': PROMPT, 'input': {'assignment': task, 'files': files(task, roots, _reader=_reader)}}
     if len(admission.canonical(inputs)) > MAILBOX - MAILBOX_RESERVE:
         raise BindingError('validator assignment exceeds the engine task mailbox')
     return inputs

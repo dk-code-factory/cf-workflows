@@ -13,6 +13,7 @@ per-occurrence bindings and evidence checks that execution will consume.
 Baseline adapter texts and selection rules are adapted from the pinned portable
 PR-fix example (Agent Workflow, MIT; see licenses/agent-workflow-MIT.txt).
 """
+from contextvars import ContextVar
 import hashlib
 import json
 import os
@@ -405,10 +406,68 @@ def read_file(root, rel, path, limit=MAX_FILE):
     require(stat.S_ISREG(mode), path, 'resource is not a regular file: ' + rel)
     descriptor = os.open(current, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, 'rb') as stream:
-        require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), path, 'resource changed type: ' + rel)
+        observed = os.fstat(stream.fileno())
+        require(stat.S_ISREG(observed.st_mode), path, 'resource changed type: ' + rel)
         content = stream.read(limit + 1)
+        sink = _READ_OBSERVATION.get()
+        if sink is not None:
+            sink.append((root, rel, path, stat.S_IMODE(observed.st_mode), content))
     require(len(content) <= limit, path, 'resource exceeds byte bound: ' + rel)
     return content
+
+
+_READ_OBSERVATION = ContextVar('admission_read_observation', default=None)
+
+
+def _read_fact(root, rel, path):
+    require(_READ_OBSERVATION.get() is None, path, 'nested preparation read observation')
+    observations = []
+    token = _READ_OBSERVATION.set(observations)
+    try:
+        content = read_file(root, rel, path)
+    finally:
+        _READ_OBSERVATION.reset(token)
+    require(len(observations) == 1 and observations[0][:3] == (root, rel, path) and
+            observations[0][4] == content, path, 'preparation read observation differs')
+    return {'path': rel, 'source_mode': observations[0][3], 'bytes': content}
+
+
+def _read_value(fact, rel, path):
+    fields(fact, path, ('path', 'source_mode', 'bytes'))
+    require(fact['path'] == rel and type(fact['source_mode']) is int and
+            0 <= fact['source_mode'] <= 0o7777 and type(fact['bytes']) is bytes and
+            len(fact['bytes']) <= MAX_FILE, path, 'invalid preparation read fact')
+    return fact['bytes']
+
+
+def _acquire_reads(checks, roots):
+    """Drive only internal declared-read checks at their original read points."""
+    reads = []
+    try:
+        demand = next(checks)
+        while True:
+            root, rel, path = demand
+            fact = _read_fact(roots[root], rel, path)
+            reads.append(fact)
+            demand = checks.send(_read_value(fact, rel, path))
+    except StopIteration as result:
+        return result.value, reads
+
+
+def _replay_reads(checks, reads, path):
+    require(isinstance(reads, list), path, 'preparation reads must be an array')
+    position = 0
+    try:
+        demand = next(checks)
+        while True:
+            _, rel, where = demand
+            require(position < len(reads), where, 'missing preparation read fact')
+            content = _read_value(reads[position], rel, where)
+            position += 1
+            demand = checks.send(content)
+    except StopIteration as result:
+        require(position == len(reads), path, 'extra preparation read fact')
+        return result.value
 
 
 def link_targets(body):
@@ -490,49 +549,94 @@ def inside(root, rel, path):
     return resolved
 
 
-def follow(root, start, path, allowed=None, aliases=None):
-    """Transitive local Markdown closure from start files; returns {path: sha256}.
+def _follow_state(start, allowed, aliases):
+    return {'pending': list(start), 'found': {}, 'aliases': aliases, 'allowed': allowed, 'next': None}
 
-    With aliases (repository guidance), in-root symlinks are allowed and recorded
-    as {link: resolved}; elsewhere every symlink rejects.
-    """
-    found, pending = {}, list(start)
-    while pending:
-        rel = pending.pop()
-        if rel in found or (aliases and rel in aliases):
+
+def _follow_next(state, path):
+    while state['pending']:
+        rel = state['pending'].pop()
+        if rel in state['found'] or (state['aliases'] and rel in state['aliases']):
             continue
-        require(allowed is None or rel in allowed, path, 'incomplete resource closure: ' + rel)
-        require(len(found) + len(aliases or ()) < MAX_CLOSURE, path, 'resource closure exceeds bound')
+        require(state['allowed'] is None or rel in state['allowed'], path, 'incomplete resource closure: ' + rel)
+        require(len(state['found']) + len(state['aliases'] or ()) < MAX_CLOSURE,
+                path, 'resource closure exceeds bound')
+        state['next'] = rel
+        return rel
+    state['next'] = None
+    return None
+
+
+def _follow_step(state, fact, path):
+    require(isinstance(fact, dict), path, 'invalid closure fact')
+    kind = fact.get('kind')
+    require(isinstance(kind, str), path, 'invalid closure fact kind')
+    fields(fact, path, ('path', 'kind', *({'file': ('read',), 'alias': ('resolved',),
+                                        'directory': ()}.get(kind, ()))))
+    require(kind in ('file', 'alias', 'directory') and fact['path'] == state['next'] and
+            state['next'] is not None, path, 'closure fact differs from demanded path')
+    rel = relative(fact['path'], path)
+    if kind == 'alias':
+        require(state['aliases'] is not None, path, 'skill closure cannot contain aliases')
+        resolved = relative(fact['resolved'], path)
+        seen = {rel}
+        target = resolved
+        while target in (state['aliases'] or {}):
+            require(target not in seen, path, 'cyclic closure alias')
+            seen.add(target); target = state['aliases'][target]
+        require(target not in seen, path, 'cyclic closure alias')
+        state['aliases'][rel] = resolved
+        state['pending'].append(resolved)
+    elif kind == 'directory':
+        require(state['aliases'] is not None, path, 'skill closure cannot contain directories')
+    else:
+        content = _read_value(fact['read'], rel, path)
+        state['found'][rel] = hashlib.sha256(content).hexdigest()
+        if rel.endswith('.md'):
+            state['pending'].extend(links(content, rel, path))
+    state['next'] = None
+
+
+def _follow_with_facts(root, start, path, allowed=None, aliases=None):
+    state, facts = _follow_state(start, allowed, aliases), []
+    while (rel := _follow_next(state, path)) is not None:
+        fact = None
         if aliases is not None:
             require(os.path.lexists(root / rel), path, 'missing resource ' + rel)
             resolved = inside(root, rel, path)
             if resolved != rel:
-                aliases[rel] = resolved
-                pending.append(resolved)
-                continue
-            if stat.S_ISDIR(lookup(root, rel, path)[1]):
-                continue  # Guidance may link a directory; only files are instruction resources.
-        content = read_file(root, rel, path)
-        found[rel] = hashlib.sha256(content).hexdigest()
-        if rel.endswith('.md'):
-            pending.extend(links(content, rel, path))
-    return dict(sorted(found.items()))
+                fact = {'path': rel, 'kind': 'alias', 'resolved': resolved}
+            elif stat.S_ISDIR(lookup(root, rel, path)[1]):
+                fact = {'path': rel, 'kind': 'directory'}
+        if fact is None:
+            fact = {'path': rel, 'kind': 'file', 'read': _read_fact(root, rel, path)}
+        _follow_step(state, fact, path); facts.append(fact)
+    return dict(sorted(state['found'].items())), facts
 
 
-def resolve_resources(records, roots, path):
+def _checked_follow(start, path, facts, allowed=None, aliases=None):
+    require(isinstance(facts, list), path, 'closure facts must be an array')
+    state = _follow_state(start, allowed, aliases)
+    for fact in facts:
+        require(_follow_next(state, path) is not None, path, 'extra closure fact')
+        _follow_step(state, fact, path)
+    require(_follow_next(state, path) is None, path, 'missing closure fact')
+    return dict(sorted(state['found'].items()))
+
+
+def follow(root, start, path, allowed=None, aliases=None):
+    return _follow_with_facts(root, start, path, allowed, aliases)[0]
+
+
+def _resource_checks(records, roots, path):
     """Verify declared resources; returns their records and the exact bytes that were hashed."""
     require(isinstance(records, list), path, 'must be an array')
     resolved, contents = {}, {}
     for index, record in enumerate(records):
         where = f'{path}[{index}]'
-        fields(record, where, ('root', 'path', 'sha256', 'purpose', 'owner'))
-        require(record['root'] in roots, where + '.root', 'unknown resource root')
-        rel = relative(record['path'], where + '.path')
-        require(isinstance(record['sha256'], str) and SHA256.fullmatch(record['sha256']),
-                where + '.sha256', 'must be lowercase SHA-256')
-        key = record['root'] + ':' + rel
+        key, rel = _resource_spec(record, roots, where)
         require(key not in resolved, where, 'duplicate resource ' + key)
-        content = read_file(roots[record['root']], rel, where)
+        content = yield (record['root'], rel, where)
         actual = hashlib.sha256(content).hexdigest()
         require(actual == record['sha256'], where + '.sha256', 'resource digest mismatch: ' + key)
         resolved[key] = {'root': record['root'], 'path': rel, 'sha256': actual,
@@ -550,19 +654,43 @@ def resolve_resources(records, roots, path):
     return dict(sorted(resolved.items())), contents
 
 
+def _resource_spec(record, root_names, where):
+    fields(record, where, ('root', 'path', 'sha256', 'purpose', 'owner'))
+    require(record['root'] in root_names, where + '.root', 'unknown resource root')
+    rel = relative(record['path'], where + '.path')
+    require(isinstance(record['sha256'], str) and SHA256.fullmatch(record['sha256']),
+            where + '.sha256', 'must be lowercase SHA-256')
+    return record['root'] + ':' + rel, rel
+
+
+def _resources_with_facts(records, roots, path):
+    result, reads = _acquire_reads(_resource_checks(records, roots, path), roots)
+    facts = [{'index': index, 'root': record['root'], 'path': record['path'], 'read': read}
+             for index, (record, read) in enumerate(zip(records, reads))]
+    return result, facts
+
+
+def _checked_resources(records, root_names, facts, path):
+    require(isinstance(facts, list) and len(facts) == len(records), path, 'resource facts differ')
+    for fact in facts:
+        fields(fact, path, ('index', 'root', 'path', 'read'))
+    result = _replay_reads(_resource_checks(records, root_names, path), [fact['read'] for fact in facts], path)
+    for index, (record, fact) in enumerate(zip(records, facts)):
+        require(type(fact['index']) is int and fact['index'] == index and
+                fact['root'] == record['root'] and fact['path'] == record['path'], path, 'resource fact differs')
+    return result
+
+
+def resolve_resources(records, roots, path):
+    return _resources_with_facts(records, roots, path)[0]
+
+
 def resource_ref(value, resources, path):
     require(isinstance(value, str) and value in resources, path, 'references an undeclared resource')
     return value
 
 
-def resolve_skill(record, roots, path):
-    """Hash a user-supplied skill's declared files; never run it or follow its instructions.
-
-    The accepted shape is the subset Agent Workflow #139 admits as a `type: skill`
-    directory input: a symlink-free directory whose only skill entry is a
-    top-level SKILL.md with portable name/description frontmatter. SKILL.md is
-    read only to check that metadata and its bounds.
-    """
+def _skill_spec(record, root_names, path):
     for field in ('host', 'installed_version', 'qualified_name'):
         require(not isinstance(record, dict) or field not in record, path,
                 'host-installed skills are never discovered or supported; supply files pinned by digest')
@@ -572,22 +700,12 @@ def resolve_skill(record, roots, path):
             path + '.name', 'must be an unqualified portable skill name')
     # Agent Workflow's directory input has a fixed entry; no other entry can be selected.
     require(record.get('entry', 'SKILL.md') == 'SKILL.md', path + '.entry', 'the skill entry must be SKILL.md')
-    require(record['root'] in roots, path + '.root', 'unknown skill root')
+    require(record['root'] in root_names, path + '.root', 'unknown skill root')
     base = relative(record['path'], path + '.path')
-    root = roots[record['root']]
-    current = root
-    for part in base.split('/'):
-        current = current / part
-        require(current.exists() or current.is_symlink(), path + '.path', 'missing skill directory')
-        require(not current.is_symlink(), path + '.path', 'skill directory traverses a symlink')
-    require(current.is_dir(), path + '.path', 'skill path is not a directory')
-    actual = []
-    for directory, subdirs, files in os.walk(current, followlinks=False):
-        for name in subdirs + files:
-            entry = Path(directory) / name
-            require(not entry.is_symlink(), path, 'skill contains a symlink: ' + str(entry.relative_to(current)))
-        actual.extend((Path(directory) / name).relative_to(current).as_posix() for name in files)
-        require(len(actual) <= MAX_SKILL_FILES, path, 'skill has too many files')
+    return base
+
+
+def _skill_files(record, actual, path):
     declared = record['files']
     require(isinstance(declared, list) and declared, path + '.files', 'must be a nonempty array')
     expected = {}
@@ -606,14 +724,18 @@ def resolve_skill(record, roots, path):
     require(entry in expected, path + '.files', 'a skill directory needs a top-level SKILL.md')
     nested = sorted(rel for rel in expected if rel != entry and PurePosixPath(rel).name == entry)
     require(not nested, path + '.files', 'a skill directory has exactly one skill entry: ' + ', '.join(nested))
-    closure = follow(current, [entry], path, allowed=set(expected))
+    return expected
+
+
+def _skill_read_checks(record, expected, closure, path):
+    entry = 'SKILL.md'
     files = {}
     for rel in sorted(expected):
-        files[rel] = closure.get(rel) or hashlib.sha256(read_file(current, rel, path)).hexdigest()
+        files[rel] = closure.get(rel) or hashlib.sha256((yield (record['root'], rel, path))).hexdigest()
         require(files[rel] == expected[rel], path + '.files', 'skill file digest mismatch: ' + rel)
     tree = skill_digest(files)
     require(record['sha256'] == tree, path + '.sha256', 'skill content digest mismatch')
-    content = read_file(current, entry, path)
+    content = yield (record['root'], entry, path)
     require(hashlib.sha256(content).hexdigest() == files[entry], path + '.files', 'skill file digest mismatch: ' + entry)
     metadata = skill_metadata(content, path + '.files.SKILL.md')
     require(metadata['name'] == record['name'], path + '.name', 'differs from the SKILL.md frontmatter name')
@@ -628,10 +750,105 @@ def resolve_skill(record, roots, path):
     if 'model' in record:
         require('${{' not in text(record['model'], path + '.model', 128), path + '.model',
                 'supplied skill model is a literal pinned model name')
-    return {'id': record['id'], 'name': record['name'], 'root': record['root'], 'path': base,
+    return {'id': record['id'], 'name': record['name'], 'root': record['root'], 'path': record['path'],
             'entry': entry, 'sha256': tree, 'files': files, 'resources': resources, 'arguments': arguments,
             'children': skill_children(record.get('children', []), resources, path + '.children'),
             **({'model': text(record['model'], path + '.model', 128)} if 'model' in record else {})}
+
+
+def _skill_walk_step(actual, visit, path):
+    actual.extend((PurePosixPath(visit['path']) / name).as_posix().removeprefix('./') for name in visit['files'])
+    require(len(actual) <= MAX_SKILL_FILES, path, 'skill has too many files')
+
+
+def _skill_walk_membership(walk, path):
+    require(isinstance(walk, list) and walk and isinstance(walk[0], dict) and walk[0].get('path') == '.', path, 'missing skill walk facts')
+    pending, visited, skipped = ['.'], set(), []
+    for visit in walk:
+        fields(visit, path, ('path', 'subdirs', 'files', 'kinds', 'symlinks'))
+        rel = visit['path']
+        require(isinstance(rel, str) and rel not in visited, path, 'skill walk path differs')
+        if rel != '.': relative(rel, path)
+        while pending and pending[-1] != rel:
+            skipped.append(pending.pop())
+        require(pending, path, 'skill walk path differs')
+        pending.pop(); visited.add(rel)
+        require(isinstance(visit['subdirs'], list) and isinstance(visit['files'], list) and
+                isinstance(visit['kinds'], dict) and isinstance(visit['symlinks'], dict), path, 'invalid skill walk fact')
+        names = visit['subdirs'] + visit['files']
+        require(all(isinstance(name, str) for name in names), path, 'invalid skill walk entry')
+        require(len(names) == len(set(names)) and set(names) == set(visit['kinds']) == set(visit['symlinks']),
+                path, 'skill walk entries differ')
+        for name in names:
+            require(name not in ('.','..') and '/' not in name and relative(name, path) == name,
+                    path, 'invalid skill walk entry')
+            expected_kind = 'directory' if name in visit['subdirs'] else 'file'
+            require(visit['kinds'][name] == expected_kind and visit['symlinks'][name] is False,
+                    path, 'invalid skill walk entry kind')
+        pending.extend((PurePosixPath(rel) / name).as_posix() for name in reversed(visit['subdirs']))
+    return skipped + list(reversed(pending))
+
+
+def _skill_with_facts(record, roots, path):
+    base = _skill_spec(record, roots, path)
+    root = roots[record['root']]
+    current, chain = root, []
+    for part in base.split('/'):
+        current = current / part
+        exists = current.exists()
+        missing_symlink = None if exists else current.is_symlink()
+        require(exists or missing_symlink, path + '.path', 'missing skill directory')
+        symlink = current.is_symlink()
+        require(not symlink, path + '.path', 'skill directory traverses a symlink')
+        chain.append({'path': current.relative_to(root).as_posix(), 'exists': exists,
+                      'missing_symlink': missing_symlink, 'symlink': symlink})
+    directory = current.is_dir()
+    require(directory, path + '.path', 'skill path is not a directory')
+    actual, walk = [], []
+    for directory_path, subdirs, files in os.walk(current, followlinks=False):
+        symlinks = {}
+        for name in subdirs + files:
+            entry = Path(directory_path) / name
+            symlinks[name] = entry.is_symlink()
+            require(not symlinks[name], path, 'skill contains a symlink: ' + str(entry.relative_to(current)))
+        visit = {'path': Path(directory_path).relative_to(current).as_posix(),
+                 'subdirs': list(subdirs), 'files': list(files),
+                 'kinds': {name: 'directory' if name in subdirs else 'file' for name in subdirs + files},
+                 'symlinks': symlinks}
+        _skill_walk_step(actual, visit, path); walk.append(visit)
+    expected = _skill_files(record, actual, path)
+    skipped = _skill_walk_membership(walk, path)
+    closure, closure_facts = _follow_with_facts(current, ['SKILL.md'], path, allowed=set(expected))
+    result, reads = _acquire_reads(_skill_read_checks(record, expected, closure, path), {record['root']: current})
+    return result, {'root': record['root'], 'base': base, 'base_chain': chain, 'base_is_directory': directory,
+                    'walk': walk, 'skipped_directories': skipped, 'closure': closure_facts, 'reads': reads}
+
+
+def _checked_skill(record, root_names, facts, path):
+    base = _skill_spec(record, root_names, path)
+    fields(facts, path, ('root', 'base', 'base_chain', 'base_is_directory', 'walk', 'skipped_directories', 'closure', 'reads'))
+    require(facts['root'] == record['root'] and facts['base'] == base and
+            isinstance(facts['base_chain'], list) and facts['base_is_directory'] is True, path, 'skill base facts differ')
+    prefixes = [str(PurePosixPath(*base.split('/')[:number])) for number in range(1,len(base.split('/'))+1)]
+    require(len(facts['base_chain']) == len(prefixes), path, 'skill base facts differ')
+    for prefix, fact in zip(prefixes, facts['base_chain']):
+        fields(fact, path, ('path', 'exists', 'missing_symlink', 'symlink'))
+        require(fact['path'] == prefix and type(fact['exists']) is bool and fact['symlink'] is False and
+                (fact['missing_symlink'] is None if fact['exists'] else fact['missing_symlink'] is True),
+                path, 'invalid skill directory fact')
+    skipped = _skill_walk_membership(facts['walk'], path)
+    require(isinstance(facts['skipped_directories'], list) and facts['skipped_directories'] == skipped,
+            path, 'skill skipped directory facts differ')
+    actual = []
+    for visit in facts['walk']:
+        _skill_walk_step(actual, visit, path)
+    expected = _skill_files(record, actual, path)
+    closure = _checked_follow(['SKILL.md'], path, facts['closure'], allowed=set(expected))
+    return _replay_reads(_skill_read_checks(record, expected, closure, path), facts['reads'], path)
+
+
+def resolve_skill(record, roots, path):
+    return _skill_with_facts(record, roots, path)[0]
 
 
 FRONTMATTER_KEY = re.compile(r'(name|description):(?: (.*))?')
@@ -866,6 +1083,10 @@ def bootstrap_bytes(*, read_asset=None):
         content = definition_bytes(BOOTSTRAP_DEFINITION.parent, BOOTSTRAP_DEFINITION.name, 'bootstrap')
     else:
         content = definition_bytes(None, 'bootstrap/configuration-validator.toml', 'bootstrap', read_asset=read_asset)
+    return _bootstrap_content(content)
+
+
+def _bootstrap_content(content):
     actual = hashlib.sha256(content).hexdigest()
     require(actual == BOOTSTRAP_SHA256, 'bootstrap', 'bundled validator definition differs from its pin')
     bootstrap_definition(content, 'bootstrap')
@@ -880,11 +1101,15 @@ def bootstrap(*, read_asset=None):
     any proposal terminates after one level.
     """
     content = bootstrap_bytes(read_asset=read_asset)
+    return _bootstrap_record(content)
+
+
+def _bootstrap_record(content):
     return {'role': VALIDATOR_ROLE, 'sha256': hashlib.sha256(content).hexdigest(), 'structural': 'accepted',
             'semantic': None, 'bootstrap': True, 'skills': [], 'prompts': []}
 
 
-def resolve_roles(roles, roots, path):
+def _role_checks(roles, roots, path):
     require(isinstance(roles, dict), path, 'must be an object')
     require(VALIDATOR_ROLE not in roles, path, 'the configuration validator role is bundled and cannot be supplied')
     require(set(roles) == set(ADMITTED_ROLES), path, 'admitted role catalog must be exactly ' + ', '.join(ADMITTED_ROLES))
@@ -894,7 +1119,7 @@ def resolve_roles(roles, roots, path):
         fields(roles[name], where, ('root', 'path', 'sha256'))
         require(roles[name]['root'] in roots, where + '.root', 'unknown role root')
         rel = relative(roles[name]['path'], where + '.path')
-        content = read_file(roots[roles[name]['root']], rel, where)
+        content = yield (roles[name]['root'], rel, where)
         role_definition(content, where)
         actual = hashlib.sha256(content).hexdigest()
         require(actual == roles[name]['sha256'], where + '.sha256', 'role definition digest mismatch')
@@ -903,6 +1128,27 @@ def resolve_roles(roles, roots, path):
 
 
 # -- Request, deployment and configuration ---------------------------------------------------
+
+def _roles_with_facts(roles, roots, path):
+    result, reads = _acquire_reads(_role_checks(roles, roots, path), roots)
+    return result, [{'name': name, 'root': roles[name]['root'], 'path': roles[name]['path'], 'read': read}
+                    for name, read in zip(ADMITTED_ROLES, reads)]
+
+
+def _checked_roles(roles, root_names, facts, path):
+    require(isinstance(facts, list) and len(facts) == len(ADMITTED_ROLES), path, 'role facts differ')
+    for fact in facts:
+        fields(fact, path, ('name', 'root', 'path', 'read'))
+    result = _replay_reads(_role_checks(roles, root_names, path), [fact['read'] for fact in facts], path)
+    for name, fact in zip(ADMITTED_ROLES, facts):
+        require(fact['name'] == name and fact['root'] == roles[name]['root'] and
+                fact['path'] == roles[name]['path'], path, 'role fact differs')
+    return result
+
+
+def resolve_roles(roles, roots, path):
+    return _roles_with_facts(roles, roots, path)[0]
+
 
 def pr_identity(raw, path):
     parsed = urlsplit(text(raw, path, 2048))
@@ -1533,19 +1779,12 @@ def prepare(*, request, configuration, invocation, deployment, roles, roots, def
     return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None, 'error': failure}
 
 
-def _prepare(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
-    require(isinstance(roots, dict) and 'repository' in roots, 'roots', 'repository root required')
-    for name, path in roots.items():
-        require(isinstance(name, str) and Path(path).is_dir(), 'roots.' + str(name), 'must be an existing directory')
-        # Readable keys are '<root>:<path>' beside 'skill:<id>/<path>', so a root name cannot be parsed apart.
-        require(name and ':' not in name and name != 'skill', 'roots.' + name,
-                "root names are nonempty, without ':' and not the reserved name skill")
-    roots = {name: Path(path).resolve() for name, path in roots.items()}
+def _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults):
     original = resolve_request(request)
     config = check_configuration(configuration)
     runtime = resolve_deployment(deployment)
-    catalog = resolve_roles(roles, roots, 'roles')
-    resources, contents = resolve_resources(config['resources'], roots, 'configuration.resources')
+    catalog = yield ('roles', roles, 'roles')
+    resources, contents = yield ('resources', config['resources'], 'configuration.resources')
     options, permissions, records, scopes, inactive, locations = effective(config['scopes'], original, invocation,
                                                                           resources, defaults)
 
@@ -1560,7 +1799,7 @@ def _prepare(request, configuration, invocation, deployment, roles, roots, defau
     limits = {**DEFAULTS['limits'], **options['limits']['value']}
     skills = {}
     for where, source, record in records['skills']:
-        skill = resolve_skill(record, roots, where)
+        skill = yield ('skill', record, where, source, True)
         require(skill['id'] not in skills, where + '.id', 'duplicate supplied skill id')
         skills[skill['id']] = {**skill, 'source': source, 'path_ref': where}
     tasks, stages = build_plan(options, adapters, catalog, skills, resources, locations)
@@ -1575,12 +1814,8 @@ def _prepare(request, configuration, invocation, deployment, roles, roots, defau
             resolve_prompts([(f'{where}.{kind}[{index}]', source, record) for index, record in enumerate(scope[kind])],
                             names, resources, contents, set(), kind)
         for index, record in enumerate(scope['skills']):
-            resolve_skill(record, roots, f'{where}.skills[{index}]')
-    aliases = {}
-    guidance = {'files': follow(roots['repository'], [name for name in GUIDANCE
-                                                     if os.path.lexists(roots['repository'] / name)],
-                                'guidance', aliases=aliases),
-                'symlinks': dict(sorted(aliases.items()))}
+            yield ('skill', record, f'{where}.skills[{index}]', source, False)
+    guidance = yield ('guidance',)
 
     prohibited = {item['text'] for item in options['prohibitions']['value'] if item['text'] in ACTIONS}
     for action in original['authorizations']:
@@ -1611,7 +1846,7 @@ def _prepare(request, configuration, invocation, deployment, roles, roots, defau
     semantic_required = any(custom.values())
     engine_required = {INPUT_CAPABILITY} if semantic_required else set()
     # The bundled validator check is local and structural, so it also precedes the engine query.
-    validator = bootstrap(read_asset=read_asset) if semantic_required else None
+    validator = (yield ('bootstrap',)) if semantic_required else None
 
     return {
         'original': original,
@@ -1639,6 +1874,140 @@ def _prepare(request, configuration, invocation, deployment, roles, roots, defau
         'scopes': scopes,
         'required': sorted(required), 'engine_required': sorted(engine_required),
     }
+
+
+def _bootstrap_with_fact(read_asset):
+    asset = 'bootstrap/configuration-validator.toml'
+    if read_asset is None:
+        read = _read_fact(BOOTSTRAP_DEFINITION.parent, BOOTSTRAP_DEFINITION.name, 'bootstrap')
+        read = {**read, 'path': asset}
+    else:
+        content = definition_bytes(None, asset, 'bootstrap', read_asset=read_asset)
+        read = {'path': asset, 'source_mode': None, 'bytes': content}
+    fact = {'asset': asset, 'source': 'file' if read_asset is None else 'asset', 'read': read}
+    return _bootstrap_record(_bootstrap_content(read['bytes'])), fact
+
+
+def _checked_bootstrap(fact):
+    asset = 'bootstrap/configuration-validator.toml'
+    fields(fact, 'bootstrap', ('asset', 'source', 'read'))
+    require(fact['asset'] == asset and fact['source'] in ('file', 'asset'), 'bootstrap', 'bootstrap fact differs')
+    read = fact['read']
+    fields(read, 'bootstrap', ('path', 'source_mode', 'bytes'))
+    # None records absence of a filesystem mode ONLY for the declared asset port.
+    if fact['source'] == 'asset':
+        require(read['source_mode'] is None and read['path'] == asset and
+                type(read['bytes']) is bytes and len(read['bytes']) <= MAX_FILE,
+                'bootstrap', 'invalid bootstrap asset fact')
+        content = read['bytes']
+    else:
+        content = _read_value(read, asset, 'bootstrap')
+    return _bootstrap_record(_bootstrap_content(content))
+
+
+def _prepare_with_facts(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
+    require(isinstance(roots, dict) and 'repository' in roots, 'roots', 'repository root required')
+    for name, path in roots.items():
+        require(isinstance(name, str) and Path(path).is_dir(), 'roots.' + str(name), 'must be an existing directory')
+        require(name and ':' not in name and name != 'skill', 'roots.' + name,
+                "root names are nonempty, without ':' and not the reserved name skill")
+    roots = {name: Path(path).resolve() for name, path in roots.items()}
+    facts = {'roots': [{'name': name, 'path': str(path), 'kind': 'directory'} for name,path in roots.items()],
+             'roles': None, 'resources': None, 'skills': [], 'guidance': None, 'bootstrap': None}
+    checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    try:
+        demand = next(checks)
+        while True:
+            kind = demand[0]
+            if kind == 'roles':
+                result, facts['roles'] = _roles_with_facts(demand[1], roots, demand[2])
+            elif kind == 'resources':
+                result, facts['resources'] = _resources_with_facts(demand[1], roots, demand[2])
+            elif kind == 'skill':
+                _, record, path, source, active = demand
+                result, fact = _skill_with_facts(record, roots, path)
+                facts['skills'].append({'path_ref': path, 'source': source, 'active': active,
+                                        'raw_digest': digest(record), **fact})
+            elif kind == 'guidance':
+                starts = [{'path': name, 'present': os.path.lexists(roots['repository'] / name)} for name in GUIDANCE]
+                aliases = {}
+                files, closure = _follow_with_facts(roots['repository'],
+                    [item['path'] for item in starts if item['present']], 'guidance', aliases=aliases)
+                result = {'files': files, 'symlinks': dict(sorted(aliases.items()))}
+                facts['guidance'] = {'starts': starts, 'closure': closure}
+            else:
+                assert kind == 'bootstrap'
+                result, facts['bootstrap'] = _bootstrap_with_fact(read_asset)
+            demand = checks.send(result)
+    except StopIteration as result:
+        return {'prepared': result.value, 'facts': facts}
+
+
+def _root_names(root_facts):
+    require(isinstance(root_facts, list), 'roots', 'root facts must be an array')
+    roots = {}
+    for fact in root_facts:
+        fields(fact, 'roots', ('name', 'path', 'kind'))
+        name, path = fact['name'], fact['path']
+        require(isinstance(name, str) and name and ':' not in name and name != 'skill' and
+                name not in roots and fact['kind'] == 'directory', 'roots', 'invalid root fact')
+        require(isinstance(path, str) and path.startswith('/') and str(Path(path)) == path and
+                '..' not in Path(path).parts and '\0' not in path, 'roots', 'invalid original root path')
+        roots[name] = path
+    require('repository' in roots, 'roots', 'repository root required')
+    return roots
+
+
+def _prepare_from_facts(request, configuration, invocation, deployment, roles, root_facts, defaults=None, *, facts):
+    fields(facts, 'preparation.facts', ('roots', 'roles', 'resources', 'skills', 'guidance', 'bootstrap'))
+    require(facts['roots'] == root_facts and isinstance(facts['skills'], list),
+            'preparation.facts', 'preparation root or skill facts differ')
+    roots = _root_names(root_facts)
+    checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    position, bootstrap = 0, False
+    try:
+        demand = next(checks)
+        while True:
+            kind = demand[0]
+            if kind == 'roles':
+                result = _checked_roles(demand[1], roots, facts['roles'], demand[2])
+            elif kind == 'resources':
+                result = _checked_resources(demand[1], roots, facts['resources'], demand[2])
+            elif kind == 'skill':
+                _, record, path, source, active = demand
+                require(position < len(facts['skills']), path, 'missing preparation skill fact')
+                fact = facts['skills'][position]; position += 1
+                fields(fact, path, ('path_ref', 'source', 'active', 'raw_digest', 'root', 'base',
+                                    'base_chain', 'base_is_directory', 'walk', 'skipped_directories', 'closure', 'reads'))
+                require(fact['path_ref'] == path and fact['source'] == source and type(fact['active']) is bool and
+                        fact['active'] == active and fact['raw_digest'] == digest(record), path, 'skill fact differs')
+                result = _checked_skill(record, roots, {key: value for key,value in fact.items()
+                    if key not in ('path_ref','source','active','raw_digest')}, path)
+            elif kind == 'guidance':
+                fact = facts['guidance']; fields(fact, 'guidance', ('starts', 'closure'))
+                require(isinstance(fact['starts'], list) and len(fact['starts']) == len(GUIDANCE),
+                        'guidance', 'guidance start facts differ')
+                for name, item in zip(GUIDANCE, fact['starts']):
+                    fields(item, 'guidance', ('path', 'present'))
+                    require(item['path'] == name and type(item['present']) is bool, 'guidance', 'guidance start fact differs')
+                aliases = {}
+                files = _checked_follow([item['path'] for item in fact['starts'] if item['present']],
+                                        'guidance', fact['closure'], aliases=aliases)
+                result = {'files': files, 'symlinks': dict(sorted(aliases.items()))}
+            else:
+                assert kind == 'bootstrap'
+                bootstrap = True
+                result = _checked_bootstrap(facts['bootstrap'])
+            demand = checks.send(result)
+    except StopIteration as result:
+        require(position == len(facts['skills']) and (bootstrap or facts['bootstrap'] is None),
+                'preparation.facts', 'extra preparation fact')
+        return result.value
+
+
+def _prepare(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
+    return _prepare_with_facts(request, configuration, invocation, deployment, roles, roots,
+                               defaults, read_asset=read_asset)['prepared']
 
 
 def _admit(request, configuration, invocation, deployment, roles, roots, transport, defaults=None):

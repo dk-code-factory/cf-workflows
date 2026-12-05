@@ -11,25 +11,33 @@ import re
 import sqlite3
 import stat
 
-from . import admission, derived_package, dk_pr_fix, installed_workflow_state, package
+from . import admission, derived_package, dk_pr_fix, installed_workflow_state, package, installed_selected_state
 from .installed_semantics import SemanticTransport
 
 ROOT = r'installed-sessions/[0-9a-f]{64}'
 PACKAGE = ROOT + r'/packages/[0-9a-f]{64}'
+SELECTED = ROOT + r'/selected-targets/[0-9a-f]{64}'
 STORE = ROOT + r'/semantic/sessions\.sqlite3'
 FILES = {'installed_outer': ROOT + r'/outer-request\.json',
          'installed_target': ROOT + r'/sessions/[0-9a-f]{64}\.json',
          'installed_workflow': ROOT + r'/workflows/[0-9a-f]{64}\.json',
          'installed_receipt': PACKAGE + r'\.json',
-         'installed_package': PACKAGE + r'/.+'}
+         'installed_package': PACKAGE + r'/.+',
+         'installed_selected_receipt': SELECTED+r'\.json',
+         'installed_selected_package': SELECTED+r'/.+',
+         'installed_selected_proposal':ROOT+r'/selected-proposals/[0-9a-f]{64}\.json',
+         'installed_selected_preparation':ROOT+r'/selected-preparations/[0-9a-f]{64}\.json',
+         'installed_selected_semantic':ROOT+r'/selected-semantic/[0-9a-f]{64}\.json',
+         'installed_selected_blob':ROOT+r'/selected-preparation-blobs/[0-9a-f]{64}'}
 LOCK = re.compile(ROOT + r'/(?:outer-request\.lock|semantic/index\.lock|'
-                  r'(?:sessions|packages|workflows)/[0-9a-f]{64}\.lock)')
-STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows)/\.pending-[^/]+|'
-                     r'packages/\.package-[^/]+(?:/.*)?)')
-STAGING_DIRECTORY = re.compile(ROOT + r'/packages/\.package-[^/]+(?:/.*)?')
+                  r'(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic)/[0-9a-f]{64}\.lock|'
+                  r'selected-preparation-blobs/pool\.lock)')
+STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs)/\.pending-[^/]+|'
+                     r'(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?)')
+STAGING_DIRECTORY = re.compile(ROOT + r'/(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?')
 SIDECAR = re.compile(STORE + r'-(?:journal|wal|shm)')
-DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows)|'
-                       + PACKAGE + r'(?:/.*)?')
+DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs)|'
+                       + PACKAGE + r'(?:/.*)?|' + SELECTED + r'(?:/.*)?')
 
 
 def fields(value, required, optional=()):
@@ -67,13 +75,18 @@ def request_key(value):
     return admission.digest({name: value[name] for name in ('workspace', 'request_id', 'skill')})
 
 
-def session(value, attempted, root, original_scope=None):
+def session(value, attempted, root, original_scope=None, selected=None):
     fields(value, ('intent', 'correlation_key', 'purpose', 'result_workflow', 'result_job',
                    'result_step', 'expected_pure_identity'), ('expected_identity', 'native_role'))
     fields(value['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs'))
     stored = scope(value['intent']['scope'])
-    admission.require(stored['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard'),
+    admission.require(stored['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard') or
+                      stored['skill']=='dk-pr-fix' and selected is not None,
                       'installed_recovery', 'unsupported installed session skill')
+    if stored['skill']=='dk-pr-fix':
+        admission.require(value['purpose'] in ('validation','clarification') and value.get('native_role')=='configuration-validator' and
+            selected['session']=={key:item for key,item in value.items() if key!='expected_identity'},
+            'installed_recovery','selected session lacks exact original input association')
     if original_scope is not None:
         admission.require(stored == original_scope, 'installed_recovery', 'session scope differs')
     admission.text(value['correlation_key'], 'correlation')
@@ -116,13 +129,13 @@ def session(value, attempted, root, original_scope=None):
     return stored, key, original.parent.parent
 
 
-def index(database, root, original_scope=None):
+def index(database, root, original_scope=None, selected=None):
     SemanticTransport._validate_index_schema(database)
     if database.execute('SELECT count(*) FROM request_scope').fetchone()[0] != 1:
         raise ValueError('semantic database needs one immutable scope')
     row = database.execute('SELECT content FROM request_scope WHERE singleton=1').fetchone()
     stored = scope(admission.load_json(row[0])) if row else None
-    admission.require(stored is not None and stored['skill'] in ('dk-config', 'dk-preferences'),
+    admission.require(stored is not None and (stored['skill'] in ('dk-config', 'dk-preferences') or stored['skill']=='dk-pr-fix' and selected is not None),
                       'installed_recovery', 'unsupported installed semantic skill')
     if (stored is None or request_key(stored) != root.name or
             (original_scope is not None and stored != original_scope)):
@@ -138,7 +151,11 @@ def index(database, root, original_scope=None):
             raise ValueError('invalid subordinate reservation')
         if slot['run_id'] is not None:
             admission.text(slot['run_id'], 'run_id')
-        _, key, owned = session(slot['session'], slot['attempted'], root, stored)
+        receipt=(selected or {}).get(correlation)
+        if stored['skill']=='dk-pr-fix':
+            admission.require(receipt is not None and receipt['application_request']==slot['application_request'],
+                              'installed_recovery','selected slot lacks input receipt')
+        _, key, owned = session(slot['session'], slot['attempted'], root, stored,receipt)
         if sequence != number or correlation != slot['session']['correlation_key']:
             raise ValueError('semantic slot coordinates differ')
         if (slot['session']['purpose'] == 'configuration' and
@@ -179,6 +196,7 @@ def audit(root, *, archive=False):
         identity = record['binding']['identity']
         references.append((key, identity['digest'], owned))
         workflow_identities[key] = identity
+    original_scope,selected,has_selected=installed_selected_state.audit(root,original_scope,archive=archive)
     path = root / 'semantic/sessions.sqlite3'
     if path.exists():
         # Foreign WAL state is not this rollback-journal v1 contract.
@@ -187,7 +205,7 @@ def audit(root, *, archive=False):
         if header[:16] != b'SQLite format 3\0' or header[18:20] != b'\x01\x01':
             raise ValueError('semantic index needs supported rollback-journal recovery')
         with sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True) as database:
-            original_scope, more = index(database, root, original_scope)
+            original_scope, more = index(database, root, original_scope, selected if has_selected else None)
             references.extend(more)
     if original_scope is not None and request_key(original_scope) != root.name:
         raise ValueError('request namespace differs from original scope')
@@ -217,6 +235,8 @@ def audit(root, *, archive=False):
                    (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci') else
                    (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
                     'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
+        if identity['skill']=='dk-pr-fix' and has_selected:
+            allowed=(*allowed,'workflows/assess-validate.yml','workflows/assess-clarify.yml')
         if identity['workflow'] not in allowed:
             raise ValueError('unsupported derived package workflow')
         if original_scope is not None:
@@ -272,7 +292,8 @@ def locks(home):
             if not re.fullmatch(r'[0-9a-f]{64}', root.name):
                 continue  # The state audit will reject an unknown request path.
             candidates.extend((root / 'outer-request.lock', root / 'semantic/index.lock'))
-            for name in ('semantic', 'sessions', 'packages', 'workflows'):
+            for name in ('semantic', 'sessions', 'packages', 'workflows','selected-targets','selected-proposals',
+                         'selected-preparations','selected-semantic','selected-preparation-blobs'):
                 container = root / name
                 dk_pr_fix._state_directory_chain(container)
                 if name != 'semantic':

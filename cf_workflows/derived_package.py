@@ -208,6 +208,10 @@ def _selected_preparation(transport, prepared):
             any(_overlap(root, protected) for root in (transport.retained_root, transport.enclosing_root)
                 for protected in (transport.install, Path(context['scope']['workspace'])))):
         raise ValueError('selected target requires the original dk-pr-fix binding and owned state')
+    return _selected_plan(record)
+
+
+def _selected_plan(record):
     plan = skills.prepared_session_plan(record)
     selected = [item for item in plan['occurrences'] if item['skills']]
     reviewers = {task for stage in record['stages'] if stage['kind'] == 'reviews'
@@ -229,7 +233,14 @@ def _selected_preparation(transport, prepared):
 
 def _selected_component(transport, root, identity, inputs, binding, selected):
     component = 'workflows/native.yml'
-    return {'intent': {'scope': copy.deepcopy(transport.context['scope']), 'derived_root': str(root),
+    original = hashlib.sha256(admission.read_file(transport.install,component,'original component')).hexdigest()
+    derived = hashlib.sha256(admission.read_file(root,component,'derived component')).hexdigest()
+    return _selected_component_record(transport.context['scope'],root,identity,inputs,binding,selected,original,derived)
+
+
+def _selected_component_record(scope, root, identity, inputs, binding, selected, original_sha256, derived_sha256):
+    component = 'workflows/native.yml'
+    return {'intent': {'scope': copy.deepcopy(scope), 'derived_root': str(root),
                       'derived_digest': identity['digest'], 'inputs': copy.deepcopy(inputs),
                       'secret_refs': {'github_token': 'CF_WORKFLOWS_GITHUB_TOKEN'}},
             'component': component, 'job': 'initial_' + admission.digest(binding['occurrence'])[:20],
@@ -237,13 +248,15 @@ def _selected_component(transport, root, identity, inputs, binding, selected):
             'inputs': {'mode': 'initial', 'definition': binding['definition'], 'turns': inputs['turns'],
                        'task_input': {'task': {'id': binding['occurrence']}},
                        selected['input_name']: copy.deepcopy(inputs[selected['input_name']])},
-            'original_component_file_sha256': hashlib.sha256(admission.read_file(
-                transport.install, component, 'original component')).hexdigest(),
-            'derived_component_file_sha256': hashlib.sha256(admission.read_file(
-                root, component, 'derived component')).hexdigest()}
+            'original_component_file_sha256': original_sha256,
+            'derived_component_file_sha256': derived_sha256}
 
 
-def _selected_read(receipt, destination, manifest, inputs, transport):
+class SelectedCaptureMissing(ValueError):
+    """Original owned capture is absent; restore it, never regenerate."""
+
+
+def _selected_check(receipt, destination, manifest, inputs):
     record = read(receipt)
     if (set(record) != {'manifest', 'inputs', 'identity'} or record['manifest'] != manifest or
             record['inputs'] != inputs or set(manifest) != SELECTED_FIELDS or
@@ -251,21 +264,78 @@ def _selected_read(receipt, destination, manifest, inputs, transport):
             manifest['kind'] != 'installed_selected_skill_target' or manifest['execution_authority'] != 'none' or
             admission.digest({key: value for key, value in manifest.items() if key != 'key'}) != manifest['key']):
         raise ValueError('selected target receipt differs from its exact preparation')
+    for identity in (record['identity'],manifest['source_package_identity']):
+        admission.fields(identity,'selected.identity',('digest','host_digest','name','version','engine_version','skill','workflow'))
+        for name in ('digest','host_digest'):
+            if not isinstance(identity[name],str) or not admission.SHA256.fullmatch(identity[name]):
+                raise ValueError('invalid selected package identity')
+        if (identity['name']!=admission.SUITE or identity['skill']!='dk-pr-fix' or identity['workflow']!='workflows/main.yml' or
+            not package._exact_version(identity['version']) or not package._exact_version(identity['engine_version'])):
+            raise ValueError('foreign selected package identity')
+    if (manifest['source_package_identity']['digest']!=manifest['scope']['original_digest'] or
+        manifest['source_package_identity']['host_digest']!=manifest['scope']['host_digest'] or
+        record['identity']['host_digest']!=manifest['scope']['host_digest']):
+        raise ValueError('selected package scope identity differs')
+    for name in ('source_files','assets'):
+        if not isinstance(manifest[name],dict):
+            raise ValueError('selected file catalog differs')
+        for rel,value in manifest[name].items():
+            if (admission.relative(rel,'selected.file')!=rel or not isinstance(value,dict) or
+                set(value)!={'mode','sha256'} or type(value['mode']) is not int or not 0<=value['mode']<=0o777 or
+                not isinstance(value['sha256'],str) or not admission.SHA256.fullmatch(value['sha256'])):
+                raise ValueError('selected file record differs')
+    if not isinstance(manifest['bindings'],dict) or len(manifest['bindings'])!=1:
+        raise ValueError('selected binding catalog differs')
+    [selected]=manifest['bindings'].values()
+    expected_fields={'binding','sha256','name','definition_digest','files','model','role','input_name'}
+    if set(selected)!=expected_fields or selected['role'] not in manifest['assets']:
+        raise ValueError('selected binding fields differ')
+    for name in ('binding','sha256','definition_digest'):
+        if not isinstance(selected[name],str) or not admission.SHA256.fullmatch(selected[name]):
+            raise ValueError('selected binding digest differs')
+    directory=inputs.get(selected['input_name'])
+    if not isinstance(directory,dict) or set(directory)!={'directory'}:
+        raise ValueError('selected typed input differs')
+    original=Path(directory['directory'])
+    suffix=Path('selected-targets')/manifest['key']/'skill-inputs'/selected['input_name']
+    if not original.is_absolute() or original.parts[-len(suffix.parts):]!=suffix.parts or '..' in original.parts:
+        raise ValueError('selected typed directory differs')
+    projected={key:value for key,value in inputs.items() if key!=selected['input_name']}
+    if admission.digest(projected)!=manifest['inputs_digest']:
+        raise ValueError('selected original projection digest differs')
+    if not os.path.lexists(destination):
+        raise SelectedCaptureMissing('original selected target is missing; restore its retained bytes')
     if destination.is_symlink() or not destination.is_dir():
-        raise ValueError('original selected target is missing; restore its retained bytes')
-    if read(destination / SELECTED_MANIFEST) != manifest:
-        raise ValueError('original selected target manifest differs')
+        raise ValueError('original selected target is linked or not a directory')
     actual = _records(_files(destination)[0])
-    actual.pop('closure.json', None)
+    for name in actual:
+        if (destination/name).lstat().st_nlink!=1:
+            raise ValueError('selected target cannot contain hard links')
+    closure=actual.pop('closure.json',None)
     expected = {**manifest['source_files'], **manifest['assets']}
     expected.pop('agents.yml', None)
     expected.pop('closure.json', None)
     expected[SELECTED_MANIFEST] = {'mode': 0o644, 'sha256': hashlib.sha256(admission.canonical(manifest)).hexdigest()}
-    if actual != expected:
+    if any(expected.get(name)!=value for name,value in actual.items()):
         raise ValueError('original selected target files or modes differ')
+    if closure is not None:
+        value=read(destination/'closure.json')
+        admission.fields(value,'selected.closure',('schema_version','kind','suite','workflow','entry','files'))
+        if (type(value['schema_version']) is not int or value['schema_version']!=1 or
+            value['kind']!='resource_closure' or value['suite']!=admission.SUITE or
+            value['workflow']!=dk_pr_fix.WORKFLOW or value['entry']!=dk_pr_fix.ENTRY or
+            value['files']!={name:row['sha256'] for name,row in expected.items()}):
+            raise ValueError('original selected closure differs from its manifest')
+    if set(actual)!=set(expected) or closure is None:
+        raise SelectedCaptureMissing('original selected target files are missing; restore retained bytes')
     dk_pr_fix.verify_installation(destination)
+    return record['identity']
+
+
+def _selected_read(receipt, destination, manifest, inputs, transport):
+    original = _selected_check(receipt, destination, manifest, inputs)
     identity = transport.engine.package_identity(root=str(destination))
-    if identity != record['identity']:
+    if identity != original:
         raise ValueError('original selected target differs from its engine identity')
     return identity
 
