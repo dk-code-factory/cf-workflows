@@ -327,8 +327,8 @@ def _issue_plan(namespace, reference):
             descriptor = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
             held.append(descriptor)
             info = os.fstat(descriptor)
-            if number >= len(namespace.parts) - 2 and (info.st_uid != os.getuid() or info.st_mode & 0o022):
-                raise RecoveryError('repository plan directories must be owned and not publicly writable')
+            if number >= len(namespace.parts) - 2 and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise RecoveryError('repository plan directories must be private and owned')
             names.append((parent, part, descriptor, identity(info)))
         name = reference.split('/')[1]
         descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=held[-1])
@@ -729,6 +729,10 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 finally:
                     copy.close()
                 os.chmod(path, 0o600)
+                if stores[relative] == 'run' and not source.execute('SELECT 1 FROM groups LIMIT 1').fetchone():
+                    # mkdir(parents=True) does not apply its private mode to intermediate parents.
+                    # This is this attempt's new output namespace, never the source namespace.
+                    os.chmod(path.parents[1], 0o700)
                 versions[relative] = check_store(path,stores[relative],relative,
                     _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
                     _run_root=paths[relative].parents[1] if stores[relative]=='run' else None)
