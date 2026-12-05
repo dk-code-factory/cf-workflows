@@ -22,7 +22,7 @@ from cf_workflows import admission, dk_pr_fix, package, runtime_package
 from scripts import run_test_pieces as runner
 from tests.selected_cold_fixture import cold_fixture, digest, snapshot, finish_fixture
 
-ENGINE_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
+ENGINE_COMMIT = '57df9e58f77bc056882a8135f023fdcdcc73d874'
 HOST = r'''import copy
 import hashlib
 from pathlib import Path

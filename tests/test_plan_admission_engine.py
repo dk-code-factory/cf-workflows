@@ -15,7 +15,7 @@ from cf_workflows import dk_pr_fix
 from scripts import check_package_build as build_check
 
 # Calculated from every tracked byte/mode at the exact development source pin.
-SOURCE_FINGERPRINT = 'b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697'
+SOURCE_FINGERPRINT = 'f16e795450cbe9fbf46f5e957b94f47867040a51568f7cc49e7593e95a7d2f5a'
 CONFIG = b'''agent-runtime: reader
 agents:
   reader:

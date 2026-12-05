@@ -156,13 +156,15 @@ Any actual attempt requires S24 merge, bound production-tree identity, a signed
 clean fixture freeze and separate root authorization; no runtime is authorized
 by pure preparation or this file.
 
-Current post-history source pin requires merged AW `892388848493d3b76b6b58beb7bb285e7b3100c4`
-(version `0.2.15`, canonical source fingerprint
-`b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`). The reviewed strict scoped fixture,
-including its seed snapshot handoff correction, is preserved exactly from CF014a.
-AgentOutputContract source remains byte-identical to its historical 8b910 citation.
-Earlier actual shipping/A/audit/B records retain their original source/status;
-failed B and diagnostic evidence are preserved. No new artifact, actual component
-or runtime qualification is provided. A new canonical CLI/keyed bundle and fresh
-separately authorized components remain required; image/native contracts and
-execution guards are unchanged.
+Current source pin requires published AW candidate `57df9e58f77bc056882a8135f023fdcdcc73d874`
+(version `0.2.15`, canonical release fingerprint
+`f16e795450cbe9fbf46f5e957b94f47867040a51568f7cc49e7593e95a7d2f5a`). PR #380 is stacked on #379;
+this candidate is not merged. The reviewed strict scoped fixture, including its
+seed snapshot handoff and bounded cleanup corrections, remains unchanged.
+AgentOutputContract retains its original full source and native guards.
+One exact-source canonical CLI/keyed guardian bundle was built with no output
+execution. This supplies static build evidence only. Earlier shipping/A/audit/B
+receipts retain their actual source/status, including the failed AW892 B;
+its original authority remains preserved. Fresh separately authorized components
+and runtime qualification remain required with the original clocks, image/native
+contracts and execution guards.

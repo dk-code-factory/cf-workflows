@@ -66,11 +66,12 @@ separate. No live provider is qualified.
 The immutable synthetic-gh image is copied from the reviewed prerequisite and
 bound by RepoDigest/image ID. Unknown requests fail closed. There is no
 build/pull fallback, real credential, network, workspace HOME, host runtime
-socket or engine-database container grant. Current source requires merged AW
-`892388848493d3b76b6b58beb7bb285e7b3100c4` and canonical source fingerprint
-`b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. Its new source-bound CLI/keyed guardian
-bundle must be separately built and verified; this pin supplies no artifact or
-actual runtime qualification. Earlier receipts retain original source attribution.
+socket or engine-database container grant. Current source requires published AW
+candidate `57df9e58f77bc056882a8135f023fdcdcc73d874` and canonical release fingerprint
+`f16e795450cbe9fbf46f5e957b94f47867040a51568f7cc49e7593e95a7d2f5a`. It is the unmerged PR #380/#379
+stack, with one source-bound canonical CLI/keyed guardian build and no output
+execution. That static evidence supplies no current application or runtime
+qualification. Earlier receipts retain original source attribution.
 
 Each case owns fresh Git, SQLite/state, controller and receipts. Cleanup uses
 stock stop for the current workspace owner, followed by the reserved original

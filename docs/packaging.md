@@ -17,39 +17,45 @@ certified. Runtime qualification remains blocked.
 
 ## Current development engine pin
 
-The descriptor and development builder pin actual merged Agent Workflow
-`892388848493d3b76b6b58beb7bb285e7b3100c4` (embedded version `0.2.15`), Git tree
-`96a4175d0f9f7e36a1e6eaf05522916e16f81161`. Its canonical all-source/mode
-fingerprint is `b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. The entire tree equals reviewed
-`961f1ee65565848e7dfaa0920604000792d696c4`; the actual merge identity is
-recorded independently. The implementation packet's separate inventory hash is
-not the release-builder fingerprint.
+The descriptor and development builder pin published Agent Workflow candidate
+`57df9e58f77bc056882a8135f023fdcdcc73d874` (embedded version `0.2.15`), Git tree
+`29b18d16543734027a1b2ba0ddba850d3eab1585`. Its canonical all-source/mode
+fingerprint is `f16e795450cbe9fbf46f5e957b94f47867040a51568f7cc49e7593e95a7d2f5a`.
+The candidate is [PR #380](https://github.com/dk-code-factory/agent-workflow/pull/380),
+stacked on the compilation prerequisite in
+[PR #379](https://github.com/dk-code-factory/agent-workflow/pull/379); it is not a
+merged engine release. Its complete tree equals the tested diagnostic source,
+with the prerequisite and exact current-main inputs retained. The fingerprint
+uses the full sorted stage-0 index-line release recipe, including executable
+modes; a separate path-sorted inventory digest is not the canonical fingerprint.
 
-This includes [PR #378](https://github.com/dk-code-factory/agent-workflow/pull/378),
-which validates retained completed native `StepReuse` provenance against the
-declared parsed step and bound prior-step parameters, plus
-[PR #377](https://github.com/dk-code-factory/agent-workflow/pull/377), which avoids
-a duplicate helper-bundle check within one admitted launch, and retained
-succeeded-native history reads from [PR #376](https://github.com/dk-code-factory/agent-workflow/pull/376).
-CURRENT inspection/admission, sealed native/assignment contracts and lifecycle
-guards remain intact. Source capabilities and deterministic tests establish no
-new external runtime result or measured application speedup.
+The source retains completed native `StepReuse` provenance and prior-step
+bindings from #378, the duplicate helper-bundle verification speedup from #377,
+and succeeded-native history reads from #376. It adds bounded fixed startup
+phase diagnostics without changing startup calls, validation, recovery or
+readiness deadlines. Inherited current-main guards and complete workflow,
+profile, assignment and native contracts remain present. The diagnostics do
+not identify a retained runtime failure's cause or establish a measured speedup.
 
-This source pin supplies no CLI, keyed guardian bundle, controller/provider run
-or runtime qualification. A new canonical source-bound CLI/bundle build requires
-separate authorization after the signed source freeze. Fresh minimum shipping
-cases and G3 seed, original stopped audit and separately authorized reuse remain
-required, followed by the other required public/component boundaries. The A
-cold-controls consumer names this same merged commit; its actual selectors remain
-unrun on this pin and require a new exact-test/artifact binding.
+One canonical CLI and keyed static guardian bundle has been built from this
+exact candidate. The retained build-only result is 6.268883 seconds, three Go
+build calls, no produced-output execution and completed owned-child cleanup.
+The CLI SHA256 is `e32465096d84c00976f91b0e2c409ba2cbf9acf0fd886a17c6916480322627c8`;
+its key is `ceef4ed06d9eaadad35902bf8d45def9fa221b15bf379165a9e947cec9a7c114`.
+The bundle key is `11b966d3b9706e87fa00a8b735ceda254414145e9aa9b6bd2b2a1f88112bbd98`.
+These identify actual static build artifacts, not controller/provider execution,
+image compatibility, supported profiles, public completion or runtime qualification.
+There is no build/pull fallback or automatic activation. A runtime proposal must
+independently bind the current CF source, exact artifacts and original clocks.
 
-Prior shipping, A, independent committed-WAL audit, failed B and diagnostics keep
-their original CF014a/AWebde (or earlier CF452a/8847 and AW8b910) source/status.
-The old failed B authority and incomplete cleanup are never promoted or reused.
-The previous `6770f5cc3c0960a6e178c729c60e02aac7ebbc49` pin and preceding
-build/component receipts remain historical. No old result is relabeled, repeated
-or turned into qualification by this source change. Broader supported profiles,
-public execution and complete issue12/16 qualification remain separate.
+Prior shipping, A, committed-WAL audit and failed B evidence retains its actual
+CFb2fa/AW892 source and status; earlier CF014a/AWebde and preceding receipts remain
+historical. The failed original authority is preserved and is not reused,
+restored or promoted by this pin. Fresh separately authorized shipping, G3 and
+remaining public/component boundaries are still required. The A cold-controls
+consumer names the same candidate, without claiming that its actual selectors
+ran on it. Broader supported profiles, public execution and complete issue12/16
+qualification remain separate. No historical receipt is relabeled.
 
 ## Descriptor
 
@@ -60,8 +66,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.15` matches the exact merged development source
-  `892388848493d3b76b6b58beb7bb285e7b3100c4`, as recorded
+- `engine-version: 0.2.15` matches the exact development candidate source
+  `57df9e58f77bc056882a8135f023fdcdcc73d874`, as recorded
   [above](#current-development-engine-pin). Release and runtime qualification
   remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -234,9 +240,8 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`892388848493`, Agent Workflow `main`
-with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
-#227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
+It reads the exact `TOOLCHAIN_COMMIT` (`57df9e58f77b`, the published
+Agent Workflow candidate recorded above) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
 offline (`GOPROXY=off`, read-only modules), so the Go toolchain and module cache
 must already be present. The check verifies every archived path, Git blob and

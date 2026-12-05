@@ -2,9 +2,10 @@ Fixed installed component-controls qualification fixture, not executed evidence.
 
 This independent fixture captures the current installed sources, including the
 UTF-8 definition-string digest fix and strict scoped-reuse consumers, and pins
-actual merged Agent Workflow `892388848493d3b76b6b58beb7bb285e7b3100c4`. The source pin
-supplies no new actual qualification. A new source-bound CLI/keyed guardian bundle
-and fresh separately authorized positive/negative shipping cases remain required.
+published Agent Workflow candidate `57df9e58f77bc056882a8135f023fdcdcc73d874` (unmerged PR #380/#379).
+One exact-source canonical CLI/keyed guardian bundle was built without output
+execution. The pin supplies static build evidence only; fresh separately
+authorized positive/negative shipping and runtime qualification remain required.
 It remains a claim-only qualification.
 It stages byte-identical production helper/group/task/native/agent files. A
 statically false catalog edge reaches original task/native workflows for capture
