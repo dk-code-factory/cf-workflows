@@ -810,6 +810,30 @@ def origins(root, plan, head):
     return result
 
 
+def _applied_coverage(ledger, task, value):
+    """Reuse only the governing task the original completed agent assessed."""
+    claim = ledger.db.execute('SELECT * FROM claims WHERE id=?', (value['claim'],)).fetchone()
+    if (claim is None or claim['state'] != 'complete' or not claim['agent']
+            or claim['task'] != task['id'] or claim['coverage'] != value['coverage']):
+        raise ValueError('applied splitting result lost its original completed claim')
+    assignment = read_artifact(ledger.root, claim['assignment'])
+    original = assignment.get('task')
+    if (assignment.get('claim') != claim['id'] or not isinstance(original, dict)
+            or original.get('id') != claim['task']):
+        raise ValueError('applied splitting assignment differs from its original claim')
+    wrapper = read_artifact(ledger.root, claim['report'])
+    accepted = ledger.db.execute('SELECT * FROM accepted_reports WHERE reference=?', (claim['report'],)).fetchone()
+    if (wrapper.get('claim') != claim['id'] or wrapper.get('agent') != claim['agent']
+            or accepted is None or accepted['task'] != claim['task'] or accepted['kind'] != original.get('kind')
+            or accepted['agent'] != claim['agent'] or accepted['fingerprint'] != claim['coverage']
+            or canonical(wrapper.get('report')).decode() != accepted['report']):
+        raise ValueError('applied splitting result lost its original agent report')
+    # capture.fingerprint excludes only required: it gates completion, not the
+    # analysis. Do not compare mutable post-apply snapshots or reset pass budgets.
+    governing = lambda item: {key: item[key] for key in item if key != 'required'}
+    return value['coverage'] if governing(original) == governing(task) else None
+
+
 def binding(ledger, task, snapshot):
     """The coverage that keeps a splitting occurrence current on its own applied result, else None.
 
@@ -831,13 +855,13 @@ def binding(ledger, task, snapshot):
                 "SELECT value FROM operations WHERE entry = 'dk-commit-split' AND state = 'applied' ORDER BY seq DESC")]
             if rows and rows[0]['final'] == snapshot['local_head'] and rows[0]['task'] == task['id'] \
                     and len(rows) >= rows[0].get('max_passes', len(rows) + 1):
-                return rows[0]['coverage']
+                return _applied_coverage(ledger, task, rows[0])
             return None
         for (raw,) in db.execute("SELECT value FROM operations WHERE entry = 'dk-pr-split' "
                                  "AND state IN ('applying', 'applied') ORDER BY seq DESC"):
             value = json.loads(raw)
             if value['final'] == snapshot['local_head'] and value['task'] == task['id']:
-                return value['coverage']
+                return _applied_coverage(ledger, task, value)
     finally:
         db.close()
     return None

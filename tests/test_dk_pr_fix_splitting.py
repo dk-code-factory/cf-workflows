@@ -650,7 +650,7 @@ class InstalledPreflight(PreflightFixture):
         cases = (
             ('dk-commit-split', {'authorizations': ('create_pr',)}, 'request.authorizations'),
             ('dk-commit-split', {'invocation': {'prompts': []}}, 'invocation'),
-            ('dk-commit-split', {'options': {'policy': {'prompt': 'Squash fixups.'}}}, 'options.policy'),
+            ('dk-commit-split', {'options': {'policy': {'skill': 'fixture:policy'}}}, 'options.policy'),
             ('dk-pr-split', {'rewrite': {'request_id': 'x'}}, 'rewrite'),
             ('dk-pr-split', {'owners': ['nobody']}, 'owners[0]'),
             ('dk-pr-split', {'validation_commands': [['codex', 'exec']]}, 'validation_commands[0]'),

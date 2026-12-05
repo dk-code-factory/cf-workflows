@@ -204,9 +204,16 @@ a verbatim copy of the library's, and a test keeps the two identical.
   intents need: `rewrite_commits` for dk-commit-split under `push`, and
   `create_draft_prs` and `push_commits` for dk-pr-split under `create_pr` and
   `push`. Options set by the invocation, the local `rewrite` grant, further
-  `owners` and `validation_commands` go to `settings.splitting.<entry>`. A
-  commit policy, invocation prompts and a repository target reject; they run
-  only through the library procedure.
+  `owners` and `validation_commands` go to `settings.splitting.<entry>`.
+  A literal commit-policy option goes through the shared semantic validator
+  as a targeted cleanup prompt. Both entries forward final admitted prompts
+  and governing requirements/prohibitions to the original helper; raw policy
+  settings, arbitrary invocation prompts and repository targets still reject.
+  Clarification may replace, supplement or remove the policy before admission.
+  Applied coverage is reusable only for the governing task of its original
+  completed claim; a changed policy cannot reuse it or renew spent passes.
+  Policy-provider invocation and full legacy saved-policy resolution remain
+  separate work; this bridge does not establish their parity.
 - **Plan.** `prepare` requires the exact preset: the adapter, then publication,
   fix mode, only the entry's own authorizations and permission inputs. It marks
   the occurrence and the publication stage with `splitting`. It rejects
