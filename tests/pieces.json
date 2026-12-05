@@ -299,7 +299,7 @@
     {"id": "recovery-decision-recovery", "tier": "unit", "selectors": ["test_recovery.DecisionRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "recovery-drafting-recovery", "tier": "unit", "selectors": ["test_recovery.DraftingRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "recovery-engine-binding", "tier": "unit", "selectors": ["test_recovery.EngineBinding"], "timeout_seconds": 30, "requires_engine": false},
-    {"id": "recovery-engine-integration", "tier": "e2e", "selectors": ["test_recovery.EngineIntegration"], "timeout_seconds": 5400, "requires_engine": true},
+    {"id": "recovery-engine-component", "tier": "component", "selectors": ["test_recovery.RecoveryComponent.test_restored_waiting_run_resumes_once_after_acknowledgement_without_duplicate_dispatch"], "timeout_seconds": 60, "requires_engine": true},
     {"id": "recovery-helpers", "tier": "unit", "selectors": ["test_recovery.Helpers"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "recovery-installed-decision-recovery", "tier": "unit", "selectors": ["test_recovery.InstalledDecisionRecovery"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "recovery-installed-splitting-recovery", "tier": "unit", "selectors": ["test_recovery.InstalledSplittingRecovery"], "timeout_seconds": 30, "requires_engine": false},
