@@ -13,7 +13,9 @@ NAME = 'dk-commit-message'
 class InputFixture(unittest.TestCase):
     def setUp(self):
         DraftFixture.setUp(self)
-        self.write = lambda rel, body: DraftFixture.write(self, rel, body)
+
+    def write(self, rel, body):
+        return DraftFixture.write(self, rel, body)
 
     def configuration(self, *permissions):
         return DraftFixture.configuration(self, *permissions)
