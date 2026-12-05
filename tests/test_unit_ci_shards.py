@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -99,6 +101,57 @@ class UnitCIShards(unittest.TestCase):
                     unit.check_piece_results(public, [piece], {'test_finite.Case.test_ok'})
                 else:
                     with self.assertRaises(ValueError): unit.check_piece_results(public, [piece], {'test_finite.Case.test_bad'})
+
+    def test_real_shell_plan_runner_publish_share_the_original_context(self):
+        """Actual CLI pipeline, real Git and runner; only local minor fixture substitution."""
+        with tempfile.TemporaryDirectory(prefix='unit-shard-wire-') as temporary:
+            area = Path(temporary); root = area / 'repo'; outputs = area / 'receipts'
+            (root / 'scripts').mkdir(parents=True); (root / 'tests').mkdir(); outputs.mkdir()
+            for name in ('run_test_pieces.py', 'test_piece_catalog.py', 'test_piece_summary.py', 'unit_ci_shards.py'):
+                source = (ROOT / 'scripts' / name).read_text()
+                if name == 'unit_ci_shards.py':
+                    # Local3.14 is not production3.11 qualification. Only closed
+                    # fixture minor literals change; all original APIs/guards run.
+                    source = source.replace('3.11', f'{sys.version_info.major}.{sys.version_info.minor}')
+                (root / 'scripts' / name).write_text(source)
+            (root / 'tests/test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
+                + ''.join(f' def test_{n}(self): self.assertTrue(True)\n' for n in range(4)))
+            pieces = [{'id': 'p' + str(n), 'tier': 'unit',
+                'selectors': ['test_finite.Case.test_' + str(n)], 'timeout_seconds': 3,
+                'requires_engine': False} for n in range(4)]
+            (root / 'tests/pieces.json').write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
+            env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+            env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1',
+                       RUNNER_TEMP=str(outputs), PYTHONDONTWRITEBYTECODE='1')
+            for args in [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
+                '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
+                subprocess.run(['git', '-C', str(root), *args], env=env,
+                               check=True, capture_output=True, timeout=5)
+            job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit_shards_311']
+            command = next(x['run'] for x in job['steps'] if x.get('name') == 'Unit tests')
+            command = command.replace('python3', sys.executable).replace('--python 3.11',
+                f'--python {sys.version_info.major}.{sys.version_info.minor}')
+            command = command.replace('${{ matrix.shard }}', '0').replace('${{ github.run_id }}', '123')
+            command = command.replace('${{ github.run_attempt }}', '1')
+            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', sys.executable)
+            shell = area / 'step.sh'; shell.write_text(command)
+            result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
+                cwd=root, env=env, capture_output=True, timeout=15)
+            private = json.loads((outputs / 'unit-shard-private.json').read_text())
+            raw = json.loads((outputs / 'unit-piece-report.json').read_text())
+            retained = os.environ.get('CF_UNIT_SHARD_PIPELINE_EVIDENCE')
+            if retained:
+                destination = Path(retained); destination.mkdir(mode=0o700)
+                for name in ('unit-shard-private.json', 'unit-piece-report.json'):
+                    (destination / name).write_bytes((outputs / name).read_bytes())
+                (destination / 'shell.sh').write_text(command)
+                (destination / 'stdout').write_bytes(result.stdout); (destination / 'stderr').write_bytes(result.stderr)
+                for path in (outputs / 'unit-shard-public').glob('*.json'):
+                    (destination / path.name).write_bytes(path.read_bytes())
+            self.assertEqual({key: raw[key] for key in private['context']}, private['context'],
+                             'actual shell plan/runner context must be identical before publication')
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
+            self.assertEqual(json.loads((outputs / 'unit-shard-public/assignment.json').read_text())['outcome'], 'passed')
 
     def test_full_union_rejects_foreign_missing_duplicate_or_changed_receipts(self):
         from scripts import unit_ci_shards as unit
