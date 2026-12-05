@@ -230,17 +230,33 @@ class ProjectionSource(PreflightFixture):
                 prepare.prepare(self.repo, request, controls, 'f' * 64, object())
 
     def test_all_five_admitted_roles_checked_for_empty_and_model_only(self):
-        # No effort assets exist here: the genuine admitted catalog still binds
-        # every original role, including the independent verifier.
-        for agent in ({}, {'model': 'requested'}):
-            for role in ('leaf', 'verifier', 'fixer', 'audience'):
-                for field in ('path', 'sha256'):
-                    prepared = self.record([agent])
-                    prepared['prepared']['catalog'][role][field] = ('foreign.yaml' if field == 'path' else '0' * 64)
-                    prepared['prepared_digest'] = admission.preparation_digest(prepared['prepared'])
-                    destination = self.base / ('denied-' + role + '-' + field + '-' + str(bool(agent)))
-                    with self.subTest(agent=agent, role=role, field=field), self.assertRaisesRegex(
-                            ValueError, 'native control.*role'):
+        # Actual admission reads a valid foreign independent verifier/other role.
+        # There is no forged accepted assessment or edited preparation record.
+        foreign = self.base / 'foreign-role-catalog'
+        foreign.mkdir()
+        for role in ('verifier', 'leaf', 'fixer', 'audience'):
+            relative = dk_pr_fix.ROLES[role]
+            original = (self.clean / relative).read_bytes()
+            different = original.replace(b'name: "', b'name: "foreign-', 1)
+            self.assertNotEqual(different, original)
+            path = foreign / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(different)
+            for index, agent in enumerate(({}, {'model': 'requested'})):
+                roles = dk_pr_fix.role_catalog(self.clean)
+                roles[role] = {'root': 'foreign', 'path': relative,
+                               'sha256': hashlib.sha256(different).hexdigest()}
+                prepared = admission.prepare(request=self.request, configuration=None,
+                    invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
+                        'reviewers': [{'task': 'review', 'agent': agent}]}},
+                    deployment=self.deployment, roles=roles,
+                    roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean, 'foreign': foreign})
+                self.assertEqual(prepared['preflight'], 'prepared', prepared)
+                self.assertEqual(prepared['prepared']['catalog'][role], roles[role])
+                self.assertEqual(prepared['prepared']['catalog']['reviewer'], dk_pr_fix.role_catalog(self.clean)['reviewer'])
+                destination = self.base / ('denied-' + role + '-' + str(index))
+                with self.subTest(agent=agent, role=role):
+                    with self.assertRaisesRegex(ValueError, 'native control.*role'):
                         derived_package.stage_native_controls(prepared, self.clean, destination)
                     self.assertFalse(destination.exists())
 
