@@ -121,15 +121,20 @@ class ApprovalCurrentness(Case):
         finally:
             artifact.write_bytes(saved)
         self.assertEqual(baseline, self.effects())
+        try:
+            artifact.unlink()
+            with self.assertRaises(FileNotFoundError):
+                splitting.build(self.root, self.github, ledger, plan, original)
+            self.assertFalse(artifact.exists())
+        finally:
+            artifact.write_bytes(saved)
+        self.assertEqual(baseline, self.effects())
         self.write('notes file.md', 'uncommitted injury\n')
-        # HEAD equality is insufficient: original build/apply dirty guards stay governing.
+        # Current captured diff invalidates the accepted claim before any build.
+        injured = self.effects()
         built = splitting.build(self.root, self.github, ledger, plan, original)
-        for item in built['items']:
-            splitting.validate(self.root, self.github, ledger, plan,
-                               {'operation': built['operation'], 'commit': item['commit']})
-        with self.assertRaisesRegex(ValueError, 'uncommitted'):
-            splitting.apply(self.root, self.github, ledger, plan, {})
-        self.assertEqual(self.head(), self.commit)
+        self.assertEqual((built['status'], built['operation'], built['items']), ('no_current_result', None, []))
+        self.assertEqual(injured, self.effects())
 
     def test_graph_requires_successful_question_and_keeps_publication_barrier(self):
         base = ROOT / 'cf_workflows/workflows/dk-pr-fix/workflows'
