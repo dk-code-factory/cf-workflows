@@ -45,8 +45,20 @@ def configure_storage(environment, store, runtime_dir):
 
 
 class FeedbackBoundary(Leaf):
+    host_target = 'codex'
+
+    def provider_fixture(self):
+        return fixture.FIXTURE / 'hold_codex.py'
+
+    def prepare_provider(self):
+        bridge = self.workspace / 'bridge/hold_codex.py'
+        bridge.parent.mkdir()
+        bridge.write_bytes(self.provider_fixture().read_bytes())
+        bridge.chmod(0o700)
+        return bridge
+
     def __init__(self, case, boundary):
-        super().__init__(case, 'codex')
+        super().__init__(case, self.host_target)
         if boundary not in ('pending-reentry', 'stopped-restart', 'stopped-attention-reentry', 'public-canceled-restart'):
             raise ValueError('explicit fixed public boundary required')
         self.boundary = boundary
@@ -319,7 +331,7 @@ class FeedbackBoundary(Leaf):
         self.receipt.update(source=runner.source_identity(Path(__file__).resolve().parents[1]),
             helper_sha256=digest(Path(__file__).read_bytes()),
             fixture_helper_sha256=digest(Path(fixture.__file__).read_bytes()),
-            provider_fixture_sha256=digest((fixture.FIXTURE / 'hold_codex.py').read_bytes()),
+            provider_fixture_sha256=digest(self.provider_fixture().read_bytes()),
             engine={'version': actual, 'sha256': digest(Path(self.cli).read_bytes()),
                     'bundle': json.loads((self.base / 'engine/bundle.json').read_bytes())})
         image_receipt_path = Path(os.environ['CF_F03F_IMAGE_RECEIPT']).resolve(strict=True)
@@ -373,8 +385,7 @@ class FeedbackBoundary(Leaf):
         self.case.assertEqual(commits, context['commits'])
         self.receipt['git'] = commits
         (self.workspace / '.fixture-observations').mkdir()
-        bridge = self.workspace / 'bridge/hold_codex.py'
-        bridge.parent.mkdir(); bridge.write_bytes((fixture.FIXTURE / 'hold_codex.py').read_bytes()); bridge.chmod(0o700)
+        bridge = self.prepare_provider()
         configuration = {'agent-runtime': 'native', **fixture.deployment()}
         configuration['execution']['cleanup'] = 'strict'
         configuration['agents']['native'].update(command=str(bridge), model='configured-model',
@@ -383,7 +394,7 @@ class FeedbackBoundary(Leaf):
         agents.write_text(yaml.safe_dump(configuration, sort_keys=False))
         self.receipt['agents_sha256'] = digest(agents.read_bytes())
         project = fixture.stage(self.base / 'project')
-        self.command('plugin', 'build', '--target', 'codex', '--output', str(self.base / 'built'), str(project), limit=8)
+        self.command('plugin', 'build', '--target', self.host, '--output', str(self.base / 'built'), str(project), limit=8)
         self.installed = self.base / 'relocated installation'
         shutil.copytree(self.base / 'built/cf-workflows/plugins/cf-workflows', self.installed)
         read_only(self.installed); self.original = snapshot(self.installed)

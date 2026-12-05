@@ -1,0 +1,28 @@
+{
+  "cap_seconds": 60,
+  "cases": {
+    "claude": "pending-reentry",
+    "codex": "terminal"
+  },
+  "cleanup_seconds": 15,
+  "entry": "dk-pr-feedback-read",
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "alignment_gate",
+    "claim",
+    "native_accept",
+    "task_status",
+    "coverage",
+    "completion"
+  ],
+  "files": {
+    "README.md": "56f30d390d8f9090b9b21409815bc3bc943f35af77f85c2b995ba568a13abd25",
+    "contract.json": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
+    "terminal_codex.py": "368d219049a8b7ea378d95595deead085ccd7414c7de32d6fa54b4cac0d7ba69"
+  },
+  "original_contract_sha256": "04e72e27adf23e42075b20dc83b1b88a551a81b20b03ef8749acf301486c68d5",
+  "version": 1,
+  "work_seconds": 45,
+  "workflow": "workflows/feedback-read.yml"
+}

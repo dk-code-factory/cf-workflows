@@ -1,5 +1,20 @@
 # Contracts and inventory verification
 
+The `public-read-runtime-codex-terminal` and `public-read-runtime-claude-ingress`
+component pieces reuse the owned F03f boundary and the unchanged original public
+read graph. The first requires eight actual helper executes, one native
+worker/message, genuine accepted report and a readable complete public result,
+followed by lookup-only reentry with unchanged execution rows and artifacts.
+The second checks the Claude generated package's pending ingress/reentry using
+the existing scripted Codex HOLD role; it does not qualify Claude SDK or terminal
+completion. Both retain jobs 1, 45 seconds work plus 15 cleanup, cap 60, and the
+existing explicit F03f execution prerequisites. The old HOLD/canceled selectors
+remain independently selected. `public-read-runtime-contract` checks only the
+closed protocol, original helper acceptance and refusal controls without an
+engine. These new actual selectors have not run; current engine/pin/bundle/image
+and runtime proposals must be bound and approved separately. See
+[the closed fixture](../tests/fixtures/public_entry_read/README.md).
+
 The pure installed main-adapter cases in `tests/test_installed_main_adapter.py`
 exercise the fixed `dk-pr-fix` run ingress, full prepared inputs, original-root
 reservation and uncertain-start lookup, typed declared-result readback, and
