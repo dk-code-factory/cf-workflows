@@ -4468,6 +4468,42 @@
       ],
       "timeout_seconds": 60,
       "requires_engine": true
+    },
+    {
+      "id": "scoped-reuse-cleanup-stop-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_reuse_cleanup.StopRefusal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "scoped-reuse-cleanup-shutdown-hold",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_reuse_cleanup.ShutdownHold"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "scoped-reuse-cleanup-scratch-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_reuse_cleanup.ScratchGuards"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "scoped-reuse-cleanup-collector-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_reuse_cleanup.CollectorDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
