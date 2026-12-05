@@ -4875,6 +4875,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-delivery-carrier",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_delivery.Carrier"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-delivery-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_delivery.Refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-delivery-boundary",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_delivery.Boundary"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

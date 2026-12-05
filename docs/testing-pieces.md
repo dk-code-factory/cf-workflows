@@ -254,3 +254,10 @@ after all required pieces have current passing evidence. Component success does
 not establish full workflow, live-provider/publication behavior or release
 qualification. This catalog change supplies selection and coverage only; runner,
 CI, engine artifact verification and receipt reuse are separate deliverables.
+
+`native-control-delivery-carrier`, `native-control-delivery-refusals` and
+`native-control-delivery-boundary` select the source-bound pure native-call
+projection, complete original call injuries and legacy/strict producer controls.
+They use real local preparation, Git, original compiler/assignment readers and
+SQLite with scripted remote capture only. They grant no controlled execution;
+the absolute preclaim HOLD and all B2b/B2s/B3 requirements remain.
