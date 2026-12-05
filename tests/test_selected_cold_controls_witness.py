@@ -17,7 +17,7 @@ import test_installed_selected_controls_engine as cold
 
 class Witness(unittest.TestCase):
     def run_case(self, mode):
-        temp = tempfile.TemporaryDirectory(prefix='cold-witness-test-')
+        temp = tempfile.TemporaryDirectory(prefix='cold-witness-test-', dir='/tmp')
         self.addCleanup(temp.cleanup)
         external = Path(temp.name)
         destination = external / 'receipt.json'
