@@ -952,6 +952,11 @@ class FeedbackBoundary(Leaf):
             values.append('final-stable-evidence-capture-failed')
         return values
 
+    def _write_receipt(self):
+        path = self.evidence / 'receipt.json'
+        path.write_bytes(fixture.canonical(self.receipt) + b'\n')
+        print('INSTALLED_FEEDBACK_BOUNDARY_RECEIPT ' + str(path), flush=True)
+
     def finish(self):
         try:
             # Capture has its own 2s deadline within the existing cleanup reserve.
@@ -977,9 +982,7 @@ class FeedbackBoundary(Leaf):
             if getattr(self, 'short_tmp_fd', None) is not None:
                 self.cleanup_short_tmp()
             if hasattr(self, 'evidence'):
-                path = self.evidence / 'receipt.json'
-                path.write_bytes(fixture.canonical(self.receipt) + b'\n')
-                print('INSTALLED_FEEDBACK_BOUNDARY_RECEIPT ' + str(path), flush=True)
+                self._write_receipt()
             if hasattr(self, 'short_tmp'):
                 self.case.assertIs(self.receipt['short_tmp'].get('removed'), True,
                                    'owned short TMPDIR remains; private receipt retained')

@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "ci-grant-witness-capture", "tier": "unit", "selectors": ["test_ci_grant_witness.Capture"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-grant-witness-disposition", "tier": "unit", "selectors": ["test_ci_grant_witness.Disposition"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-grant-witness-lifecycle", "tier": "unit", "selectors": ["test_ci_grant_witness.Lifecycle"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "selected-projection-local-guards", "tier": "unit", "selectors": ["test_installed_selected_projection.ProjectionGuards"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "selected-projection-codex-source", "tier": "component", "selectors": ["test_installed_selected_projection.CodexProjection"], "timeout_seconds": 30, "requires_engine": true},
     {"id": "selected-projection-claude-source", "tier": "component", "selectors": ["test_installed_selected_projection.ClaudeProjection"], "timeout_seconds": 30, "requires_engine": true},
