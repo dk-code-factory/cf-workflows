@@ -422,7 +422,7 @@ class MainCleanup(unittest.TestCase):
         self.base = Path(self.temporary.name)
         self.base.chmod(0o700)
 
-    def spawn(self, name, *, hang=False, child=False, early_exit=False):
+    def spawn(self, name, *, hang=False, child=False, early_exit=False, shutdown_exit_delay=0):
         main_harness.require_pidfd()
         import subprocess
         import time
@@ -457,11 +457,13 @@ connection.close()
 if sys.argv[2] == 'True':
     time.sleep(120)
 else:
+    if float(sys.argv[5]):
+        time.sleep(float(sys.argv[5]))
     (state / 'controller.address').unlink()
     (state / 'socket').unlink()
 sock.close()
 '''
-        process = subprocess.Popen([sys.executable, '-c', script, str(state), str(hang), str(child), str(early_exit)],
+        process = subprocess.Popen([sys.executable, '-c', script, str(state), str(hang), str(child), str(early_exit), str(shutdown_exit_delay)],
             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         owner = main_harness.process_identity(process.pid)
         process.cf_owner = owner
@@ -486,9 +488,9 @@ sock.close()
         process.cf_address = main_harness.address_identity(state / 'controller.address')
         return workspace, process
 
-    def stop(self, workspace, process):
+    def stop(self, workspace, process, *, shutdown_timeout=.05):
         main_harness.InstalledMainEngine.stop_controller(self, workspace, process,
-            shutdown_timeout=.05, fallback_timeout=.05)
+            shutdown_timeout=shutdown_timeout, fallback_timeout=.05)
 
     def test_long_inherited_TMPDIR_keeps_actual_socket_short_and_private(self):
         import select
@@ -555,10 +557,18 @@ sock.close()
             os.close(descriptor)
 
     def test_normal_stop_reaps_owner_without_cleanup_error(self):
-        workspace, process = self.spawn('normal')
-        self.stop(workspace, process)
+        workspace, process = self.spawn('normal', shutdown_exit_delay=.1)
+        state = workspace / '.agent-workflow'
+        self.assertEqual(main_harness.process_identity(process.pid), process.cf_owner)
+        self.assertTrue((state / 'controller.address').exists())
+        self.assertTrue((state / 'socket').exists())
+        # Normal exit has scheduling headroom; deliberate hangs retain 50ms.
+        self.stop(workspace, process, shutdown_timeout=1)
         self.assertIsNotNone(process.poll())
         self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+        self.assertEqual((state / 'requests').read_text(), 'shutdown')
+        self.assertFalse((state / 'controller.address').exists())
+        self.assertFalse((state / 'socket').exists())
 
     def test_graceful_timeout_kills_owned_descendant_and_retains_stale_address(self):
         workspace, process = self.spawn('blocked', hang=True, child=True)

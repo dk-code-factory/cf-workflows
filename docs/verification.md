@@ -477,3 +477,14 @@ evidence does not qualify the final merged main or authorize a controller build
 or either complete gate. Exact accepted source/pins, build receipts and ROOT
 ordinary-then-repeat approval remain required. No historical checkpoint replay,
 claim synthesis, reduced graph, raised cap or full-main success is implied.
+
+The public address fixture has separate `public-address-fixture-contract`, `public-address-helper-contract`,
+`public-address-capture-contract` and `public-address-default-hook` unit pieces. They exercise the original
+three-task no-change helper composition and bounded reconciliation evidence capture with scripted command/model
+ports; they do not qualify an engine. `public-address-terminal-codex` and `public-address-ingress-claude` are
+separate opt-in component selectors (45s work +15s cleanup, cap60, jobs1, no retry). Neither has run. Codex
+requires the genuine original16-helper/three-native terminal result and lookup; Claude requires its own generated
+address target's pending HOLD ingress/lookup, without application completion or Claude SDK claims. Original read
+HOLD cases, workflows, roles and production guards remain unchanged. Current pin integration and a reviewed
+exact runtime proposal are required before execution. Ordinary task_status null diagnostic outputs are resolved
+nonblocking; no extra production output gate is introduced.

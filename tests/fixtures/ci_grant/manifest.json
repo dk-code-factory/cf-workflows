@@ -1,0 +1,35 @@
+{
+  "base": "61e3fc7c182d7ce4d03c781c2cb4e0d2be6e5719",
+  "design_sha256": "7c87a88c1c23b03e7545c3af0f5c047e079e1625d31c793cfea34e8172440abc",
+  "engine_runtime_qualified": false,
+  "files": {
+    "README.md": "e66f97290b0752e4a0906306ad5bafdcbeacb929781a499af1300c948f7fbf89",
+    "allowset.json": "07bbe80c754581966b4831243bd6ab95e6f4bef5181e59ef43d7c98ab652e869",
+    "ci-failure-v1.descriptor.json": "fcf73546d7934dd186c2644dd368afd30f1d966c156ef8925eb429f5faf33b22",
+    "ci-failure-v1.json": "081d74ef00aae1993ffd2d3e8306da25ab089d7cae2f2ab1c18bd5e3fe81137d",
+    "ci-success-v1.descriptor.json": "806ab5d6181a744ab60b04a8b0ac849fc567160f19c94cf24d9eb57e6c1ae733",
+    "ci-success-v1.json": "d81563db1980cb4f2ba43594ddac4891405201134e077c0c51ac1603a0d3b106",
+    "fake_gh.py": "97713145480d3bdbcfbd3ef3c329cdeeb9b517c40f2961f383c6e40533c6ccb4",
+    "reply-held-v1.descriptor.json": "75152ee4d608b1b94533bc2daed4e35814b4fa0f187f03aa042ed79e215bb51b",
+    "reply-held-v1.json": "7c9ac1fb8b237a29c645c3d6f805a3cb910cc9391925562d8dd198a4b515de25"
+  },
+  "image_id": null,
+  "kind": "ci-grant-pure-fixture",
+  "original_sources": {
+    "cf_workflows/dk_ci.py": "92d305895939ca4ce7266e86b0acd34f1d65f4fa03be238023641752807e9959",
+    "cf_workflows/dk_pr_feedback.py": "444e19a220cb56d168b8a1a7a164fa9472fc36b9adf10a8153b7783a5dbb974a",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": "39498f83e93b932d2549abdd57bb444cb0f116545884d988dfa89bdd213464e0",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": "53feda3ef93dd79f17a6e3c126786484357c05c326d8202a327ce357adc2c478",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/capture.py": "f99333b55e52600601eb9c1fed5a79bceaa1f5bb25d098b2995da34130962559",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci.py": "f2d13878d1a959515ed910a7dfa0e5df25d18c6d5cc3a29e1f126e4f1326d8a4",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci_policy.py": "2107d78b38f3680a905e81e9c81ce1688a567a9df963b8ccbf7fe0de9246e634",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py": "709f07053e75df86215febc8d78649c056a3489992d7fca1aba0c739340a4e46",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/prepare.py": "c33622bc1cd11af5603b2bed60251be927d6826de3ebcc3c4ecad8100edffde3",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/publication.py": "9e2984f51906413aa8ff8520e6d30d701668d54ca2d04bc5c939108c68fd46b7",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/publishing.py": "ee357aa2a33da0072f37112c79bf69c528db652433988216bd3a9acd682425b6",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/registry.py": "1537fe1635f8b84923ba34e99b55255795a17037de93823dd0110e858c05e8b1",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/responses.py": "e11239e6bbba9a61ea13a8bd65b7f1220d32a52500f41dbc07d3810b7bad1d19",
+    "tests/installed_feedback_fixture.py": "25f2850b934aef419ac5a5a655ecbf645c874058c25555eb9f6ca05041b5ff78"
+  },
+  "schema_version": 1
+}

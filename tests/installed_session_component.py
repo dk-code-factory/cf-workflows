@@ -74,7 +74,7 @@ class Leaf:
         self.case, self.host = case, host
         self.started = time.monotonic()
         self.deadline = self.started + 45
-        self.temp = tempfile.TemporaryDirectory(prefix='installed-one-leaf-' + host + '-')
+        self.temp = self._temporary_directory(prefix='installed-one-leaf-' + host + '-')
         self.base = Path(self.temp.name).resolve()
         self.controller = None
         self.receipt = {'host_target': host, 'transport': 'scripted-claude-sdk@0.3.332',
@@ -101,6 +101,13 @@ class Leaf:
             'INSTALLED_FIXTURE_TOKEN': 'synthetic-private-value-no-live-credential'}
         self.workspace = self.base / 'workspace'
         self.workspace.mkdir()
+
+    def _temporary_directory(self, prefix):
+        return tempfile.TemporaryDirectory(prefix=prefix)
+
+    def _dispose_base(self):
+        writable(self.base)
+        self.temp.cleanup()
 
     def budget(self, limit):
         remaining = self.deadline - time.monotonic()
@@ -332,5 +339,4 @@ class Leaf:
                 remaining = max(.001, remaining - self.receipt['seconds'])
             signal.setitimer(signal.ITIMER_REAL, remaining, interval)
             print('INSTALLED_LEAF_RECEIPT ' + json.dumps(self.receipt, sort_keys=True), flush=True)
-            writable(self.base)
-            self.temp.cleanup()
+            self._dispose_base()
