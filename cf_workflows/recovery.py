@@ -684,6 +684,40 @@ def _snapshot(home, target, attempts, *, allow_upgrade=False):
         raise RecoveryError('state could not be snapshotted: ' + str(error)) from error
 
 
+def _private_run_copy(target, namespace, created):
+    """Normalize only this attempt's new output namespace through held owned directories."""
+    held, names = [], []
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_nlink, info.st_uid
+    try:
+        root = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        held.append(root)
+        if (identity(os.fstat(root))[:2] != created or
+                os.fstat(root).st_uid != os.getuid() or os.fstat(root).st_mode & 0o077):
+            raise RecoveryError('new backup output directory association differs')
+        for part in namespace.relative_to(target).parts:
+            parent = held[-1]
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            held.append(child)
+            info = os.fstat(child)
+            if info.st_uid != os.getuid() or info.st_nlink < 2:
+                raise RecoveryError('new backup namespace is not an owned directory')
+            names.append((parent, part, child, identity(info)))
+        def associated():
+            if ((target.lstat().st_dev, target.lstat().st_ino) != created or target.is_symlink()):
+                raise RecoveryError('new backup output directory changed')
+            for parent, part, child, original in names:
+                named = os.stat(part, dir_fd=parent, follow_symlinks=False)
+                if not stat.S_ISDIR(named.st_mode) or identity(named) != original or identity(os.fstat(child)) != original:
+                    raise RecoveryError('new backup namespace association changed')
+        associated()
+        os.fchmod(held[-1], 0o700)
+        associated()
+    finally:
+        for descriptor in reversed(held):
+            os.close(descriptor)
+
+
 def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
     for _ in range(attempts):
         probes, sources = [], []
@@ -716,6 +750,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             if target.exists():
                 shutil.rmtree(target)
             target.mkdir(mode=0o700)
+            output_identity = (target.lstat().st_dev, target.lstat().st_ino)
             for relative in directories:
                 (target / relative).mkdir(parents=True, exist_ok=True, mode=0o700)
             versions = {}
@@ -732,7 +767,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 if stores[relative] == 'run' and not source.execute('SELECT 1 FROM groups LIMIT 1').fetchone():
                     # mkdir(parents=True) does not apply its private mode to intermediate parents.
                     # This is this attempt's new output namespace, never the source namespace.
-                    os.chmod(path.parents[1], 0o700)
+                    _private_run_copy(target, path.parents[1], output_identity)
                 versions[relative] = check_store(path,stores[relative],relative,
                     _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
                     _run_root=paths[relative].parents[1] if stores[relative]=='run' else None)
