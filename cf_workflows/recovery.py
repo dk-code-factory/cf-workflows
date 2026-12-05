@@ -28,7 +28,7 @@ import tarfile
 import tempfile
 import time
 
-from cf_workflows import admission, dk_pr_fix, installed_recovery
+from cf_workflows import admission, dk_pr_fix, installed_recovery, installed_issue_journal
 from cf_workflows.validator_binding import BindingError
 
 SUITE_DIR = 'cf-workflows'
@@ -138,13 +138,15 @@ FILES = {
     'preparation': NAMESPACE + r'preparations/[0-9a-f]{64}(?:\.request)?\.json',
     'specialization': NAMESPACE + r'specializations/[0-9a-f]{64}/.+',
     'specialization_receipt': NAMESPACE + r'specializations/[0-9a-f]{64}\.retained',
+    'issue_original': MOUNTED_NAMESPACE + r'issue-original-attempts/[0-9a-f]{64}\.json',
     'journal': re.escape(JOURNAL),
 }
 FILES.update(installed_recovery.FILES)
 ADDRESSED = ('artifact', 'request')
 # Not retained state: SQLite sidecars (the snapshot includes committed WAL),
 # staging files an interrupted atomic write left behind, and pre-upgrade backups.
-SKIPPED = re.compile(r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADES + r'/.*|'
+SKIPPED = re.compile(MOUNTED_NAMESPACE + r'issue-original-attempts/\.pending-[0-9a-f]{32}|'
+                     + r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADES + r'/.*|'
                      + NAMESPACE + r'specializations/\.specializing-[^/]+/.*')
 
 # Where each inventory row retains state. Rows without stores keep none of their own:
@@ -512,6 +514,11 @@ def check_store(path, name, relative=None, *, _installed_root=None, _run_root=No
 
 
 def check_file(path, name, relative=None):
+    if name == 'issue_original':
+        value = installed_issue_journal._H.read(path.parent.parent, 'issue-original-attempts/' + path.name)
+        installed_issue_journal._H.journal(value)
+        if value['issue']['nonce'] != path.stem:
+            raise RecoveryError('original ISSUE journal nonce differs')
     if name in ADDRESSED and _sha256(path) != Path(path).stem:
         raise RecoveryError('content-addressed file differs from its name: ' + str(relative or path))
     if name == 'marker' and Path(path).read_bytes() != admission.canonical({'format': dk_pr_fix.STATE_FORMAT}):
@@ -544,12 +551,21 @@ def _audit_error(error):
     raise RecoveryError('cannot completely inventory retained state: ' + str(error)) from error
 
 
+def derived_issue_index(path):
+    value = installed_recovery.derived_package.read(path)
+    return isinstance(value, dict) and value.get('kind') == 'installed_issue_workflow_index'
+
+
 def audit(suite, *, prefix='', archive=False):
     """Every retained file under the suite state home, classified; unknown or linked entries reject."""
     suite = Path(suite)
     found = {'stores': {}, 'files': {}, 'skipped': [], 'directories': {}}
     if not suite.exists():
         return found
+    if re.fullmatch(MOUNTED_NAMESPACE, prefix) and (suite / 'issue-original-attempts').exists():
+        if stat.S_IMODE(os.lstat(suite).st_mode) != 0o700:
+            raise RecoveryError('original ISSUE namespace must retain private mode')
+        found['directories'][prefix.rstrip('/')] = 0o700
     if suite.is_symlink() or not suite.is_dir():
         raise RecoveryError('suite state home must be a directory, not a link')
     for directory, names, files in os.walk(suite, onerror=_audit_error):
@@ -578,6 +594,18 @@ def audit(suite, *, prefix='', archive=False):
                 elif os.lstat(path).st_nlink != 1:
                     raise RecoveryError('installed state cannot contain hard links: ' + relative)
             if stat.S_ISDIR(mode):
+                issue_directory = bool(re.fullmatch(MOUNTED_NAMESPACE.rstrip('/') + r'(?:/issue-original-attempts)?', relative) and
+                    (path.name == 'issue-original-attempts' or (path / 'issue-original-attempts').exists()))
+                if relative.startswith('installed-sessions/'):
+                    parts = relative.split('/')
+                    if len(parts) in (2, 3) and (len(parts) == 2 or parts[2] == 'workflows'):
+                        selected = suite / '/'.join(parts[:2]) / 'workflows' / (parts[1] + '.json')
+                        if selected.is_file() and not selected.is_symlink():
+                            issue_directory = derived_issue_index(selected)
+                if issue_directory:
+                    if stat.S_IMODE(mode) != 0o700:
+                        raise RecoveryError('original ISSUE directory must retain private mode')
+                    found['directories'][relative] = 0o700
                 continue
             if not stat.S_ISREG(mode):
                 raise RecoveryError('retained state must contain only regular files: ' + relative)
@@ -590,9 +618,19 @@ def audit(suite, *, prefix='', archive=False):
                 found[kind + 's'][relative] = name
     _check_specializations(suite, found['files'], prefix)
     if not prefix:
+        has_issue = any(name == 'issue_original' or name == 'installed_workflow' and derived_issue_index(suite / relative)
+                        for relative, name in found['files'].items())
+        issue_namespaces = (({path.name: path for path in (suite / 'mounted').glob('*')}
+                            if archive else mounted_namespaces(suite.parent)) if has_issue else {})
+        if has_issue:
+            try:
+                installed_issue_journal.audit_graph(suite / 'installed-sessions', issue_namespaces, archive=archive)
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                raise RecoveryError('invalid original ISSUE journal graph: ' + str(error)) from error
+    if not prefix:
         for root in sorted((suite / 'installed-sessions').glob('*')):
             try:
-                installed_recovery.audit(root, archive=archive)
+                installed_recovery.audit(root, archive=archive, issue_namespaces=issue_namespaces)
             except (ValueError, OSError, KeyError, TypeError, sqlite3.Error, BindingError) as error:
                 raise RecoveryError('invalid installed state ' + root.name + ': ' + str(error)) from error
     return found
@@ -648,13 +686,20 @@ def _collect(home):
         raise RecoveryError(str(error)) from error
     found = audit(suite)
     found['paths'] = {relative: suite / relative for kind in ('stores', 'files') for relative in found[kind]}
-    for ident, namespace in mounted_namespaces(home).items():
+    namespaces = mounted_namespaces(home)
+    for ident, namespace in namespaces.items():
         prefix = 'mounted/' + ident + '/'
         entries = audit(namespace, prefix=prefix)
         for kind in ('stores', 'files'):
             found[kind].update(entries[kind])
             found['paths'].update({relative: namespace / relative[len(prefix):] for relative in entries[kind]})
         found['skipped'].extend(entries['skipped'])
+        found['directories'].update(entries['directories'])
+    if any(name == 'issue_original' for name in found['files'].values()):
+        try:
+            installed_issue_journal.audit_graph(suite / 'installed-sessions', namespaces)
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            raise RecoveryError('invalid original ISSUE journal graph: ' + str(error)) from error
     return found
 
 
@@ -772,7 +817,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 versions[relative] = check_store(path,stores[relative],relative,
                     _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
                     _run_root=paths[relative].parents[1] if stores[relative]=='run' else None)
-            order = ('marker', 'journal', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
+            order = ('marker', 'journal', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
                      'installed_selected_preparation','installed_selected_semantic','installed_selected_blob')
