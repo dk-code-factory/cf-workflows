@@ -9,7 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import admission, component_controls, derived_package, scoped_admission, validator_binding
+from . import admission, component_controls, derived_package, dk_pr_fix, scoped_admission, semantic, skills, validator_binding
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -108,6 +108,83 @@ class SelectedSemanticTransport(SemanticTransport):
         super().__init__(*args, **kwargs)
         self._selected_proof = None
         self._selected_config = None
+        self._selected_prepared = self._selected_target = self._selected_structural = None
+        self._selected_proposal = None
+
+    def _selected_specialization(self, admitted, *, inputs, entry):
+        """Project only the current canonical post-semantic result onto its retained target.
+
+        Called by the original preflight after semantic.admit, never by public
+        ingress. No acceptance, capture, engine admission or target start occurs.
+        """
+        prepared, target, structural = self._selected_prepared, self._selected_target, self._selected_structural
+        _require(prepared is not None and target is not None and structural is not None and
+                 self._selected_proof is not None and entry == 'workflows/main.yml',
+                 'selected projection has no current original preparation')
+        _require(admitted.get('preflight') == 'admitted' and admitted.get('structural') == 'accepted' and
+                 admitted.get('semantic') == 'accepted' and 'error' not in admitted and
+                 admitted.get('proposal') == self._selected_proposal and
+                 all(admitted.get(key) == structural[key] for key in
+                     ('snapshot', 'snapshot_digest', 'admission_input')),
+                 'selected projection requires its exact semantically accepted proposal')
+        expected = structural['admission']
+        observed = admitted['admission']
+        _require(set(observed) == set(expected) and observed['semantic'] == 'accepted' and
+                 all(observed[key] == expected[key] for key in expected if key not in ('semantic', 'evidence_refs')) and
+                 observed['evidence_refs'][:len(expected['evidence_refs'])] == expected['evidence_refs'] and
+                 len(observed['evidence_refs']) > len(expected['evidence_refs']) and
+                 all(isinstance(ref, str) and ref.startswith('native:') and len(ref) > len('native:')
+                     for ref in observed['evidence_refs'][len(expected['evidence_refs']):]) and
+                 admitted['assessment']['request_id'] == expected['request_id'] and
+                 admitted['assessment']['evidence_id'] == semantic.evidence_id(structural),
+                 'selected projection lacks its original semantic evidence')
+        assessment = _fields(admitted['assessment'], ('request_id', 'evidence_id', 'validator',
+            'summary', 'conflicts', 'uncertainties', 'resolved'))
+        semantic.check_verdict({'verdict': 'accepted', **{key: assessment[key] for key in
+            ('summary', 'conflicts', 'uncertainties', 'resolved')}}, set(semantic.locations(structural)),
+            {answer['answer_id'] for answer in admitted['clarifications']})
+        reuse = _fields(admitted['reuse'], ('reused', 'subjects', 'invalidated'))
+        references = expected['evidence_refs'] + sorted({'native:' + reference for reference in reuse['reused'].values()})
+        if assessment['validator'] is not None:
+            validator = semantic.check_validator(assessment['validator'], 'selected.validator')
+            _require(validator['agent'] == semantic.validator_agent(structural)[0] and
+                     validator['claim'] == 'cfg-assess-' + semantic.evidence_id(structural)[4:36],
+                     'selected projection validator differs from its exact assignment')
+            references.append('native:' + validator['result_ref'])
+        else:
+            _require(bool(reuse['reused']) and reuse['subjects'] == [],
+                     'selected projection has no original validator or reused acceptance')
+        _require(observed['evidence_refs'] == references, 'selected projection semantic references differ')
+        record = prepared['prepared']
+        selected_role = next(iter(record['runtime']['providers']))
+        _require(admission.preparation_digest(record) == prepared['prepared_digest'] ==
+                 target['manifest']['prepared_digest'] == self._selected_proof['prepared_digest'] and
+                 self._selected_proof['manifest_key'] == target['manifest']['key'] and
+                 self._selected_proof['manifest_sha256'] == admission.digest(target['manifest']) and
+                 self._selected_proof['component'] == target['component'] and
+                 structural['snapshot']['capabilities']['bindings'][selected_role]['scoped_evidence'] ==
+                     self._selected_proof and
+                 skills.session_plan(admitted) == skills.prepared_session_plan(record) and
+                 dk_pr_fix.workflow_projection(admitted['snapshot']) == dk_pr_fix.prepared_projection(record) and
+                 inputs == dk_pr_fix.prepared_projection(record)['inputs'],
+                 'selected projection differs from its original task or inputs')
+        self.check_enclosing_scope()
+        config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
+        _require(config == self._selected_config and
+                 self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
+                 'selected projection source or configuration changed')
+        root = Path(target['root'])
+        _require(root == self.retained_root / 'selected-targets' / target['manifest']['key'],
+                 'selected projection names another retained target')
+        identity = derived_package._selected_read(root.with_suffix('.json'), root,
+            target['manifest'], target['inputs'], self)
+        selected_binding(self._selected_proof['evidence'], target=target, config=config, selected_role=selected_role)
+        _require(identity == target['identity'] and
+                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config and
+                 self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
+                 'selected projection capture changed')
+        return copy.deepcopy({'kind': 'installed_selected_skill_projection', 'root': target['root'],
+            'manifest': target['manifest'], 'inputs': target['inputs'], 'identity': identity})
 
     def native_session(self, task):
         raise BindingError('selected target execution requires its separate reservation and admission')
@@ -143,6 +220,8 @@ class SelectedSemanticTransport(SemanticTransport):
     def structural_admission(self, *, defaults=None, **arguments):
         # Revised proposals must never inherit an earlier proof or purpose binding.
         self._selected_proof = self._selected_config = None
+        self._selected_prepared = self._selected_target = self._selected_structural = None
+        self._selected_proposal = None
         self._validator_binding = self._question_binding = None
         self._providers = {}
         try:
@@ -194,15 +273,23 @@ class SelectedSemanticTransport(SemanticTransport):
                 'purposes': {'validation': VALIDATOR_ROLE, 'clarification': VALIDATOR_ROLE}}
             result = admission._finish(record, capabilities)
             self.check_enclosing_scope()  # No target reservation is made here.
+            self._selected_prepared = copy.deepcopy(prepared)
+            self._selected_target = copy.deepcopy(target)
+            self._selected_structural = copy.deepcopy(result)
+            self._selected_proposal = copy.deepcopy({key: arguments[key] for key in ('configuration', 'invocation')})
             return result
         except admission.AdmissionError as error:
             self._selected_proof = self._selected_config = None
+            self._selected_prepared = self._selected_target = self._selected_structural = None
+            self._selected_proposal = None
             self._validator_binding = self._question_binding = None
             return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None,
                     'error': {'path': error.path, 'message': error.message}}
         except (BindingError, KeyError, TypeError, ValueError, OSError, RuntimeError):
             # Source/config/engine failures expose a bounded code, not private bytes.
             self._selected_proof = self._selected_config = None
+            self._selected_prepared = self._selected_target = self._selected_structural = None
+            self._selected_proposal = None
             self._validator_binding = self._question_binding = None
             return {'preflight': 'blocked', 'structural': 'pending', 'semantic': None,
                     'error': {'path': 'selected.scoped_evidence', 'message': 'selected structural proof unavailable'}}
