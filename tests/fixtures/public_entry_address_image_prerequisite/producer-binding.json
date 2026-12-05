@@ -1,0 +1,104 @@
+{
+  "source": {
+    "commit": "19791265f6fa024b87668089fe669f8c5683dbf9",
+    "fingerprint": "a0cc4b916a4541cb116b59f2c58eb569cc4a4c3734ebcb389fbd76c04d3496a7",
+    "runtime_qualification": false,
+    "mechanical_ROOT_verification_pending": true
+  },
+  "source_worktree": "/extra/dkropachev/dk-code-factory/cf-workflows-piece-address-linked-image-fixture",
+  "source_count": 464,
+  "producer_files": {
+    "produce_phase_a.py": "5920f5e0d51a9a8325f6eb6918580be4cb9c2c28fd0972b059e90235695c50e1",
+    "historical-parent-baseline.json": "c08cb074071299a9e068b15bec3bd704dc6e6c2d4e32a3c6284f143ff325d061",
+    "source-files-and-modes.json": "e5e7b168dc7de56e43e909eba0fbab339bacadd9a0cd62d9a8c72eac4a44ddec",
+    "canonical-storage.conf": "c436f2714bad6c3a293467f5f903c4a624ff8254449b4d0b5c540500d9ed5e89"
+  },
+  "podman_sha256": "6627da0abfd3b0189498089319f5759c7b132bb6a51130bf8ff43d7f102d9673",
+  "canonical_storage_sha256": "c436f2714bad6c3a293467f5f903c4a624ff8254449b4d0b5c540500d9ed5e89",
+  "expected_store": {
+    "graphRoot": "/home/dkropachev/.local/share/containers/storage",
+    "runRoot": "/run/user/1000/containers",
+    "graphDriverName": "overlay",
+    "graphOptions": {}
+  },
+  "expected_id_mappings": {
+    "gidmap": [
+      {
+        "container_id": 0,
+        "host_id": 1000,
+        "size": 1
+      },
+      {
+        "container_id": 1,
+        "host_id": 100000,
+        "size": 65536
+      }
+    ],
+    "uidmap": [
+      {
+        "container_id": 0,
+        "host_id": 1000,
+        "size": 1
+      },
+      {
+        "container_id": 1,
+        "host_id": 100000,
+        "size": 65536
+      }
+    ]
+  },
+  "context_files": {
+    "Containerfile.proposed": {
+      "sha256": "3e4e9b491af407e80f9be733c9bf151a34a4283ce284d343b1a767b52c0fe995",
+      "bytes": 356,
+      "mode": "0o444",
+      "uid": 1000,
+      "gid": 1000,
+      "nlink": 1
+    },
+    "fake_gh.py": {
+      "sha256": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
+      "bytes": 9846,
+      "mode": "0o444",
+      "uid": 1000,
+      "gid": 1000,
+      "nlink": 1
+    },
+    "address-empty-v1.json": {
+      "sha256": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
+      "bytes": 3810,
+      "mode": "0o444",
+      "uid": 1000,
+      "gid": 1000,
+      "nlink": 1
+    }
+  },
+  "containerfile_lines": [
+    "FROM localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
+    "COPY --chmod=0555 fake_gh.py /fixture/bin/gh",
+    "COPY --chmod=0555 fake_gh.py /usr/local/bin/gh",
+    "COPY --chmod=0555 fake_gh.py /usr/bin/gh",
+    "COPY --chmod=0555 fake_gh.py /bin/gh",
+    "COPY --chmod=0444 address-empty-v1.json /fixture/address/address-empty-v1.json"
+  ],
+  "build_argv": [
+    "/usr/bin/podman",
+    "build",
+    "--pull=never",
+    "--network=none",
+    "--layers=false",
+    "--tag",
+    "localhost/cf-address-linked-fixture:19791265f6fa",
+    "--file",
+    "/extra/dkropachev/tmp/cf-pieces-20261204/f12-address-linked-image-producer-proposal/context/Containerfile.proposed",
+    "/extra/dkropachev/tmp/cf-pieces-20261204/f12-address-linked-image-producer-proposal/context"
+  ],
+  "podman_installed_identity": {
+    "uid": 0,
+    "gid": 0,
+    "mode": 493,
+    "nlink": 2
+  },
+  "actual_image_id": null,
+  "actual_RepoDigest": null
+}

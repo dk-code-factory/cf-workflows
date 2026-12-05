@@ -469,3 +469,5 @@ wait only within that same deadline while retaining the original append/fsync an
 file-authority checks. Raw rows and the serial witness order stay unchanged. This
 is an engine-free journal prerequisite; concurrent capture, schedule validation,
 a new fixture image and original public runtime qualification remain separate.
+
+The capture transport overlaps four fixed read-only collection branches while preserving original pagination, metadata brackets and result checks. Started work is joined and queued work is canceled on failure within the original command/outer owners. This independently testable prerequisite does not qualify current fixture images or public CI/reply/Address runtime; their exact chronological witness consumers require separate accepted schedule bindings.

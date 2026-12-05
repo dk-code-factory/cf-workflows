@@ -1,0 +1,23 @@
+{
+  "base": "6ac985a3286387a9514106718047493391a2761d",
+  "kind": "test-derived-address-phase-capture-only",
+  "original_sources": {
+    "closure.json": "7a502509c860141fa5a12d105a9724a794e1aa27f9a32d26137db8a672f72ab6",
+    "workflows/helper.yml": "505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3",
+    "workflows/helpers/action.py": "0b8f4084e96d3ae9bc4fcbb76c760443e0ad000c06b6f0890ec9dc6358583c4d",
+    "workflows/helpers/prfix/capture.py": "f887d24acd6c53214f2cb763aca7566c5c4b3a37571b97d8bd728347089a2806",
+    "workflows/helpers/prfix/core.py": "709f07053e75df86215febc8d78649c056a3489992d7fca1aba0c739340a4e46",
+    "workflows/helpers/prfix/runtime_controls.py": "3739924cbf8d69d2328872e9bc6b898bd8876ee7259077d9cd9589a3bb606262",
+    "workflows/native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976"
+  },
+  "test_files": {
+    "cf_workflows/dk_pr_fix.py": "39d81c8c8acbb4c15bdfea490b23ba5137b9fa87f27572c313b904e0617abf39",
+    "cf_workflows/package.py": "0a8b13c62866df5140666a0e5799708f40a93c7065b04b89a6a7cb8d01460b8c",
+    "cf_workflows/runtime_package.py": "59a9b8454dec71288ca47015ebe072d0d332e5d186fc8041d22f339b433d8e5b",
+    "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
+    "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
+    "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
+    "tests/test_public_entry_address_phase_capture.py": "a91955085edb5cc52d3387bd78c09f6edba8b8e1f3610479d258dfd8ec489d58"
+  },
+  "version": 1
+}

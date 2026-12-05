@@ -149,11 +149,12 @@ def reply(argv, data, manifest):
     raise Refused('unlisted fixture request')
 
 
-def journal_end():
-    raw = os.environ.get('CF_WORKFLOWS_COMMAND_DEADLINE_NS')
+def journal_end(raw=None):
+    if raw is None:
+        raw = os.environ.get('CF_WORKFLOWS_COMMAND_DEADLINE_NS')
     if raw is None:
         return None
-    if not raw.isascii() or not raw.isdigit() or len(raw) > 20:
+    if type(raw) is not str or not raw.isascii() or not raw.isdigit() or len(raw) > 20:
         raise Refused('invalid original command deadline')
     end = int(raw)
     now = time.monotonic_ns()
@@ -184,7 +185,7 @@ def journal_lock(fd, end):
             time.sleep(min(remaining / 1000000000, .005))
 
 
-def observe(argv, accepted, selected, descriptor_sha, log=LOG):
+def observe(argv, accepted, selected, descriptor_sha, log=LOG, *, command_deadline_ns=None):
     row = {'accepted': accepted, 'case': selected['case'], 'descriptor_sha256': descriptor_sha,
            'argv_sha256': sha(canonical(argv)), 'category': 'api' if argv[:1] == ['api'] else 'command',
            'method': argv[4] if len(argv) > 4 and argv[:1] == ['api'] and
@@ -193,7 +194,7 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
     entry = canonical(row) + b'\n'
     if len(entry) > 1024:
         raise Refused('observation entry bound')
-    end = journal_end()
+    end = journal_end(command_deadline_ns)
     require_journal_time(end)
     ancestry = []
     fd = opened(log, write=True, owned=True, ancestry=ancestry)
@@ -233,7 +234,7 @@ def observe(argv, accepted, selected, descriptor_sha, log=LOG):
         require_journal_time(end)
 
 
-def execute(argv, data, *, descriptor=DESCRIPTOR, manifests=MANIFESTS, log=LOG):
+def execute(argv, data, *, descriptor=DESCRIPTOR, manifests=MANIFESTS, log=LOG, command_deadline_ns=None):
     selected, manifest, descriptor_sha = load(descriptor, manifests)
     try:
         output = reply(argv, data, manifest)
@@ -243,7 +244,7 @@ def execute(argv, data, *, descriptor=DESCRIPTOR, manifests=MANIFESTS, log=LOG):
     # Never return success unless the exact descriptor and appended witness survive.
     if sha(read_file(descriptor, 1024, owned=True)) != descriptor_sha:
         raise Refused('descriptor changed')
-    observe(argv, accepted, selected, descriptor_sha, log)
+    observe(argv, accepted, selected, descriptor_sha, log, command_deadline_ns=command_deadline_ns)
     if not accepted:
         raise Refused('unlisted fixture request')
     return output
