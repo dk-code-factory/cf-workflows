@@ -20,11 +20,11 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "828e4065955d6e773ec6cc10463922ea21479b398f5d1fc5a7966df5d3674772",
+    "project/closure.json": "3394a7354817635073cdcf811015b7c97e017f3a1b09e40a8224f23e8314c080",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/plugin.yaml": "e00be69afcc399e2a4e73dcd061f6d388eed1d0898a8b2b1363cf3518c2ceb13",
     "project/request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
-    "project/skill-graph.json": "c2357891c9d9dc1d1434b93719fcc72e751d033557d4ab141837ad20d3654846",
+    "project/skill-graph.json": "bd8a36e4011d2f5182ab5bbc18bb871404225aae657555917bfb82f24d6535c8",
     "project/skill-specialization.yaml": "4a3f6edae280834ea3c0707497336a91e97f7017e74f52c8269f124240bff62e",
     "project/skills/dk-alternatives-review/SKILL.md": "94128734b229645ebe7f862346af7132ba22115876bfc3619b58b29aab1a0ce4",
     "project/skills/dk-asd-ste100/SKILL.md": "b46c169308d4839bb0fd0401be2e0d527931835c9380096d53043ac9510df575",
