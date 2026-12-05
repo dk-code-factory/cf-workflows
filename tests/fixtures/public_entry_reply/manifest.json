@@ -53,7 +53,7 @@
   "hook_sha256": "a8a30f150bea93cf30c2888debaf88afbf5a8a4988dfd47f4d2841476ecf203b",
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
-    "contract.json": "7b91799dd914c97b75d4a48063d8d3db539fdf268904b32dbcb75103a83d5fce",
+    "contract.json": "340fd1efdfb46c1ede69fef1e6491919353ddf1174a1fd31431ca56c956ed07f",
     "expected-gh.json": "813caa8c2a3af8d732afc13c715a67dfc633acf630eb353d4662bf4383c61e2d",
     "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
   }
