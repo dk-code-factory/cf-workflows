@@ -201,7 +201,7 @@ class Boundary(DeliveryFixture):
             with self.subTest(injury=injury), self.assertRaises(ValueError):
                 native_controls._associate_call(plan, task, assignment, bad, inputs)
         self.assertEqual(ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0], 0)
-        self.assertEqual(case.github.writes, [])
+        self.assertEqual(case.github.calls['write'], 0)
 
     def test_shared_prompt_defaults_and_absolute_preclaim_hold(self):
         _, app, controls, initial, core, plan, result, ledger = self.compiled([{'reasoning_effort': 'low'}])
