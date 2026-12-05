@@ -354,7 +354,18 @@ class Capture(Fixture):
                 class PrimaryCase(unittest.TestCase):
                     def runTest(inner): inner.fail('bounded delegation original sentinel')
                 inner = PrimaryCase(); c = self.make(inner); c.completed = phase != 'failure'; c.work_failed = True
-                c.cleanup_end = time.monotonic() + .08
+                self.stopped(c)
+                snapshot, delegated_ends = c.snapshot_witness, []
+                setup_end = c.cleanup_end
+                def prepared_snapshot(phase):
+                    captured = snapshot(phase)
+                    if not delegated_ends:
+                        # Genuine prerequisite evidence precedes the delegated-I/O probe.
+                        # Choose .08s once, shortening existing owner and parent ends.
+                        end = min(c.cleanup_end, c.stopped_end, time.monotonic() + .08)
+                        delegated_ends.append(end)
+                        c.cleanup_end = c.stopped_end = end
+                    return captured
                 entered, parent_timers = [], []
                 bounded = c.bounded
                 @contextmanager
@@ -369,8 +380,11 @@ class Capture(Fixture):
                 with patch.object(Leaf, 'leftovers', return_value=[]), \
                         patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: original_io('failure')), \
                         patch.object(FeedbackBoundary, 'capture_stable', side_effect=lambda *_: original_io('stable')), \
-                        patch.object(c, 'bounded', side_effect=observe_parent), patch('sys.stdout', new=io.StringIO()):
+                        patch.object(c, 'bounded', side_effect=observe_parent), \
+                        patch.object(c, 'snapshot_witness', side_effect=prepared_snapshot), patch('sys.stdout', new=io.StringIO()):
                     inner.run(result)
+                self.assertEqual(len(delegated_ends), 1)
+                self.assertLessEqual(delegated_ends[0], setup_end)
                 self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
                 self.assertIn('bounded delegation original sentinel', result.failures[0][1])
                 self.assertEqual([item[0] for item in entered], [phase])
@@ -388,7 +402,18 @@ class Capture(Fixture):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('actual failure capture original sentinel')
         inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
-        c.cleanup_end = time.monotonic() + .08
+        self.stopped(c)
+        snapshot, delegated_ends = c.snapshot_witness, []
+        setup_end = c.cleanup_end
+        def prepared_snapshot(phase):
+            captured = snapshot(phase)
+            if not delegated_ends:
+                # Genuine prerequisite evidence precedes the delegated-I/O probe.
+                # Choose .08s once, shortening existing owner and parent ends.
+                end = min(c.cleanup_end, c.stopped_end, time.monotonic() + .08)
+                delegated_ends.append(end)
+                c.cleanup_end = c.stopped_end = end
+            return captured
         controller_log = c.base / 'controller.log'; controller_log.write_bytes(b'original controller bytes')
         material_calls, later_io = [], []
         def material(_label):
@@ -401,7 +426,10 @@ class Capture(Fixture):
         result = unittest.TestResult(); before = time.monotonic()
         with self.no_runtime(), patch.object(c, 'capture_materials', side_effect=material), \
                 patch.object(c, 'runtime_snapshot', side_effect=runtime), patch.object(Path, 'open', observed_open), \
+                patch.object(c, 'snapshot_witness', side_effect=prepared_snapshot), \
                 patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(len(delegated_ends), 1)
+        self.assertLessEqual(delegated_ends[0], setup_end)
         self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
         self.assertIn('actual failure capture original sentinel', result.failures[0][1])
         self.assertEqual(len(material_calls), 1); self.assertLess(material_calls[0], .2)
