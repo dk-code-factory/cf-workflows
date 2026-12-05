@@ -1,5 +1,5 @@
 """Private bounded stopped-fixture evidence; no engine operation or state writer."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
@@ -175,14 +175,21 @@ class Closure:
             else:
                 self.ledger_producer_seen = True  # claim/native_accept/report or other later action
 
-    def backup(self, source, name, *, immutable=False):
-        source = owned_file(source, self.base)
+    def backup(self, source, name, *, immutable=False, registry_directory=None):
+        if registry_directory is None:
+            source = owned_file(source, self.base)
+            uri = source.as_uri()
+        else:
+            if Path(source) != self.namespace / 'registry/ci-tests.sqlite':
+                raise ValueError('fixed CI registry source required')
+            # Keep SQLite and its WAL siblings under the held no-follow directory.
+            uri = Path('/proc/self/fd/' + str(registry_directory) + '/ci-tests.sqlite').as_uri()
         target = self.target / name
         until = min(self.deadline, time.monotonic() + .4)
         def progress(*_):
             if time.monotonic() >= until:
                 raise TimeoutError('read-only SQLite backup deadline')
-        database = sqlite3.connect(source.as_uri() + '?mode=ro' + ('&immutable=1' if immutable else ''), uri=True, timeout=0)
+        database = sqlite3.connect(uri + '?mode=ro' + ('&immutable=1' if immutable else ''), uri=True, timeout=0)
         try:
             destination = sqlite3.connect(target, timeout=0)
             try:
@@ -285,6 +292,29 @@ class Closure:
                 raise ValueError('reconciliation belongs to another original claim ledger')
         return target
 
+    @contextmanager
+    def registry_directory(self, path):
+        """Hold the owned ancestry and reject even restored directory replacement."""
+        descriptors, retained = [], []
+        def identity(info):
+            return (info.st_dev,info.st_ino,info.st_uid,info.st_gid,info.st_mode,
+                    info.st_mtime_ns,info.st_ctime_ns)
+        try:
+            if path != path.resolve() or self.base != self.base.resolve() or not path.is_relative_to(self.base):
+                raise ValueError('CI registry directory is not canonical')
+            descriptor = os.open(self.base,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            descriptors.append(descriptor);retained.append(identity(os.fstat(descriptor)))
+            for part in path.relative_to(self.base).parts:
+                descriptor = os.open(part,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,dir_fd=descriptor)
+                descriptors.append(descriptor);retained.append(identity(os.fstat(descriptor)))
+            if any(info[2] != os.getuid() for info in retained):
+                raise ValueError('CI registry directory owner differs')
+            yield descriptor
+            if retained != [identity(os.fstat(fd)) for fd in descriptors]:
+                raise ValueError('CI registry directory identity or change metadata changed')
+        finally:
+            for descriptor in reversed(descriptors):os.close(descriptor)
+
     def ci_registry(self):
         """One original cross-PR store; capture state, never current-check authority."""
         from tests import dk_pr_fix as _helpers  # noqa: F401
@@ -309,31 +339,33 @@ class Closure:
                         'gid':info.st_gid,'mode':stat.S_IMODE(info.st_mode),'links':info.st_nlink}
             finally:
                 os.close(descriptor)
-        # Inspect every recognized sidecar before SQLite, including ignored orphans.
-        coordinates = {path.name:coordinate(path) for path in entries}
-        def main_bytes():
-            descriptor = owned_descriptor(main, self.base)
-            with os.fdopen(descriptor, 'rb') as stream:
-                info = os.fstat(stream.fileno())
-                if info.st_size > MAX_BYTES:
-                    raise ValueError('CI registry main byte limit')
-                raw = stream.read(MAX_BYTES + 1)
-                after = os.fstat(stream.fileno())
-                metadata = lambda value:(value.st_size,value.st_mtime_ns,value.st_ctime_ns)
-                if len(raw) != info.st_size or metadata(info) != metadata(after):
-                    raise ValueError('CI registry main changed during read')
-                return hashlib.sha256(raw).hexdigest(),metadata(info),raw[18:20]
-        before_main = main_bytes()
-        if (before_main[2] == b'\x02\x02' and len(entries) > 1 and
-                not {'ci-tests.sqlite-wal','ci-tests.sqlite-shm'} <= coordinates.keys()):
-            raise ValueError('CI registry incomplete WAL companions')
-        # A closed checkpointed WAL-mode main has no sidecars. mode=ro would
-        # itself create empty WAL/SHM files. Immutable avoids that only for the
-        # verified no-sidecar window; live WAL keeps the legacy mode=ro path.
-        target = self.backup(main, 'registry-ci-tests.sqlite', immutable=len(entries) == 1)
-        if (entries != self.known_directory(directory, limit=4) or
-                coordinates != {path.name:coordinate(path) for path in entries} or before_main != main_bytes()):
-            raise ValueError('CI registry source coordinate or main changed')
+        with self.registry_directory(directory) as directory_descriptor:
+            # Inspect every recognized sidecar before SQLite, including ignored orphans.
+            coordinates = {path.name:coordinate(path) for path in entries}
+            def main_bytes():
+                descriptor = owned_descriptor(main, self.base)
+                with os.fdopen(descriptor, 'rb') as stream:
+                    info = os.fstat(stream.fileno())
+                    if info.st_size > MAX_BYTES:
+                        raise ValueError('CI registry main byte limit')
+                    raw = stream.read(MAX_BYTES + 1)
+                    after = os.fstat(stream.fileno())
+                    metadata = lambda value:(value.st_size,value.st_mtime_ns,value.st_ctime_ns)
+                    if len(raw) != info.st_size or metadata(info) != metadata(after):
+                        raise ValueError('CI registry main changed during read')
+                    return hashlib.sha256(raw).hexdigest(),metadata(info),raw[18:20]
+            before_main = main_bytes()
+            if (before_main[2] == b'\x02\x02' and len(entries) > 1 and
+                    not {'ci-tests.sqlite-wal','ci-tests.sqlite-shm'} <= coordinates.keys()):
+                raise ValueError('CI registry incomplete WAL companions')
+            # A closed checkpointed WAL-mode main has no sidecars. mode=ro would
+            # itself create empty WAL/SHM files. Immutable avoids that only for the
+            # verified no-sidecar window; live WAL keeps the legacy mode=ro path.
+            target = self.backup(main, 'registry-ci-tests.sqlite', immutable=len(entries) == 1,
+                    registry_directory=directory_descriptor)
+            if (entries != self.known_directory(directory, limit=4) or
+                    coordinates != {path.name:coordinate(path) for path in entries} or before_main != main_bytes()):
+                raise ValueError('CI registry source coordinate or main changed')
         with closing(sqlite3.connect(':memory:')) as expected:
             expected.executescript(registry.SCHEMA)
             schema = expected.execute('SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name').fetchall()
