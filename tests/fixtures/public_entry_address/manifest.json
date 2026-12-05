@@ -1,15 +1,7 @@
 {
-  "version": 1,
-  "entry": "dk-pr-feedback-address",
-  "workflow": "workflows/feedback-address.yml",
-  "skills": [
-    "read-feedback",
-    "reconcile-decisions",
-    "address-feedback"
-  ],
-  "work_seconds": 45,
-  "cleanup_seconds": 15,
   "cap_seconds": 60,
+  "cleanup_seconds": 15,
+  "entry": "dk-pr-feedback-address",
   "execute_operations": [
     "snapshot_request",
     "prepare",
@@ -28,11 +20,19 @@
     "coverage",
     "completion"
   ],
-  "original_contract_sha256": "a34f3c7ee3a911d5c4d22f482758b8e0b6fa07a2509642e51ad07b9214f28646",
-  "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
   "files": {
     "README.md": "de30f2f99ee2c386983d9eb895848694aee4f71ac3b675a771734f2c6fb80f4a",
     "contract.json": "b3d55cf0ee353deb4eec587a1cd95c70b79be5e3b22787920ebd5a532df7ddb6",
     "terminal_codex.py": "1ebb9b12b8845d66de6cfeb9fb3087f99f192988f24ac17b7c61d8bf9ce298f1"
-  }
+  },
+  "original_contract_sha256": "3b5d41468a6453b591be3e75535db2ca4d1be82140b7bd2ac9b835f429479e5b",
+  "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
+  "skills": [
+    "read-feedback",
+    "reconcile-decisions",
+    "address-feedback"
+  ],
+  "version": 1,
+  "work_seconds": 45,
+  "workflow": "workflows/feedback-address.yml"
 }

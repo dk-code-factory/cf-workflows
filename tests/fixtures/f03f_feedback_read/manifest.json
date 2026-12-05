@@ -20,7 +20,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "5ef30143177f294dd486f4395ca076cf880eb45d5180c228120f33c9169618b8",
+    "project/closure.json": "e81e0c94f736dd49d307c8d5f88c3307386ddc169ee5c9f789290db65e531c52",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/plugin.yaml": "e00be69afcc399e2a4e73dcd061f6d388eed1d0898a8b2b1363cf3518c2ceb13",
     "project/request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
@@ -97,7 +97,7 @@
     "project/workflows/helpers/prfix/alternatives.py": "b85285fe2be53db66d7d2d114e9df36689d369adc8f4a9df503befb0c60ae4b9",
     "project/workflows/helpers/prfix/app.py": "7ddeccad6b82f4f9483d9fe0e18ea79285cc0cc62f47a2f92fae28cd8a7a5ab0",
     "project/workflows/helpers/prfix/approvers.py": "88bf9b483300ebe884adba2e6bcb396b26fe925cf3213e2ba7c8d6b71a7ddab3",
-    "project/workflows/helpers/prfix/capture.py": "3f854b0182d2cc4213842cbb9e65382a121d5334318e8fb8373670530da297a5",
+    "project/workflows/helpers/prfix/capture.py": "f887d24acd6c53214f2cb763aca7566c5c4b3a37571b97d8bd728347089a2806",
     "project/workflows/helpers/prfix/ci.py": "f2d13878d1a959515ed910a7dfa0e5df25d18c6d5cc3a29e1f126e4f1326d8a4",
     "project/workflows/helpers/prfix/ci_policy.py": "2107d78b38f3680a905e81e9c81ce1688a567a9df963b8ccbf7fe0de9246e634",
     "project/workflows/helpers/prfix/ci_retry.py": "c6aa11d72c4efe9c45fb5240901967a782f134ecf02b581a91fe28cc3028b667",
