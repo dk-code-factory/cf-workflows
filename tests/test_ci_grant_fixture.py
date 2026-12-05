@@ -168,6 +168,33 @@ class ClosedProtocol(Fixture):
         for raw in (b'{"x":1,"x":2}', b'{"x":NaN}', b'\xff'):
             with self.assertRaises(stub.Refused): stub.decode(raw)
 
+    def test_empty_search_is_one_exact_failure_world_route(self):
+        route = 'search/issues?q=repo%3Afixture%2Fone-leaf+is%3Aissue+is%3Aopen+%22TestFixture%22&per_page=100&page=1'
+        argv = ['api','--hostname','github.com','--method','GET',route]
+        self.world('ci-failure-v1')
+        self.assertEqual(stub.execute(argv, b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log),
+                         b'{"items":[],"total_count":0}\n')
+        self.assertTrue(self.rows()[-1]['accepted'])
+        variants = [(argv[:-1] + [changed], b'') for changed in (
+            route.replace('&page=1', '&page=2'), route.replace('TestFixture', 'TestOther'),
+            route.replace('fixture%2Fone-leaf', 'fixture%2Fother'),
+            route.replace('?q=', '?per_page=100&q=').replace('&per_page=100&page=1', '&page=1'))]
+        variants += [([*argv[:2], 'elsewhere', *argv[3:]], b''),
+                     ([*argv[:4], 'POST', route], b''), (argv + ['--paginate'], b''), (argv, b'{}')]
+        for request, data in variants:
+            with self.subTest(request=request, data=data):
+                before = len(self.rows())
+                with self.assertRaisesRegex(stub.Refused, '^unlisted fixture request$'):
+                    stub.execute(request, data, descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+                self.assertEqual(len(self.rows()), before + 1)
+                self.assertFalse(self.rows()[-1]['accepted'])
+        for world in ('ci-success-v1', 'reply-held-v1'):
+            self.world(world)
+            with self.assertRaisesRegex(stub.Refused, '^unlisted fixture request$'):
+                stub.execute(argv, b'', descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+            self.assertEqual(len(self.rows()), 1)
+            self.assertFalse(self.rows()[0]['accepted'])
+
     def test_descriptor_and_file_boundaries_fail_closed(self):
         original = self.descriptor.read_bytes()
         for raw, reason in ((b'{}', 'unknown descriptor'),
@@ -393,7 +420,7 @@ class ConfiguredPolicyAndReply(Fixture):
             refused = ci.classify_current(self.provider, changed, self.provider.observe_ci(plan['pr'],HEAD))
             self.assertEqual(refused['status'], 'failed')
             self.assertTrue(refused['rejected'])
-        self.assertFalse(any('search/issues' in argv for argv, _ in self.calls))
+        self.assertFalse(any(any(arg.startswith('search/issues?') for arg in argv) for argv, _ in self.calls))
 
     def responder(self):
         self.world('reply-held-v1')
