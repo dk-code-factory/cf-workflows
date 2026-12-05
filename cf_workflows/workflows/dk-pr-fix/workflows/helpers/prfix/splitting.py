@@ -979,9 +979,10 @@ def _manual_approval(root, plan, task, claim, assignment, value, values, extra, 
                 'payload': proposal}
     if set(inputs) != {'proposal', 'evidence_id', 'gate_id', 'answer_id', 'answer'}:
         raise ValueError('manual split answer requires only the exact proposal and original gate fields')
-    retained = read_artifact(root, inputs['proposal'])
-    if retained != proposal or inputs['proposal'] != reference or inputs['evidence_id'] != evidence_id:
+    if inputs['proposal'] != reference or inputs['evidence_id'] != evidence_id:
         raise ValueError('manual split answer belongs to a different proposal or current assessment')
+    if read_artifact(root, inputs['proposal']) != proposal:
+        raise ValueError('manual split proposal differs from its current assessment')
     for name in ('gate_id', 'answer_id'):
         item = inputs[name]
         if not isinstance(item, str) or not item.strip() or len(item) > 256 or '\0' in item:
