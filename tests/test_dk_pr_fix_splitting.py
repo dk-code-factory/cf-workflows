@@ -675,19 +675,21 @@ class InstalledPreflight(PreflightFixture):
 
 
 def _validation_child_alive(pid, birth, *, read_stat=None, pause=None):
-    """Original test-local polling oracle, extracted unchanged before correction."""
+    """Observe only the original child; terminal identity is never read again."""
     read_stat = read_stat or (lambda: Path(f'/proc/{pid}/stat').read_text())
     pause = pause or time.sleep
-    def alive():
+    for _ in range(50):
         try:
-            return read_stat().split(')')[-1].split()[0] != 'Z'
+            prefix, fields = read_stat().rsplit(') ', 1)
         except (FileNotFoundError, ProcessLookupError):
             return False
-    for _ in range(50):
-        if not alive():
-            break
+        fields = fields.split()
+        if int(prefix.split(' ', 1)[0]) != pid or len(fields) < 20:
+            raise ValueError('original child observation is malformed')
+        if int(fields[19]) != birth or fields[0] in ('Z', 'X'):
+            return False
         pause(0.1)
-    return alive()
+    return True
 
 
 class Failures(unittest.TestCase):
