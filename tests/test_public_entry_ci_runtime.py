@@ -28,7 +28,7 @@ from tests.test_ci_grant_fixture import Fixture, stub
 from tests.test_ci_grant_witness import Fixture as WitnessFixture
 from tests.test_installed_ci import CICase, INPUTS
 from tests.test_ci_runtime_registry_capture import empty_engine
-from tests.test_dk_pr_fix import FakeTransport
+from tests.test_admission import FakeTransport
 
 import action
 import git_fixture
