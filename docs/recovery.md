@@ -41,6 +41,7 @@ below also occur directly under each mounted `ledger/` resource. The saved confi
 | `configuration` | `configuration.sqlite3` | dk-config, dk-preferences, prose entries |
 | `prose` | `prose/<id>.sqlite3` | dk-plain-english, dk-asd-ste100 |
 | `run` | `repositories/<id>/runs/<run>.sqlite` | dk-pr-fix, dk-pr-review, dk-pr-iter and every row that runs over the shared workflow or publishes, including the four alternatives entries |
+| `ci_registry` | `…/registry/ci-tests.sqlite` | dk-ci, dk-pr-fix, dk-pr-iter, dk-pr-review; exact schema-zero observations and completed log reads |
 | `feedback` | `…/runs/<run>.feedback.sqlite` | dk-pr-fix, the feedback entries |
 | `decisions` | `…/runs/<run>.decisions.sqlite` | dk-pr-decisions (library procedure) |
 | `reconciliation` | `…/runs/<run>.reconciliation.sqlite` | dk-pr-decisions, dk-pr-fix, dk-pr-iter (installed workflow) |
