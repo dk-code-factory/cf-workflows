@@ -32,10 +32,6 @@ from cf_workflows import admission, derived_package, dk_pr_fix, skills
 from test_dk_pr_fix import PreflightFixture
 
 
-class _ProjectionReached(Exception):
-    pass
-
-
 class ProjectionSource(PreflightFixture):
     def record(self, agents):
         result = admission.prepare(request=self.request, configuration=None,
@@ -65,6 +61,8 @@ class ProjectionSource(PreflightFixture):
                 importlib.import_module(name + '.native_controls'), importlib.import_module(name + '.capture'))
 
     def project(self, prepared, staged):
+        class _ProjectionReached(Exception):
+            pass
         compiler, application, consumer, capture = self.helpers(staged['root'])
         projection = dk_pr_fix.prepared_projection(prepared['prepared'])
         request, controls = projection['request_document'], dict(projection['inputs'])
