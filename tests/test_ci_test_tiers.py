@@ -37,13 +37,15 @@ class CITestTiers(unittest.TestCase):
         self.assertEqual(self.jobs['engine']['if'], '${{ inputs.run_e2e == true }}')
 
     def test_opt_in_waits_for_all_ordinary_checks(self):
-        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'acceptance', 'baselines'))
-        for job in ('unit', 'acceptance', 'baselines'):
+        self.assertCountEqual(self.jobs['engine']['needs'], ('unit_311', 'unit_313', 'acceptance', 'baselines'))
+        for job in ('acceptance', 'baselines'):
             with self.subTest(job=job):
                 self.assertNotIn('if', self.jobs[job])
-        unit_steps = self.jobs['unit']['steps']
+        for job in ('unit_311', 'unit_313'):
+            self.assertEqual(self.jobs[job]['if'], '${{ always() }}')
+        unit_steps = self.jobs['unit_shards_311']['steps']
         commands = {step.get('name'): step.get('run') for step in unit_steps}
-        self.assertIn('scripts/test_piece_catalog.py --json', commands['Plan unit pieces'])
+        self.assertIn('scripts/test_piece_catalog.py --check', commands['Plan unit pieces'])
         self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
