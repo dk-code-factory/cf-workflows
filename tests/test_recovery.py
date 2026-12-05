@@ -6,7 +6,7 @@ adapter whose database backup and recovery bundle are snapshots of the fixture
 engine's durable state (claims, gates, sessions) and of the admitted helpers it
 retains. Two fake host adapters (Codex and Claude) record native dispatches.
 The CLI-bound engine adapter runs against a fake of the agent-workflow maintenance
-CLI; one opt-in case builds the real CLI from the pinned unreleased commit.
+CLI; one opt-in component uses an explicitly supplied, verified prebuilt CLI.
 Unconfigured operations fail without a live fallback. Counts are fixture proxies;
 no case measures or claims live cost, and none certifies an engine, provider or host.
 """
@@ -14,17 +14,22 @@ from collections import Counter
 from contextlib import contextmanager, ExitStack
 import copy
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import pickle
 import shutil
+import signal
+import socket
+import struct
 import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -40,7 +45,7 @@ from prfix import decisions as installed_decisions  # noqa: E402
 from prfix import splitting as installed_splitting  # noqa: E402
 from prfix.publication import Publication, UncertainEffect  # noqa: E402
 from cf_workflows import (acceptance, admission, alignment, decisions, dk_pr_fix, drafting, prose,  # noqa: E402
-                          recovery, splitting, writes, installed_recovery)
+                          recovery, splitting, writes, installed_recovery, package)
 import test_alignment as alignment_tests  # noqa: E402
 import test_configuration_skills as configuration_tests  # noqa: E402
 import test_decisions as decision_tests  # noqa: E402
@@ -1622,6 +1627,140 @@ class EngineBinding(CliEngineFixture, unittest.TestCase):
         with self.assertRaisesRegex(recovery.RecoveryError, 'unconfigured fake operation: cancel'):
             self.engine.command('cancel', 'e' * 32)
 
+    def component_harness(self, cli=None):
+        return RecoveryHarness(self, cli or self.cli, self.workspace, self.environment)
+
+    def test_component_cli_error_and_timeout_reap_the_reserved_child(self):
+        harness = self.component_harness()
+        stopped = []
+        stop = harness.runner._stop
+        def tracked(child):
+            stop(child)
+            stopped.append(child.returncode)
+        with patch.object(harness.runner, '_stop', side_effect=tracked):
+            with self.assertRaisesRegex(recovery.RecoveryError, 'unconfigured fake operation: cancel'):
+                harness.engine.command('cancel', 'e' * 32)
+            sleeper = self.engine_base / 'sleeper'
+            sleeper.write_text(f'#!{sys.executable} -I\nimport time; time.sleep(60)\n')
+            sleeper.chmod(0o700)
+            harness.cli = str(sleeper)
+            budget = harness.budget
+            with patch.object(harness, 'budget', side_effect=lambda limit: budget(min(limit, .05))):
+                with self.assertRaisesRegex(TimeoutError, 'bounded recovery CLI'):
+                    harness.engine.command('version', workspace=False)
+        waiting = self.engine_base / 'waiting'
+        waiting.write_text(f'#!{sys.executable} -I\nimport json,sys; print(json.dumps({{"status":"waiting"}})); sys.exit(2)\n')
+        waiting.chmod(0o700)
+        harness.cli = str(waiting)
+        self.assertEqual(harness.raw('run', expected=2), {'status': 'waiting'})
+        self.assertEqual(len(stopped), 2)
+        self.assertTrue(all(code is not None for code in stopped))
+        self.assertNotEqual(stopped[1], 0)
+        harness.finish()
+        self.assertTrue(harness.receipt['cleanup']['controller_reaped'])
+
+    def test_component_wrong_identity_refuses_before_controller_or_hashing(self):
+        harness = self.component_harness()
+        with patch.object(harness, 'raw', return_value={'version': '0.2.15'}), \
+                patch.object(subprocess, 'Popen') as launch, patch('builtins.open') as opened:
+            with self.assertRaisesRegex(recovery.RecoveryError, 'identity differs'):
+                harness.verify_cli()
+            launch.assert_not_called()
+            opened.assert_not_called()
+        self.assertIsNone(harness.controller)
+
+    def test_component_missing_cli_rejects_before_allocating_scratch(self):
+        case = RecoveryComponent('test_restored_waiting_run_resumes_once_after_acknowledgement_without_duplicate_dispatch')
+        try:
+            with patch.dict(os.environ, {'CF_PLAN_ENGINE': str(self.engine_base / 'absent-cli')}), \
+                    patch.object(tempfile, 'mkdtemp', side_effect=AssertionError('scratch allocated before CLI validation')) as allocate, \
+                    patch.object(subprocess, 'Popen') as launch:
+                with self.assertRaises(FileNotFoundError):
+                    case.setUp()
+                allocate.assert_not_called()
+                launch.assert_not_called()
+        finally:
+            case.doCleanups()
+
+    def test_component_resume_uses_owned_public_api_and_rejects_foreign_peer(self):
+        workspace = self.engine_base / ('long-workspace-' + 'x' * 108)
+        state = workspace / recovery.ENGINE_STATE
+        state.mkdir(parents=True)
+        self.assertGreater(len(os.fsencode(state / 'controller.sock')), 107)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as overlong:
+            with self.assertRaises(OSError):
+                overlong.bind(str(state / 'controller.sock'))
+        short = tempfile.TemporaryDirectory(prefix='cfw-r-', dir='/tmp')
+        self.addCleanup(short.cleanup)  # Registered before harness: stop/reap first.
+        socket_dir = Path(short.name).resolve()
+        self.assertLess(len(os.fsencode(socket_dir / 'controller.sock')), 100)
+        harness = RecoveryHarness(self, self.cli, workspace, self.environment)
+        # Independent Unix HTTP fixture, not an engine or a detached service.
+        server = self.engine_base / 'controller-fixture.py'
+        server.write_text('''import json,os,signal,socket,sys,time
+from pathlib import Path
+state=Path(sys.argv[1]); address=Path(sys.argv[2])/'controller.sock'; locator=state/'controller.address'
+channel=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); channel.bind(str(address)); os.chmod(address,0o600)
+channel.listen()
+def done(*_):
+    locator.unlink(missing_ok=True); address.unlink(missing_ok=True); sys.exit(0)
+signal.signal(signal.SIGTERM,done)
+pending=locator.with_name('.controller.address.ready')
+descriptor=os.open(pending,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+with os.fdopen(descriptor,'w') as output:
+    os.fchmod(output.fileno(),0o600)
+    output.write(str(address)+'\\n')
+os.replace(pending,locator)
+while True:
+    peer,_=channel.accept()
+    with peer:
+        data=b''
+        while b'\\r\\n\\r\\n' not in data:
+            block=peer.recv(4096)
+            if not block: break
+            data+=block
+        if not data: continue
+        line=data.split(b'\\r\\n')[0].decode()
+        path=line.split()[1]
+        with (state/'requests').open('a') as output: output.write(line+'\\n')
+        accepted=path.endswith('retry_uncertain=true&request_id=')
+        body=json.dumps({'id':'e'*32,'status':'queued'} if accepted else {'error':'retry_uncertain acknowledgement required'}).encode()
+        status='202 Accepted' if accepted else '409 Conflict'
+        peer.sendall(('HTTP/1.1 '+status+'\\r\\nContent-Length: '+str(len(body))+'\\r\\nConnection: close\\r\\n\\r\\n').encode()+body)
+''')
+        harness.controller_log = tempfile.TemporaryFile()
+        harness.controller = subprocess.Popen([sys.executable, '-I', str(server), str(harness.engine.state), str(socket_dir)],
+            stdout=harness.controller_log, stderr=harness.controller_log, start_new_session=True)
+        deadline = time.monotonic() + 2
+        while not (harness.engine.state / 'controller.address').exists():
+            self.assertFalse(harness.runner._leader_exited(harness.controller))
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.01)
+        with patch.object(harness, 'raw') as cli:
+            with self.assertRaisesRegex(recovery.RecoveryError, 'retry_uncertain acknowledgement'):
+                harness.engine.resume('e' * 32)
+            self.assertEqual(harness.engine.resume('e' * 32, retry_uncertain=True),
+                             {'id': 'e' * 32, 'status': 'queued'})
+            cli.assert_not_called()
+        self.assertEqual((harness.engine.state / 'requests').read_text().splitlines(), [
+            'POST /runs/' + 'e' * 32 + '/resume?retry_uncertain=false&request_id= HTTP/1.1',
+            'POST /runs/' + 'e' * 32 + '/resume?retry_uncertain=true&request_id= HTTP/1.1'])
+        original = harness.controller
+        other = subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'],
+                                 start_new_session=True)
+        try:
+            harness.controller = other
+            with self.assertRaisesRegex(recovery.RecoveryError, 'peer is not reserved controller'):
+                harness.engine.resume('e' * 32, retry_uncertain=True)
+        finally:
+            harness.controller = original
+            harness.runner._stop(other)
+        self.assertEqual(len((harness.engine.state / 'requests').read_text().splitlines()), 2)
+        harness.finish()
+        self.assertIsNotNone(original.returncode)
+        self.assertFalse((harness.engine.state / 'controller.address').exists())
+        self.assertFalse((socket_dir / 'controller.sock').exists())
+
 
 FIXTURE_WORKFLOW = '''name: cf-workflows recovery fixture
 "on":
@@ -1645,32 +1784,224 @@ jobs:
 '''
 
 
-@unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
-                     'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
-class EngineIntegration(unittest.TestCase):
-    """backup -> loss -> restore -> resume on an engine built from the pinned unreleased commit.
+class RecoveryHarness:
+    """Only test transport/lifetime changes; real Engine maintenance stays intact."""
+    def __init__(self, case, cli, workspace, environment, cleanup=None):
+        from scripts import run_test_pieces as runner
+        self.runner, self.case = runner, case
+        self.cleanup = cleanup
+        self.cli, self.workspace, self.environment = str(cli), workspace, environment
+        self.engine = recovery.Engine(cli, workspace, environment=environment)
+        self.engine.command = self.command
+        self.controller, self.controller_log = None, None
+        self.children = []
+        self.started = time.monotonic()
+        self.deadline = self.started + 45
+        self.cleaning = self.finished = False
+        self.receipt = {'commands': [], 'resume_transport': 'owned-public-controller-api',
+                        'scratch': str(workspace.parent)}
+        self.previous_handler = signal.getsignal(signal.SIGALRM)
+        self.previous_alarm = signal.getitimer(signal.ITIMER_REAL)
+        case.addCleanup(self.finish)
+        signal.signal(signal.SIGALRM, self.expired)
+        signal.setitimer(signal.ITIMER_REAL, 45)
 
-    The fixture run has one host command step and one external-input gate; no
-    provider, container or network is used. It establishes no released engine.
-    """
+    def expired(self, _signum, _frame):
+        raise TimeoutError('recovery component exceeded its shared deadline')
 
+    def budget(self, limit):
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('recovery component exceeded its shared deadline')
+        return min(limit, remaining)
+
+    def raw(self, *args, expected=0):
+        deadline = time.monotonic() + self.budget(5)
+        with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+            child = subprocess.Popen([self.cli, *map(str, args)], cwd=self.workspace,
+                env=self.environment, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
+                start_new_session=True)
+            self.children.append(child)
+            try:
+                while not self.runner._leader_exited(child):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError('bounded recovery CLI: ' + args[0])
+                    time.sleep(min(.01, self.budget(.01)))
+            finally:
+                self.runner._stop(child)
+                self.children.remove(child)
+            output.seek(0)
+            errors.seek(0)
+            stdout, stderr = output.read(65537), errors.read(65537)
+        if max(len(stdout), len(stderr)) > 65536:
+            raise recovery.RecoveryError('recovery CLI output limit')
+        self.receipt['commands'].append({'argv': list(map(str, args)), 'returncode': child.returncode,
+            'stdout_sha256': hashlib.sha256(stdout).hexdigest(),
+            'stderr': stderr.decode(errors='replace')})
+        if child.returncode != expected:
+            raise recovery.RecoveryError('agent-workflow ' + args[0] + ' failed: '
+                + (stderr or stdout).decode(errors='replace')[-2000:])
+        return json.loads(stdout)
+
+    def command(self, verb, *args, workspace=True):
+        if verb == 'resume':
+            # Engine.resume builds these arguments unchanged. Bypass CLI's
+            # ensureController auto-detach only for this existing public route.
+            flags, run = args[:-1], str(args[-1])
+            if flags not in (('--detach',), ('--detach', '--retry-uncertain')) or not workspace:
+                raise recovery.RecoveryError('unexpected recovery resume arguments')
+            acknowledge = str('--retry-uncertain' in flags).lower()
+            return self.request('/runs/' + run + '/resume?retry_uncertain=' + acknowledge
+                                + '&request_id=', method='POST', expected=202)
+        return self.raw(verb, *(('--workspace', self.workspace) if workspace else ()), *args)
+
+    def verify_cli(self):
+        from scripts.check_package_build import TOOLCHAIN_COMMIT
+        from test_plan_admission_engine import SOURCE_FINGERPRINT
+        build = self.engine.command('version', workspace=False)
+        version = package.parse_descriptor((package.ROOT / 'plugin.yaml').read_bytes())['engine-version']
+        expected = {'commit': TOOLCHAIN_COMMIT, 'version': version, 'dirty': 'false',
+                    'source_fingerprint': SOURCE_FINGERPRINT}
+        if {key: build.get(key) for key in expected} != expected:
+            raise recovery.RecoveryError('prebuilt recovery CLI identity differs from current pin')
+        digest = hashlib.sha256()
+        with open(self.cli, 'rb') as stream:
+            while block := stream.read(1048576):
+                self.budget(0)
+                digest.update(block)
+        self.receipt.update(engine=build, engine_sha256=digest.hexdigest(),
+                            source=self.runner.source_identity(ROOT))
+        self.budget(0)
+
+    def owner(self):
+        if self.controller is None or self.runner._leader_exited(self.controller):
+            raise recovery.RecoveryError('reserved recovery controller exited')
+        locator = self.workspace / recovery.ENGINE_STATE / 'controller.address'
+        if locator != locator.resolve():
+            raise recovery.RecoveryError('noncanonical recovery locator')
+        descriptor = os.open(locator, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            info = os.fstat(descriptor)
+            data = os.read(descriptor, 257)
+        finally:
+            os.close(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or stat.S_IMODE(info.st_mode) != 0o600 or len(data) > 256):
+            raise recovery.RecoveryError('invalid recovery locator')
+        address = Path(data.decode().strip())
+        if not address.is_absolute() or address != address.resolve() or len(os.fsencode(address)) >= 100:
+            raise recovery.RecoveryError('invalid recovery socket address')
+        sock, current = address.lstat(), locator.lstat()
+        if (not stat.S_ISSOCK(sock.st_mode) or sock.st_uid != os.getuid()
+                or stat.S_IMODE(sock.st_mode) != 0o600
+                or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)):
+            raise recovery.RecoveryError('invalid recovery socket ownership')
+        identity = [info.st_dev, info.st_ino, str(address), sock.st_dev, sock.st_ino]
+        if hasattr(self, 'owner_identity') and self.owner_identity != identity:
+            raise recovery.RecoveryError('recovery controller owner changed')
+        return identity
+
+    def request(self, path, *, method='GET', expected=200):
+        identity = self.owner()
+        connection = http.client.HTTPConnection('localhost')
+        channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.sock = channel
+        try:
+            channel.settimeout(self.budget(2))
+            channel.connect(identity[2])
+            pid, uid, _gid = struct.unpack('3i', channel.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            if (pid, uid) != (self.controller.pid, os.getuid()):
+                raise recovery.RecoveryError('recovery peer is not reserved controller')
+            self.owner_identity = identity
+            connection.request(method, path)
+            response = connection.getresponse()
+            body = response.read(65537)
+            if len(body) > 65536:
+                raise recovery.RecoveryError('recovery API output limit')
+            self.receipt.setdefault('api', []).append({'method': method, 'path': path,
+                'status': response.status, 'body': body.decode(errors='replace')})
+            if self.owner() != identity:
+                raise recovery.RecoveryError('recovery owner changed during request')
+            if response.status != expected:
+                raise recovery.RecoveryError(body.decode(errors='replace'))
+            return json.loads(body)
+        finally:
+            connection.close()
+
+    def start_controller(self, run):
+        self.controller_log = tempfile.TemporaryFile()
+        self.controller = subprocess.Popen([self.cli, 'controller', '--workspace', str(self.workspace),
+            '--admitted-run', run], cwd=self.workspace, env=self.environment, stdin=subprocess.DEVNULL,
+            stdout=self.controller_log, stderr=self.controller_log, start_new_session=True)
+        deadline = time.monotonic() + self.budget(5)
+        while True:
+            try:
+                self.request('/health')
+                return
+            except (FileNotFoundError, ConnectionRefusedError):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError('recovery controller readiness')
+                time.sleep(min(.05, self.budget(.05)))
+
+    def finish(self):
+        if self.finished:
+            return
+        self.finished = True
+        self.cleaning = True
+        self.deadline = min(self.started + 60, time.monotonic() + 15)
+        signal.setitimer(signal.ITIMER_REAL, max(.001, self.deadline - time.monotonic()))
+        safe_remove = False
+        try:
+            try:
+                self.engine.stop(wait=self.budget(3))
+            finally:
+                try:
+                    if self.controller is not None:
+                        self.runner._stop(self.controller)
+                finally:
+                    for child in self.children:
+                        self.runner._stop(child)
+            self.case.assertFalse(self.engine.owned(), 'recovery owner remains after cleanup')
+            self.case.assertFalse((self.engine.state / 'controller.address').exists())
+            safe_remove = True
+            self.receipt['cleanup'] = {'owner_stopped': True,
+                'controller_reaped': self.controller is None or self.controller.returncode is not None}
+        finally:
+            try:
+                if self.controller_log is not None:
+                    self.controller_log.seek(0)
+                    self.receipt['controller_log'] = self.controller_log.read(65536).decode(errors='replace')
+                    self.controller_log.close()
+                if safe_remove and self.cleanup is not None:
+                    self.cleanup()
+                self.receipt['seconds'] = time.monotonic() - self.started
+                print('RECOVERY_COMPONENT_RECEIPT ' + json.dumps(self.receipt, sort_keys=True), flush=True)
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, self.previous_handler)
+                remaining, interval = self.previous_alarm
+                signal.setitimer(signal.ITIMER_REAL,
+                    max(.001, remaining - (time.monotonic() - self.started)) if remaining else 0, interval)
+
+
+
+@unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'select a verified prebuilt component CLI')
+class RecoveryComponent(unittest.TestCase):
+    """Real backup/loss/restore and public API resume; no CLI autostart qualification."""
     def setUp(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('check_package_build', ROOT / 'scripts/check_package_build.py')
-        build_check = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(build_check)
-        temp = tempfile.TemporaryDirectory(prefix='cfw engine integration ')
-        self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
-        self.cli = build_check.build_cli(Path(os.environ['CF_AGENT_WORKFLOW']), self.base)
-        self.workspace = self.base / 'engine workspace'
+        self.cli = Path(os.environ['CF_PLAN_ENGINE']).resolve(strict=True)
+        self.base = Path(tempfile.mkdtemp(prefix='cfw-recovery-')).resolve()
+        self.workspace = self.base / 'workspace'
+        self.environment = {'PATH': os.defpath, 'HOME': str(self.base / 'home'),
+            'XDG_CACHE_HOME': str(self.base / 'cache'), 'TMPDIR': str(self.base), 'LANG': 'C.UTF-8'}
+        self.harness = RecoveryHarness(self, self.cli, self.workspace, self.environment,
+                                       lambda: remove_tree(self.base))
+        self.engine = self.harness.engine
         (self.workspace / 'workflows').mkdir(parents=True)
         (self.workspace / 'workflows' / 'main.yml').write_text(FIXTURE_WORKFLOW)
         (self.workspace / 'agents.yml').write_text(
             'agents:\n  unused:\n    provider: codex-cli\n    execution: {mode: local}\n')
-        self.environment = {'PATH': os.environ['PATH'], 'HOME': str(self.base), 'LANG': 'C.UTF-8'}
-        self.engine = recovery.Engine(self.cli, self.workspace, environment=self.environment, timeout=120)
-        self.addCleanup(self.engine.stop)
+        self.harness.verify_cli()
         self.dispatches = self.base / 'dispatches.log'
         self.home = self.base / 'xdg state'
         self.environment['XDG_STATE_HOME'] = str(self.home)
@@ -1686,28 +2017,26 @@ class EngineIntegration(unittest.TestCase):
             core.writer_lease(self.workspace, 'engine-fixture', 'original-writer', acquire=True)
 
     def until(self, run, status):
-        import time
-        deadline = time.monotonic() + 60
         while (current := self.engine.command('status', run))['status'] != status:
-            self.assertLess(time.monotonic(), deadline, current['status'])
-            time.sleep(0.1)
+            time.sleep(self.harness.budget(.1))
         return current
 
     def test_restored_waiting_run_resumes_once_after_acknowledgement_without_duplicate_dispatch(self):
-        started = subprocess.run([str(self.cli), 'run', '--foreground', '--workspace', str(self.workspace),
-                                  '--input', f'log={self.dispatches}', 'workflows/main.yml'],
-                                 capture_output=True, env=self.environment, cwd=self.workspace, timeout=120)
-        self.assertEqual(started.returncode, 2, started.stderr.decode())  # Waiting for external input.
-        run = json.loads(started.stdout)['id']
+        started = self.harness.raw('run', '--foreground', '--workspace', self.workspace,
+            '--input', f'log={self.dispatches}', 'workflows/main.yml', expected=2)
+        run = started['id']
+        self.assertEqual(started['status'], 'waiting')
         self.assertEqual(self.dispatches.read_text(), 'dispatched\n')
         destination = self.base / 'backup'
         manifest = recovery.backup(self.home, destination, engine=self.engine)
         self.assertEqual(manifest['engine']['version'], '0.2.15')
+        self.harness.receipt['backup_manifest'] = manifest
         # Total loss of the suite state and of the engine's own state, then restore.
         shutil.rmtree(self.home / recovery.SUITE_DIR)
         shutil.rmtree(self.mounted)
         remove_tree(self.workspace / recovery.ENGINE_STATE)
         report = recovery.restore(destination, self.home, engine=self.engine)
+        self.harness.receipt['restore_report'] = report
         self.assertEqual(report['runs']['mounted/' + self.mounted.parents[1].name + '/engine-fixture']['writer'],
                          'original-writer')
         with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}):
@@ -1720,10 +2049,13 @@ class EngineIntegration(unittest.TestCase):
         quarantined = self.engine.command('status', run)
         self.assertEqual((quarantined['status'], quarantined['failure_class']),
                          ('needs_attention', 'restore_uncertainty'))
-        # The restarted controller refuses restored work without the acknowledgement.
+        self.harness.start_controller(run)
+        # The reserved controller refuses restored work without the acknowledgement.
         with self.assertRaisesRegex(recovery.RecoveryError, 'retry_uncertain acknowledgement'):
             self.engine.resume(run)
         self.engine.resume(run, retry_uncertain=True)
+        self.assertEqual([entry['status'] for entry in self.harness.receipt['api']
+                          if '/resume?' in entry['path']], [409, 202])
         self.until(run, 'waiting')
         [gate] = self.engine.command('inputs', run)
         answer = self.base / 'answer.json'

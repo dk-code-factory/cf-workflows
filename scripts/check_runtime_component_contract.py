@@ -49,6 +49,8 @@ def derive(workflows=WORKFLOWS):
     helper = yaml.safe_load((workflows / 'helper.yml').read_bytes())
     if helper['jobs']['action']['container']['files'] != ['helpers/', 'agents/', 'native.yml']:
         raise ValueError('helper must capture actual native.yml beside helpers and agents at /actions')
+    if document['jobs']['accept']['container']['files'] != ['helpers/', 'agents/', 'native.yml']:
+        raise ValueError('native accept must capture actual native.yml beside helpers and agents at /actions')
     task = yaml.safe_load((workflows / 'task.yml').read_bytes())
     claim = task['jobs']['prepare']
     native_call = task['jobs']['native']

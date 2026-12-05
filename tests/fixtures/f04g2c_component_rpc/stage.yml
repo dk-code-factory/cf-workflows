@@ -1,0 +1,29 @@
+name: Consume real prepared stage without native scheduling
+'on':
+  workflow_call:
+    inputs:
+      plan:
+        type: string
+        required: true
+      negative:
+        type: boolean
+        default: false
+      stage:
+        type: object
+        required: true
+    secrets:
+      github_token:
+        required: true
+jobs:
+  group:
+    uses: workflows/f04g2c-group.yml
+    for-each:
+      items: ${{ inputs.stage.groups }}
+      key: ${{ item.id }}
+      concurrency: 1
+    with:
+      plan: ${{ inputs.plan }}
+      negative: ${{ inputs.negative }}
+      group: ${{ item }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
