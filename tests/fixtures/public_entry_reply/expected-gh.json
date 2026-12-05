@@ -137,5 +137,366 @@
       "captures": 2,
       "source": "audience_scope _snapshot + app.prepare_claim _snapshot"
     }
-  ]
+  ],
+  "witness_schedule": {
+    "version": 1,
+    "branch_order": [
+      "comments",
+      "reviews",
+      "inline",
+      "threads"
+    ],
+    "segments": [
+      {
+        "capture": {
+          "prefix": [
+            0,
+            1
+          ],
+          "branches": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4
+            ],
+            [
+              5
+            ]
+          ],
+          "suffix": [
+            6
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            7,
+            8
+          ],
+          "branches": [
+            [
+              9
+            ],
+            [
+              10
+            ],
+            [
+              11
+            ],
+            [
+              12
+            ]
+          ],
+          "suffix": [
+            13
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            14,
+            15
+          ],
+          "branches": [
+            [
+              16
+            ],
+            [
+              17
+            ],
+            [
+              18
+            ],
+            [
+              19
+            ]
+          ],
+          "suffix": [
+            20
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            21,
+            22
+          ],
+          "branches": [
+            [
+              23
+            ],
+            [
+              24
+            ],
+            [
+              25
+            ],
+            [
+              26
+            ]
+          ],
+          "suffix": [
+            27
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            28,
+            29
+          ],
+          "branches": [
+            [
+              30
+            ],
+            [
+              31
+            ],
+            [
+              32
+            ],
+            [
+              33
+            ]
+          ],
+          "suffix": [
+            34
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            35,
+            36
+          ],
+          "branches": [
+            [
+              37
+            ],
+            [
+              38
+            ],
+            [
+              39
+            ],
+            [
+              40
+            ]
+          ],
+          "suffix": [
+            41
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            42,
+            43
+          ],
+          "branches": [
+            [
+              44
+            ],
+            [
+              45
+            ],
+            [
+              46
+            ],
+            [
+              47
+            ]
+          ],
+          "suffix": [
+            48
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            49,
+            50
+          ],
+          "branches": [
+            [
+              51
+            ],
+            [
+              52
+            ],
+            [
+              53
+            ],
+            [
+              54
+            ]
+          ],
+          "suffix": [
+            55
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            56,
+            57
+          ],
+          "branches": [
+            [
+              58
+            ],
+            [
+              59
+            ],
+            [
+              60
+            ],
+            [
+              61
+            ]
+          ],
+          "suffix": [
+            62
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            63,
+            64
+          ],
+          "branches": [
+            [
+              65
+            ],
+            [
+              66
+            ],
+            [
+              67
+            ],
+            [
+              68
+            ]
+          ],
+          "suffix": [
+            69
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            70,
+            71
+          ],
+          "branches": [
+            [
+              72
+            ],
+            [
+              73
+            ],
+            [
+              74
+            ],
+            [
+              75
+            ]
+          ],
+          "suffix": [
+            76
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            77,
+            78
+          ],
+          "branches": [
+            [
+              79
+            ],
+            [
+              80
+            ],
+            [
+              81
+            ],
+            [
+              82
+            ]
+          ],
+          "suffix": [
+            83
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            84,
+            85
+          ],
+          "branches": [
+            [
+              86
+            ],
+            [
+              87
+            ],
+            [
+              88
+            ],
+            [
+              89
+            ]
+          ],
+          "suffix": [
+            90
+          ]
+        }
+      },
+      {
+        "capture": {
+          "prefix": [
+            91,
+            92
+          ],
+          "branches": [
+            [
+              93
+            ],
+            [
+              94
+            ],
+            [
+              95
+            ],
+            [
+              96
+            ]
+          ],
+          "suffix": [
+            97
+          ]
+        }
+      }
+    ]
+  }
 }

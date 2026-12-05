@@ -26,3 +26,5 @@ seven producer files. The existing image-receipt input names phase-B-receipt.jso
 The original HOLD bridge is installed but must never execute. No SQL acceptance,
 rerun, repair, fork approval, publication, merge, new budget or runtime selector is
 added to the application.
+
+The CI-only witness schedule preserves the complete original64/216/70 command vectors. Each source-bound capture keeps metadata/viewer before four distinct collection branches and final metadata after every branch; all other observations remain serial. Physical authenticated journal rows are neither sorted nor rewritten. Default grant/reply witnesses remain exact serial checks. This source prerequisite does not enable parallel capture or qualify the historical image/current application runtime.
