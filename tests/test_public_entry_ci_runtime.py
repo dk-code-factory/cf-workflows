@@ -361,7 +361,55 @@ class CIEntryEvidence(Fixture):
             return immutable(name, raw)
         with patch.object(Leaf, 'leftovers', return_value=[]), patch.object(Closure, 'capture', stable), \
                 patch.object(c, 'verdict', side_effect=exact), patch.object(c, 'immutable', side_effect=retained):
-            self.assertEqual(c.leftovers(), [])
+            leftovers = c.leftovers()
+            diagnostic_root = os.environ.get('CF_PR212_DIAGNOSTIC_ROOT')
+            if diagnostic_root:
+                errors = ('TimeoutError', 'ValueError', 'OSError', 'PermissionError',
+                    'FileNotFoundError', 'AssertionError', 'RuntimeError',
+                    'OperationalError', 'IntegrityError')
+                def enum(value, allowed):
+                    return value if type(value) is str and value in allowed else 'other'
+                def error_type(value):
+                    return 'absent' if value is None else enum(value, errors)
+                reasons = ('deadline-exhausted', 'original-evidence-timer-missing',
+                    'original-stop-or-closure-unproven', 'scratch-cleanup-budget-exhausted',
+                    'work-outcome-unknown', 'pre-case-alarm-exhausted')
+                reasons += tuple(prefix + error for prefix in
+                    ('witness-capture-', 'witness-disposition-', 'finish-') for error in errors)
+                preservation = ('absent' if c.preserve_reason is None else enum(c.preserve_reason, reasons))
+                stable = c.receipt.get('final_stable_capture', {})
+                witnesses = c.receipt.get('fixture_witnesses', [])
+                diagnostics = {'schema_version': 1,
+                    'selector': 'CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition',
+                    'stage': ('after-disposition' if 'disposition' in events else
+                        'after-verdict' if 'verdict' in events else
+                        'after-registry' if 'registry' in events else 'before-registry'),
+                    'leftovers_empty': leftovers == [], 'leftovers_count': min(len(leftovers), 32),
+                    'leftovers_overflow': len(leftovers) > 32,
+                    'leftover_kinds': [enum(value, ('final-stable-evidence-capture-failed',
+                        'fixture-witness-preserved')) for value in leftovers[:32]],
+                    'preservation_reason': preservation,
+                    'stable_status': enum(stable.get('status'), ('captured', 'error')),
+                    'stable_error_type': error_type(stable.get('error_type')),
+                    'witness_count': min(len(witnesses), 16), 'witness_overflow': len(witnesses) > 16,
+                    'witnesses': [{'phase': enum(value.get('phase'), ('live', 'failure', 'stopped')),
+                        'status': enum(value.get('status'), ('captured', 'error')),
+                        'error_type': error_type(value.get('error_type')),
+                        'complete': value.get('complete') is True,
+                        'truncated': value.get('truncated') is True} for value in witnesses[:16]],
+                    'events': [enum(value, ('registry', 'verdict', 'disposition')) for value in events[:8]],
+                    'events_overflow': len(events) > 8,
+                    'eligible': c.eligible is True, 'final_attempted': c.final_attempted is True}
+                encoded = (json.dumps(diagnostics, sort_keys=True) + '\n').encode()
+                if len(encoded) > 16384:
+                    raise ValueError('sanitized stopped witness diagnostic bound')
+                destination = Path(diagnostic_root)
+                destination.mkdir(mode=0o700)
+                descriptor = os.open(destination / 'stopped-witness.json',
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(descriptor, 'wb') as stream:
+                    stream.write(encoded); stream.flush(); os.fsync(stream.fileno())
+            self.assertEqual(leftovers, [])
         self.assertEqual(events, ['registry','verdict','disposition'])
 
 
