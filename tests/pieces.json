@@ -4306,6 +4306,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "public-reply-runtime-protocol-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_reply_runtime.ReplyRuntimeProtocol"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-reply-runtime-helper-barrier",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_reply_runtime.ReplyRuntimeHelperBarrier"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-entry-reply-codex-granted-audience-held",
+      "tier": "component",
+      "selectors": [
+        "test_public_entry_reply_runtime.InstalledPublicReplyRuntime"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
     }
   ]
 }

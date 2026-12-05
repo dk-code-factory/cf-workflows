@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "case": "reply-held-v1",
+  "capture": [
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "repos/fixture/one-leaf/pulls/17"
+      ],
+      "body": null
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "user"
+      ],
+      "body": null
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "repos/fixture/one-leaf/issues/17/comments?per_page=100&page=1"
+      ],
+      "body": null
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "repos/fixture/one-leaf/pulls/17/reviews?per_page=100&page=1"
+      ],
+      "body": null
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "repos/fixture/one-leaf/pulls/17/comments?per_page=100&page=1"
+      ],
+      "body": null
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "POST",
+        "graphql",
+        "--include",
+        "--input",
+        "-"
+      ],
+      "body": {
+        "query": "query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){totalCount nodes{id isResolved isOutdated comments(first:1){nodes{id databaseId}}} pageInfo{hasNextPage endCursor}}}}}",
+        "variables": {
+          "cursor": null,
+          "name": "one-leaf",
+          "number": 17,
+          "owner": "fixture"
+        }
+      }
+    },
+    {
+      "argv": [
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "GET",
+        "repos/fixture/one-leaf/pulls/17"
+      ],
+      "body": null
+    }
+  ],
+  "phases": [
+    {
+      "operation": "snapshot_request",
+      "captures": 0,
+      "source": "preparation.handle: local snapshot"
+    },
+    {
+      "operation": "prepare",
+      "captures": 1,
+      "source": "prepare.prepare capture"
+    },
+    {
+      "operation": "alignment_gate",
+      "captures": 1,
+      "source": "action.dispatch app._snapshot"
+    },
+    {
+      "operation": "claim",
+      "captures": 2,
+      "source": "app.prepare_claim _snapshot + responses.context _observe"
+    },
+    {
+      "operation": "native_accept",
+      "captures": 2,
+      "source": "responses.accept _observe + app.accept _snapshot"
+    },
+    {
+      "operation": "task_status",
+      "captures": 0,
+      "source": "app.task_status legacy completed claim"
+    },
+    {
+      "operation": "publication_list",
+      "captures": 2,
+      "source": "publishing.publication_list _snapshot + responses.proposals _observe"
+    },
+    {
+      "operation": "publication_prepare",
+      "captures": 4,
+      "source": "publication_list(all) _snapshot + responses.proposals _observe + Publication.prepare source_validator _snapshot + Publication._capture"
+    },
+    {
+      "operation": "claim",
+      "captures": 2,
+      "source": "audience_scope _snapshot + app.prepare_claim _snapshot"
+    }
+  ]
+}
