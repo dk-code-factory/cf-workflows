@@ -18,7 +18,7 @@ PHASES = ('live', 'failure', 'stopped')
 FIELDS = {'accepted', 'case', 'descriptor_sha256', 'argv_sha256', 'category', 'method', 'route_sha256'}
 BODY_LIMIT = 131072
 # Exact reviewed dd0 learning fixture inherited by provenance integration baaff.
-MANIFEST_SHA256 = '682b55a847d3a0d4ea44a2db50a5031c8f062bdb3eb0488bd4259b9cf47a52a2'
+MANIFEST_SHA256 = '7bbc6fdb96357961d23c76d1121273eef8a0043d00610495b479fb0d3143618e'
 
 
 def sha(raw):
@@ -27,6 +27,70 @@ def sha(raw):
 
 def identity(info):
     return (info.st_dev, info.st_ino, info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
+
+
+def closed_schedule(rows, expected, schedule):
+    """Consume chronological rows under one closed, original-position schedule."""
+    if schedule is None:
+        if rows != expected:
+            raise ValueError('closed witness transcript differs')
+        return
+    if (type(schedule) is not list or not 1 <= len(schedule) <= 256
+            or len(rows) != len(expected) or not 1 <= len(expected) <= 256):
+        raise ValueError('closed finite schedule required')
+
+    def indexes(value):
+        if (type(value) is not list or not value or len(value) > 256
+                or any(type(index) is not int or not 0 <= index < len(expected)
+                       for index in value)):
+            raise ValueError('exact bounded integer indexes required')
+        return value
+
+    cursor = 0
+    for segment in schedule:
+        if type(segment) is not dict or set(segment) not in ({'serial'}, {'capture'}):
+            raise ValueError('closed schedule segment required')
+        if 'serial' in segment:
+            serial = indexes(segment['serial'])
+            if serial != list(range(cursor, cursor + len(serial))):
+                raise ValueError('serial indexes must cover next original span')
+            if rows[cursor:cursor + len(serial)] != expected[cursor:cursor + len(serial)]:
+                raise ValueError('serial transcript differs')
+            cursor += len(serial)
+            continue
+        epoch = segment['capture']
+        if type(epoch) is not dict or set(epoch) != {'prefix', 'branches', 'suffix'}:
+            raise ValueError('closed capture epoch required')
+        prefix, suffix = indexes(epoch['prefix']), indexes(epoch['suffix'])
+        branches = epoch['branches']
+        if (len(prefix) != 2 or len(suffix) != 1
+                or type(branches) is not list or len(branches) != 4):
+            raise ValueError('original metadata/viewer/four-branch/metadata shape required')
+        branches = [indexes(branch) for branch in branches]
+        flat = prefix + [index for branch in branches for index in branch] + suffix
+        if flat != list(range(cursor, cursor + len(flat))):
+            raise ValueError('epoch must cover exact original canonical span')
+        vectors = [[expected[index] for index in branch] for branch in branches]
+        for a in range(4):
+            for b in range(a):
+                if any(row in vectors[b] for row in vectors[a]):
+                    raise ValueError('ambiguous cross-branch schedule')
+        if list(rows[cursor:cursor + 2]) != [expected[index] for index in prefix]:
+            raise ValueError('initial metadata/viewer bracket differs')
+        cursor += 2
+        positions = [0, 0, 0, 0]
+        for _ in range(sum(len(vector) for vector in vectors)):
+            matches = [i for i in range(4) if positions[i] < len(vectors[i])
+                       and vectors[i][positions[i]] == rows[cursor]]
+            if len(matches) != 1:
+                raise ValueError('missing, foreign or out-of-order branch row')
+            positions[matches[0]] += 1
+            cursor += 1
+        if list(rows[cursor:cursor + 1]) != [expected[suffix[0]]]:
+            raise ValueError('final metadata bracket differs')
+        cursor += 1
+    if cursor != len(expected):
+        raise ValueError('schedule did not consume every original row')
 
 
 class _DelegatedEvidenceDeadline(BaseException):
@@ -185,11 +249,18 @@ class WitnessBoundary(FeedbackBoundary):
             os.close(check)
         return raw, coordinate, before
 
+    def witness_schedule(self):
+        return None
+
     def reserve_fixture_witness(self, case, expected_commands):
         if self.reservation is not None or case not in ('ci-success-v1', 'ci-failure-v1', 'reply-held-v1'):
             raise ValueError('one fixed fixture case required')
         if type(expected_commands) is not tuple or any(type(row) is not tuple for row in expected_commands):
             raise ValueError('source-frozen tuple transcript required')
+        schedule = self.witness_schedule()
+        if schedule is not None:
+            schedule = admission.load_json(admission.canonical(schedule))
+            closed_schedule(expected_commands, expected_commands, schedule)
         expected = dk_pr_fix.state_namespace(Path(self.environment['XDG_STATE_HOME']), self.workspace)
         if self.namespace != expected or not expected.is_relative_to(self.base):
             raise ValueError('original namespace differs')
@@ -232,6 +303,9 @@ class WitnessBoundary(FeedbackBoundary):
             'log': log, 'coordinate': coordinate, 'expected': expected_commands}
         self.receipt['fixture_witness_reservation'] = {'case': case, 'descriptor_sha256': sha(raw),
             'namespace': str(self.namespace), 'log': str(log), 'coordinate': coordinate}
+        if schedule is not None:
+            self.reservation['schedule'] = schedule
+            self.receipt['fixture_witness_reservation']['schedule_sha256'] = sha(admission.canonical(schedule))
 
     def immutable(self, name, raw):
         if self.evidence != self.evidence.resolve() or self.evidence.stat().st_mode & 0o777 != 0o700:
@@ -301,8 +375,9 @@ class WitnessBoundary(FeedbackBoundary):
                 'method': argv[4] if argv[:1] == ('api',) else '',
                 'route_sha256': sha((argv[5] if argv[:1] == ('api',) else '').encode())})
         rows = [admission.load_json(line) for line in lines]
-        if any(type(row) is not dict or set(row) != FIELDS or type(row['accepted']) is not bool for row in rows) or rows != expected:
+        if any(type(row) is not dict or set(row) != FIELDS or type(row['accepted']) is not bool for row in rows):
             raise ValueError('closed witness transcript differs')
+        closed_schedule(rows, expected, r.get('schedule'))
         return raw
 
     def finalize_witness(self):

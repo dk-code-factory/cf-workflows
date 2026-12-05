@@ -120,7 +120,7 @@ class RepositoryCompiler(Fixture):
                 self.assertTrue(value['valid'])
         with patch.object(action, 'Ledger', side_effect=AssertionError('generic Ledger forbidden')):
             for phase in ['bindings', 'execute', 'reconcile', 'validate_checkpoint']:
-                with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, 'compiler-only'):
+                with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, '^repository drafting claim differs from fixed task$'):
                     action.handle('invoke', {'protocol': 'action-v1', 'phase': phase,
                         'input': {'operation': 'claim', 'payload': {'plan': result['output']['plan']}},
                         'context': {'operation_key': 'claim', 'execution_fingerprint': 'exec-repository'}}, self.root)
