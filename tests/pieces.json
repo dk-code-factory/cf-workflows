@@ -4910,6 +4910,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-semantic-precursor",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_semantics.Controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
