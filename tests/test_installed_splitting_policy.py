@@ -60,7 +60,7 @@ class PolicyFixture(Fixture):
         controls.update(mode='fix', entry=name)
         controls['permissions'] = {setting: False for setting in library.INSTALLED_PERMISSIONS[name].values()}
         controls['settings'] = self.local(name, **({'max_passes': max_passes} if name == 'dk-commit-split' else {}))
-        request = copy.deepcopy(projected['request_document'])
+        request = copy.deepcopy(projected.get('request_document', result.get('state', {}).get('request_document')))
         output = prepare(self.root, request, controls, 'exec-policy', self.github, self.definitions)
         return read_artifact(self.root, output['plan'])
 
@@ -74,7 +74,7 @@ class Admission(PolicyFixture):
         self.assertEqual(result['inputs']['prompts'], [{'id': 'commit-policy', 'slot': 'cleanup',
                          'target': 'inspect-commits', 'text': text}])
         self.assertNotIn('policy', result['inputs']['settings'].get('splitting', {}).get('dk-commit-split', {}))
-        self.assertEqual(result['request_document'], {**self.request, 'authorizations': {}})
+        self.assertEqual(result['state']['request_document'], {**self.request, 'authorizations': {}})
         plan = self.retained_plan('dk-commit-split', result)
         claimed = self.claim(plan, self.ledger(plan))
         self.assertTrue(claimed['invoke'])
@@ -173,12 +173,12 @@ class Coverage(PolicyFixture):
 
 class Refusals(PolicyFixture):
     def test_clarification_final_text_is_not_replaced_by_original_option(self):
-        path = 'invocation.prompts[0]'
-        uncertain = [{'id': 'u1', 'paths': [path], 'question': 'Which boundaries should hold?'}]
         for action, text, expected in [('replace', 'Preserve every author.', ['Preserve every author.']),
                                        ('remove', None, []),
                                        ('supplement', 'Assess every commit.', ['Original policy.', 'Assess every commit.'])]:
             with self.subTest(answer=action):
+                path = 'invocation.prompts[0]' + ('.text' if action == 'replace' else '')
+                uncertain = [{'id': 'u1', 'paths': [path], 'question': 'Which boundaries should hold?'}]
                 self.engine = Engine()
                 waiting = self.admitted('dk-commit-split', 'Original policy.',
                                         sessions=[verdict('needs_clarification', uncertainties=uncertain)])
