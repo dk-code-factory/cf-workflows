@@ -198,7 +198,8 @@ class Refusals(RepositoryFixture):
         for label, overrides in [('default', {}), ('boundary', {'subject_target_length':1,
                                                    'body_wrap_length':1000,'max_line_length':1000})]:
             controls = self.controls(); controls['settings'] = {'drafting': {'dk-commit-message':overrides}}
-            ref = self.call(self.snapshot(self.request(logical_run='context_' + label)), controls)['result']['output']['plan']
+            ref = self.call(self.snapshot(self.request(logical_run='context_' + label)), controls,
+                            key='context-' + label)['result']['output']['plan']
             plan = read_artifact(self.root, ref)
             self.assertEqual(plan['snapshot']['drafting']['options'],
                 {**{'subject_target_length':72,'body_wrap_length':72,'max_line_length':80}, **overrides})
