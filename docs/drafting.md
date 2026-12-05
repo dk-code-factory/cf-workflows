@@ -290,3 +290,15 @@ checks. Nothing starts an engine, provider or host or runs the YAML graph.
   meaning. Real native-session judgment, user-supplied skills (#16, Agent
   Workflow [#139](https://github.com/dk-code-factory/agent-workflow/issues/139))
   and GitHub publication conformance need separate authorization.
+
+The internal `drafting_prepare` compiler prerequisite accepts only a closed
+repository commit-message request. It uses the original compiler and local
+drafting context/readers without a PR identity, retains complete local inputs,
+and binds the immutable plan in one existing protocol operations row.
+The separate private drafting subject is mutually exclusive with the issue
+subject; absent subjects preserve the ordinary PR compiler.
+
+This enables no public route, task/native execution, status, completion or
+publication. Generic actions and continuations refuse the new target.
+Typed repository recovery, the complete original main/task graph lifecycle,
+actual public/native qualification and repository issue drafting remain owed.

@@ -665,6 +665,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_alternatives.py",
       "reason": "Fixed repository-only issue alternatives compiler subject, local capture and existing protocol ownership binding; no execution enablement (docs/alternatives.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_drafting.py",
+      "reason": "Closed repository commit-message compiler subject, original local drafting readers and existing protocol ownership binding; execution remains disabled (docs/drafting.md)."
     }
   ],
   "corrections": [

@@ -342,15 +342,24 @@ def _validate_commit_identity(root):
 
 
 
-def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None, *, issue_subject=None):
+def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None, *, issue_subject=None,
+            drafting_subject=None):
     root = Path(root).resolve(strict=True)
+    if issue_subject is not None and drafting_subject is not None:
+        raise ValueError("private preparation subjects are mutually exclusive")
     allowed = {"pr", "logical_run", "instructions", "authorizations", "maintain_other", "continuations"}
-    if issue_subject is None:
+    if issue_subject is None and drafting_subject is None:
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
         from .core import continuations
         grants = continuations(request.get("continuations", []))
         pr = identity(request["pr"])
+    elif drafting_subject is not None:
+        from . import repository_drafting as local
+        local.validate_subject(root, request, controls, execution_fingerprint, drafting_subject)
+        if definitions is not None:
+            raise ValueError("drafting subject uses the fixed checked-in native definitions")
+        grants, pr = [], None
     else:
         from . import issue_alternatives as issue
         issue.validate_subject(root, request, controls, execution_fingerprint, issue_subject)
@@ -471,9 +480,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     authorizations = {key: auth(value) for key, value in request.get("authorizations", {}).items()}
     if request.get("maintain_other"):
         authorizations["maintain_other"] = auth(request["maintain_other"])
-    logical_run = request.get("logical_run", "pr_" + digest(pr)[:32] if issue_subject is None
+    logical_run = request.get("logical_run", "drafting_" + digest([drafting_subject["target"], execution_fingerprint])[:64]
+                              if drafting_subject is not None else "pr_" + digest(pr)[:32] if issue_subject is None
                               else "issue_" + digest(issue_subject)[:64])
-    if assignment_contract == "legacy" and issue_subject is None:
+    if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None:
         state_directory(root, create=True)
         ledger = Ledger(root, logical_run, pr["url"])
         ledger.close()
@@ -741,6 +751,8 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     if issue_subject is not None:
         plan.update(kind=issue.KIND, repository=issue_subject["repository"], issue_request=request,
                     issue_subject=issue_subject)
+    if drafting_subject is not None:
+        plan["target"] = drafting_subject["target"]
     if "assignment_contract" in controls:
         plan["assignment_contract"] = assignment_contract
     if assignment_contract == CONTRACT:
@@ -777,7 +789,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     if any(task["writes"] for task in tasks):
         _validate_commit_identity(root)
     from .capture import GitHub, capture
-    if issue_subject is None:
+    if drafting_subject is not None:
+        plan["snapshot"] = local.capture(root, {**plan, "_resources": controls.get("resources", [])})
+    elif issue_subject is None:
         provider = provider or GitHub(root)
         # dk-commit-message drafts the checkout's uncommitted changes; every other plan starts clean.
         plan["snapshot"] = capture(root, provider, plan, clean=entry != "dk-commit-message")
@@ -789,13 +803,18 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     plan["fingerprint"] = digest(plan)
     if issue_subject is not None:
         issue.validate_plan(root, plan, execution_fingerprint)
+    if drafting_subject is not None:
+        local.validate_plan(root, plan, execution_fingerprint)
     plan_reference = artifact(root, plan)
-    if issue_subject is not None:
+    if issue_subject is not None or drafting_subject is not None:
         from .core import ledger_path
         directory = state_directory(root, create=True)
         existed = os.path.lexists(ledger_path(directory, logical_run))
         with Ledger(root, logical_run, None) as ledger:
-            issue.bind(ledger, plan, plan_reference, existed=existed)
+            if drafting_subject is not None:
+                local.bind(ledger, plan, plan_reference, existed=existed)
+            else:
+                issue.bind(ledger, plan, plan_reference, existed=existed)
     return {"logical_run": logical_run, "plan": plan_reference, "stages": stages,
             "limits": limits, "turns": turns, "merge_authorized": "merge" in authorizations,
             # Incoming review's verified findings; publication still rechecks both at dispatch.

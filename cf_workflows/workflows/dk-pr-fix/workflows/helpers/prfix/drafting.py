@@ -636,7 +636,11 @@ def context(root, provider, plan, task, snapshot):
     request = plan['instructions']
     sources = [_source('instruction:request', 'instruction', request, public=False)]
     sources += _guidance(root, snapshot.get('paths'))
-    evidence = {'entry': name, 'current': None, 'templates': [], 'references': {pr['number']}, 'linked': set(),
+    if pr is None:
+        from .repository_drafting import validate_target
+        target = validate_target(plan.get('target'))
+        require(name == target['entry'] == 'dk-commit-message', 'target', 'repository target is commit-message only')
+    evidence = {'entry': name, 'current': None, 'templates': [], 'references': set() if pr is None else {pr['number']}, 'linked': set(),
                 'urls': set(), 'decisions': None, 'identity': None, 'changes': None, 'metadata': None,
                 'number': None, 'policy': False, 'notes': []}
     if name == 'dk-pr-description':

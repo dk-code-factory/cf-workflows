@@ -63,6 +63,10 @@ def handle(operation, request, root, provider):
         from . import issue_alternatives as issue
         plan = issue.validate_plan(root, read_artifact(root, saved["output"]["plan"]), execution)
         issue.verify_binding(root, plan, saved["output"]["plan"])
+    if saved is not None and operation == "drafting_prepare":
+        from . import repository_drafting as local
+        plan = local.validate_plan(root, read_artifact(root, saved["output"]["plan"]), execution)
+        local.verify_binding(root, plan, saved["output"]["plan"])
     if phase == "bindings":
         return {**response, "capabilities": ["bindings", "execute", "validate_checkpoint", "reconcile"],
                 "read_only_phases": ["bindings", "validate_checkpoint", "reconcile"],
@@ -124,6 +128,12 @@ def handle(operation, request, root, provider):
         from .alternatives import validate_issue_request
         snapshot = validate_issue_request(read_artifact(root, inputs["snapshot"]))
         output = prepare_issue(root, snapshot, inputs["controls"], execution)
+    elif operation == "drafting_prepare":
+        if set(inputs) != {"snapshot", "controls"}:
+            raise ValueError("drafting_prepare requires immutable snapshot and fixed YAML controls")
+        from .repository_drafting import prepare_drafting, validate_request as drafting_request
+        snapshot = drafting_request(read_artifact(root, inputs["snapshot"]))
+        output = prepare_drafting(root, snapshot, inputs["controls"], execution)
     elif operation == "approvers_collect":
         # cf-workflows:dk-pr-approvers (approvers.yml): read-only evidence, no request or approval.
         if set(inputs) != {"snapshot", "head", "override"}:
