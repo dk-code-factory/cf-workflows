@@ -131,6 +131,7 @@ class UnitCIShards(unittest.TestCase):
             command = next(x['run'] for x in job['steps'] if x.get('name') == 'Unit tests')
             command = command.replace('python3', sys.executable).replace('--python 3.11',
                 f'--python {sys.version_info.major}.{sys.version_info.minor}')
+            command = command.replace('-py311-', f'-py{sys.version_info.major}{sys.version_info.minor}-')
             command = command.replace('${{ matrix.shard }}', '0').replace('${{ github.run_id }}', '123')
             command = command.replace('${{ github.run_attempt }}', '1')
             command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', sys.executable)
