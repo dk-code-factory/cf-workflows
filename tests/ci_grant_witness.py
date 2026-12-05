@@ -347,7 +347,10 @@ class WitnessBoundary(FeedbackBoundary):
         self.stopped_end = min(time.monotonic() + remaining, self.cleanup_end) if remaining else None
         try:
             self.snapshot_witness('failure')
-            return super().capture_failure_evidence()
+            # Original evidence keeps its own phase budget, capped by the same
+            # retained absolute end; unlike new raw copies, this is not a .25s phase.
+            with self.bounded(self.stopped_end):
+                return super().capture_failure_evidence()
         finally:
             self.stopped_end = prior
 
@@ -360,7 +363,8 @@ class WitnessBoundary(FeedbackBoundary):
             self.stopped_end = min(time.monotonic() + remaining, self.cleanup_end)
         self.snapshot_witness('stopped')
         try:
-            return super().capture_stable(label)
+            with self.bounded(min(self.stopped_end, self.cleanup_end)):
+                return super().capture_stable(label)
         finally:
             self.snapshot_witness('stopped')
 
