@@ -22,8 +22,10 @@ with no accepted audience, publication effect, receipt or lock. Their literal gh
 transcript is frozen from source before proof. The separately selected
 `public-entry-reply-codex-granted-audience-held` component retains45s work plus15s
 cleanup and inherited D2 ownership. It has not run and refuses until the inherited
-6770/current014a pin and P1 content-receipt compatibility prerequisites receive
-separate reviewed bindings. P1 content verification is no runtime qualification.
+6770/current014a pin/bundle/runtime prerequisite receives a separate reviewed
+binding. Its finite image hook now checks the original seven P1/ROOT receipts,
+producer/source equivalence and content identity through the accepted validator;
+the added pure positive/refusal check supplies no runtime qualification.
 Default empty-reply terminal/Claude, address, CI and final Main remain separate.
 See [the reply fixture](../tests/fixtures/public_entry_reply/README.md).
 

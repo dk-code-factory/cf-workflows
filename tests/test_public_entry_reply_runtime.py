@@ -207,6 +207,43 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0],2)
         self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0],1)
 
+    def test_finite_image_hook_checks_authentic_content_and_refuses_changed_evidence(self):
+        from tests import ci_grant_image_prerequisite as prerequisite
+        directory=self.base/'reply-content-evidence';directory.mkdir(mode=0o700)
+        for name in prerequisite.EVIDENCE:
+            target=directory/name
+            target.write_bytes((Path(__file__).parent/'fixtures/ci_grant_image_prerequisite'/name).read_bytes())
+            target.chmod(0o600)
+        c=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld);c.case=self;c.receipt={}
+        receipt=directory/'phase-B-receipt.json'
+        with patch.dict(os.environ,{'CF_F03F_IMAGE_RECEIPT':str(receipt)}):
+            facts,context=c.image_prerequisite()
+            self.assertEqual((facts['image_id'],facts['reference']),(fixture.IMAGE_ID,fixture.IMAGE))
+            self.assertEqual(c.image,fixture.IMAGE);self.assertIs(c.receipt['image_prerequisite'],facts)
+            self.assertEqual(context,{'commits':prerequisite.COMMITS})
+            self.assertEqual(facts['provenance']['files'],{name:{'sha256':digest,'bytes':(directory/name).stat().st_size}
+                for name,digest in prerequisite.EVIDENCE.items()})
+            self.assertEqual(facts['qualification'],'seven-files-content-only')
+            self.assertIs(facts['application_runtime_qualified'],False)
+            self.assertNotIn('passed',facts);self.assertNotIn('context',facts)
+            self.assertEqual(fixture.IMAGE_RECEIPT_COMPATIBILITY['documents'],prerequisite.EVIDENCE)
+            self.assertEqual(fixture.IMAGE_RECEIPT_COMPATIBILITY['source_equivalence'],prerequisite.SOURCE_FILES)
+            raw=receipt.read_bytes()
+            for injury in ('hash','mode','symlink'):
+                with self.subTest(injury=injury):
+                    if injury=='hash':receipt.write_bytes(raw+b' ')
+                    elif injury=='mode':receipt.chmod(0o644)
+                    else:
+                        receipt.unlink()
+                        receipt.symlink_to(Path(__file__).parent/'fixtures/ci_grant_image_prerequisite'/receipt.name)
+                    with self.assertRaises((ValueError,OSError)):c.image_prerequisite()
+                    receipt.unlink();receipt.write_bytes(raw);receipt.chmod(0o600)
+        with patch.dict(os.environ,{'CF_F03F_IMAGE_RECEIPT':str(directory/'other.json')}):
+            with self.assertRaisesRegex(ValueError,'original P1 phase-B'):c.image_prerequisite()
+        self.assertIsNone(fixture.RUNTIME_BINDING)
+        with patch.object(FeedbackBoundary,'prepare',side_effect=AssertionError('unqualified runtime must not prepare')):
+            with self.assertRaisesRegex(ValueError,'current-pin'):c.prepare()
+
     def test_default_address_reply_literal_routing_and_unbound_runtime_refusal(self):
         self.assertIs(FeedbackBoundary.public_fixture(None),original)
         self.assertIs(AddressCodexTerminal.public_fixture(None),address)
@@ -234,7 +271,10 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
             self.assertEqual(admission.digest(json.loads(c.request_path.read_bytes())['inputs']),admission.digest(inputs))
         self.assertEqual(fixture.public_request()['inputs']['request'],fixture.REQUEST)
         self.assertEqual(fixture.public_request()['inputs']['deployment']['execution']['image'],fixture.IMAGE)
-        self.assertIsNone(fixture.RUNTIME_BINDING);self.assertIsNone(fixture.IMAGE_RECEIPT_COMPATIBILITY)
+        self.assertIsNone(fixture.RUNTIME_BINDING)
+        self.assertIs(fixture.IMAGE_RECEIPT_COMPATIBILITY['application_runtime_qualified'],False)
+        self.assertEqual(fixture.IMAGE_RECEIPT_COMPATIBILITY['compatibility_source'],
+            'fc570255e88e365d9c41660be0a57bf0386f3524')
         with self.assertRaisesRegex(ValueError,'current-pin'):
             ReplyCodexAudienceHeld.prepare(ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld))
         fixture.check_contract()

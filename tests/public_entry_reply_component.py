@@ -10,6 +10,7 @@ import stat
 import time
 from cf_workflows import admission
 from tests import public_entry_reply_fixture as fixture
+from tests.ci_grant_image_prerequisite import content_prerequisite
 from tests.ci_grant_witness import WitnessBoundary, identity
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
@@ -27,6 +28,16 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
         self.receipt['reply_contract'] = fixture.check_contract()
         self.receipt['qualification'] = 'unexecuted granted reply audience HOLD; SCRIPTED MODEL only'
 
+    def image_prerequisite(self):
+        path = Path(os.environ['CF_F03F_IMAGE_RECEIPT'])
+        if path.name != 'phase-B-receipt.json':
+            raise ValueError('original P1 phase-B receipt required')
+        facts = content_prerequisite(path.parent, Path(__file__).parents[1])
+        self.case.assertEqual((facts['image_id'], facts['reference']), (fixture.IMAGE_ID, fixture.IMAGE))
+        self.image = facts['reference']
+        self.receipt['image_prerequisite'] = facts
+        return facts, {'commits': facts['commits']}
+
     def prepare_provider(self):
         bridge = self.workspace / 'bridge'
         bridge.mkdir(mode=0o700, exist_ok=True)
@@ -40,8 +51,8 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
 
     def prepare(self):
         fixture.check_contract()
-        if fixture.RUNTIME_BINDING is None or fixture.IMAGE_RECEIPT_COMPATIBILITY is None:
-            raise ValueError('separately reviewed current-pin and content-receipt compatibility required')
+        if fixture.RUNTIME_BINDING is None:
+            raise ValueError('separately reviewed current-pin runtime binding required')
         FeedbackBoundary.prepare(self)
         self.reserve_fixture_witness('reply-held-v1', fixture.expected_commands())
         self.initial_repository_state = AddressCodexTerminal.repository_state(self)

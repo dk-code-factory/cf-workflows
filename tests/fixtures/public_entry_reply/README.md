@@ -14,10 +14,12 @@ with256 rows/128KiB and inherited45s work plus15s cleanup. Provider witnesses us
 two exclusive private files and bounded anchored raw capture before JSON parsing.
 
 The P1 image content receipt is content-only. This source still inherits the
-6770 engine pin. Current014a pin/bundle compatibility and the P1 receipt's
-compatibility with the original preparation contract remain separate REQUIRED
-prerequisites, represented by NULL bindings. The actual component refuses while
-they are unresolved. No engine, image, controller, provider or remote operation
+6770 engine pin. The fixed image hook now consumes the seven authentic P1/ROOT
+evidence documents through the accepted content-prerequisite validator and pins producer/source
+equivalence. Its checked image ID has the actual sha256: prefix. Current014a
+pin/bundle/runtime compatibility remains a separate REQUIRED prerequisite,
+represented by a NULL runtime binding. The actual component refuses while that
+binding is unresolved. No engine, image, controller, provider or remote operation
 has run for this piece. Pure helper agent IDs are explicit scaffolding.
 
 Only a later authorized exact runtime proposal may qualify nine helper executes,
