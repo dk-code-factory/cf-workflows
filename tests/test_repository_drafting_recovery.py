@@ -171,6 +171,60 @@ class Refusals(RepositoryFixture):
         manifest_path.write_bytes(canonical(manifest))
         with self.assertRaises(recovery.RecoveryError): recovery.verify(self.backup)
 
+    def test_effective_context_is_bound_to_settings_fixed_prompt_and_contract(self):
+        variants = [
+            ('options', lambda p: p['snapshot']['drafting']['options'].update(max_line_length=900)),
+            ('options-shape', lambda p: p['snapshot']['drafting'].update(options=[])),
+            ('role-prompt', lambda p: p['snapshot']['drafting'].update(role_prompt='foreign governing role')),
+            ('contract', lambda p: p['snapshot']['drafting'].update(contract='foreign report contract')),
+            ('unknown-settings', lambda p: p.update(settings={'future': {}})),
+            ('foreign-entry', lambda p: p.update(settings={'drafting': {'dk-issue': {}}})),
+            ('bool-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=True)),
+            ('zero-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=0)),
+            ('over-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=1001)),
+            ('unknown-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(future=3)),
+        ]
+        for label, mutate in variants:
+            bad = copy.deepcopy(self.plan); mutate(bad)
+            bad['snapshot']['settings'] = copy.deepcopy(bad['settings'])
+            bad['fingerprint'] = digest({k:v for k,v in bad.items() if k != 'fingerprint'})
+            original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
+            try:
+                with self.subTest(context=label), self.assertRaises(recovery.RecoveryError): self.check()
+            finally:
+                self.marker(**original)
+        # Defaults and boundary integers come from real compiler calls, not a
+        # manufactured positive plan or a changed decoder expectation.
+        for label, overrides in [('default', {}), ('boundary', {'subject_target_length':1,
+                                                   'body_wrap_length':1000,'max_line_length':1000})]:
+            controls = self.controls(); controls['settings'] = {'drafting': {'dk-commit-message':overrides}}
+            ref = self.call(self.snapshot(self.request(logical_run='context_' + label)), controls)['result']['output']['plan']
+            plan = read_artifact(self.root, ref)
+            self.assertEqual(plan['snapshot']['drafting']['options'],
+                {**{'subject_target_length':72,'body_wrap_length':72,'max_line_length':80}, **overrides})
+            self.assertEqual(recovery.check_store(ledger_path(self.namespace, plan['logical_run']), 'run'), 3)
+        recovery.backup(self.home, self.backup)
+        manifest_path = self.backup / 'manifest.json'; manifest = json.loads(manifest_path.read_bytes())
+        relative = (self.namespace / self.reference).relative_to(self.home / recovery.SUITE_DIR)
+        bad = copy.deepcopy(self.plan); bad['snapshot']['drafting']['options']['max_line_length'] = 900
+        bad['fingerprint'] = digest({k:v for k,v in bad.items() if k != 'fingerprint'})
+        encoded = canonical(bad); reference = 'artifacts/' + hashlib.sha256(encoded).hexdigest() + '.json'
+        forged_relative = relative.parent / Path(reference).name
+        old = self.backup / 'state' / relative; forged = self.backup / 'state' / forged_relative
+        old.unlink(); forged.write_bytes(encoded); forged.chmod(0o600)
+        record = manifest['files'].pop(relative.as_posix())
+        manifest['files'][forged_relative.as_posix()] = {**record,'sha256':hashlib.sha256(encoded).hexdigest()}
+        run_relative = self.path.relative_to(self.home / recovery.SUITE_DIR); run = self.backup / 'state' / run_relative
+        with sqlite3.connect(run) as db:
+            db.execute('UPDATE operations SET input=?,result=? WHERE kind=?',
+                (bad['fingerprint'], reference, 'drafting_prepare_binding'))
+        manifest['stores'][run_relative.as_posix()]['sha256'] = hashlib.sha256(run.read_bytes()).hexdigest()
+        manifest_path.write_bytes(canonical(manifest))
+        with self.assertRaises(recovery.RecoveryError): recovery.verify(self.backup)
+        destination = self.root.parent / 'forged-restore-output'
+        with self.assertRaises(recovery.RecoveryError): recovery.restore(self.backup, destination)
+        self.assertFalse(destination.exists())
+
     def test_missing_noncanonical_linked_and_unsafe_plan_files_refuse(self):
         path = self.namespace / self.reference
         raw = path.read_bytes(); mode = path.stat().st_mode & 0o777
