@@ -122,5 +122,35 @@ class RetainedReader(ContractFixture):
             elif injury == 'source-missing': changed['sources'].pop()
             elif injury == 'source-bytes': changed['sources'][0]['data'] = 'Zm9yZWlnbg=='
             else: changed['sources'][0]['data'] = None
+            # Rehash semantic injuries so a mere stale manifest/bundle identity
+            # cannot account for the refusal under test.
+            if injury not in ('manifest-id', 'entry-order'):
+                changed['source_manifest']['id'] = typed_hash({'version': 1,
+                    'entries': changed['source_manifest']['entries']})
+            if injury != 'bundle-id': bundle['id'] = typed_hash(bundle['files'])
             with self.subTest(injury=injury), self.assertRaises((ValueError, TypeError)):
                 source._decode(changed, proof['current_run'], self.port(), mounted)
+
+    def test_original_expiry_stale_owner_and_mount_drift_never_return_evidence(self):
+        self.fixture(); source, proof, mounted = self.proof()
+        for injury in ('no-deadline', 'expired', 'stale-owner', 'mounted-drift'):
+            port = self.port(carried=injury != 'no-deadline'); calls = []
+            def rpc(descriptor, query, deadline):
+                calls.append(query)
+                if injury in ('no-deadline', 'expired'):
+                    raise AssertionError('RPC after missing or expired original deadline')
+                if query['operation'] == 'get_current_source_closure_v1': return copy.deepcopy(proof)
+                if query['operation'] == 'inspect_component_controls_v1': return self.evidence(query)
+                result = current()
+                if len(calls) == 4:
+                    if injury == 'stale-owner': result['runtime_owner']['generation'] += 1
+                    else: (self.actions / 'native.yml').chmod(0o644)
+                return result
+            if injury == 'expired': port._caller_end_ns = 1
+            try:
+                with self.subTest(injury=injury), patch.object(self.rc, '_rpc', side_effect=rpc), \
+                        self.assertRaises(self.rc.RuntimeUnavailable):
+                    self.module.inspect_retained(port, *self.args, original_inputs=self.kwargs['original_inputs'],
+                                                  _actions_root=self.actions)
+            finally:
+                (self.actions / 'native.yml').chmod(0o444)
