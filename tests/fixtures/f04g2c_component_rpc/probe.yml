@@ -1,0 +1,40 @@
+name: Fixture-only authenticated unsupported-turn-controls query
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
+'on':
+  workflow_call:
+    inputs:
+      plan:
+        type: string
+        required: true
+      claim:
+        type: string
+        required: true
+jobs:
+  action:
+    container:
+      files:
+      - helpers/
+      - agents/
+      - native.yml
+      - fixture_probe.py
+    steps:
+    - id: action
+      argv:
+      - python3
+      - -B
+      - /actions/fixture_probe.py
+      protocol: action-v1
+      effect: read_only
+      input-schema:
+        type: object
+      output-schema:
+        type: object
+      input:
+        plan: ${{ inputs.plan }}
+        claim: ${{ inputs.claim }}
+      env:
+        CF_WORKFLOWS_STATE: /cf-workflows-state
+    outputs:
+      result: ${{ steps.action.outputs }}

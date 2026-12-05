@@ -1,0 +1,29 @@
+name: Consume real prepared group without native scheduling
+'on':
+  workflow_call:
+    inputs:
+      plan:
+        type: string
+        required: true
+      negative:
+        type: boolean
+        default: false
+      group:
+        type: object
+        required: true
+    secrets:
+      github_token:
+        required: true
+jobs:
+  task:
+    uses: workflows/f04g2c-task.yml
+    for-each:
+      items: ${{ inputs.group.tasks }}
+      key: ${{ item.id }}
+      concurrency: 1
+    with:
+      plan: ${{ inputs.plan }}
+      negative: ${{ inputs.negative }}
+      task: ${{ item.id }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
