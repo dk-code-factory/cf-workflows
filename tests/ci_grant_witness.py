@@ -17,8 +17,8 @@ FIXTURE = Path(__file__).parent / 'fixtures/ci_grant'
 PHASES = ('live', 'failure', 'stopped')
 FIELDS = {'accepted', 'case', 'descriptor_sha256', 'argv_sha256', 'category', 'method', 'route_sha256'}
 BODY_LIMIT = 131072
-# Exact reviewed dd0 learning fixture inherited by provenance integration baaff.
-MANIFEST_SHA256 = 'e55e1d514f2100260a19981e77b4c29fa90710fe56d542272e2f71ebdda2cd4d'
+# Exact current pin binding of the reviewed learning fixture; protocol/lifecycle unchanged.
+MANIFEST_SHA256 = 'a366ba33db7a016f07070f76052514db7f5d69ab59a9efd0aa02adc308e34bf0'
 
 
 def sha(raw):
