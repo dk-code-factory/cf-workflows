@@ -19,13 +19,6 @@ ENTRY = 'dk-issue-alternatives'
 TARGET = 'workflows/issue-alternatives-repository.yml'
 
 
-class PrivateIssue(installed_workflows._PublicWorkflowTransport):
-    _entry, _scope_error = ENTRY, 'private ISSUE fixture only'
-
-    def _outputs(self, result):
-        return copy.deepcopy(result['outputs'])
-
-
 class ScriptedEngine:
     """Closed metadata ports only. No actual engine inspection or native acceptance."""
     def __init__(self, case):
@@ -110,6 +103,12 @@ class JournalFixture(Fixture):
             'schema_version': 1, 'kind': 'cf-workflows-admission', 'request': self.request,
             'deployment': self.deployment, 'configuration': None, 'phase': 'run'}}}
         self.engine = ScriptedEngine(self)
+        # Function-local non-test fixture keeps the catalog ancestry closed.
+        class PrivateIssue(installed_workflows._PublicWorkflowTransport):
+            _entry, _scope_error = ENTRY, 'private ISSUE fixture only'
+
+            def _outputs(self, result):
+                return copy.deepcopy(result['outputs'])
         # OLD genuinely refuses its unsupported private ISSUE contract here.
         # No claim that OLD reaches the later journal-before-send assertion.
         self.port = PrivateIssue(self.context, self.engine, roots=self.roots, install=self.install)
