@@ -1,0 +1,205 @@
+"""Fixed unit CI partition and provenance controls; no engine or provider."""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class UnitCIShards(unittest.TestCase):
+    def test_required_checks_use_independent_complete_four_shard_jobs(self):
+        jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+        for minor, suffix in [('3.11', '311'), ('3.13', '313')]:
+            with self.subTest(python=minor):
+                shard_id = 'unit_shards_' + suffix
+                self.assertIn(shard_id, jobs, 'unit CI still has one runner per Python')
+                shard = jobs[shard_id]
+                self.assertEqual(shard['strategy']['matrix'], {'shard': [0, 1, 2, 3]})
+                self.assertIs(shard['strategy']['fail-fast'], False)
+                aggregate = jobs['unit_' + suffix]
+                self.assertEqual(aggregate['name'], 'Unit tests (Python ' + minor + ')')
+                self.assertEqual(aggregate['needs'], [shard_id])
+                self.assertEqual(aggregate['if'], '${{ always() }}')
+                run = next(s['run'] for s in shard['steps'] if s.get('name') == 'Unit tests')
+                self.assertIn('scripts/run_test_pieces.py', run)
+                self.assertIn('--jobs 4', run)
+                self.assertNotIn('--engine', run)
+                self.assertNotIn('continue-on-error', shard)
+        self.assertEqual(jobs['acceptance']['name'], 'Acceptance matrix (per-row tests)')
+        self.assertEqual(jobs['baselines']['name'], 'Baselines against pinned upstream sources')
+
+    def test_runner_temp_is_only_used_in_the_shared_unit_step_environment(self):
+        jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+        for suffix in ('311', '313'):
+            with self.subTest(python=suffix):
+                job = jobs['unit_shards_' + suffix]
+                self.assertNotIn('runner.', json.dumps(job.get('env', {})),
+                                 'runner context is unavailable in job-level env')
+                step = next(item for item in job['steps'] if item.get('name') == 'Unit tests')
+                self.assertEqual(step['env'], {
+                    'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
+                self.assertIn('scripts/unit_ci_shards.py plan', step['run'])
+                self.assertIn('scripts/run_test_pieces.py', step['run'])
+
+    @staticmethod
+    def pieces(count=8):
+        return [{'id': 'p' + str(n), 'tier': 'unit', 'selectors': ['test_finite.Case.test_' + str(n)],
+                 'timeout_seconds': 30, 'requires_engine': False} for n in range(count)]
+
+    def test_fixed_partitions_preserve_all_original_fields_and_refuse_bad_selection(self):
+        from scripts import unit_ci_shards as unit
+        for count in (4, 5, 8):
+            pieces = self.pieces(count); before = copy.deepcopy(pieces)
+            parts = unit.partition(pieces)
+            self.assertEqual(parts, [pieces[i::4] for i in range(4)])
+            self.assertEqual(pieces, before)
+            self.assertEqual(sorted(p['id'] for part in parts for p in part), sorted(p['id'] for p in pieces))
+        for injury in ('empty', 'duplicate', 'engine', 'component'):
+            pieces = self.pieces()
+            if injury == 'empty': pieces = pieces[:3]
+            elif injury == 'duplicate': pieces[-1] = copy.deepcopy(pieces[0])
+            elif injury == 'engine': pieces[0]['requires_engine'] = True
+            else: pieces[0]['tier'] = 'component'
+            with self.subTest(injury=injury), self.assertRaises(ValueError): unit.partition(pieces)
+
+    def test_real_runner_failure_and_public_sanitizer_remain_truthful(self):
+        from scripts import run_test_pieces as runner
+        from scripts import test_piece_summary as summary
+        from scripts import unit_ci_shards as unit
+        with tempfile.TemporaryDirectory(prefix='unit-shard-runner-') as temporary:
+            root = Path(temporary)
+            (root / 'test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
+                ' def test_ok(self): self.assertTrue(True)\n'
+                ' def test_bad(self): self.fail("private-finite-failure")\n')
+            environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+            environment.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+            commands = [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
+                        '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost',
+                        'commit', '-q', '-m', 'Fixture')]
+            for args in commands:
+                subprocess.run(['git', '-C', str(root), *args], env=environment,
+                               check=True, capture_output=True, timeout=5)
+            for selector, wanted in [('test_finite.Case.test_ok', 'passed'), ('test_finite.Case.test_bad', 'failed')]:
+                piece = {'id': 'finite', 'tier': 'unit', 'selectors': [selector],
+                         'timeout_seconds': 3, 'requires_engine': False}
+                report = runner.run_pieces([piece], jobs=1, root=root, run_id='finite-shard')
+                self.assertEqual(report['outcome'], wanted)
+                public = summary.summarize(report)
+                self.assertEqual(public['outcome'], wanted)
+                self.assertNotIn('private-finite-failure', json.dumps(public))
+                self.assertNotIn('stdout', public['pieces'][0])
+                if wanted == 'passed':
+                    unit.check_piece_results(public, [piece], {'test_finite.Case.test_ok'})
+                else:
+                    with self.assertRaises(ValueError): unit.check_piece_results(public, [piece], {'test_finite.Case.test_bad'})
+
+    def test_real_shell_plan_runner_publish_share_the_original_context(self):
+        """Actual CLI pipeline, real Git and runner; only local minor fixture substitution."""
+        with tempfile.TemporaryDirectory(prefix='unit-shard-wire-') as temporary:
+            area = Path(temporary); root = area / 'repo'; outputs = area / 'receipts'
+            executable = os.environ.get('CF_UNIT_SHARD_PIPELINE_PYTHON', sys.executable)
+            minor = subprocess.check_output([executable, '-B', '-c',
+                'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))'],
+                text=True, timeout=5).strip()
+            (root / 'scripts').mkdir(parents=True); (root / 'tests').mkdir(); outputs.mkdir()
+            for name in ('run_test_pieces.py', 'test_piece_catalog.py', 'test_piece_summary.py', 'unit_ci_shards.py'):
+                source = (ROOT / 'scripts' / name).read_text()
+                if name == 'unit_ci_shards.py':
+                    # Local3.14 is not production3.11 qualification. Only closed
+                    # fixture minor literals change; all original APIs/guards run.
+                    source = source.replace('3.11', minor)
+                (root / 'scripts' / name).write_text(source)
+            (root / 'tests/test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
+                + ''.join(f' def test_{n}(self): self.assertTrue(True)\n' for n in range(4)))
+            pieces = [{'id': 'p' + str(n), 'tier': 'unit',
+                'selectors': ['test_finite.Case.test_' + str(n)], 'timeout_seconds': 3,
+                'requires_engine': False} for n in range(4)]
+            (root / 'tests/pieces.json').write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
+            env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+            env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1',
+                       RUNNER_TEMP=str(outputs), PYTHONDONTWRITEBYTECODE='1')
+            for args in [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
+                '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
+                subprocess.run(['git', '-C', str(root), *args], env=env,
+                               check=True, capture_output=True, timeout=5)
+            job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit_shards_311']
+            command = next(x['run'] for x in job['steps'] if x.get('name') == 'Unit tests')
+            command = command.replace('python3', executable).replace('--python 3.11', minor.join(['--python ', '']))
+            command = command.replace('-py311-', '-py' + minor.replace('.', '') + '-')
+            command = command.replace('${{ matrix.shard }}', '0').replace('${{ github.run_id }}', '123')
+            command = command.replace('${{ github.run_attempt }}', '1')
+            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', executable)
+            shell = area / 'step.sh'; shell.write_text(command)
+            result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
+                cwd=root, env=env, capture_output=True, timeout=15)
+            private = json.loads((outputs / 'unit-shard-private.json').read_text())
+            raw = json.loads((outputs / 'unit-piece-report.json').read_text())
+            retained = os.environ.get('CF_UNIT_SHARD_PIPELINE_EVIDENCE')
+            if retained:
+                destination = Path(retained); destination.mkdir(mode=0o700)
+                for name in ('unit-shard-private.json', 'unit-piece-report.json'):
+                    (destination / name).write_bytes((outputs / name).read_bytes())
+                (destination / 'shell.sh').write_text(command)
+                (destination / 'stdout').write_bytes(result.stdout); (destination / 'stderr').write_bytes(result.stderr)
+                for path in (outputs / 'unit-shard-public').glob('*.json'):
+                    (destination / path.name).write_bytes(path.read_bytes())
+            self.assertEqual({key: raw[key] for key in private['context']}, private['context'],
+                             'actual shell plan/runner context must be identical before publication')
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
+            self.assertEqual(json.loads((outputs / 'unit-shard-public/assignment.json').read_text())['outcome'], 'passed')
+
+    def test_full_union_rejects_foreign_missing_duplicate_or_changed_receipts(self):
+        from scripts import unit_ci_shards as unit
+        pieces = self.pieces(); parts = unit.partition(pieces)
+        source = {'commit': 'a' * 40, 'fingerprint': 'b' * 64}
+        original = []
+        for shard, part in enumerate(parts):
+            assignment = unit.assignment(pieces, shard, '3.11', '123', '1', source, 'c' * 64)
+            public = {'format': 'cf-test-piece-outcomes-v1', 'run_id': assignment['run_id'],
+                'context_unchanged': True, 'source_unchanged': True, 'duration_seconds': .1,
+                'outcome': 'passed', 'source': source,
+                'python': {'executable': '/fixture/python3', 'version': '3.11.fixture'},
+                'configuration_sha256': 'd' * 64,
+                'pieces': [{'id': p['id'], 'tier': 'unit', 'selectors': p['selectors'],
+                    'outcome': 'passed', 'exit_code': 0, 'duration_seconds': .01, 'error_count': 0,
+                    'tests': [{'id': p['selectors'][0], 'outcome': 'passed', 'duration_seconds': .01}]}
+                    for p in part]}
+            envelope = {**assignment, 'configuration_sha256': 'd' * 64,
+                'outcomes_sha256': unit.digest(public), 'outcome': 'passed'}
+            original.append((envelope, public))
+        expected = {p['selectors'][0] for p in pieces}
+        good = unit.verify_union(original, pieces, expected, '3.11', '123', '1', source, 'c' * 64)
+        self.assertEqual(good['format'], 'cf-unit-shard-outcomes-v1')
+        self.assertEqual(len(good['shards']), 4)
+        self.assertEqual(len(good['pieces']), len(pieces))
+        self.assertNotIn('configuration_sha256', good)  # no fabricated one-run context
+        for injury in ('missing', 'duplicate', 'source', 'run', 'plan', 'python', 'engine',
+                       'context', 'piece', 'selector', 'test', 'skip', 'errors', 'outcome'):
+            changed = copy.deepcopy(original)
+            envelope, public = changed[0]
+            if injury == 'missing': changed.pop()
+            elif injury == 'duplicate': changed[1] = copy.deepcopy(changed[0])
+            elif injury == 'source': envelope['source']['fingerprint'] = 'e' * 64
+            elif injury == 'run': envelope['run_id'] = 'foreign'
+            elif injury == 'plan': envelope['shard_plan_sha256'] = 'e' * 64
+            elif injury == 'python': envelope['python_minor'] = '3.13'
+            elif injury == 'engine': envelope['engine'] = {'sha256': 'e' * 64}
+            elif injury == 'context': public['context_unchanged'] = False
+            elif injury == 'piece': public['pieces'][0]['id'] = 'foreign'
+            elif injury == 'selector': public['pieces'][0]['selectors'] = ['test_finite.Foreign.test_bad']
+            elif injury == 'test': public['pieces'][0]['tests'][0]['id'] = 'test_finite.Foreign.test_bad'
+            elif injury == 'skip': public['pieces'][0]['tests'][0]['outcome'] = 'skipped'
+            elif injury == 'errors': public['pieces'][0]['error_count'] = 1
+            else: public['outcome'] = 'failed'
+            envelope['outcomes_sha256'] = unit.digest(public)
+            with self.subTest(injury=injury), self.assertRaises(ValueError):
+                unit.verify_union(changed, pieces, expected, '3.11', '123', '1', source, 'c' * 64)

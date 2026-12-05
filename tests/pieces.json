@@ -4811,6 +4811,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "unit-ci-four-shards",
+      "tier": "unit",
+      "selectors": [
+        "test_unit_ci_shards.UnitCIShards"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
