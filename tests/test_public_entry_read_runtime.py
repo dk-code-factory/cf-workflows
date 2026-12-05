@@ -4,9 +4,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
+import signal
 import sqlite3
 import sys
 import tempfile
+import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -16,6 +20,7 @@ from cf_workflows import admission, package
 from tests import installed_feedback_fixture as original
 from tests import public_entry_read_fixture as fixture
 from tests.installed_feedback_component import FeedbackBoundary
+from tests.installed_session_component import Leaf
 from tests.public_entry_read_component import ReadClaudeIngress, ReadCodexTerminal, verify_native_input
 from tests import test_installed_feedback_component as existing
 
@@ -230,6 +235,135 @@ class ReadRuntimeContract(unittest.TestCase):
         self.assertEqual([call.args for call in component.dispatch_public.call_args_list], [
             ('first-start-response-retained-privately',),
             ('recover-discarded-response-by-original-lookup',)])
+
+    def witness_cleanup(self, operation, poststop=None):
+        component = self.component
+        component.__class__ = ReadCodexTerminal
+        component.controller = None
+        component.started = time.monotonic()
+        component.previous_handler = signal.getsignal(signal.SIGALRM)
+        component.previous_alarm = signal.getitimer(signal.ITIMER_REAL)
+        component.capture_materials = Mock(side_effect=ValueError('earlier materials failure'))
+        component.runtime_snapshot = Mock(side_effect=ValueError('earlier records failure'))
+        component.temp = SimpleNamespace(cleanup=lambda: shutil.rmtree(component.base))
+        class OriginalFailure(unittest.TestCase):
+            def runTest(inner):
+                inner.addCleanup(component.finish)
+                operation(component)
+        result = unittest.TestResult()
+        with patch.object(Leaf, 'leftovers', return_value=[]), \
+                patch.object(FeedbackBoundary, 'capture_stable',
+                    side_effect=poststop or (lambda *_: {'status': 'captured'})):
+            OriginalFailure().run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 1, result.failures)
+        self.assertFalse(component.base.exists())
+        return result
+
+    def test_terminal_witness_survives_original_root_failure_and_owned_cleanup(self):
+        endpoint = self.protocol.Endpoint(self.component.workspace); endpoint.state = 'turn'
+        endpoint.handle(self.frame(endpoint))
+        raw = (self.component.workspace / '.fixture-observations/codex-terminal.jsonl').read_bytes()
+        def root_failure(component):
+            component.start_original = Mock(return_value=({'run_id': 'a' * 32},
+                {'workflow': {'expected_identity': 'p'}}))
+            component.observe_root = Mock(return_value={'status': 'failed'})
+            component.execute()
+        result = self.witness_cleanup(root_failure)
+        self.assertIn("'failed' != 'succeeded'", result.failures[0][1])
+        self.assertTrue(any(path.read_bytes() == raw for path in self.component.evidence.iterdir()
+                            if path.is_file()), 'direct terminal witness lost during owned cleanup')
+
+    def test_terminal_witness_precedes_earlier_proof_failure_and_survives_cleanup(self):
+        endpoint = self.protocol.Endpoint(self.component.workspace); endpoint.state = 'turn'
+        endpoint.handle(self.frame(endpoint))
+        raw = (self.component.workspace / '.fixture-observations/codex-terminal.jsonl').read_bytes()
+        def proof_failure(component):
+            with patch('tests.public_entry_read_component.Closure.capture',
+                       side_effect=AssertionError('original early proof failure')):
+                component.terminal_evidence('terminal-proof', 'a' * 32)
+        result = self.witness_cleanup(proof_failure)
+        self.assertIn('original early proof failure', result.failures[0][1])
+        self.assertTrue(any(path.read_bytes() == raw for path in self.component.evidence.iterdir()
+                            if path.is_file()), 'direct terminal witness lost before proof assertion')
+
+    def test_poststop_capture_preserves_late_partial_witness_before_owned_delete(self):
+        raw = b'{"session":"late-original","prompt":'
+        source = self.component.workspace / '.fixture-observations/codex-terminal.jsonl'
+        def poststop(_label):
+            self.assertTrue(self.component.base.exists())
+            self.assertEqual(self.component.receipt['provider_witnesses'][-1]['label'], 'failure-before-cleanup')
+            self.assertEqual(self.component.receipt['provider_witnesses'][-1]['status'], 'missing')
+            source.write_bytes(raw)
+            return {'status': 'captured'}
+        def original_failure(_component):
+            raise AssertionError('original pre-emission failure')
+        result = self.witness_cleanup(original_failure, poststop)
+        self.assertIn('original pre-emission failure', result.failures[0][1])
+        [record] = [r for r in self.component.receipt['provider_witnesses'] if r['status'] == 'captured']
+        self.assertEqual(record['label'], 'poststop-final-before-delete')
+        retained = Path(record['path'])
+        self.assertEqual(retained.read_bytes(), raw)
+        self.assertEqual(record['sha256'], original.digest(raw))
+        self.assertEqual(retained.stat().st_mode & 0o777, 0o600)
+        with self.assertRaises(json.JSONDecodeError): admission.load_json(retained.read_bytes())
+
+    def test_raw_witness_capture_is_private_immutable_and_not_report_acceptance(self):
+        component = self.component; component.__class__ = ReadCodexTerminal
+        endpoint = self.protocol.Endpoint(component.workspace); endpoint.state = 'turn'
+        endpoint.handle(self.frame(endpoint))
+        source = component.workspace / '.fixture-observations/codex-terminal.jsonl'
+        raw = source.read_bytes()
+        before = component.capture_provider_witness('normal-positive')
+        self.assertEqual(before['status'], 'captured'); self.assertIs(before['complete'], True)
+        first = Path(before['path']); inode = first.stat().st_ino
+        self.assertEqual(first.read_bytes(), raw); self.assertEqual(first.stat().st_mode & 0o777, 0o600)
+        same = component.capture_provider_witness('same-body')
+        self.assertNotEqual(same['path'], before['path']); self.assertEqual(first.stat().st_ino, inode)
+        self.assertEqual(Path(same['path']).read_bytes(), raw)
+        partial = b'{"session":"partial"'
+        source.write_bytes(partial)
+        changed = component.capture_provider_witness('partial-invalid')
+        self.assertNotEqual(changed['path'], before['path'])
+        self.assertEqual(Path(changed['path']).read_bytes(), partial)
+        self.assertEqual(first.read_bytes(), raw)
+        with self.assertRaises(json.JSONDecodeError): admission.load_json(Path(changed['path']).read_bytes())
+        with sqlite3.connect(self.prepared['ledger']) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM accepted_reports').fetchone()[0], 0)
+
+    def test_unsafe_missing_oversized_and_failed_capture_never_replace_primary_failure(self):
+        component = self.component; component.__class__ = ReadCodexTerminal
+        source = component.workspace / '.fixture-observations/codex-terminal.jsonl'
+        outside = component.evidence / 'outside-guard'; outside.write_bytes(b'outside-body')
+        self.assertEqual(component.capture_provider_witness('missing')['status'], 'missing')
+        for problem in ('symlink', 'hardlink', 'fifo', 'directory'):
+            with self.subTest(problem=problem):
+                if problem == 'symlink': source.symlink_to(outside)
+                if problem == 'hardlink': os.link(outside, source)
+                if problem == 'fifo': os.mkfifo(source)
+                if problem == 'directory': source.mkdir()
+                record = component.capture_provider_witness(problem)
+                self.assertEqual(record['status'], 'error'); self.assertNotIn('path', record)
+                if source.is_dir(): source.rmdir()
+                else: source.unlink()
+        source.write_bytes(b'x' * 1048577)
+        oversized = component.capture_provider_witness('oversized')
+        self.assertEqual(oversized['status'], 'captured')
+        self.assertIs(oversized['truncated'], True); self.assertIs(oversized['complete'], False)
+        self.assertEqual(Path(oversized['path']).stat().st_size, 1048576)
+        source.write_bytes(b'bounded witness')
+        real_open = os.open
+        def refuse_destination(path, *args, **kwargs):
+            if path == component.evidence:
+                raise PermissionError('diagnostic destination refused')
+            return real_open(path, *args, **kwargs)
+        def original_failure(_component):
+            raise AssertionError('original failure stays primary')
+        with patch('tests.public_entry_read_component.os.open', side_effect=refuse_destination):
+            result = self.witness_cleanup(original_failure)
+        self.assertIn('original failure stays primary', result.failures[0][1])
+        self.assertTrue(any(r.get('error_type') == 'PermissionError' for r in component.receipt['provider_witnesses']))
+        self.assertEqual(outside.read_bytes(), b'outside-body')
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_F03F_RUN_BOUNDARIES') == '1',

@@ -2,8 +2,10 @@
 from collections import Counter
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import sqlite3
+import stat
 import time
 
 from cf_workflows import admission
@@ -62,6 +64,88 @@ class ReadCodexTerminal(FeedbackBoundary):
             (bridge.parent / name).write_bytes(source.read_bytes())
         return bridge
 
+    def capture_provider_witness(self, label):
+        """Preserve bounded raw diagnostic bytes, never acceptance or parsed data.
+
+        Fixed anchored source only; no timeout/alarm reset or process operation.
+        Existing enclosing work/failure/post-stop deadlines remain in force.
+        """
+        records = self.receipt.setdefault('provider_witnesses', [])
+        record = {'label': label, 'status': 'error'}
+        if len(records) >= 16:
+            return {**record, 'error_type': 'WitnessCaptureLimit'}
+        records.append(record)
+        descriptors = []
+        try:
+            if self.base != self.base.resolve() or self.evidence != self.evidence.resolve():
+                raise ValueError('canonical owned witness roots required')
+            directory = os.open(self.base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            descriptors.append(directory)
+            for name in ('workspace', '.fixture-observations'):
+                if os.fstat(directory).st_uid != os.getuid():
+                    raise ValueError('witness directory owner changed')
+                directory = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+                descriptors.append(directory)
+            if os.fstat(directory).st_uid != os.getuid():
+                raise ValueError('witness directory owner changed')
+            source = os.open('codex-terminal.jsonl', os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW,
+                             dir_fd=directory)
+            descriptors.append(source)
+            before = os.fstat(source)
+            if not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or before.st_nlink != 1:
+                raise ValueError('one owned regular witness required')
+            with os.fdopen(os.dup(source), 'rb') as stream:
+                raw = stream.read(1048577)
+            after = os.fstat(source)
+            coordinates = lambda info: (info.st_dev, info.st_ino, info.st_uid, info.st_mode,
+                                        info.st_nlink, info.st_size, info.st_mtime_ns)
+            record.update(source_device=before.st_dev, source_inode=before.st_ino,
+                source_uid=before.st_uid, source_mode=stat.S_IMODE(before.st_mode), source_bytes=before.st_size,
+                changed_during_read=coordinates(before) != coordinates(after),
+                truncated=len(raw) > 1048576 or before.st_size > 1048576)
+            raw = raw[:1048576]
+            record.update(bytes=len(raw), sha256=original.digest(raw),
+                complete=not record['truncated'] and not record['changed_during_read']
+                         and len(raw) == before.st_size)
+            destination = os.open(self.evidence, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            descriptors.append(destination)
+            if os.fstat(destination).st_uid != os.getuid():
+                raise ValueError('private witness destination owner changed')
+            name = 'provider-witness-' + format(len(records), '02') + '.raw'
+            target = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=destination)
+            record['path'] = str(self.evidence / name)
+            with os.fdopen(target, 'wb') as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(raw)
+            record['status'] = 'captured'
+        except Exception as error:
+            record.update(status='missing' if isinstance(error, FileNotFoundError) else 'error',
+                          error_type=type(error).__name__)
+        finally:
+            for descriptor in reversed(descriptors):
+                try:
+                    os.close(descriptor)
+                except Exception as error:
+                    record.setdefault('close_errors', []).append(type(error).__name__)
+        return record
+
+    def dispatch_public(self, label):
+        try:
+            return super().dispatch_public(label)
+        finally:
+            self.capture_provider_witness('dispatch-' + label)
+
+    def capture_failure_evidence(self):
+        self.capture_provider_witness('failure-before-cleanup')
+        return super().capture_failure_evidence()
+
+    def capture_stable(self, label):
+        try:
+            return super().capture_stable(label)
+        finally:
+            self.capture_provider_witness('poststop-' + label)
+
     def terminal_result(self, value, run_id, plan):
         self.case.assertEqual(value['run_id'], run_id)
         self.case.assertEqual(value['status'], 'complete', value)
@@ -81,6 +165,9 @@ class ReadCodexTerminal(FeedbackBoundary):
         self.case.assertIs(value['provisional'], False)
 
     def terminal_evidence(self, label, run_id):
+        witness = self.capture_provider_witness('proof-' + label)
+        self.case.assertEqual(witness['status'], 'captured', witness)
+        self.case.assertIs(witness['complete'], True, witness)
         capture = Closure(self.base, self.namespace, self.evidence / label,
                           time.monotonic() + self.budget(1.5))
         preserved = capture.capture(self.workspace / '.agent-workflow/state.db', run_id)
@@ -106,10 +193,11 @@ class ReadCodexTerminal(FeedbackBoundary):
         self.case.assertEqual(len(native_runs), 1)
         for name in ('retry', 'checklist', 'prepare'):
             self.case.assertEqual(native_runs[0]['jobs'][name]['status'], 'skipped')
-        observed = owned_file(self.workspace / '.fixture-observations/codex-terminal.jsonl', self.base)
+        observed = owned_file(Path(witness['path']), self.evidence)
         with observed.open('rb') as stream:
             raw = stream.read(1048577)
         self.case.assertLessEqual(len(raw), 1048576)
+        self.case.assertEqual(original.digest(raw), witness['sha256'])
         [turn] = [admission.load_json(line) for line in raw.splitlines()]
         (root / 'provider.json').write_bytes(admission.canonical(turn))
         verify_report_association(self.case, worker, message, native[0], turn)
@@ -174,6 +262,7 @@ class ReadCodexTerminal(FeedbackBoundary):
         while root['status'] in ('queued', 'running', 'waiting'):
             time.sleep(self.budget(.05))
             root = self.observe_root(first)
+        self.capture_provider_witness('before-root-terminal-assertion')
         self.case.assertEqual(root['status'], 'succeeded', root)
         result = self.dispatch_public('terminal-original-result')
         self.terminal_result(result, run_id, plan)
