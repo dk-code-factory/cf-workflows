@@ -154,6 +154,21 @@ class JournalFixture(Fixture):
 
 
 class OriginalJournal(JournalFixture):
+    def test_reply_contract_tracks_the_canonical_helper_implementation(self):
+        import json
+        import dk_pr_fix  # Installed helper import setup, shared with the original reply fixture.
+        from prfix.core import digest
+        from prfix.prepare import _helper_manifest
+
+        fixture = Path(__file__).parent / 'fixtures/public_entry_reply'
+        contract_bytes = (fixture / 'contract.json').read_bytes()
+        contract = json.loads(contract_bytes)
+        manifest = json.loads((fixture / 'manifest.json').read_bytes())
+        self.assertEqual(contract['implementation'],
+                         digest(_helper_manifest(package.ROOT / 'workflows/helpers')))
+        self.assertEqual(manifest['files']['contract.json'], hashlib.sha256(contract_bytes).hexdigest())
+        self.assertEqual(self.engine.calls, Counter())
+
     def test_original_is_durable_before_one_send_and_lost_ack_is_lookup_only(self):
         self.bind_scripted_metadata()
         reserved = copy.deepcopy(self.original)
