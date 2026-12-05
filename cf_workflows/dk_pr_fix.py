@@ -462,7 +462,7 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
                                 if callable(getattr(type(transport), 'structural_admission', None)) else None),
                             check=lambda admitted: _constraints(admitted, mode, workflow)
                             if custom or not any(value for key, value in admitted['snapshot']['custom'].items()
-                                                 if key != 'skills') else (
+                                                 if key not in ('skills', 'native_controls')) else (
                                 'custom', 'custom configuration inputs are not supported by the installed ' + workflow
                                 + ' entry; run them through cf-workflows:dk-pr-fix or cf-workflows:dk-pr-review'))
     if recovered is not None:
