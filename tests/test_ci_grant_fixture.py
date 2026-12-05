@@ -252,19 +252,25 @@ class ClosedProtocol(Fixture):
                          descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
 
     def test_log_bounds_private_raw_capture_and_production_recovery_rejection(self):
-        for _ in range(128):
+        for ordinal in range(1, 257):
+            try:
+                stub.execute(['api','--hostname','github.com','--method','GET','user'], b'',
+                             descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+            except stub.Refused as error:
+                self.fail(f'observation {ordinal} refused with {len(self.rows())} retained rows: {error}')
+        full = self.log.read_bytes()
+        with self.assertRaisesRegex(stub.Refused, '^observation log bound or incomplete$'):
             stub.execute(['api','--hostname','github.com','--method','GET','user'], b'',
                          descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
-        with self.assertRaises(stub.Refused):
-            stub.execute(['api','--hostname','github.com','--method','GET','user'], b'',
-                         descriptor=self.descriptor, manifests=FIXTURE, log=self.log)
+        self.assertEqual(self.log.read_bytes(), full, '257th response must refuse before append')
         raw = stub.read_file(self.log, stub.LOG_LIMIT, owned=True)
         evidence = self.base / 'private-evidence'; evidence.mkdir(mode=0o700)
         target = evidence / 'fixture-gh-stopped-1.jsonl'
         with target.open('xb') as stream: stream.write(raw)
         target.chmod(0o400)
         self.assertEqual(stub.sha(target.read_bytes()), stub.sha(raw))
-        self.assertEqual(len(raw.splitlines()), 128)
+        self.assertEqual(len(raw.splitlines()), 256)
+        self.assertLess(len(raw), 131072)
         with self.assertRaisesRegex(recovery.RecoveryError, 'not retained'):
             recovery.classify('repositories/' + 'a' * 64 + '/cf-workflows/fixture-observations/gh.jsonl')
         self.log.write_bytes(b'partial')
@@ -276,7 +282,7 @@ class ClosedProtocol(Fixture):
         with self.assertRaises(stub.Refused): stub.read_file(self.log, stub.LOG_LIMIT, owned=True)
         self.log.chmod(0o666)
         with self.assertRaises(stub.Refused): stub.observe([], False, {'case':'ci-success-v1'}, 'x', self.log)
-        # This is a raw-reader proof only. Runtime lifecycle/disposition guards do not exist here.
+        # This is a raw-reader proof only, without runtime qualification.
 
     def test_postappend_log_authority_drift_refuses_before_response(self):
         argv = ['api','--hostname','github.com','--method','GET','user']
