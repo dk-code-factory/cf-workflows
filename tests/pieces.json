@@ -4957,6 +4957,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-controlled-captured-source",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_capture.CapturedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

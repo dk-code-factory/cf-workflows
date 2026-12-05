@@ -36,3 +36,11 @@ read cap to that end. Nanosecond conversion rounds conservatively and expiry is
 rechecked before source reads. Absence preserves the original `action-v1`
 behavior; a controlled inspector must require the carrier explicitly. This
 source decoder neither enables the workflow opt-in nor creates new time.
+
+`parse_capture` separately checks the fixed `helpers/`, `agents/`, `native.yml`
+helper layout against a fully reconstructed staged package. It requires the
+engine's read-only mode mapping (0444 or 0555) for captured files while retaining
+the original staged validator's mode checks. The compact contract or a capture
+directory cannot replace the full staged source. Its returned record remains
+source association only. A production mounted route still needs an authentic
+engine-owned full-source proof; no caller path or JSON can create that proof.

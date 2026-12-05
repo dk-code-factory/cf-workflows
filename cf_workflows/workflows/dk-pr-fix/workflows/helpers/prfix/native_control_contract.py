@@ -100,3 +100,31 @@ def parse(root, task, projection):
                 'requested_model': row['model'], 'definition_sha256': row['definition_sha256']}
     except (KeyError, TypeError, AttributeError, UnicodeError, RecursionError) as error:
         raise ValueError('invalid controlled source contract') from error
+
+
+def parse_capture(source_root, actions_root, task, projection):
+    """Join the fixed read-only helper layout to independently checked full source.
+
+    Both roots are private source-reader arguments, never engine authority or
+    caller input. The full-stage prerequisite cannot be replaced by a compact
+    contract, a path or a dictionary. Runtime authentication remains separate.
+    """
+    from . import native_controls as controls
+    source = parse(source_root, task, projection)
+    files = controls._files(source_root)
+    manifest = controls._validate_v2(files)
+    require(manifest['key'] == source['manifest'])
+    graph = controls._json(files['skill-graph.json'][1])
+    helper = graph['workflows/helper.yml']
+    require(helper['sha256'] == hashlib.sha256(files['workflows/helper.yml'][1]).hexdigest() and
+            helper['document']['jobs']['action']['container']['files'] == ['helpers/', 'agents/', 'native.yml'],
+            'unsupported controlled helper capture declaration')
+    expected = {}
+    for name, (mode, raw) in files.items():
+        if name == 'workflows/native.yml' or name.startswith(('workflows/helpers/', 'workflows/agents/')):
+            expected[name.removeprefix('workflows/')] = (0o555 if mode & 0o111 else 0o444, raw)
+    actual = controls._files(actions_root)
+    require(actual == expected, 'controlled captured source or read-only modes differ')
+    require(controls._files(source_root) == files, 'controlled source changed during capture association')
+    return {**source, 'kind': 'cf-native-controlled-capture-source-v1',
+            'capture_files': controls.records(actual)}
