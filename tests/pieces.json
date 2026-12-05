@@ -4721,6 +4721,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-recovery-roundtrip",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_recovery.RoundTrip"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-recovery-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_recovery.Refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-recovery-snapshot",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_recovery.Snapshot"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
