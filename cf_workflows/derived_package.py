@@ -463,7 +463,7 @@ def _native_control_assets(record, original_files):
         graph = admission.load_json(original_files['skill-graph.json'][1])
         for name in ('workflows/native.yml', NATIVE_CONTROL_RECIPE):
             if (set(graph[name]) != {'sha256', 'document'} or
-                    graph[name]['sha256'] != actual[name] or original_files[name][0] != 0o644):
+                    graph[name]['sha256'] != actual[name]):
                 raise ValueError('native control template source differs')
         recipe = graph[NATIVE_CONTROL_RECIPE]['document']
         if recipe != {'schema_version': 1, 'kind': 'native_control_materialization',
