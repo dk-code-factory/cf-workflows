@@ -4621,6 +4621,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-snapshot",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_snapshot.IssueSnapshot"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

@@ -136,6 +136,22 @@ def fields(value, path, required, optional=()):
     return value
 
 
+def validate_issue_request(request):
+    """Pure repository-only snapshot input; no issue execution or PR authority."""
+    fields(request, 'request', ('repository', 'instructions'), ('logical_run', 'authorizations'))
+    require(isinstance(request['repository'], str) and
+            re.fullmatch(r'[a-z0-9.-]+/[a-z0-9_.-]+/[a-z0-9_.-]+', request['repository']),
+            'request.repository', 'must be a canonical lowercase host/owner/name')
+    text(request['instructions'], 'request.instructions')
+    if 'logical_run' in request:
+        require(isinstance(request['logical_run'], str) and
+                re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', request['logical_run']),
+                'request.logical_run', 'invalid identifier')
+    require(isinstance(request.get('authorizations', {}), dict) and not request.get('authorizations', {}),
+            'request.authorizations', 'issue-only analysis grants no remote-write authority')
+    return request
+
+
 def failure(error):
     """The {path, message} of a rejection; any other error names only its type."""
     if hasattr(error, 'path') and hasattr(error, 'message'):

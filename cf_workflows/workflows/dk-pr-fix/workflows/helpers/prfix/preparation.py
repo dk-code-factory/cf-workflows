@@ -84,6 +84,12 @@ def handle(operation, request, root, provider):
         from .flakes import validate_request as flakes_request
         output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
                                        validator=flakes_request)}
+    elif operation == "issue_alternatives_snapshot_request":
+        if set(inputs) != {"request"}:
+            raise ValueError("issue alternatives snapshot requires request path")
+        from .alternatives import validate_issue_request
+        output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
+                                        validator=validate_issue_request)}
     elif operation == "entry_preset":
         # A direct publication entry's routing (publish.yml): its declared preset for the
         # exact staged request, or a rejection before any session or effect.
