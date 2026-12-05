@@ -184,6 +184,29 @@ class Controls(PreflightFixture):
         self.assertLessEqual(set(transport.calls), {'capabilities','input_gates','validator_session'})
         self.assertFalse(self.home.exists())
 
+    def test_model_control_characters_refuse_before_assessment_without_changing_valid_defaults(self):
+        # DEL/C1 first: OLD admits these literals and reaches semantic acceptance.
+        for code in [127, *range(128, 160), *range(32)]:
+            with self.subTest(code=code):
+                result, calls = self.direct([{'task':'review','agent':{'model':'m'+chr(code)+'x'}}],
+                                            verdict('accepted'))
+                self.assertEqual(result['preflight'], 'rejected', result)
+                self.assertEqual(result['error']['path'], 'options.reviewers[0].agent.model')
+                self.assertEqual(calls.calls['validator_session'], 0)
+                self.assertEqual(calls.calls['input_gates'], 0)
+        valid, calls = self.direct([{'task':'review','agent':{'model':'valid-model_1.2'}}], verdict('accepted'))
+        self.held(valid)
+        self.assertEqual(valid['admission_input']['custom']['native_controls'][0]['requested'],
+                         {'model':'valid-model_1.2'})
+        self.assertEqual(calls.calls['validator_session'], 1)
+        empty, _ = self.direct([{'task':'review','agent':{}}], verdict('accepted'))
+        self.held(empty)
+        self.assertEqual(empty['admission_input']['custom']['native_controls'][0]['requested'], {})
+        default, calls = self.direct(['review'])
+        self.assertEqual((default['preflight'], default['semantic']), ('admitted', None))
+        self.assertNotIn('native_controls', default['admission_input']['custom'])
+        self.assertEqual(calls.calls['validator_session'], 0)
+
     def test_closed_shapes_other_custom_inputs_and_nonreview_refuse_before_session(self):
         for agent in [None, [], {'provider':'claude'}, {'model':''}, {'model':'${{ inputs.model }}'},
                       {'reasoning_effort':'invented'}, {'model':'ok','temperature':0}]:
