@@ -154,8 +154,6 @@ class IssueWalk(RetainedFixture):
         self.assertEqual(self.invoke('alternatives_status', key='terminal')['result'], status)
         with self.assertRaisesRegex(ValueError, 'dispos'):
             self.invoke('alternatives_next', key='new-after-dispose')
-        from cf_workflows import recovery
-        self.assertEqual(recovery.check_store(ledger_path(state_directory(self.root), self.plan['logical_run']), 'run'), 3)
         with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
             for table in ('groups', 'claims', 'accepted_reports'):
                 self.assertEqual(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0], 0)
@@ -255,6 +253,8 @@ class IssueDisposition(RetainedFixture):
             self.assertEqual(extra.read_text(), 'foreign'); extra.unlink()
         output = self.invoke('issue_alternatives_dispose', key='dispose', status=status['evidence']['artifact'])['result']['output']
         self.assertTrue(output['disposed'])
+        from cf_workflows import recovery
+        self.assertEqual(recovery.check_store(ledger_path(state_directory(self.root), self.plan['logical_run']), 'run'), 3)
 
     def test_canonical_gate_waiter_and_prepared_fence_prevent_scratch_reopen(self):
         self.stage()

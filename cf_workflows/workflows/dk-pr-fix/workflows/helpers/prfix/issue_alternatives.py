@@ -400,7 +400,7 @@ def _terminal(root, ledger, plan, inputs, owner, owner_reference):
                               _subject='repository:' + plan['repository']) as reader:
         attempts = [artifact(root, reader._record(row)) for row in reader.db.execute('SELECT * FROM attempts ORDER BY seq')]
         # Every remaining schema row is retained, including answers and consumed reservations.
-        tables = {name: [dict(row) for row in reader.db.execute('SELECT * FROM ' + name + ' ORDER BY rowid')]
+        tables = {name: [artifact(root, dict(row)) for row in reader.db.execute('SELECT * FROM ' + name + ' ORDER BY rowid')]
                   for name in ('meta', 'requests', 'reservations', 'grants', 'answers')}
     operations = [row[0] for row in ledger.db.execute(
         "SELECT result FROM operations WHERE kind IN ('alternatives_next','alternatives_accept','alternatives_answer') "
@@ -437,6 +437,12 @@ def _closure(root, plan, owner, owner_reference, reference):
             raise ValueError('issue terminal stage result missing')
     if not isinstance(records, dict) or set(records) != {'meta', 'requests', 'reservations', 'grants', 'answers'}:
         raise ValueError('issue terminal record closure missing')
+    for references in records.values():
+        if not isinstance(references, list):
+            raise ValueError('issue terminal record references malformed')
+        for reference in references:
+            if not isinstance(read_artifact(root, reference), dict):
+                raise ValueError('issue terminal row malformed')
     return value
 
 
@@ -526,6 +532,9 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
         fence = disposition(ledger, owner)
         if fence is None or fence['state'] != 'uncertain' or fence['result'] != intent_ref:
             raise ValueError('issue disposition fence changed')
+        marker = ledger.db.execute('SELECT * FROM operations WHERE id=?', (_marker(ledger, owner),)).fetchone()
+        if marker is None or marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete' or read_artifact(root, marker['result']) != intent['marker']:
+            raise ValueError('issue disposition owner artifact changed')
         with _scratch(root, ledger, owner, owner_reference, absent_ok=True) as scope:
             if scope is not None:
                 _, directory, parent, stable, marker = scope
@@ -574,6 +583,9 @@ def _disposed_proof(root, ledger, plan, owner, owner_reference, output):
     intent = read_artifact(root, tombstone['intent'])
     if intent.get('owner') != owner_reference or intent.get('key') != digest(owner):
         raise ValueError('issue disposition intent association differs')
+    marker = ledger.db.execute('SELECT * FROM operations WHERE id=?', (_marker(ledger, owner),)).fetchone()
+    if marker is None or marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete' or read_artifact(root, marker['result']) != intent.get('marker'):
+        raise ValueError('issue disposition owner artifact changed')
     terminal = _status(root, ledger, plan, owner, owner_reference, intent['status'])
     if terminal != tombstone.get('terminal') or terminal != intent.get('terminal'):
         raise ValueError('issue disposition terminal association differs')
