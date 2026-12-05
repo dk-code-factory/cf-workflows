@@ -383,3 +383,26 @@ GitHub conformance.
   the split PRs belongs to dk-pr-description.
 - **Live evidence.** Live provider adherence and GitHub publication
   conformance need separate authorization.
+
+
+Installed manual approval uses the original read-only scope assessment. The helper
+retains the full concrete proposal and its library plan digest, then the workflow
+opens one durable input gate. An answer must name that exact digest and say
+`approve` or `decline`; proposal, evidence, original gate and answer identities
+are retained with the result. Before approval, the helper rechecks the current
+claim, report, task, policy, source head and branch against the retained proposal.
+A changed or missing proposal holds before any Git objects or refs are built.
+The full proposal must fit the existing 1 MiB input payload bound.
+
+Approval grants no local rewrite or remote permission. An approved proposal
+without the existing explicit rewrite grant remains assessment-only. A decline
+returns `proposed` with `approval: declined`, no operation or items, no effects,
+and no new question in that workflow invocation. It does not disable splitting
+for the whole PR or establish readiness. Failed or canceled questions cannot
+reach the follow-up builder or publication barrier. Pending built/applying
+operations are recovered before a new assessment proposal or question; original
+validation, ref leases, authorship and publication reconciliation still govern.
+
+The portable helper/Git tests use SCRIPTED session and gate-answer ports. They do
+not prove actual engine gate pause, restart, user approval or generated-host
+qualification; those require separate bounded component evidence.
