@@ -26,6 +26,7 @@ class RepositoryFixture(Fixture):
         self.home = self.root.parent / 'state-home'
         self.namespace = self.home / recovery.SUITE_DIR / 'repositories' / ('0' * 32)
         self.namespace.mkdir(parents=True, mode=0o700)
+        self.state_dir = str(self.namespace)
         context = patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.namespace)})
         context.start(); self.addCleanup(context.stop)
         output = self.call(self.snapshot(self.request(logical_run='repository_run')))['result']['output']
@@ -190,5 +191,5 @@ class Snapshot(RepositoryFixture):
             recovery.check_store(ledger_path(self.namespace, 'unbound'), 'run')
         with Ledger(self.root, self.plan['logical_run'], None) as ledger:
             with ledger.transaction():
-                ledger.db.execute('INSERT INTO groups VALUES(?,?)', (self.plan['logical_run'], 'https://github.com/o/r/pull/7'))
+                ledger.db.execute('INSERT INTO groups VALUES(?,?,?)', (self.plan['logical_run'], 'https://github.com/o/r/pull/7', 0.0))
         with self.assertRaises(recovery.RecoveryError): self.check()
