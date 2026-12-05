@@ -8,11 +8,16 @@ import types
 
 from . import admission, derived_package, dk_pr_fix, installed_workflow_state
 
-_SOURCE = Path(__file__).parent / 'workflows/dk-pr-fix/workflows/helpers/prfix/issue_original.py'
+_MODULE = Path(__file__).resolve()
+# Same fixed source/generated-host layout as admission._ci_policy; no search or fallback.
+_ROOT = (_MODULE.parents[2] if _MODULE.parent.name == 'cf_workflows' and
+         _MODULE.parent.parent.name == 'host' else _MODULE.parent / 'workflows/dk-pr-fix')
+_RELATIVE = 'workflows/helpers/prfix/issue_original.py'
+_SOURCE = _ROOT / _RELATIVE
 _H = types.ModuleType('cf_workflows._issue_original_records')
 _H.__file__ = str(_SOURCE)
 # Fixed installed closure source only; no caller path, callback, search or import hook.
-exec(compile(_SOURCE.read_bytes(), str(_SOURCE), 'exec'), _H.__dict__)
+exec(compile(admission.read_file(_ROOT, _RELATIVE, 'issue_original'), str(_SOURCE), 'exec'), _H.__dict__)
 ENTRIES = _H.ENTRIES
 
 
