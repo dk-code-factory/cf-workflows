@@ -415,6 +415,11 @@ def stage_selected(transport, prepared, roots):
 
 
 NATIVE_CONTROL_RECIPE = 'native-control-specialization.yaml'
+NATIVE_DEADLINE_OPERATIONS = [
+    {'action': 'set', 'document': 'workflows/helper.yml',
+     'path': ['jobs', 'action', 'steps', 0, 'caller-deadline'], 'value': 'original-context-v1'},
+    {'action': 'set', 'document': 'workflows/native.yml',
+     'path': ['step-definitions', 'retained-helper', 'step', 'caller-deadline'], 'value': 'original-context-v1'}]
 NATIVE_CONTROL_OPERATIONS = [{
     'action': 'set', 'document': 'workflows/native.yml',
     'path': ['jobs', 'initial', 'steps', 0, 'with', 'agent', 'definitions'],
@@ -538,7 +543,8 @@ def _native_control_assets(record, original_files):
                 raise ValueError('native control template source differs')
         recipe = graph[NATIVE_CONTROL_RECIPE]['document']
         if recipe != {'schema_version': 2, 'kind': 'native_control_materialization',
-                      'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS}:
+                      'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS,
+                      'deadline_operations': NATIVE_DEADLINE_OPERATIONS}:
             raise ValueError('unsupported native control recipe')
         documents = {'workflows/native.yml': copy.deepcopy(graph['workflows/native.yml']['document'])}
         definitions = documents['workflows/native.yml']['jobs']['initial']['steps'][0]['with']['agent']['definitions']
@@ -619,13 +625,14 @@ def _native_model_assets(record, files, effort_assets, bindings):
     if any(row['skills'] for row in plan['occurrences']):
         raise ValueError('selected native control materialization remains HOLD')
     graph = admission.load_json(files['skill-graph.json'][1])
-    for name in ('workflows/native.yml', NATIVE_CONTROL_RECIPE):
+    for name in ('workflows/native.yml', 'workflows/helper.yml', NATIVE_CONTROL_RECIPE):
         if (set(graph[name]) != {'sha256', 'document'} or
                 graph[name]['sha256'] != hashlib.sha256(files[name][1]).hexdigest()):
             raise ValueError('native control template source differs')
     recipe = graph[NATIVE_CONTROL_RECIPE]['document']
     if recipe != {'schema_version': 2, 'kind': 'native_control_materialization',
-                  'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS}:
+                  'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS,
+                  'deadline_operations': NATIVE_DEADLINE_OPERATIONS}:
         raise ValueError('unsupported native control recipe')
     native = copy.deepcopy(graph['workflows/native.yml']['document'])
     original_initial = copy.deepcopy(native['jobs']['initial'])
@@ -665,6 +672,11 @@ def _native_model_assets(record, files, effort_assets, bindings):
             if native['jobs'][occurrence['job']] != expected:
                 raise ValueError('native control original initial template differs')
         assets['workflows/native.yml'] = (0o644, skill_installation._json(native))
+    documents = {'workflows/native.yml': native, 'workflows/helper.yml': copy.deepcopy(graph['workflows/helper.yml']['document'])}
+    if skill_installation._materialize(documents, recipe['deadline_operations'], {}) != set(documents):
+        raise ValueError('native caller deadline recipe changed foreign documents')
+    for name, document in documents.items():
+        assets[name] = (0o644, skill_installation._json(document))
     return assets, components
 
 
@@ -763,7 +775,7 @@ def stage_native_controls(prepared, source_root, retained_root):
     if any(name.startswith(consumer.ORIGINALS) or name == consumer.MANIFEST for name in files):
         raise ValueError('native control originals collide with source')
     changed = dict(files)
-    for name in ('closure.json', 'workflows/native.yml'):
+    for name in ('closure.json', 'workflows/native.yml', 'workflows/helper.yml'):
         changed[consumer.ORIGINALS + name] = files[name]
     changed.update(assets)
     changed[consumer.MANIFEST] = (0o644, admission.canonical(manifest))

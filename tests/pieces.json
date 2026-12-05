@@ -4993,6 +4993,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": true
+    },
+    {
+      "id": "native-controlled-retained-source",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source.RetainedReader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

@@ -159,5 +159,30 @@
         }
       }
     }
+  ],
+  "deadline_operations": [
+    {
+      "action": "set",
+      "document": "workflows/helper.yml",
+      "path": [
+        "jobs",
+        "action",
+        "steps",
+        0,
+        "caller-deadline"
+      ],
+      "value": "original-context-v1"
+    },
+    {
+      "action": "set",
+      "document": "workflows/native.yml",
+      "path": [
+        "step-definitions",
+        "retained-helper",
+        "step",
+        "caller-deadline"
+      ],
+      "value": "original-context-v1"
+    }
   ]
 }

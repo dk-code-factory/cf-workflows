@@ -44,8 +44,13 @@ def build(manifest, original, native_raw):
 def parse(root, task, projection):
     """Read and verify the full staged source; return no admitted runtime object."""
     from . import native_controls as controls
+    return _parse_files(controls._files(root), task, projection)
+
+
+def _parse_files(files, task, projection):
+    """Validate bytes from the source reader, never caller-provided authority."""
+    from . import native_controls as controls
     try:
-        files = controls._files(root)
         header = controls._json(files[controls.MANIFEST][1])
         require(type(header.get('schema_version')) is int and header['schema_version'] == 2,
                 'controlled source contract requires retained version 2')
@@ -54,7 +59,7 @@ def parse(root, task, projection):
         require(type(descriptor) is dict, 'controlled source contract is missing')
         contract = controls._json(files[PATH][1])
         require(set(contract) == FIELDS and type(contract['version']) is int and contract['version'] == 1)
-        control = controls.validate_task(task, root)
+        control = controls._validate_task_manifest(task, manifest)
         require(control['manifest'] == manifest['key'])
         rows = [row for row in contract['bindings'] if row['occurrence'] == task['id']]
         require(len(rows) == 1)
@@ -110,21 +115,29 @@ def parse_capture(source_root, actions_root, task, projection):
     contract, a path or a dictionary. Runtime authentication remains separate.
     """
     from . import native_controls as controls
-    source = parse(source_root, task, projection)
     files = controls._files(source_root)
+    actual = controls._files(actions_root)
+    source = _parse_capture_files(files, actual, task, projection)
+    require(controls._files(source_root) == files, 'controlled source changed during capture association')
+    return source
+
+
+def _parse_capture_files(files, actual, task, projection):
+    """Apply unchanged capture checks to source bytes owned by a reader."""
+    from . import native_controls as controls
+    source = _parse_files(files, task, projection)
     manifest = controls._validate_v2(files)
     require(manifest['key'] == source['manifest'])
     graph = controls._json(files['skill-graph.json'][1])
     helper = graph['workflows/helper.yml']
-    require(helper['sha256'] == hashlib.sha256(files['workflows/helper.yml'][1]).hexdigest() and
+    original_helper = files.get(controls.ORIGINALS + 'workflows/helper.yml', files['workflows/helper.yml'])
+    require(helper['sha256'] == hashlib.sha256(original_helper[1]).hexdigest() and
             helper['document']['jobs']['action']['container']['files'] == ['helpers/', 'agents/', 'native.yml'],
             'unsupported controlled helper capture declaration')
     expected = {}
     for name, (mode, raw) in files.items():
         if name == 'workflows/native.yml' or name.startswith(('workflows/helpers/', 'workflows/agents/')):
             expected[name.removeprefix('workflows/')] = (0o555 if mode & 0o111 else 0o444, raw)
-    actual = controls._files(actions_root)
     require(actual == expected, 'controlled captured source or read-only modes differ')
-    require(controls._files(source_root) == files, 'controlled source changed during capture association')
     return {**source, 'kind': 'cf-native-controlled-capture-source-v1',
             'capture_files': controls.records(actual)}

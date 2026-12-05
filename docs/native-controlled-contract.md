@@ -94,3 +94,38 @@ captured workspace configuration and unopened symbolic authentication
 references are explicit test inputs. No bridge or child process runs, and these
 observations do not qualify skill invocation, actual children, continuation or
 recovery.
+
+The controlled specialization now declares the original deadline in its derived
+shared helper and its native retained-helper definition. The checked-in default
+helper and native workflow keep their original bytes. A fixed declarative
+`deadline_operations` extension names only those two fields. The original helper
+source is retained beside the original native source; the runtime reconstructor
+and independent checker verify the exact overlay. Historical version 2 sources
+without the extension remain readable. No old engine or background helper is
+silently opted into a deadline it does not have.
+
+`controlled_runtime.inspect_retained` has no full-source path argument. Its
+private engine port reads `get_current_source_closure_v1`, which accepts only an
+operation name. The closed `helper-source-closure-v1` response binds the original
+current-run tuple and retained capture, a complete original source manifest,
+the actual root-owned helper bundle and source-to-mount aliases, and the exact
+bytes absent from that bundle. The existing 1 MiB response cap is unchanged;
+oversized responses refuse as a whole.
+
+The consumer independently checks the declaration-ordered Go manifest and
+helper bundle hashes, sorted canonical paths, file/directory metadata, original
+modes, normalized mounted modes and every byte digest. The authenticated
+physical helper coordinate and contract alias fix the package prefix. The
+captured package closure fixes its complete file set, so unrelated captured
+workspace configuration does not become package source. The same strict
+original-source, graph, task and full-call reconstruction then runs in memory.
+The component query uses the authenticated physical prefix and retains one
+original caller end for current-run/source/component/current-run reads. The
+mounted bytes are checked again before returning sealed read evidence.
+
+Scripted unit checks exercise the wire guards and deliberately grant no source
+authority. The separate local boundary fixture can run the consumer against an
+actual engine-owned helper bundle and authenticated socket while mapping their
+host locations explicitly. Such a deterministic fixture does not qualify a
+container runtime, the public main workflow, applied native controls, actual
+children, continuation or recovery. The public execution HOLD remains.

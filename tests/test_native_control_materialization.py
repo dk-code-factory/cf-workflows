@@ -54,7 +54,14 @@ class Materialization(MaterializationFixture):
             self.assertEqual(actual['jobs'][job], original['jobs'][job])
         self.assertEqual(actual['on'], original['on'])
         self.assertEqual(actual['schemas'], original['schemas'])
-        self.assertEqual(actual['step-definitions'], original['step-definitions'])
+        expected_definitions = copy.deepcopy(original['step-definitions'])
+        expected_definitions['retained-helper']['step']['caller-deadline'] = 'original-context-v1'
+        self.assertEqual(actual['step-definitions'], expected_definitions)
+        helper = yaml.safe_load((self.clean / 'workflows/helper.yml').read_bytes())
+        helper['jobs']['action']['steps'][0]['caller-deadline'] = 'original-context-v1'
+        self.assertEqual(yaml.safe_load((Path(staged['root']) / 'workflows/helper.yml').read_bytes()), helper)
+        self.assertEqual((Path(staged['root']) / '.native-control-originals/workflows/helper.yml').read_bytes(),
+                         (self.clean / 'workflows/helper.yml').read_bytes())
         for role in dk_pr_fix.ROLES.values():
             self.assertEqual((Path(staged['root']) / role).read_bytes(), (self.clean / role).read_bytes())
         plan, app, consumer = self.project(prepared, staged)
@@ -131,6 +138,16 @@ class Compatibility(MaterializationFixture):
         manifest['schema_version'] = 1
         contract = manifest.pop('controlled_contract')
         manifest['assets'].pop(contract['path']); (root / contract['path']).unlink()
+        manifest['assets'].pop('workflows/helper.yml')
+        archived_helper = root / '.native-control-originals/workflows/helper.yml'
+        (root / 'workflows/helper.yml').write_bytes(archived_helper.read_bytes())
+        (root / 'workflows/helper.yml').chmod(archived_helper.stat().st_mode & 0o777)
+        archived_helper.unlink()
+        native_path = root / 'workflows/native.yml'
+        native = json.loads(native_path.read_bytes())
+        native['step-definitions']['retained-helper']['step'].pop('caller-deadline')
+        native_path.write_bytes((json.dumps(native, ensure_ascii=False, indent=2) + '\n').encode())
+        manifest['assets']['workflows/native.yml'] = manifest['draft']['assets']['workflows/native.yml']
         manifest.pop('components')
         manifest['key'] = admission.digest({k: v for k, v in manifest.items() if k != 'key'})
         original = root / '.native-control-originals/workflows/native.yml'

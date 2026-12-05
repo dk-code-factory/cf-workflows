@@ -39,7 +39,10 @@ def check(root):
     require(manifest['key'] == digest({k: v for k, v in manifest.items() if k != 'key'}), 'manifest key differs')
     source = {}
     for name, record in manifest['source_files'].items():
-        path = root / ('.native-control-originals/' + name if name in ('closure.json', 'workflows/native.yml') else name)
+        originals = {'closure.json', 'workflows/native.yml'}
+        if 'workflows/helper.yml' in manifest['assets']:
+            originals.add('workflows/helper.yml')
+        path = root / ('.native-control-originals/' + name if name in originals else name)
         require(path.is_file() and not path.is_symlink(), 'missing original source: ' + name)
         raw = path.read_bytes()
         require(record == {'mode': stat.S_IMODE(path.stat().st_mode), 'sha256': sha(raw)}, 'original source differs: ' + name)
@@ -111,6 +114,14 @@ def check(root):
             "needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'" + ''.join(
                 " and needs." + row['job'] + ".status != 'failed' and needs." + row['job'] + ".status != 'needs_attention'"
                 for row in models) + ' }}')
+    deadline = 'deadline_operations' in recipe
+    if deadline:
+        expected['step-definitions']['retained-helper']['step']['caller-deadline'] = 'original-context-v1'
+        original_helper = yaml.safe_load(source['workflows/helper.yml'])
+        expected_helper = copy.deepcopy(original_helper)
+        expected_helper['jobs']['action']['steps'][0]['caller-deadline'] = 'original-context-v1'
+        require(canonical(yaml.safe_load((root / 'workflows/helper.yml').read_bytes())) == canonical(expected_helper),
+                'complete helper deadline graph differs')
     native = (root / 'workflows/native.yml').read_bytes()
     require(canonical(yaml.safe_load(native)) == canonical(expected), 'complete native graph differs')
     contract_raw = (root / CONTRACT).read_bytes()
@@ -130,6 +141,8 @@ def check(root):
             actual[path.relative_to(root).as_posix()] = {'mode': stat.S_IMODE(path.stat().st_mode), 'sha256': sha(path.read_bytes())}
     expected_paths = set(manifest['source_files']) | set(manifest['assets']) | {
         'native-controls.json', '.native-control-originals/closure.json', '.native-control-originals/workflows/native.yml'}
+    if deadline:
+        expected_paths.add('.native-control-originals/workflows/helper.yml')
     require(set(actual) == expected_paths, 'unexpected staged paths')
     require(all(actual[name] == value for name, value in manifest['assets'].items()), 'asset inventory differs')
     require(json.loads((root / 'closure.json').read_bytes())['files'] == {
