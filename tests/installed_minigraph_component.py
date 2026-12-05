@@ -66,6 +66,7 @@ def verify_report_association(case, worker, message, attempt, turn):
 
 class Minigraph(Leaf):
     """Reuse the reviewed owned-leader and replacement-owner cleanup unchanged."""
+    fixture_source = fixture
     def __init__(self, case):
         super().__init__(case, 'codex')
         self.receipt['contract'] = fixture.check_contract()
@@ -170,6 +171,7 @@ class Minigraph(Leaf):
         return json.loads(output)
 
     def prepare(self):
+        fixture = self.fixture_source
         # This dependency is intentionally explicit. No old CLI/no-guardian or
         # cross-worktree module fallback is permitted before F03c0 is present.
         from scripts import container_component_artifacts as artifacts

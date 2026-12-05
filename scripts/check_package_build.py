@@ -42,7 +42,7 @@ from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
 # Exact merged development source with opt-in container revalidation.
 # Version labels alone do not identify this required tree.
-TOOLCHAIN_COMMIT = '6770f5cc3c0960a6e178c729c60e02aac7ebbc49'
+TOOLCHAIN_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')

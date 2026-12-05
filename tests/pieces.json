@@ -4407,6 +4407,33 @@
       "requires_engine": true
     },
     {
+      "id": "installed-scoped-reuse-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_scoped_reuse_component.ScopedReuseContracts"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-scoped-reuse-seed",
+      "tier": "component",
+      "selectors": [
+        "test_installed_scoped_reuse_component.ScopedSeed.test_strict_seed_acceptance"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-scoped-reuse-hit",
+      "tier": "component",
+      "selectors": [
+        "test_installed_scoped_reuse_component.ScopedReuse.test_original_claim_scoped_hit"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
       "id": "installed-decisions-linked-issues",
       "tier": "unit",
       "selectors": [
