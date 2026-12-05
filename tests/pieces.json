@@ -5094,6 +5094,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "installed-manual-split-restore",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_manual_split_restore.ManualSplitRestore"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

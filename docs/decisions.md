@@ -194,9 +194,14 @@ and invalid `settings.decisions`. The record is a versioned SQLite file per
 logical run (`runs/<sha256(logical_run)>.reconciliation.sqlite`) with the
 results, the request baseline and the answers ([recovery](recovery.md)).
 
-The installed helper does not capture linked issues, so they are not sources
-there. Rejected results use the shared same-session correction rounds, not the
-library's fresh claims.
+For a plan that selects decisions, the installed helper captures closing linked
+issues with two matching, complete observations of the same GraphQL query. It
+admits at most eight issues, each with at most 100 comments, and a 128 KiB
+aggregate evidence bound. Repository, PR, issue, comment and actor identities
+remain bound to the observed PR head. Incomplete, changed, cross-repository or
+oversized evidence blocks reconciliation; a plan without decisions makes no
+linked-issue query. Rejected results use the shared same-session correction
+rounds, not the library's fresh claims.
 
 ## Verification
 
@@ -258,6 +263,14 @@ session. It covers:
   library's verdicts; the stage marker, one occurrence, no parallel dependent
   and checked settings.
 
+[`tests/test_dk_pr_fix_linked_issues.py`](../tests/test_dk_pr_fix_linked_issues.py)
+adds bounded scripted GraphQL reads to real local Git, capture, claim and
+reconciliation stores. Its `installed-decisions-linked-issues` catalog piece
+checks source refresh and removal, authority and chronology, interrupted
+acceptance, source-count bounds and unchanged decision reuse after a fix push.
+These are installed helper checks; they establish no native judgment, public
+host execution or live GitHub conformance.
+
 ## What remains
 
 - The installed workflow runs the procedure as an engine-managed native session
@@ -269,7 +282,9 @@ session. It covers:
   [current development engine pin](packaging.md#current-development-engine-pin);
   released runtime qualification remains pending. No local controller
   or launcher stands in. The inventory row stays `not_implemented`.
-- The installed helper does not capture linked issues.
+- The public installed dispatcher still refuses decisions execution. Its
+  existing helper procedure and linked-issue capture need a qualified public
+  route and original-attempt recovery on each host.
 - The helper checks recency and authority, not meaning. Real native-session
   judgment, a user-supplied skill (#16, Agent Workflow
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139)) and
