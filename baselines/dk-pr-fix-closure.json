@@ -275,6 +275,10 @@
   ],
   "authored": [
     {
+      "path": "tests/dk_pr_fix/test_ci_query_parser.py",
+      "reason": "Original regression and closed transport contract for the CI learner encoded issue-search query; no upstream counterpart (docs/ci-skills.md)."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/plugin.yaml",
       "reason": "Suite plugin descriptor; no upstream counterpart (docs/packaging.md)."
     },
