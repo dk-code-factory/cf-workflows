@@ -433,6 +433,12 @@ def _native_control_assets(record, original_files):
         raise ValueError('native control task bound exceeded')
     controlled = []
     identifiers = set()
+    occurrences = []
+    for stage in record['stages']:
+        for group in stage.get('groups', []):
+            if not isinstance(group, list) or not all(isinstance(item, str) for item in group):
+                raise ValueError('invalid native control stage association')
+            occurrences.extend(group)
     for task in tasks:
         identifier = task['id']
         if not isinstance(identifier, str) or not identifier or identifier in identifiers:
@@ -443,6 +449,8 @@ def _native_control_assets(record, original_files):
             if 'reasoning_effort' in agent:
                 if agent['reasoning_effort'] not in ('none', 'minimal', 'low', 'medium', 'high', 'xhigh'):
                     raise ValueError('unsupported effort definition')
+                if occurrences.count(identifier) != 1:
+                    raise ValueError('native control task/stage association differs')
                 controlled.append((task, agent))
     if not controlled:
         return None
@@ -518,9 +526,9 @@ def _native_control_assets(record, original_files):
                 aliases[selector] = full
                 definitions[selector] = 'agents/' + selector + '.yaml'
                 assets[path] = (0o644, derived)
-            bindings.append({'version': 1, 'task': task['id'], 'binding': full, 'base_role': role,
+            bindings.append({'task': task['id'], 'native_control': {'version': 1, 'binding': full, 'base_role': role,
                 'base_sha256': actual[base_path], 'requested': copy.deepcopy(requested), 'selector': selector,
-                'definition_path': path, 'definition_sha256': hashlib.sha256(derived).hexdigest()})
+                'definition_path': path, 'definition_sha256': hashlib.sha256(derived).hexdigest()}})
         if assets:
             changed = skill_installation._materialize(documents, recipe['operations'], {'definitions': definitions})
             if changed != {'workflows/native.yml'}:
