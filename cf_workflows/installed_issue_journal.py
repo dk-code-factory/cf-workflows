@@ -85,6 +85,9 @@ def reserve(transport, projection):
     """Allocate one nonce before pure capture. Inspect-only never stages ownership."""
     _H.require(not transport.inspect_only and transport.contract.entry in ENTRIES,
                'issue original reservation is private and execution-only')
+    # Create the original owned root itself before mkdir(parents=True) can
+    # create it at a default mode. Existing unsafe roots are never chmod-adopted.
+    derived_package.safe_directory(transport.retained_root)
     directory = derived_package.safe_directory(transport.retained_root / 'workflows')
     path = directory / (transport.request_key + '.json')
     with derived_package.lock(directory / (transport.request_key + '.lock')):
