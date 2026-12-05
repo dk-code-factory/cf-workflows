@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "ci-registry-recovery-roundtrip", "tier": "unit", "selectors": ["test_ci_registry_recovery.RegistryRoundTrip"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-registry-recovery-refusal", "tier": "unit", "selectors": ["test_ci_registry_recovery.RegistryRefusal"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "ci-registry-recovery-consistency", "tier": "unit", "selectors": ["test_ci_registry_recovery.RegistryConsistency"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-capture", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyCapture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-authority", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyAuthority"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-reply-refusals", "tier": "unit", "selectors": ["test_installed_feedback_reply.ReplyRefusals"], "timeout_seconds": 30, "requires_engine": false},

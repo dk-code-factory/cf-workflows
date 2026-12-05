@@ -40,7 +40,7 @@ sys.dont_write_bytecode = True  # Never add caches to the installed closure.
 
 import dk_pr_fix as _helpers  # noqa: E402,F401  (puts the installed helpers and ported fixtures on sys.path)
 import git_fixture  # noqa: E402
-from prfix import app, core, feedback  # noqa: E402
+from prfix import app, core, feedback, registry  # noqa: E402
 from prfix import decisions as installed_decisions  # noqa: E402
 from prfix import splitting as installed_splitting  # noqa: E402
 from prfix.publication import Publication, UncertainEffect  # noqa: E402
@@ -220,6 +220,9 @@ class Catalog(unittest.TestCase):
             paths['split_operations'] = installed_splitting.store_path(checkout, 'r')
         paths['run'] = core.ledger_path(ns, 'r')
         paths['writer'] = ns / 'workspace-writer.sqlite'
+        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(ns)}):
+            registry.Registry(checkout).close()
+        paths['ci_registry'] = ns / registry.NAME
         from cf_workflows.installed_semantics import SemanticTransport
         scope = {'version': 1, 'skill': 'dk-config', 'request_id': 'catalog',
                  'workspace': str(checkout), 'original_root': str(dk_pr_fix.INSTALL),
@@ -251,7 +254,7 @@ class Catalog(unittest.TestCase):
             self.assertTrue(set(stores) <= set(recovery.STORES), row)
         # Each store a delivered row retains is exercised by a recovery scenario below.
         covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
-                   'drafting', 'splitting', 'split_operations', 'installed_semantic'}
+                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry'}
         self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
         self.assertEqual(covered, set(recovery.STORES))
 
