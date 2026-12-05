@@ -1,6 +1,11 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "selected-target-preparation", "tier": "unit", "selectors": ["test_selected_skill_target.Preparation"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "selected-target-materialization", "tier": "unit", "selectors": ["test_selected_skill_target.Materialization"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "selected-target-boundaries", "tier": "unit", "selectors": ["test_selected_skill_target.Boundaries"], "timeout_seconds": 30, "requires_engine": false},
+    {"id": "selected-target-codex-source", "tier": "component", "selectors": ["test_selected_skill_target.CodexGenerated"], "timeout_seconds": 30, "requires_engine": true},
+    {"id": "selected-target-claude-source", "tier": "component", "selectors": ["test_selected_skill_target.ClaudeGenerated"], "timeout_seconds": 30, "requires_engine": true},
     {"id": "installed-feedback-address-admission", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressAdmission"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-address-results", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressResults"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "installed-feedback-address-reentry", "tier": "unit", "selectors": ["test_installed_feedback_address.AddressReentry"], "timeout_seconds": 30, "requires_engine": false},
