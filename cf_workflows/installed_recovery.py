@@ -11,7 +11,7 @@ import re
 import sqlite3
 import stat
 
-from . import admission, derived_package, dk_pr_fix, installed_workflow_state, package, installed_selected_state
+from . import admission, derived_package, dk_pr_fix, installed_workflow_state, package, installed_selected_state, installed_issue_journal
 from .installed_semantics import SemanticTransport
 
 ROOT = r'installed-sessions/[0-9a-f]{64}'
@@ -54,7 +54,7 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci'),
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', *installed_issue_journal.ENTRIES),
                       'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
@@ -165,7 +165,7 @@ def index(database, root, original_scope=None, selected=None):
     return stored, references
 
 
-def audit(root, *, archive=False):
+def audit(root, *, archive=False, issue_namespaces=None):
     """Validate one owned request, including missing-tree receipts; never repair it."""
     original_scope, references, workflow_identities = None, [], {}
     outer = root / 'outer-request.json'
@@ -192,8 +192,15 @@ def audit(root, *, archive=False):
         # an arbitrary captured scope nor its original location selects a tree.
         if original_scope is None or path.stem != root.name:
             raise ValueError('workflow reservation has no matching outer request')
-        key, owned = installed_workflow_state.validate(record, root, original_scope, archive=archive)
-        identity = record['binding']['identity']
+        if record.get('kind') == 'installed_issue_workflow_index':
+            selected = installed_issue_journal.audit_index(record, root, original_scope,
+                issue_namespaces or {}, archive=archive)
+            if selected is None:
+                continue
+            key, owned, identity = selected
+        else:
+            key, owned = installed_workflow_state.validate(record, root, original_scope, archive=archive)
+            identity = record['binding']['identity']
         references.append((key, identity['digest'], owned))
         workflow_identities[key] = identity
     original_scope,selected,has_selected=installed_selected_state.audit(root,original_scope,archive=archive)
@@ -222,17 +229,18 @@ def audit(root, *, archive=False):
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
         if (identity['name'] != admission.SUITE or identity['skill'] not in
-                ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci') or
+                ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', *installed_issue_journal.ENTRIES) or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
         if identity['workflow'] == derived_package.TARGET and identity['skill'] != 'dk-config':
             raise ValueError('preferences has no installed explanation package')
         public = {'dk-repo-onboard': 'workflows/onboard.yml', 'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
+                  **{entry: installed_workflow_state._issue_contract(entry).workflow for entry in installed_issue_journal.ENTRIES},
                   **{entry: installed_workflow_state.contract(entry).workflow
                      for entry in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci')}}
         allowed = (('workflows/configure-onboard.yml',) if identity['skill'] == 'dk-repo-onboard' else
-                   (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci') else
+                   (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', *installed_issue_journal.ENTRIES) else
                    (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
                     'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
         if identity['skill']=='dk-pr-fix' and has_selected:
