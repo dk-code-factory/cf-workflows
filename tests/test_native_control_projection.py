@@ -209,3 +209,12 @@ class ProjectionSource(PreflightFixture):
             derived_package.stage_native_controls(self.record([{'reasoning_effort': 'max'}]), self.clean,
                                                  self.base / 'unsupported-state')
         self.assertFalse((self.base / 'unsupported-state').exists())
+
+    def test_stage_rejects_noncanonical_overlap_without_creating_state(self):
+        prepared = self.record([{'reasoning_effort': 'low'}])
+        for destination in (self.clean, self.clean / 'inside', self.base,
+                            self.base / 'foreign' / '..' / 'clean install'):
+            with self.subTest(destination=str(destination)), self.assertRaises(ValueError):
+                derived_package.stage_native_controls(prepared, self.clean, destination)
+        self.assertFalse((self.clean / 'packages').exists())
+        self.assertFalse((self.base / 'foreign').exists())

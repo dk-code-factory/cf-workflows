@@ -580,6 +580,9 @@ def stage_native_controls(prepared, source_root, retained_root):
     consumer = __import__(name + '.native_controls', fromlist=['native_controls'])
     source = Path(source_root)
     retained = Path(retained_root)
+    if (not source.is_absolute() or not retained.is_absolute() or
+            str(source) != os.path.normpath(str(source)) or str(retained) != os.path.normpath(str(retained))):
+        raise ValueError('native control package paths must be canonical absolute paths')
     if source == retained or source in retained.parents or retained in source.parents:
         raise ValueError('native control package must be separate from its source')
     files = consumer._files(source)
