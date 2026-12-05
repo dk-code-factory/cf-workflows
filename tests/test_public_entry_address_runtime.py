@@ -239,6 +239,69 @@ class AddressHelperContract(AddressCase):
             else:bad[0]['report']=accepted[2]['report']
             with self.subTest(corrupt=corrupt),self.assertRaises(AssertionError):verify_claims(self,bad,reports,turns)
 
+    def test_terminal_actual_worker_joins_reject_foreign_helper_and_accept_output(self):
+        """Real helper acceptance versus explicit SCRIPTED engine IDs, never runtime evidence."""
+        from tests.public_entry_address_component import AddressCodexTerminal
+        leaf=(package.ROOT/'workflows/agents/leaf.yaml').read_text()
+        for injury in (None,'foreign-helper-agent','accept-agent','accept-claim','accept-report'):
+            with self.subTest(injury=injury):
+                h=self.helper()
+                if injury=='foreign-helper-agent':
+                    # Feed a foreign opaque ID through genuine native_accept; do not edit its SQL/artifacts.
+                    original_accept=h.accept
+                    with patch.object(h,'accept',side_effect=lambda claim,report,index:
+                            original_accept(claim,report,8 if index==0 else index)):
+                        h.complete()
+                else:
+                    h.complete()
+                turns=[json.loads(line) for line in (h.workspace/'.fixture-observations/codex-terminal.jsonl').read_bytes().splitlines()]
+                # Only engine-side linkage is scripted. The helper claims, reports, submission,
+                # immutable wrapper and operation outputs above are real unchanged helper results.
+                engine,root=h.engine_scaffolding()
+                with sqlite3.connect(engine) as db:
+                    for index,turn in enumerate(turns):
+                        worker='agent_'+str(index+1)*32
+                        native_run='c'*31+str(index+1);attempt_id='scripted-native-'+str(index)
+                        attempt={'id':attempt_id,'status':'succeeded','agent_task':{'input':{
+                            'turns':8,'input':turn['assignment'],
+                            'prompt':turn['prompt'].rsplit(h.protocol.MARKER,1)[0],
+                            'output':{'format':'json','schema':turn['schema'],'repair_attempts':0}}},
+                            'result':{'outputs':{'agent':worker,'structured':turn['report']}}}
+                        worker_row={'id':worker,'session_id':turn['session'],'agent_definition':{'bytes':leaf}}
+                        message={'worker_id':worker,'task_attempt_id':attempt_id,'status':'succeeded',
+                            'result':{'session_id':turn['session'],'outputs':{'response':json.dumps(turn['report'])}}}
+                        run={'id':native_run,'workflow_ref':'workflows/native.yml','status':'succeeded',
+                            'jobs':{name:{'status':'skipped'} for name in ('retry','checklist','prepare')}}
+                        db.execute('INSERT INTO runs VALUES(?,?,?)',(native_run,root,json.dumps(run)))
+                        db.execute('INSERT INTO attempts VALUES(?,?,?)',(attempt_id,native_run,json.dumps(attempt)))
+                        db.execute('INSERT INTO workers VALUES(?,?,?)',(worker,native_run,json.dumps(worker_row)))
+                        db.execute('INSERT INTO messages VALUES(?,?)',(worker,json.dumps(message)))
+                    if injury and injury.startswith('accept-'):
+                        # Deliberately corrupt only SCRIPTED engine action metadata, never helper rows.
+                        for rowid,raw in db.execute('SELECT rowid,record FROM action_attempts').fetchall():
+                            record=json.loads(raw)
+                            if record['input']['operation']=='native_accept':
+                                output=record['result']['output'];field=injury.removeprefix('accept-')
+                                output[field]={'agent':'agent_'+'9'*32,
+                                    'claim':turns[1]['assignment']['claim'],
+                                    'report':next(a['result']['output']['report'] for a in h.actions
+                                        if a['input']['operation']=='native_accept' and
+                                           a['input']['payload']['claim']==turns[1]['assignment']['claim'])}[field]
+                                db.execute('UPDATE action_attempts SET record=? WHERE rowid=?',(json.dumps(record),rowid))
+                                break
+                component=AddressCodexTerminal.__new__(AddressCodexTerminal)
+                component.case=self;component.base=h.base;component.workspace=h.workspace
+                component.namespace=h.namespace;component.evidence=h.base/'evidence';component.evidence.mkdir(mode=0o700)
+                component.installed=h.base/'scripted-install';role=component.installed/'workflows/agents/leaf.yaml'
+                role.parent.mkdir(parents=True);role.write_text(leaf)
+                component.receipt={};component.deadline=time.monotonic()+5;component.environment=dict(os.environ)
+                component.initial_repository_state=component.repository_state()
+                if injury is None:
+                    component.terminal_evidence('same-shared-terminal-proof',root)
+                else:
+                    with self.assertRaises(AssertionError):
+                        component.terminal_evidence('same-shared-terminal-proof',root)
+
 
 class AddressCaptureContract(AddressCase):
     def test_real_reconciliation_store_captures_with_original_claim_ledger(self):
