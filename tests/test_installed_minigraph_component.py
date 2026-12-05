@@ -499,6 +499,24 @@ class MinigraphFixtureContract(unittest.TestCase):
                 self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
                 self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
 
+    def test_observer_trickle_rejects_burst_only_phase_traffic(self):
+        # A separate real unittest result retains all original phase subtests;
+        # assertRaises cannot observe assertions consumed by subTest itself.
+        def burst_only(client, stop, prefix, chunk, sent):
+            client.sendall(prefix)
+            for _ in range(3):
+                client.sendall(chunk); sent.append(time.monotonic())
+            while not stop.wait(.01):
+                pass
+        original = type(self)('test_observer_absolute_deadline_interrupts_trickled_http')
+        result = unittest.TestResult()
+        with patch.object(original, '_observer_trickle_phase', side_effect=burst_only):
+            original.run(result)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 4, 'burst-only phase traffic was incorrectly accepted')
+        self.assertTrue(all('continuing phase traffic' in error for _, error in result.failures))
+        self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
     def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
         # Actual HTTP observer and original assertion body in all four phases.
         # Only the fixture's first producer wait is injured; no clock is mocked,
