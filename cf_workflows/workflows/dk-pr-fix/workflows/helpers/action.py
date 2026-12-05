@@ -29,6 +29,8 @@ def verify_closure(root, plan, execution_fingerprint):
 
 
 def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None):
+    if plan.get("kind") == "issue-alternatives":
+        raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
     audience = inputs.get("publication", "")
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
@@ -310,13 +312,15 @@ def handle(operation, request, root=None, provider=None):
     phase = request["phase"]
     if operation in {"snapshot_request", "entry_preset", "iter_route", "prepare", "approvers_collect",
                      "approvers_check", "flakes_snapshot_request", "flakes_collect", "flakes_check",
-                     "issue_alternatives_snapshot_request"}:
+                     "issue_alternatives_snapshot_request", "prepare_issue"}:
         from prfix.preparation import handle as preparation
         return preparation(operation, request, root, provider)
     inputs = request.get("input")
     if not isinstance(inputs, dict) or not isinstance(inputs.get("plan"), str):
         raise ValueError("helper input requires immutable plan reference")
     plan = app.load_plan(root, inputs["plan"])
+    if plan.get("kind") == "issue-alternatives":
+        raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
     provider = provider or GitHub(root)
     provider.read_only = phase != "execute"
@@ -369,6 +373,8 @@ def main():
             raise ValueError("continuation requires plan, name, amount and exact authorization")
         root = Path.cwd()
         plan = app.load_plan(root, request["plan"])
+        if plan.get("kind") == "issue-alternatives":
+            raise ValueError("issue alternatives plan is compiler-only; continuations are not enabled")
         with Ledger(root, plan["logical_run"], plan["pr"]["url"]) as ledger:
             result = ledger.extend(request["authorization"]["request_id"], request["name"], request["amount"], request["authorization"])
     else:

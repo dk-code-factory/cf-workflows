@@ -342,14 +342,21 @@ def _validate_commit_identity(root):
 
 
 
-def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None):
+def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None, *, issue_subject=None):
     root = Path(root).resolve(strict=True)
     allowed = {"pr", "logical_run", "instructions", "authorizations", "maintain_other", "continuations"}
-    if not isinstance(request, dict) or set(request) - allowed:
-        raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
-    from .core import continuations
-    grants = continuations(request.get("continuations", []))
-    pr = identity(request["pr"])
+    if issue_subject is None:
+        if not isinstance(request, dict) or set(request) - allowed:
+            raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
+        from .core import continuations
+        grants = continuations(request.get("continuations", []))
+        pr = identity(request["pr"])
+    else:
+        from . import issue_alternatives as issue
+        issue.validate_subject(root, request, controls, execution_fingerprint, issue_subject)
+        if definitions is not None:
+            raise ValueError("issue subject uses the fixed checked-in native definitions")
+        grants, pr = [], None
     instructions = text(request.get("instructions"), "exact original instruction")
     execution_fingerprint = text(execution_fingerprint, "admitted execution fingerprint")
     if not isinstance(controls, dict) or set(controls) - {"tasks", "finalizers", "reviewers", "limits", "permissions", "accounts", "ci", "merge_method", "settings", "resources", "adapters", "turns", "mode", "validation_commands", "entry", "prompts", "policy", "supplied_bindings", "assignment_contract"}:
@@ -464,8 +471,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     authorizations = {key: auth(value) for key, value in request.get("authorizations", {}).items()}
     if request.get("maintain_other"):
         authorizations["maintain_other"] = auth(request["maintain_other"])
-    logical_run = request.get("logical_run", "pr_" + digest(pr)[:32])
-    if assignment_contract == "legacy":
+    logical_run = request.get("logical_run", "pr_" + digest(pr)[:32] if issue_subject is None
+                              else "issue_" + digest(issue_subject)[:64])
+    if assignment_contract == "legacy" and issue_subject is None:
         state_directory(root, create=True)
         ledger = Ledger(root, logical_run, pr["url"])
         ledger.close()
@@ -730,6 +738,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
             # Ordered by stable occurrence, so reordering reviewers keeps the round.
             "review_contract": digest(sorted((task for task in tasks if task["kind"] in {"review", "verification"}),
                                              key=lambda task: task["id"]))}
+    if issue_subject is not None:
+        plan.update(kind=issue.KIND, repository=issue_subject["repository"], issue_request=request,
+                    issue_subject=issue_subject)
     if "assignment_contract" in controls:
         plan["assignment_contract"] = assignment_contract
     if assignment_contract == CONTRACT:
@@ -766,14 +777,25 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     if any(task["writes"] for task in tasks):
         _validate_commit_identity(root)
     from .capture import GitHub, capture
-    provider = provider or GitHub(root)
-    # dk-commit-message drafts the checkout's uncommitted changes; every other plan starts clean.
-    plan["snapshot"] = capture(root, provider, plan, clean=entry != "dk-commit-message")
+    if issue_subject is None:
+        provider = provider or GitHub(root)
+        # dk-commit-message drafts the checkout's uncommitted changes; every other plan starts clean.
+        plan["snapshot"] = capture(root, provider, plan, clean=entry != "dk-commit-message")
+    else:
+        plan["snapshot"] = issue.capture(root, controls)
     if "continuations" in request:
         with Ledger(root, logical_run, pr["url"]) as ledger:
             ledger.extend_many(grants)
     plan["fingerprint"] = digest(plan)
+    if issue_subject is not None:
+        issue.validate_plan(root, plan, execution_fingerprint)
     plan_reference = artifact(root, plan)
+    if issue_subject is not None:
+        from .core import ledger_path
+        directory = state_directory(root, create=True)
+        existed = os.path.lexists(ledger_path(directory, logical_run))
+        with Ledger(root, logical_run, None) as ledger:
+            issue.bind(ledger, plan, plan_reference, existed=existed)
     return {"logical_run": logical_run, "plan": plan_reference, "stages": stages,
             "limits": limits, "turns": turns, "merge_authorized": "merge" in authorizations,
             # Incoming review's verified findings; publication still rechecks both at dispatch.
