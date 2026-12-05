@@ -216,3 +216,15 @@ class ProjectionSource(PreflightFixture):
                 derived_package.stage_native_controls(prepared, self.clean, destination)
         self.assertFalse((self.clean / 'packages').exists())
         self.assertFalse((self.base / 'foreign').exists())
+
+    def test_nested_adapter_options_do_not_change_original_state_order(self):
+        # `options` is original opaque adapter input, not a selection agent.
+        controls = {'tasks': [{'task': 'review', 'options': {'agent': {'unrelated': True}}}],
+                    'finalizers': []}
+        request = {'pr': self.request['pr'], 'instructions': self.request['instructions']}
+        class OriginalStateReached(Exception):
+            pass
+        with patch.object(prepare, 'state_directory', side_effect=OriginalStateReached), \
+             patch.object(prepare, 'Ledger', side_effect=AssertionError('state must precede Ledger')):
+            with self.assertRaises(OriginalStateReached):
+                prepare.prepare(self.repo, request, controls, 'f' * 64, object())

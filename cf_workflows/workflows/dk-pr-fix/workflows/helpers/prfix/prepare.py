@@ -492,8 +492,8 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         if depth > 64:
             raise ValueError('native control selection nesting exceeds bound')
         if isinstance(value, dict):
-            return 'agent' in value or 'native_control' in value or any(
-                controlled_presence(item, depth + 1) for item in value.values())
+            return 'agent' in value or 'native_control' in value or (
+                'reviewers' in value and controlled_presence(value['reviewers'], depth + 1))
         return isinstance(value, list) and any(controlled_presence(item, depth + 1) for item in value)
     controlled = any(controlled_presence(options.get(key, [])) for key in ('tasks', 'finalizers', 'reviewers'))
     if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None and not controlled:
