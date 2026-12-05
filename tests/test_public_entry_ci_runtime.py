@@ -157,7 +157,7 @@ class CIEntryContract(Fixture):
             self.assertEqual(value['snapshot']['plan']['tasks'], [])
             self.assertTrue(all(v['source'] == 'default' for v in value['entry']['options'].values()))
             self.assertFalse(any(value['inputs']['permissions'].values()))
-        for name, counts in (('success',(8,64)),('failure',(24,216)),('configured-exception',(8,70)):
+        for name, counts in (('success',(8,64)),('failure',(24,216)),('configured-exception',(8,70))):
             self.assertEqual((fixture.transcript(name)['execute_helper_count'],len(fixture.commands(name))), counts)
         with self.assertRaises(ValueError): fixture.Case('external')
         with self.assertRaises(ValueError): CIRuntimeBoundary(self, 'failure', 'claude')
