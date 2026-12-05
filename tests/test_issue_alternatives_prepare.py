@@ -74,12 +74,22 @@ class IssueCompiler(Fixture):
         for phase in ['reconcile', 'validate_checkpoint']:
             observed = self.call(snapshot, phase=phase, checkpoint={'result': result})
             self.assertTrue(observed.get('valid', observed.get('outcome') == 'completed'))
-        with patch.object(action, 'Ledger', side_effect=AssertionError('generic PR Ledger forbidden')):
+        from prfix import core, issue_alternatives
+        original_ledger = core.Ledger
+        readonly = []
+        def readonly_ledger(*args, **kwargs):
+            self.assertIs(kwargs.get('read_only'), True, 'missing original owner reached writable Ledger')
+            readonly.append(True)
+            return original_ledger(*args, **kwargs)
+        with patch.object(action, 'Ledger', side_effect=AssertionError('generic PR Ledger forbidden')), \
+                patch.object(core, 'Ledger', side_effect=readonly_ledger), \
+                patch.object(issue_alternatives, '_scratch', side_effect=AssertionError('missing original owner reached scratch')):
             for phase in ['bindings', 'execute', 'reconcile', 'validate_checkpoint']:
-                with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, 'compiler-only'):
+                with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, 'runtime component evidence unavailable'):
                     action.handle('invoke', {'protocol': 'action-v1', 'phase': phase,
                         'input': {'operation': 'alternatives_next', 'payload': {'plan': result['output']['plan']}},
                         'context': {'operation_key': 'next', 'execution_fingerprint': 'exec-issue'}}, self.root)
+        self.assertEqual(len(readonly), 8)
         (self.root / 'AGENTS.md').write_text('Changed guidance.\n')
         for phase in ['execute', 'reconcile', 'validate_checkpoint']:
             with self.subTest(drift=phase), self.assertRaisesRegex(ValueError, 'local issue capture changed'):

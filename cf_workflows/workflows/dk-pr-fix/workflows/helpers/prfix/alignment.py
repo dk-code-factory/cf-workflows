@@ -119,7 +119,7 @@ class Records:
     """Read access to one alignment record. The library's writing Ledger extends it."""
 
     @classmethod
-    def open(cls, path, *, logical_run, pr_url, scope='branch'):
+    def open(cls, path, *, logical_run, pr_url, scope='branch', _subject=None):
         """An existing record of one PR, read-only: never created, migrated or written."""
         path = Path(path)
         require(scope in SCOPES, 'unknown alternatives scope')
@@ -134,7 +134,12 @@ class Records:
             meta = dict(records.db.execute('SELECT key, value FROM meta').fetchall())
             require({k: meta.get(k) for k in ('suite', 'kind')} == {'suite': SUITE, 'kind': KIND},
                     'not a cf-workflows alignment ledger')
-            expected = {'suite': SUITE, 'kind': KIND, 'logical_run': logical_run, 'pr': pr_url.lower()}
+            if _subject is None:
+                expected = {'suite': SUITE, 'kind': KIND, 'logical_run': logical_run, 'pr': pr_url.lower()}
+            else:
+                require(pr_url is None and scope == 'whole-problem', 'private issue reader requires whole-problem subject')
+                expected = {'suite': SUITE, 'kind': KIND, 'logical_run': logical_run,
+                            'subject': _text(_subject, 'subject')}
             if scope != 'branch':
                 expected['scope'] = scope
             require(meta == expected, 'alignment ledger belongs to another logical run or PR')
