@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "pieces": [
+    {"id": "installed-decisions-linked-issues", "tier": "unit", "selectors": ["test_dk_pr_fix_linked_issues.LinkedIssues"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-capture", "tier": "unit", "selectors": ["test_ci_grant_witness.Capture"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-disposition", "tier": "unit", "selectors": ["test_ci_grant_witness.Disposition"], "timeout_seconds": 30, "requires_engine": false},
     {"id": "ci-grant-witness-lifecycle", "tier": "unit", "selectors": ["test_ci_grant_witness.Lifecycle"], "timeout_seconds": 30, "requires_engine": false},
