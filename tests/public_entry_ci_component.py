@@ -58,9 +58,11 @@ def verify_result(case, name, value, run_id, plan):
 def verify_helper_state(case, name, plan, ledger, registry, actions, artifacts):
     """Shared actual/pure join: helper results must belong to these action keys."""
     from tests import dk_pr_fix as _helpers  # noqa: F401
-    from prfix.core import digest, identity
+    from prfix.core import digest
     literal = fixture.contract()['inputs']
-    case.assertEqual(plan['logical_run'], 'pr_' + digest(identity(literal['request']['pr']))[:32])
+    # Public admission retains its original default in the staged request;
+    # the helper's richer identity fallback is not used by this public route.
+    case.assertEqual(plan['logical_run'], admission.resolve_request(literal['request'])['logical_run'])
     case.assertEqual(plan['instructions'], literal['request']['instructions'])
     case.assertEqual(plan['authorizations'], {}); case.assertEqual(plan['tasks'], [])
     case.assertFalse(any(plan['options'].get('permissions', {}).values()))
