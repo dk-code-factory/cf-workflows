@@ -72,14 +72,13 @@ def configured(plan, pure):
     return selected
 
 
-def validate(record, root, scope, *, archive=False):
+def _validate(record, root, scope, selected_contract, *, archive=False):
     """Bind all retained metadata to its original scope, capture and owned package.
 
     Archive validation compares the original suffix without traversing that path.
     Callers separately validate the selected state tree and its package receipt.
     """
     at = 'workflow_reservation'
-    selected_contract = contract(scope['skill'])
     entry, workflow_path = selected_contract.entry, selected_contract.workflow
     bounded(record)
     admission.fields(record, at, ('schema_version', 'kind', 'binding', 'workflow', 'attempted'), ('configured',))
@@ -154,3 +153,44 @@ def validate(record, root, scope, *, archive=False):
         admission.require('configured' not in record and 'expected_identity' not in workflow, at,
                           'unattempted workflow has a configured identity')
     return key, original.parent.parent
+
+
+def validate(record, root, scope, *, archive=False):
+    return _validate(record, root, scope, contract(scope['skill']), archive=archive)
+
+
+def _issue_contract(entry):
+    admission.require(entry in ('dk-issue-alternatives', 'dk-alternatives-review'),
+                      'workflow_reservation', 'fixed whole-problem ISSUE contract required')
+    return _Contract(entry, 'workflows/issue-alternatives-repository.yml',
+        _CONTRACTS['dk-pr-fix'].required_inputs + ('owner_nonce',), ('assignment_contract',),
+        ('complete', 'ready', 'provisional', 'analysis'))
+
+
+def _issue_attempt(record, root, scope, *, archive=False):
+    from . import installed_issue_journal
+    installed_issue_journal._H.journal(record)
+    admission.require(record['attempted'] is True, 'workflow_reservation', 'original ISSUE is not attempted')
+    ordinary = {key: value for key, value in record.items() if key != 'issue'}
+    ordinary['kind'] = 'installed_workflow_request'
+    selected = _issue_contract(scope['skill'])
+    key, owned = _validate(ordinary, root, scope, selected, archive=archive)
+    issue = record['issue']; inputs = record['workflow']['intent']['inputs']
+    expected_namespace = (owned.parents[2] / 'agent-workflow/plugin-state/repositories' /
+        hashlib.sha256(scope['workspace'].encode('utf-8')).hexdigest() / 'cf-workflows/ledger')
+    admission.require(issue['namespace'] == str(expected_namespace), 'workflow_reservation',
+        'original ISSUE namespace differs from original retained request home')
+    admission.require(inputs['owner_nonce'] == issue['nonce'] and
+        inputs['request'] == issue['request_reference'] and
+        record['binding']['scope'] == scope,
+        'workflow_reservation', 'ISSUE original nonce/request association differs')
+    # Reuse the existing main input type checks; no new arbitrary input schema.
+    for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
+        admission.require(isinstance(inputs[name], list), 'workflow_reservation', 'ISSUE list input differs')
+    for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
+        admission.require(isinstance(inputs[name], dict), 'workflow_reservation', 'ISSUE object input differs')
+    admission.require(type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
+        isinstance(inputs['merge_method'], str) and not any(inputs['permissions'].values()) and
+        inputs.get('assignment_contract', 'legacy') == 'legacy',
+        'workflow_reservation', 'fixed ISSUE projection has effective writes or invalid bounds')
+    return key, owned

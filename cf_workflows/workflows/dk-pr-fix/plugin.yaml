@@ -111,3 +111,4 @@ resources:
   - fixtures/
   - skill-graph.json
   - skill-specialization.yaml
+  - native-control-specialization.yaml

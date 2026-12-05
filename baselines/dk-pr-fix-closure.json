@@ -669,6 +669,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_drafting.py",
       "reason": "Closed repository commit-message compiler and retained read-only lifecycle using original canonical assignments, native acceptance and current checkpoints (docs/drafting.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/native-control-specialization.yaml",
+      "reason": "Fixed authority-free occurrence effort definition-map materialization recipe (#12/#16); no upstream counterpart (docs/native-effort-definition-assets.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_original.py",
+      "reason": "Closed original ISSUE attempt journal records and anchored reader shared by the private installed bridge and fixed helper; no public execution enablement."
     }
   ],
   "corrections": [

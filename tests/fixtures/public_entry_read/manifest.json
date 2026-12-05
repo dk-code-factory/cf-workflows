@@ -1,11 +1,14 @@
 {
-  "cap_seconds": 60,
-  "cases": {
-    "claude": "pending-reentry",
-    "codex": "terminal"
-  },
-  "cleanup_seconds": 15,
+  "version": 1,
   "entry": "dk-pr-feedback-read",
+  "workflow": "workflows/feedback-read.yml",
+  "cases": {
+    "codex": "terminal",
+    "claude": "pending-reentry"
+  },
+  "work_seconds": 45,
+  "cleanup_seconds": 15,
+  "cap_seconds": 60,
   "execute_operations": [
     "snapshot_request",
     "prepare",
@@ -16,13 +19,10 @@
     "coverage",
     "completion"
   ],
+  "original_contract_sha256": "f61f76083579e511d5f97f46bbfbcd0e5addfe3f37d6ce6ca6e9f54262570976",
   "files": {
     "README.md": "56f30d390d8f9090b9b21409815bc3bc943f35af77f85c2b995ba568a13abd25",
     "contract.json": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
     "terminal_codex.py": "368d219049a8b7ea378d95595deead085ccd7414c7de32d6fa54b4cac0d7ba69"
-  },
-  "original_contract_sha256": "cda779d7cf5c1164b1a9b05f6b1f9ab15532acf1f9de83b6d88e0288b057da6d",
-  "version": 1,
-  "work_seconds": 45,
-  "workflow": "workflows/feedback-read.yml"
+  }
 }
