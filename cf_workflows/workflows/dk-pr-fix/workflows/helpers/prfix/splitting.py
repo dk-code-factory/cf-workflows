@@ -953,7 +953,7 @@ def _pending(store, operation):
             **({'approval': value['report']['approval']} if value.get('report', {}).get('approval') else {})}
 
 
-def _manual_approval(root, plan, task, claim, assignment, value, values, extra, inputs):
+def _manual_approval(root, ledger, plan, task, claim, assignment, value, values, extra, inputs):
     """Bind one input-gate answer to the complete current assessment, never to write authority."""
     inputs = {key: item for key, item in inputs.items() if key not in ('plan', '_operation')}
     evidence = assignment['splitting']['evidence']
@@ -973,6 +973,38 @@ def _manual_approval(root, plan, task, claim, assignment, value, values, extra, 
     # No supplied answer asks once in this workflow's durable input/wait job. The
     # engine resumes that same gate; a decline never returns another ask payload.
     if not inputs:
+        # Main can reach a later cycle with a different helper operation key.
+        # Reuse only this exact already-answered, effect-free proposal result.
+        for row in ledger.db.execute("SELECT id,input,result FROM operations WHERE kind='split_build' "
+                                     "AND state='complete' ORDER BY rowid DESC"):
+            saved = read_artifact(root, row['result'])
+            evidence = {'operation': row['id'], 'input': row['input']}
+            if (not isinstance(saved, dict) or set(saved) != {'operation', 'input', 'result'}
+                    or saved['operation'] != row['id'] or saved['input'] != row['input']
+                    or not isinstance(saved['result'], dict) or set(saved['result']) != {'output', 'evidence'}
+                    or saved['result']['evidence'] != evidence or not isinstance(saved['result']['output'], dict)):
+                raise ValueError('retained split answer lost its original journal association')
+            output = saved['result']['output']
+            if output.get('proposal') != reference or output.get('evidence_id') != evidence_id:
+                continue
+            if output.get('approval') == 'declined':
+                answer = output.get('approval_evidence')
+            elif output.get('status') == 'assessed' and isinstance(output.get('approval'), dict):
+                answer = output['approval']
+            else:
+                continue
+            if not isinstance(answer, dict) or not answer:
+                raise ValueError('retained split answer evidence is missing')
+            checked = _manual_approval(root, ledger, plan, task, claim, assignment, value, values, extra, answer)
+            if checked.get('status') == 'proposed':
+                expected = checked
+            elif extra['rewrite'] is None:
+                expected = {'operation': None, 'items': [], 'status': 'assessed', 'approval': checked}
+            else:
+                raise ValueError('retained assessed answer cannot grant a local rewrite')
+            if output != expected:
+                raise ValueError('retained split answer differs from its current proposal')
+            return output if checked.get('status') == 'proposed' else checked
         artifact(root, proposal)
         return {**base, 'ask': True,
                 'prompt': 'Approve or decline this exact split plan. Approval does not grant local rewrite or publication.',
@@ -1037,7 +1069,7 @@ def build(root, provider, ledger, plan, inputs):
         if value['outcome'] in ('no_change', 'keep'):
             status = 'no_op' if name == 'dk-commit-split' else 'kept'
         elif name == 'dk-pr-split' and any(values[MODE_OPTION[split['kind']]] == 'manual' for split in value['splits']):
-            approval = _manual_approval(root, plan, task, current, assignment, value, values, extra, inputs)
+            approval = _manual_approval(root, ledger, plan, task, current, assignment, value, values, extra, inputs)
             if approval.get('status') == 'proposed':
                 return approval
             if extra['rewrite'] is None:

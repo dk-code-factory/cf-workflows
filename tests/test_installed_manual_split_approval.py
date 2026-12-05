@@ -198,3 +198,71 @@ class ApprovalRecovery(Case):
         self.published(plan, ledger, items[2])
         self.assertEqual((self.remote_head('change'), self.pushes(), self.writes(), self.sessions),
                          (applied['report']['source']['head'], 2, 1, Counter({'assess-scope': 1})))
+
+    def test_answered_effect_free_proposals_do_not_reask_in_new_cycle_keys(self):
+        import action
+        from prfix.core import artifact, state_directory
+        for decision in ('decline', 'approve'):
+            with self.subTest(decision=decision):
+                run = 'answered-' + decision
+                settings = {'evacuate_unrelated': 'manual'}
+                if decision == 'decline':
+                    from test_dk_pr_fix_splitting import LOCAL
+                    settings['rewrite'] = LOCAL
+                plan = self.splitting_plan('dk-pr-split', run=run,
+                    settings={'splitting': {'dk-pr-split': settings}})
+                ledger = self.ledger(plan)
+                self.assessed(plan, ledger, split)
+                reference = artifact(self.root, plan)
+                outputs = {}
+
+                def invoke(key, payload, selected=plan, ref=reference):
+                    envelope = {'protocol': 'action-v1', 'phase': 'execute',
+                        'context': {'operation_key': key, 'execution_fingerprint': selected['execution_fingerprint']},
+                        'input': {'operation': 'split_build', 'payload': {'plan': ref, **payload}}}
+                    response = action.handle('invoke', envelope, self.root, self.github)['result']
+                    outputs[key] = response
+                    return response['output']
+
+                first = invoke('first-proposal', {})
+                before = self.effects()
+                answered = invoke('original-answer', self.answer(first, decision))
+                self.assertEqual(answered['status'], 'proposed' if decision == 'decline' else 'assessed')
+                again = invoke('next-cycle-first-build', {})
+                self.assertEqual(again, answered)
+                self.assertFalse(again.get('ask', False))
+                self.assertEqual(before, self.effects())
+                original = state_directory(self.root) / first['proposal']
+                saved = original.read_bytes()
+                try:
+                    original.unlink()
+                    with self.assertRaises(FileNotFoundError):
+                        invoke('missing-original-proposal', {})
+                    self.assertFalse(original.exists())
+                finally:
+                    original.write_bytes(saved)
+                try:
+                    value = json.loads(saved); value['plan_digest'] = 'foreign'
+                    original.write_text(json.dumps(value))
+                    with self.assertRaises(ValueError):
+                        invoke('tampered-original-proposal', {})
+                finally:
+                    original.write_bytes(saved)
+                result = state_directory(self.root) / outputs['next-cycle-first-build']['evidence']['artifact']
+                saved_result = result.read_bytes()
+                try:
+                    result.unlink()
+                    with self.assertRaises(FileNotFoundError):
+                        invoke('missing-original-journal', {})
+                finally:
+                    result.write_bytes(saved_result)
+                self.assertEqual(before, self.effects())
+                # A genuinely prepared/accepted changed policy is a new proposal,
+                # so a valid old declined/assessed result must not suppress it.
+                changed = self.splitting_plan('dk-pr-split', run=run,
+                    settings={'splitting': {'dk-pr-split': {**settings, 'split_related': 'manual'}}})
+                self.assessed(changed, ledger, split)
+                fresh = invoke('changed-policy-proposal', {}, changed, artifact(self.root, changed))
+                self.assertTrue(fresh['ask'])
+                self.assertNotEqual(fresh['proposal'], first['proposal'])
+                self.assertEqual(before, self.effects())
