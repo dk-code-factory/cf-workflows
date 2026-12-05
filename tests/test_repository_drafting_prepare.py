@@ -35,6 +35,7 @@ class RepositoryCompiler(Fixture):
         (self.root / 'new.txt').write_text('untracked original note\n')
 
     def snapshot(self, request):
+        git_fixture.stage_request(self, request)
         return artifact(self.root, request)
 
     def call(self, snapshot, controls=None, *, key='compile', execution='exec-repository', phase='execute', checkpoint=None):
@@ -166,6 +167,7 @@ class RepositoryCompiler(Fixture):
 
     def test_absent_and_null_subjects_preserve_default_pr_plan(self):
         self.changes()
+        self.github.evidence['metadata']['user'] = copy.deepcopy(self.github.evidence['viewer'])
         controls = self.controls(); request = {'pr': PR_URL, 'instructions': 'Describe local changes.', 'logical_run': 'pr_default'}
         a = compiler.prepare(self.root, request, controls, 'exec-pr', self.github, self.definitions)
         b = compiler.prepare(self.root, request, controls, 'exec-pr', self.github, self.definitions,
