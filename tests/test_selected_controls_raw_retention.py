@@ -202,3 +202,103 @@ class RawRetention(unittest.TestCase):
                         for row in saved['retained_source_bytes'].values() if row['kind'] == 'file'))
                     self.assertEqual(saved['operation_journal']['sha256'], hashlib.sha256(base64.b64decode(saved['operation_journal']['base64'])).hexdigest())
                     self.assertEqual(saved['base_disposal'], 'eligible')
+
+    def test_lossless_content_dedup_preserves_all_roots_and_explicit_bounds(self):
+        # Ordinary owned files and a finite child exercise the genuine collector
+        # and durable disposal; no accepted graph or engine output is supplied.
+        unit = 1 << 20
+        modes = ('duplicates', 'unique-overflow', 'logical-overflow', 'entry-overflow',
+                 'exact-unique-bound', 'exact-logical-bound', 'hardlink')
+        for mode in modes:
+            with self.subTest(mode=mode):
+                parent = Path(tempfile.mkdtemp(prefix='A-lossless-', dir=self.witness_root))
+                base = None
+                receipt = {'commands': []}
+                destination = parent / 'receipt.json'
+                try:
+                    with cold_fixture(self, prefix='A-lossless-owned-', receipt=receipt, directory=parent) as owned:
+                        base = owned['base']; owned['destination'] = destination
+                        owned['environment'] = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_CTYPE': 'C.UTF-8'}
+                        roots = {name: base / name for name in ('installed', 'derived', 'workspace', 'retained')}
+                        # A nested root also appears in retained: path suppression
+                        # must remain distinct from equal-content deduplication.
+                        roots['derived'] = roots['retained'] / 'derived'
+                        for root in roots.values(): root.mkdir(parents=True, exist_ok=True)
+                        expected = {}
+                        def original(path, raw, permissions=0o600):
+                            path.write_bytes(raw); path.chmod(permissions)
+                            expected[path.relative_to(base).as_posix()] = (raw, permissions)
+                        if mode == 'duplicates':
+                            raw = b'captured-original\x00' * ((9 * unit // 4) // 18) + b'x' * ((9 * unit // 4) % 18)
+                            self.assertEqual(len(raw), 9 * unit // 4)
+                            for name in ('installed', 'derived', 'workspace', 'retained'):
+                                original(roots[name] / 'original', raw, 0o640 if name == 'workspace' else 0o600)
+                            owned['command']([sys.executable, '-c', "print('complete finite original output')"], base, 1)
+                        elif mode == 'unique-overflow':
+                            original(roots['installed'] / 'original', b'x' * (8 * unit))
+                            original(roots['workspace'] / 'different', b'y')
+                        elif mode == 'logical-overflow':
+                            for name in ('installed', 'derived', 'workspace'):
+                                original(roots[name] / 'original', b'x' * (8 * unit))
+                        elif mode == 'entry-overflow':
+                            for number in range(4097): original(roots['installed'] / str(number), b'')
+                        elif mode == 'exact-unique-bound':
+                            original(roots['installed'] / 'original', b'x' * (8 * unit))
+                            original(roots['workspace'] / 'empty', b'')
+                        elif mode == 'exact-logical-bound':
+                            original(roots['installed'] / 'original', b'x' * (8 * unit))
+                            original(roots['workspace'] / 'same', b'x' * (8 * unit), 0o640)
+                        else:
+                            original(roots['installed'] / 'original', b'original hardlinked bytes')
+                            os.link(roots['installed'] / 'original', roots['workspace'] / 'hardlink')
+                        journal = base / 'selected-cold-operations.jsonl'
+                        journal.write_bytes(b'{"phase":"response","SCRIPTED_NONAUTHORITY":true}\n'); journal.chmod(0o600)
+                        receipt.update(cold.retain_controls(base, roots))
+                        receipt['success'] = True
+                except ValueError as error:
+                    if base is None: raise
+                    self.assertTrue(base.is_dir(), 'capture refusal must preserve original base')
+                    self.assertTrue(journal.is_file())
+                    if mode in ('duplicates', 'exact-unique-bound', 'exact-logical-bound'):
+                        # On the old collector this is the genuine aggregate-byte
+                        # guard, after actual owned-file reads, not fixture setup.
+                        self.assertEqual(str(error), 'cold capture exceeds byte bound')
+                        raise AssertionError('lossless required original bytes must fit the bounded deduplicated receipt; '
+                                             'original collector refused: ' + str(error)) from error
+                    self.assertIn({'unique-overflow': 'unique byte bound', 'logical-overflow': 'logical byte bound',
+                                   'entry-overflow': 'file bound', 'hardlink': 'regular files'}[mode], str(error))
+                    self.assertFalse(receipt.get('success', False))
+                else:
+                    self.assertIn(mode, ('duplicates', 'exact-unique-bound', 'exact-logical-bound'))
+                    self.assertFalse(base.exists(), 'only a durable lossless receipt permits original disposal')
+                    saved = json.loads(destination.read_bytes())
+                    entries = saved['retained_source_bytes']
+                    expanded, unique, seen = 0, 0, {}
+                    for relative, row in entries.items():
+                        if row['kind'] != 'file': continue
+                        self.assertEqual(set(row), {'kind', 'mode', 'sha256', 'bytes',
+                                                    'same_as' if 'same_as' in row else 'base64'})
+                        if 'same_as' in row:
+                            first = row['same_as']
+                            self.assertIn(first, seen, 'references must point to an earlier full row')
+                            self.assertIn('base64', entries[first], 'reference chains are forbidden')
+                            raw = seen[first]
+                        else:
+                            raw = base64.b64decode(row['base64'], validate=True)
+                            seen[relative] = raw; unique += len(raw)
+                        expanded += len(raw)
+                        self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), (row['bytes'], row['sha256']))
+                        if relative in expected: self.assertEqual((raw, row['mode']), expected.pop(relative))
+                    self.assertFalse(expected, 'every original path, mode and complete byte string is required')
+                    self.assertEqual(saved['retained_source_total_bytes'], expanded)
+                    self.assertEqual(saved['retained_source_unique_bytes'], unique)
+                    self.assertLessEqual(unique, 8 * unit); self.assertLessEqual(expanded, 16 * unit)
+                    self.assertEqual(set(saved['retained_source_roots']), set(roots) | {
+                        'raw-' + row[name] for row in saved['commands'] for name in ('stdout_path', 'stderr_path')})
+                    self.assertEqual(base64.b64decode(saved['operation_journal']['base64']),
+                                     b'{"phase":"response","SCRIPTED_NONAUTHORITY":true}\n')
+                    self.assertEqual(saved['base_disposal'], 'eligible')
+                    if mode == 'duplicates':
+                        self.assertGreater(expanded, 8 * unit)
+                        self.assertLess(unique, 3 * unit)
+                        self.assertTrue(all(row['stopped'] and row['capture_complete'] for row in saved['commands']))
