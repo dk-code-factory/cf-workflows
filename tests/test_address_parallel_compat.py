@@ -71,11 +71,11 @@ class AddressParallel(unittest.TestCase):
             for permutation in itertools.permutations(range(start+2,start+6)):
                 order=list(range(237));order[start+2:start+6]=permutation
                 changed=[deepcopy(rows[i]) for i in order]
-                closed_schedule([commands[i] for i in order],commands,schedule)
+                closed_schedule([commands[i] for i in order],list(commands),schedule)
                 cert.finite_gh(changed)
             for a,b in [(start,start+1),(start+5,start+6)]:
                 changed=list(commands);changed[a],changed[b]=changed[b],changed[a]
-                with self.assertRaises(ValueError):closed_schedule(changed,commands,schedule)
+                with self.assertRaises(ValueError):closed_schedule(changed,list(commands),schedule)
         changed=deepcopy(rows);changed[2]['stdout']=b'foreign response'
         with self.assertRaises(ValueError):cert.finite_gh(changed)
         base=interleaved_files();parsed=[json.loads(r) for r in base['journal.jsonl'].splitlines()]

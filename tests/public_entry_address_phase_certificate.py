@@ -295,7 +295,7 @@ def finite_gh(rows):
     from tests.test_public_entry_address_image import stub, WORLD
     from tests.ci_grant_witness import closed_schedule
     require(len(rows) == 237)
-    closed_schedule([tuple(row['request']['argv'][1:]) for row in rows], commands(), witness_schedule())
+    closed_schedule([tuple(row['request']['argv'][1:]) for row in rows], list(commands()), witness_schedule())
     for index, row in enumerate(rows):
         request = row['request']
         require(set(request) == {'argv', 'stdin'} and type(request['argv']) is list
@@ -609,7 +609,7 @@ def family_tree(runs, snapshots, root):
 def gh_evidence(hooks, gh, action_ids, frozen):
     """Exact global GH proof, called after authenticated physical hook joins."""
     from tests.ci_grant_witness import closed_schedule
-    closed_schedule([tuple(row['request']['argv'][1:]) for row in gh], commands(), witness_schedule())
+    closed_schedule([tuple(row['request']['argv'][1:]) for row in gh], list(commands()), witness_schedule())
     finite_gh(gh)
     # Original observer emits each serialized GH pair inside one authenticated
     # action phase. The frozen proof owns spans by physical action ordinal and
