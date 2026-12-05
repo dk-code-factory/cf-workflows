@@ -4594,6 +4594,33 @@
       ],
       "timeout_seconds": 60,
       "requires_engine": true
+    },
+    {
+      "id": "flakes-repository-targets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes_targets.RepositoryTargets"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "flakes-saved-targets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes_targets.SavedTargets"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "flakes-target-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes_targets.TargetRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

@@ -138,7 +138,7 @@ class TargetRefusals(TargetFixture):
                 {**SAVED, 'authority': 'write'}, {'kind': 'scan', 'offset': 1}):
             with self.subTest(selection=selection):
                 self.assertEqual(self.preflight(selection=selection)['preflight'], 'rejected')
-        for request in ({'repository': '../owner/repo', 'instructions': 'Bad.'},
+        for request in ({'repository': 'github.com/owner/repo/extra', 'instructions': 'Bad.'},
                 {'repository': REPOSITORY, 'pr': InstalledFlakes.PR, 'instructions': 'Both.'},
                 {'repository': REPOSITORY, 'instructions': 'Write.', 'authorizations': {
                     'create_issue': {'request_id': 'x', 'instruction': 'Write', 'source': 'user'}}}):

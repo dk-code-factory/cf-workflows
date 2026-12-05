@@ -1503,7 +1503,7 @@ class InstalledFlakes(FlakeDiscovery):
     """helpers/prfix/flakes.py through the action-v1 entry point, the way workflows/flakes.yml calls it."""
 
     NAMES = ('PAGE', 'MAX_PAGES', 'NAMED_FAILURE', 'TIMESTAMP', 'DECLARATION', 'CONTEXT', 'MAX_CONTEXTS', 'Incomplete',
-             'check_targets', '_page', '_failed_tests', 'declarations', 'collect', 'check_report')
+             'check_targets', '_page', '_failed_tests', 'declarations', 'collect', 'check_report', 'saved', 'check_selection')
     PR = 'https://github.com/owner/repo/pull/17'
 
     def setUp(self):
@@ -1635,13 +1635,13 @@ class InstalledFlakes(FlakeDiscovery):
         body = (fix_preflight.INSTALL / 'workflows/flakes.yml').read_text()
         for key in result['inputs']:
             self.assertRegex(body, rf'\n      {key}:\n')
-        for operation in ('snapshot_request', 'flakes_collect', 'flakes_check'):
+        for operation in ('flakes_snapshot_request', 'flakes_collect', 'flakes_check'):
             self.assertIn(f'operation: {operation}\n', body)
         self.assertIn('select: leaf\n', body)
         self.assertFalse(home.exists(), 'preflight writes nothing')
-        for request, path in (({'repository': 'github.com/owner/repo', 'instructions': 'Scan.'}, 'request.pr'),
-                              ({'pr': self.PR, 'instructions': 'Scan.', 'authorizations': {'create_issue': grant('i')}},
-                               'request.authorizations')):
+        # Historical selector ID retained; repository admission now has dedicated target tests.
+        for request, path in (({'pr': self.PR, 'instructions': 'Scan.',
+                               'authorizations': {'create_issue': grant('i')}}, 'request.authorizations'),):
             with self.subTest(path=path):
                 rejected = ci_flakes.installed_preflight(request=request, **arguments)
                 self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))

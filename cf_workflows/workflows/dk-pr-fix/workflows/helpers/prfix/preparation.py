@@ -78,6 +78,12 @@ def handle(operation, request, root, provider):
         if set(inputs) != {"request"}:
             raise ValueError("snapshot requires request path")
         output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint)}
+    elif operation == "flakes_snapshot_request":
+        if set(inputs) != {"request"}:
+            raise ValueError("flake snapshot requires request path")
+        from .flakes import validate_request as flakes_request
+        output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
+                                       validator=flakes_request)}
     elif operation == "entry_preset":
         # A direct publication entry's routing (publish.yml): its declared preset for the
         # exact staged request, or a rejection before any session or effect.
@@ -117,9 +123,9 @@ def handle(operation, request, root, provider):
         # cf-workflows:dk-ci-flakes (flakes.yml): read-only evidence; it waives, saves and writes nothing.
         if set(inputs) != {"snapshot", "options", "targets"}:
             raise ValueError("flake collection requires snapshot, options and targets")
-        from .flakes import collect_operation, evidence_provider
-        request = validate_request(read_artifact(root, inputs["snapshot"]))
-        output = collect_operation(root, evidence_provider(root, provider), request, inputs)
+        from .flakes import collect_operation, validate_request as flakes_request
+        request = flakes_request(read_artifact(root, inputs["snapshot"]))
+        output = collect_operation(root, provider, request, inputs)
     elif operation == "flakes_check":
         if set(inputs) != {"collected", "session"}:
             raise ValueError("flake check requires collected evidence and the session result")
@@ -133,7 +139,7 @@ def handle(operation, request, root, provider):
     return {**response, "result": result}
 
 
-def _snapshot(root, base, relative, ident, fingerprint):
+def _snapshot(root, base, relative, ident, fingerprint, *, validator=validate_request):
     """The retained snapshot reference of a staged request; the first complete read wins."""
     relative = text(relative, "request path")
     if not REQUEST.fullmatch(relative):
@@ -151,14 +157,14 @@ def _snapshot(root, base, relative, ident, fingerprint):
         if retained.get("input") != fingerprint:
             raise ValueError("request snapshot identity conflict")
         reference = retained["snapshot"]
-        validate_request(read_artifact(root, reference))
+        validator(read_artifact(root, reference))
     else:
         if not path.is_file() or path.stat().st_size > 1 << 20:
             raise ValueError("request must be a bounded regular JSON file")
         data = path.read_bytes()
         if path.name != hashlib.sha256(data).hexdigest() + ".json":
             raise ValueError("staged request differs from its content name")
-        snapshot = validate_request(bounded_json(data))
+        snapshot = validator(bounded_json(data))
         reference = artifact(root, snapshot)
         atomic_json(staged, {"input": fingerprint, "snapshot": reference})
     return reference
