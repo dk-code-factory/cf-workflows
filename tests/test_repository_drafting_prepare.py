@@ -132,6 +132,90 @@ class RepositoryCompiler(Fixture):
             saved['snapshot']['drafting']['evidence']['changes']['raw']['untracked']}
         self.assertEqual(base64.b64decode(retained[b'new.txt']['content']['data']), b'untracked original note\n')
 
+    def test_complete_raw_patches_binary_paths_and_readable_hardlinks_are_retained(self):
+        self.changes()
+        (self.root / 'code.py').write_bytes(b'staged original long line\n' * 14000)
+        git(self.root, 'add', 'code.py')
+        (self.root / 'code.py').write_bytes(b'unstaged original long line\n' * 14000)
+        staged = drafting.git(self.root, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--find-renames', '--cached')
+        unstaged = drafting.git(self.root, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--find-renames')
+        self.assertGreater(len(staged), drafting.MAX_PATCH)
+        self.assertGreater(len(unstaged), drafting.MAX_PATCH)
+        name = b'binary-\xff.data'; payload = b'original binary\0\xff' * 9000
+        self.assertGreater(len(payload), drafting.MAX_SOURCE)
+        path = os.path.join(os.fsencode(self.root), name)
+        with open(path, 'wb') as stream:
+            stream.write(payload)
+        os.link(path, self.root / 'readable-hardlink.data')
+        os.symlink('../literal-target-not-opened', self.root / 'literal-link')
+        result = self.call(self.snapshot(self.request()))['result']
+        plan = read_artifact(self.root, result['output']['plan'])
+        changes = plan['snapshot']['drafting']['evidence']['changes']; raw = changes['raw']
+        self.assertTrue(changes['truncated'])
+        for kind, expected in [('staged', staged), ('unstaged', unstaged)]:
+            self.assertEqual(base64.b64decode(raw[kind]['data']), expected)
+            self.assertEqual(raw[kind]['bytes'], len(expected))
+            self.assertEqual(raw[kind]['sha256'], hashlib.sha256(expected).hexdigest())
+        records = {base64.b64decode(row['path_base64']): row for row in raw['untracked']}
+        for key in [name, b'readable-hardlink.data']:
+            self.assertEqual(records[key]['kind'], 'regular')
+            self.assertEqual(base64.b64decode(records[key]['content']['data']), payload)
+            self.assertEqual(records[key]['content']['sha256'], hashlib.sha256(payload).hexdigest())
+        self.assertEqual(os.stat(path).st_nlink, 2)
+        self.assertEqual(records[b'literal-link']['kind'], 'symlink')
+        self.assertEqual(base64.b64decode(records[b'literal-link']['content']['data']), b'../literal-target-not-opened')
+        self.assertLess(len(drafting.canonical(raw)), 16 << 20)
+
+    def test_raw_capture_refuses_drift_special_paths_and_actual_artifact_overflow(self):
+        source = self.root / 'raw-input'
+        raw = lambda: {'staged': drafting._raw_source(b''), 'unstaged': drafting._raw_source(b''), 'untracked': []}
+        original_fdopen = os.fdopen
+        for injury in ['bytes', 'replacement', 'mode']:
+            source.write_bytes(b'original read bytes\n'); source.chmod(0o644)
+            class Injured:
+                def __init__(inner, stream): inner.stream, inner.done = stream, False
+                def __enter__(inner): inner.stream.__enter__(); return inner
+                def __exit__(inner, *args): return inner.stream.__exit__(*args)
+                def fileno(inner): return inner.stream.fileno()
+                def read(inner, count):
+                    value = inner.stream.read(count)
+                    if value and not inner.done:
+                        inner.done = True
+                        if injury == 'bytes': source.write_bytes(b'changed during original read\n')
+                        elif injury == 'replacement':
+                            source.rename(self.root / 'removed-original'); source.write_bytes(value)
+                        else: source.chmod(0o600)
+                    return value
+            with self.subTest(injury=injury), patch.object(drafting.os, 'fdopen',
+                    side_effect=lambda *a, **kw: Injured(original_fdopen(*a, **kw))):
+                with self.assertRaisesRegex(ValueError, 'source .*changed'):
+                    drafting._untracked_digest(self.root, [b'raw-input'], retained=raw())
+            source.unlink()
+            if (self.root / 'removed-original').exists(): (self.root / 'removed-original').unlink()
+        os.mkfifo(source)
+        with self.assertRaisesRegex(ValueError, 'unsupported source kind'):
+            drafting._untracked_digest(self.root, [b'raw-input'], retained=raw())
+        source.unlink()
+        parent = self.root / 'chain'; nested = parent / 'repository'; nested.mkdir(parents=True)
+        (nested / 'data').write_bytes(b'anchored original')
+        original_open = os.open; injected = []
+        def replace_ancestor(path, *args, **kwargs):
+            if path == b'/' and not injected:
+                injected.append(True); parent.rename(self.root / 'original-chain')
+                parent.symlink_to(self.root / 'original-chain', target_is_directory=True)
+            return original_open(path, *args, **kwargs)
+        try:
+            with patch.object(drafting.os, 'open', side_effect=replace_ancestor), self.assertRaises(OSError):
+                drafting._untracked_digest(nested, [b'data'], retained=raw())
+            self.assertEqual(injected, [True])
+        finally:
+            parent.unlink(); (self.root / 'original-chain').rename(parent)
+        self.changes()
+        (self.root / 'oversize').write_bytes(b'x' * (13 << 20))
+        with patch.object(compiler, 'Ledger', side_effect=AssertionError('overflow reached Ledger')):
+            with self.assertRaisesRegex(ValueError, 'raw evidence exceeds artifact byte limit'):
+                self.call(self.snapshot(self.request()))
+
     def test_closed_subject_controls_and_context_refuse_before_ledger(self):
         from prfix import repository_drafting as local
         self.changes(); request = self.request(); controls = self.controls()

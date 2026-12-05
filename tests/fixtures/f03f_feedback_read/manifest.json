@@ -20,7 +20,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "9a11310cdd49c2f38b6a73e5f6cd7bcf0a0dfbe83ee646e4acd329915e2b23dd",
+    "project/closure.json": "7898b332b1b000da3293ed5581af841c2063dc58c4d3d9bacb8415fafef00768",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/plugin.yaml": "e00be69afcc399e2a4e73dcd061f6d388eed1d0898a8b2b1363cf3518c2ceb13",
     "project/request.example.json": "b37cc9b392acae54178afa4e51a1822f72294cd10b8eef1b5c2e6d158ccdfd3f",
@@ -103,7 +103,7 @@
     "project/workflows/helpers/prfix/ci_retry.py": "c6aa11d72c4efe9c45fb5240901967a782f134ecf02b581a91fe28cc3028b667",
     "project/workflows/helpers/prfix/core.py": "709f07053e75df86215febc8d78649c056a3489992d7fca1aba0c739340a4e46",
     "project/workflows/helpers/prfix/decisions.py": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25",
-    "project/workflows/helpers/prfix/drafting.py": "96a6887ac2120cd0bc917b5e495379cf69e667dc3115545ed71322d55a26268d",
+    "project/workflows/helpers/prfix/drafting.py": "d1f6924002bbef42a9182debb590de70964e3c714b6f1b09629aa98a89f41916",
     "project/workflows/helpers/prfix/feedback.py": "02dbce1a3e909a056fc64a4a7f51653bf9df4768ee8db8eeff7835923b37d88e",
     "project/workflows/helpers/prfix/findings.py": "10220a1aa7a4f29cb5b8e81d0983b4f19e32d05ed0aca51df9557c8dc9d33efd",
     "project/workflows/helpers/prfix/flakes.py": "3d67380c7496c75f2c3c3db10a0a6ccce1599ad845b8b78a6694ecae5a04531f",
