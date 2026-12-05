@@ -84,33 +84,39 @@ class WitnessBoundary(FeedbackBoundary):
 
     @contextmanager
     def bounded(self, end, *, abort_delegated=False):
-        """One-shot local alarm, never a new allowance after a parent returns."""
+        """One-shot local alarm, preserving delegated abort through nested copies."""
         entered = time.monotonic()
         handler, timer = signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)
         due = entered + timer[0] if timer[0] else None
         end = min(end, due) if due is not None else end
-        if end <= entered:
-            self.deny('deadline-exhausted')
-            raise TimeoutError('retained witness deadline exhausted')
-        def expired(*_):
-            self.deny('deadline-exhausted')
-            if abort_delegated:
+        prior_abort = getattr(self, '_delegated_evidence_abort', False)
+        delegated = abort_delegated or prior_abort
+        def exhausted(reason):
+            self.deny(reason)
+            if delegated:
                 raise _DelegatedEvidenceDeadline()
             raise TimeoutError('retained witness deadline exhausted')
+        def expired(*_):
+            exhausted('deadline-exhausted')
+        if end <= entered:
+            exhausted('deadline-exhausted')
+        self._delegated_evidence_abort = delegated
         try:
             signal.signal(signal.SIGALRM, expired)
             signal.setitimer(signal.ITIMER_REAL, end - entered)
             yield
         finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, handler)
-            if due is not None:
-                left = due - time.monotonic()
-                if left > 0:
-                    signal.setitimer(signal.ITIMER_REAL, left, timer[1])
-                else:
-                    self.deny('earlier-alarm-exhausted')
-                    raise TimeoutError('earlier alarm exhausted')
+            try:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, handler)
+                if due is not None:
+                    left = due - time.monotonic()
+                    if left > 0:
+                        signal.setitimer(signal.ITIMER_REAL, left, timer[1])
+                    else:
+                        exhausted('earlier-alarm-exhausted')
+            finally:
+                self._delegated_evidence_abort = prior_abort
 
     def phase_end(self):
         end = self.stopped_end if self.cleanup_end is not None else self.deadline
