@@ -109,8 +109,8 @@ class InstalledSessionEngine(unittest.TestCase):
         shutil.copytree(output / 'cf-workflows/plugins/cf-workflows', installed)
         read_only(installed)
         descriptor = package.parse_descriptor((staged / 'plugin.yaml').read_bytes())
-        binding = next(item for item in descriptor['skills'] if item['name'] == 'dk-config')
-        self.assertEqual(json.loads((installed / 'dispatchers/dk-config.json').read_bytes()),
+        binding = next(item for item in descriptor['skills'] if item['name'] == getattr(self, 'public_skill', 'dk-config'))
+        self.assertEqual(json.loads((installed / ('dispatchers/' + binding['name'] + '.json')).read_bytes()),
                          package.dispatcher_manifest(staged, binding, build_modes=True))
         return installed
 
@@ -195,7 +195,7 @@ class InstalledSessionEngine(unittest.TestCase):
         request.write_text(json.dumps(self.request()))
         before = snapshot(installed)
         completed = subprocess.run([self.cli, 'plugin', 'dispatch', '--plugin-root', str(installed),
-            '--workspace', str(workspace), '--request-id', request_id, '--request-file', str(request), 'dk-config'],
+            '--workspace', str(workspace), '--request-id', request_id, '--request-file', str(request), getattr(self, 'public_skill', 'dk-config')],
             cwd=workspace, env=self.environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertNotIn(self.environment['INSTALLED_FIXTURE_TOKEN'], completed.stdout + completed.stderr)

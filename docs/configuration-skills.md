@@ -453,6 +453,29 @@ not change the 41 shipped fixtures or create public internal skills. They do not
 verify assignment delivery from the native transcript, interrupted continuation,
 provider adherence or the generated host dispatch route.
 
+[`tests/test_installed_preferences_engine.py`](../tests/test_installed_preferences_engine.py)
+adds the preference entry's own installed component. With `CF_PLAN_ENGINE` set
+to the exact package-build pin, it builds both host packages, relocates them
+read-only and dispatches `dk-preferences` against an isolated repository target.
+The real controller runs the configuration and independent assessment sessions;
+the canonical writer saves one preference with the requested review mode and
+include/exclude selectors. Pending and completed reentry retain the original
+claims. After the controller stops, the test backs up and deletes suite state
+and the saved configuration, restores them, performs an idempotent upgrade at
+the current schema, and cold-starts the controller. The original write and two
+native results remain, with no additional provider turn. This checks current
+schema upgrade recovery; it does not replace the separate legacy migrations.
+Actual package, configuration, write and native-run identities remain in the
+selected test log, along with controller cleanup. The SDK provider protocol is
+scripted and offline. No released combination or live provider is qualified.
+
+The bounded catalog selectors are `installed-preferences-provider-oracle`
+(30 seconds, Node required) and `installed-preferences-recorded-engine`
+(900 seconds, the exact `CF_PLAN_ENGINE` pin and Node required). The runtime
+case belongs to the E2E catalog tier and can be selected directly with
+`python3 -B -m unittest -v test_installed_preferences_engine.InstalledPreferencesEngine`
+using `PYTHONPATH=tests:.`; the unit/component piece runner refuses that tier.
+
 `tests/test_dk_pr_fix.py` covers the [handoff](#per-task-preference-handoff):
 the verbatim selectors, agreement with `resolve()`, a writer keeping a
 preference that selects no captured path while a reviewer drops it, mode

@@ -5225,6 +5225,24 @@
       "requires_engine": false
     },
     {
+      "id": "installed-preferences-provider-oracle",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_preferences_engine.PreferencesBridgeOracle"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-preferences-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_preferences_engine.InstalledPreferencesEngine"
+      ],
+      "timeout_seconds": 900,
+      "requires_engine": true
+    },
+    {
       "id": "repository-drafting-staged-request",
       "tier": "unit",
       "selectors": [

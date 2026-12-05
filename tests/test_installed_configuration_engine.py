@@ -300,6 +300,8 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
 
 class ConfigurationBridgeOracle(unittest.TestCase):
     """Exercise the provider script itself before selecting an engine runtime."""
+    bridge = CONFIGURATION_BRIDGE
+
     def invoke(self, task, *, required=REQUIRED, policy=None):
         node = shutil.which('node')
         self.assertIsNotNone(node, 'the explicitly selected SDK protocol fixture requires Node')
@@ -310,7 +312,7 @@ class ConfigurationBridgeOracle(unittest.TestCase):
             'prompt': 'Exact fixture\n\nTask input (JSON):\n' + json.dumps({'assignment': task, 'files': {}})}
         with tempfile.TemporaryDirectory(prefix='configuration oracle ') as directory:
             bridge = Path(directory) / 'bridge.mjs'
-            bridge.write_text(CONFIGURATION_BRIDGE)
+            bridge.write_text(self.bridge)
             (Path(directory) / 'release-configuration').touch()
             completed = subprocess.run([node, str(bridge)], input=json.dumps(request) + '\n',
                 cwd=directory, capture_output=True, text=True, timeout=5)
