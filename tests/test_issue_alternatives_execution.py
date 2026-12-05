@@ -263,8 +263,11 @@ class IssueAuthority(RetainedFixture):
                 if injury == 'root':
                     self.current['root_run_id'] = '0' * 32
                 elif injury == 'generation':
+                    original_envelope_owner = self.current['runtime_owner']
                     self.current['runtime_owner'] = {**self.current['runtime_owner'],
                         'generation': self.current['runtime_owner']['generation'] + 1}
+                    self.assertEqual(original_envelope_owner, original_owner['runtime_owner'])
+                    self.assertNotEqual(original_envelope_owner['generation'], self.current['runtime_owner']['generation'])
                 else:
                     (self.root / 'AGENTS.md').write_bytes(b'Changed during retained replay.\n')
             @contextmanager
