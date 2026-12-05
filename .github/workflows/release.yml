@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag `v<plugin version>` (the version in plugin.yaml and
 # baselines/sources.json) to release verified packages. The version determines
-# GitHub prerelease status; runtime qualification is reported independently.
+# GitHub prerelease status; numbered releases require functional qualification.
 # See docs/release.md.
 on:
   push:
@@ -48,7 +48,10 @@ jobs:
         id: gate
         run: |
           set -o pipefail
-          python3 -B scripts/release_gate.py --tag "$GITHUB_REF_NAME" --out dist --package-dir plugin-packages | tee dist-summary.json
+          release_gate_flags=()
+          release_core_version="${GITHUB_REF_NAME%%+*}"
+          if [[ "$release_core_version" != *-* ]]; then release_gate_flags+=(--require-functional); fi
+          python3 -B scripts/release_gate.py --tag "$GITHUB_REF_NAME" --out dist --package-dir plugin-packages "${release_gate_flags[@]}" | tee dist-summary.json
           echo "prerelease=$(python3 -c 'import json; print(str(json.load(open("dist-summary.json"))["prerelease"]).lower())')" >> "$GITHUB_OUTPUT"
       - name: Publish
         env:
