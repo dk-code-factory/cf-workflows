@@ -247,6 +247,25 @@ files and quoted wording, unreported edits, sourced no-ops, deltas, full passes
 on changed instructions, ASD-STE100 claims, rule numbers and unsupplied
 references, two composed finalizers, and the verbatim copy of the edit checks.
 
+The installed admission envelope supports `phase: run` for both fixed prose
+entries. The public adapter selects the existing wrapper workflow and its one
+bundled finalizer, with empty task/reviewer slots and no remote permission.
+It accepts no new prompt, supplied-skill, reference or option input. The
+shared public lifecycle retains the original request and captured package
+before one start. Reentry and application-state restore look up that attempt
+before current installation or configuration preparation; a missing original
+remains uncertain and cannot start again.
+
+The `installed-public-prose` catalog piece runs
+[`PublicProse`](../tests/test_installed_prose.py) with a 30-second limit. It
+requires the captured workflow-result API and shared original-workflow recovery
+contract. Scripted engine ports and real package/request/backup files check
+each entry in generated Codex and Claude package shapes, lost-start recovery,
+foreign restored finalizers/permissions, changed requests and unreadable results.
+The helper edit checks and local commit procedure are unchanged. This adapter
+piece runs neither helper edits nor native sessions, and does not establish
+meaning preservation or released-host qualification.
+
 ## What remains
 
 - Agent Workflow [#129](https://github.com/dk-code-factory/agent-workflow/issues/129)

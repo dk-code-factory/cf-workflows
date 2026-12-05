@@ -5207,6 +5207,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-public-prose",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_prose.PublicProse"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "repository-drafting-staged-request",
       "tier": "unit",
       "selectors": [

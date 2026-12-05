@@ -33,11 +33,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "4b158f3cfc2125c0e0a2cf3da077aa6c18f1d6d353b7161648a056b5ae2650ec",
+    "tests/public_entry_address_phase_component.py": "a78daf42b0d1510357e15a5827a903eb3e9205339da17b3cba61ccaec9d762fe",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "3143447844af22992664d3fb284ece612694f06a5d43ae185a2ba25a42e838ff"
+    "tests/test_public_entry_address_phase_terminal.py": "8e23cbc3bd78c70c9869c507318791d6476d6c4785ceca8fa5bab807a230561a"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -215,8 +215,8 @@
     },
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
-      "closure_bytes": 19976,
-      "closure_sha256": "415e625fef849a808e1147e60d923ee16984a0f18949ffb84fa58fb9fb119a46",
+      "closure_bytes": 20088,
+      "closure_sha256": "0bf4b322a56ae4768e843c107ef31cedf14d12a94563efed52bf3d5ced831917",
       "descriptor_sha256": "484850e6f6445e91d9989b607189c0f6561f97725d32c4834d106518d0fe61e8",
       "files": {
         "LICENSE": {
@@ -335,9 +335,9 @@
           "sha256": "083986fd0dcccf35f57bf7983dc5ff006a286dcf0d7e51ea518e551963a2654a"
         },
         "host/cf_workflows/installed_admission.py": {
-          "bytes": 8248,
+          "bytes": 8438,
           "executable": false,
-          "sha256": "fbdbf6994218f622f577b8e4830b286de898d9ee88e6fcbab22b7aadfc2addf0"
+          "sha256": "c312681168280f618c1ef34cfec12e7dd41006a30c31b1b4407b9bba032c2f94"
         },
         "host/cf_workflows/installed_configuration.py": {
           "bytes": 20013,
@@ -369,10 +369,15 @@
           "executable": false,
           "sha256": "f0015b5f2c90bd3d2153a28daecf0a00ffd2cf02e07052e1dc6a2d6a1cbe698a"
         },
-        "host/cf_workflows/installed_recovery.py": {
-          "bytes": 21693,
+        "host/cf_workflows/installed_prose.py": {
+          "bytes": 4425,
           "executable": false,
-          "sha256": "00e705539682685a0eb39e9b9cf367c9d6e4d4f066dcfb636befb88d2cd7a1eb"
+          "sha256": "3a011283b10a878cc554320a57fb6353f5c9149cf054700acb867e6bffba631f"
+        },
+        "host/cf_workflows/installed_recovery.py": {
+          "bytes": 21841,
+          "executable": false,
+          "sha256": "daab0424a88ce2ea1379fea476444676fd81c20aaf6bdfd796ca7563a76594d4"
         },
         "host/cf_workflows/installed_selected_semantics.py": {
           "bytes": 38535,
@@ -395,9 +400,9 @@
           "sha256": "68ae6f75d0cc6fe9450756308d84afce3967eba257900862330587e15bf8f172"
         },
         "host/cf_workflows/installed_workflow_state.py": {
-          "bytes": 13894,
+          "bytes": 14428,
           "executable": false,
-          "sha256": "f5b239924621f3b1fda0eae74f3450fbdf4380d61df2373d4508d6c081a11b69"
+          "sha256": "5181ceef6185c1872bda33c197b4c106231d8cb34a29344c38736daec4205c5d"
         },
         "host/cf_workflows/installed_workflows.py": {
           "bytes": 28879,
