@@ -34,7 +34,7 @@ def public_request():
     value = original.public_request()
     value['inputs']['request'] = REQUEST
     value['inputs']['invocation'] = {'permissions': {'reply': True}}
-    value['inputs']['options'] = {'resolve_answered_threads': False}
+    value['inputs']['entry_inputs'] = {'options': {'resolve_answered_threads': False}}
     value['inputs']['deployment'] = deployment()
     return value
 

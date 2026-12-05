@@ -211,6 +211,27 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         self.assertIs(FeedbackBoundary.public_fixture(None),original)
         self.assertIs(AddressCodexTerminal.public_fixture(None),address)
         self.assertIs(ReplyCodexAudienceHeld.public_fixture(None),fixture)
+        from cf_workflows import admission, installed_admission, installed_workflows
+        from unittest.mock import Mock
+        for cls,module in ((FeedbackBoundary,original),(AddressCodexTerminal,address),(ReplyCodexAudienceHeld,fixture)):
+            c=cls.__new__(cls);c.case=self;c.base=self.base;c.workspace=self.root;c.installed=self.base/'installed'
+            c.request_id='routing-only';c.request_path=self.base/'routing-request.json'
+            c.request_path.write_bytes(module.canonical(module.public_request()))
+            c.receipt={};c.command=Mock(return_value={'status':'waiting'})
+            c.capture_materials=Mock();c.capture_provider_witness=Mock()
+            # Real inherited public dispatcher selects the literal module's entry.
+            FeedbackBoundary.dispatch_public(c,'pure-routing')
+            self.assertEqual(c.command.call_args.args[-1],module.ENTRY)
+            c.capture_materials.assert_called_once_with('pure-routing')
+            # The real installed envelope validator rejects extra root fields,
+            # then reaches its declared procedure port for each fixed entry.
+            inputs=module.public_request()['inputs']
+            context={'skill':module.ENTRY,'scope':{'skill':module.ENTRY,'workspace':str(self.root),
+                'original_root':str(c.installed)},'request':{'inputs':inputs}}
+            with patch.object(installed_workflows,'dispatch',return_value={'route':module.WORKFLOW}) as port:
+                self.assertEqual(installed_admission.dispatch(context,None),{'route':module.WORKFLOW})
+                port.assert_called_once()
+            self.assertEqual(admission.digest(json.loads(c.request_path.read_bytes())['inputs']),admission.digest(inputs))
         self.assertEqual(fixture.public_request()['inputs']['request'],fixture.REQUEST)
         self.assertEqual(fixture.public_request()['inputs']['deployment']['execution']['image'],fixture.IMAGE)
         self.assertIsNone(fixture.RUNTIME_BINDING);self.assertIsNone(fixture.IMAGE_RECEIPT_COMPATIBILITY)
