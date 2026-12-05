@@ -214,9 +214,8 @@ class MainAdmission(MainCase):
         self.context['request']['inputs']['invocation'] = {
             'skills': [supplied], 'options': {'tasks': [{'task': 'address-feedback', 'skill': 'lint-skill'}]}}
         self.deployment['agents']['selected']['execution'] = {'mode': 'local'}
-        # Real structural resolution retains the selected skill/profile. The
-        # existing prepare digest then refuses its set-valued profiles before
-        # main's guard; do not pretend public dispatch reached that guard.
+        # Real structural resolution retains the selected skill/profile. Only
+        # its digest projects sets; public dispatch must reach main's own guard.
         transport = installed_workflows.MainTransport(self.context, self.engine, install=self.install,
             roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, retained_root=self.retained)
         prepared = admission._prepare(self.request, None,
@@ -235,17 +234,8 @@ class MainAdmission(MainCase):
         with self.assertRaisesRegex(admission.AdmissionError,
                 'the installed main preset accepts no custom inputs'):
             transport._check_prepared(prepared)
-        with patch('cf_workflows.semantic.assess', side_effect=AssertionError('semantic effect')), \
-             patch.object(installed_workflows.MainTransport, 'validator_session',
-                          side_effect=AssertionError('native effect')), \
-             patch.object(installed_workflows.MainTransport, '_check_prepared',
-                          side_effect=AssertionError('unexpected public main guard')):
-            result = self.dispatch()
-        self.refused(result)
-        self.assertEqual(result['admission']['error'],
-                         {'path': '$', 'message': 'malformed input: TypeError'})
-        self.assertEqual(self.engine.calls, Counter())
-        self.assertFalse(list(self.retained.glob('workflows/*.json')))
+        self.custom_refusal(lambda record: self.assertEqual(
+            record['profiles'], {'selected': {admission.CODEX_SKILL_PROFILE}}))
 
     def test_valid_resolved_prompt_resource_refuses_at_main_guard(self):
         self.write(self.repo, 'provided/prompt.md', 'Only inspect the specified change.\n')
