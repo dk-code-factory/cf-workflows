@@ -52,7 +52,11 @@ class RetainedFixture(Fixture):
     def stage(self):
         # This is the explicitly scripted, independently held reservation producer, never accepted SQL/report data.
         with Ledger(self.root, self.plan['logical_run'], None) as ledger:
-            issue.stage_original_owner(ledger, self.plan, self.owner)
+            reference = artifact(self.root, self.owner)
+            with ledger.transaction():
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                    (digest(['issue_original_owner', self.plan['fingerprint']]), 'issue_original_owner',
+                     digest(self.owner), 'complete', reference))
 
     def invoke(self, operation, *, key=None, phase='execute', checkpoint=None, **inputs):
         self.calls += 1
@@ -118,8 +122,8 @@ class RetainedFixture(Fixture):
 class IssueWalk(RetainedFixture):
     def test_full_walk_retains_all_results_before_disposition_and_exact_replay(self):
         # Staging follows the OLD compiler guard so this same test has a genuine original causal refusal.
-        self.start()
         self.stage()
+        self.start()
         first = self.invoke('alternatives_next', key='admitted')['result']
         self.assertTrue(first['output']['invoke'])
         replay = self.invoke('alternatives_next', key='admitted')['result']
