@@ -12,7 +12,7 @@ from test_dk_pr_fix_splitting import Fixture, LOCAL, PR_URL, reorganize, split
 from test_dk_pr_fix import PreflightFixture, CAPABILITIES
 from test_semantic import Engine, Transport, verdict
 from prfix import app, splitting
-from prfix.core import read_artifact
+from prfix.core import read_artifact, state_directory
 from prfix.prepare import prepare
 from cf_workflows import admission, dk_pr_fix, splitting as library
 
@@ -151,7 +151,7 @@ class Coverage(PolicyFixture):
         # Injure only the original immutable assignment fixture after genuine
         # acceptance/apply; no accepted claim/operation rows are manufactured.
         row = ledger.db.execute('SELECT assignment FROM claims WHERE id=?', (claimed['claim'],)).fetchone()
-        path = self.root / row['assignment']
+        path = state_directory(self.root) / row['assignment']
         original = path.read_bytes()
         assignment = json.loads(original)
         for kind in ('claim', 'task', 'missing'):

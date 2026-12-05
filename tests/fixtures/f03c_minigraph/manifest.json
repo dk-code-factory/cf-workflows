@@ -1,26 +1,21 @@
 {
-  "component_seconds": 60,
-  "execute_operations": [
-    "snapshot_request",
-    "prepare",
-    "claim",
-    "native_accept"
-  ],
+  "schema_version": 1,
+  "fixture": "f03c-native-accept",
+  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
+  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
   "files": {
     "README.md": "595edd85e572c0571d1d57ad15afac5cc43f80ec4a1f5d5d1e7c7f3fe75f633a",
     "codex_app_server.py": "b0a2c3b60a7453f10099b040c5bb513f4e24a44114fd600ccead97a039dfbc03",
     "group.yml": "582b788f31a8b3d2237466e460fc3c72d5009563c4944d2ab423a467808e23fd",
     "host.py": "b9387e0ef7697ee9a8d1aa967d317e5f52810497a4b9a2bd2c344cf338bb3a8c",
-    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf",
     "image/Containerfile": "577a5820b26f8f6983d18f508c4bcb55653bdb5451a03a26ecdfa21a32158c8e",
     "image/fake_gh.py": "2658ec28999c8030c76850339c6dd059e143b39139a58ec95d710841f8a78077",
     "image/service.json": "4acea0be0f45e45a96e1bd32133224dd7040a58761a3568590fe959fd5873298",
+    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf",
     "minigraph.yml": "61d2be2b6a125ebf8f56ecd21042dcde3e52faedc2a7c3452dab6aaad789e8c6",
     "stage.yml": "a4e5354ca25a83e6bc5dd81abecea197f3760a3ab4c6df91ea7608228da1c6bb",
     "task.yml": "e4646f1783e4e15f6a0a20c0087cf9dffb6adef112101bf0255af495c565f876"
   },
-  "fixture": "f03c-native-accept",
-  "native_turns": 1,
   "original_source": {
     "agents/audience.yaml": "f0e77bf7a03c4fcebe21b2b0f5db040374606fbd6e3fdec71aa6e617105403de",
     "agents/configuration.yaml": "f3bc72da061ea9b0e37e449f684b7eda5a393819eeae4308add3e032cd987bc0",
@@ -60,13 +55,18 @@
     "helpers/prfix/registry.py": "1537fe1635f8b84923ba34e99b55255795a17037de93823dd0110e858c05e8b1",
     "helpers/prfix/responses.py": "e11239e6bbba9a61ea13a8bd65b7f1220d32a52500f41dbc07d3810b7bad1d19",
     "helpers/prfix/runtime_controls.py": "3739924cbf8d69d2328872e9bc6b898bd8876ee7259077d9cd9589a3bb606262",
-    "helpers/prfix/splitting.py": "42ea6155f1cd73cf391fa37861fbd0fb573a9e46ef26f9272535356dc0f2219a",
+    "helpers/prfix/splitting.py": "4cc326b058a7c8171bff4ee059b332e7ef1cb9b46b4d79fb196e22168c89bebc",
     "native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976",
     "stage.yml": "fc5d94dd9cf3aeb4798f0c4e099f14b81285d7d279810c2caf5f7e0714cafb3b",
     "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac"
   },
-  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
-  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
-  "schema_version": 1,
-  "work_seconds": 45
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "claim",
+    "native_accept"
+  ],
+  "native_turns": 1,
+  "work_seconds": 45,
+  "component_seconds": 60
 }

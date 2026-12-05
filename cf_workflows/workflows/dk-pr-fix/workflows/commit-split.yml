@@ -63,6 +63,12 @@ name: cf-workflows:dk-commit-split
       turns:
         type: number
         default: 8
+      prompts:
+        type: array
+        default: []
+      policy:
+        type: object
+        default: {}
     secrets:
       github_token:
         required: true
@@ -90,6 +96,8 @@ jobs:
       settings: ${{ inputs.settings }}
       resources: ${{ inputs.resources }}
       turns: ${{ inputs.turns }}
+      prompts: ${{ inputs.prompts }}
+      policy: ${{ inputs.policy }}
       mode: fix
       entry: dk-commit-split
     secrets:

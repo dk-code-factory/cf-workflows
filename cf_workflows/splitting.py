@@ -220,24 +220,21 @@ def installed(name, *, request, configuration, deployment, repository, transport
     actions. Entry options set by the invocation, the explicit local `rewrite`
     grant, further `owners` and the `validation_commands` each new intermediate
     commit runs are passed as settings.splitting[name], which the installed
-    helper validates again. A commit policy and invocation prompts need the
-    shared validator and run only through preflight() and organize() or
-    partition().
+    helper validates again. A literal commit policy goes through the shared
+    validator and travels only in its final admitted prompt projection.
     """
     entry = ENTRIES.get(name)
     if entry is None:
         return _rejected('entry', 'unknown splitting entry')
     try:
         entry_options = check_options(name, options)
-        require(entry_options.get('policy', {}).get('value') is None, 'options.policy',
-                'a commit policy is assessed by the shared validator; run it through the library procedure')
         require(isinstance(request, dict) and 'pr' in request, 'request.pr', entry['skill'] + ' works on one pull request')
         authorizations = request.get('authorizations') or {}
         require(isinstance(authorizations, dict) and set(authorizations) <= set(entry['actions']),
                 'request.authorizations', entry['skill'] + ' publishes only ' + ' and '.join(entry['actions']))
         invocation = {} if invocation is None else invocation
         require(isinstance(invocation, dict) and set(invocation) <= {'permissions'}, 'invocation',
-                'the installed entry fixes its preset and runs no prompts yet; only permissions may be added')
+                'the installed entry fixes its preset; only permissions may be added')
         permissions = invocation.get('permissions', {})
         require(isinstance(permissions, dict), 'invocation.permissions', 'must be an object')
         for action in sorted(permissions):
@@ -256,15 +253,20 @@ def installed(name, *, request, configuration, deployment, repository, transport
             error = AdmissionError('validation_commands' + error.path[len('options.additional_validation_commands'):],
                                    error.message)
         return {**_rejected(error.path, error.message), 'entry': {'name': name, 'skill': entry['skill']}}
+    invocation = copy.deepcopy(invocation)
+    policy = entry_options.get('policy', {}).get('value')
+    if policy is not None:
+        invocation['prompts'] = [{'id': POLICY_PROMPT, 'slot': 'cleanup',
+                                  'target': entry['adapter'], 'text': policy['prompt']}]
     result = dk_pr_fix.preflight(request=request, configuration=configuration,
-                                 invocation=copy.deepcopy(invocation) or None, deployment=deployment,
+                                 invocation=invocation or None, deployment=deployment,
                                  repository=repository, transport=transport, roots=roots, home=home, install=install,
                                  defaults=preset(name), workflow=entry['skill'], entry=ENTRY_WORKFLOWS[name])
     result['entry'] = {'name': name, 'skill': entry['skill'], 'options': entry_options}
     if result['preflight'] != 'admitted':
         return result
     chosen = {key: copy.deepcopy(value['value']) for key, value in entry_options.items()
-              if value['source'] == 'invocation'}
+              if key != 'policy' and value['source'] == 'invocation'}
     for key, value in (('rewrite', grant), ('owners', owners), ('validation_commands', commands)):
         if value:
             chosen[key] = copy.deepcopy(value)
