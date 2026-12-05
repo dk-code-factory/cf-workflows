@@ -963,7 +963,8 @@ def _assignment_contract(root, plan, task, claim):
         initial_runtime.validate(root, assignment, candidate, plan)
     if "target" in plan:
         from .repository_drafting import assignment as validate_assignment
-        validate_assignment(plan, task, claim, assignment)
+        with Ledger(root, plan["logical_run"], None, read_only=True) as original_ledger:
+            validate_assignment(original_ledger, plan, task, claim, assignment)
     return assignment
 
 

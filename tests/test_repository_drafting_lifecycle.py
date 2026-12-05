@@ -135,7 +135,7 @@ class RepositoryAssociations(RepositoryCase):
         with Ledger(self.root,self.plan['logical_run'],None) as ledger:
             original={table:[tuple(row) for row in ledger.db.execute('SELECT * FROM '+table)]
                 for table in ('claims','submissions','accepted_reports')}
-            for injury in ('claim-agent','submission-agent','accepted-agent','assignment','missing-wrapper'):
+            for injury in ('claim-agent','submission-agent','accepted-agent','assignment','report-contract','preferences','missing-wrapper'):
                 with self.subTest(injury=injury):
                     hidden=None
                     if injury=='claim-agent':ledger.db.execute('UPDATE claims SET agent=?', (AGENTS[1],))
@@ -143,6 +143,11 @@ class RepositoryAssociations(RepositoryCase):
                     if injury=='accepted-agent':ledger.db.execute('UPDATE accepted_reports SET agent=?', (AGENTS[1],))
                     if injury=='assignment':
                         delivered=copy.deepcopy(claimed['task_input']);delivered['invocation']+=1
+                        ledger.db.execute('UPDATE claims SET assignment=?',(artifact(self.root,delivered),))
+                    if injury in ('report-contract','preferences'):
+                        delivered=copy.deepcopy(claimed['task_input'])
+                        if injury=='report-contract':delivered['report_contract']='foreign original report protocol'
+                        else:delivered['preferences']={'foreign':'not part of the original assignment'}
                         ledger.db.execute('UPDATE claims SET assignment=?',(artifact(self.root,delivered),))
                     if injury=='missing-wrapper':
                         path=state_directory(self.root)/accepted['output']['report'];hidden=path.with_suffix('.held');path.rename(hidden)

@@ -210,7 +210,7 @@ def bound_plan(ledger):
     return plan
 
 
-def assignment(plan, task, claim, value):
+def assignment(ledger, plan, task, claim, value):
     """Join original delivery to the original route, rather than another valid graph."""
     from . import app
     snapshot = value.get('snapshot', {})
@@ -232,6 +232,11 @@ def assignment(plan, task, claim, value):
     key = 'claim_' + digest([plan['logical_run'], task['id'], fingerprint, invocation])
     if claim['fingerprint'] != fingerprint or claim['id'] != key:
         raise ValueError('repository drafting original claim route differs')
+    expected = app._initial_assignment(ledger.root, None, ledger, plan, task, snapshot,
+                                       value['payload'], key, invocation)
+    expected['drafting'] = snapshot['drafting']
+    if value != expected:
+        raise ValueError('repository drafting complete original assignment differs')
     return value
 
 
@@ -250,7 +255,7 @@ def current(ledger, snapshot, task, *, claim_id=None):
         claim = app._claim(ledger, claim_id)
         if claim['task'] != task['id'] or claim['state'] != 'complete' or claim['coverage'] != wanted:
             return None
-    delivered = assignment(plan, task, claim, read_artifact(ledger.root, claim['assignment']))
+    delivered = assignment(ledger, plan, task, claim, read_artifact(ledger.root, claim['assignment']))
     wrapper = read_artifact(ledger.root, claim['report'])
     accepted = ledger.db.execute('SELECT * FROM accepted_reports WHERE reference=?', (claim['report'],)).fetchone()
     if not isinstance(wrapper, dict) or set(wrapper) != {'claim', 'agent', 'round', 'report'}:
@@ -314,7 +319,7 @@ def checkpoint(operation, root, ledger, plan, inputs, output):
     ident = output.get('claim') if operation == 'claim' else inputs['claim']
     claim = app._claim(ledger, ident)
     task = app._task(plan, claim['task'])
-    delivered = assignment(plan, task, claim, read_artifact(root, claim['assignment']))
+    delivered = assignment(ledger, plan, task, claim, read_artifact(root, claim['assignment']))
     if claim['state'] == 'complete':
         retained = current(ledger, snapshot, task, claim_id=ident)
         if retained is None:
