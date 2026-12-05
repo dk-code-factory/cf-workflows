@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'tests/fixtures/ci_grant_image_prerequisite'
 
 
-class PreparedFacts(Exception):
-    pass
+PreparedFacts = type('PreparedFacts', (Exception,), {})
 
 
 class ImagePrerequisite(unittest.TestCase):
@@ -101,7 +100,9 @@ class ImagePrerequisite(unittest.TestCase):
             with self.subTest(shape=shape):
                 path.unlink()
                 if shape == 'symlink': path.symlink_to(DATA / path.name)
-                elif shape == 'hardlink': os.link(DATA / path.name, path)
+                elif shape == 'hardlink':
+                    other = self.base / 'same-filesystem-original.json'; other.write_bytes(raw)
+                    os.link(other, path)
                 elif shape == 'fifo': os.mkfifo(path, 0o600)
                 else: path.write_bytes(raw); path.chmod(0o644)
                 with self.assertRaises((ValueError, OSError)):

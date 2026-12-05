@@ -319,6 +319,20 @@ class FeedbackBoundary(Leaf):
         return self.runtime('ps', '-a', '--filter', 'label=agent-workflow.workspace=' +
                             workspace_hash, '--format', 'json', cleanup=cleanup)
 
+    def image_prerequisite(self):
+        image_receipt_path = Path(os.environ['CF_F03F_IMAGE_RECEIPT']).resolve(strict=True)
+        image_receipt = json.loads(image_receipt_path.read_bytes())
+        context = json.loads((self.public_fixture().FIXTURE / 'image-context.json').read_bytes())
+        self.case.assertIs(image_receipt['passed'], True)
+        self.case.assertEqual(image_receipt['context'], context)
+        self.case.assertEqual(image_receipt['leftover_containers'], [])
+        self.case.assertEqual(image_receipt['image_id'], self.public_fixture().IMAGE_ID)
+        self.case.assertIn(self.public_fixture().IMAGE, image_receipt['image']['RepoDigests'])
+        self.image = self.public_fixture().IMAGE
+        self.receipt['image_prerequisite'] = {'path': str(image_receipt_path),
+            'sha256': digest(image_receipt_path.read_bytes()), 'image_id': self.public_fixture().IMAGE_ID, 'image_reference': self.image}
+        return image_receipt, context
+
     def prepare(self):
         # This dependency is intentionally explicit. No old CLI/no-guardian or
         # cross-worktree module fallback is permitted before F03c0 is present.
@@ -337,17 +351,7 @@ class FeedbackBoundary(Leaf):
             provider_fixture_sha256=digest(self.provider_fixture().read_bytes()),
             engine={'version': actual, 'sha256': digest(Path(self.cli).read_bytes()),
                     'bundle': json.loads((self.base / 'engine/bundle.json').read_bytes())})
-        image_receipt_path = Path(os.environ['CF_F03F_IMAGE_RECEIPT']).resolve(strict=True)
-        image_receipt = json.loads(image_receipt_path.read_bytes())
-        context = json.loads((self.public_fixture().FIXTURE / 'image-context.json').read_bytes())
-        self.case.assertIs(image_receipt['passed'], True)
-        self.case.assertEqual(image_receipt['context'], context)
-        self.case.assertEqual(image_receipt['leftover_containers'], [])
-        self.case.assertEqual(image_receipt['image_id'], self.public_fixture().IMAGE_ID)
-        self.case.assertIn(self.public_fixture().IMAGE, image_receipt['image']['RepoDigests'])
-        self.image = self.public_fixture().IMAGE
-        self.receipt['image_prerequisite'] = {'path': str(image_receipt_path),
-            'sha256': digest(image_receipt_path.read_bytes()), 'image_id': self.public_fixture().IMAGE_ID, 'image_reference': self.image}
+        image_receipt, context = self.image_prerequisite()
         self.podman = shutil.which('podman')
         self.case.assertIsNotNone(self.podman, 'explicit rootless Podman prerequisite')
         self.podman = str(Path(self.podman).resolve(strict=True))
