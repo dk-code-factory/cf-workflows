@@ -1,5 +1,54 @@
 # Installed admission and bounded public procedures
 
+## Public onboarding report
+
+`dk-repo-onboard` accepts its original configuration procedure envelope:
+`mode: onboard` (also the declared default), exact original `prompt`, required
+`input`, optional text `model` and optional numeric `turns` equal to eight.
+The input contains exactly `schema_version: 1`, `request`, `deployment`, and
+`configuration: null`, plus optional `phase` (`run` or `inspect`) and `invocation`.
+The entry and enclosing scope must both select `dk-repo-onboard`. Invocation
+accepts its original prompts field, with no nonempty custom prompts. No path,
+provider, task, role, workflow, output coordinate or state selector is accepted.
+
+The host reads the canonical saved configuration through the existing guarded
+`ConfigurationStore.read()` path and calls `configuration.onboard()` unchanged.
+Saved settings are the report's subject; the bundled `onboard-repository` preset
+still governs admission. Invalid or unreadable saved settings become report gaps
+without repair. The admitted selected local Claude role receives one tool-free,
+read-only configuration session at
+`workflows/configure-onboard.yml/jobs/onboard/steps/1`, with the exact model and
+eight turns. Pure inspection fixes the policy definition and scoped controls;
+configured inspection and the original attempt fence precede the single start.
+The original binding embeds discovered source text with its checked digest.
+
+The returned report preserves the library's complete/incomplete decision,
+sources, rules, facts, configuration, conflicts, gaps, freshness and evidence.
+An engine success alone does not complete onboarding. This route creates no
+application configuration/acceptance request, saved preference, input gate or
+report history. The existing transport retains only its original scope, package
+and session reservation for reconciliation; these records grant no authority and
+are never saved settings. Uncertain starts and results reopen lookup of that
+same session. Changed source/subject/control/scope or missing retained package
+holds rather than replacing an attempted original. Backup/restore admits only
+the onboarding configuration coordinate under this entry, with no semantic slots.
+
+`phase: inspect` uses a temporary derived package and returns pure evidence
+without configured inspection, start, retained request or completed report.
+The separate `cf-workflows-admission` inspect/admit protocol can expose the same
+fixed structural admission with `target_execution: not_requested`; its
+`phase: run` remains refused for onboarding. The positive protocol is the
+mode/prompt/input procedure above.
+
+The focused `test_installed_onboard` pieces cover canonical file-backed state,
+report rejection, original-session reentry and real backup/restore. Each generated
+Codex and Claude host has a named positive using its captured host sources and
+scripted engine ports. Its source-only plugin build uses an explicitly selected
+pinned development CLI. This verifies the adapter and source binding; a newly
+pinned runtime component proof and exact released engine qualification remain
+separate requirements. Source-selection overrides and other configuration
+operations are outside this onboarding piece.
+
 ## Feedback read adapter (workflow-result API dependency)
 
 The feedback-read adapter accepts `phase: run` for `dk-pr-feedback-read`.

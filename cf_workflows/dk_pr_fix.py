@@ -21,6 +21,7 @@ the same engine-selected namespace; supported runtime acceptance still needs a
 released engine and separately authorized native-session evidence.
 """
 from collections import Counter
+import copy
 import hashlib
 import json
 import os
@@ -364,7 +365,9 @@ def workflow_projection(snapshot, *, maintain_other=None, repository_only=False)
                         for name in PERMISSION_INPUTS},
         'ci': {'timeout_seconds': options['ci'].get('timeout_seconds', 1800),
                **{key: options['ci'][key] for key in ('pending_extension_seconds', 'max_pending_extensions',
-                                                      *admission.CI_WINDOWS) if key in options['ci']}},
+                                                      *admission.CI_WINDOWS) if key in options['ci']},
+               **{key: copy.deepcopy(options['ci'][key]) for key in ('classifications', 'exceptions')
+                  if key in options['ci']}},
         'merge_method': options['merge_method'], 'accounts': options['accounts'],
         'settings': options['settings'], 'resources': [], 'turns': options['turns'],
     }
