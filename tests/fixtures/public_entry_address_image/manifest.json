@@ -1,0 +1,16 @@
+{
+  "kind": "address-image-pure-fixture",
+  "schema_version": 1,
+  "source_base": "d253631f8543a53a31c58b5a215e27175c30afea",
+  "proposal_freeze_sha256": "164e0d382f252f9f50c99e04e889392a32be09b5eec88861155d5235ffa4eeba",
+  "files": {
+    "README.md": "5d48ff618241ce0ce2dbe4f60ffa7291e06e97d4b23969c530ae5b4bf9dee930",
+    "address-empty-v1.descriptor.json": "4a217f953c61b38612caae6e0ee510df8aa107f47bdc5e4bcb7beeafe1129164",
+    "address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
+    "allowset.json": "e57038721b2b8f22b95a099bb8cfe0dfdef98cfed5cbc73034995d99f68adfb7",
+    "fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9"
+  },
+  "image_id": null,
+  "runtime_qualified": false,
+  "original_stub_sha256": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32"
+}

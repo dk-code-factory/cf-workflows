@@ -484,6 +484,7 @@ class FeedbackBoundary(Leaf):
         # One public dispatch includes capture, admission and retained reads.
         # Its allocation never resets the component's original 45-second alarm.
         timeout = self.budget(min(limit, 2 if cancel else 30))
+        args = self._dispatch_argv(args, started, timeout)
         record = {'argv': list(args), 'started_monotonic': started, 'started_unix': stamp,
                   'timeout_seconds': timeout}
         commands = self.receipt.setdefault('commands', [])

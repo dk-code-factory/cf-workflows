@@ -115,10 +115,27 @@ class Leaf:
             raise TimeoutError('one installed native leaf exceeded its 45-second work deadline')
         return min(limit, remaining)
 
+    propagate_caller_deadline = False
+
+    def _dispatch_argv(self, args, started, timeout):
+        """Opt-in only: carry the already-owned command end, never restart it."""
+        if not self.propagate_caller_deadline or args[:2] != ('plugin', 'dispatch'):
+            return args
+        if (sys.platform != 'linux' or time.get_clock_info('monotonic').implementation !=
+                'clock_gettime(CLOCK_MONOTONIC)'):
+            raise ValueError('caller end requires the original Linux CLOCK_MONOTONIC owner')
+        end = min(self.deadline, started + timeout)
+        numerator, denominator = end.as_integer_ratio()
+        end_ns = numerator * 1_000_000_000 // denominator
+        if end_ns <= time.clock_gettime_ns(time.CLOCK_MONOTONIC):
+            raise TimeoutError('original caller end elapsed before dispatch')
+        return (*args[:2], '--caller-end-monotonic-ns', str(end_ns), *args[2:])
+
     def command(self, *args, limit=5, cleanup=False):
         """Keep each foreground CLI leader reserved through final group cleanup."""
         started = time.monotonic()
         timeout = limit if cleanup else self.budget(limit)
+        args = self._dispatch_argv(args, started, timeout)
         with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
             process = subprocess.Popen([self.cli, *args], cwd=self.workspace, env=self.environment,
                 stdin=subprocess.DEVNULL, stdout=output, stderr=errors, start_new_session=True)

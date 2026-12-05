@@ -298,7 +298,38 @@ and binds the immutable plan in one existing protocol operations row.
 The separate private drafting subject is mutually exclusive with the issue
 subject; absent subjects preserve the ordinary PR compiler.
 
-This enables no public route, task/native execution, status, completion or
-publication. Generic actions and continuations refuse the new target.
-Typed repository recovery, the complete original main/task graph lifecycle,
-actual public/native qualification and repository issue drafting remain owed.
+The internal closed repository target now uses the original retained claim,
+native-acceptance, checklist/retry and accepted-report machinery for exactly
+`claim`, `native_accept`, `check_prepare`, `task_status`, `coverage`,
+`alignment_gate` and `completion`. Every successful checkpoint revalidates its
+original assignment/native chain against current complete local inputs. Local
+completion keeps `ready`, `clean_review` and `verified` false; it is a checked
+private draft, not PR readiness. Unknown operations, publication and explicit
+continuations remain refused before provider access.
+
+Public main routing, the complete original main/task graph qualification,
+required custom/profile support, actual both-host native qualification and
+repository issue drafting/publication remain owed. This internal component
+does not enable the public repository entry.
+
+Repository commit-message preparations retain their existing nullable protocol
+run through backup, verification, restore and upgrade. Recovery recognizes only
+the exact canonical drafting ownership row and complete immutable plan/raw input
+associations; it neither reloads current source nor grants execution or readiness.
+
+
+Retained repository drafting main routing
+-----------------------------------------
+
+The internal commit-message wrapper now carries its entry through the original
+main request snapshot and preparation operations. Only the closed repository
+request for dk-commit-message selects the existing local compiler. The original
+cycle, stage, batch, group, task, native, checklist and retry graph is retained;
+preparation replay still checks the complete initial capture and canonical owner.
+Local completion retains the accepted draft with PR readiness fields false.
+
+The focused helper tests use real Git, immutable artifacts and the canonical
+ledger, with scripted native delivery envelopes. They do not execute the YAML
+graph or qualify either generated host. The public installed repository entry,
+required custom/profile semantics, repository issue publication and full original
+graph/runtime qualification remain separate required work.
