@@ -184,6 +184,9 @@ class SelectedSemanticTransport(SemanticTransport):
                 'payload': {'request_id': 'structural', 'assessment': probe}},
                 'semantic-structural-question', 'clarification')
             _, self._question_binding = self._inspect_semantic(session, scope)
+            _require(derived_package.stage_selected(self, prepared, self.roots) == target and
+                     admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
+                     'selected target changed during semantic proof')
             capabilities = {'engine': target['identity']['engine_version'], 'engine_required': [], 'required': [],
                 'bindings': {selected_role: {'provider': admission.CODEX_PROVIDER, 'scoped_evidence': self._selected_proof},
                     VALIDATOR_ROLE: {'provider': admission.CLAUDE_PROVIDER, 'scoped_evidence': {

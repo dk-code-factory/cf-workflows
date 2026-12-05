@@ -390,12 +390,21 @@ class SelectedChecks:
         rejected = self.assess()
         self.assertNotEqual(rejected['preflight'], 'admitted', rejected)
         self.assertEqual(len(self.engine.started), 2)
+        gate['answer'] = {'answer_id': 'answer-2', 'evidence_id': gate['evidence_id'],
+            'value': {'action': 'supplement', 'text': 'Only review the original change.'}}
+        revised = self.assess()
+        self.assertEqual(revised['preflight'], 'blocked', revised)
+        self.assertIsNone(self.transport._selected_proof)
+        self.assertEqual(len(self.engine.started), 2)
         self.assert_no_target_effect()
 
     def test_real_verdict_and_policy_checks_cannot_grant_target_authority(self):
         for verdict in ('rejected', 'blocked'):
             self.setup_transport('verdict-' + verdict)
             self.engine.verdict['verdict'] = verdict
+            if verdict == 'rejected':
+                self.engine.verdict['conflicts'] = [{'id': 'c1', 'paths': ['invocation.skills[0]'],
+                    'detail': 'The exact selected skill conflicts with the requested review.'}]
             result = self.assess()
             self.assertEqual(result['preflight'], verdict, result)
             self.assertEqual(len(self.engine.started), 1)
