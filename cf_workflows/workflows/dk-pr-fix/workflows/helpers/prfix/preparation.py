@@ -59,6 +59,10 @@ def handle(operation, request, root, provider):
             if value.get("input") != fingerprint:
                 raise ValueError("preparation evidence differs")
             saved = value["result"]
+    if saved is not None and operation == "prepare_issue":
+        from . import issue_alternatives as issue
+        plan = issue.validate_plan(root, read_artifact(root, saved["output"]["plan"]), execution)
+        issue.verify_binding(root, plan, saved["output"]["plan"])
     if phase == "bindings":
         return {**response, "capabilities": ["bindings", "execute", "validate_checkpoint", "reconcile"],
                 "read_only_phases": ["bindings", "validate_checkpoint", "reconcile"],
@@ -113,6 +117,13 @@ def handle(operation, request, root, provider):
         from .prepare import prepare
         snapshot = validate_request(read_artifact(root, inputs["snapshot"]))
         output = prepare(root, snapshot, inputs["controls"], execution, provider)
+    elif operation == "prepare_issue":
+        if set(inputs) != {"snapshot", "controls"}:
+            raise ValueError("prepare_issue requires immutable snapshot and fixed YAML controls")
+        from .issue_alternatives import prepare_issue
+        from .alternatives import validate_issue_request
+        snapshot = validate_issue_request(read_artifact(root, inputs["snapshot"]))
+        output = prepare_issue(root, snapshot, inputs["controls"], execution)
     elif operation == "approvers_collect":
         # cf-workflows:dk-pr-approvers (approvers.yml): read-only evidence, no request or approval.
         if set(inputs) != {"snapshot", "head", "override"}:

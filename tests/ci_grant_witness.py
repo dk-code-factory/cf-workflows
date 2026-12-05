@@ -18,7 +18,7 @@ PHASES = ('live', 'failure', 'stopped')
 FIELDS = {'accepted', 'case', 'descriptor_sha256', 'argv_sha256', 'category', 'method', 'route_sha256'}
 BODY_LIMIT = 131072
 # Exact reviewed dd0 learning fixture inherited by provenance integration baaff.
-MANIFEST_SHA256 = '95b323ca20964ddec05def51da673461333c0b20ac1b08b256af0868d92c14d6'
+MANIFEST_SHA256 = 'eac37d6fcc3d9c535f09ae4fe0611a2920813d46ccf79b36ebb68345f54005ae'
 
 
 def sha(raw):

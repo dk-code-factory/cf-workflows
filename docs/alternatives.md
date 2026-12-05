@@ -441,3 +441,18 @@ would return and counts every dispatch per stage:
   [#134](https://github.com/dk-code-factory/agent-workflow/issues/134).
 - Real native-session adherence needs separate authorization. These fixtures do
   not establish it.
+
+The internal `prepare_issue` helper compiles a retained repository-only request
+for the fixed issue whole-problem entry (or its explicit compatibility route).
+It pins the clean checkout's observed commit/tree, readable files, complete
+consumed guidance, resources and original requirements. It uses the existing
+compiler and protocol Ledger with `pr=None`; one fixed operation row binds the
+complete immutable plan, repository, original request and admitted execution.
+A foreign logical run or an existing unbound database refuses. The ordinary
+PR compiler remains the default when its private issue subject is absent.
+
+This is a compiler prerequisite. Generic actions, continuations, native
+execution, issue Walk/status/disposal and public routing reject this plan.
+Recovery needs the separate repository identity prerequisite; the current
+PR-group recovery path is not qualified for this plan. Custom prompt semantics,
+all four original procedures and complete public issue execution remain owed.

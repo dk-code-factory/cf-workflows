@@ -4684,6 +4684,16 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-alternatives-compiler",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_prepare.IssueCompiler",
+        "test_issue_alternatives_binding.IssueOwnership"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
