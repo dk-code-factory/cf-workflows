@@ -117,9 +117,11 @@ def compose(case, name):
     root = Path(closure['directory'])
     ledger = read_rows(root / ('ledger-' + closure['ledgers'][0]), LEDGER_TABLES)
     artifacts = {r:(root / r.replace('/','-')).read_bytes() for r in closure['references']}
-    verify_helper_state(case, name, plan, ledger, closure['registry'], records, artifacts)
+    preparations = {n:admission.load_json((root / ('preparation-' + n)).read_bytes())
+                    for n in closure['preparation_receipts'] if not n.endswith('.request.json')}
+    verify_helper_state(case, name, plan, ledger, closure['registry'], records, artifacts, preparations)
     return dict(plan=plan, ledger=ledger, registry=closure['registry'], actions=records, artifacts=artifacts,
-        admission=admission_result, phases=phases, closure=closure)
+        preparations=preparations, admission=admission_result, phases=phases, closure=closure)
 
 
 def scripted_result(name, *, attention=True):
@@ -240,7 +242,7 @@ class CIEntryEvidence(Fixture):
             if injury == 'artifact': changed['artifacts'][next(iter(changed['artifacts']))] += b' '
             with self.subTest(injury=injury), self.assertRaises((AssertionError,KeyError)):
                 verify_helper_state(self, 'success', changed['plan'], changed['ledger'], changed['registry'],
-                    changed['actions'], changed['artifacts'])
+                    changed['actions'], changed['artifacts'], changed['preparations'])
 
     def test_actual_result_consumer_distinguishes_readiness_attention_and_terminal_failure(self):
         for name, attention in (('success',False),('configured-exception',False),('failure',True),('failure',False)):

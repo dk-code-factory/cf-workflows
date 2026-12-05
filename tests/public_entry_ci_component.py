@@ -55,7 +55,7 @@ def verify_result(case, name, value, run_id, plan):
             case.assertEqual(value['error']['path'], 'workflow_result')
 
 
-def verify_helper_state(case, name, plan, ledger, registry, actions, artifacts):
+def verify_helper_state(case, name, plan, ledger, registry, actions, artifacts, preparations):
     """Shared actual/pure join: helper results must belong to these action keys."""
     from tests import dk_pr_fix as _helpers  # noqa: F401
     from prfix.core import digest
@@ -87,18 +87,23 @@ def verify_helper_state(case, name, plan, ledger, registry, actions, artifacts):
             case.assertNotEqual(action['state'], 'completed'); case.assertIn(INCOMPLETE, action['error'])
             continue
         case.assertEqual(action['state'], 'completed')
-        result = action['result']; proof = result['evidence']; reference = proof['artifact']
-        retained = json.loads(artifacts[reference]); retained['result']['evidence']['artifact'] = reference
-        case.assertEqual(retained['result'], result)
-        case.assertEqual(Path(reference).stem, fixture.digest(artifacts[reference]))
+        result = action['result']; proof = result['evidence']
         if operation in ('snapshot_request', 'prepare'):
             case.assertEqual(proof['preparation'], digest([operation, context['operation_key']]))
             case.assertEqual(proof['input'], digest([operation, payload, plan['execution_fingerprint']]))
+            receipt = preparations[proof['preparation'] + '.json']
+            case.assertEqual(receipt['input'], proof['input']); reference = receipt['artifact']
+            retained = json.loads(artifacts[reference])
         else:
+            reference = proof['artifact']
+            retained = json.loads(artifacts[reference]); retained['result']['evidence']['artifact'] = reference
             case.assertEqual(payload['plan'], next(a['result']['output']['plan'] for a in actions if a['input']['operation'] == 'prepare'))
             ident = digest([plan['logical_run'], operation, context['operation_key']])
             case.assertEqual(proof['operation'], ident); case.assertEqual(proof['input'], digest([plan['fingerprint'], payload]))
             completed[ident] = (operation, proof['input'], reference)
+        case.assertEqual(retained['result'], result)
+        case.assertEqual(retained['input'], proof['input'])
+        case.assertEqual(Path(reference).stem, fixture.digest(artifacts[reference]))
         if operation == 'ci':
             output = result['output']; ci_results.append(output)
             case.assertEqual(output['head'], 'a22d2a7aa9bf18290c4acb61f601eee6c950c355')
@@ -203,8 +208,10 @@ class CIRuntimeBoundary(WitnessBoundary):
         prepared, = [a for a in actions if a['input']['operation'] == 'prepare']
         plan_ref = prepared['result']['output']['plan']
         artifacts = {r:(root / r.replace('/','-')).read_bytes() for r in preserved['references']}
+        preparations = {n:admission.load_json((root / ('preparation-' + n)).read_bytes())
+                        for n in preserved['preparation_receipts'] if not n.endswith('.request.json')}
         plan = admission.load_json(artifacts[plan_ref])
-        verify_helper_state(self.case, self.ci_case, plan, ledger, preserved['registry'], actions, artifacts)
+        verify_helper_state(self.case, self.ci_case, plan, ledger, preserved['registry'], actions, artifacts, preparations)
         return {'engine':engine, 'ledger':ledger, 'registry':{k:preserved['registry'][k] for k in
             ('source','schema_version','counts','observations','reads')},
             'artifacts':{r:fixture.digest(v) for r,v in artifacts.items()}, 'gh_sha256':raw['sha256']}
