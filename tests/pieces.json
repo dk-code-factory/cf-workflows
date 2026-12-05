@@ -4630,6 +4630,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-input-projection",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_inputs.RepositoryInputProjection"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-input-freshness",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_inputs.RepositoryInputFreshness"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-input-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_inputs.RepositoryInputRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

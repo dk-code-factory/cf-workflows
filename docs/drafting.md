@@ -290,3 +290,19 @@ checks. Nothing starts an engine, provider or host or runs the YAML graph.
   meaning. Real native-session judgment, user-supplied skills (#16, Agent
   Workflow [#139](https://github.com/dk-code-factory/agent-workflow/issues/139))
   and GitHub publication conformance need separate authorization.
+
+
+### Repository input projection prerequisite
+
+`drafting.repository_request('dk-commit-message', request)` checks a read-only
+canonical repository request with exact instructions and an optional logical run.
+`repository_inputs(name, admitted, repository=...)` uses the current genuine
+`drafting.preflight()` result and the existing `collect()` reader to project
+staged, unstaged and untracked inputs, history, templates and guidance. It keeps
+the complete admitted graph and original request, with a digest of those inputs.
+`repository_inputs_current()` compares the retained projection with fresh local
+reads; changed inputs or unreadable evidence hold it.
+
+This prerequisite creates no claim, accepted report, dispatch permission or
+readiness. The repository installed workflow execution, truthful completion and
+issue publication adapter remain separate work; the PR entry path is unchanged.
