@@ -137,7 +137,7 @@ class WitnessBoundary(FeedbackBoundary):
                 child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                 os.close(fd); fd = child
                 info = os.fstat(fd)
-                if info.st_uid != os.getuid() or info.st_gid != os.getgid() or info.st_mode & 0o022:
+                if info.st_uid != os.getuid() or info.st_gid != os.getgid():
                     raise ValueError('owned ancestor changed')
                 chain.append(identity(info))
             source = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=fd)

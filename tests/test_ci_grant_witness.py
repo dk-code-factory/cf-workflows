@@ -88,8 +88,8 @@ class Lifecycle(Fixture):
         result = unittest.TestResult()
         with self.no_runtime(), patch('sys.stdout', new=io.StringIO()): FailingCase().run(result)
         c = self.components[-1]
-        self.assertEqual(len(result.failures), 1); self.assertIn('original work sentinel', result.failures[0][1])
         self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.failures), 1); self.assertIn('original work sentinel', result.failures[0][1])
         self.assertTrue(c.base.exists(), 'original base deleted after witness refusal')
         self.assertTrue(c.reservation['log'].is_file(), 'original witness deleted after refusal')
         self.assertEqual((c.reservation['log'].parent / 'unknown').read_bytes(), b'original unknown')
