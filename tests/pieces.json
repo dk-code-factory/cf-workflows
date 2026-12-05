@@ -4369,6 +4369,42 @@
       ],
       "timeout_seconds": 60,
       "requires_engine": true
+    },
+    {
+      "id": "selected-cold-controls-disposal",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_cold_controls_witness.Disposal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-cold-controls-witness",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_cold_controls_witness.Witness"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-cold-controls-codex",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_controls_engine.SelectedControlsEngine.test_codex_host_selected_controls_and_plain_sibling_verifier"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-cold-controls-claude",
+      "tier": "component",
+      "selectors": [
+        "test_installed_selected_controls_engine.SelectedControlsEngine.test_claude_host_selected_controls_and_plain_sibling_verifier"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
     }
   ]
 }
