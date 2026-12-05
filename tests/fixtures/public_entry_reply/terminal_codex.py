@@ -44,15 +44,18 @@ def validate(prompt, schema):
             or t['writes'] is not False or t['checklist'] != CONTRACT['checklist']):
         raise ValueError('fixed original reply assignment required')
     if r == 'leaf':
-        expected = {**CONTRACT['adapter'],'assignment':CONTRACT['adapter']['assignment']+'\n','skill':'reply-feedback','required':True,'options':{},'resources':[],'history':False,'head_sensitive':False,'cacheable':True}
-        if (set(t) != set(expected) | {'id','definition_digest','checklist'} or any(t.get(k) != v or type(t.get(k)) is not type(v) for k,v in expected.items())
+        expected = {**CONTRACT['adapter'],'assignment':CONTRACT['adapter']['assignment']+'\n','skill':'reply-feedback','required':True,'options':{},'resources':[],'history':False,'head_sensitive':False,'cacheable':True,'implementation':CONTRACT['implementation']}
+        if (set(t) != set(expected) | {'id','definition_digest','checklist','runtime_fingerprint'} or any(t.get(k) != v or type(t.get(k)) is not type(v) for k,v in expected.items())
                 or not re.fullmatch('task_[a-f0-9]{24}',t['id']) or a['feedback'] != CONTRACT['feedback']
-                or a['payload'] != {}):
+                or a['payload'] != {} or not isinstance(t['runtime_fingerprint'],str) or not t['runtime_fingerprint']):
             raise ValueError('one original responder/source required')
     else:
         payload = a['payload']; intent = payload['intent']; fp = payload['fingerprint']
         canonical = lambda v: json.dumps(v,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
-        if (set(payload) != {'intent','fingerprint'} or not re.fullmatch('[a-f0-9]{64}',fp)
+        if (set(t) != {'id','kind','definition','definition_digest','implementation','required','writes','cacheable','head_sensitive','resources','checklist','publication','assignment'}
+                or t['implementation'] != CONTRACT['implementation'] or t['required'] is not True
+                or t['cacheable'] is not True or t['head_sensitive'] is not True or t['resources'] != []
+                or set(payload) != {'intent','fingerprint'} or not re.fullmatch('[a-f0-9]{64}',fp)
                 or t['assignment'] != CONTRACT['audience_assignment']
                 or t['publication'] != {'id':t['publication']['id'],'fingerprint':fp}
                 or t['id'] != 'publication_audience_' + hashlib.sha256(canonical([t['publication']['id'],fp])).hexdigest()
@@ -103,7 +106,7 @@ class Endpoint(Hold):
         method = frame.get('method') if isinstance(frame,dict) else None
         if method == 'thread/start':
             v = frame['params']
-            roles = [r for r,text in CONTRACT['role_instructions'].items() if v.get('baseInstructions') == '\n\n'+text]
+            roles = [r for r,text in CONTRACT['role_instructions'].items() if isinstance(v.get('baseInstructions'),str) and v['baseInstructions'].removeprefix('\n\n') == text]
             if (self.state != 'thread' or set(frame) != {'id','method','params'} or type(frame['id']) is not int
                     or frame['id'] <= 0 or len(roles) != 1 or set(v) != {'cwd','approvalPolicy','sandbox','baseInstructions','model'}
                     or v['cwd'] != str(self.workspace) or v['approvalPolicy'] != 'never'

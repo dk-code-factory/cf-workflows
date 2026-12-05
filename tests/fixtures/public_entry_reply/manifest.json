@@ -26,8 +26,8 @@
   "hook_sha256": "5091464b09b2902f2aaf0254c1ff2f240ead6b78cc58de921cea16fa75995cb7",
   "files": {
     "README.md": "b10312f0eb1eba4f92f741f7a412dfdf8a456ff25828ba609f9ab5b376d6523b",
-    "contract.json": "17dc70d94b8e62c16b0f43d80ab19ab17bf4f8e0d58e782774e647e944724dfb",
+    "contract.json": "41083d9f967da0abe76ef932e8fd92b5859fd3675dc346ba5409b832d06120c0",
     "expected-gh.json": "813caa8c2a3af8d732afc13c715a67dfc633acf630eb353d4662bf4383c61e2d",
-    "terminal_codex.py": "91b45d2300b8d09a79946938b2fd0821bf2a813c20b04d1b1a7f11d1c797d4cd"
+    "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
   }
 }

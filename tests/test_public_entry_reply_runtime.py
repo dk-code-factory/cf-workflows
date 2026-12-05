@@ -109,7 +109,9 @@ class ReplyRuntimeProtocol(ReplyHelper):
             ('grant',lambda a:a.update(authorization={})),('invocation',lambda a:a.update(invocation=True)),
             ('definition',lambda a:a['task'].update(definition_digest='0'*64)),
             ('checklist',lambda a:a['task'].update(checklist=[])),('writes',lambda a:a['task'].update(writes=True)),
-            ('head',lambda a:a['snapshot'].update(head='0'*40))]
+            ('head',lambda a:a['snapshot'].update(head='0'*40)),
+            ('extra',lambda a:a.update(arbitrary='untrusted')),('missing',lambda a:a.pop('instructions')),
+            ('implementation',lambda a:a['task'].update(implementation='0'*64))]
         for original_assignment in (self.assignment,self.audience):
             for name,change in changes:
                 a=copy.deepcopy(original_assignment);change(a)
@@ -133,6 +135,13 @@ class ReplyRuntimeProtocol(ReplyHelper):
         with self.assertRaises(ValueError):self.endpoint.validate(prompt,{})
         for raw in (b'{"x":1,"x":2}',b'{"x":NaN}',b'{'):
             with self.assertRaises(ValueError):self.endpoint.decode(raw)
+        from tests.public_entry_read_component import verify_native_input
+        turn={'assignment':self.assignment,'prompt':prompt,'schema':fixture.CONTRACT['schema']}
+        inputs={'turns':8,'input':self.assignment,'prompt':prompt.rsplit('\n\nTask input (JSON):\n',1)[0],
+                'output_schema_json':json.dumps(fixture.CONTRACT['schema']),'repair_attempts':0}
+        verify_native_input(self,inputs,turn)
+        for key,value in (('turns',7),('repair_attempts',1),('output_schema_json','{}'),('prompt','other')):
+            with self.subTest(native_control=key),self.assertRaises(AssertionError):verify_native_input(self,{**inputs,key:value},turn)
         (self.root / 'source.txt').write_text('changed')
         with self.assertRaises(ValueError):self.endpoint.report(self.root)
 
@@ -185,6 +194,7 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
     def test_partial_raw_capture_is_retained_symlink_refuses_and_primary_failure_survives(self):
         component=ReplyCodexAudienceHeld.__new__(ReplyCodexAudienceHeld)
         component.base=self.base;component.workspace=self.root;component.evidence=self.base / 'evidence';component.evidence.mkdir(mode=0o700)
+        component.cleanup_end=None;component.deadline=time.monotonic()+2;component.preserve_reason=None
         component.base_identity=identity(self.base.lstat());component.evidence_identity=identity(component.evidence.lstat());component.receipt={}
         path=self.descriptor.parent / 'reply-responder.jsonl';path.write_bytes(b'{partial');path.chmod(0o600)
         captured=component.capture_provider_witness('partial')[0]

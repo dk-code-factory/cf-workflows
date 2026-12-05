@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import signal
 import time
 from cf_workflows import admission
 from tests import public_entry_reply_fixture as fixture
@@ -45,6 +46,21 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
         self.initial_repository_state = AddressCodexTerminal.repository_state(self)
 
     def capture_provider_witness(self, label):
+        try:
+            now = time.monotonic();remaining = signal.getitimer(signal.ITIMER_REAL)[0]
+            if self.cleanup_end is not None and not remaining:
+                raise ValueError('original provider evidence timer missing')
+            end = min(self.cleanup_end or self.deadline, now+.25,
+                      now+remaining if remaining else self.deadline)
+            with self.bounded(end):
+                return self._capture_provider_witness(label)
+        except Exception as error:
+            self.deny('reply-provider-capture-'+type(error).__name__)
+            record = {'label':label,'status':'error','error_type':type(error).__name__}
+            self.receipt.setdefault('reply_provider_capture_errors',[]).append(record)
+            return [record]
+
+    def _capture_provider_witness(self, label):
         """D2 anchored stable fd reader + immutable raw copies, before any JSON parse."""
         records = self.receipt.setdefault('reply_provider_witnesses', [])
         current = []
@@ -150,5 +166,5 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
             self.case.assertFalse(self.forbidden.exists());self.completed=True
             self.receipt.update(result=second,qualification='granted original reply: responder accepted, independent audience held; no publication or completion')
         except BaseException:
-            self.work_failed=True
+            self.work_failed=True;self.deny('reply-work-failed')
             raise
