@@ -1,6 +1,8 @@
 """Compiler-only local drafting; real Git, helper artifacts and nullable protocol Ledger."""
 import copy
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
 
 from test_dk_pr_review_findings import Fixture, git
@@ -175,3 +177,52 @@ class RepositoryCompiler(Fixture):
         self.assertEqual(a, b)
         plan = read_artifact(self.root, a['plan']); self.assertEqual(plan['pr']['url'], PR_URL)
         self.assertNotIn('target', plan)
+
+    def test_concurrent_original_requests_cannot_own_the_same_run(self):
+        from prfix import repository_drafting as local
+        self.changes()
+        git_fixture.stage_request(self, self.request())
+        original = compiler.Ledger
+        opening = Barrier(2)
+        def ledger(*args, **kwargs):
+            opening.wait(timeout=3)
+            return original(*args, **kwargs)
+        def compile_one(instructions):
+            try:
+                return local.prepare_drafting(self.root,
+                    self.request(logical_run='concurrent_original', instructions=instructions),
+                    self.controls(), 'exec-repository')
+            except ValueError as error:
+                return str(error)
+        with patch.object(compiler, 'Ledger', side_effect=ledger), ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(compile_one, text) for text in ['First original request.', 'Other original request.']]
+            results = [future.result(timeout=10) for future in futures]
+        winners = [r for r in results if isinstance(r, dict)]
+        refused = [r for r in results if isinstance(r, str)]
+        self.assertEqual((len(winners), len(refused)), (1, 1), results)
+        self.assertIn('another drafting plan', refused[0])
+        with Ledger(self.root, 'concurrent_original', None, read_only=True) as ledger:
+            rows = ledger.db.execute('SELECT * FROM operations').fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['result'], winners[0]['plan'])
+            self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 0)
+
+    def test_malformed_owner_refuses_readonly_replay(self):
+        self.changes()
+        request = self.request(logical_run='owner_negative')
+        reference = self.snapshot(request)
+        result = self.call(reference)['result']
+        ident = digest(['drafting_prepare_binding', 'owner_negative'])
+        with Ledger(self.root, 'owner_negative', None) as ledger:
+            original = dict(ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone())
+            # Negative damage to the helper-created ownership row, never positive accepted SQL.
+            for field, value in [('kind', 'issue_prepare_binding'), ('input', 'foreign'),
+                                  ('state', 'uncertain'), ('result', '')]:
+                with ledger.transaction():
+                    ledger.db.execute('UPDATE operations SET ' + field + '=? WHERE id=?', (value, ident))
+                for phase in ['bindings', 'reconcile', 'validate_checkpoint']:
+                    with self.subTest(field=field, phase=phase), self.assertRaises(ValueError):
+                        self.call(reference, phase=phase, checkpoint={'result': result})
+                with ledger.transaction():
+                    ledger.db.execute('UPDATE operations SET kind=?,input=?,state=?,result=? WHERE id=?',
+                        (original['kind'], original['input'], original['state'], original['result'], ident))
