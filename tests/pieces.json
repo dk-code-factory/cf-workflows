@@ -4657,6 +4657,33 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "installed-manual-split-manualapproval",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_manual_split_approval.ManualApproval"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-manual-split-approvalcurrentness",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_manual_split_approval.ApprovalCurrentness"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-manual-split-approvalrecovery",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_manual_split_approval.ApprovalRecovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
