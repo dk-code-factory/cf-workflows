@@ -14,7 +14,7 @@ from test_admission import Fixture
 from test_selected_skill_target import GeneratedCase, IdentityPort, local_preparation
 from test_scoped_admission import report as pure_report
 from cf_workflows import (acceptance, admission, component_controls, derived_package,
-                          scoped_admission, semantic, validator_binding, dk_pr_fix)
+                          scoped_admission, semantic, validator_binding, dk_pr_fix, runtime_package, installed_sessions)
 from cf_workflows.installed_semantics import SemanticTransport
 from cf_workflows.installed_selected_semantics import SelectedSemanticTransport, VALIDATOR_ROLE
 from cf_workflows.validator_binding import BindingError
@@ -105,11 +105,11 @@ class ScriptedPort(IdentityPort):
             selected_role=role, config_sha256=hashlib.sha256((self.repository / 'agents.yml').read_bytes()).hexdigest(),
             inputs_digest=component_controls.digest(session['intent']['inputs'], 'dispatcher-pure-v1'))
         if session['purpose'] == 'validation':
-            evidence['occurrences'][0]['coordinate'] = 'workflows/assess-validate.yml/jobs/validate/steps/0'
+            evidence['occurrences'][0]['coordinate'] = 'workflows/assess-validate.yml/jobs/validate/steps/1'
             evidence['occurrences'][0]['effective_controls'].update(turns=8, turn_ceiling=8)
         else:
             evidence.update(admitted=False, pending=True, occurrences=[], boundaries=[{
-                'coordinate': 'workflows/assess-clarify.yml/jobs/clarify/steps/0', 'kind': 'external-input',
+                'coordinate': 'workflows/assess-clarify.yml/jobs/clarify/steps/1', 'kind': 'external-input',
                 'identity': 'e' * 64, 'status': 'pending_execution_admission'}])
         evidence['identity'] = admission.digest({'session': session, 'evidence': evidence})
         self.mutate_pure(evidence, session)
@@ -457,3 +457,109 @@ class CodexSelected(SelectedChecks, GeneratedCase):
 
 class ClaudeSelected(SelectedChecks, GeneratedCase):
     host = 'claude'
+
+
+class CanonicalCoordinates(Fixture):
+    setup_transport = SelectedChecks.setup_transport
+    arguments = SelectedChecks.arguments
+    structural = SelectedChecks.structural
+    assert_no_target_effect = SelectedChecks.assert_no_target_effect
+    """Pure source staging; no GeneratedCase or engine/CLI generator startup."""
+    def setUp(self):
+        super().setUp()
+        self.install = runtime_package.stage(self.base / 'canonical-source')
+        self.engine = IdentityPort(self.install)
+        identity = self.engine.package_identity(root=str(self.install))
+        scope = {'version': 1, 'skill': 'dk-pr-fix', 'workspace': str(self.repo),
+            'original_root': str(self.install), 'original_digest': identity['digest'],
+            'host_digest': identity['host_digest'], 'request_id': 'original', 'request_digest': '3' * 64}
+        self.transport = installed_sessions.EngineTransport({'skill': 'dk-pr-fix', 'scope': scope}, self.engine,
+            roots=self.roots, install=self.install, retained_root=self.base / 'retained')
+        self.prepared = local_preparation(self)
+
+    def test_canonical_first_step_coordinates_bind_and_replay(self):
+        # Actual892 seq17 admitted response, not a claim that this scripted port is genuine.
+        # Native producer227: i+1; source SHA ef505d85cf4843417bc468419b3a78c3e110b58206a0e61403e089d3b2ee2d78.
+        # Captured response canonical SHA d248c74cb43e705ab60391c8735443aa23c6af07a070547f8c602eb7f6c5c028; failure freeze d47caabd639f9f5e1681303409fd5389ee737a9893351fe067b57250553f11de.
+        canonical = {
+            'validation': 'workflows/assess-validate.yml/jobs/validate/steps/1',
+            'clarification': 'workflows/assess-clarify.yml/jobs/clarify/steps/1'}
+        def coordinate(report, purpose):
+            return report['occurrences'][0] if purpose == 'validation' else report['boundaries'][0]
+        captured = []
+        def producer_shape(report, session):
+            item = coordinate(report, session['purpose'])
+            item['coordinate'] = canonical[session['purpose']]
+            captured.append({'purpose': session['purpose'], 'coordinate': item['coordinate'],
+                'selected_role': report['selected_role'], 'bound': report['bound'],
+                'controls': copy.deepcopy(item.get('effective_controls'))})
+        self.setup_transport('canonical')
+        self.engine.mutate_pure = producer_shape
+        original_inspect = self.transport._inspect_semantic
+        failures = []
+        def observed_inspect(session, scope):
+            try:
+                return original_inspect(session, scope)
+            except BaseException as error:
+                failures.append({'purpose': session['purpose'], 'type': type(error).__name__, 'message': str(error)})
+                raise
+        with patch.object(self.transport, '_inspect_semantic', side_effect=observed_inspect):
+            result = self.structural()
+        print(json.dumps({'kind': 'selected-canonical-coordinate-original-inspector',
+            'reports': captured, 'exceptions': failures}, sort_keys=True), flush=True)
+        self.assertEqual(failures, [], failures)
+        self.assertEqual(result['preflight'], 'semantic_required', result)
+        self.assertEqual(result['structural'], 'accepted')
+        self.assertEqual(len(self.engine.pures), 2)
+        key = self.transport._selected_record['key']
+        original_bindings = copy.deepcopy((self.transport._validator_binding, self.transport._question_binding))
+        observed = (len(self.engine.components), len(self.engine.pures), len(self.engine.started), len(self.engine.configured))
+        # load alone does not validate pure reports: this calls real load + structure + both pure_binding guards.
+        self.assertEqual(self.transport._restore_selected(key), result)
+        self.assertEqual((self.transport._validator_binding, self.transport._question_binding), original_bindings)
+        self.assertEqual((len(self.engine.components), len(self.engine.pures), len(self.engine.started),
+                          len(self.engine.configured)), observed)
+        self.assertEqual(self.engine.started, [])
+        self.assertEqual(self.engine.configured, [])
+        self.assert_no_target_effect()
+        sessions = {item['purpose']: copy.deepcopy(item) for item in self.engine.pures}
+        structural = self.transport._selected_record['structural']
+        reports = {'validation': structural['validator_probe_report'],
+                   'clarification': structural['question_probe_report']}
+        alterations = [
+            ('validation', 'zero', canonical['validation'][:-1] + '0'),
+            ('validation', 'foreign-workflow', 'workflows/foreign.yml/jobs/validate/steps/1'),
+            ('validation', 'foreign-job', 'workflows/assess-validate.yml/jobs/foreign/steps/1'),
+            ('validation', 'reordered', canonical['validation'][:-1] + '2'),
+            ('validation', 'ceiling', 9),
+            ('clarification', 'zero', canonical['clarification'][:-1] + '0'),
+            ('clarification', 'foreign-workflow', 'workflows/foreign.yml/jobs/clarify/steps/1'),
+            ('clarification', 'foreign-job', 'workflows/assess-clarify.yml/jobs/foreign/steps/1'),
+            ('clarification', 'reordered', canonical['clarification'][:-1] + '2')]
+        def injure(report, purpose, field, value):
+            if field == 'ceiling': report['occurrences'][0]['effective_controls']['turn_ceiling'] = value
+            else: coordinate(report, purpose)['coordinate'] = value
+        for purpose, field, value in alterations:
+            with self.subTest(channel='retained', purpose=purpose, field=field):
+                bad = copy.deepcopy(reports[purpose]); injure(bad, purpose, field, value)
+                message = 'validator coordinates differ' if purpose == 'validation' else 'question coordinates differ'
+                with self.assertRaisesRegex(admission.AdmissionError, message):
+                    self.transport._checked_pure(sessions[purpose], bad)
+                self.assertEqual(self.engine.started, [])
+                self.assertEqual(self.engine.configured, [])
+        for number, (purpose, field, value) in enumerate(alterations):
+            with self.subTest(channel='fresh', purpose=purpose, field=field):
+                self.setup_transport('refused-' + str(number))
+                def altered(report, session):
+                    producer_shape(report, session)
+                    if session['purpose'] == purpose: injure(report, purpose, field, value)
+                self.engine.mutate_pure = altered
+                with patch.object(admission, '_finish', wraps=admission._finish) as finish:
+                    refused = self.structural()
+                self.assertEqual(refused['preflight'], 'blocked', refused)
+                self.assertEqual(refused['error']['path'], 'selected.scoped_evidence')
+                finish.assert_not_called()
+                self.assertEqual(len(self.engine.pures), 1 if purpose == 'validation' else 2)
+                self.assertEqual(self.engine.started, [])
+                self.assertEqual(self.engine.configured, [])
+                self.assert_no_target_effect()
