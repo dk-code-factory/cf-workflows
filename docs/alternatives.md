@@ -456,3 +456,25 @@ execution, issue Walk/status/disposal and public routing reject this plan.
 Recovery needs the separate repository identity prerequisite; the current
 PR-group recovery path is not qualified for this plan. Custom prompt semantics,
 all four original procedures and complete public issue execution remain owed.
+
+The repository-only issue helper now retains the complete staged Walk in one
+private occurrence assessment. Its closed operations are `alternatives_next`,
+`alternatives_accept`, `alternatives_answer`, `alternatives_status` and
+`issue_alternatives_dispose`. The helper requires the current compiled plan and
+an independently staged original native reservation; a first helper response
+cannot establish that reservation. The public producer and stopped-writer
+cleanup callback remain required before enabling this repository route.
+
+The existing protocol Ledger serializes the assessment. Owner metadata lives
+in ordinary immutable artifacts, and the temporary occurrence contains only its
+SQLite database and the named SQLite sidecars. Status retains every stage
+result, native input, answer and allowance before disposition. A committed
+prepared intent fences new effects before any deletion; the same intent alone
+can resume a partial disposition. The normal protocol/result artifacts remain
+after the exact scratch directory is removed. Read-only reconciliation never
+opens a writable assessment database. Active or uncertain scratch remains held;
+terminal recovery uses the unchanged recognized artifact namespace.
+
+This helper support preserves the original complete Walk, questions, bounds
+and four procedures. It does not qualify installed execution, custom semantic
+options, either native host, or the original public admission/cleanup bridge.
