@@ -263,6 +263,13 @@ class CIEntryEvidence(Fixture):
         value = compose(self, 'success')
         before = (read_rows(Path(self.state_dir) / 'runs' / value['closure']['ledgers'][0], LEDGER_TABLES),
             read_rows(Path(self.state_dir) / registry.NAME, ('observations','reads')), self.log.read_bytes(), list(self.calls))
+        for previous in value['actions'][:-1]:
+            request = {'protocol':'action-v1', 'context':previous['context'], 'input':previous['input']['payload']}
+            operation = previous['input']['operation']
+            action.handle(operation, {**request, 'phase':'bindings'}, self.root, self.provider)
+            valid = action.handle(operation, {**request, 'phase':'validate_checkpoint',
+                'checkpoint':{'result':previous['result']}}, self.root, self.provider)
+            self.assertIs(valid['valid'], True)
         port = CICase(); port.setUp(); self.addCleanup(port.doCleanups)
         literal = fixture.Case('success').public_request()['inputs']
         # Retain this existing SCRIPTED engine port's selected-role deployment;
