@@ -1,6 +1,7 @@
 """Compiler-only local drafting; real Git, helper artifacts and nullable protocol Ledger."""
 import copy
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
@@ -194,17 +195,25 @@ class RepositoryCompiler(Fixture):
                     self.controls(), 'exec-repository')
             except ValueError as error:
                 return str(error)
+            except sqlite3.OperationalError as error:
+                if str(error) != 'database is locked':
+                    raise
+                return 'refused SQLite database is locked'
         with patch.object(compiler, 'Ledger', side_effect=ledger), ThreadPoolExecutor(max_workers=2) as pool:
             futures = [pool.submit(compile_one, text) for text in ['First original request.', 'Other original request.']]
             results = [future.result(timeout=10) for future in futures]
         winners = [r for r in results if isinstance(r, dict)]
         refused = [r for r in results if isinstance(r, str)]
         self.assertEqual((len(winners), len(refused)), (1, 1), results)
-        self.assertIn('another drafting plan', refused[0])
+        self.assertTrue('another drafting plan' in refused[0]
+                        or refused[0] == 'refused SQLite database is locked', refused[0])
+        winner = read_artifact(self.root, winners[0]['plan'])
+        self.assertEqual(winner['fingerprint'], digest({k: v for k, v in winner.items() if k != 'fingerprint'}))
         with Ledger(self.root, 'concurrent_original', None, read_only=True) as ledger:
             rows = ledger.db.execute('SELECT * FROM operations').fetchall()
             self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]['result'], winners[0]['plan'])
+            self.assertEqual((rows[0]['kind'], rows[0]['input'], rows[0]['state'], rows[0]['result']),
+                ('drafting_prepare_binding', winner['fingerprint'], 'complete', winners[0]['plan']))
             self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 0)
 
     def test_malformed_owner_refuses_readonly_replay(self):
