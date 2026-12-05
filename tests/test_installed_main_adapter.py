@@ -313,7 +313,7 @@ class MainAdmission(MainCase):
             result = self.dispatch()
             self.refused(result)
             self.assertEqual(result['error']['message'],
-                'installed workflow execution supports only dk-pr-feedback-read and dk-pr-fix')
+                'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address and dk-pr-fix')
         self.assertEqual(self.engine.calls['start'], 0)
 
     def test_capture_change_refuses_before_reservation(self):
