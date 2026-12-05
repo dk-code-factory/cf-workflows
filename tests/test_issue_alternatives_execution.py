@@ -218,7 +218,11 @@ class IssueAuthority(RetainedFixture):
             self.assertEqual(path.read_text(), 'foreign'); path.unlink()
         accepted = self.invoke('alternatives_accept', claim=first['claim'], status='succeeded', agent='session',
             report={'stage': 'inventory', 'result': '{}'})['result']['output']
-        self.assertFalse(accepted['accepted'])
+        self.assertTrue(accepted['accepted'])  # The original nonpersisted Walk advances its bounded retry.
+        with alignment.Records.open(self.scratch() / 'issue.alignment.sqlite', logical_run='issue',
+                pr_url=None, scope='whole-problem', _subject='repository:' + self.plan['repository']) as reader:
+            self.assertEqual([r['state'] for r in reader.history('assessment')], ['superseded', 'claimed'])
+            self.assertIsNone(reader.latest('assessment'))
         (self.root / 'AGENTS.md').write_text('drift\n')
         with self.assertRaisesRegex(ValueError, 'local issue capture changed'):
             self.invoke('alternatives_next')
@@ -258,13 +262,20 @@ class IssueDisposition(RetainedFixture):
         def contender():
             with Ledger(self.root, self.plan['logical_run'], None) as ledger:
                 child.send('opened')
+                child.recv()
                 with ledger.transaction():
                     child.send(issue.disposition(ledger, self.owner) is not None)
+        process = multiprocessing.get_context('fork').Process(target=contender)
+        process.start()
+        def reap():
+            process.join(.1)
+            if process.is_alive():
+                process.terminate(); process.join(2)
+        self.addCleanup(reap)
+        self.assertTrue(parent.poll(3)); self.assertEqual(parent.recv(), 'opened')
         with Ledger(self.root, self.plan['logical_run'], None) as ledger:
             with ledger.transaction():
-                process = multiprocessing.get_context('fork').Process(target=contender)
-                process.start()
-                self.assertTrue(parent.poll(3)); self.assertEqual(parent.recv(), 'opened')
+                parent.send('contend')
                 self.assertFalse(parent.poll(.05))
             self.assertTrue(parent.poll(3)); self.assertTrue(parent.recv())
             process.join(3); self.assertEqual(process.exitcode, 0)

@@ -349,22 +349,22 @@ def _files(directory):
         try:
             before = os.fstat(fd)
             if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or before.st_nlink != 1
-                    or stat.S_IMODE(before.st_mode) != 0o600 or before.st_size > 16 << 20):
+                    or stat.S_IMODE(before.st_mode) != 0o600):
                 raise ValueError('unsafe issue assessment file')
-            raw = bytearray()
-            while len(raw) <= 16 << 20:
-                block = os.read(fd, min(65536, (16 << 20) + 1 - len(raw)))
+            hasher, size = hashlib.sha256(), 0
+            while size <= before.st_size:
+                block = os.read(fd, min(65536, before.st_size + 1 - size))
                 if not block:
                     break
-                raw.extend(block)
+                size += len(block); hasher.update(block)
             after = os.fstat(fd)
             named = os.stat(name, dir_fd=directory, follow_symlinks=False)
             signature = lambda s: (s.st_dev, s.st_ino, s.st_uid, s.st_mode, s.st_nlink, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
-            if signature(before) != signature(after) or signature(after) != signature(named) or len(raw) != before.st_size:
+            if signature(before) != signature(after) or signature(after) != signature(named) or size != before.st_size:
                 raise ValueError('issue assessment file changed during read')
             result[name] = {'dev': before.st_dev, 'ino': before.st_ino, 'uid': before.st_uid,
-                            'mode': stat.S_IMODE(before.st_mode), 'size': len(raw),
-                            'sha256': hashlib.sha256(raw).hexdigest()}
+                            'mode': stat.S_IMODE(before.st_mode), 'size': size,
+                            'sha256': hasher.hexdigest()}
         finally:
             os.close(fd)
     return result
@@ -402,11 +402,14 @@ def _terminal(root, ledger, plan, inputs, owner, owner_reference):
         # Every remaining schema row is retained, including answers and consumed reservations.
         tables = {name: [dict(row) for row in reader.db.execute('SELECT * FROM ' + name + ' ORDER BY rowid')]
                   for name in ('meta', 'requests', 'reservations', 'grants', 'answers')}
+    operations = [row[0] for row in ledger.db.execute(
+        "SELECT result FROM operations WHERE kind IN ('alternatives_next','alternatives_accept','alternatives_answer') "
+        "AND state='complete' ORDER BY rowid")]
     exported = artifact(root, tables)
     source = artifact(root, {'plan': plan, 'owner': owner, 'snapshot': plan['snapshot']})
     value = {'version': 1, 'kind': 'issue-alternatives-terminal-v1', 'complete': True,
         'plan': plan['fingerprint'], 'owner': owner_reference, 'key': digest(owner), 'source': source,
-        'attempts': attempts, 'record': exported, 'outcome': alternatives._summary(walk, outcome),
+        'attempts': attempts, 'operations': operations, 'record': exported, 'outcome': alternatives._summary(walk, outcome),
         'allowances': usage,
         'persisted': False, 'ready': False, 'clean_review': False, 'publication': False}
     reference = artifact(root, value)
@@ -423,6 +426,11 @@ def _closure(root, plan, owner, owner_reference, reference):
             or read_artifact(root, value['source']) != {'plan': plan, 'owner': owner, 'snapshot': plan['snapshot']}):
         raise ValueError('issue terminal association differs')
     records = read_artifact(root, value['record'])
+    for reference in value['operations']:
+        operation = read_artifact(root, reference)
+        request = read_artifact(root, operation['request'])
+        if request.get('plan') != plan['fingerprint'] or request.get('owner') != owner_reference:
+            raise ValueError('issue terminal native input association differs')
     for reference in value['attempts']:
         row = read_artifact(root, reference)
         if row['state'] == 'complete' and row['result'] is None:
@@ -444,10 +452,10 @@ def _status(root, ledger, plan, owner, owner_reference, reference):
     return terminal
 
 
-def _save(root, ledger, ident, fingerprint, output):
+def _save(root, ledger, ident, fingerprint, output, request):
     from .core import artifact
     result = {'output': output, 'evidence': {'operation': ident, 'input': fingerprint}}
-    reference = artifact(root, {'operation': ident, 'input': fingerprint, 'result': result})
+    reference = artifact(root, {'operation': ident, 'input': fingerprint, 'request': request, 'result': result})
     ledger.db.execute("UPDATE operations SET state='complete',result=? WHERE id=?", (reference, ident))
     result['evidence']['artifact'] = reference
     return result
@@ -537,7 +545,10 @@ def _dispose(root, ledger, plan, inputs, ident, fingerprint, owner, owner_refere
                                     'terminal': intent['terminal'], 'absent': True})
         ledger.db.execute("UPDATE operations SET state='complete',result=? WHERE id=?",
             (tombstone, fence['id']))
-        return _save(root, ledger, ident, fingerprint, {'disposed': True, 'tombstone': tombstone})
+        if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
+            raise ValueError('original owner changed after disposition')
+        return _save(root, ledger, ident, fingerprint, {'disposed': True, 'tombstone': tombstone},
+            artifact(root, {'plan': plan['fingerprint'], 'owner': owner_reference, 'inputs': inputs}))
 
 
 def handle(root, plan, inputs, envelope):
@@ -589,7 +600,10 @@ def handle(root, plan, inputs, envelope):
                     raise ValueError('issue assessment disposition prevents new effects')
                 if saved:
                     raise ValueError('interrupted issue helper effect remains unresolved')
-                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', (ident, operation, fingerprint, 'uncertain', ''))
+                from .core import artifact
+                request_reference = artifact(root, {'plan': plan['fingerprint'], 'owner': owner_reference, 'inputs': inputs})
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                                  (ident, operation, fingerprint, 'uncertain', request_reference))
             with ledger.transaction():
                 if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
                     raise ValueError('original owner changed before scoped read')
@@ -608,7 +622,7 @@ def handle(root, plan, inputs, envelope):
                         scope[3](); _files(scope[1]); scope[3]()
                         if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
                             raise ValueError('original owner changed after scoped read')
-                        result = _save(root, ledger, ident, fingerprint, output)
+                        result = _save(root, ledger, ident, fingerprint, output, request_reference)
                     finally:
                         del ledger._issue_scope
         return {**response, 'result': result}
