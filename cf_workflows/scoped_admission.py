@@ -111,7 +111,7 @@ def admit(prepared, report, *, scope, definition_sha256, engine, model=None):
     """Finish the local preparation with selected-occurrence evidence, without dispatch."""
     fields(prepared, 'prepared', ('preflight', 'structural', 'semantic', 'prepared', 'prepared_digest'))
     require(prepared['preflight'] == 'prepared' and prepared['structural'] == 'pending' and
-            prepared['semantic'] is None and admission.digest(prepared['prepared']) == prepared['prepared_digest'],
+            prepared['semantic'] is None and admission.preparation_digest(prepared['prepared']) == prepared['prepared_digest'],
             'prepared', 'local preparation changed before scoped binding')
     record = prepared['prepared']
     require(not record['semantic_required'] and not record['profiles'] and

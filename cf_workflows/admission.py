@@ -1471,6 +1471,15 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
     return {'preflight': 'rejected', 'structural': 'rejected', 'semantic': None, 'error': failure}
 
 
+def preparation_digest(record):
+    """Digest a detached profile wire projection, retaining the internal sets."""
+    profiles = record['profiles']
+    require(isinstance(profiles, dict) and all(isinstance(name, str) and isinstance(required, set) and
+            all(isinstance(profile, str) for profile in required) for name, required in profiles.items()),
+            'prepared.profiles', 'expected internal runtime profile sets')
+    return digest({**record, 'profiles': {name: sorted(required) for name, required in profiles.items()}})
+
+
 def prepare(*, request, configuration, invocation, deployment, roles, roots, defaults=None, read_asset=None):
     """Resolve all local inputs without querying an engine or accepting a run.
 
@@ -1484,7 +1493,7 @@ def prepare(*, request, configuration, invocation, deployment, roles, roots, def
         record = _prepare(request, configuration, invocation, deployment, roles, roots, defaults,
                           read_asset=read_asset)
         return {'preflight': 'prepared', 'structural': 'pending', 'semantic': None,
-                'prepared': record, 'prepared_digest': digest(record)}
+                'prepared': record, 'prepared_digest': preparation_digest(record)}
     except AdmissionError as error:
         failure = {'path': error.path, 'message': error.message}
     except (TypeError, KeyError, AttributeError, ValueError, OSError, RecursionError) as error:
