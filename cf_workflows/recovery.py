@@ -502,6 +502,48 @@ def _drafting_raw(changes):
         raise RecoveryError('repository drafting raw input digest differs')
 
 
+# Finite original producer constants: prfix/drafting.py ENTRIES/CONTRACT.
+# Recovery never imports or executes retained helpers to derive its expectation.
+_DRAFTING_ROLE_PROMPT = ('Read the diff, repository guidance, commit template and recent human commits. When supplied '
+                       'by cleanup, apply the verified [commit policy](../../../../docs/commit-policy.md) message '
+                       'instructions. Explicit policy instructions replace built-in stylistic defaults and '
+                       'historical style preferences; required repository conventions and current user constraints '
+                       'still apply. Preserve authorship and source records. Return the reviewed message, policy and '
+                       'sources. Commit only when requested.\n\nWithout explicit message instructions, match '
+                       'repository style and apply the configured `subject_target_length`, `body_wrap_length` and '
+                       '`max_line_length` fallbacks and use [the field conventions](../../../../runtime/'
+                       'dk-commit-message/references/field-schema.md) when repository formatting rules leave a '
+                       'choice open.\n\n')
+_DRAFTING_CONTRACT = 'Return the draft in deliverables.draft and propose no operations: the helper derives the one exact '
+    'publication intent from the accepted draft and publishes it only under separate authority. Do not write, '
+    'commit or publish. A description or issue draft is {title, body, template, omitted: [{section, reason}], '
+    'claims: [{text, sources}], questions, summary}; a disabled title or body is null. A commit message draft is '
+    '{message, scope: {included, excluded: [{path, reason}]}, claims, questions, summary}. Every claim cites '
+    'evidence source IDs from drafting.evidence.sources. A validation or testing section cites a validation '
+    'source and a reproduction section a reproduction source. Name only issues and URLs the evidence names, pin '
+    'code links to a full commit SHA, use no path:line reference, template comment or tool attribution, follow '
+    'the governing template (name it in template) or the fallback sections, keep every quoted phrase of the '
+    'request verbatim and keep the current Decisions section unchanged.'
+
+
+def _drafting_context(context, settings):
+    """Join the saved effective context to the original closed entry and settings."""
+    if not isinstance(settings, dict) or set(settings) - {'drafting'}:
+        raise RecoveryError('repository drafting settings differ')
+    scoped = settings.get('drafting', {})
+    if not isinstance(scoped, dict) or set(scoped) - {'dk-commit-message'}:
+        raise RecoveryError('repository drafting settings entry differs')
+    overrides = scoped.get('dk-commit-message', {})
+    expected = {'subject_target_length': 72, 'body_wrap_length': 72, 'max_line_length': 80}
+    if (not isinstance(overrides, dict) or set(overrides) - set(expected)
+            or any(type(value) is not int or not 1 <= value <= 1000 for value in overrides.values())):
+        raise RecoveryError('repository drafting settings options differ')
+    expected.update(overrides)
+    if (context.get('options') != expected or context.get('role_prompt') != _DRAFTING_ROLE_PROMPT
+            or context.get('contract') != _DRAFTING_CONTRACT):
+        raise RecoveryError('repository drafting effective context association differs')
+
+
 def _drafting_identity(plan):
     """Decode accepted F14 preparation identity only; no current workspace or execution grant."""
     admission.fields(plan, 'drafting plan', ('format', 'mode', 'logical_run', 'pr', 'instructions',
@@ -564,6 +606,7 @@ def _drafting_identity(plan):
             or context.get('writes') is not False or context.get('publication') is not False
             or context.get('tools') != 'read-only' or context.get('skills') != []):
         raise RecoveryError('repository drafting retained snapshot differs')
+    _drafting_context(context, plan['settings'])
     changes = context['evidence']['changes']
     admission.fields(changes, 'drafting changes', ('head', 'staged', 'unstaged', 'untracked', 'paths', 'truncated', 'content', 'raw'))
     if (changes['head'] != snapshot['head'] or changes['paths'] != snapshot['paths']
