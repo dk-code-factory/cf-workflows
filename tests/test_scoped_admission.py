@@ -1,6 +1,7 @@
 """Installed scoped admission: pure evidence only, no provider/controller effects."""
 import copy
 import hashlib
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -41,6 +42,94 @@ class ScopedAdmission(Fixture):
                          'unselected': {'provider': admission.CODEX_PROVIDER}}},
                      'roles': self.roles, 'roots': self.roots}
         return {**arguments, **changes}
+
+    def skill_arguments(self):
+        return self.arguments(deployment=self.skill_deployment('codex-app-server'), invocation={
+            'skills': [self.skill(model='reader-model')],
+            'options': {'tasks': [{'task': 'read-feedback', 'skill': 'lint-skill'}], 'finalizers': []}})
+
+    def test_selected_skill_preparation_digests_profiles_without_mutating_internal_sets(self):
+        arguments = self.skill_arguments()
+        original = copy.deepcopy(arguments)
+        prepared = admission.prepare(**arguments)
+        self.assertEqual((prepared['preflight'], prepared['structural'], prepared['semantic']),
+                         ('prepared', 'pending', None), prepared)
+        self.assertNotIn('snapshot', prepared)
+        record = prepared['prepared']
+        self.assertEqual(record['profiles'], {'task': {admission.CODEX_SKILL_PROFILE}})
+        wire = copy.deepcopy(record)
+        wire['profiles'] = {'task': [admission.CODEX_SKILL_PROFILE]}
+        expected = hashlib.sha256(json.dumps(wire, sort_keys=True, separators=(',', ':'),
+            ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+        self.assertEqual(prepared['prepared_digest'], expected)
+        self.assertEqual(arguments, original)
+        self.assertIsInstance(record['profiles']['task'], set)
+        with self.assertRaises(TypeError):
+            admission.canonical(record)
+
+    def test_preparation_digest_is_order_independent_sensitive_and_default_compatible(self):
+        arguments = self.skill_arguments()
+        record = admission._prepare(**arguments)
+        profiles = {'z': {admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE},
+                    'a': {admission.CODEX_SKILL_PROFILE}}
+        record['profiles'] = profiles
+        before = copy.deepcopy(record)
+        with patch.object(admission, '_prepare', return_value=record):
+            first = admission.prepare(**arguments)
+        self.assertEqual(first['preflight'], 'prepared', first)
+        self.assertIs(first['prepared'], record)
+        self.assertIs(record['profiles'], profiles)
+        self.assertEqual(record, before)
+        wire = copy.deepcopy(record)
+        wire['profiles'] = {'a': [admission.CODEX_SKILL_PROFILE],
+                            'z': [admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE]}
+        self.assertEqual(first['prepared_digest'], hashlib.sha256(json.dumps(wire, sort_keys=True,
+            separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest())
+        reordered = copy.deepcopy(record)
+        reordered['profiles'] = {'a': {admission.CODEX_SKILL_PROFILE},
+            'z': set([admission.CLAUDE_CHILD_PROFILE, admission.CLAUDE_SKILL_PROFILE])}
+        with patch.object(admission, '_prepare', return_value=reordered):
+            second = admission.prepare(**arguments)
+        self.assertEqual(first['prepared_digest'], second['prepared_digest'])
+        for field in ('profiles', 'skills'):
+            changed = copy.deepcopy(record)
+            if field == 'profiles':
+                changed['profiles']['z'].remove(admission.CLAUDE_CHILD_PROFILE)
+            else:
+                changed['skills']['lint-skill']['sha256'] = 'f' * 64
+            with self.subTest(field=field), patch.object(admission, '_prepare', return_value=changed):
+                self.assertNotEqual(admission.prepare(**arguments)['prepared_digest'], first['prepared_digest'])
+        plain = admission.prepare(**self.arguments())
+        self.assertEqual(plain['prepared_digest'], admission.digest(plain['prepared']))
+        unexpected = copy.deepcopy(record)
+        unexpected['unrelated'] = {'not-a-wire-value'}
+        with patch.object(admission, '_prepare', return_value=unexpected):
+            self.assertEqual(admission.prepare(**arguments)['preflight'], 'rejected')
+
+    def test_selected_profiles_still_refuse_scoped_explanation_and_stale_preparation(self):
+        record = admission._prepare(**self.skill_arguments())
+        # Isolate the profile guard even if another field claims no semantic work.
+        record['semantic_required'] = False
+        wire = copy.deepcopy(record)
+        wire['profiles'] = {'task': [admission.CODEX_SKILL_PROFILE]}
+        prepared = {'preflight': 'prepared', 'structural': 'pending', 'semantic': None,
+                    'prepared': record, 'prepared_digest': admission.digest(wire)}
+        evidence = report()
+        scope = {key: evidence[key] for key in scoped_admission.SCOPE_FIELDS}
+        with patch.object(scoped_admission, 'binding', side_effect=AssertionError('evidence consumed')):
+            with self.assertRaisesRegex(admission.AdmissionError, 'only its bundled read-only plan'):
+                scoped_admission.admit(prepared, evidence, scope=scope,
+                                       definition_sha256='d' * 64, engine='fixture-engine')
+            for field in ('profiles', 'original'):
+                changed = copy.deepcopy(prepared)
+                if field == 'profiles':
+                    changed['prepared']['profiles']['task'].add(admission.CLAUDE_SKILL_PROFILE)
+                else:
+                    changed['prepared']['original']['original_instructions'] += ' changed'
+                with self.subTest(field=field), self.assertRaisesRegex(admission.AdmissionError,
+                        'local preparation changed before scoped binding'):
+                    scoped_admission.admit(changed, evidence, scope=scope,
+                                           definition_sha256='d' * 64, engine='fixture-engine')
 
     def test_local_preparation_has_no_accepted_snapshot_and_captured_bootstrap_has_no_fallback(self):
         prepared = admission.prepare(**self.arguments())
