@@ -194,6 +194,37 @@ class RegistryRefusal(CaptureCase):
             # Release the live writer before the next checkpointed no-sidecar window.
             for writer in writers:writer.close()
 
+    def test_transient_registry_directory_swap_refuses_real_backup_source_misattribution(self):
+        self.observe()
+        original=self.path.read_bytes();directory=self.path.parent
+        alternate=directory.with_name('alternate-registry');alternate.mkdir(mode=0o700)
+        # A second genuine Registry carries a distinguishable, schema-valid row.
+        other_namespace=self.base/'alternate-state';other_namespace.mkdir(mode=0o700)
+        with patch.dict(os.environ,{'CF_WORKFLOWS_STATE':str(other_namespace)}):
+            state_directory(self.root,create=True);value=registry.Registry(self.root)
+            value.mark_read('github.com/fixture/one-leaf','777','888',9,'alternate-original-api-row');value.close()
+        (alternate/'ci-tests.sqlite').write_bytes((other_namespace/registry.NAME).read_bytes())
+        (alternate/'ci-tests.sqlite').chmod(0o600)
+        closure=Closure(self.base,self.namespace,self.base/'transient-swap',time.monotonic()+1.5)
+        backup=closure.backup;kept=directory.with_name('original-registry');copied=[]
+        def swapped(source,name,**options):
+            if Path(source)!=self.path:return backup(source,name,**options)
+            directory.rename(kept);alternate.rename(directory)
+            try:
+                target=backup(source,name,**options)
+                with closing(sqlite3.connect(target)) as db:
+                    copied.extend(db.execute('SELECT wanted FROM reads').fetchall())
+                return target
+            finally:
+                directory.rename(alternate);kept.rename(directory)
+        with patch.object(closure,'backup',side_effect=swapped):
+            with self.assertRaisesRegex(ValueError,'CI registry directory.*changed'):
+                closure.capture(self.engine)
+        self.assertEqual(self.path.read_bytes(),original)
+        self.assertTrue((alternate/'ci-tests.sqlite').is_file())
+        # The held directory, rather than the temporary pathname substitute, feeds SQLite.
+        self.assertEqual(copied,[])
+
     def test_incomplete_WAL_companions_refuse_before_backup_without_creation(self):
         self.observe()
         for suffix in ('-wal','-shm','-journal'):
