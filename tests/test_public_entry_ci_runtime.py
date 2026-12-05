@@ -18,7 +18,7 @@ import yaml
 
 from cf_workflows import admission, dk_ci, dk_pr_fix, package
 from tests import public_entry_ci_fixture as fixture
-from tests.ci_grant_witness import WitnessBoundary
+from tests.ci_grant_witness import WitnessBoundary, closed_schedule
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
 from tests.installed_session_component import Leaf
@@ -102,7 +102,8 @@ def compose(case, name):
         segment = expected['segments'][i]
         case.assertEqual(len(case.calls) - before, segment['rows'], operation)
         phases.append((operation, 'execute', len(case.calls) - before)); records.append(record)
-    case.assertEqual([argv[1:] for argv,_ in case.calls], [list(row) for row in fixture.commands(name)])
+    closed_schedule([argv[1:] for argv,_ in case.calls], [list(row) for row in fixture.commands(name)],
+                    fixture.witness_schedule(name))
     for argv,data in case.calls:
         case.assertEqual(data or b'', stub.canonical(case.manifest['graphql']['input']) if argv[1:6] ==
             ['api','--hostname','github.com','--method','POST'] else b'')
@@ -286,9 +287,10 @@ class CIEntryEvidence(Fixture):
 
     def test_same_inherited_verdict_refuses_partial_extra_refused_wrong_case_and_reordered_raw(self):
         compose(self, 'success'); raw = self.log.read_bytes(); lines = raw.splitlines(keepends=True)
-        c = CIRuntimeBoundary.__new__(CIRuntimeBoundary)
-        c.reservation = {'case':'ci-success-v1', 'expected':fixture.commands('success'),
-            'descriptor_sha256':fixture.digest((fixture.SERVICES / 'ci-success-v1.descriptor.json').read_bytes())}
+        c = self.ci_witness()
+        self.assertEqual(c.reservation['schedule'], c.witness_schedule())
+        self.assertEqual(c.receipt['fixture_witness_reservation']['schedule_sha256'],
+            fixture.digest(fixture.canonical(c.reservation['schedule'])))
         path = self.base / 'actual-gh-copy.jsonl'; path.write_bytes(raw)
         def record(): return {'status':'captured','complete':True,'path':str(path),'sha256':fixture.digest(path.read_bytes())}
         self.assertEqual(c.verdict(record()), raw)

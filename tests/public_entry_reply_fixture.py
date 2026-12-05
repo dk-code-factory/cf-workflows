@@ -64,6 +64,43 @@ def expected_commands():
                  for _ in range(phase['captures']) for row in value['capture'])
 
 
+# One fixed reply fixture, not a caller-supplied target or schedule option.
+REPLY_CAPTURE = [['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17'], ['api', '--hostname', 'github.com', '--method', 'GET', 'user'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/issues/17/comments?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17/reviews?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17/comments?per_page=100&page=1'], ['api', '--hostname', 'github.com', '--method', 'POST', 'graphql', '--include', '--input', '-'], ['api', '--hostname', 'github.com', '--method', 'GET', 'repos/fixture/one-leaf/pulls/17']]
+REPLY_PHASE_CAPTURES = [('snapshot_request', 0), ('prepare', 1), ('alignment_gate', 1), ('claim', 2), ('native_accept', 2), ('task_status', 0), ('publication_list', 2), ('publication_prepare', 4), ('claim', 2)]
+REPLY_CAPTURE_STARTS = [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91]
+
+
+def witness_schedule():
+    from copy import deepcopy
+    from tests.ci_grant_witness import closed_schedule
+    check_contract()
+    value = json.loads((ROOT / 'expected-gh.json').read_bytes())
+    spec = value['witness_schedule']
+    if (type(spec) is not dict or set(spec) != {'version','branch_order','segments'}
+            or type(spec['version']) is not int or spec['version'] != 1
+            or spec['branch_order'] != ['comments','reviews','inline','threads']
+            or value['case'] != 'reply-held-v1'
+            or [(row['operation'],row['captures']) for row in value['phases']] != REPLY_PHASE_CAPTURES
+            or [row['argv'] for row in value['capture']] != REPLY_CAPTURE
+            or [row['operation'] for row in value['phases']] != OPERATIONS):
+        raise ValueError('fixed original reply schedule required')
+    commands = expected_commands()
+    if len(commands) != 98:
+        raise ValueError('complete original reply transcript required')
+    segments = spec['segments']
+    closed_schedule(commands, commands, segments)
+    if (any(set(segment) != {'capture'} for segment in segments)
+            or [segment['capture']['prefix'][0] for segment in segments] != REPLY_CAPTURE_STARTS):
+        raise ValueError('original reply capture positions differ')
+    for segment in segments:
+        epoch = segment['capture']
+        flat = epoch['prefix'] + [i for branch in epoch['branches'] for i in branch] + epoch['suffix']
+        if ([len(branch) for branch in epoch['branches']] != [1,1,1,1]
+                or [list(commands[i]) for i in flat] != REPLY_CAPTURE):
+            raise ValueError('original reply branch routes differ')
+    return deepcopy(segments)
+
+
 def identity():
     return {'version':1,'entry':ENTRY,'workflow':WORKFLOW,'work_seconds':45,'cleanup_seconds':15,
         'cap_seconds':60,'execute_operations':OPERATIONS,'runtime_binding':RUNTIME_BINDING,
