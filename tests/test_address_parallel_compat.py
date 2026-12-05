@@ -109,4 +109,54 @@ class AddressParallel(unittest.TestCase):
         finally:journal.close()
 
 
+    def test_real_Address_reservation_retains236accepted_one_refused_and_schedule_receipt(self):
+        from tests.test_ci_grant_witness import Fixture as Owner
+        from tests.public_entry_address_phase_component import AuthenticatedAddressCodex
+        from tests.public_entry_address_image_component import CASE,FIXTURE,commands as original_commands
+        from tests.test_public_entry_address_image import stub as address_stub
+        from prfix.core import STATE_ENV,state_directory
+        owner=Owner();owner.setUp();self.addCleanup(owner.doCleanups)
+        c=AuthenticatedAddressCodex(unittest.TestCase());owner.components.append(c);c.completed=True
+        c.namespace.mkdir(parents=True,mode=0o700)
+        with patch.dict('os.environ',{STATE_ENV:str(c.namespace)}):state_directory(c.workspace,create=True)
+        descriptor=c.workspace/'.fixture-observations/scenario.json';descriptor.parent.mkdir(mode=0o700)
+        descriptor.write_bytes((FIXTURE/(CASE+'.descriptor.json')).read_bytes());descriptor.chmod(0o444)
+        c.reserve_fixture_witness(CASE,original_commands())
+        self.assertEqual(c.reservation['accepted'],(True,)*236+(False,))
+        self.assertEqual(c.reservation['schedule'],cert.witness_schedule())
+        self.assertEqual(c.receipt['fixture_witness_reservation']['schedule_sha256'],
+            cert.sha(admission.canonical(c.reservation['schedule'])))
+        frozen=cert.replay();order=[0,1,5,4,3,2,6,*range(7,237)]
+        for index in order:
+            original=frozen['gh'][index];request=cert.strict(frozen['cells'][original['request']].encode())
+            data=b'' if request['stdin'] is None else request['stdin'].encode()
+            if index==236:
+                with self.assertRaises(address_stub.Refused):address_stub.execute(request['argv'][1:],data,
+                    descriptor=descriptor,manifests=FIXTURE,log=c.reservation['log'])
+            else:address_stub.execute(request['argv'][1:],data,descriptor=descriptor,manifests=FIXTURE,log=c.reservation['log'])
+        raw=c.reservation['log'].read_bytes();record=c.snapshot_witness('live')
+        self.assertEqual(c.verdict(record),raw);self.assertEqual(len(raw.splitlines()),237)
+        for index,accepted in [(0,False),(236,True)]:
+            rows=[cert.strict(r) for r in raw.splitlines()];rows[index]['accepted']=accepted
+            changed=b''.join(admission.canonical(r)+b'\n' for r in rows)
+            path=c.immutable('acceptance-injury-%d.jsonl'%index,changed)
+            with self.assertRaises(ValueError):c.verdict({**record,'path':path,'sha256':cert.sha(changed)})
+
+    def test_actual_full_typed_replay_and_physical_hook_spans_accept_only_fixed_epochs(self):
+        files=scripted_files();hooks,rows=cert.parse(files);frozen=cert.replay()
+        action_ids=['SCRIPTED-physical-action-'+str(i) for i in range(1,17)]
+        projected=[{'request':{'request':{'phase':source['phase'],
+            'context':{'attempt_id':action_ids[source['action']-1]}}},
+            'GH_start':actual['GH_start'],'GH_end':actual['GH_end']}
+            for actual,source in zip(hooks,frozen['hooks'])]
+        order=[0,1,5,4,3,2,6,*range(7,237)];changed=[deepcopy(rows[i]) for i in order]
+        for index,row in enumerate(changed):row['ordinal']=index+1
+        cert.gh_evidence(projected,changed,action_ids,frozen)
+        injury=deepcopy(changed);injury[2]['stdout']=b'foreign complete response'
+        with self.assertRaises(ValueError):cert.gh_evidence(projected,injury,action_ids,frozen)
+        injury=deepcopy(projected);source=next(h for h in injury if h['GH_end']>h['GH_start']);source['GH_end']-=1
+        with self.assertRaisesRegex(ValueError,'GH span differs'):
+            cert.gh_evidence(injury,changed,action_ids,frozen)
+
+
 if __name__=='__main__':unittest.main()
