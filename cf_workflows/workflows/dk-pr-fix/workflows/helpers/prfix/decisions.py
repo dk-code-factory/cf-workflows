@@ -144,9 +144,17 @@ ISSUE_QUERY = 'query LinkedDecisionIssues($owner: String!, $name: String!, $numb
 
 def _issue_capture(pr, response, head):
     """Validate both service observations and replay the exact retained evidence without IO."""
+    try:
+        return _normalize_issues(pr, response, head)
+    except (KeyError, TypeError, AttributeError, UnicodeError) as error:
+        raise DecisionError('decision_issues', 'malformed linked issue evidence') from error
+
+
+def _normalize_issues(pr, response, head):
     path = 'decision_issues'
     fields(response, path, ('data',), ('errors',))
-    require(response.get('errors') in (None, []), path, 'complete GraphQL result required')
+    require('errors' not in response or type(response['errors']) is list and not response['errors'],
+            path, 'complete GraphQL result required')
     data = fields(response['data'], path, ('repository',))
     repo = fields(data['repository'], path, ('id', 'nameWithOwner', 'url', 'pullRequest'))
     expected_url = 'https://' + pr['host'] + '/' + pr['owner'] + '/' + pr['name']
