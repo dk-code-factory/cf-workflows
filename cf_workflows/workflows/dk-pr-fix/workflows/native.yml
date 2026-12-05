@@ -405,6 +405,7 @@ jobs:
       files:
       - helpers/
       - agents/
+      - native.yml
     steps:
     - id: accepted
       use-definition: retained-helper
