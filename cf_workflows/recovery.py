@@ -453,8 +453,9 @@ def _issue_identity(plan):
 
 def _run_identity(db, path, namespace):
     runs = [row[0] for row in db.execute('SELECT id FROM groups')]
+    has_operations = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'").fetchone()
     markers = db.execute("SELECT id,kind,input,state,result FROM operations WHERE kind IN "
-                         "('issue_prepare_binding','drafting_prepare_binding')").fetchall()
+                         "('issue_prepare_binding','drafting_prepare_binding')").fetchall() if has_operations else []
     if len(runs) == 1 and not markers:
         run = runs[0]  # Original PR ledgers retain their original identity rule.
     elif not runs and len(markers) == 1 and markers[0][1] == 'issue_prepare_binding':
