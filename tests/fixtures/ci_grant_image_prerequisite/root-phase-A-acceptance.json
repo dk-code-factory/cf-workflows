@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-05T06:14:51.870979+00:00",
+  "phase_A_accepted": true,
+  "receipt_sha256": "1247c591ca0ee0148fcfde478ef8a36d0d8e6badbe356c594af9190e8d14a0c8",
+  "seconds": 1.095742228004383,
+  "build_seconds": 0.2703932989970781,
+  "commands": 10,
+  "all_owned_children_reaped_groups_empty": true,
+  "parent_both_refs_config_history_layers_unchanged": true,
+  "no_new_external_containers": true,
+  "image_id": "sha256:bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
+  "RepoDigests": [
+    "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11"
+  ],
+  "new_actual_config_and_COPY_layers_accepted": true,
+  "file_content_not_yet_qualified": true,
+  "phaseB_source_proposal_authorized": true,
+  "phaseB_execution_authorized": false
+}
