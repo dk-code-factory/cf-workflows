@@ -38,7 +38,7 @@ import subprocess
 import tempfile
 
 from . import drafting
-from .core import auth, canonical, digest, ledger_path, read_artifact, state_directory
+from .core import artifact, auth, canonical, digest, ledger_path, read_artifact, state_directory
 
 KIND = 'splitting_context'
 STORE_KIND = 'split_operations_state'
@@ -949,7 +949,84 @@ def _pending(store, operation):
     value = operation['value']
     items = [{'commit': commit} for commit in value['validate']] if value['commands'] else []
     return {'operation': operation['id'], 'state': operation['state'], 'items': items,
-            'commands': len(value['commands'])}
+            'commands': len(value['commands']),
+            **({'approval': value['report']['approval']} if value.get('report', {}).get('approval') else {})}
+
+
+def _manual_approval(root, ledger, plan, task, claim, assignment, value, values, extra, inputs):
+    """Bind one input-gate answer to the complete current assessment, never to write authority."""
+    inputs = {key: item for key, item in inputs.items() if key not in ('plan', '_operation')}
+    evidence = assignment['splitting']['evidence']
+    if (_sha(root, 'HEAD') != evidence['pr']['head']
+            or git(root, 'symbolic-ref', '-q', 'HEAD').decode().strip() != evidence['branch']):
+        raise ValueError('the checkout moved since the manual proposal; reconcile it first')
+    proposal = {'schema_version': 1, 'kind': 'manual_split_proposal',
+                'plan': plan['fingerprint'], 'logical_run': plan['logical_run'], 'task': task,
+                'claim': dict(claim), 'assignment': assignment, 'options': values, 'settings': extra,
+                'value': value, 'plan_digest': plan_digest(value)}
+    if len(canonical(proposal)) > 1 << 20:
+        raise ValueError('manual split proposal exceeds the bounded input-gate payload')
+    reference = 'artifacts/' + digest(proposal) + '.json'
+    evidence_id = 'manual-split-' + digest(proposal)
+    base = {'status': 'proposed', 'operation': None, 'items': [], 'proposal': reference,
+            'plan_digest': proposal['plan_digest'], 'evidence_id': evidence_id}
+    # No supplied answer asks once in this workflow's durable input/wait job. The
+    # engine resumes that same gate; a decline never returns another ask payload.
+    if not inputs:
+        # Main can reach a later cycle with a different helper operation key.
+        # Reuse only this exact already-answered, effect-free proposal result.
+        for row in ledger.db.execute("SELECT id,input,result FROM operations WHERE kind='split_build' "
+                                     "AND state='complete' ORDER BY rowid DESC"):
+            saved = read_artifact(root, row['result'])
+            evidence = {'operation': row['id'], 'input': row['input']}
+            if (not isinstance(saved, dict) or set(saved) != {'operation', 'input', 'result'}
+                    or saved['operation'] != row['id'] or saved['input'] != row['input']
+                    or not isinstance(saved['result'], dict) or set(saved['result']) != {'output', 'evidence'}
+                    or saved['result']['evidence'] != evidence or not isinstance(saved['result']['output'], dict)):
+                raise ValueError('retained split answer lost its original journal association')
+            output = saved['result']['output']
+            if output.get('approval') == 'declined':
+                answer = output.get('approval_evidence')
+            elif output.get('status') == 'assessed' and isinstance(output.get('approval'), dict):
+                answer = output['approval']
+            else:
+                continue
+            if not isinstance(answer, dict) or not answer:
+                raise ValueError('retained split answer evidence is missing')
+            if answer.get('proposal') != reference or answer.get('evidence_id') != evidence_id:
+                continue
+            checked = _manual_approval(root, ledger, plan, task, claim, assignment, value, values, extra, answer)
+            if checked.get('status') == 'proposed':
+                expected = checked
+            elif extra['rewrite'] is None:
+                expected = {'operation': None, 'items': [], 'status': 'assessed', 'approval': checked}
+            else:
+                raise ValueError('retained assessed answer cannot grant a local rewrite')
+            if output != expected:
+                raise ValueError('retained split answer differs from its current proposal')
+            return output if checked.get('status') == 'proposed' else checked
+        artifact(root, proposal)
+        return {**base, 'ask': True,
+                'prompt': 'Approve or decline this exact split plan. Approval does not grant local rewrite or publication.',
+                'payload': proposal}
+    if set(inputs) != {'proposal', 'evidence_id', 'gate_id', 'answer_id', 'answer'}:
+        raise ValueError('manual split answer requires only the exact proposal and original gate fields')
+    if inputs['proposal'] != reference or inputs['evidence_id'] != evidence_id:
+        raise ValueError('manual split answer belongs to a different proposal or current assessment')
+    if read_artifact(root, inputs['proposal']) != proposal:
+        raise ValueError('manual split proposal differs from its current assessment')
+    for name in ('gate_id', 'answer_id'):
+        item = inputs[name]
+        if not isinstance(item, str) or not item.strip() or len(item) > 256 or '\0' in item:
+            raise ValueError('manual split answer requires a bounded original ' + name)
+    answer = inputs['answer']
+    if (not isinstance(answer, dict) or set(answer) != {'decision', 'plan_digest'}
+            or answer['decision'] not in ('approve', 'decline') or answer['plan_digest'] != proposal['plan_digest']):
+        raise ValueError('manual split answer must approve or decline the exact concrete plan digest')
+    approval = {key: copy.deepcopy(inputs[key]) for key in ('proposal', 'evidence_id', 'gate_id', 'answer_id', 'answer')}
+    if answer['decision'] == 'decline':
+        return {**base, 'approval': 'declined', 'approval_evidence': approval}
+    return approval
 
 
 def build(root, provider, ledger, plan, inputs):
@@ -988,14 +1065,20 @@ def build(root, provider, ledger, plan, inputs):
             raise ValueError('splitting result no longer passes its checks: ' + str(error)) from None
         evidence = assignment['splitting']['evidence']
         status = None
+        approval = None
         if value['outcome'] in ('no_change', 'keep'):
             status = 'no_op' if name == 'dk-commit-split' else 'kept'
         elif name == 'dk-pr-split' and any(values[MODE_OPTION[split['kind']]] == 'manual' for split in value['splits']):
-            status = 'proposed'  # A manual-mode approval names a plan digest and runs through the library procedure.
+            approval = _manual_approval(root, ledger, plan, task, current, assignment, value, values, extra, inputs)
+            if approval.get('status') == 'proposed':
+                return approval
+            if extra['rewrite'] is None:
+                status = 'assessed'
         elif extra['rewrite'] is None:
             status = 'assessed'
         if status is not None:
-            return {'operation': None, 'items': [], 'status': status}
+            return {'operation': None, 'items': [], 'status': status,
+                    **({'approval': approval} if approval is not None else {})}
         original = evidence['pr']['head']
         if _sha(root, 'HEAD') != original or git(root, 'symbolic-ref', '-q', 'HEAD').decode().strip() != evidence['branch']:
             raise ValueError('the checkout moved since the assessment; reconcile it first')
@@ -1005,6 +1088,8 @@ def build(root, provider, ledger, plan, inputs):
                   'head_repository': evidence['pr']['head_repository'], 'merge_base': evidence['merge_base'],
                   'branch': evidence['branch'], 'original': original, 'authorization': extra['rewrite'],
                   'outcome': value['outcome'], 'summary': value['summary']}
+        if approval is not None:
+            report['approval'] = approval
         try:
             with _objects(root, True) as env:
                 if name == 'dk-commit-split':
