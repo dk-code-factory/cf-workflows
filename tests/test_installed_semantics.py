@@ -293,6 +293,11 @@ class AdmissionProtocol(RejectedRequest):
                     self.assertEqual(result['status'], 'rejected', result)
 
     def test_each_entry_retains_its_existing_local_contract_before_target_inspection(self):
+        onboard_preparations, engine_calls = [], []
+        class BoundaryEngine(ClosedEngine):
+            def __getattr__(self, name):
+                engine_calls.append(name)
+                return super().__getattr__(name)
         class LocalPort(SemanticTransport):
             def verify_installation(self):
                 return dk_pr_fix.verify_installation(self.install)
@@ -300,6 +305,11 @@ class AdmissionProtocol(RejectedRequest):
                 if name == 'bootstrap/configuration-validator.toml':
                     return admission.bootstrap_bytes()
                 return admission.read_file(self.install, name, 'definition')
+            def prepare_admission(self, prepared):
+                if self.context['skill'] != 'dk-repo-onboard':
+                    return super().prepare_admission(prepared)
+                onboard_preparations.append(copy.deepcopy(prepared))
+                raise BindingError('test onboarding pure capture boundary')
         expected_tasks = {
             'dk-pr-fix': ['read-feedback', 'reconcile-decisions', 'address-feedback', 'reply-feedback',
                           'assess-scope', 'describe-pr', 'review', 'inspect-commits', 'sync-guidance'],
@@ -322,6 +332,8 @@ class AdmissionProtocol(RejectedRequest):
             if name == 'dk-config':
                 continue  # Its supported pure engine path has the recorded CLI gate.
             with self.subTest(name=name), patch.object(installed_admission, 'SemanticTransport', LocalPort):
+                onboard_preparations.clear()
+                engine_calls.clear()
                 context = self.envelope(name)
                 context['scope']['original_root'] = str(dk_pr_fix.INSTALL)
                 context['request']['inputs']['request'] = {'pr': 'https://github.com/owner/repo/pull/7',
@@ -331,7 +343,9 @@ class AdmissionProtocol(RejectedRequest):
                 from cf_workflows.installed_plans import PUBLIC_WORKFLOWS
                 if name in PUBLIC_WORKFLOWS:
                     context['request']['inputs']['phase'] = 'admit'
-                result = installed_dispatch.dispatch(context, ClosedEngine())
+                result = installed_dispatch.dispatch(context, BoundaryEngine())
+                self.assertEqual(engine_calls, [], name)
+                self.assertEqual(len(onboard_preparations), int(name == 'dk-repo-onboard'), name)
                 self.assertIn(result['status'], ('blocked', 'rejected'), result)
                 failure = result.get('error', result.get('admission', {}).get('error'))
                 self.assertIsNotNone(failure, result)
@@ -339,6 +353,22 @@ class AdmissionProtocol(RejectedRequest):
                     self.assertEqual((result['status'], failure['path']), ('rejected', rejected[name]), result)
                 elif name == 'dk-pr-iter':
                     self.assertEqual((result['status'], failure['path']), ('blocked', 'target.routing'), result)
+                elif name == 'dk-repo-onboard':
+                    self.assertEqual((result['status'], failure), ('blocked', {
+                        'path': 'scoped_evidence', 'message': 'test onboarding pure capture boundary'}), result)
+                    self.assertEqual(result['target_execution'], 'not_requested')
+                    self.assertEqual(result['admission']['structural'], 'pending')
+                    self.assertIsNone(result['admission']['semantic'])
+                    prepared = onboard_preparations[0]
+                    self.assertEqual([task['adapter'] for task in prepared['tasks']], expected_tasks[name])
+                    self.assertFalse(prepared['tasks'][0]['writes'])
+                    self.assertEqual([stage['kind'] for stage in prepared['stages']], ['tasks'])
+                    for option, value in (('tasks', ['onboard-repository']), ('finalizers', []), ('reviewers', [])):
+                        self.assertEqual(prepared['options'][option],
+                                         {'value': value, 'source': 'invocation:invocation'})
+                    self.assertFalse(prepared['semantic_required'])
+                    self.assertEqual(prepared['profiles'], {})
+                    self.assertFalse(any(value['effective'] for value in prepared['effective_permissions'].values()))
                 else:
                     self.assertEqual((result['status'], failure['path']), ('blocked', 'target.procedure'), result)
                     prepared = result['admission']['target_preparation']
