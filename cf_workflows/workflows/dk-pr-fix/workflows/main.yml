@@ -191,6 +191,7 @@ jobs:
       operation: snapshot_request
       payload:
         request: ${{ inputs.request }}
+        entry: ${{ inputs.entry }}
     secrets:
       github_token: ${{ secrets.github_token }}
   prepare:

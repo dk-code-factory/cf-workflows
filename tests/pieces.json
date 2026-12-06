@@ -4932,6 +4932,33 @@
       "requires_engine": false
     },
     {
+      "id": "repository-drafting-main-route",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_main_route.MainRoute"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-main-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_main_route.MainReplay"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-main-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_main_route.MainRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "native-control-semantic-precursor",
       "tier": "unit",
       "selectors": [

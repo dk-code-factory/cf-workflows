@@ -27,6 +27,14 @@ def validate_request(request):
     return request
 
 
+def _commit_message_request(request):
+    """The fixed main entry chooses a validator; JSON never supplies a callable."""
+    if isinstance(request, dict) and "repository" in request:
+        from .repository_drafting import validate_request as drafting_request
+        return drafting_request(request)
+    return validate_request(request)
+
+
 def handle(operation, request, root, provider):
     phase = request["phase"]
     inputs = request.get("input")
@@ -67,6 +75,19 @@ def handle(operation, request, root, provider):
         from . import repository_drafting as local
         plan = local.validate_plan(root, read_artifact(root, saved["output"]["plan"]), execution)
         local.verify_binding(root, plan, saved["output"]["plan"])
+    if saved is not None and operation == "prepare":
+        retained = read_artifact(root, saved["output"]["plan"])
+        if "target" in retained:
+            from . import repository_drafting as local
+            if (set(inputs) != {"snapshot", "controls"}
+                    or not isinstance(inputs["controls"], dict)
+                    or inputs["controls"].get("entry") != local.ENTRY):
+                raise ValueError("repository main preparation requires the exact drafting entry")
+            snapshot = local.validate_request(read_artifact(root, inputs["snapshot"]))
+            if retained.get("target") != local.target(snapshot):
+                raise ValueError("repository main preparation snapshot differs")
+            plan = local.validate_plan(root, retained, execution)
+            local.verify_binding(root, plan, saved["output"]["plan"])
     if phase == "bindings":
         return {**response, "capabilities": ["bindings", "execute", "validate_checkpoint", "reconcile"],
                 "read_only_phases": ["bindings", "validate_checkpoint", "reconcile"],
@@ -83,9 +104,12 @@ def handle(operation, request, root, provider):
         return {**response, "result": saved}
     base = state_directory(root, create=True)
     if operation == "snapshot_request":
-        if set(inputs) != {"request"}:
-            raise ValueError("snapshot requires request path")
-        output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint)}
+        if (set(inputs) not in ({"request"}, {"request", "entry"})
+                or "entry" in inputs and not isinstance(inputs["entry"], str)):
+            raise ValueError("snapshot requires request path and optional entry")
+        validator = _commit_message_request if inputs.get("entry") == "dk-commit-message" else validate_request
+        output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
+                                        validator=validator)}
     elif operation == "flakes_snapshot_request":
         if set(inputs) != {"request"}:
             raise ValueError("flake snapshot requires request path")
@@ -119,8 +143,14 @@ def handle(operation, request, root, provider):
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("prepare requires immutable snapshot and YAML controls")
         from .prepare import prepare
-        snapshot = validate_request(read_artifact(root, inputs["snapshot"]))
-        output = prepare(root, snapshot, inputs["controls"], execution, provider)
+        raw_snapshot = read_artifact(root, inputs["snapshot"])
+        if isinstance(raw_snapshot, dict) and "repository" in raw_snapshot:
+            from .repository_drafting import prepare_drafting, validate_request as drafting_request
+            snapshot = drafting_request(raw_snapshot)
+            output = prepare_drafting(root, snapshot, inputs["controls"], execution)
+        else:
+            snapshot = validate_request(raw_snapshot)
+            output = prepare(root, snapshot, inputs["controls"], execution, provider)
     elif operation == "prepare_issue":
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("prepare_issue requires immutable snapshot and fixed YAML controls")
