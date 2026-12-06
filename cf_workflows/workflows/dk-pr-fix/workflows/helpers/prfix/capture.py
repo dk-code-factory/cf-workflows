@@ -218,6 +218,8 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
     if export_deadline:
         env = dict(os.environ if env is None else env)
         env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
+    if original_end is not None and deadline <= time.monotonic():
+        raise TimeoutError('original read deadline expired before command: ' + argv[0])
     with subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if data is not None
                           else subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, start_new_session=True, env=env) as child:
