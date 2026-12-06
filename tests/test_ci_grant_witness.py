@@ -302,7 +302,7 @@ class Capture(Fixture):
     def test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries(self):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('stopped original work sentinel')
-        inner = PrimaryCase(); c = self.make(inner); c.work_failed = True; self.stopped(c, .08)
+        inner = PrimaryCase(); c = self.make(inner); c.work_failed = True; self.stopped(c)
         entered, handed_off = [], []
         immutable, finalize = c.immutable, c.finalize_witness
         def block(name, raw):
@@ -313,12 +313,18 @@ class Capture(Fixture):
             return immutable(name, raw)
         def after_parent():
             handed_off.append(signal.getitimer(signal.ITIMER_REAL)[0])
+            # Parent setup/two real copies keep the existing 2s fixture end.
+            # Arm the short fault only at its target; starting .08s before
+            # setup can refuse before the intended third-copy fsync is reached.
+            # This only shortens the retained end, never renews its allowance.
+            c.stopped_end = min(c.stopped_end, time.monotonic() + .08)
             return finalize()
         result = unittest.TestResult(); before = time.monotonic()
         with self.no_runtime(), patch.object(c, 'immutable', side_effect=block), \
                 patch.object(c, 'finalize_witness', side_effect=after_parent), \
                 patch('sys.stdout', new=io.StringIO()): inner.run(result)
-        self.assertEqual(handed_off, [0]); self.assertEqual(entered, ['fixture-gh-stopped-03.jsonl'])
+        self.assertEqual(handed_off, [0])
+        self.assertEqual(entered, ['fixture-gh-stopped-03.jsonl'])
         self.assertLess(time.monotonic() - before, .5)
         self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
         self.assertIn('stopped original work sentinel', result.failures[0][1])
@@ -326,6 +332,24 @@ class Capture(Fixture):
         count = len(c.witnesses)
         with self.no_runtime(): c.leftovers()
         self.assertEqual(len(c.witnesses), count)
+
+    def test_after_super_fsync_fault_is_reached_after_scheduled_earlier_copy(self):
+        original = WitnessBoundary.immutable; delayed = []
+        def earlier_copy(component, name, raw):
+            if name == 'fixture-gh-stopped-01.jsonl':
+                before = time.monotonic(); time.sleep(.105)
+                delayed.append(time.monotonic() - before)
+            return original(component, name, raw)
+        # Run the exact primary/cleanup test, including its .08 target alarm
+        # and .5 whole-test wall assertion, with one real earlier copy delayed.
+        original_case = type(self)('test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries')
+        result = unittest.TestResult()
+        with patch.object(WitnessBoundary, 'immutable', earlier_copy):
+            original_case.run(result)
+        self.assertEqual(result.errors, [], '\n'.join(error for _, error in result.errors))
+        self.assertEqual(result.failures, [], '\n'.join(error for _, error in result.failures))
+        self.assertEqual(len(delayed), 1)
+        self.assertGreaterEqual(delayed[0], .105)
 
     def test_expired_retained_end_never_delegates_original_evidence_io(self):
         class PrimaryCase(unittest.TestCase):
