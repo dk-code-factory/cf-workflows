@@ -33,8 +33,9 @@ from . import helper_sources
 
 # The gate, record reads and writes are the installed helpers' prfix/alignment.py, so the
 # library and the installed workflow apply one implementation (docs/alignment.md#installed-gate).
-_SOURCE = (Path(__file__).resolve().parent / 'workflows' / 'dk-pr-fix' / 'workflows' / 'helpers' / 'prfix'
-           / 'alignment.py')
+_MODULE = Path(__file__).resolve()
+_ROOT = (_MODULE.parents[2] if _MODULE.parent.parent.name == 'host' else _MODULE.parent / 'workflows/dk-pr-fix')
+_SOURCE = _ROOT / 'workflows/helpers/prfix/alignment.py'
 
 
 def _records():

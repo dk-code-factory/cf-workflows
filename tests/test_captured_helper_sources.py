@@ -27,3 +27,8 @@ class CapturedHelperSources(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'unsupported'):helper_sources.read('action','/absent')
                 module.SOURCES['extra']=b''
                 with self.assertRaisesRegex(ValueError,'closure differs'):helper_sources.read('issue_original','/absent')
+
+    def test_source_library_consumers_import_their_fixed_owned_codecs(self):
+        from cf_workflows import alignment, alternatives
+        self.assertIs(alignment._R.Ledger, alignment.Ledger)
+        self.assertIs(alternatives._procedure()._RECORDS, alignment._R)
