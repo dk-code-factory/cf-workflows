@@ -673,8 +673,10 @@ class MinigraphFixtureContract(unittest.TestCase):
 
     def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
         # Actual HTTP observer and original assertion body in all four phases.
-        # Only the fixture's first producer wait is injured; no clock is mocked,
-        # no TimeoutError is fabricated and the original .12/.4 ends stay owned.
+        # The .05 fixture injury leaves .06s after the next required .01 write.
+        # The former .105 positive injury assumed an unproved 5ms scheduling
+        # margin; that late/incomplete producer is a separate refusal control.
+        # No clock is mocked and the original .12/.4 reader ends stay owned.
         original = self._observer_trickle_phase
         for delayed in (False, True):
             traces = []
@@ -684,7 +686,7 @@ class MinigraphFixtureContract(unittest.TestCase):
                 traces.append(trace)
                 def wait(timeout):
                     before = time.monotonic()
-                    selected = .105 if delayed and not trace['waits'] else timeout
+                    selected = .05 if delayed and not trace['waits'] else timeout
                     trace['waits'].append({'requested': timeout, 'selected': selected,
                                            'before': before, 'sent_before': len(sent)})
                     result = stop.wait(selected)
@@ -708,6 +710,48 @@ class MinigraphFixtureContract(unittest.TestCase):
                 # This finite local raw record survives even an original guard
                 # failure; it is not a product result or a public CI operand.
                 print('P244_TRICKLE_TIMESTAMPS ' + json.dumps(traces, sort_keys=True))
+
+    def test_late_fixture_producer_keeps_original_deadline_without_continuing_traffic_credit(self):
+        starts = {
+            'informational': (b'', b'HTTP/1.1 100 Continue\r\n\r\n'),
+            'status': (b'H', b'T'),
+            'header': (b'HTTP/1.1 200 OK\r\nX-Slow: ', b'x'),
+            'body': (b'HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n', b' ')}
+        traces = []
+        for phase, (prefix, chunk) in starts.items():
+            sent = []; waits = []
+            def late(client, stop):
+                def wait(timeout):
+                    selected = .105 if not waits else .4
+                    record = {'requested':timeout, 'selected':selected,
+                              'before':time.monotonic(), 'sent_before':len(sent)}
+                    waits.append(record)
+                    result = stop.wait(selected)
+                    record.update(after=time.monotonic(), stopped=result)
+                    return result
+                return self._observer_trickle_phase(client, SimpleNamespace(wait=wait), prefix, chunk, sent)
+            trace = {'phase':phase, 'sent':sent, 'waits':waits}; traces.append(trace)
+            try:
+                with self.subTest(phase=phase), self.observer_server([late], prepared_connection=True) as (component, paths):
+                    component.deadline = time.monotonic() + .12
+                    component.command = Mock(return_value=self.dispatcher_bound_result())
+                    started = time.monotonic()
+                    with self.assertRaisesRegex(TimeoutError, 'deadline'):
+                        component.wait_for_terminal()
+                    self.assertLess(time.monotonic() - started, .4)
+                    self.assertIn(len(sent), (3, 4), 'late producer supplied more than one post-wait write')
+                    with self.assertRaisesRegex(AssertionError, 'continuing phase traffic'):
+                        self._assert_observer_trickle_traffic(sent)
+                    self.assertTrue(waits); self.assertEqual(waits[0]['selected'], .105)
+                    self.assertEqual(waits[0]['requested'], .01)
+                    self.assertEqual(paths, ['GET /runs/' + 'a' * 32 + ' HTTP/1.1'])
+                    self.assertEqual(component.command.call_count, 1)
+                    self.assertTrue(component.receipt['observer_watchdogs'][-1]['joined'])
+                    self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
+                    self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+            finally:
+                trace['finished'] = time.monotonic()
+        print('P244_LATE_PRODUCER_REFUSAL ' + json.dumps(traces, sort_keys=True))
 
     def test_observer_early_close_stops_and_joins_deadline_watchdog(self):
         def close_early(client, stop):
