@@ -5528,6 +5528,24 @@
       "requires_engine": true
     },
     {
+      "id": "installed-description-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description.PublicDescription"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-generated-hosts",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description.GeneratedDescription"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
