@@ -833,6 +833,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_applied.py",
       "reason": "Accept the original first checklist continuation with authenticated native evidence and one atomic report/checkpoint transaction."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_replay.py",
+      "reason": "Read the original completed checklist result from authenticated native history and canonical SQL without another acceptance or repair."
     }
   ],
   "corrections": [

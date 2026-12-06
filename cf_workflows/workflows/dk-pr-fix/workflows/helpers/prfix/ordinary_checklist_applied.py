@@ -55,14 +55,22 @@ def _receipt(context):
 
 
 def _basis(context,root,ledger,plan,inputs):
+    claim=app._active(app._claim(ledger,inputs['claim']))
+    assignment=core.read_artifact(root,claim['assignment'])
+    result=_prepared_basis(context,root,ledger,plan,inputs,claim,assignment)
+    history=ledger.db.execute('SELECT round FROM submissions WHERE claim_id=? UNION ALL SELECT round FROM report_rejections WHERE claim_id=?',
+        (claim['id'],claim['id'])).fetchall();rc._require([tuple(r) for r in history]==[(0,)])
+    return result
+
+
+def _prepared_basis(context,root,ledger,plan,inputs,claim,assignment):
     rc._require(type(context) is source.NativeAcceptContext and type(ledger) is core.Ledger and
         inputs['plan']=='artifacts/'+core.digest(plan)+'.json' and core.read_artifact(root,inputs['plan'])==plan and
         ledger.logical_run==plan['logical_run'] and plan['execution_fingerprint']==context.port._context['execution_fingerprint'])
-    claim=app._active(app._claim(ledger,inputs['claim']));task=app._task(plan,claim['task'])
+    task=app._task(plan,claim['task'])
     rc._require(claim['state']=='incomplete' and claim['agent']==inputs['agent'] and task['writes'] is False and
         task['kind'] in ('review','verification') and 'supplied_skill' not in task)
     baseline._independent(ledger,claim,inputs)
-    assignment=core.read_artifact(root,claim['assignment'])
     rc._require(assignment['task']==task and assignment['claim']==claim['id'])
     d1inputs={k:inputs[k] for k in ('plan','claim','agent','round','publication')}
     row,record,controlled=predecessor._claim_record(context,root,ledger,plan,claim,assignment,d1inputs)
@@ -120,8 +128,6 @@ def _basis(context,root,ledger,plan,inputs):
     rc._require(observed['uncertainty']['active'] is False and observed['uncertainty']['uncertain'] is False and
         observed['uncertainty']['failure_class']=='')
     continuation._usage(observed['usage'],1);continuation._receipts(observed,record['inspection']['controls'])
-    history=ledger.db.execute('SELECT round FROM submissions WHERE claim_id=? UNION ALL SELECT round FROM report_rejections WHERE claim_id=?',
-        (claim['id'],claim['id'])).fetchall();rc._require([tuple(r) for r in history]==[(0,)])
     outer=ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?',(prepared['operation'],)).fetchone()
     rc._require(outer and tuple(outer)[:3]==('check_prepare',prepared['fingerprint'],'complete'))
     wrapper,result=checkpoint._result(root,outer['result'])
