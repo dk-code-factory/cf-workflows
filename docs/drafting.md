@@ -181,6 +181,20 @@ contacted. `prepare` rejects a different stage shape, task or mode under an
 plan may start from a checkout with uncommitted changes, because those changes
 are what it describes.
 
+The public `dk-pr-description` run route retains this exact preset and the
+original PR request. It accepts the existing description options and `edit_pr`
+authority, with publication still requiring the original explicit authorization.
+Its declared result is the exact typed `complete`, `ready` and `provisional`
+outputs. Reentry and restored requests look up the original attempt before
+reading current configuration or preparing another draft. A missing start
+acknowledgment remains uncertain and cannot create a replacement attempt.
+
+`installed-description-public` checks admission, permission and option boundaries,
+result types and lost-response recovery. `installed-description-generated-hosts`
+checks the generated Codex and Claude entry routes with scripted engine ports.
+These source and scripted-port results do not establish native drafting or live
+publication.
+
 The helper side is
 [`prfix/drafting.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/drafting.py).
 A drafting occurrence is an ordinary task occurrence (`task.yml`, `native.yml`):
