@@ -548,9 +548,23 @@ before engine start. The root binds O2, then invokes the original 64-iteration
 `alternatives.yml` Walk with the original turns and retained allowances. Reentry
 reads the original attempted journal before preparation and only looks it up.
 
-`issue-public-execution` (20 seconds; O1, O2 and original Walk prerequisites)
-uses the installed ingress, real Git, compiler, assessment and protocol Ledgers
-with scripted low-level engine/native ports. It observes five analysis stages,
+The complete public-execution proof requires all nine explicit catalog pieces
+below, each with its original 20-second cap and O1, O2 and original Walk
+prerequisites. `issue-public-execution` now names only its first method; it is
+not an alias for the full proof.
+
+- `issue-public-execution`
+- `issue-public-execution-foreign-terminal-projection-cannot-complete-the-public-result`
+- `issue-public-execution-lost-response-preserves-one-original-and-completed-work-before-lookup`
+- `issue-public-execution-missing-requirements-custom-prompts-pr-and-write-requests-refuse-before-start`
+- `issue-public-execution-public-path-runs-original-full-walk-and-retains-disposal-hold`
+- `issue-public-execution-relocated-host-imports-original-procedure-from-the-shipped-closure`
+- `issue-public-execution-root-projects-the-genuine-terminal-object-through-the-original-child-output`
+- `issue-public-execution-branch-or-missing-route-is-not-inferred-as-whole-problem`
+- `issue-public-execution-own-entry-whole-problem-delegate-original-walk-and-reentry`
+
+Together they use the installed ingress, real Git, compiler, assessment and protocol Ledgers
+with scripted low-level engine/native ports. These tests observe five analysis stages,
 a terminal artifact, one original start, lost-response lookup and completed
 backup/restore. `issue-public-retained-assessment` (15 seconds) admits scratch
 only through the exact compiler/owner/original-capture join and original

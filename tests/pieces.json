@@ -3171,6 +3171,15 @@
       "requires_engine": false
     },
     {
+      "id": "package-build-required-skill-gate-timeout-prevents-retaining-output-and-retry-uses-same-path",
+      "tier": "unit",
+      "selectors": [
+        "test_package.PackageBuild.test_required_skill_gate_timeout_prevents_retaining_output_and_retry_uses_same_path"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "package-build-unconfigured-toolchain-operations-fail",
       "tier": "unit",
       "selectors": [
@@ -5558,8 +5567,79 @@
       "id": "issue-public-execution",
       "tier": "unit",
       "selectors": [
-        "test_issue_public_execution.PublicIssue",
-        "test_issue_public_execution.PublicCompatibility"
+        "test_issue_public_execution.PublicIssue.test_completed_public_original_backup_restore_reuses_all_original_evidence"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-foreign-terminal-projection-cannot-complete-the-public-result",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_foreign_terminal_projection_cannot_complete_the_public_result"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-lost-response-preserves-one-original-and-completed-work-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_lost_response_preserves_one_original_and_completed_work_before_lookup"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-missing-requirements-custom-prompts-pr-and-write-requests-refuse-before-start",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_missing_requirements_custom_prompts_pr_and_write_requests_refuse_before_start"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-public-path-runs-original-full-walk-and-retains-disposal-hold",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_public_path_runs_original_full_walk_and_retains_disposal_hold"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-relocated-host-imports-original-procedure-from-the-shipped-closure",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_relocated_host_imports_original_procedure_from_the_shipped_closure"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-root-projects-the-genuine-terminal-object-through-the-original-child-output",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_root_projects_the_genuine_terminal_object_through_the_original_child_output"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-branch-or-missing-route-is-not-inferred-as-whole-problem",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicCompatibility.test_branch_or_missing_route_is_not_inferred_as_whole_problem"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-own-entry-whole-problem-delegate-original-walk-and-reentry",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicCompatibility.test_own_entry_whole_problem_delegate_original_walk_and_reentry"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -6225,8 +6305,24 @@
       "id": "issue-native-finalizer-preparation",
       "tier": "unit",
       "selectors": [
-        "test_issue_finalization.IssueFinalization.test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate",
-        "test_issue_finalization.IssueFinalization.test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege",
+        "test_issue_finalization.IssueFinalization.test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-fixed-inline-graph-has-literal-hold-no-input-activation-or-generic-privilege",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-new-writer-is-excluded-during-engine-close-and-readonly-hooks-never-mutate",
+      "tier": "unit",
+      "selectors": [
         "test_issue_finalization.IssueFinalization.test_new_writer_is_excluded_during_engine_close_and_readonly_hooks_never_mutate"
       ],
       "timeout_seconds": 10,
@@ -6236,8 +6332,24 @@
       "id": "issue-native-finalizer-preparation-continued",
       "tier": "unit",
       "selectors": [
-        "test_issue_finalization.IssueFinalization.test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses",
-        "test_issue_finalization.IssueFinalization.test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc",
+        "test_issue_finalization.IssueFinalization.test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-generic-helper-context-and-caller-selected-handle-inputs-refuse-before-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-lost-response-keeps-intent-history-and-reconciles-read-only-before-capturing",
+      "tier": "unit",
+      "selectors": [
         "test_issue_finalization.IssueFinalization.test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing"
       ],
       "timeout_seconds": 10,
@@ -6355,7 +6467,15 @@
       "id": "issue-finalized-disposition-source",
       "tier": "unit",
       "selectors": [
-        "test_issue_disposition.FinalizedDisposition.test_closed_private_authority_and_unregistered_public_operation",
+        "test_issue_disposition.FinalizedDisposition.test_closed_private_authority_and_unregistered_public_operation"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-owner-change-after-prepared-intent-preserves-all-remaining-original-files",
+      "tier": "unit",
+      "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_owner_change_after_prepared_intent_preserves_all_remaining_original_files"
       ],
       "timeout_seconds": 10,
@@ -6365,7 +6485,15 @@
       "id": "issue-finalized-disposition-source-continued",
       "tier": "unit",
       "selectors": [
-        "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded",
+        "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-pending-intent-restores-under-append-only-authority-then-disposes-without-reminting",
+      "tier": "unit",
+      "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting"
       ],
       "timeout_seconds": 10,
@@ -6375,7 +6503,15 @@
       "id": "issue-native-finalizer-preparation-recovery",
       "tier": "unit",
       "selectors": [
-        "test_issue_finalization.IssueFinalization.test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal",
+        "test_issue_finalization.IssueFinalization.test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-uncertain-intent-survives-authorized-restore-without-rebinding-original-marker",
+      "tier": "unit",
+      "selectors": [
         "test_issue_finalization.IssueFinalization.test_uncertain_intent_survives_authorized_restore_without_rebinding_original_marker"
       ],
       "timeout_seconds": 10,
@@ -6385,7 +6521,15 @@
       "id": "issue-native-finalizer-preparation-identity",
       "tier": "unit",
       "selectors": [
-        "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract",
+        "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-success-label-cannot-replace-joined-cleanup-or-an-actual-accepted-session",
+      "tier": "unit",
+      "selectors": [
         "test_issue_finalization.IssueFinalization.test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session"
       ],
       "timeout_seconds": 10,
@@ -6404,7 +6548,15 @@
       "id": "issue-finalized-disposition-source-reentry",
       "tier": "unit",
       "selectors": [
-        "test_issue_disposition.FinalizedDisposition.test_success_removes_only_owned_scratch_and_reentry_rechecks_terminal_evidence",
+        "test_issue_disposition.FinalizedDisposition.test_success_removes_only_owned_scratch_and_reentry_rechecks_terminal_evidence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-uncertain-terminal-or-lost-authenticated-read-never-prepares-or-unlinks",
+      "tier": "unit",
+      "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_uncertain_terminal_or_lost_authenticated_read_never_prepares_or_unlinks"
       ],
       "timeout_seconds": 10,
