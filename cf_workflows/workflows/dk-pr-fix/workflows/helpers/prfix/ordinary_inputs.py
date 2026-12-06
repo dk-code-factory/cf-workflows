@@ -125,8 +125,18 @@ def preparation(port, request, controls, *, _actions_root=Path('/actions'), _tim
     Only the original private prepare occurrence may consume this read. All
     source bytes come from the authenticated current capture and owned mount.
     """
+    return _read(port, request, controls, operation='prepare', _actions_root=_actions_root, _timeout=_timeout)
+
+
+def claim(port, request, controls, *, _actions_root=Path('/actions'), _timeout=2.0):
+    """A separate finite current claim read; the preparation parser stays exact."""
+    return _read(port, request, controls, operation='claim', _actions_root=_actions_root, _timeout=_timeout)
+
+
+def _read(port, request, controls, *, operation, _actions_root, _timeout):
     try:
-        rc._require(type(port) is rc.RuntimeComponentPort and port._phase=='execute' and port._operation=='prepare')
+        rc._require(operation in ('prepare', 'claim') and type(port) is rc.RuntimeComponentPort and
+                    port._phase=='execute' and port._operation==operation)
         deadline=port._inspection_deadline(_timeout,require_caller=True)
         owned=rc.strict_json(rc.go_json({'request':request,'controls':controls}))
         before=rc._rpc(port._descriptor,{'operation':'get_current_run'},deadline)

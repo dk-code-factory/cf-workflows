@@ -485,16 +485,21 @@ def _claim_route(ledger, plan, task, fingerprint):
     return invocation, fingerprint, key
 
 
-def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
+def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
     from . import native_controls
-    mounted_controls = native_controls.inspection_only()
-    if mounted_controls or 'agent' in task or 'native_control' in task:
-        if 'agent' in task or 'native_control' in task:
-            native_controls.validate_task(task)
-        raise ValueError('controlled execution remains HOLD pending native applied-evidence proof')
+    ordinary = None
+    if _ordinary_claim is not None:
+        from . import ordinary_claim
+        ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
+    else:
+        mounted_controls = native_controls.inspection_only()
+        if mounted_controls or 'agent' in task or 'native_control' in task:
+            if 'agent' in task or 'native_control' in task:
+                native_controls.validate_task(task)
+            raise ValueError('controlled execution remains HOLD pending native applied-evidence proof')
     from . import alternatives
     if alternatives.role(task):
         raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
@@ -503,7 +508,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         raise ValueError("unsupported strict initial assignment context")
     if supported and 'turns' in inputs and (type(inputs['turns']) is not int or inputs['turns'] != plan['turns']):
         raise ValueError('task native turns differ from strict plan/candidate')
-    snapshot = _snapshot(root, provider, plan)
+    snapshot = ordinary.snapshot() if ordinary is not None else _snapshot(root, provider, plan)
     payload = inputs.get("payload", {})
     candidate_assignment = candidate = None
     if supported:
@@ -517,7 +522,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         supersede(ledger, task, unfinished["id"])
     # Inspect a prospective miss without minting a claim/reservation. Legacy
     # and unavailable private routes keep the original lookup/delivery behavior.
-    prospective = candidate is not None and runtime_port is not None and 'turns' in inputs
+    prospective = ordinary is None and candidate is not None and runtime_port is not None and 'turns' in inputs
     verified = None
     if prospective:
         invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
@@ -525,7 +530,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         verified = initial_runtime.inspect(runtime_port, inputs.get('plan'), key, candidate, plan, task, snapshot, inputs)
     from .initial_reuse import resolve
     current = None
-    if task.get("cacheable", True):
+    if ordinary is None and task.get("cacheable", True):
         current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
                           runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
     if current:
@@ -627,6 +632,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         round_number = ledger.db.execute(
             "SELECT count(*) FROM review_rounds r JOIN claims c ON c.id=r.claim_id "
             "WHERE r.task=? AND r.basis=? AND c.state!='superseded'", (task["id"], basis)).fetchone()[0]
+        if ordinary is not None:
+            ordinary.before_reserve(assignment, key, invocation)
         ledger.reserve("review_cycles", digest([basis, round_number]), plan["limits"]["review_cycles"])
     if task["id"] == "ci_repair":
         require_current(snapshot, "CI repair")
@@ -646,6 +653,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     if task["writes"]:
         writer_lease(root, plan["logical_run"], key, acquire=True)
     with ledger.transaction():
+        if ordinary is not None:
+            ordinary.before_insert(assignment, key, invocation)
         unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
         if unfinished:
             raise ValueError("unfinished logical claim for original task: resume its originating engine execution")
@@ -661,7 +670,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         if basis is not None:
             ledger.db.execute("INSERT INTO review_rounds VALUES(?,?,?)", (key, task["id"], basis))
     return {"claim": key, "invoke": True, "complete": False,
-            "definition": candidate["definition"] if candidate is not None else task["definition"],
+            "definition": ordinary.selector if ordinary is not None else candidate["definition"] if candidate is not None else task["definition"],
             "prompt": prompt, "task_input": task_input, "report": ""}
 
 
