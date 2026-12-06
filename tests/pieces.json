@@ -5564,6 +5564,33 @@
       "requires_engine": true
     },
     {
+      "id": "selected-mounted-preparation-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_preparation.SelectedPreparationGuards"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-preparation-codex",
+      "tier": "component",
+      "selectors": [
+        "test_selected_preparation_component.SelectedPreparation.test_codex_original_compiler_and_assignment_join_authenticated_controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-mounted-preparation-claude-child",
+      "tier": "component",
+      "selectors": [
+        "test_selected_preparation_component.SelectedPreparation.test_claude_child_original_compiler_and_assignment_join_authenticated_controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
