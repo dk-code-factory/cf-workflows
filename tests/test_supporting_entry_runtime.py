@@ -7,6 +7,7 @@ from collections import Counter
 from contextlib import closing
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -32,6 +33,22 @@ def controller_identity(cli,binary):
     return {'commit':COMMIT,'source_fingerprint':FINGERPRINT,'fixture_sources':expected['fixture_sources'],
         'cli_sha256':hashlib.sha256(Path(cli).read_bytes()).hexdigest(),
         'binary_sha256':hashlib.sha256(Path(binary).read_bytes()).hexdigest()}
+
+
+def completed_observation_end(record, snapshot, original_deadline, now_ns):
+    """A bounded completed-result read never renews the original execution."""
+    assert record['status']=='succeeded', 'only a durably succeeded original may receive a new observation caller'
+    assert snapshot['caller_deadline']==original_deadline, 'original execution deadline changed'
+    assert type(now_ns) is int and now_ns>=0
+    return math.nextafter((now_ns+30_000_000_000)/1e9,-math.inf)
+
+
+def incomplete_observation_end(record, snapshot, original_deadline, now_ns):
+    """Incomplete work retains its original bound or stays on an explicit hold."""
+    assert record['status']!='succeeded', 'completed observation uses its own guard'
+    assert snapshot['caller_deadline']==original_deadline, 'original execution deadline changed'
+    assert type(now_ns) is int and now_ns<original_deadline['end_ns'], 'expired incomplete original requires resume authority'
+    return math.nextafter(original_deadline['end_ns']/1e9,-math.inf)
 
 
 class SupportingEngine(main.InstalledMainEngine):
@@ -150,6 +167,45 @@ class SupportingEngine(main.InstalledMainEngine):
         self.assertTrue(saved['attempted']);self.assertEqual(saved['binding']['scope']['skill'],self.entry)
         return saved
 
+    def durable_original(self,workspace,root):
+        database=workspace/'.agent-workflow/state.db'
+        with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:
+            [row]=db.execute('SELECT record,snapshot,status FROM runs WHERE id=?',(root,)).fetchall()
+            family=db.execute('SELECT id,status,record,snapshot,origin_id,generation FROM runs ORDER BY id').fetchall()
+        record=json.loads(row[0])
+        self.assertEqual(record['status'],row[2],'durable original status columns differ')
+        return record,json.loads(row[1]),hashlib.sha256(repr(family).encode()).hexdigest()
+
+    def retained_execution(self,workspace,spec):
+        """Compare semantic DB rows and original event bytes; WAL layout may change."""
+        config=json.loads(spec.read_text())
+        files={name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in (
+            ('helpers',Path(config['log'])),('native',workspace/'.git/cf-fixture/native.jsonl'),
+            ('world',Path(config['world'])))}
+        journals={}
+        state=Path(config['state'])
+        for path in sorted(state.rglob('*.sqlite')):
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
+                names=[row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+                tables={name:db.execute('SELECT * FROM "'+name.replace('"','""')+'" ORDER BY rowid').fetchall() for name in names}
+            journals[str(path.relative_to(state))]=hashlib.sha256(repr(tables).encode()).hexdigest()
+        return {'files':files,'journals':journals}
+
+    def completed_observation(self,installed,workspace,spec,request_id,result,original_deadline,family,execution):
+        binding=self.original(workspace,request_id)
+        record,captured,current_family=self.durable_original(workspace,result['run_id'])
+        self.assertEqual(current_family,family)
+        self.assertEqual(self.retained_execution(workspace,spec),execution)
+        new_end=completed_observation_end(record,captured,original_deadline,time.monotonic_ns())
+        self.assertEqual(self.dispatch(installed,workspace,request_id,new_end),result)
+        after,after_snapshot,after_family=self.durable_original(workspace,result['run_id'])
+        self.assertEqual(after['status'],'succeeded')
+        self.assertEqual(after_snapshot['caller_deadline'],original_deadline)
+        self.assertEqual(after_family,family,'completed observation changed the original family')
+        self.assertEqual(self.original(workspace,request_id),binding,'completed observation replaced the original reservation')
+        self.assertEqual(self.retained_execution(workspace,spec),execution,'completed observation replayed retained execution')
+        return int(new_end*1e9)
+
     def terminal(self,installed,workspace,request_id,deadline):
         root=binding=None
         while True:
@@ -204,18 +260,25 @@ class SupportingEngine(main.InstalledMainEngine):
         [event]=[event for event in json.loads(ack.read_text()) if event['dropped']]
         self.assertEqual(event['root_run_id'],result['run_id'])
         observed=self.observed(workspace,spec,deadline);self.assert_result(result,observed)
-        self.assertEqual(self.dispatch(installed,workspace,request_id,deadline),result)
+        durable,captured,family=self.durable_original(workspace,result['run_id'])
+        original_deadline=captured['caller_deadline']
+        self.assertEqual(durable['status'],'succeeded')
+        self.assertLessEqual(original_deadline['end_ns'],int(deadline*1e9))
+        execution=self.retained_execution(workspace,spec)
+        self.completed_observation(installed,workspace,spec,request_id,result,original_deadline,family,execution)
         self.stop_controller(workspace,controller)
         state=Path(self.environment['XDG_STATE_HOME']);backup=self.base/'completed supporting backup'
         recovery.backup(state,backup);shutil.rmtree(state);recovery.restore(backup,state)
         controller=self.start_controller(workspace,spec)
-        self.assertEqual(self.dispatch(installed,workspace,request_id,deadline),result)
+        restored_observation_end=self.completed_observation(installed,workspace,spec,request_id,result,original_deadline,family,execution)
         self.assertEqual(self.observed(workspace,spec,deadline),observed)
         self.assertEqual(self.git(workspace,'rev-parse','HEAD'),original_head)
         self.assertEqual(snapshot(installed),original_package);self.assertFalse(self.forbidden.exists())
         self.stop_controller(workspace,controller)
         evidence={'host':host,'entry':self.entry,'root':result['run_id'],'original_end_monotonic_ns':int(deadline*1e9),
-            'original_root_bound_seconds':self.root_seconds,'outputs':result['workflow_result']['outputs'],**observed,
+            'original_root_bound_seconds':self.root_seconds,'durable_original_deadline':original_deadline,
+            'completed_observation_caller_end_ns':restored_observation_end,'completed_observation_bound_seconds':30,
+            'immutable_family_sha256':family,'immutable_execution':execution,'outputs':result['workflow_result']['outputs'],**observed,
             'release_qualification':False,'cleanup':'owned_controller_stopped','boundaries':'scripted provider/GitHub/local container boundary'}
         (self.base/(self.profile+' qualification '+host+'.json')).write_text(json.dumps(evidence,indent=2))
         print('supporting_public_evidence '+json.dumps(evidence,sort_keys=True))

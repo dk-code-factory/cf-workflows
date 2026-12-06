@@ -29,6 +29,16 @@ CLI/controller and trusted receipt; runtime approval remains separate. Partial
 remote execution stays held until the rewrite/manual prerequisites qualify.
 There is no implicit `retry-uncertain` authorization in the partial fixture.
 
+Completed-result reads use a new caller bound of at most 30 seconds only after
+both the durable run record and status column say `succeeded`. The captured
+original execution deadline must remain identical. Before and after each read,
+the fixture compares the original reservation, full run-family records and
+snapshots, helper/native log bytes, closed effect state, and every retained
+journal table (including claims and publication effects). Cold restore performs
+the same checks. An incomplete original receives no new observation allowance:
+it uses its original unexpired deadline or remains on an explicit resume hold.
+No new dispatcher call occurs when that incomplete original has expired.
+
 `supporting-public-runtime-source-controls` is a 15-second pure/local prerequisite.
 It checks frozen fixture hashes, original carrier closure and credential redaction,
 native wire shapes, exact closed effect routes and source-preserving deadline

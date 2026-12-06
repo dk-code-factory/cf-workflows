@@ -3,11 +3,12 @@ import copy
 import hashlib
 import importlib.util
 import json
+import sqlite3
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import dk_pr_fix  # noqa: F401 (installed helper source imports)
 from cf_workflows import dk_pr_fix as installed, runtime_package
@@ -68,6 +69,70 @@ class SourceControls(unittest.TestCase):
             changed=copy.deepcopy(request);mutate(changed)
             with self.assertRaises(AssertionError):carrier.retained(changed,'publication_execute')
         with self.assertRaises(AssertionError):carrier.retained(request,'arbitrary-command')
+
+    def test_completed_observation_has_new_bounded_caller_and_unchanged_original_deadline(self):
+        original={'version':1,'clock':'linux-clock-monotonic-v1','end_ns':17,'boot_id':'original-boot'}
+        captured={'caller_deadline':copy.deepcopy(original)}
+        end=fixture.completed_observation_end({'status':'succeeded'},captured,original,1_000_000_000)
+        self.assertGreater(int(end*1e9),1_000_000_000)
+        self.assertLessEqual(int(end*1e9),31_000_000_000)
+        self.assertEqual(captured['caller_deadline'],original)
+        for status in ('running','waiting','failed','canceled','needs_attention','skipped'):
+            with self.subTest(status=status),self.assertRaisesRegex(AssertionError,'durably succeeded'):
+                fixture.completed_observation_end({'status':status},captured,original,1_000_000_000)
+        changed=copy.deepcopy(captured);changed['caller_deadline']['end_ns']+=1
+        with self.assertRaisesRegex(AssertionError,'deadline changed'):
+            fixture.completed_observation_end({'status':'succeeded'},changed,original,1_000_000_000)
+        with self.assertRaisesRegex(AssertionError,'expired incomplete'):
+            fixture.incomplete_observation_end({'status':'waiting'},captured,original,1_000_000_000)
+        self.assertLessEqual(int(fixture.incomplete_observation_end({'status':'waiting'},captured,original,1)*1e9),17)
+
+    def test_completed_observation_retains_real_family_logs_claims_and_effect_rows(self):
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);workspace=root/'target';engine=workspace/'.agent-workflow';engine.mkdir(parents=True)
+            state=root/'state';state.mkdir();private=workspace/'.git/cf-fixture';private.mkdir(parents=True)
+            helpers=root/'helpers.jsonl';helpers.write_text('original helper\n')
+            native=private/'native.jsonl';native.write_text('original native\n')
+            world=private/'world.json';world.write_text('original closed effect\n')
+            spec=root/'spec.json';spec.write_text(json.dumps({'state':str(state),'log':str(helpers),'world':str(world)}))
+            original={'version':1,'clock':'linux-clock-monotonic-v1','end_ns':1,'boot_id':'original-boot'}
+            dbpath=engine/'state.db';journal=state/'run.sqlite'
+            with closing(sqlite3.connect(dbpath)) as db,db:
+                db.execute('CREATE TABLE runs(id,status,record,snapshot,origin_id,generation)')
+                for ident in ('original-root','original-child'):
+                    db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?)',(ident,'succeeded',json.dumps({'status':'succeeded'}),json.dumps({'caller_deadline':original}),'original-root',1))
+            with closing(sqlite3.connect(journal)) as db,db:
+                db.execute('CREATE TABLE claims(id,state,agent)');db.execute("INSERT INTO claims VALUES('original','complete','agent-original')")
+                db.execute('CREATE TABLE publication_intents(id,state)');db.execute("INSERT INTO publication_intents VALUES('effect-original','applied')")
+            case=fixture.SupportingEngine();case.original=Mock(return_value={'original':'reservation'})
+            result={'run_id':'original-root','status':'complete'}
+            _,_,family=case.durable_original(workspace,'original-root');execution=case.retained_execution(workspace,spec)
+            case.dispatch=Mock(return_value=result)
+            end=case.completed_observation(Path('/install'),workspace,spec,'request',result,original,family,execution)
+            self.assertGreater(end,1);case.dispatch.assert_called_once()
+            def mutate_database(path,statement):
+                with closing(sqlite3.connect(path)) as db,db:db.execute(statement)
+                return result
+            for name,mutation in [
+                ('family',lambda:mutate_database(dbpath,"UPDATE runs SET generation=2 WHERE id='original-child'")),
+                ('helper',lambda:(helpers.write_text('replayed helper'),result)[1]),
+                ('native',lambda:(native.write_text('replayed native'),result)[1]),
+                ('claim',lambda:mutate_database(journal,"UPDATE claims SET agent='replacement'")),
+                ('effect',lambda:mutate_database(journal,"INSERT INTO publication_intents VALUES('duplicate','applied')")),
+            ]:
+                dbbytes=dbpath.read_bytes();journalbytes=journal.read_bytes()
+                helperbytes=helpers.read_bytes();nativebytes=native.read_bytes()
+                case.dispatch=Mock(side_effect=lambda *args,**kwargs:mutation())
+                with self.subTest(injury=name),self.assertRaises(AssertionError):
+                    case.completed_observation(Path('/install'),workspace,spec,'request',result,original,family,execution)
+                dbpath.write_bytes(dbbytes);journal.write_bytes(journalbytes);helpers.write_bytes(helperbytes);native.write_bytes(nativebytes)
+            mutate_database(dbpath,"UPDATE runs SET status='waiting',record='{\"status\":\"waiting\"}' WHERE id='original-root'")
+            _,_,incomplete_family=case.durable_original(workspace,'original-root')
+            case.dispatch=Mock(side_effect=AssertionError('must not dispatch expired incomplete work'))
+            with self.assertRaisesRegex(AssertionError,'durably succeeded'):
+                case.completed_observation(Path('/install'),workspace,spec,'request',result,original,incomplete_family,execution)
+            case.dispatch.assert_not_called()
 
     def report(self,assignment,root):
         baseline=load('supporting_base_reports',fixture.main.FIXTURES/'reports.py')
