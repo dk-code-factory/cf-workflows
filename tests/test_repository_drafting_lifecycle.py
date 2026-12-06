@@ -132,7 +132,10 @@ class RepositoryCheckpoints(RepositoryCase):
 class RepositoryAssociations(RepositoryCase):
     def test_original_assignment_native_submission_and_accepted_rows_are_one_current_chain(self):
         claimed=self.invoke('claim',{'task':self.task_id})['result']['output'];accepted=self.deliver_native(claimed)
-        with Ledger(self.root,self.plan['logical_run'],None) as ledger:
+        # Match the repository writer's canonical DELETE representation while
+        # retaining this independent corruption connection across helper calls.
+        with Ledger(self.root,self.plan['logical_run'],None,journal_mode='DELETE') as ledger:
+            self.assertEqual(ledger.db.execute('PRAGMA journal_mode').fetchone()[0], 'delete')
             original={table:[tuple(row) for row in ledger.db.execute('SELECT * FROM '+table)]
                 for table in ('claims','submissions','accepted_reports')}
             for injury in ('claim-agent','submission-agent','accepted-agent','assignment','report-contract','preferences','missing-wrapper'):
