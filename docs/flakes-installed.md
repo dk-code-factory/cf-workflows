@@ -14,10 +14,23 @@ settled with original `status: incomplete` and `complete: false`; saved observat
 There is no invented application readiness output. The original graph still owns
 read-only evidence collection and checking of any native report.
 
-`installed-flakes-original-presets` runs nine scripted-port tests with a
-15-second bound and requires only repository Python dependencies. It checks both
-generated host envelopes, repository admission, bounded options and narrowing,
-saved observations, refusal, typed results and original-attempt backup/restore.
+The complete scripted-port adapter proof requires all nine explicit pieces
+below, each with its original 15-second bound and repository Python dependencies.
+`installed-flakes-original-presets` now names only its first method.
+
+- `installed-flakes-original-presets`
+- `installed-flakes-original-presets-generated-codex-and-claude-envelopes-retain-original-scan`
+- `installed-flakes-original-presets-invalid-original-options-selections-custom-inputs-and-authority-refuse-before-start`
+- `installed-flakes-original-presets-lost-ack-backup-restore-reuses-original-before-mutable-scan-preflight`
+- `installed-flakes-original-presets-missing-evidence-settles-as-original-blocker-without-completion`
+- `installed-flakes-original-presets-original-scan-options-targets-and-distinct-outputs-are-retained`
+- `installed-flakes-original-presets-outputs-cannot-invent-readiness-verification-or-waiver`
+- `installed-flakes-original-presets-repository-target-needs-no-fabricated-pr-identity`
+- `installed-flakes-original-presets-saved-page-is-original-unverified-selection-without-scan-options`
+
+Together they check both generated host envelopes, repository admission, bounded
+options and narrowing, saved observations, refusal, typed results and
+original-attempt backup/restore.
 The separate original helper tests establish exact-attempt evidence and Registry
 behavior. Genuine installed helper/native execution, both-host recovery repeats
 and live GitHub conformance remain pending; this adapter proof claims none.

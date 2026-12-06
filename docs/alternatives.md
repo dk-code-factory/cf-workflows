@@ -566,9 +566,18 @@ not an alias for the full proof.
 Together they use the installed ingress, real Git, compiler, assessment and protocol Ledgers
 with scripted low-level engine/native ports. These tests observe five analysis stages,
 a terminal artifact, one original start, lost-response lookup and completed
-backup/restore. `issue-public-retained-assessment` (15 seconds) admits scratch
-only through the exact compiler/owner/original-capture join and original
-alignment schema; foreign subjects, uncertain owners and unsafe files refuse.
+backup/restore. The complete retained-assessment proof requires all four explicit
+pieces below, each with its original 15-second cap. The old
+`issue-public-retained-assessment` ID now names only its first method.
+
+- `issue-public-retained-assessment`
+- `issue-public-retained-assessment-extra-assessment-table-and-nonprivate-directory-refuse-retention`
+- `issue-public-retained-assessment-original-owned-assessment-tables-classifier-and-purposes-are-complete`
+- `issue-public-retained-assessment-uncertain-original-owner-and-unowned-scratch-cannot-be-adopted`
+
+Together they admit scratch only through the exact compiler/owner/original-capture
+join and original alignment schema; foreign subjects, uncertain owners and unsafe
+files refuse.
 Recovery retains that scratch while disposal is held. These component results
 do not qualify the real controller/native boundary, provider conformance or
 runnable/parity claims. The public graph contains no disposal job: actual
@@ -613,11 +622,23 @@ never reads an allowance from the payload. Git uses the existing bounded pipe
 reader and process-group cleanup. Expired work rolls back a pending protocol or
 assessment transaction; uncertainty already journaled stays retained.
 
-`issue-original-caller-deadline` (15 seconds; engine dbb2de17, shared decoder and
-issue public graph prerequisites) proves original-scope/type refusal, bounded
-RPC reads, a real Git descendant timeout, SQLite writer contention, no renewed
-window and historical absence behavior. Scripted engine-envelope tests establish
-the consumer contract; a genuine opt-in engine/helper run remains required.
+The complete original-caller deadline proof requires all seven explicit pieces
+below, each with its original 15-second cap and engine dbb2de17, shared decoder
+and issue public graph prerequisites. `issue-original-caller-deadline` now names
+only its first method.
+
+- `issue-original-caller-deadline`
+- `issue-original-caller-deadline-expired-or-foreign-carrier-rejects-before-issue-scratch-or-rpc`
+- `issue-original-caller-deadline-expiry-rolls-back-the-helper-result-and-retains-original-uncertainty`
+- `issue-original-caller-deadline-git-descendants-are-terminated-within-the-existing-original-caller-end`
+- `issue-original-caller-deadline-git-fixture-setup-delay-precedes-the-original-command-end`
+- `issue-original-caller-deadline-private-carrier-clips-every-authenticated-read-and-stays-out-of-payload`
+- `issue-original-caller-deadline-sqlite-wait-uses-original-end-and-cannot-renew-it`
+
+Together they check original-scope/type refusal, bounded RPC reads, a real Git
+descendant timeout, SQLite writer contention, no renewed window and historical
+absence behavior. Scripted engine-envelope tests establish the consumer contract;
+a genuine opt-in engine/helper run remains required.
 
 
 The original staged child continues to expose its status string and also forwards

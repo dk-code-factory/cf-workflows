@@ -5648,7 +5648,34 @@
       "id": "issue-public-retained-assessment",
       "tier": "unit",
       "selectors": [
-        "test_issue_public_execution.PublicRecoveryAdmission"
+        "test_issue_public_execution.PublicRecoveryAdmission.test_assessment_requires_original_bound_owner_and_repository_subject"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-extra-assessment-table-and-nonprivate-directory-refuse-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_extra_assessment_table_and_nonprivate_directory_refuse_retention"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-original-owned-assessment-tables-classifier-and-purposes-are-complete",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_original_owned_assessment_tables_classifier_and_purposes_are_complete"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-uncertain-original-owner-and-unowned-scratch-cannot-be-adopted",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_uncertain_original_owner_and_unowned_scratch_cannot_be_adopted"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -5669,7 +5696,61 @@
       "id": "issue-original-caller-deadline",
       "tier": "unit",
       "selectors": [
-        "test_issue_public_execution.IssueCallerDeadline"
+        "test_issue_public_execution.IssueCallerDeadline.test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-expired-or-foreign-carrier-rejects-before-issue-scratch-or-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_expired_or_foreign_carrier_rejects_before_issue_scratch_or_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-expiry-rolls-back-the-helper-result-and-retains-original-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_expiry_rolls_back_the_helper_result_and_retains_original_uncertainty"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-git-descendants-are-terminated-within-the-existing-original-caller-end",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_git_descendants_are_terminated_within_the_existing_original_caller_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-git-fixture-setup-delay-precedes-the-original-command-end",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_git_fixture_setup_delay_precedes_the_original_command_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-private-carrier-clips-every-authenticated-read-and-stays-out-of-payload",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_private_carrier_clips_every_authenticated_read_and_stays_out_of_payload"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-sqlite-wait-uses-original-end-and-cannot-renew-it",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_sqlite_wait_uses_original_end_and_cannot_renew_it"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -5902,7 +5983,115 @@
       "id": "installed-workflow-caller-owned-wait",
       "tier": "unit",
       "selectors": [
-        "test_installed_workflow_wait.WorkflowWait"
+        "test_installed_workflow_wait.WorkflowWait.test_cancelled_changed_wait_preserves_original_for_later_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-changed-end-or-cancellation-does-not-receive-another-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_changed_end_or_cancellation_does_not_receive_another_wait"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-consumed-gate-history-does-not-end-active-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_consumed_gate_history_does_not_end_active_wait"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-failed-wait-preserves-original-attempt-for-lookup-without-new-start",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_failed_wait_preserves_original_attempt_for_lookup_without_new_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-historical-bridge-without-wait-preserves-status-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_historical_bridge_without_wait_preserves_status_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-intermediate-changes-wait-until-terminal-then-read-result-independently",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_intermediate_changes_wait_until_terminal_then_read_result_independently"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-later-foreign-status-or-gate-refuses-before-result",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_later_foreign_status_or_gate_refuses_before_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-pending-input-returns-promptly-and-keeps-final-result-and-gate-checks",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_pending_input_returns_promptly_and_keeps_final_result_and_gate_checks"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-quiescent-root-does-not-wait-for-another-change",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_quiescent_root_does_not_wait_for_another_change"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-terminal-wait-does-not-replace-independent-result-validation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_terminal_wait_does_not_replace_independent_result_validation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-unchanged-wait-expires-at-same-original-end-without-result-or-restart",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_unchanged_wait_expires_at_same_original_end_without_result_or_restart"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-wait-observation-cannot-replace-the-original-identity-or-run",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_wait_observation_cannot_replace_the_original_identity_or_run"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-wait-uses-only-the-original-workflow-and-run-then-reads-result",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_wait_uses_only_the_original_workflow_and_run_then_reads_result"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -5979,7 +6168,79 @@
       "id": "installed-flakes-original-presets",
       "tier": "unit",
       "selectors": [
-        "test_installed_flakes.PublicFlakes"
+        "test_installed_flakes.PublicFlakes.test_changed_original_inputs_or_retained_scan_refuse_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-generated-codex-and-claude-envelopes-retain-original-scan",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_generated_codex_and_claude_envelopes_retain_original_scan"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-invalid-original-options-selections-custom-inputs-and-authority-refuse-before-start",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_invalid_original_options_selections_custom_inputs_and_authority_refuse_before_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-lost-ack-backup-restore-reuses-original-before-mutable-scan-preflight",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_lost_ack_backup_restore_reuses_original_before_mutable_scan_preflight"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-missing-evidence-settles-as-original-blocker-without-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_missing_evidence_settles_as_original_blocker_without_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-original-scan-options-targets-and-distinct-outputs-are-retained",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_original_scan_options_targets_and_distinct_outputs_are_retained"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-outputs-cannot-invent-readiness-verification-or-waiver",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_outputs_cannot_invent_readiness_verification_or_waiver"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-repository-target-needs-no-fabricated-pr-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_repository_target_needs_no_fabricated_pr_identity"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-saved-page-is-original-unverified-selection-without-scan-options",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_saved_page_is_original_unverified_selection_without_scan_options"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
