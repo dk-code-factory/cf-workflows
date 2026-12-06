@@ -5412,6 +5412,34 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "native-control-materialization",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_materialization.Materialization"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-materialization-reconstruction",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_materialization.Reconstruction"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-materialization-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_materialization.Compatibility",
+        "test_native_control_materialization.Selection"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

@@ -422,6 +422,69 @@ NATIVE_CONTROL_OPERATIONS = [{
 }]
 
 
+NATIVE_MODEL_OPERATIONS = [{'action': 'set',
+  'document': 'workflows/native.yml',
+  'path': ['jobs', 'initial', 'if'],
+  'value': {'$join': {'separator': '',
+                      'items': ["${{ inputs.mode == 'initial' and ",
+                                {'$join': {'separator': ' and ',
+                                           'items': {'$each': {'source': 'occurrences',
+                                                               'as': 'occurrence',
+                                                               'value': 'inputs.task_input.task.id != '
+                                                                        "'@@occurrence.id@@'"}}}},
+                                ' }}']}}},
+ {'for_each': 'occurrences',
+  'as': 'occurrence',
+  'operations': [{'action': 'set',
+                  'document': 'workflows/native.yml',
+                  'path': ['jobs', '@@occurrence.job@@'],
+                  'value': {'if': "${{ inputs.mode == 'initial' and inputs.task_input.task.id == "
+                                  "'@@occurrence.id@@' }}",
+                            'steps': [{'id': 'task',
+                                       'uses': 'agent/run',
+                                       'with': {'agent': {'select': '${{ inputs.definition }}',
+                                                          'definitions': {'@@occurrence.selector@@': '@@occurrence.role@@'}},
+                                                'turns': '${{ inputs.turns }}',
+                                                'prompt': '${{ inputs.prompt }}',
+                                                'input': '${{ inputs.task_input }}',
+                                                'output': {'format': 'json',
+                                                           'repair-attempts': 0,
+                                                           'schema': 'task-report'},
+                                                'model': {'$value': 'occurrence.model'}},
+                                       'continue-on-error': True}],
+                            'outputs': {'agent': '${{ steps.task.outputs.agent }}',
+                                        'report': '${{ steps.task.outputs.structured }}',
+                                        'status': '${{ steps.task.status }}',
+                                        'error': '${{ steps.task.error }}',
+                                        'failure_class': '${{ steps.task.failure_class }}',
+                                        'unsafe_failure_class': '${{ steps.task.unsafe_failure_class }}'}}},
+                 {'action': 'append',
+                  'document': 'workflows/native.yml',
+                  'path': ['jobs', 'accept', 'needs'],
+                  'value': '@@occurrence.job@@'},
+                 {'action': 'set',
+                  'document': 'workflows/native.yml',
+                  'path': ['jobs', 'accept', 'steps', 0, 'with', 'payload', 'results', '@@occurrence.job@@'],
+                  'value': {'status': '${{ needs.@@occurrence.job@@.status }}',
+                            'output': '${{ needs.@@occurrence.job@@.outputs }}'}}]},
+ {'action': 'set',
+  'document': 'workflows/native.yml',
+  'path': ['jobs', 'accept', 'if'],
+  'value': {'$join': {'separator': '',
+                      'items': ["${{ needs.initial.status != 'failed' and needs.initial.status != "
+                                "'needs_attention' and needs.retry.status != 'failed' and needs.retry.status "
+                                "!= 'needs_attention' and needs.checklist.status != 'failed' and "
+                                "needs.checklist.status != 'needs_attention'",
+                                {'$join': {'separator': '',
+                                           'items': {'$each': {'source': 'occurrences',
+                                                               'as': 'occurrence',
+                                                               'value': ' and '
+                                                                        'needs.@@occurrence.job@@.status != '
+                                                                        "'failed' and "
+                                                                        'needs.@@occurrence.job@@.status != '
+                                                                        "'needs_attention'"}}}},
+                                ' }}']}}}]
+
 def _native_control_assets(record, original_files):
     """Derive effort source assets only; this draft grants no execution authority.
 
@@ -474,8 +537,8 @@ def _native_control_assets(record, original_files):
                     graph[name]['sha256'] != actual[name]):
                 raise ValueError('native control template source differs')
         recipe = graph[NATIVE_CONTROL_RECIPE]['document']
-        if recipe != {'schema_version': 1, 'kind': 'native_control_materialization',
-                      'operations': NATIVE_CONTROL_OPERATIONS}:
+        if recipe != {'schema_version': 2, 'kind': 'native_control_materialization',
+                      'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS}:
             raise ValueError('unsupported native control recipe')
         documents = {'workflows/native.yml': copy.deepcopy(graph['workflows/native.yml']['document'])}
         definitions = documents['workflows/native.yml']['jobs']['initial']['steps'][0]['with']['agent']['definitions']
@@ -532,7 +595,7 @@ def _native_control_assets(record, original_files):
                 'base_sha256': actual[base_path], 'requested': copy.deepcopy(requested), 'selector': selector,
                 'definition_path': path, 'definition_sha256': hashlib.sha256(derived).hexdigest()}})
         if assets:
-            changed = skill_installation._materialize(documents, recipe['operations'], {'definitions': definitions})
+            changed = skill_installation._materialize(documents, recipe['effort_operations'], {'definitions': definitions})
             if changed != {'workflows/native.yml'}:
                 raise ValueError('native control recipe changed foreign documents')
             assets['workflows/native.yml'] = (0o644, skill_installation._json(documents['workflows/native.yml']))
@@ -548,6 +611,61 @@ def _native_control_assets(record, original_files):
         return {'assets': assets, 'bindings': bindings, 'definitions': definitions, 'manifest': manifest}
     except (KeyError, TypeError, IndexError, AttributeError) as error:
         raise ValueError('invalid native control source or preparation') from error
+
+
+def _native_model_assets(record, files, effort_assets, bindings):
+    """Apply the closed checked recipe to literal original model occurrences."""
+    plan = skills.prepared_session_plan(record)
+    if any(row['skills'] for row in plan['occurrences']):
+        raise ValueError('selected native control materialization remains HOLD')
+    graph = admission.load_json(files['skill-graph.json'][1])
+    for name in ('workflows/native.yml', NATIVE_CONTROL_RECIPE):
+        if (set(graph[name]) != {'sha256', 'document'} or
+                graph[name]['sha256'] != hashlib.sha256(files[name][1]).hexdigest()):
+            raise ValueError('native control template source differs')
+    recipe = graph[NATIVE_CONTROL_RECIPE]['document']
+    if recipe != {'schema_version': 2, 'kind': 'native_control_materialization',
+                  'effort_operations': NATIVE_CONTROL_OPERATIONS, 'model_operations': NATIVE_MODEL_OPERATIONS}:
+        raise ValueError('unsupported native control recipe')
+    native = copy.deepcopy(graph['workflows/native.yml']['document'])
+    original_initial = copy.deepcopy(native['jobs']['initial'])
+    assets = dict(effort_assets)
+    if 'workflows/native.yml' in assets:
+        native = admission.load_json(assets['workflows/native.yml'][1])
+    components, occurrences, jobs = [], [], set(native['jobs'])
+    hashes = {}
+    for row in bindings:
+        control = row['native_control']; model = control['requested'].get('model')
+        job = 'initial'
+        if model is not None:
+            full = admission.digest(row['occurrence'])
+            if (not isinstance(full, str) or len(full) != 64 or
+                    any(c not in '0123456789abcdef' for c in full) or
+                    (full in hashes and hashes[full] != row['occurrence'])):
+                raise ValueError('native control model hash collision')
+            hashes[full] = row['occurrence']
+            job = 'initial_' + full[:20]
+            if job in jobs:
+                raise ValueError('native control model job collision')
+            jobs.add(job)
+            occurrences.append({'id': row['occurrence'], 'job': job, 'model': model,
+                'selector': control['selector'], 'role': control['definition_path'].removeprefix('workflows/')})
+        components.append({'occurrence': row['occurrence'], 'workflow': 'workflows/native.yml',
+                           'job': job, 'step': 1, 'model': model})
+    if occurrences:
+        documents = {'workflows/native.yml': native}
+        changed = skill_installation._materialize(documents, recipe['model_operations'], {'occurrences': occurrences})
+        if changed != {'workflows/native.yml'}:
+            raise ValueError('native control model recipe changed foreign documents')
+        for occurrence in occurrences:
+            expected = copy.deepcopy(original_initial)
+            expected['if'] = "${{ inputs.mode == 'initial' and inputs.task_input.task.id == '" + occurrence['id'] + "' }}"
+            expected['steps'][0]['with']['model'] = occurrence['model']
+            expected['steps'][0]['with']['agent']['definitions'] = {occurrence['selector']: occurrence['role']}
+            if native['jobs'][occurrence['job']] != expected:
+                raise ValueError('native control original initial template differs')
+        assets['workflows/native.yml'] = (0o644, skill_installation._json(native))
+    return assets, components
 
 
 def stage_native_controls(prepared, source_root, retained_root):
@@ -622,17 +740,21 @@ def stage_native_controls(prepared, source_root, retained_root):
                 'selector': role, 'definition_path': path, 'definition_sha256': base}
         bindings.append({'task': task['id'], 'occurrence': occurrences[task['id']], 'adapter': task['adapter'],
                          'assignment_sha256': task['assignment_sha256'], 'native_control': control})
-    manifest = {'schema_version': 1, 'kind': 'native_control_specialization', 'execution_authority': False,
+    assets, components = _native_model_assets(record, files, assets, bindings)
+    manifest = {'schema_version': 2, 'kind': 'native_control_specialization', 'execution_authority': False,
         'prepared_digest': prepared['prepared_digest'],
         'source_closure_sha256': hashlib.sha256(files['closure.json'][1]).hexdigest(),
         'source_files': _records(files), 'assets': _records(assets),
-        'draft': None if draft is None else draft['manifest'], 'bindings': bindings}
+        'draft': None if draft is None else draft['manifest'], 'bindings': bindings,
+        'components': components, 'controlled_contract': None}
     manifest['key'] = admission.digest(manifest)
     if len(admission.canonical(manifest)) > 1 << 20:
         raise ValueError('native control manifest bound exceeded')
+    if any(name.startswith(consumer.ORIGINALS) or name == consumer.MANIFEST for name in files):
+        raise ValueError('native control originals collide with source')
     changed = dict(files)
     for name in ('closure.json', 'workflows/native.yml'):
-        changed[consumer.ORIGINALS + name.split('/')[-1]] = files[name]
+        changed[consumer.ORIGINALS + name] = files[name]
     changed.update(assets)
     changed[consumer.MANIFEST] = (0o644, admission.canonical(manifest))
     parent = safe_directory(retained / 'packages')
