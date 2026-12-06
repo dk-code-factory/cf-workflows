@@ -1,0 +1,118 @@
+"""Opt-in genuine native component; exact engine/assets must be frozen first.
+
+This intentionally consumes an explicit reviewed tuple. Missing prerequisites
+are incomplete coverage, and the piece runner must reject skipped selectors.
+Public CF claim/report acceptance remains held regardless of this component.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts.build_selected_native_packet import freeze
+
+ENGINE_COMPONENT_FILES = {
+    'pkg/clirunner/cf_selected_native_component_test.go':
+        '0404db44aa09f37322e439c628df109da0fc2480ccf88e169a847240110bc93a',
+    'pkg/clirunner/cf_selected_native_gateway_test.go':
+        'c96f35def8de6233831f12aa278ea1201bfb3cbc2cdeceaf5bf0787913f0cdc2',
+}
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        while data := stream.read(1 << 20):
+            h.update(data)
+    return h.hexdigest()
+
+
+class SelectedStockNative(unittest.TestCase):
+    def test_codex_original_invocation_continuation_sibling_verifier_and_recovery(self):
+        self.qualify(False, False)
+
+    def test_claude_required_child_continuation_sibling_verifier_and_recovery(self):
+        self.qualify(True, False)
+
+    def test_codex_consumed_attempt_preserves_original_uncertainty(self):
+        self.qualify(False, True)
+
+    def test_claude_consumed_child_preserves_original_uncertainty(self):
+        self.qualify(True, True)
+
+    def qualify(self, child, unknown):
+        name = os.environ.get('CF_SELECTED_NATIVE_TUPLE')
+        if not name:
+            self.skipTest('requires separately frozen stock-native engine component tuple')
+        path = Path(name)
+        self.assertEqual(digest(path), os.environ.get('CF_SELECTED_NATIVE_TUPLE_SHA256'))
+        tuple_ = json.loads(path.read_bytes())
+        self.assertEqual(tuple_['kind'], 'cf-selected-stock-native-component-tuple-v1')
+        self.assertEqual(tuple_['version'], 1)
+        self.assertEqual(tuple_['component_files'], ENGINE_COMPONENT_FILES)
+        self.assertIs(tuple_['engine']['dirty'], False)
+        self.assertEqual(tuple_['bounds'], {'native_seconds': 45, 'parent_turns': 8,
+            'child_turns': 2, 'child_calls': 1, 'reader_seconds': 2, 'caller_seconds': 15})
+        for artifact in ('probe', 'assets'):
+            self.assertEqual(digest(tuple_[artifact]['path']), tuple_[artifact]['sha256'])
+        assets = json.loads(Path(tuple_['assets']['path']).read_bytes())
+        self.assertIs(assets['lock_sri_verified'], True)
+        self.assertIs(assets['closure_read_only'], True)
+        self.assertEqual(assets['sdk_receipt_sha256'],
+            '913f25ad135c01737e584223148194b5d6d9ddb4b4dca815f6870232b659a5d9')
+        method = ('TestCFSelectedStockNativeClaudeConsumedChildRecoveryHold' if child else
+            'TestCFSelectedStockNativeCodexConsumedAttemptRecoveryHold') if unknown else (
+            'TestCFSelectedStockNativeClaudeChildLifecycle' if child else
+            'TestCFSelectedStockNativeCodexLifecycle')
+        # Packet generation is structural fixture preparation. It cannot invoke
+        # the native binary; the separately frozen probe supplies only the
+        # configured component prerequisite used by the original fixture.
+        with tempfile.TemporaryDirectory(prefix='cf-native-packet-') as directory, \
+                tempfile.TemporaryDirectory(prefix='cf-nat-', dir='/tmp') as sockets:
+            base = Path(directory)
+            with patch.dict(os.environ, CF_PLAN_ENGINE=tuple_['probe']['path']):
+                packet = freeze(base / 'packet', child=child)
+            evidence = base / 'evidence'
+            env = {**os.environ, 'TMPDIR': sockets,
+                'PATH': str(Path(assets['node']['path']).parent) + os.pathsep + os.environ['PATH'],
+                'AW_CF_NATIVE_PACKET': str(base / 'packet/native-packet.json'),
+                'AW_CF_NATIVE_PACKET_SHA': packet['sha256'],
+                'AW_CF_NATIVE_ASSETS': tuple_['assets']['path'],
+                'AW_CF_NATIVE_ASSETS_SHA': tuple_['assets']['sha256'],
+                'AW_CF_NATIVE_ENGINE_COMMIT': tuple_['engine']['commit'],
+                'AW_CF_NATIVE_ENGINE_FINGERPRINT': tuple_['engine']['source_fingerprint'],
+                'AW_CF_NATIVE_EVIDENCE': str(evidence)}
+            observed = subprocess.run([tuple_['probe']['path'], '-test.run=^' + method + '$',
+                '-test.count=1', '-test.timeout=47s', '-test.v'], env=env,
+                capture_output=True, text=True, timeout=49)
+            self.assertEqual(observed.returncode, 0, observed.stdout + observed.stderr)
+            self.assertNotIn('SKIP', observed.stdout)
+            self.assertIn('--- PASS: ' + method, observed.stdout)
+            report = json.loads((evidence / (method + '.json')).read_bytes())
+            self.assertEqual(report['engine']['commit'], tuple_['engine']['commit'])
+            self.assertEqual(report['engine']['source_fingerprint'], tuple_['engine']['source_fingerprint'])
+            self.assertEqual(report['engine']['dirty'], 'false')
+            self.assertEqual(report['packet_sha256'], packet['sha256'])
+            self.assertEqual(report['asset_manifest_sha256'], tuple_['assets']['sha256'])
+            self.assertEqual(report['native_component_limit_seconds'], 45)
+            self.assertEqual(report['execution_authority'], 'none')
+            self.assertEqual(report['application_acceptance'], 'not_executed')
+            self.assertEqual(report['live_provider_calls'], 0)
+            self.assertIs(report['actual_container'], False)
+            if unknown:
+                self.assertIs(report['original_worker']['skill_turn_uncertain'], True)
+                self.assertIs(report['fresh_worker']['skill_turn_uncertain'], True)
+                self.assertEqual(report['fresh_worker']['remaining_turns'], 7)
+                self.assertIs(report['usage']['summary']['complete'], False)
+            else:
+                self.assertEqual(len(report['workers_before']), 1)
+                self.assertEqual(len(report['workers_after']), 3)
+                self.assertEqual(len(report['original_messages']), 2)
+                self.assertIs(report['gateway']['verifier_saw_original_finding'], True)
+            print(json.dumps({'kind': 'cf-selected-stock-native-component-result-v1',
+                'required_child': child, 'consumed_uncertainty': unknown,
+                'component_tuple_sha256': digest(path), 'record': report}, sort_keys=True))
