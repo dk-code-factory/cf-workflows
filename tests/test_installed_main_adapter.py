@@ -299,8 +299,10 @@ class MainAdmission(MainCase):
         self.assertEqual(self.engine.calls['start'], 0)
         self.context['request']['inputs'].pop('invocation')
         for skill, expected in (
-                ('dk-pr-review', {'path': 'target.procedure', 'message':
-                    'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message'}),
+                # Review has its own public route. This engine still identifies
+                # only main.yml/dk-pr-fix, so its cross-entry binding must fail.
+                ('dk-pr-review', {'path': 'installed_workflow',
+                    'message': 'derived package changed protected identity'}),
                 ('dk-pr-feedback-reply', {'path': 'installed_workflow',
                     'message': 'derived package changed protected identity'})):
             self.context['skill'] = self.context['scope']['skill'] = skill
