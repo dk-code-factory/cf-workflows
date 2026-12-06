@@ -41,6 +41,11 @@ def stage(destination, *, source=package.ROOT, modules=None):
         if path.is_symlink() or not stat.S_ISREG(path.stat().st_mode):
             raise package.PackageError(str(path), 'runtime source must be a regular file')
         (target / path.name).write_bytes(path.read_bytes())
+    # The captured host loader executes in memory (captured: paths), so its
+    # finite pure codecs must be ordinary declared host bytes, not disk imports.
+    from .helper_sources import NAMES
+    codecs = {name: (source / ('workflows/helpers/prfix/' + name + '.py')).read_bytes() for name in NAMES}
+    (target / '_retained_helper_sources.py').write_text('SOURCES = ' + repr(codecs) + '\n')
     if not (target / 'installed_dispatch.py').is_file():
         raise package.PackageError('installed_dispatch.py', 'canonical dispatcher source is missing')
     bootstrap = modules / 'bootstrap'
