@@ -978,7 +978,7 @@ def _assignment_contract(root, plan, task, claim):
     return assignment
 
 
-def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None):
+def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ordinary_source=None):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
     from .responses import check_feedback, retain_feedback, role as feedback_role
@@ -986,6 +986,11 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None):
     claim = _active(_claim(ledger, inputs["claim"]))
     task = _task(plan, claim["task"])
     ordinary = None
+    if _ordinary_source is not None:
+        from . import ordinary_baseline_applied
+        if _ordinary_applied is not None:
+            raise ValueError('ordinary acceptance permits cannot be combined')
+        ordinary = ordinary_baseline_applied._validate(_ordinary_source, root, ledger, plan, inputs, claim)
     if 'native_control' in task or 'agent' in task:
         if _ordinary_applied is None:
             raise ValueError('controlled acceptance remains HOLD pending native applied-evidence proof')
@@ -993,6 +998,10 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None):
         ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
     elif _ordinary_applied is not None:
         raise ValueError('ordinary applied proof requires its original controlled task')
+    elif ordinary is None:
+        from . import native_controls
+        if native_controls.inspection_only():
+            raise ValueError('baseline acceptance remains HOLD pending native applied-evidence proof')
     assignment = _assignment_contract(root, plan, task, claim)
     agent = text(inputs.get("agent"), "opaque native agent reference")
     if not re.fullmatch(r"agent_[a-f0-9]{32}", agent):

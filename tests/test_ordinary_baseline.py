@@ -130,8 +130,11 @@ class OrdinaryBaseline(unittest.TestCase):
         report={'complete':True,'checklist':[{'id':r['id'],'status':'completed','evidence':['source']}
             for r in self.task['checklist']],'findings':[],'blockers':[],
             'evidence':[{'id':'source','path':'AGENTS.md','sha256':hashlib.sha256((self.h.repo/'AGENTS.md').read_bytes()).hexdigest()}]}
-        accepted=self.module.app.accept(self.h.repo,self.f.f.provider,self.ledger,self.plan,
-            {'claim':key,'agent':'agent_'+'9'*32,'report':report,'round':0})
+        # Only assemble original completed SQL for this cache-only pure test;
+        # the separate applied producer tests the derived acceptance permit.
+        with patch.object(self.module.native_controls,'inspection_only',return_value=False):
+            accepted=self.module.app.accept(self.h.repo,self.f.f.provider,self.ledger,self.plan,
+                {'claim':key,'agent':'agent_'+'9'*32,'report':report,'round':0})
         self.assertTrue(accepted['complete'])
         before={t:self.rows(t) for t in ('claims','reservations','review_rounds','accepted_reports','submissions')}
         port=self.h.port(operation='claim');port._context['operation_key']='second-original-cache-lookup'

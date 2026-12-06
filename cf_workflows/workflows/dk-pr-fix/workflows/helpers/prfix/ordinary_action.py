@@ -135,6 +135,14 @@ def commit_accept(binding,context,reference,result):
     _save(binding,context,_shape(normalized,result),'ordinary-applied-v1',reference)
 
 
+def commit_baseline_accept(binding,context,reference,result):
+    _binding(binding,binding.root,binding.ledger,'native_accept')
+    record=core.read_artifact(binding.root,reference);normalized=rc.strict_json(binding.normalized_json)
+    rc._require(record['kind']=='cf-ordinary-baseline-applied-native-v1' and record['inputs']==normalized and
+        record['native']['coordinate'].split('/jobs/',1)[1].split('/steps/',1)[0]==binding.selected_job=='initial')
+    _save(binding,context,_shape(normalized,result),'ordinary-baseline-applied-v1',reference)
+
+
 def claim(binding,root,provider,ledger,plan,inputs,*,actions_root):
     _binding(binding,root,ledger,'claim')
     rc._require(rc.go_json(inputs)==binding.wire_json)
@@ -157,7 +165,13 @@ def accept(binding,root,provider,ledger,plan,inputs,selected,turn_inputs,*,actio
     normalized=rc.strict_json(binding.normalized_json)
     rc._require(rc.go_json(inputs)==binding.wire_json and selected['accept_operation']=='turn_result' and
         turn_inputs=={**normalized,'publication':'','status':'succeeded','error':'','failure_class':'','unsafe_failure_class':'','retried':False})
-    result=ordinary_applied.accept(binding.port,root,ledger,plan,normalized,provider=provider,
+    task=app._task(plan,app._claim(ledger,normalized['claim'])['task'])
+    if 'native_control' in task or 'agent' in task:
+        producer=ordinary_applied.accept
+    else:
+        from . import ordinary_baseline_applied
+        producer=ordinary_baseline_applied.accept
+    result=producer(binding.port,root,ledger,plan,normalized,provider=provider,
         _actions_root=actions_root,_action_binding=binding)
     return _shape(normalized,rc.strict_json(result.result_json))
 
@@ -304,6 +318,9 @@ def replay(port,root,ledger,plan,inputs,ident,fingerprint,*,_actions_root=Path('
         rc._require(assignment==inner['projection']['original_call']['task_input'] and assignment['task']==app._task(plan,inputs['task']) and
             claim['task']==inputs['task'] and inner['projection']['original_call']['turns']==inputs['turns'])
         _old_source(inner,context,True)
+    elif proof['inner_kind']=='ordinary-baseline-applied-v1':
+        from . import ordinary_baseline_applied
+        ordinary_baseline_applied.replay(inner,context,root,ledger,plan,normalized,proof['inner_reference'],port,result['output'])
     else:
         rc._require(proof['inner_kind']=='ordinary-applied-v1' and inner['kind']=='cf-ordinary-applied-native-v1' and
             inner['execution_authority']=='none' and inner['inputs']==normalized and _shape(normalized,inner['result'])==result['output'] and
@@ -340,13 +357,14 @@ def recover(envelope,root,ledger,plan,inputs,ident,fingerprint,*,operation,check
         if operation=='claim':
             normalized=_claim_inputs(inputs,ident)
             rc._require(not ledger.db.execute('SELECT 1 FROM claims WHERE task=?',(normalized['task'],)).fetchone() and
-                not ledger.db.execute('SELECT 1 FROM operations WHERE id=?',('ordinary_claim_'+ident,)).fetchone())
+                not ledger.db.execute('SELECT 1 FROM operations WHERE id IN (?,?)',('ordinary_claim_'+ident,'ordinary_baseline_'+ident)).fetchone())
         else:
             normalized,_=_native_inputs(inputs);claim=app._active(app._claim(ledger,inputs['claim']))
             rc._require(claim['state']=='claimed' and not claim['agent'] and not claim['report'] and
                 not ledger.db.execute('SELECT 1 FROM submissions WHERE claim_id=?',(claim['id'],)).fetchone() and
                 not ledger.db.execute('SELECT 1 FROM report_rejections WHERE claim_id=?',(claim['id'],)).fetchone() and
-                not ledger.db.execute('SELECT 1 FROM operations WHERE id=?',('ordinary_applied_'+core.digest([claim['id'],0]),)).fetchone())
+                not ledger.db.execute('SELECT 1 FROM operations WHERE id IN (?,?)',
+                    ('ordinary_applied_'+core.digest([claim['id'],0]),'ordinary_baseline_applied_'+core.digest([claim['id'],0]))).fetchone())
         context.finish()
         if phase=='validate_checkpoint':return {'valid':False}
         return {'outcome':'no_effect','proof':{'original_claim_or_acceptance_absent':ident,
