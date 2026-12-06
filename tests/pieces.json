@@ -5521,6 +5521,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": true
+    },
+    {
+      "id": "issue-assessment-finalization",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_execution.AssessmentFinalization"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
