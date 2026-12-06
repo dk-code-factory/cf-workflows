@@ -1,0 +1,135 @@
+# Fixed O2 owner-binding prerequisite. Public descriptors remain on their original routes.
+# This graph deliberately ends before the full Walk and disposal qualification.
+name: Retain the original issue owner without executing analysis
+'on':
+  workflow_call:
+    inputs:
+      request:
+        type: string
+        required: true
+      tasks:
+        type: array
+        default:
+        - issue-alternatives
+      finalizers:
+        type: array
+        default: []
+      reviewers:
+        type: array
+        default: []
+      adapters:
+        type: object
+        default:
+          issue-alternatives:
+            kind: alternatives
+            writes: false
+            definition: leaf
+            assignment: Perform only the assigned alternatives stage for the whole
+              problem stated by the issue requirements, with an existing pull request
+              as an optional candidate. Estimate every option against the pinned target
+              revision. Return the stage contract with source evidence; do not edit,
+              commit or publish.
+            checklist:
+            - id: assignment
+              text: Perform the assigned stage only, from the issue requirements.
+            - id: evidence
+              text: Cite requirement sources and repository files for every claim.
+            - id: scope
+              text: A selection grants no edit or publication permission.
+      limits:
+        type: object
+        default:
+          review_cycles: 5
+          retries_per_task: 1
+          ci_repairs_per_cycle: 5
+          ci_reruns_per_head: 3
+          max_parallel_reviewers: 0
+      permissions:
+        type: object
+        default: {}
+      ci:
+        type: object
+        default:
+          timeout_seconds: 1800
+      merge_method:
+        type: string
+        default: merge
+      accounts:
+        type: array
+        default: []
+      settings:
+        type: object
+        default: {}
+      resources:
+        type: array
+        default: []
+      turns:
+        type: number
+        default: 8
+      owner_nonce:
+        type: string
+        required: true
+      entry:
+        type: string
+        default: dk-issue-alternatives
+      assignment_contract:
+        type: string
+        default: legacy
+    secrets:
+      github_token:
+        required: true
+    outputs:
+      complete:
+        value: ${{ false }}
+      ready:
+        value: ${{ false }}
+      provisional:
+        value: ${{ true }}
+      analysis:
+        value: ${{ jobs.owner.outputs.result.owner }}
+jobs:
+  request:
+    uses: workflows/helper.yml
+    with:
+      operation: issue_alternatives_snapshot_request
+      payload:
+        request: ${{ inputs.request }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  prepare:
+    needs:
+    - request
+    uses: workflows/helper.yml
+    with:
+      operation: prepare_issue
+      payload:
+        snapshot: ${{ needs.request.outputs.result.snapshot }}
+        controls:
+          assignment_contract: ${{ inputs.assignment_contract }}
+          tasks: ${{ inputs.tasks }}
+          finalizers: ${{ inputs.finalizers }}
+          reviewers: ${{ inputs.reviewers }}
+          adapters: ${{ inputs.adapters }}
+          limits: ${{ inputs.limits }}
+          ci: ${{ inputs.ci }}
+          merge_method: ${{ inputs.merge_method }}
+          accounts: ${{ inputs.accounts }}
+          settings: ${{ inputs.settings }}
+          resources: ${{ inputs.resources }}
+          turns: ${{ inputs.turns }}
+          mode: review
+          entry: ${{ inputs.entry }}
+          permissions: {}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  owner:
+    needs:
+    - prepare
+    uses: workflows/helper.yml
+    with:
+      operation: issue_alternatives_bind_owner
+      payload:
+        plan: ${{ needs.prepare.outputs.result.plan }}
+        owner_nonce: ${{ inputs.owner_nonce }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
