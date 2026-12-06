@@ -40,3 +40,18 @@ The engine artifact is an explicit test-only local boundary and stages only the
 captured fixture bridge metadata. It does not qualify an installed SDK.
 Invocation, required child execution, continuation, independent verification,
 recovery and container mounts remain unqualified. Execution HOLD stays in place.
+
+The private `selected_prepare.prepare_initial` component binds the staged request
+content, exact admitted controls, five captured definitions and helper manifest
+before running the original compiler. It uses the original ledger and initial
+assignment/call readers, then returns `SelectedPreparedInitial` containing sealed
+`SelectedInitialEvidence`. The source read, compilation, selected inspection and
+final owner read share one two-second window inside the original caller end.
+`selected-mounted-preparation-codex` and
+`selected-mounted-preparation-claude-child` run this through the actual helper
+service with an isolated Git repository restored from its frozen fixture bundle.
+Only the remote snapshot is scripted. Local plan artifacts may remain historical
+if a later fence refuses; claims and accepted reports remain empty. This private
+component grants no execution, acceptance or reuse authority. Public execution,
+Git deadline injury qualification, required child invocation, continuation,
+independent verification and recovery remain held.

@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 sys.dont_write_bytecode = True
 
 
-def build(output, *, child=False):
+def build(output, *, child=False, prepare=False):
     from cf_workflows import selected_control_component
     from test_selected_source import SelectedSource
     from test_selected_configured_component import SelectedConfigured
@@ -51,6 +51,14 @@ def build(output, *, child=False):
         request['inputs'] = {key: value for key, value in request['inputs'].items() if key.startswith('supplied_')}
         request['inputs']['component'] = {'plan': plan, 'task': task, 'assignment': assignment,
                                           'call': call, 'inputs': inputs}
+        if prepare:
+            bundle=output/'repository.bundle'
+            subprocess.run(['git','bundle','create',str(bundle),'HEAD'],cwd=fixture.repo,check=True,timeout=5)
+            request['inputs']['component']['preparation']={'request':prepared['state']['request_document'],
+                'controls':{key:value for key,value in prepared['inputs'].items() if key!='request' and
+                    (not key.startswith('supplied_') or key=='supplied_bindings')},
+                'task':task['id'],'payload':inputs['payload'],'snapshot':plan['snapshot'],
+                'repository_bundle':base64.b64encode(bundle.read_bytes()).decode()}
         raw = (json.dumps(request, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
         (output / 'request.json').write_bytes(raw)
         record = {'schema_version': 1, 'kind': 'cf-selected-source-component-request-v1',
@@ -75,6 +83,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--required-child', action='store_true')
+    parser.add_argument('--prepare',action='store_true',help='include bounded original compiler fixture inputs')
     args = parser.parse_args()
-    result = build(args.out, child=args.required_child)
+    result = build(args.out, child=args.required_child, prepare=args.prepare)
     print(json.dumps({key: result[key] for key in ('kind', 'request_sha256', 'source_commit', 'source_dirty')}))
