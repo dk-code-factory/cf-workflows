@@ -7,9 +7,11 @@ import os
 from pathlib import Path
 import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 from unittest.mock import patch
 
-from cf_workflows import admission, ordinary_inputs
+from cf_workflows import admission, derived_package, dk_pr_fix, ordinary_inputs
 import test_native_control_projection as projection_fixture
 import test_controlled_runtime as control_fixture
 import test_retained_source as retained_fixture
@@ -187,6 +189,61 @@ class OrdinaryInputCapsule(PreflightFixture):
             else:scope['extra']=True
             with self.subTest(injury=injury),self.assertRaises(ValueError):
                 ordinary_inputs.stage(self.prepared,self.clean,self.home,original_scope=scope)
+
+    def test_lost_receipt_refuses_before_source_read_even_after_valid_source_update_or_removal(self):
+        parent=Path(self.staged['root']).parent
+        receipt=Path(self.staged['root']+'.json')
+        original=receipt.read_bytes();receipt.unlink()
+        roles=dk_pr_fix.role_catalog(self.clean)
+        helper=self.clean/'workflows/helpers/prfix/core.py'
+        helper.write_bytes(helper.read_bytes()+b'\n# Valid source update under lost original receipt.\n')
+        dk_pr_fix.write_closure(self.clean)
+        dk_pr_fix.verify_installation(self.clean)
+        self.assertEqual(dk_pr_fix.role_catalog(self.clean),roles)
+        children=sorted(path.name for path in parent.iterdir())
+        with patch.object(derived_package,'stage_native_controls',side_effect=AssertionError('mutable source consulted')):
+            with self.assertRaisesRegex(ValueError,'original ordinary input receipt is missing'):
+                ordinary_inputs.stage(self.prepared,self.clean,self.home,original_scope=self.scope)
+            shutil.rmtree(self.clean)
+            with self.assertRaisesRegex(ValueError,'original ordinary input receipt is missing'):
+                ordinary_inputs.stage(self.prepared,self.clean,self.home,original_scope=self.scope)
+        self.assertFalse(receipt.exists())
+        self.assertEqual(sorted(path.name for path in parent.iterdir()),children)
+        receipt.write_bytes(original)
+        self.assertEqual(ordinary_inputs.stage(self.prepared,self.clean,self.home,original_scope=self.scope),self.staged)
+
+    def test_concurrent_first_writers_preserve_exact_matching_original(self):
+        destination=self.base/'concurrent-retained'
+        original=derived_package.stage_native_controls;barrier=Barrier(2)
+        def simultaneous(*args):
+            barrier.wait(timeout=2)
+            return original(*args)
+        with patch.object(derived_package,'stage_native_controls',side_effect=simultaneous),ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(ordinary_inputs.stage,self.prepared,self.clean,destination,original_scope=self.scope) for _ in range(2)]
+            results=[future.result(timeout=3) for future in futures]
+        self.assertEqual(results[0],results[1])
+        self.assertEqual(Path(results[0]['root']+'.json').read_bytes(),admission.canonical(results[0]['capsule']))
+
+    def test_competing_source_candidate_cannot_silently_adopt_published_first_writer(self):
+        destination=self.base/'competing-retained'
+        original=derived_package.stage_native_controls;old_staged=Event();new_published=Event()
+        def old_source(*args):
+            result=original(*args);old_staged.set()
+            if not new_published.wait(timeout=3):raise AssertionError('new first writer did not publish')
+            return result
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with patch.object(derived_package,'stage_native_controls',side_effect=old_source):
+                old=pool.submit(ordinary_inputs.stage,self.prepared,self.clean,destination,original_scope=self.scope)
+                self.assertTrue(old_staged.wait(timeout=2))
+            helper=self.clean/'workflows/helpers/prfix/core.py'
+            helper.write_bytes(helper.read_bytes()+b'\n# Competing valid original source update.\n')
+            dk_pr_fix.write_closure(self.clean)
+            try:
+                first=ordinary_inputs.stage(self.prepared,self.clean,destination,original_scope=self.scope)
+            finally:new_published.set()
+            with self.assertRaisesRegex(ValueError,'original retained ordinary inputs differ'):
+                old.result(timeout=3)
+        self.assertEqual(ordinary_inputs.stage(self.prepared,self.clean,destination,original_scope=self.scope),first)
 
     def test_final_source_fence_and_recovered_owner_preserve_original_inputs(self):
         context,_=self.checked()

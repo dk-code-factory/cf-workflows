@@ -28,6 +28,9 @@ def stage(prepared, source_root, retained_root, *, original_scope):
 
     This private retained source is still semantically/execution held. Reentry
     checks the originally stored bytes and never repairs missing retained data.
+    original_scope belongs to the trusted dispatcher caller's existing engine
+    package-identity fence; this stager cannot authenticate a caller dictionary
+    or equate a local CF closure digest with the engine's package identity.
     """
     owned = copy.deepcopy(prepared)
     if (set(owned) != {'preflight', 'structural', 'semantic', 'prepared', 'prepared_digest'} or
@@ -64,6 +67,9 @@ def stage(prepared, source_root, retained_root, *, original_scope):
         'request':projection['request_document'],'controls':controls,'provenance':provenance})
     parent=derived_package.safe_directory(retained/'ordinary-inputs')
     receipt=parent/(input_key+'.json')
+    # A stable destination is also the original input's reservation. Losing
+    # only its receipt must not select a new tree after mutable source changes.
+    destination=parent/input_key
     # Locate and validate the original complete retained bytes before consulting
     # a mutable installation; source removal never causes implicit restaging.
     with derived_package.lock(parent/(input_key+'.lock')):
@@ -76,10 +82,11 @@ def stage(prepared, source_root, retained_root, *, original_scope):
                     saved['request']!=projection['request_document'] or saved['controls']!=controls or
                     saved['provenance']!=provenance):
                 raise ValueError('original ordinary input identity differs')
-            destination=parent/saved['key']
             if consumer.validate_package(destination)[1]!=saved:
                 raise ValueError('original retained ordinary inputs differ')
             return {'root':str(destination),'capsule':saved,'base_manifest':saved['base_manifest']}
+        if os.path.lexists(destination):
+            raise ValueError('original ordinary input receipt is missing; restore retained evidence')
     base = derived_package.stage_native_controls(owned, source_root, retained_root)
     if base is None:
         raise ValueError('ordinary input capsule requires original requested controls')
@@ -103,7 +110,6 @@ def stage(prepared, source_root, retained_root, *, original_scope):
     changed = {**files, consumer.PATH:(0o644,raw), consumer.ORIGINAL_CLOSURE:files['closure.json']}
     if len(changed)>derived_package.MAX_FILES or sum(len(data) for _,data in changed.values())>derived_package.MAX_BYTES:
         raise ValueError('ordinary input source exceeds original package bounds')
-    destination=parent/capsule['key']
     result={'root':str(destination),'capsule':capsule,'base_manifest':manifest['key']}
     with derived_package.lock(parent/(input_key+'.lock')):
         if os.path.lexists(receipt):
