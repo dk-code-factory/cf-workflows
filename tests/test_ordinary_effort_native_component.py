@@ -9,7 +9,6 @@ import tempfile
 import unittest
 
 from cf_workflows import ordinary_effort_component
-from scripts.build_ordinary_effort_packet import build
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS_SHA256 = 'e7317bfdd0bc93086ad214d77fab7552f3ed1f31ffa380d3b43be2ef6d399823'
@@ -52,10 +51,15 @@ class OrdinaryEffortNative(unittest.TestCase):
         self.assertFalse(root.exists())
         root.mkdir(mode=0o700)
         with tempfile.TemporaryDirectory(prefix='cf-oe-', dir='/tmp') as sockets:
-            result = build(root / 'packet')
-            packet_path = root / 'packet/packet.json'
+            frozen = tuple_['packet']
+            self.assertEqual(sha(frozen['path']), frozen['sha256'])
+            packet_path = root / 'packet.json'
+            packet_path.write_bytes(Path(frozen['path']).read_bytes())
             packet = json.loads(packet_path.read_bytes())
+            ordinary_effort_component.validate_packet(packet)
             self.assertIs(packet['cf_source_dirty'], False)
+            self.assertEqual(packet['cf_source_commit'], tuple_['CF_source']['head'])
+            result = {'packet_sha256':frozen['sha256']}
             evidence = root / 'evidence'
             assets = json.loads(Path(tuple_['assets']['path']).read_bytes())
             env = {**os.environ, 'TMPDIR':sockets,
