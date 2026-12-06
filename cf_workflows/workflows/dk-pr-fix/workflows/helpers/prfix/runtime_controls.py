@@ -391,6 +391,13 @@ def _local_ref(value):
 def _controls(controls, raw_definition, contract, inputs, provenance):
     _keys(controls, ('status',), ('reason', 'definition_sha256', 'definition_digest', 'output_digest',
                                 'selected_role', 'selected_runtime', 'effective_controls', 'scoped'))
+    _common_controls(controls, raw_definition, contract, inputs, provenance)
+    scoped = controls['scoped']
+    _require(scoped['skill_status'] == 'none' and scoped.get('skill_identity', '') == '')
+
+
+def _common_controls(controls, raw_definition, contract, inputs, provenance):
+    """Shared value checks after each typed consumer closes its own schema."""
     _require(controls['status'] == 'controls_admitted' and controls.get('reason', '') == '')
     _require(controls.get('definition_sha256') == hashlib.sha256(raw_definition).hexdigest()
              and controls.get('definition_digest') == definition_digest(raw_definition)
@@ -418,7 +425,7 @@ def _controls(controls, raw_definition, contract, inputs, provenance):
     scoped = controls.get('scoped')
     _keys(scoped, ('version', 'status', 'skill_status'), ('reason', 'identity', 'runtime_identity', 'workspace_identity', 'skill_identity'))
     _require(type(scoped['version']) is int and scoped['version'] == 1 and scoped['status'] == 'admitted'
-             and scoped['skill_status'] == 'none' and scoped.get('reason', '') == '' and scoped.get('skill_identity', '') == '')
+             and scoped.get('reason', '') == '')
     for key in ('identity', 'runtime_identity', 'workspace_identity'):
         _sha(scoped.get(key))
 

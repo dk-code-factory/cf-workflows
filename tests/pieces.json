@@ -5528,6 +5528,42 @@
       "requires_engine": true
     },
     {
+      "id": "selected-authenticated-codex",
+      "tier": "component",
+      "selectors": [
+        "test_selected_authenticated_component.SelectedAuthenticated.test_codex_source_controls_original_owner_and_refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-authenticated-claude-child",
+      "tier": "component",
+      "selectors": [
+        "test_selected_authenticated_component.SelectedAuthenticated.test_claude_read_child_source_controls_original_owner_and_refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-controlled-source",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_source.SelectedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-controlled-source-configured",
+      "tier": "component",
+      "selectors": [
+        "test_selected_source_component.SelectedSourceConfigured"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
