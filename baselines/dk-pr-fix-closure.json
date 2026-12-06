@@ -697,6 +697,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
       "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_source.py",
+      "reason": "Original supplied-skill source inspection and preparation; no upstream counterpart (docs/selected-controlled-source.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_runtime.py",
+      "reason": "Original supplied-skill source inspection and preparation; no upstream counterpart (docs/selected-controlled-source.md)."
     }
   ],
   "corrections": [
