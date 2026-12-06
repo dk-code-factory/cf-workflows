@@ -378,3 +378,30 @@ still refuses run and result activation; a caller carrying the original remainin
 physical deadline, public reentry/recovery, the separate staged-request projection
 correction, custom/profile support, issue publication and both-host native runtime
 qualification remain required.
+
+
+The fixed repository projection now stages exactly the original repository
+request schema. It removes only the confirmed empty authorization object added
+by the general PR projection, then recomputes the canonical request reference.
+Nonempty authorization and effective writes still refuse before projection;
+the original repository validator and general PR projection are unchanged.
+The focused handoff test uses genuine host admission and request staging followed
+by the original main snapshot operation, without a ledger, native session or run.
+
+
+The installed repository commit-message run now uses the original main graph and
+requires a live Linux caller deadline. A complete result contains a checked local
+draft from the original accepted helper report, with `ready=false` and
+`clean_review=false`; engine booleans alone cannot establish a draft. The fixed
+captured reader validates the original plan/operation/report chain under kernel
+read-only protection and observes committed WAL without changing DB/WAL/SHM.
+Lost start delivery reconciles only the original lookup. Recovery retains the
+original reservation and helper state, and missing read-only auxiliaries hold
+until that same original helper reopens its retained ledger.
+
+Finite scripted-port tests establish this source contract, including direct child
+group stop/reap, not generated-host or native runtime qualification. Reaping a
+Git grandchild on reader cancellation depends on the original dispatcher guardian;
+a separate selected Go API conformance control remains required. Custom/profile
+inputs, repository issue publication, both-host native execution and the complete
+original workflow qualification remain separate requirements.
