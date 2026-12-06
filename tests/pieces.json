@@ -5653,6 +5653,35 @@
       ],
       "timeout_seconds": 420,
       "requires_engine": true
+    },
+    {
+      "id": "installed-commit-split-rewrite-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
+        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-pr-split-manual-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "splitting-closed-remote-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_remote_boundary.ClosedRemote"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

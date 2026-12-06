@@ -414,6 +414,41 @@ Provider, GitHub and the local helper/container boundary are scripted. These
 components do not establish rewrite execution, manual gate interaction,
 container/image conformance, live judgment or release qualification.
 
+The separate `installed-commit-split-rewrite-recorded-engine` and
+`installed-pr-split-manual-recorded-engine` pieces exercise the original local
+write paths. Each has a 600-second catalog limit for its two host methods and
+a captured 240-second root deadline per method; cold readiness stays bounded
+at 30 seconds. The rewrite method proposes a reorder in one native session,
+requires the helper to build and validate every new intermediate commit before
+moving refs, then requires a second native session to assess the actual new
+series. Original tree, per-commit author identity and recovery refs must survive
+suite-state restore without another rewrite or assessment.
+
+The manual method uses the real engine `input/wait` gate. It stops the controller
+only after the original root reports waiting, restores suite host and mounted
+helper state, and requires the exact original gate, evidence, payload and claim.
+A foreign evidence ID must refuse before any Git change. An explicit answer
+through the supported CLI names the original gate and plan digest; only then
+may the helper build, validate and apply the local split. No remote permission
+is enabled. The original engine database remains in place during this
+suite-state restore; total engine-state loss remains a separate recovery gate.
+
+The explicit `engine404398-v1` opt-in identifies a separately verified source
+component tuple; it does not change the canonical engine pin. The Codex manual
+case completed within its original 240-second deadline on that tuple. The
+Codex rewrite case accepted both native reports but reached that deadline
+before final completion, so it remains incomplete. The corresponding Claude
+cases have not been run on this tuple. Earlier exact393 failures and both
+original deadlines are retained; these pieces establish no released host,
+container/image or live-provider qualification.
+
+[`test_splitting_remote_boundary.py`](../tests/test_splitting_remote_boundary.py)
+provides a separate closed prerequisite for partial remote splitting: Git uses
+one disposable bare repository, all API routes are scripted and unlisted routes
+refuse. An injected response loss preserves one actual fake split-PR identity;
+blocked observation and later reconciliation never create another. These
+controls do not yet execute the partial-remote path through the native graph.
+
 ## What remains
 
 - **Runtime.** The installed entries are wired and checked structurally with
@@ -422,8 +457,9 @@ container/image conformance, live judgment or release qualification.
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). No
   release contains them yet. The source-bound components execute each default
   assessment path through the YAML graph and retain it across restore on both
-  generated host packages. Rewrites, manual gates and final release acceptance
-  still require their own runtime evidence. Both inventory rows stay
+  generated host packages. The Codex manual component has bounded source-tuple evidence; rewrite
+  completion, the remaining host cases and final release acceptance still
+  require their own runtime evidence. Both inventory rows stay
   `not_implemented`, and native release qualification stays pending.
 - **Installed gaps.** Public policy/custom-input admission still needs its
   semantic authority. Literal and configured cleanup policies reach the installed helper, and
