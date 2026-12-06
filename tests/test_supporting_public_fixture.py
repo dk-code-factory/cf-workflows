@@ -60,6 +60,8 @@ class SourceControls(unittest.TestCase):
         request['context'].update(execution_fingerprint='original-fingerprint',credential_refs={'GH_TOKEN':'secret-reference'})
         record=carrier.retained(request,'publication_execute')
         self.assertNotIn('must-stay-private',json.dumps(record))
+        self.assertNotIn('secret-reference',json.dumps(record))
+        self.assertEqual(record['context']['credential_refs'],{'GH_TOKEN':'present'})
         for mutate in (lambda v:v['caller_deadline']['scope'].update(phase='reconcile'),
             lambda v:v['caller_deadline']['scope']['context'].update(operation_key='foreign'),
             lambda v:v['caller_deadline']['scope']['runtime_owner'].update(generation=2)):

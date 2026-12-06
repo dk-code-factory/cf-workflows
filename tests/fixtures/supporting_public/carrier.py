@@ -14,5 +14,7 @@ def retained(request, operation):
         'context':{key:request['context'][key] for key in CONTEXT},'runtime_owner':request['runtime_owner']}
     assert request['task_state']['socket']=='/engine-task-state/rpc.sock'
     value=copy.deepcopy(request)
+    if 'credential_refs' in value['context']:
+        value['context']['credential_refs']={key:'present' for key in value['context']['credential_refs']}
     value['task_state']={'socket':request['task_state']['socket'],'present':True}
     return {'operation':operation,**value}

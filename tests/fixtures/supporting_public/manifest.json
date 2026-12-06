@@ -25,7 +25,7 @@
     "tests/fixtures/main_workflow/github.py": "176162203aaa62f69160665a5bdb529640656379e16843155cae406bd9b76313",
     "tests/fixtures/main_workflow/provider.py": "d96eaf02cf2a2f3e36324034b60d7160022caa68a958754a62e7f6f0be594441",
     "tests/fixtures/main_workflow/reports.py": "7ddaf61d3233b7bc5694dcb4235fcb9e7ef0cef81a19d61d2b8e0d40b1563548",
-    "tests/fixtures/supporting_public/carrier.py": "823cb12a954efaf65bda258439fca2c28dd7149ebbf59dc5a1221d43591c6ee4",
+    "tests/fixtures/supporting_public/carrier.py": "30c9d2641a99674350941612a11a7fc6b54ea3d4464f46cef7e0417b7dfa3415",
     "tests/fixtures/supporting_public/helper.py": "9b9ee49e465f369db3a4a9f4dbbabb33859c254c012b524205221ba9f02fe2e4",
     "tests/fixtures/supporting_public/lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
     "tests/fixtures/supporting_public/provider.py": "19f0605825e09e7a72b44e13f46fea694d0e29e1feddd1733309ee5a2298f940",
