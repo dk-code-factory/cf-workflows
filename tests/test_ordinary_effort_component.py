@@ -141,3 +141,24 @@ class OrdinaryEffortSource(unittest.TestCase):
             elif injury=='usage':bad['usage']['summary']['complete']=False
             else:bad['asset_manifest_sha256']='replacement'
             with self.subTest(injury=injury),self.assertRaises(ValueError):self.check_runtime(bad)
+
+    def test_frozen_component_packet_identity_is_checked_before_dispatch(self):
+        raw = admission.canonical({**self.packet, 'cf_source_dirty':False})
+        path = Path(self.temporary.name) / 'frozen.json'
+        path.write_bytes(raw)
+        import hashlib
+        reference = {'path':str(path), 'sha256':hashlib.sha256(raw).hexdigest()}
+        actual, packet = component.read_frozen_packet(reference, self.packet['cf_source_commit'])
+        self.assertEqual(actual, raw)
+        self.assertEqual(packet['calls'], self.packet['calls'])
+        for injury in ('sha', 'commit', 'dirty', 'kind'):
+            value = {**self.packet, 'cf_source_dirty':False}
+            commit = self.packet['cf_source_commit']
+            if injury == 'commit': commit = 'foreign'
+            elif injury == 'dirty': value['cf_source_dirty'] = True
+            elif injury == 'kind': value['kind'] = 'cf-selected-stock-native-packet-v1'
+            changed = admission.canonical(value); path.write_bytes(changed)
+            current = {'path':str(path), 'sha256':hashlib.sha256(changed).hexdigest()}
+            if injury == 'sha':current['sha256'] = '0'*64
+            with self.subTest(injury=injury),self.assertRaises(ValueError):
+                component.read_frozen_packet(current,commit)

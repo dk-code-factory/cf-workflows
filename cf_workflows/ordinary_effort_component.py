@@ -112,6 +112,21 @@ def validate_packet(value):
             'execution_authority': 'none'}
 
 
+
+def read_frozen_packet(reference, cf_commit):
+    """Read the exact separately qualified component packet before dispatch."""
+    require(type(reference) is dict and set(reference) == {'path', 'sha256'})
+    path = Path(reference['path'])
+    require(path.is_absolute() and path.resolve(strict=True) == path and not path.is_symlink())
+    with path.open('rb') as stream:
+        raw = stream.read((16 << 20) + 1)
+    require(len(raw) <= 16 << 20 and hashlib.sha256(raw).hexdigest() == reference['sha256'])
+    packet = admission.load_json(raw)
+    validate_packet(packet)
+    require(packet['cf_source_dirty'] is False and packet['cf_source_commit'] == cf_commit)
+    return raw, packet
+
+
 def validate_runtime(packet, report, *, engine_commit, engine_fingerprint, asset_sha256):
     """Check actual no-skill invocation, continuation and retained recovery.
 

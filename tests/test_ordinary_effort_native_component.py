@@ -52,13 +52,9 @@ class OrdinaryEffortNative(unittest.TestCase):
         root.mkdir(mode=0o700)
         with tempfile.TemporaryDirectory(prefix='cf-oe-', dir='/tmp') as sockets:
             frozen = tuple_['packet']
-            self.assertEqual(sha(frozen['path']), frozen['sha256'])
+            raw, packet = ordinary_effort_component.read_frozen_packet(frozen, tuple_['CF_source']['head'])
             packet_path = root / 'packet.json'
-            packet_path.write_bytes(Path(frozen['path']).read_bytes())
-            packet = json.loads(packet_path.read_bytes())
-            ordinary_effort_component.validate_packet(packet)
-            self.assertIs(packet['cf_source_dirty'], False)
-            self.assertEqual(packet['cf_source_commit'], tuple_['CF_source']['head'])
+            packet_path.write_bytes(raw)
             result = {'packet_sha256':frozen['sha256']}
             evidence = root / 'evidence'
             assets = json.loads(Path(tuple_['assets']['path']).read_bytes())
