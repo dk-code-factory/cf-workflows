@@ -244,6 +244,7 @@ def _reconcile(operation, root, provider, ledger, plan, inputs, ident, fingerpri
 def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident, fingerprint, checkpoint, *, runtime_port=None):
     evidence = checkpoint.get("evidence", {})
     valid = evidence.get("operation") == ident and evidence.get("input") == fingerprint
+    publication_validated = False
     if valid and evidence.get("artifact"):
         value = _retained_result(root, evidence["artifact"])
         expected = value["result"]
@@ -251,6 +252,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
     elif valid and evidence.get("publication_proof") and operation in {"publication_execute", "publication_record", "publication_recover"}:
         from prfix.publishing import validate_operation
         valid = validate_operation(root, provider, ledger, plan, inputs, checkpoint.get("output", {}))
+        publication_validated = True
     else:
         valid = False
     if valid and "target" in plan:
@@ -259,7 +261,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
     if valid and operation == "native_accept":
         selected, inputs = native_acceptance(inputs)
         operation = selected["accept_operation"]
-    if valid and operation in {"publication_execute", "publication_record", "publication_recover"}:
+    if valid and not publication_validated and operation in {"publication_execute", "publication_record", "publication_recover"}:
         from prfix.publishing import validate_operation
         valid = validate_operation(root, provider, ledger, plan, inputs, checkpoint["output"])
     if valid and operation == "claim" and checkpoint["output"].get("invoke"):

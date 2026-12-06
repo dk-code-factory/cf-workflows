@@ -9130,6 +9130,78 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-current-read-once",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_one_actual_current_effect_capture_per_publication_proof_checkpoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-artifact-backed-checkpoint-still-checks-current-effect-once",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_artifact_backed_checkpoint_still_checks_current_effect_once"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-false-current-effect-check-is-not-repeated-or-accepted",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_false_current_effect_check_is_not_repeated_or_accepted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-foreign-operation-and-input-evidence-refuse-before-remote-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_foreign_operation_and_input_evidence_refuse_before_remote_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-stale-or-missing-current-effect-refuses-without-resend",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_stale_or_missing_current_effect_refuses_without_resend"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-changed-receipt-or-private-state-owner-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_changed_receipt_or_private_state_owner_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-corrupt-retained-audience-evidence-and-rendered-input-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_corrupt_retained_audience_evidence_and_rendered_input_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "publication-checkpoint-publication-proof-current-validation-precedes-local-target-checkpoint",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_checkpoint_read.PublicationCheckpointRead.test_publication_proof_current_validation_precedes_local_target_checkpoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
