@@ -86,3 +86,25 @@ class SelectedSource(Fixture):
             changed['closure.json'] = (changed['closure.json'][0], reader._json(closure))
             with self.subTest(injury=injury), self.assertRaises((ValueError, KeyError)):
                 reader.validate(changed)
+
+    def test_original_task_limit_stays_within_closed_source_response_bound(self):
+        tasks = [{'stage': 'reviews', 'reviewers': [[{'task': 'review', 'skill': 'lint-skill'}] * 38]}]
+        _, output, controls, reader = self.component(tasks=tasks)
+        from test_retained_source import RetainedReader
+        self.source, self.module = output, importlib.import_module(controls.__package__ + '.selected_runtime')
+        self.rc = reader.rc
+        self.actions = self.base / 'actions'; self.actions.mkdir()
+        for relative in ('helpers', 'agents', 'native.yml'):
+            source = output / 'workflows' / relative
+            if source.is_dir(): shutil.copytree(source, self.actions / relative)
+            else: shutil.copyfile(source, self.actions / relative)
+        for path in self.actions.rglob('*'):
+            if path.is_file(): path.chmod(0o555 if path.stat().st_mode & 0o111 else 0o444)
+        _, proof, _ = RetainedReader.proof(self)
+        # Leave room for the real journal's longer identities/current-run
+        # metadata. The engine still owns and enforces its exact 1 MiB cap.
+        raw = json.dumps(proof, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode()
+        self.assertLessEqual(len(raw), reader.rc.MAX_BYTES - (16 << 10))
+        print(json.dumps({'kind': 'cf-selected-source-bound-component-v1', 'selected_occurrences': 38,
+            'scripted_current_run': True, 'source_response_bytes': len(raw),
+            'existing_response_cap_bytes': reader.rc.MAX_BYTES, 'reserved_metadata_bytes': 16 << 10}))

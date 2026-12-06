@@ -153,13 +153,23 @@ def validate(files):
     rc._require(type(manifest['schema_version']) is int and manifest['schema_version'] == 1 and
                 manifest['kind'] == 'supplied_skill_specialization')
     base = {}; expected = {CONTRACT}
-    overlays = ('closure.json', 'workflows/helper.yml', 'workflows/native.yml')
+    overlays = ('closure.json', 'workflows/helper.yml')
     for path, record in contract['specialized_files'].items():
         rc._require(rc._local_ref(path)); rc._keys(record, ('mode', 'sha256')); rc._sha(record['sha256'])
         rc._require(type(record['mode']) is int and 0 <= record['mode'] <= 0o777)
         saved = ORIGINALS + 'specialized/' + path if path in overlays else path
         mode, raw = files[saved]
-        rc._require(_sha(raw) == record['sha256'] and mode == (0o644 if path in overlays else record['mode']))
+        if path == 'workflows/native.yml':
+            # The only component overlay is one appended literal deadline
+            # field. Recover the exact original serialization and verify its
+            # frozen SHA instead of duplicating a potentially wide graph in
+            # the source complement.
+            native = rc.strict_json(raw)
+            step = native['step-definitions']['retained-helper']['step']
+            rc._require(step.pop('caller-deadline') == 'original-context-v1' and mode == 0o644)
+            raw = _json(native)
+        rc._require(_sha(raw) == record['sha256'] and
+                    (path == 'workflows/native.yml' or mode == (0o644 if path in overlays else record['mode'])))
         expected.add(path); expected.add(saved)
         base[path] = raw
     source = {}

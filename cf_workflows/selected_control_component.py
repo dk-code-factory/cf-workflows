@@ -47,7 +47,7 @@ def stage(prepared, output):
                 target = output / ORIGINALS / 'source' / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data); target.chmod(0o644)
-        for name in ('closure.json', 'workflows/helper.yml', 'workflows/native.yml'):
+        for name in ('closure.json', 'workflows/helper.yml'):
             target = output / ORIGINALS / 'specialized' / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((base / name).read_bytes()); target.chmod(0o644)

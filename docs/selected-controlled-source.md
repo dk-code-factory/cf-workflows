@@ -9,6 +9,10 @@ verified supplied-skill specialization. It retains overwritten original bytes,
 the complete original occurrence bindings and exact admitted skill inputs. Only
 this derived helper/native graph opts into `caller-deadline: original-context-v1`.
 The original specialization and default authored workflows remain unchanged.
+The generated native graph is retained through its exact hash and the reversible
+single-field deadline overlay. Its redundant serialized copy is excluded from
+the source complement, keeping the original maximum task case within the
+existing bounded source response.
 
 The helper reconstructs the pinned finite skill recipe, every generated branch,
 forwarding path, ordinary sibling and independent verifier. An independent YAML

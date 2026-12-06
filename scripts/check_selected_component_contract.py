@@ -22,8 +22,13 @@ def check(root):
     def require(value):
         if not value: raise ValueError('selected source YAML association differs')
     base = {name: (root / (ORIGINALS + 'specialized/' + name if name in
-        ('closure.json', 'workflows/helper.yml', 'workflows/native.yml') else name)).read_bytes()
+        ('closure.json', 'workflows/helper.yml') else name)).read_bytes()
         for name in contract['specialized_files']}
+    original_native = json.loads(base['workflows/native.yml'])
+    require(original_native['step-definitions']['retained-helper']['step'].pop('caller-deadline') == 'original-context-v1')
+    base['workflows/native.yml'] = (json.dumps(original_native, ensure_ascii=False, indent=2) + '\n').encode()
+    require(hashlib.sha256(base['workflows/native.yml']).hexdigest() ==
+            contract['specialized_files']['workflows/native.yml']['sha256'])
     source = {name: base[name] if hashlib.sha256(base[name]).hexdigest() == sha else
         (root / ORIGINALS / 'source' / name).read_bytes() for name, sha in contract['source_files'].items()}
     require(all(hashlib.sha256(raw).hexdigest() == contract['source_files'][name] for name, raw in source.items()))
