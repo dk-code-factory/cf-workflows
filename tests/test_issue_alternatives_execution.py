@@ -403,3 +403,147 @@ class IssueDisposition(RetainedFixture):
         self.assertTrue(done['output']['disposed'])
         self.assertFalse(self.scratch().exists())
         self.assertTrue(read_artifact(self.root, status['output']['terminal'])['complete'])
+
+
+class AssessmentFinalization(RetainedFixture):
+    def observe_records(self):
+        opened = []
+        original = alternatives.issue_ledger
+        def open_record(*args, **kwargs):
+            record = original(*args, **kwargs)
+            opened.append(record)
+            return record
+        return opened, patch.object(alternatives, 'issue_ledger', side_effect=open_record)
+
+    def assert_closed(self, opened):
+        import sqlite3
+        self.assertTrue(opened)
+        for record in opened:
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed'):
+                record.db.execute('SELECT 1')
+
+    def construction_failure(self, constructor):
+        self.stage()
+        opened, observer = self.observe_records()
+        with observer, patch.object(alternatives, constructor,
+                side_effect=RuntimeError('assessment construction interrupted')):
+            with self.assertRaisesRegex(RuntimeError, 'construction interrupted'):
+                self.invoke('alternatives_next', key='constructor')
+        self.assert_closed(opened)
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT state FROM operations WHERE kind='alternatives_next'")
+                .fetchone()[0], 'uncertain')
+        self.assertTrue((self.scratch() / 'issue.alignment.sqlite').is_file())
+
+    def test_session_adapter_failure_closes_assessment_and_keeps_uncertainty(self):
+        self.construction_failure('_Installed')
+
+    def test_walk_constructor_failure_closes_assessment_and_keeps_uncertainty(self):
+        self.construction_failure('Walk')
+
+    def test_terminal_usage_failure_closes_assessment_and_retains_history(self):
+        self.stage()
+        self.drive()
+        opened, observer = self.observe_records()
+        with observer, patch.object(alternatives.Walk, 'usage',
+                side_effect=RuntimeError('assessment usage interrupted')):
+            with self.assertRaisesRegex(RuntimeError, 'usage interrupted'):
+                self.invoke('alternatives_status', key='usage-failure')
+        self.assert_closed(opened)
+        with alignment.Records.open(self.scratch() / 'issue.alignment.sqlite', logical_run='issue',
+                pr_url=None, scope='whole-problem', _subject='repository:' + self.plan['repository']) as reader:
+            self.assertGreater(reader.db.execute("SELECT count(*) FROM attempts WHERE state='complete'").fetchone()[0], 0)
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT state FROM operations WHERE kind='alternatives_status'")
+                .fetchone()[0], 'uncertain')
+        with self.assertRaisesRegex(ValueError, 'did not settle|unresolved|status'):
+            self.invoke('issue_alternatives_dispose', key='unresolved-dispose', status=artifact(self.root, {}))
+
+    def test_database_initialization_failure_closes_its_connection(self):
+        import sqlite3
+        connections = []
+        original = sqlite3.connect
+        def connect(*args, **kwargs):
+            connection = original(*args, **kwargs)
+            connections.append(connection)
+            return connection
+        with patch.object(alignment.sqlite3, 'connect', side_effect=connect), \
+                patch.object(alignment.os, 'chmod', side_effect=PermissionError('private mode refused')):
+            with self.assertRaisesRegex(PermissionError, 'private mode refused'):
+                alternatives.issue_ledger(self.root.parent / 'constructor-assessment', self.plan['repository'])
+        self.assertEqual(len(connections), 1)
+        with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed'):
+            connections[0].execute('SELECT 1')
+
+    def test_full_walk_closes_each_assessment_before_terminal_disposal(self):
+        self.stage()
+        opened, observer = self.observe_records()
+        with observer:
+            self.drive(manual_gate=True)
+            terminal = self.invoke('alternatives_status', key='closed-terminal')['result']
+        self.assert_closed(opened)
+        self.assertGreater(len(opened), 5)
+        self.assertTrue(self.invoke('issue_alternatives_dispose', key='closed-dispose',
+            status=terminal['evidence']['artifact'])['result']['output']['disposed'])
+        self.assertFalse(self.scratch().exists())
+
+    def test_disposition_waits_for_active_writer_and_observes_closed_handles(self):
+        self.stage()
+        terminal = self.terminal()
+        writer_parent, writer_child = multiprocessing.Pipe()
+        disposer_parent, disposer_child = multiprocessing.Pipe()
+        for connection in (writer_parent, writer_child, disposer_parent, disposer_child):
+            self.addCleanup(connection.close)
+        original = alternatives.next_step
+        def held_next(*args, **kwargs):
+            writer_child.send(('writing', None))
+            writer_child.recv()
+            return original(*args, **kwargs)
+        def writer():
+            try:
+                opened, observer = self.observe_records()
+                with observer, patch.object(alternatives, 'next_step', side_effect=held_next):
+                    self.invoke('alternatives_next', key='active-writer')
+                self.assert_closed(opened)
+                writer_child.send(('closed', len(opened)))
+            except BaseException as error:
+                writer_child.send(('error', repr(error)))
+            finally:
+                writer_child.close()
+        def disposer():
+            try:
+                disposer_child.send(('started', None))
+                output = self.invoke('issue_alternatives_dispose', key='waiting-disposer',
+                    status=terminal['evidence']['artifact'])['result']['output']
+                disposer_child.send(('disposed', output['disposed']))
+            except BaseException as error:
+                disposer_child.send(('error', repr(error)))
+            finally:
+                disposer_child.close()
+        context = multiprocessing.get_context('fork')
+        processes = [context.Process(target=writer), context.Process(target=disposer)]
+        def reap():
+            for process in processes:
+                if process.pid is not None:
+                    process.join(.1)
+                    if process.is_alive():
+                        process.terminate(); process.join(2)
+                    process.close()
+        self.addCleanup(reap)
+        processes[0].start()
+        self.assertTrue(writer_parent.poll(3))
+        self.assertEqual(writer_parent.recv(), ('writing', None))
+        processes[1].start()
+        self.assertTrue(disposer_parent.poll(3))
+        self.assertEqual(disposer_parent.recv(), ('started', None))
+        self.assertFalse(disposer_parent.poll(.05), 'disposition raced the active writer')
+        self.assertTrue(self.scratch().is_dir())
+        writer_parent.send('finish original writer')
+        self.assertTrue(writer_parent.poll(3))
+        self.assertEqual(writer_parent.recv(), ('closed', 1))
+        self.assertTrue(disposer_parent.poll(3))
+        self.assertEqual(disposer_parent.recv(), ('disposed', True))
+        for process in processes:
+            process.join(3)
+            self.assertEqual(process.exitcode, 0)
+        self.assertFalse(self.scratch().exists())

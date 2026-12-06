@@ -23,7 +23,7 @@
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "1e09ade6984ff8b56bdbc8d0eaddd8234bc60fa7e601f0641adb4814cb0fa64d",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "e5bfe23164eaf90f1ce442c23690213f8ca1f4ccf724e28a6043b4e441c0f181",
     "tests/installed_feedback_component.py": "7b87be52ff8e54c709fbdca322b174bbf78429f43ada3891acad507638174202",
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "5a5c7a6255458627d6a0e984c814899778a4cbafe57f5c67703f91cae1466161",
+    "tests/public_entry_address_phase_component.py": "2e243fa418d3d1ee58eeba744650ba5a363893c11ebce9b1083b65c1077ac228",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 20920,
-      "closure_sha256": "b69054a103110e6c5929bce98a6c04940d35dc8b63c4a41d011e5182011fdfdd",
+      "closure_sha256": "88c7c1a15740a5c7bf726d4be92fee4018f7b3083ef042f563b3fae2fe1b67d2",
       "descriptor_sha256": "484850e6f6445e91d9989b607189c0f6561f97725d32c4834d106518d0fe61e8",
       "files": {
         "LICENSE": {
@@ -235,9 +235,9 @@
           "sha256": "2d05bf4ac6cfa67c36d7235d2b8a14c87b7ee0396e2fa73257d75127fa9d2ddb"
         },
         "host/cf_workflows/_retained_helper_sources.py": {
-          "bytes": 133069,
+          "bytes": 133283,
           "executable": false,
-          "sha256": "b3c4327cbd8769f694874230df42251927b6f186186ddc42a10ed51026543967"
+          "sha256": "b596342f324fdd919fd2a4a50e952730e564d23b26ead1355d515c3ac69ddac9"
         },
         "host/cf_workflows/acceptance.py": {
           "bytes": 19980,
@@ -492,7 +492,7 @@
         "host/cf_workflows/source-installation.json": {
           "bytes": 68471,
           "executable": false,
-          "sha256": "168980bba1b4bc7b6ec0e798515f4a6f13277f6e14cef1bc5d30f12c8a616c95"
+          "sha256": "9622a5330b152e5d15359964c5f1b8e2d89eb7f7a8a54e181718ad7ea5b291de"
         },
         "host/cf_workflows/splitting.py": {
           "bytes": 83598,
@@ -885,14 +885,14 @@
           "sha256": "4470dc49ae07e465658d0ce09c79b4edd02fb71a0fedaf078123b1cb2017e81f"
         },
         "workflows/helpers/prfix/alignment.py": {
-          "bytes": 36849,
+          "bytes": 36944,
           "executable": false,
-          "sha256": "cdd14c50bf713a4938ba995418270b3b08dd82299f4035970ef51f421310fc1b"
+          "sha256": "5cb74dd84e0ca0aeecb5bd4123cdf7b120262ed6c6d7247e4e1d44ebadf1d3e0"
         },
         "workflows/helpers/prfix/alternatives.py": {
-          "bytes": 78801,
+          "bytes": 78917,
           "executable": false,
-          "sha256": "b85285fe2be53db66d7d2d114e9df36689d369adc8f4a9df503befb0c60ae4b9"
+          "sha256": "e8a0af917c86943741fc179f8107906f78be2a459c36854965061773f3d056ce"
         },
         "workflows/helpers/prfix/app.py": {
           "bytes": 87624,
@@ -975,9 +975,9 @@
           "sha256": "b08ee6f1023f1da37517fb0cefaa9af324d65fda05da642bf38e3f70af6d1e76"
         },
         "workflows/helpers/prfix/issue_alternatives.py": {
-          "bytes": 43121,
+          "bytes": 43151,
           "executable": false,
-          "sha256": "300b95f8322bf19208b53f2878bb0c89afbe194b61bd73423572ae942437669a"
+          "sha256": "73bfcb12aecd08ef94c6492719a9822e3a4ca3dd2e3c342ce986582b5c374e32"
         },
         "workflows/helpers/prfix/issue_original.py": {
           "bytes": 10762,

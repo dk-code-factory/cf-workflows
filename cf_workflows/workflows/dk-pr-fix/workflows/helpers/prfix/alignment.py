@@ -356,13 +356,13 @@ class Ledger(Records):
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         require(not self.path.is_symlink(), 'alignment ledger must not be a symlink')
         self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
-        self.db.row_factory = sqlite3.Row
-        os.chmod(self.path, 0o600)
-        expected = {'suite': SUITE, 'kind': KIND, 'logical_run': logical_run}
-        expected.update({'pr': pr['url'].lower()} if pr is not None else {'subject': _text(subject, 'subject')})
-        if scope != 'branch':
-            expected['scope'] = scope
         try:
+            self.db.row_factory = sqlite3.Row
+            os.chmod(self.path, 0o600)
+            expected = {'suite': SUITE, 'kind': KIND, 'logical_run': logical_run}
+            expected.update({'pr': pr['url'].lower()} if pr is not None else {'subject': _text(subject, 'subject')})
+            if scope != 'branch':
+                expected['scope'] = scope
             with self.transaction():
                 version = self.db.execute('PRAGMA user_version').fetchone()[0]
                 tables = self.db.execute("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone()[0]
@@ -377,9 +377,11 @@ class Ledger(Records):
                         'not a cf-workflows alignment ledger')
                 require(meta == expected, 'alignment ledger belongs to another logical run or PR')
                 self.db.execute(ANSWERS)
-        except (AlignmentError, sqlite3.DatabaseError) as error:
+        except BaseException as error:
             self.db.close()
-            raise AlignmentError(str(error)) from error
+            if isinstance(error, (AlignmentError, sqlite3.DatabaseError)):
+                raise AlignmentError(str(error)) from error
+            raise
 
     def transaction(self):
         db = self.db

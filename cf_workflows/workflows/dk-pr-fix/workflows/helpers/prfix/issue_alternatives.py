@@ -401,8 +401,10 @@ def _terminal(root, ledger, plan, inputs, owner, owner_reference):
     from .core import artifact
     task = alternatives._task(plan, inputs)
     walk, record, outcome = alternatives._walk(root, None, ledger, plan, task)
-    usage = walk.usage()
-    record.close()
+    try:
+        usage = walk.usage()
+    finally:
+        record.close()
     if outcome['status'] not in alternatives.SETTLED['analysis']:
         raise ValueError('the issue alternatives procedure did not settle: ' + outcome['status'])
     path = ledger._issue_scope[0] / 'issue.alignment.sqlite'
