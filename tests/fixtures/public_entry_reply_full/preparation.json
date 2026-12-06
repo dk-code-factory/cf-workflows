@@ -94,7 +94,7 @@
     "tests/fixtures/public_entry_reply_full/fake_gh.py": "31f8863c041adac4f414a9b523b747579a4d3b952d3eaf656a8cd8fbf4da7c80",
     "tests/fixtures/public_entry_reply_full/terminal-qualification.json": "14f972d0de65a8c5b929422951fae68955f58ec019389b4114e310d0b77ce701",
     "tests/fixtures/public_entry_reply_full/terminal_codex.py": "837736b66aac9a6ec60dd627aa933c3b042319509b7dbd0efa352bc886bd87f7",
-    "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
+    "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_reply_component.py": "8073c7cc0a5ec061f244f608776b2c8d1555f818dd679ff60e75d7ef58c533b2",
     "tests/public_entry_reply_fixture.py": "af3fd88367035bcca7ce0cce803b3564e6287fdced075b983da79f619b678a7c",
     "tests/public_feedback_terminal_preparation.py": "d2a33653c5c7d188eec5f47900ead581ed2fa457efc775ef82d7ae11f2e96676",

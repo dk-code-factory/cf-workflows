@@ -82,11 +82,18 @@ class Closure:
             raise ValueError('evidence record exceeds 1MiB')
         return admission.load_json(raw)
 
+    def _depth_limit(self):
+        return MAX_DEPTH
+
+    def _scan_record(self, table, value):
+        self.scan(value)
+
     def scan(self, value, *, request_coordinate=False):
+        limit = self._depth_limit()
         stack = [(value, 0)]
         while stack:
             item, depth = stack.pop(); self.nodes += 1; self.check()
-            if depth > MAX_DEPTH:
+            if depth > limit:
                 raise ValueError('evidence closure depth limit')
             if isinstance(item, str):
                 if REFERENCE.fullmatch(item):
@@ -224,7 +231,7 @@ class Closure:
             if raw is None:
                 raise ValueError('oversized SQLite evidence record')
             if isinstance(raw, str): raw = raw.encode()
-            value = self.decode(raw); self.scan(value)
+            value = self.decode(raw); self._scan_record(table, value)
             yield value
 
     def known_directory(self, path, limit=DIRECTORY_ENTRIES):

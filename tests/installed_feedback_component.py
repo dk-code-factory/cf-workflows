@@ -648,6 +648,9 @@ class FeedbackBoundary(Leaf):
                               Path(saved['workflow']['intent']['inputs']['request']).stem)
         return saved
 
+    def _evidence_closure(self, target, deadline):
+        return Closure(self.base, self.namespace, target, deadline)
+
     def runtime_snapshot(self, label, *, until=None):
         """Capture the exact engine DB before querying any actual count assertion."""
         source = self.workspace / '.agent-workflow/state.db'
@@ -656,7 +659,7 @@ class FeedbackBoundary(Leaf):
         deadline = time.monotonic() + .8
         if until is not None:
             deadline = min(deadline, until)
-        capture = Closure(self.base, self.namespace, self.evidence / (label + '-records'), deadline)
+        capture = self._evidence_closure(self.evidence / (label + '-records'), deadline)
         target = capture.backup(source, 'engine.sqlite')
         with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=0)) as database:
             rows = list(capture.records(database, 'runs', ' WHERE id=origin_id'))
@@ -894,7 +897,7 @@ class FeedbackBoundary(Leaf):
         if address.exists() or reserved_running:
             raise ValueError('stable evidence requires stopped and reaped owner')
         target = self.evidence / ('stable-' + label)
-        result = Closure(self.base, self.namespace, target, time.monotonic() + 1.5).capture(
+        result = self._evidence_closure(target, time.monotonic() + 1.5).capture(
             self.workspace / '.agent-workflow/state.db',
             self.receipt.get('original_root') or self.receipt.get('root_observation', {}).get('id'))
         self.receipt.setdefault('stable_captures', []).append(result)

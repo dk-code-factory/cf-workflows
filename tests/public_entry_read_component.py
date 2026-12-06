@@ -168,8 +168,8 @@ class ReadCodexTerminal(FeedbackBoundary):
         witness = self.capture_provider_witness('proof-' + label)
         self.case.assertEqual(witness['status'], 'captured', witness)
         self.case.assertIs(witness['complete'], True, witness)
-        capture = Closure(self.base, self.namespace, self.evidence / label,
-                          time.monotonic() + self.budget(1.5))
+        capture = self._evidence_closure(self.evidence / label,
+                                         time.monotonic() + self.budget(1.5))
         preserved = capture.capture(self.workspace / '.agent-workflow/state.db', run_id)
         self.receipt.setdefault('terminal_closures', []).append(preserved)
         root = Path(preserved['directory'])
