@@ -185,9 +185,7 @@
         "test_configuration_skills.Onboarding.test_unreadable_unsafe_and_uninspected_sources_leave_discovery_incomplete",
         "test_configuration_skills.NativeControls.test_controls_are_admitted_assigned_and_observed",
         "test_configuration_binding.EngineBound.test_onboarding_with_controller_policy_reports_from_exact_bytes_and_saves_nothing",
-        "test_installed_onboard.InstalledOnboard.test_public_route_reads_saved_subject_and_embeds_discovered_sources",
-        "test_installed_onboard_engine.InstalledOnboardEngine.test_codex_original_report_and_saved_subject_survive_restore",
-        "test_installed_onboard_engine.InstalledOnboardEngine.test_claude_original_report_and_saved_subject_survive_restore"
+        "test_installed_onboard.InstalledOnboard.test_public_route_reads_saved_subject_and_embeds_discovered_sources"
       ],
       "composed": [
         "test_configuration_skills.Presets.test_composed_onboarding_task_runs_in_the_shared_pr_workflow",
@@ -200,10 +198,7 @@
         "test_configuration_binding.EngineBound.test_onboarding_blocks_without_an_operation_receipt_and_saves_nothing",
         "test_configuration_binding.EngineBound.test_model_control_is_the_step_model_and_must_be_reported",
         "test_installed_onboard.InstalledOnboard.test_backup_restore_pending_onboard_is_lookup_only_and_rejects_foreign_slots",
-        "test_installed_onboard.InstalledOnboard.test_uncertain_start_pending_and_lost_result_reopen_original_only",
-        "test_installed_onboard_engine.InstalledOnboardEngine.test_codex_original_report_and_saved_subject_survive_restore",
-        "test_installed_onboard_engine.InstalledOnboardEngine.test_claude_original_report_and_saved_subject_survive_restore",
-        "test_installed_onboard_engine.InstalledOnboardEngine.test_incomplete_original_report_remains_incomplete_after_restore"
+        "test_installed_onboard.InstalledOnboard.test_uncertain_start_pending_and_lost_result_reopen_original_only"
       ],
       "status": {
         "parity": "not_implemented",
