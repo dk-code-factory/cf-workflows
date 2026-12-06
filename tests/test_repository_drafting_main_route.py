@@ -193,12 +193,15 @@ class MainReplay(MainCase):
 class MainRefusals(MainCase):
     def test_repository_variants_and_control_authority_refuse_without_native_or_provider(self):
         for index, (request, entry) in enumerate([
-                (self.request(), ''), (self.request(), 'dk-issue'), (self.request(), 'unknown'),
+                (self.request(), ''), (self.request(), 'unknown'),
                 ({**self.request(), 'pr': PR_URL}, 'dk-commit-message'),
                 ({**self.request(), 'authorizations': {}}, 'dk-commit-message'),
                 ({'issue': 'github.com/owner/repo/1', 'instructions': 'Issue'}, 'dk-commit-message')]):
             with self.subTest(entry=entry, request=request), self.assertRaises(ValueError):
                 self.staged(request, key='refuse-' + str(index), entry=entry)
+        # Both original repository drafting entries now admit their snapshots.
+        _, issue_snapshot, _ = self.staged(self.request(), key='issue-request', entry='dk-issue')
+        self.assertEqual(read_artifact(self.root, issue_snapshot)['repository'], 'github.com/owner/repo')
         self.changes()
         _, snapshot, _ = self.staged(self.request(logical_run='controls'), key='controls-request')
         for key, value in [('entry', 'dk-issue'), ('permissions', {'push_commits': True}),
