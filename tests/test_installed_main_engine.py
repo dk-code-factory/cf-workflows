@@ -316,7 +316,7 @@ class InstalledMainEngine(unittest.TestCase):
             'head': head, 'evidence': evidence, 'log': str(self.base / ('helpers ' + host + '.jsonl'))}))
         return workspace, spec
 
-    def start_controller(self, workspace, spec):
+    def start_controller(self, workspace, spec, *, ready_timeout=10):
         log = (self.base / (workspace.name + ' controller.log')).open('ab')
         self.addCleanup(log.close)
         process = subprocess.Popen([str(self.controller), str(workspace), sys.executable,
@@ -328,7 +328,7 @@ class InstalledMainEngine(unittest.TestCase):
         self.addCleanup(self.stop_controller, workspace, process)
         self.assertIsNotNone(process.cf_owner)
         self.assertEqual(process.cf_owner[2], process.pid)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + ready_timeout
         while True:
             self.assertIsNone(process.poll(), 'fixture production controller exited')
             try:

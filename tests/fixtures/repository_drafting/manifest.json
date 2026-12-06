@@ -1,0 +1,27 @@
+{
+  "engine": {
+    "commit": "4e7a46f847de4c562e6891e03fbd0555a9e0cdc7",
+    "source_fingerprint": "9ce137cdd30db307c163a935290cc6883bba965f5c8e7c1a699e012783cc6d7d",
+    "version": "0.2.19"
+  },
+  "expected": {
+    "commit_helpers": 8,
+    "issue_helpers": 9,
+    "native_sessions": 1
+  },
+  "kind": "repository-drafting-native-component-v1",
+  "limits": {
+    "catalog_piece_seconds": 240,
+    "controller_ready_seconds": 30,
+    "original_root_seconds": 180
+  },
+  "schema_version": 1,
+  "scope": "Actual generated hosts, original controller/worker/helpers/Git/SQLite/reader; synthetic app-server protocol and replaced container boundary only. No live provider, SDK, image or publication conformance.",
+  "sources": {
+    "main_workflow/controller.go": "0f0b462a4a0fa0210ff485d9aaf01e9cceb469960290926b9e4397b3de93f8c3",
+    "main_workflow/controller_test.go": "38ced2f579690c0944838d0a56fbd81cae4a03fa8ccb7dcd01d2dba619d3ac21",
+    "main_workflow/provider.py": "d96eaf02cf2a2f3e36324034b60d7160022caa68a958754a62e7f6f0be594441",
+    "repository_drafting/helper.py": "043617aea190d4fa450a5ed01c2df805250f227d603c6a19d119668ace4449cd",
+    "repository_drafting/reports.py": "a824c7308e4da5e564d1e994510b1b35849a011212b1f5358509122730c68171"
+  }
+}
