@@ -152,7 +152,13 @@ class Closure:
             operation = inputs.get('operation')
             if operation == 'snapshot_request':
                 payload = inputs.get('payload')
-                reference = payload.get('request') if isinstance(payload, dict) and set(payload) == {'request'} else None
+                # main.yml includes entry; direct snapshot callers may omit it.
+                # Match preparation.snapshot's exact shapes without admitting
+                # extra fields or weakening the owned content-addressed path.
+                valid_payload = (isinstance(payload, dict)
+                    and set(payload) in ({'request'}, {'request', 'entry'})
+                    and ('entry' not in payload or isinstance(payload['entry'], str)))
+                reference = payload.get('request') if valid_payload else None
                 if not isinstance(reference, str) or not re.fullmatch(r'requests/[0-9a-f]{64}\.json', reference):
                     raise ValueError('snapshot request requires its literal owned request reference')
                 self.snapshot_requests.add(Path(reference).stem)
