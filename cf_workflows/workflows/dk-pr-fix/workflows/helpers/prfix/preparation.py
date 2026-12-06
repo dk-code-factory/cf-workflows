@@ -148,10 +148,15 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
             from . import retained_source, runtime_controls
             port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
             controlled_source = retained_source.preparation(port, _actions_root=Path(__file__).parent.parent.parent)
-        output = prepare(root, snapshot, controls, execution, provider, controlled_source=controlled_source)
         if ordinary_context is not None:
-            # Publish no preparation result after owner/source/expiry drift.
-            ordinary_context.finish()
+            from . import capture
+            # The real preparation route carries the same original read end
+            # through every compiler command, including parallel remote reads.
+            with capture._read_deadline(ordinary_context.deadline):
+                output = prepare(root, snapshot, controls, execution, provider, controlled_source=controlled_source)
+                ordinary_context.finish()
+        else:
+            output = prepare(root, snapshot, controls, execution, provider, controlled_source=controlled_source)
     elif operation == "prepare_issue":
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("prepare_issue requires immutable snapshot and fixed YAML controls")
