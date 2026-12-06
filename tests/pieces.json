@@ -6227,9 +6227,7 @@
       "selectors": [
         "test_issue_finalization.IssueFinalization.test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate",
         "test_issue_finalization.IssueFinalization.test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege",
-        "test_issue_finalization.IssueFinalization.test_new_writer_is_excluded_during_engine_close_and_readonly_hooks_never_mutate",
-        "test_issue_finalization.IssueFinalization.test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal",
-        "test_issue_finalization.IssueFinalization.test_uncertain_intent_survives_authorized_restore_without_rebinding_original_marker"
+        "test_issue_finalization.IssueFinalization.test_new_writer_is_excluded_during_engine_close_and_readonly_hooks_never_mutate"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -6240,9 +6238,7 @@
       "selectors": [
         "test_issue_finalization.IssueFinalization.test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses",
         "test_issue_finalization.IssueFinalization.test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc",
-        "test_issue_finalization.IssueFinalization.test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing",
-        "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract",
-        "test_issue_finalization.IssueFinalization.test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session"
+        "test_issue_finalization.IssueFinalization.test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -6374,6 +6370,26 @@
         "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded",
         "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting",
         "test_issue_disposition.FinalizedDisposition.test_rejected_partial_result_remains_historical_after_safe_disposition"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal",
+        "test_issue_finalization.IssueFinalization.test_uncertain_intent_survives_authorized_restore_without_rebinding_original_marker"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract",
+        "test_issue_finalization.IssueFinalization.test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
