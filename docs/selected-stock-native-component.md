@@ -65,3 +65,12 @@ source correction uses the existing finite reusable-call pending contract and
 retains the production parser, original45-second native deadline and all runtime
 admission/fence checks. It also supplies the original required synthetic secret
 through the declared workflow-call schema; there is no remote GitHub action.
+
+The second approved Codex run on overlay04a/CFd7bb passed cold binding and its
+exact pending-call checks, then refused the fixture's nonstandard execution
+envelope before creating a run. The corrected fixture uses the production
+standard four shared slots and default manager limits. The configured native
+role and each task still allow8 turns, and actual remaining allowance must be7
+after the first turn and6 after continuation. The native context stays45seconds;
+required child limits stay2turns/1call. Capacity-one execution and original
+full-workflow acceptance are separate unfinished requirements.
