@@ -6368,8 +6368,7 @@
       "tier": "unit",
       "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded",
-        "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting",
-        "test_issue_disposition.FinalizedDisposition.test_rejected_partial_result_remains_historical_after_safe_disposition"
+        "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -6390,6 +6389,15 @@
       "selectors": [
         "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract",
         "test_issue_finalization.IssueFinalization.test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-history",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_rejected_partial_result_remains_historical_after_safe_disposition"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
