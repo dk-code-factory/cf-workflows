@@ -5595,6 +5595,15 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "installed-decisions-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
     }
   ]
 }

@@ -839,7 +839,9 @@
         "test_decisions.Publish.test_authorized_update_changes_only_the_bounded_section",
         "test_dk_pr_fix_decisions.InstalledPreflight.test_direct_entry_maps_onto_the_installed_preset",
         "test_dk_pr_fix_decisions.Reconcile.test_sourced_decisions_and_contradictions_stay_distinct_until_the_user_answers",
-        "test_installed_decisions.PublicDecisions.test_default_original_request_and_fixed_public_graph_complete_once"
+        "test_installed_decisions.PublicDecisions.test_default_original_request_and_fixed_public_graph_complete_once",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
       ],
       "composed": [
         "test_decisions.Composed.test_dk_pr_fix_occurrence_uses_the_same_procedure",
@@ -853,7 +855,9 @@
         "test_recovery.DecisionRecovery.test_lost_session_response_recovers_its_original_claim_after_restore",
         "test_dk_pr_fix_decisions.Publish.test_authorized_section_publishes_once_through_the_shared_stage",
         "test_recovery.InstalledDecisionRecovery.test_retained_result_and_request_baseline_are_reused_after_restore",
-        "test_installed_decisions.PublicDecisions.test_lost_start_and_restore_keep_original_before_mutable_preparation"
+        "test_installed_decisions.PublicDecisions.test_lost_start_and_restore_keep_original_before_mutable_preparation",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
       ],
       "status": {
         "parity": "not_implemented",
@@ -862,7 +866,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/decisions.yml in the plugin descriptor. Bounded linked-issue capture is implemented and covered by deterministic installed-helper tests. The public dispatcher now selects the original fixed decisions workflow. Scripted-port checks cover default inputs, effective edit_pr authority, declared heading/language options, generated Codex and Claude packages, and lost-start backup/restore with lookup of the original attempt. Actual helper/native execution and both-host original-attempt recovery still need runtime qualification. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/decisions.yml in the plugin descriptor. The public dispatcher selects the original fixed decisions workflow; bounded linked-issue capture and authority checks remain covered. A separate source-bound component executes the default public entry and native reconciliation through the production controller/executor/workers and real installed helpers on both generated host packages. It requires a user-sourced decision, original claim/report retention and suite-state restore with no edit_pr permission or publication effects. Its provider and GitHub are scripted, and the reviewed controller substitutes a local helper/container boundary, so it establishes no container/image, live judgment or publication conformance. Final runtime qualification remains pending after a released engine ships the exact combined capabilities and packages; no host/provider/engine combination is verified. Custom prompts and supplied skills remain held pending their authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). Final consumer execution and recovery must be qualified against the frozen release closure."
     },
     {
       "skill": "dk-commit-split",
