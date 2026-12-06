@@ -176,3 +176,19 @@ source identity, payload, claim, fingerprint and currentness validation without
 repeating the same capture within the callback. Completed claims keep their
 existing retained-history branch. The bounded source control is
 `audience-checkpoint-current-snapshot-once`; it is not installed runtime evidence.
+
+Audience claim and successful native acceptance also share their one fresh
+observation between publication-source validation and the exact read-only
+synthetic audience task. The internal observation is supplied only by those
+helper dispatch branches. Plain tasks cannot consume it; direct/default calls
+and subsequent callbacks still capture freshly. Identity, original source,
+report, claim, task and governing-input checks still run. The bounded source
+selector is `audience-operation-current-snapshot-once`; historical transcripts
+remain historical and do not qualify the changed installed closure.
+
+The CURRENT pure-helper Reply witness removes only the duplicate capture in
+the audience claim and successful audience acceptance. Its prefix has 91 calls
+and each full success/lost-ack case has 219. The historical 98-call/14-capture
+prefix and 233-call full datasets remain byte-identical. All other requests,
+branch/serial ordering, permissions, one-effect and no-resend checks remain.
+This source-only derivative does not qualify an installed image or workflow.

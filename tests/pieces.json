@@ -9211,6 +9211,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-snapshot-once",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-witness-derivative",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_current_witness.AudienceCurrentWitness"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

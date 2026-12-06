@@ -61,9 +61,16 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
             selected,turn_inputs=native_acceptance(wire)
             return ordinary.accept(runtime_port,root,provider,ledger,plan,wire,selected,turn_inputs,actions_root=actions_root)
     audience = inputs.get("publication", "")
+    audience_snapshot = None
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
-        plan, inputs = audience_scope(root, provider, ledger, plan, operation, inputs)
+        from prfix import decisions, splitting
+        share_snapshot = ("target" not in plan and decisions.occurrence(plan) is None
+                          and splitting.occurrence(plan) is None)
+        if share_snapshot and (operation in {"claim", "accept"}
+                               or operation == "turn_result" and inputs.get("status") == "succeeded"):
+            audience_snapshot = app._snapshot(root, provider, plan)
+        plan, inputs = audience_scope(root, provider, ledger, plan, operation, inputs, snapshot=audience_snapshot)
     if operation == "native_accept":
         selected, turn_inputs = native_acceptance(inputs)
         result = dispatch(selected["accept_operation"], root, provider, ledger, plan, turn_inputs,
@@ -78,11 +85,12 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
                                     "original_failure": result["task_input"]["original_failure"]}
         return {**result, "agent": selected["agent"], "native_report": selected.get("report")}
     if operation == "claim":
-        return app.prepare_claim(root, provider, ledger, plan, inputs, runtime_port=runtime_port)
+        return app.prepare_claim(root, provider, ledger, plan, inputs, runtime_port=runtime_port,
+                                 _audience_snapshot=audience_snapshot)
     if operation == "accept":
-        return app.accept(root, provider, ledger, plan, inputs)
+        return app.accept(root, provider, ledger, plan, inputs, _audience_snapshot=audience_snapshot)
     if operation == "turn_result":
-        return app.turn_result(root, provider, ledger, plan, inputs)
+        return app.turn_result(root, provider, ledger, plan, inputs, _audience_snapshot=audience_snapshot)
     if operation == "extend":
         return ledger.extend(inputs["authorization"]["request_id"], inputs["name"], inputs["amount"], inputs["authorization"])
     if operation == "task_status":

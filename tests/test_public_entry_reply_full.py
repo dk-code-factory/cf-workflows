@@ -76,8 +76,11 @@ class FullReplyHelper(ReplyHelper):
         frozen=json.loads((historical.ROOT/'expected-gh.json').read_bytes())
         expected=[(row['argv'],None if row['body'] is None else historical.canonical(row['body']))
                   for phase in frozen['phases'] for _ in range(phase['captures']) for row in frozen['capture']]
-        closed_schedule(actual,expected,historical.witness_schedule())
-        self.assertEqual(len(actual),98)
+        self.assertEqual(len(expected),98)  # Historical dataset, never relabeled CURRENT.
+        from tests.audience_current_witness import prefix
+        expected,schedule=prefix()
+        closed_schedule(actual,expected,schedule)
+        self.assertEqual(len(actual),91)
         self.assertEqual(self.executed,historical.OPERATIONS)
         self.assertEqual(CONTRACT['historical_captures'],14)
 
@@ -98,7 +101,9 @@ class FullReplyHelper(ReplyHelper):
         self.assertTrue(self.op('completion',{})['complete'])
         self.assertLessEqual(len(self.calls),256)
         frozen=json.loads((ROOT/'expected-gh-full.json').read_bytes())
-        expected=frozen['cases'][self.mode]
+        self.assertEqual(frozen['cases'][self.mode]['call_count'],233)  # Historical dataset.
+        from tests.audience_current_witness import full
+        expected=full(self.mode)
         from tests.ci_grant_witness import closed_schedule
         commands=[(row['argv'],None if row['body'] is None else stub.canonical(row['body']))
                   for row in expected['commands']]

@@ -165,8 +165,11 @@ class ReplyRuntimeHelperBarrier(ReplyHelper):
         frozen=json.loads((fixture.ROOT / 'expected-gh.json').read_bytes())
         expected=[(row['argv'],None if row['body'] is None else fixture.canonical(row['body']))
                   for phase in frozen['phases'] for _ in range(phase['captures']) for row in frozen['capture']]
+        self.assertEqual(len(expected),98)  # Original held dataset remains historical.
+        from tests.audience_current_witness import prefix
+        expected,schedule=prefix()
         from tests.ci_grant_witness import closed_schedule
-        closed_schedule([(argv[1:],body) for argv,body in self.calls], expected, fixture.witness_schedule())
+        closed_schedule([(argv[1:],body) for argv,body in self.calls], expected, schedule)
         self.assertTrue(all(row['accepted'] for row in self.rows()))
         self.assertEqual(len(self.rows()),len(expected));self.assertLessEqual(len(expected),256)
         self.assertEqual(len(self.phases),18)

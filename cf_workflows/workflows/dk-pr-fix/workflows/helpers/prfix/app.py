@@ -522,7 +522,7 @@ def _claim_route(ledger, plan, task, fingerprint):
     return invocation, fingerprint, key
 
 
-def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None, _ordinary_source=None):
+def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None, _ordinary_source=None, _audience_snapshot=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
@@ -550,7 +550,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
         raise ValueError("unsupported strict initial assignment context")
     if supported and 'turns' in inputs and (type(inputs['turns']) is not int or inputs['turns'] != plan['turns']):
         raise ValueError('task native turns differ from strict plan/candidate')
-    snapshot = ordinary.snapshot() if ordinary is not None else _snapshot(root, provider, plan)
+    if _audience_snapshot is not None and (task["kind"] != "publication_audience" or task["writes"]):
+        raise ValueError("shared audience observation requires its exact read-only publication task")
+    snapshot = (ordinary.snapshot() if ordinary is not None else
+                _audience_snapshot if _audience_snapshot is not None else _snapshot(root, provider, plan))
     if baseline is not None:
         baseline.check_snapshot(snapshot)
     payload = inputs.get("payload", {})
@@ -1024,7 +1027,7 @@ def _assignment_contract(root, plan, task, claim):
 
 
 def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ordinary_source=None,
-           _ordinary_checklist=None):
+           _ordinary_checklist=None, _audience_snapshot=None):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
     from .responses import check_feedback, retain_feedback, role as feedback_role
@@ -1144,7 +1147,9 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ord
         raise ValueError("a rejected original round requires a later same-session correction")
     _preserve_rejected_findings(ledger, claim, report)
     reference = artifact(root, {"claim": claim["id"], "agent": agent, "round": round_number, "report": report})
-    snapshot = _snapshot(root, provider, plan)
+    if _audience_snapshot is not None and (task["kind"] != "publication_audience" or task["writes"]):
+        raise ValueError("shared audience observation requires its exact read-only publication task")
+    snapshot = _audience_snapshot if _audience_snapshot is not None else _snapshot(root, provider, plan)
     governing = dict(snapshot)
     if task["writes"]:
         # Source edits belong to this writer; governing instructions and remote
@@ -1203,10 +1208,11 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ord
     return result
 
 
-def turn_result(root, provider, ledger, plan, inputs):
+def turn_result(root, provider, ledger, plan, inputs, *, _audience_snapshot=None):
     status = inputs.get("status")
     if status == "succeeded":
-        accepted = accept(root, provider, ledger, plan, {**inputs, "round": 0})
+        accepted = accept(root, provider, ledger, plan, {**inputs, "round": 0},
+                          _audience_snapshot=_audience_snapshot)
         return {**accepted, "checklist": not accepted["complete"],
                 "retry": False, "prompt": "", "task_input": {}}
     claim = _active(_claim(ledger, inputs["claim"]))
