@@ -238,3 +238,17 @@ dispatches and writes are counted. It covers:
 - **Live evidence.** Live provider adherence and GitHub publication conformance
   need separate authorization. For example, these fixtures do not prove that
   GitHub accepts an `APPROVE` with an empty body.
+
+
+The fixed public `dk-pr-review-post` run route calls the existing publication
+preflight with the original review-post preset. An invocation without an explicit
+`post_findings` or `approve_pr` authorization refuses before target execution;
+configuration supplies no missing grant. Existing summary and blocking-event
+options reach only their declared publication settings. Merge, fork workflow
+approval and branch writes remain outside this entry's authority.
+
+`installed-review-post-public` (30 seconds; original review/publication procedures
+and the captured workflow lifecycle) checks original request routing, exact
+preset and permission boundaries, generated host routing, typed results and
+lost-start reentry after restore with scripted engine ports. It does not prove
+actual review publication or released-host functionality.
