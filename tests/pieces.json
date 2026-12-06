@@ -9301,6 +9301,177 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "public-read-codex-settled-source",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_codex_settled.ReadCodexSettledSource"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-codex-settled-terminal",
+      "requires_engine": true,
+      "selectors": [
+        "test_public_read_codex_settled.CurrentReadCodexRuntime.test_original_terminal_warm_and_cold_same_attempt"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "public-read-codex-observer-cadence",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_codex_settled.ReadObserverCadence"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-fixed259-and-each-scan-keeps-sql-and-all9-declarations",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_fixed259_and_each_scan_keeps_sql_and_all9_declarations"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-source-inplace-changed-bytes-restored-mtime-refuses-at-same-scan",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_source_inplace_changed_bytes_restored_mtime_refuses_at_same_scan"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-manifest-only-inplace-mutation-cannot-borrow-source-proof",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_manifest_only_inplace_mutation_cannot_borrow_source_proof"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-transient-restored-source-and-manifest-force-full-remainder",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_transient_restored_source_and_manifest_force_full_remainder"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-accepted-metadata-replacement-and-ancestor-drift-fall-back-not-refuse",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_accepted_metadata_replacement_and_ancestor_drift_fall_back_not_refuse"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-missing-symlink-hardlink-paths-get-original-refusal",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_missing_symlink_hardlink_paths_get_original_refusal"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-setup-partial-fd-failure-and-stable-error-use-exact-old-validator",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_setup_partial_fd_failure_and_stable_error_use_exact_old_validator"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-guarded-setup-change-does-not-adopt-after-full-validation",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_guarded_setup_change_does_not_adopt_after_full_validation"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-capture-error-cancel-and-final-validator-failure-close-all-fds",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_capture_error_cancel_and_final_validator_failure_close_all_fds"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-each-capture-new-full-proofs-and-nested-capture-refuses-without-new-end",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_each_capture_new_full_proofs_and_nested_capture_refuses_without_new_end"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-setup-timeout-closes-partial-descriptors-and-never-enters-capture",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_setup_timeout_closes_partial_descriptors_and_never_enters_capture"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-full-validator-failure-between-coordinates-never-enters-capture",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_full_validator_failure_between_coordinates_never_enters_capture"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-changed-source-owner-falls-back-to-original-owner-guard",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_changed_source_owner_falls_back_to_original_owner_guard"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-full-old-new-capture-equal-all-rows-references-files-and-proof-counts",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_full_old_new_capture_equal_all_rows_references_files_and_proof_counts"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-source-proof-real-external-ancestor-drift-disables-reuse-for-remainder",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_real_external_ancestor_drift_disables_reuse_for_remainder"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
     }
   ]
 }
