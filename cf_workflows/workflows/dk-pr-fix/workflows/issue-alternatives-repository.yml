@@ -150,7 +150,7 @@ jobs:
   finalize_assessments:
     # COMPONENT HOLD: source preparation only. Enable only after the genuine
     # original-scope close/join and issue consumer tuple are qualified together.
-    if: ${{ false }}
+    if: ${{ true }}
     needs: [analysis]
     container:
       files: [helpers/, agents/, native.yml]

@@ -9,6 +9,7 @@ import unittest
 import yaml
 from cf_workflows import package, runtime_package, dk_pr_fix
 from tests.test_installed_dispatch_engine import snapshot
+from tests.issue_finalizer_source import held_original
 FIXTURES=Path(__file__).resolve().parent/"fixtures/issue_alternatives"
 
 class DispositionRecipe(unittest.TestCase):
@@ -17,7 +18,8 @@ class DispositionRecipe(unittest.TestCase):
         recipe=importlib.util.module_from_spec(loader);loader.loader.exec_module(recipe)
         before=snapshot(package.ROOT)
         with tempfile.TemporaryDirectory() as temporary:
-            root=Path(temporary);source=root/'source';record=recipe.stage(source)
+            root=Path(temporary);source=root/'source'
+            with held_original():record=recipe.stage(source)
             graph=yaml.safe_load((source/recipe.ROOT).read_bytes());node=graph['jobs']['finalize_assessments']
             self.assertEqual([s['id'] for s in node['steps']],['finalize','commit_finalization','disposition_gate','dispose'])
             self.assertNotIn('container',node)
@@ -42,7 +44,7 @@ class DispositionRecipe(unittest.TestCase):
             self.assertFalse(record['public_activation']);self.assertEqual(record['runtime'],'unrun')
         self.assertEqual(snapshot(package.ROOT),before)
         original=yaml.safe_load((package.ROOT/recipe.ROOT).read_bytes())['jobs']['finalize_assessments']
-        self.assertEqual(original['if'],'${{ false }}');self.assertEqual(len(original['steps']),2)
+        self.assertEqual(original['if'],'${{ true }}');self.assertEqual(len(original['steps']),2)
 
 
 class FinalizerRecipe(unittest.TestCase):
@@ -51,8 +53,11 @@ class FinalizerRecipe(unittest.TestCase):
         recipe=importlib.util.module_from_spec(loader);loader.loader.exec_module(recipe)
         before=snapshot(package.ROOT)
         with tempfile.TemporaryDirectory() as temporary:
-            root=Path(temporary);source=root/'source';record=recipe.source_variant(source)
-            held=(package.ROOT/recipe.ROOT).read_bytes();derived=(source/recipe.ROOT).read_bytes()
+            root=Path(temporary);source=root/'source'
+            with held_original():
+                held=(package.ROOT/recipe.ROOT).read_bytes()
+                record=recipe.source_variant(source)
+            derived=(source/recipe.ROOT).read_bytes()
             self.assertEqual(derived,held.replace(b'    if: ${{ false }}\n',b'    if: ${{ true }}\n'))
             self.assertEqual(record['disposal'],'held')
             node=yaml.safe_load(derived)['jobs']['finalize_assessments']
@@ -74,7 +79,7 @@ class FinalizerRecipe(unittest.TestCase):
             with tempfile.TemporaryDirectory() as temporary:
                 root=Path(temporary);original=root/'original'
                 import shutil
-                shutil.copytree(package.ROOT,original)
+                with held_original():shutil.copytree(package.ROOT,original)
                 path=original/recipe.ROOT;path.write_bytes(change(path.read_bytes()))
                 with patch.object(package,'ROOT',original),self.assertRaisesRegex(ValueError,'hold differs'):
                     recipe.source_variant(root/'source')

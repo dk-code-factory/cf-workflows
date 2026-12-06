@@ -13,6 +13,7 @@ from prfix.core import Ledger
 
 class FinalizationCommit(IssueFinalization):
     test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate=None
+    test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt=None
     test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses=None
     test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege=None
     test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc=None
@@ -56,7 +57,7 @@ class FinalizationCommit(IssueFinalization):
 
     def test_exact_projection_source_hashes_and_foreign_source_or_owner_cannot_commit(self):
         raw=(dk_pr_fix.INSTALL/final.handles.ROOT).read_bytes()
-        variants=(raw,raw.replace(b'    if: ${{ false }}\n',b'    if: ${{ true }}\n'))
+        variants=(raw.replace(b'    if: ${{ true }}\n',b'    if: ${{ false }}\n'),raw)
         self.assertEqual(tuple(hashlib.sha256(value).hexdigest() for value in variants),commit.ROOT_SOURCE_HASHES)
         closure=self.observe()['output'];before=self.rows();original=self.rpc
         for injury in ('source','owner'):

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "issue-uncertain-inventory-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_inventory.UncertainInventory.test_actual_scope_SQLite_BLOB_reaches_original_inventory_writer_losslessly"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-inventory-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_inventory.UncertainInventory.test_non_BLOB_scope_record_refuses_without_losing_or_publishing_evidence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    }
+  ]
+}

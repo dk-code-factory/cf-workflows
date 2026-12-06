@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "issue-uncertain-absent-fixture-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_post_body_rollback_twice_suite_restore_preserves_unknown_and_originals"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_expired_carrier_and_foreign_coordinate_or_control_refuse_before_effect"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_foreign_rmdir_frame_and_unscoped_wait_do_not_inject"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_prior_audit_failure_stays_primary_and_never_removes"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_actual_isolated_entry_loads_real_driver_and_observer_before_no_effect_handoff"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_runtime_hold_recipe_geometry_and_original_consumer_bounds_are_closed"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-7",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_private_observation_sees_committed_wal_and_never_opens_original_sqlite"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-8",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_post_rmdir_deadline_error_is_primary_not_labeled_intended_fault"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-uncertain-absent-restore-codex-233",
+      "tier": "component",
+      "selectors": [
+        "test_issue_uncertain_absent_engine.OriginalUncertainAbsent.test_codex_post_rmdir_rollback_twice_suite_restore_keeps_original_attempt_unknown_without_resend"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-9",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_actual_isolated_action_entry_uses_runtime_control_for_real_rollback"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-e613-artifact-binding",
+      "tier": "component",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": true
+    }
+  ]
+}

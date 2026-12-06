@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "issue-uncertain-observation-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_real_committed_wal_exit_change_discards_all_first_rows"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-observation-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_real_database_exit_change_discards_all_first_rows"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-observation-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_actual_exit_injury_expired_original_end_never_requeries"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-observation-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_foreign_or_non_cut_exit_refusals_are_never_retried"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-observation-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_no_original_end_refuses_actual_cut_change_without_retry"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-observation-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_stable_actual_query_and_context_exit_past_same_end_never_returns_rows"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    }
+  ]
+}

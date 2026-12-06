@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "kind": "issue-f4-original-runtime-profile-v1",
+  "status": "source-ready-awaiting-runtime-approval",
+  "engine_commit": "e6130f84ef893bff105eed467641ff18b46e50af",
+  "engine_source_fingerprint": "dd287d8f114b29f004fe0724ca7c51f67b7b697adfdbd83dd067345d05f82127",
+  "common_artifacts": {
+    "tuple": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/tuple.json",
+      "sha256": "36f2de9611eb7c45f341cb04962621409b6d37a4388911e3adda8e7f0be2faa8"
+    },
+    "cli": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/agent-workflow",
+      "sha256": "a0ab723a62f5994bfc6251d17cbd8ed63585e8a6bdcf7e829a330c94b0302d3e"
+    },
+    "controller": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/cf-issue-fixture",
+      "sha256": "3797be2fa04b320d17a8c0fc393fb4bf675d9dda0cb24d4523ffe31c70b301d6"
+    },
+    "controller_receipt": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/cf-issue-fixture.json",
+      "sha256": "a442ac6bddbfa1f2287dd3040b53f3b384c59938148317a3ce0695dd289d9aca"
+    },
+    "coordinator_verification": {
+      "path": "/tmp/cf-closeout-e613-six-output-root-verification-20261206.json",
+      "sha256": "622bfbe83a309059d62541bb954899105db2739b87e609f009587719eae30d64"
+    }
+  },
+  "disposition_artifacts": {
+    "tuple": {
+      "path": "/extra/dkropachev/tmp/cf-issue-e613-disposition-controller-build-proposal-20261206/tuple.json",
+      "sha256": "8d1e026cab609cdbb99c6f987e2499f8cdd10ca8309c754269f2d57c554c1dad"
+    },
+    "controller": {
+      "path": "/extra/dkropachev/tmp/cf-issue-e613-disposition-controller-build-proposal-20261206/build/bin/cf-issue-fixture",
+      "sha256": "ca0d6dbe1f5c370cbfcd6ea1cef7a793eaed8f6df37daf5d72e84787d570e4e8"
+    },
+    "controller_receipt": {
+      "path": "/extra/dkropachev/tmp/cf-issue-e613-disposition-controller-build-proposal-20261206/build/bin/cf-issue-fixture.json",
+      "sha256": "a2d222c8e3157227854f03ab39c6f7209e1c17a752807c070e0c682af29c88be"
+    },
+    "coordinator_verification": {
+      "path": "/tmp/cf-closeout-issue-e613-controller-output-root-verification-20261206.json",
+      "sha256": "7efab677ebbb75f9974005c2cae1328878fad4a86b356be09b0f496cb52d0261"
+    }
+  },
+  "original_caller_seconds": 180,
+  "piece_seconds": 240,
+  "authenticated_read_seconds": 2,
+  "transaction_hold_seconds": 0.5,
+  "controller_ready_seconds": 30,
+  "runtime_execution_authorized": false,
+  "public_disposal": "held-unregistered",
+  "retained_sources": {
+    "bridge.go": "4a5deaed25e84ecb2da08807e3214ccb4b920ab2747822145bccea57a1be1a6b",
+    "controller.go": "a837afb5f14a2f165cbcaa8ba60669199ba42660f41674650f1d60cced7a26de",
+    "controller_test.go": "38ced2f579690c0944838d0a56fbd81cae4a03fa8ccb7dcd01d2dba619d3ac21",
+    "helper.py": "44f4ff3619af7e3ee173609d6b4df7fefe40fa734952b96f12f6e40508e027fd",
+    "lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
+    "original_engine.py": "3db08c537e3acd2bb8f6611b32c0fadf9a73bf8150431e18b32e09585bd2e56d",
+    "provider.py": "1405131aed36ba98a2565b5d91d24db125d7286d54a85db8f4e4514ef585c042",
+    "reports.py": "c94258bacd83c8c926319e76a5e1d3d1dfc7db70184ce66c8bd3c806ae754506"
+  },
+  "fixed_fixture_sources": {
+    "observer.py": "6b8fac83dcb7eae23fb509ba19d90baf47c47eb963f3a58ae9ef42da48ab7b32",
+    "post_rmdir_rollback.py": "280a56b0e03f37704e218f581bb5b0e41346633227c9125ec2b47f6ba7be1d02",
+    "driver.py": "5d616ab94265964dbb994072a656a23f2e935dda287d3748b41219843693bb6f",
+    "recipe.py": "4f7fb84971b1b718779d248c7ae0fae233646bb1c579d17c1cc147e7c088883e"
+  }
+}
