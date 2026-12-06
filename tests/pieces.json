@@ -6827,7 +6827,133 @@
       "id": "ordinary-original-action-atomic-checkpoint-join",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_action_route.OrdinaryActionRoute"
+        "test_ordinary_action_route.OrdinaryActionRoute.test_accept_final_fence_rolls_back_inner_outer_receipt_and_original_report_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_claim_final_fence_rolls_back_inner_outer_completion_and_preserves_original_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_direct_native_readonly_injuries_do_not_validate_or_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_foreign_uncertain_outer_record_refuses_before_original_budget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_native_direct_wire_refuses_invoke_wrapping_and_wrong_command_without_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_original_handle_claim_and_outer_checkpoint_commit_with_original_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_original_native_result_selection_and_acceptance_join_the_outer_checkpoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_original_report_rejection_is_also_atomic_and_checklist_continuation_stays_held"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_original_wire_payload_and_scope_injuries_refuse_without_claim_or_budget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_partial_loss_of_either_join_is_unknown_without_repair_or_effect_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_recovery_source_owner_checkpoint_and_phase_injuries_never_validate"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-12",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_response_lost_after_atomic_accept_completion_has_readonly_fresh_owner_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-13",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_response_lost_after_atomic_claim_completion_replays_same_original_after_owner_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-14",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_selected_original_native_branch_must_match_the_exact_applied_coordinate"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join-case-15",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute.test_separate_native_original_parser_preserves_private_wrapped_parser_strictness"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6836,7 +6962,142 @@
       "id": "ordinary-initial-native-applied-report-join",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_applied.OrdinaryApplied"
+        "test_ordinary_applied.OrdinaryApplied.test_actual_original_accept_transaction_and_equal_reentry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_changed_retained_claim_or_lost_receipt_never_repairs_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_claim_changed_before_accept_sql_cannot_be_overwritten_by_old_intent"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_current_allowance_is_not_inferred_historical_message_consumption"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_exact_augmented_prompt_typed_contract_and_original_number_tokens"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_expiry_inside_original_accept_transaction_cannot_publish_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_lost_committed_response_fresh_sqlite_recovered_owner_and_retained_source_reentry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_native_delivery_result_message_and_budget_injuries_refuse_before_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_native_message_owner_alias_is_retained_without_generation_order_guess"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_optional_scoped_observations_are_typed_and_bound_without_serving_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_original_accept_insert_interruption_rolls_back_receipt_and_coverage"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-12",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_original_rejection_owner_revoked_rolls_back_rejection_and_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-13",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_original_report_rejection_and_receipt_commit_together_then_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-14",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_owner_revoked_inside_original_accept_transaction_rolls_back_all_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-15",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_physical_accept_port_and_source_coordinate_are_closed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join-case-16",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied.test_rehashed_retained_result_and_missing_original_report_sql_refuse"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6854,7 +7115,70 @@
       "id": "ordinary-original-baseline-source-permit",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_baseline.OrdinaryBaseline"
+        "test_ordinary_baseline.OrdinaryBaseline.test_baseline_selected_scope_flags_cannot_grant_source_permit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_final_owner_change_rolls_back_claim_receipt_but_retains_original_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_missing_or_rehashed_receipt_cannot_repair_or_change_original_delivery"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_original_action_outer_checkpoint_is_atomic_and_readonly_restorable"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_original_completed_cache_delivery_unchanged_without_new_review_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_original_sibling_and_verifier_keep_none_full_assignment_and_definition"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_reentry_restored_owner_and_removed_source_keep_original_receipt_budget_and_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline.test_source_compiler_task_owner_model_role_and_deadline_injuries_precede_reserve"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6863,7 +7187,115 @@
       "id": "ordinary-original-claim-delivery-join",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_claim.OrdinaryClaim"
+        "test_ordinary_claim.OrdinaryClaim.test_actual_competing_claim_between_inspection_and_insert_is_not_duplicated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_claim_without_original_receipt_refuses_partial_loss"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_full_rehashed_plan_changes_refuse_against_original_compiler"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_interruption_inside_actual_claim_insert_rolls_back_claim_and_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_missing_original_assignment_is_not_recreated_from_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_original_action_execute_supplies_the_same_logical_operation_identity"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_original_sql_claim_projection_reentry_and_public_hold"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_owner_revoked_after_receipt_insert_rolls_back_original_claim_and_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_rehashed_retained_delivery_or_evidence_injuries_cannot_change_reentry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_requested_high_and_recovered_owner_keep_original_delivery_and_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_response_lost_after_actual_commit_reenters_exact_original_claim_and_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-12",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_source_input_owner_inspector_and_expiry_injuries_precede_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join-case-13",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim.test_stale_after_original_reservation_retains_stable_budget_and_reentry_reuses_it"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6908,8 +7340,169 @@
       "id": "ordinary-finding-fix-nochange",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix",
-        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim"
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_actual_commit_then_release_response_loss_reentry_keeps_terminal_own_lease"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_actual_original_direct_accept_readonly_restore_is_not_a_new_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_changed_reports_refuse_before_original_git_and_sql_effects"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_head_worktree_index_lock_and_foreign_lease_refuse_before_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_index_injury_inside_existing_accept_transaction_rolls_back_all_receipts"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_lease_expiry_between_v2_and_accept_does_not_publish_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_original_compiler_fifth_fixer_none_controls_nochange_sql_and_release"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_raw_index_only_change_refuses_without_resealing_original_witness"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_readonly_accept_noeffect_requires_native_history_own_lease_and_original_index"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_terminal_claim_witness_loss_cannot_be_recreated_after_lease_release"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_unchanged_native_v2_source_and_owner_injuries_still_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-12",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix.test_writer_loss_after_report_sql_rolls_back_before_original_commit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-13",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_actual_lease_before_claim_interruption_reuses_original_key_and_witness"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-14",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_competing_first_witness_is_not_overwritten_or_accepted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-15",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_lost_original_witness_after_partial_owned_lease_is_never_repaired"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-16",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_original_claim_direct_wire_and_readonly_checkpoint_remain_atomic"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-17",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_original_empty_assignment_is_finite_not_a_generic_writer_grant"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-18",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_original_witness_no_clobber_reentry_and_rehashed_or_missing_injuries"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-finding-fix-nochange-case-19",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim.test_readonly_partial_lease_noeffect_preserves_original_index_witness_without_repair"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6918,7 +7511,61 @@
       "id": "ordinary-fixer-original-witness-recovery",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery"
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_completed_original_acceptance_total_suite_loss_restores_exact_witness_and_receipts"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_exact_schema_filename_and_index_fields_refuse_even_when_rehashed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_missing_witness_after_owned_lease_stays_missing_through_restore_and_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_mounted_original_witness_real_backup_loss_restore_uses_same_typed_kind"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_other_json_namespace_is_still_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_partial_original_lease_total_loss_keeps_same_claim_key_no_repair_or_rebudget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_private_owned_namespace_singlelink_and_no_links_are_required"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6946,7 +7593,115 @@
       "id": "ordinary-input-capsule-source-owner-fences",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_input_capsule.OrdinaryInputCapsule"
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_capsule_binds_values_and_occurrences_while_ordinary_v2_parser_remains_strict"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_closed_capsule_metadata_and_input_hash_injuries_refuse_even_rehashed"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_competing_source_candidate_cannot_silently_adopt_published_first_writer"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_concurrent_first_writers_preserve_exact_matching_original"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_final_source_fence_and_recovered_owner_preserve_original_inputs"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_foreign_request_or_control_values_refuse_under_original_source_identity"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_lost_receipt_refuses_before_source_read_even_after_valid_source_update_or_removal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_missing_deadline_expiry_stale_owner_and_prepare_operation_refuse"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_original_compiler_uses_exact_bound_values_and_final_fence_before_result"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_original_prepare_handler_checks_currentness_before_publishing_result"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_original_scope_and_input_hash_are_required_and_separate_retained_requests"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-12",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_reentry_preserves_original_without_source_readthrough_and_partial_loss_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences-case-13",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule.test_self_rehashed_changed_capsule_cannot_replace_authenticated_retained_bytes"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -6964,7 +7719,79 @@
       "id": "ordinary-reachable-original-main-source",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow"
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_actual_original_main_controls_and_full_retained_source_are_preserved"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_foreign_original_or_changed_protected_derived_identity_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_lost_own_receipt_refuses_before_mutable_config_update_or_removal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_lost_own_witness_refuses_without_implicit_reconstruction"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_lost_response_after_own_receipt_publication_reopens_exact_original_source"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_missing_retained_source_or_capsule_receipt_is_not_recreated"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_original_capture_reentry_keeps_retained_sources_config_and_identity_after_removal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_saved_capture_injuries_and_changed_exact_preparation_refuse"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow.test_source_and_config_changes_during_first_capture_leave_no_capture_receipt"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -7147,7 +7974,43 @@
       "id": "issue-finalization-receipt-continuation",
       "tier": "unit",
       "selectors": [
-        "test_issue_finalization_commit.FinalizationCommit"
+        "test_issue_finalization_commit.FinalizationCommit.test_closed_current_root_source_refuses_foreign_path_types_and_unbounded_or_unknown_fields"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalization-receipt-continuation-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit.FinalizationCommit.test_commit_lost_response_reconciles_committed_receipt_without_any_additional_close"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalization-receipt-continuation-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit.FinalizationCommit.test_exact_projection_source_hashes_and_foreign_source_or_owner_cannot_commit"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalization-receipt-continuation-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit.FinalizationCommit.test_readonly_completed_recovery_keeps_original_uncertainty_until_fixed_commit_and_no_resend"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalization-receipt-continuation-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit.FinalizationCommit.test_unknown_original_proof_tampered_receipt_and_nonterminal_handles_preserve_uncertainty"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -7175,7 +8038,34 @@
       "id": "issue-private-disposition-action-protocol",
       "tier": "unit",
       "selectors": [
-        "test_issue_disposition_protocol.DispositionProtocol"
+        "test_issue_disposition_protocol.DispositionProtocol.test_committed_artifact_cannot_replace_fresh_authenticated_prior_proof"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-private-disposition-action-protocol-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_protocol.DispositionProtocol.test_lost_execute_response_completes_only_from_committed_receipt_and_absence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-private-disposition-action-protocol-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_protocol.DispositionProtocol.test_no_effect_and_pending_intent_remain_readonly_without_resend"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-private-disposition-action-protocol-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_protocol.DispositionProtocol.test_preadmission_bindings_uses_only_actual_current_dispose_identity"
       ],
       "timeout_seconds": 10,
       "requires_engine": false

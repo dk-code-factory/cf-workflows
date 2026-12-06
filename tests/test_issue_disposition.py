@@ -27,6 +27,10 @@ class FinalizedDisposition(IssueFinalization):
     test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate=None
 
     def setUp(self):
+        # This case constructs its own original request with six actual stages.
+        # Avoid an unused five-stage outer request before that separate fixture.
+        if self._testMethodName == 'test_rejected_partial_result_remains_historical_after_safe_disposition':
+            return
         super().setUp();self.finalize()
 
     def disposition_envelope(self):
