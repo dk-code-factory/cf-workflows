@@ -9202,6 +9202,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "audience-checkpoint-current-snapshot-once",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_checkpoint_current.AudienceCheckpointCurrent"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
