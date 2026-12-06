@@ -1189,6 +1189,45 @@ def _exact_modes(member, path):
     return checked.replace(mode=stat.S_IMODE(member.mode) & 0o777, deep=False)
 
 
+def _bundle_parents(members):
+    """Parents omitted by the archive still belong to the private engine state."""
+    declared = {member.name: member for member in members}
+    parents = {member.name.rsplit('/', depth)[0] for member in members
+               for depth in range(1, member.name.count('/') + 1)}
+    for name in parents:
+        if name in declared and not declared[name].isdir():
+            raise RecoveryError('engine bundle parent is not a directory: ' + name)
+    return sorted(parents, key=lambda name: (name.count('/'), name))
+
+
+def _bundle_parent(state, name, *, create):
+    """Walk beneath the state directory without following existing parent links.
+
+    A read-only pass over every parent precedes any creation. The creation pass
+    uses directory descriptors so mkdir cannot follow an implicit archive link
+    outside the engine state. Explicit directory modes are applied by extraction.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = None
+    try:
+        descriptor = os.open(state, flags)
+        for part in name.split('/'):
+            try:
+                child = os.open(part, flags, dir_fd=descriptor)
+            except FileNotFoundError:
+                if not create:
+                    return
+                os.mkdir(part, mode=0o700, dir_fd=descriptor)
+                child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+    except OSError as error:
+        raise RecoveryError('engine bundle parent is not a safe directory: ' + name) from error
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
 def _remove(root, names):
     """Remove the bundle entries one restore created, children first, read-only directories included."""
     for name in names:
@@ -1299,12 +1338,17 @@ class Engine:
             if existing:
                 raise RecoveryError('engine state exists at bundle paths; restore never merges: '
                                     + ', '.join(sorted(existing)[:8]))
+            parents = _bundle_parents(members)
+            self.state.mkdir(mode=0o700, parents=True, exist_ok=True)
+            for name in parents:
+                _bundle_parent(self.state, name, create=False)
             # Every entry and implied parent directory that does not exist yet, so a failure can remove them.
             names = {'/'.join(member.name.split('/')[:depth]) for member in members
                      for depth in range(1, member.name.count('/') + 2)}
             created = [name for name in names if not os.path.lexists(self.state / name)]
-            self.state.mkdir(mode=0o700, parents=True, exist_ok=True)
             try:
+                for name in parents:
+                    _bundle_parent(self.state, name, create=True)
                 archive.extractall(self.state, members=members, filter=_exact_modes)
                 return {**self.command('restore', database), 'assets': sorted(assets)}
             except BaseException:
