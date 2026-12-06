@@ -1,5 +1,6 @@
 """Fixed original action journal joins for ordinary initial claims/results."""
 import copy
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -354,10 +355,14 @@ def recover(envelope,root,ledger,plan,inputs,ident,fingerprint,*,operation,check
         rc._require(ident==core.digest([plan['logical_run'],operation,port._context['operation_key']]) and
             fingerprint==core.digest([plan['fingerprint'],inputs]) and
             (not row or tuple(row)==(operation,fingerprint,'uncertain','')))
+        writer_proof={}
         if operation=='claim':
             normalized=_claim_inputs(inputs,ident)
             rc._require(not ledger.db.execute('SELECT 1 FROM claims WHERE task=?',(normalized['task'],)).fetchone() and
                 not ledger.db.execute('SELECT 1 FROM operations WHERE id IN (?,?)',('ordinary_claim_'+ident,'ordinary_baseline_'+ident)).fetchone())
+            from . import ordinary_fixer
+            if ordinary_fixer.selected(app._task(plan,normalized['task'])):
+                writer_proof=ordinary_fixer.recover_claim(context,root,ledger,plan,normalized)
         else:
             normalized,_=_native_inputs(inputs);claim=app._active(app._claim(ledger,inputs['claim']))
             rc._require(claim['state']=='claimed' and not claim['agent'] and not claim['report'] and
@@ -365,9 +370,12 @@ def recover(envelope,root,ledger,plan,inputs,ident,fingerprint,*,operation,check
                 not ledger.db.execute('SELECT 1 FROM report_rejections WHERE claim_id=?',(claim['id'],)).fetchone() and
                 not ledger.db.execute('SELECT 1 FROM operations WHERE id IN (?,?)',
                     ('ordinary_applied_'+core.digest([claim['id'],0]),'ordinary_baseline_applied_'+core.digest([claim['id'],0]))).fetchone())
+            from . import ordinary_fixer
+            if ordinary_fixer.selected(app._task(plan,claim['task'])):
+                writer_proof=ordinary_fixer.recover_accept(context,root,ledger,plan,normalized)
         context.finish()
         if phase=='validate_checkpoint':return {'valid':False}
         return {'outcome':'no_effect','proof':{'original_claim_or_acceptance_absent':ident,
-            'historical_reservations':ledger.db.execute('SELECT count(*) FROM reservations').fetchone()[0]}}
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+            'historical_reservations':ledger.db.execute('SELECT count(*) FROM reservations').fetchone()[0],**writer_proof}}
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         return {'valid':False} if phase=='validate_checkpoint' else {'outcome':'unknown','proof':{'ordinary_action_unresolved':ident}}

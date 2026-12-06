@@ -1,4 +1,4 @@
-"""Sealed source permit for unchanged ordinary reviewer/verifier claims.
+"""Sealed source permit for original baseline claims and the empty fixer.
 
 No task flag grants this permit. Its source, full original compiler result,
 original call and configured controls must agree before the original SQL runs.
@@ -11,16 +11,23 @@ import hashlib
 from pathlib import Path
 
 from . import (app, capture, core, initial_candidate, native_control_contract, native_controls,
-               ordinary_inputs, prepare, controlled_runtime as runtime, runtime_controls as rc)
+               ordinary_inputs, ordinary_fixer as fixer, prepare, controlled_runtime as runtime, runtime_controls as rc)
 
 _SEAL = object()
 _KIND = 'ordinary-baseline-claim-v1'
 
 
 def _task(task):
-    rc._require(task['writes'] is False and not any(k in task for k in ('agent','native_control','supplied_skill')) and
-        ((task['kind']=='review' and task['definition']=='reviewer') or
-         (task['kind']=='verification' and task['id']=='finding_verification' and task['definition']=='verifier')))
+    rc._require(not any(k in task for k in ('agent','native_control','supplied_skill')) and
+        ((task['writes'] is False and ((task['kind']=='review' and task['definition']=='reviewer') or
+          (task['kind']=='verification' and task['id']=='finding_verification' and task['definition']=='verifier'))) or
+         (task['writes'] is True and task['required'] is True and task['id']=='finding_fix' and
+          task['kind']=='fix' and task['definition']=='fixer')))
+
+
+def _keys(record,task):
+    rc._keys(record,('version','kind','execution_authority','input_identity','ordinary_inputs','projection',
+        'source','inspection','result','cached_claim','applied_evidence')+ (('writer_original',) if fixer.selected(task) else ()))
 
 
 def project(plan, task, assignment, call, inputs, files):
@@ -79,6 +86,12 @@ class _Intent:
 
     def before_insert(self,assignment,key,invocation):
         self.before_reserve(assignment,key,invocation)
+        if fixer.selected(assignment['task']):
+            plan=rc.strict_json(self.binding_json)[0]
+            core.verify_writer_lease(self.root,plan['logical_run'],key)
+            rc._require(fixer.original_state(self.root,rc.strict_json(self.snapshot_json))==
+                rc.strict_json(self.record_json)['writer_original']['original'])
+            self.context.finish()
 
     def _save(self,result):
         rc._require(self.ledger.db.in_transaction)
@@ -116,7 +129,12 @@ class _Intent:
 def _validate(intent,root,ledger,plan,task,inputs):
     rc._require(type(intent) is _Intent and intent.root==Path(root) and intent.ledger is ledger and
         not ledger.db.in_transaction and intent.binding_json==rc.go_json([plan,task,inputs]))
-    _task(task);intent.context.finish();return intent
+    _task(task)
+    if fixer.selected(task):
+        record=rc.strict_json(intent.record_json);value=rc.strict_json(intent.assignment_json)
+        fixer.assignment(plan,value)
+        rc._require(record['writer_original']==fixer.read(root,plan['logical_run'],value['claim']))
+    intent.context.finish();return intent
 
 
 def _source_fields(context,plan):
@@ -198,9 +216,19 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
             evidence=runtime._component(port,projection,contract,files[projection['definition_path']][1],before,
                 context.deadline,prefix=association['package_prefix'])
             context.finish()
+            writer={}
+            if fixer.selected(task):
+                fixer.assignment(plan,assignment)
+                if old is not None or origin is not None:
+                    # A retained original claim cannot repair a lost witness,
+                    # including after its terminal lease was released.
+                    witness=fixer.read(root,plan['logical_run'],assignment['claim'])
+                    retained=old if old is not None else origin
+                    rc._require(witness is not None and retained.get('writer_original')==witness)
+                else:witness=fixer.retain(root,plan,assignment,context)
+                writer={'writer_original':witness}
             if origin is not None:
-                rc._keys(origin,('version','kind','execution_authority','input_identity','ordinary_inputs','projection',
-                    'source','inspection','result','cached_claim','applied_evidence'))
+                _keys(origin,task)
                 rc._require(type(origin['version']) is int and origin['version']==1 and
                     origin['kind']=='cf-ordinary-baseline-claimed-v1' and origin['execution_authority']=='none' and
                     origin['cached_claim'] is None and origin['ordinary_inputs']==context.receipt() and
@@ -223,9 +251,12 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
                 expected={'version':1,'kind':'cf-ordinary-baseline-claimed-v1','execution_authority':'none',
                     'input_identity':identity,'ordinary_inputs':context.receipt(),'projection':projection,
                     'source':{'authenticated_source':association},'inspection':old['inspection'],'result':expected_result,
-                    'cached_claim':old['cached_claim'],'applied_evidence':'required-before-acceptance'}
+                    'cached_claim':old['cached_claim'],'applied_evidence':'required-before-acceptance',**writer}
                 rc._require(old==expected)
                 _same_inspection(old['inspection'],evidence)
+                if fixer.selected(task):
+                    fixer.check(context,root,ledger,plan,assignment,witness,claim=row,
+                        terminal=row['state'] in ('complete','optional_failed'),provider=provider)
                 return BaselineClaim(old,True,_seal=_SEAL)
             result=({'claim':current['id'],'invoke':False,'complete':True,'definition':task['definition'],
                      'prompt':'','task_input':{},'report':current['report']} if current else
@@ -234,9 +265,10 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
             record={'version':1,'kind':'cf-ordinary-baseline-claimed-v1','execution_authority':'none',
                 'input_identity':identity,'ordinary_inputs':context.receipt(),'projection':projection,
                 'source':{'authenticated_source':association},'inspection':evidence,'result':result,'cached_claim':current,
-                'applied_evidence':'required-before-acceptance'}
+                'applied_evidence':'required-before-acceptance',**writer}
             reference=core.artifact(root,record)
             intent=_Intent(context,root,ledger,plan,task,inputs,snapshot,assignment,record,operation,reference,_action_binding,_seal=_SEAL)
+            if fixer.selected(task):fixer.check(context,root,ledger,plan,assignment,witness,claim=current,terminal=current is not None,provider=provider)
             actual=app.prepare_claim(root,provider,ledger,plan,inputs,_ordinary_source=intent)
             rc._require(actual==result);context.finish()
             return BaselineClaim(record,False,_seal=_SEAL)
@@ -246,8 +278,7 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
 
 def retained(record,context,root,ledger,plan,inputs,ident,reference,result):
     """Read-only original checkpoint association; no repair or mutable capture."""
-    rc._keys(record,('version','kind','execution_authority','input_identity','ordinary_inputs','projection',
-        'source','inspection','result','cached_claim','applied_evidence'))
+    task=app._task(plan,inputs['task']);_keys(record,task)
     rc._require(type(record['version']) is int and record['version']==1 and
         record['kind']=='cf-ordinary-baseline-claimed-v1' and record['execution_authority']=='none' and
         record['applied_evidence']=='required-before-acceptance' and record['result']==result)
@@ -269,4 +300,8 @@ def retained(record,context,root,ledger,plan,inputs,ident,reference,result):
     ordinary_action._old_source(record,context,True)
     rc._require(plan['helper_manifest']=={p.removeprefix('helpers/'):hashlib.sha256(b).hexdigest()
         for p,m,b in context.mounted if p.startswith('helpers/')})
+    if fixer.selected(task):
+        fixer.check(context,root,ledger,plan,assignment,record['writer_original'],claim=row,
+            terminal=row['state'] in ('complete','optional_failed'))
+        context.finish()
     return result

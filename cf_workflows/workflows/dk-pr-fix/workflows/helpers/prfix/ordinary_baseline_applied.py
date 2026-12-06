@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import (app,capture,core,native_accept_source as source,ordinary_applied as applied,
-               ordinary_baseline as baseline,runtime_controls as rc)
+               ordinary_baseline as baseline,ordinary_fixer as fixer,runtime_controls as rc)
 
 _SEAL=object()
 _KIND='ordinary-baseline-applied-v1'
@@ -21,9 +21,10 @@ class _Intent:
     base_json: bytes
     operation: str
     action_binding: object
-    def __init__(self,context,root,ledger,plan,inputs,claim,base,operation,binding,*,_seal=None):
+    provider: object
+    def __init__(self,context,root,ledger,plan,inputs,claim,base,operation,binding,provider,*,_seal=None):
         rc._require(_seal is _SEAL)
-        for key,value in (('context',context),('root',Path(root)),('ledger',ledger),('operation',operation),('action_binding',binding)):
+        for key,value in (('context',context),('root',Path(root)),('ledger',ledger),('operation',operation),('action_binding',binding),('provider',provider)):
             object.__setattr__(self,key,value)
         for key,value in (('binding_json',[plan,inputs]),('original_claim_json',claim),('base_json',base)):
             object.__setattr__(self,key,rc.go_json(value))
@@ -32,6 +33,12 @@ class _Intent:
         rc._require(self.ledger.db.in_transaction and
             rc.go_json(app._claim(self.ledger,rc.strict_json(self.original_claim_json)['id']))==self.original_claim_json)
         _independent(self.ledger,rc.strict_json(self.original_claim_json),rc.strict_json(self.binding_json)[1])
+        plan,inputs=rc.strict_json(self.binding_json);claim=rc.strict_json(self.original_claim_json)
+        if fixer.selected(app._task(plan,claim['task'])):
+            assignment=core.read_artifact(self.root,claim['assignment'])
+            claim_record=core.read_artifact(self.root,rc.strict_json(self.base_json)['claim_record'])
+            fixer.check(self.context,self.root,self.ledger,plan,assignment,claim_record['writer_original'],
+                claim=claim,report=inputs['report'],provider=self.provider)
         self.context.finish()
 
     def commit(self,result,reference):
@@ -41,6 +48,14 @@ class _Intent:
             row['agent']==rc.strict_json(self.binding_json)[1]['agent'] and row['report']==reference and
             row['state'] in ('complete','incomplete','optional_failed'))
         base=rc.strict_json(self.base_json);record={**base,'result':result,'report_reference':reference,'claim_row':row}
+        plan,inputs=rc.strict_json(self.binding_json)
+        if fixer.selected(app._task(plan,old['task'])):
+            assignment=core.read_artifact(self.root,old['assignment'])
+            claim_record=core.read_artifact(self.root,base['claim_record'])
+            # Recheck at the ORIGINAL commit boundary too: a lease/index loss
+            # after report SQL must roll back that SQL and both receipts.
+            fixer.check(self.context,self.root,self.ledger,plan,assignment,claim_record['writer_original'],
+                claim=old,report=inputs['report'],provider=self.provider)
         artifact=core.artifact(self.root,record)
         rc._require(not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
@@ -54,7 +69,13 @@ class _Intent:
 def _validate(intent,root,ledger,plan,inputs,claim):
     rc._require(type(intent) is _Intent and intent.root==Path(root) and intent.ledger is ledger and
         intent.binding_json==rc.go_json([plan,inputs]) and intent.original_claim_json==rc.go_json(claim))
-    baseline._task(app._task(plan,claim['task']));intent.context.finish();return intent
+    baseline._task(app._task(plan,claim['task']))
+    if fixer.selected(app._task(plan,claim['task'])):
+        assignment=core.read_artifact(root,claim['assignment'])
+        record=core.read_artifact(root,rc.strict_json(intent.base_json)['claim_record'])
+        fixer.check(intent.context,root,ledger,plan,assignment,record['writer_original'],claim=claim,
+            report=inputs['report'],provider=intent.provider)
+    intent.context.finish();return intent
 
 
 def _independent(ledger,claim,inputs):
@@ -72,8 +93,7 @@ def _claim_record(context,root,ledger,plan,claim,inputs):
     rc._require(len(matches)==1);row,record=matches[0]
     task=app._task(plan,claim['task']);baseline._task(task)
     assignment=core.read_artifact(root,claim['assignment'])
-    rc._keys(record,('version','kind','execution_authority','input_identity','ordinary_inputs','projection','source',
-        'inspection','result','cached_claim','applied_evidence'))
+    baseline._keys(record,task)
     rc._require(type(record['version']) is int and record['version']==1 and record['kind']=='cf-ordinary-baseline-claimed-v1' and
         record['execution_authority']=='none' and record['cached_claim'] is None and
         record['applied_evidence']=='required-before-acceptance' and row['input']==record['input_identity'] and
@@ -130,12 +150,16 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
                 rc._require(old_owner['run_id']==new_owner['run_id'] and old_owner['generation']<=new_owner['generation'] and historical==actual and
                     all(old[k]==base[k] for k in base if k!='native') and old['report_reference']==claim['report'] and
                     claim['agent']==inputs['agent'] and old['claim_row']==claim and saved['input']==core.digest({k:old[k] for k in base}))
-                applied._retained_result(root,ledger,claim,assignment,inputs,old['result']);context.finish()
+                applied._retained_result(root,ledger,claim,assignment,inputs,old['result'])
+                if fixer.selected(assignment['task']):
+                    fixer.check(context,root,ledger,plan,assignment,record['writer_original'],claim=claim,
+                        report=inputs['report'],terminal=True,provider=provider)
+                context.finish()
                 return applied.AppliedResult(old['result'],old,True,_seal=applied._VALIDATED)
             rc._require(claim['state']=='claimed' and not claim['agent'] and
                 not ledger.db.execute('SELECT 1 FROM submissions WHERE claim_id=?',(claim['id'],)).fetchone() and
                 not ledger.db.execute('SELECT 1 FROM report_rejections WHERE claim_id=?',(claim['id'],)).fetchone())
-            intent=_Intent(context,root,ledger,plan,inputs,claim,base,operation,_action_binding,_seal=_SEAL)
+            intent=_Intent(context,root,ledger,plan,inputs,claim,base,operation,_action_binding,provider,_seal=_SEAL)
             result=app.accept(root,provider,ledger,plan,inputs,_ordinary_source=intent)
             context.finish();saved=ledger.db.execute('SELECT result FROM operations WHERE id=?',(operation,)).fetchone()
             retained=core.read_artifact(root,saved['result']);rc._require(retained['result']==result)
@@ -167,3 +191,7 @@ def replay(record,context,root,ledger,plan,inputs,reference,port,output):
     rc._require(rc.go_json(actual['current_run'])==context.before_json)
     actual=copy.deepcopy(actual);historical=copy.deepcopy(record['native'])
     actual.pop('current_run');historical.pop('current_run');rc._require(actual==historical)
+
+    if fixer.selected(assignment['task']):
+        fixer.check(context,root,ledger,plan,assignment,claim_record['writer_original'],claim=claim,
+            report=inputs['report'],terminal=True)

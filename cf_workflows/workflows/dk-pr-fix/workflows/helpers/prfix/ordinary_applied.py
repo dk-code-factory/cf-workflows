@@ -51,10 +51,29 @@ def delivery_digests(call,schema):
 
 
 def _evidence(value,context,record,inputs):
+    _evidence_header(value,context)
+    source.current(value['current_run'],context.port)
+    return _delivery_evidence(value,context,record,inputs)
+
+
+def _recovery_evidence(value,context,record,inputs):
+    # The ORIGINAL readonly flat native_accept wire has its own sealed port;
+    # it must never impersonate an execute NativeAcceptPort or change phase.
+    from . import ordinary_action
+    rc._require(type(context.port) is ordinary_action._ReadPort and
+        context.port._operation=='native_accept' and context.port._phase in ('reconcile','validate_checkpoint'))
+    _evidence_header(value,context)
+    ordinary_action._current(value['current_run'],context.port)
+    return _delivery_evidence(value,context,record,inputs)
+
+
+def _evidence_header(value,context):
     rc._keys(value,_FIELDS,('provider_model_observation','effort'))
     rc._require(type(value['version']) is int and value['version']==2 and value['kind']=='helper-native-dependency-v2' and
         value['execution_authority']=='none' and rc.go_json(value['current_run'])==context.before_json)
-    source.current(value['current_run'],context.port)
+
+
+def _delivery_evidence(value,context,record,inputs):
     projection=record['projection'];call=projection['delivery_call']
     prefix=rc.strict_json(context.association_json)['package_prefix']
     expected=prefix+projection['prospective_component']['workflow']+'/jobs/'+projection['prospective_component']['job']+'/steps/task'
