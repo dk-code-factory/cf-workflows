@@ -542,7 +542,9 @@ if sys.argv[4] == 'True':
 sock = socket.socket(socket.AF_UNIX)
 sock.bind(str(state / 'socket'))
 sock.listen()
-(state / 'controller.address').write_text(str(state / 'socket'))
+publication = state / 'controller.address.pending'
+publication.write_text(str(state / 'socket'))
+publication.replace(state / 'controller.address')
 while True:
     connection, _ = sock.accept()
     if connection.recv(4096):
@@ -773,6 +775,44 @@ sock.close()
         # accept may have returned, but no shutdown request crossed the peer check.
         request = replacement_workspace / '.agent-workflow/requests'
         self.assertFalse(request.exists() and request.read_text() == 'shutdown')
+
+    def test_delayed_address_publication_still_reaches_real_foreign_peer_refusal(self):
+        import subprocess
+        import time
+        original_popen, original_spawn = subprocess.Popen, self.spawn
+        delayed, returned = [], []
+        publication = "publication.write_text(str(state / 'socket'))"
+        def launch(argv, *args, **kwargs):
+            if isinstance(argv, list) and len(argv) > 3 and argv[1] == '-c' and str(argv[3]).endswith('/foreign-peer/.agent-workflow'):
+                argv = list(argv)
+                self.assertEqual(argv[2].count(publication), 1)
+                # Delay only after the real owned temporary file is complete.
+                # The published locator must remain absent during this window.
+                argv[2] = argv[2].replace(publication, publication + "\n" +
+                    "import json\n" +
+                    "(state / 'publication-started.json').write_text(json.dumps({'started_ns': time.monotonic_ns(), " +
+                    "'published': (state / 'controller.address').exists(), 'pending': publication.read_text()}))\n" +
+                    "time.sleep(.030)")
+                delayed.append(Path(argv[3]))
+            return original_popen(argv, *args, **kwargs)
+        def spawn(name, **kwargs):
+            workspace, process = original_spawn(name, **kwargs)
+            if name == 'foreign-peer':
+                returned.append((time.monotonic_ns(), workspace, process))
+            return workspace, process
+        with patch('subprocess.Popen', side_effect=launch), patch.object(self, 'spawn', spawn):
+            # Keep the actual peer credentials, refusal and no-shutdown checks.
+            self.test_same_receipt_with_foreign_socket_peer_is_protected()
+        self.assertEqual(len(delayed), 1); self.assertEqual(len(returned), 1)
+        returned_ns, workspace, process = returned[0]
+        state = workspace / '.agent-workflow'
+        observed = json.loads((state / 'publication-started.json').read_bytes())
+        self.assertFalse(observed['published'])
+        self.assertEqual(observed['pending'], str(state / 'socket'))
+        self.assertGreaterEqual(returned_ns - observed['started_ns'], 30_000_000)
+        self.assertEqual((state / 'controller.address').read_text(), str(state / 'socket'))
+        self.assertFalse((state / 'controller.address.pending').exists())
+        self.assertIsNone(process.poll())
 
     def test_birth_mismatch_refuses_all_signals_and_preserves_primary_failure(self):
         workspace, process = self.spawn('birth')
