@@ -467,9 +467,7 @@
         "test_prose.Direct.test_quoted_user_wording_is_kept_verbatim",
         "test_prose_finalizer.Direct.test_edits_within_changed_prose_commit_through_the_controlled_helper",
         "test_prose.Installed.test_entries_map_onto_their_installed_workflows",
-        "test_installed_prose.PublicProse.test_plain_english_generated_hosts_keep_original_local_only_finalizer",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+        "test_installed_prose.PublicProse.test_plain_english_generated_hosts_keep_original_local_only_finalizer"
       ],
       "composed": [
         "test_prose.Composed.test_composed_passes_run_in_order_through_the_same_procedure",
@@ -482,9 +480,7 @@
         "test_prose.Direct.test_interrupted_commit_settles_from_its_intent_without_a_second_commit",
         "test_recovery.ProseRecovery.test_accepted_pass_is_reused_after_restore",
         "test_prose_finalizer.Refresh.test_a_later_source_change_refreshes_only_its_lines_as_a_delta",
-        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original"
       ],
       "status": {
         "parity": "not_implemented",
@@ -493,7 +489,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together."
+      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore, test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged."
     },
     {
       "skill": "dk-asd-ste100",
@@ -512,9 +508,7 @@
         "test_prose.SimplifiedTechnicalEnglish.test_certification_claims_and_invented_rules_are_rejected",
         "test_prose.SimplifiedTechnicalEnglish.test_supplied_reference_enables_checks_and_refreshes_the_full_pass",
         "test_prose_finalizer.SimplifiedTechnicalEnglish.test_limits_are_explicit_and_compliance_is_never_claimed",
-        "test_installed_prose.PublicProse.test_ste_generated_hosts_keep_original_finalizer_without_new_reference_inputs",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+        "test_installed_prose.PublicProse.test_ste_generated_hosts_keep_original_finalizer_without_new_reference_inputs"
       ],
       "composed": [
         "test_prose.Composed.test_composed_passes_run_in_order_through_the_same_procedure",
@@ -524,9 +518,7 @@
         "test_prose.Presets.test_preset_cannot_expand_authority_or_target",
         "test_prose.Direct.test_lost_response_reconciles_the_original_claim",
         "test_prose.Installed.test_installed_entries_reject_authority_expansion_and_custom_inputs",
-        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original"
       ],
       "status": {
         "parity": "not_implemented",
@@ -535,7 +527,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together."
+      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore, test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged."
     },
     {
       "skill": "dk-code-simplify",
