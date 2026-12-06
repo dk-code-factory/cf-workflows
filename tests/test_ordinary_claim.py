@@ -1,6 +1,7 @@
 """Actual original claim SQL; authenticated engine observations are scripted."""
 import copy
 import importlib
+import shutil
 import unittest
 from unittest.mock import patch
 
@@ -131,6 +132,10 @@ class OrdinaryClaim(unittest.TestCase):
         recovered=self.f.f.port(operation='claim');recovered._caller_end_ns=port._caller_end_ns
         recovered._owner={**recovered._owner,'generation':recovered._owner['generation']+1}
         self.f.f.proof['current_run']['runtime_owner']=copy.deepcopy(recovered._owner)
+        self.ledger.close()
+        self.ledger=self.core.Ledger(self.f.f.repo,self.plan['logical_run'],self.plan['pr']['url'])
+        self.addCleanup(self.ledger.close)
+        shutil.rmtree(self.f.f.clean)
         replay=self.claim(port=recovered,inputs=inputs)
         self.assertTrue(replay.reentry);self.assertEqual(replay.record_json,original.record_json)
         self.assertEqual(original_rows,{t:self.rows(t) for t in original_rows})
