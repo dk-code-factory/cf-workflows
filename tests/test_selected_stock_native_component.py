@@ -3,6 +3,8 @@
 This intentionally consumes an explicit reviewed tuple. Missing prerequisites
 are incomplete coverage, and the piece runner must reject skipped selectors.
 Public CF claim/report acceptance remains held regardless of this component.
+The positive Codex component admits empty selected effort. Requested high
+selected effort remains unsupported and is not qualified by this component.
 """
 import hashlib
 import json
@@ -17,9 +19,9 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        '38c0d53ea1d8e1ec012d3f4f64b45764a8f1d0e0c2f6b74d5f77f6198293dbfe',
+        '2328e15341f0bdde1dcb2f05bb2b1d3876c010f6dae1ae953133622f283d61a9',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
-        'c96f35def8de6233831f12aa278ea1201bfb3cbc2cdeceaf5bf0787913f0cdc2',
+        '28e0ffc02503e7dc34551cda5ef3f0f3efc6e2a472f0d00cf63e822f05b73f0e',
 }
 
 
