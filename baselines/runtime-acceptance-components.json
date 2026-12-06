@@ -55,11 +55,15 @@
       "skill": "dk-pr-split",
       "direct": [
         "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore"
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
       ],
       "recovery": [
         "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore"
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
       ]
     }
   ]

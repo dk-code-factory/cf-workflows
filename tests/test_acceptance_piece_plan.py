@@ -146,7 +146,8 @@ class AcceptancePiecePlan(unittest.TestCase):
         prefixes = ('test_installed_decisions_engine.InstalledDecisionsEngine.',
                     'test_installed_prose_engine.InstalledProseEngine.',
                     'test_installed_splitting_engine.InstalledSplittingEngine.',
-                    'test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.')
+                    'test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.',
+                    'test_installed_manual_split_engine.InstalledManualSplitEngine.')
         required_runtime = {reference for reference in index if reference.startswith(prefixes)}
         for aspect in ('direct', 'recovery'):
             self.assertEqual({reference for row in obligations['rows'] for reference in row[aspect]},
