@@ -5668,6 +5668,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "installed-review-post-authorized-helper-join",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_post.PublicReviewPostHelperJoin"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
