@@ -211,7 +211,7 @@ def audit(root, *, archive=False, issue_namespaces=None):
             header = stream.read(20)
         if header[:16] != b'SQLite format 3\0' or header[18:20] != b'\x01\x01':
             raise ValueError('semantic index needs supported rollback-journal recovery')
-        with sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True) as database:
+        with contextlib.closing(sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True)) as database:
             original_scope, more = index(database, root, original_scope, selected if has_selected else None)
             references.extend(more)
     if original_scope is not None and request_key(original_scope) != root.name:

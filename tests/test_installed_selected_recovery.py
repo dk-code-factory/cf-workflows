@@ -316,7 +316,8 @@ class RetainedRecovery(RetentionCase):
             files.pop('semantic/sessions.sqlite3')
             files={name:value for name,value in files.items() if not installed_recovery.LOCK.fullmatch(
                 'installed-sessions/'+root.name+'/'+name)}
-            with sqlite3.connect(root/'semantic/sessions.sqlite3') as database:
+            from contextlib import closing
+            with closing(sqlite3.connect(root/'semantic/sessions.sqlite3')) as database:
                 rows={table:database.execute('SELECT * FROM '+table+' ORDER BY 1').fetchall() for table in
                     ('request_scope','session_slots')}
                 rows['schema']=database.execute('SELECT type,name,sql FROM sqlite_master ORDER BY name').fetchall()

@@ -6,6 +6,7 @@ unconfigured helper/network commands are forbidden: main is inspected purely.
 Run this selected module with CF_PLAN_ENGINE after integrating its exact pin;
 an explicitly selected different source fails setup instead of qualifying it.
 """
+from contextlib import closing
 import copy
 import json
 import os
@@ -140,7 +141,7 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
         state = acceptance.locations(self.environment)['ledger'].parent / 'installed-sessions'
         found = []
         for path in sorted(state.glob('*/semantic/sessions.sqlite3')):
-            with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as database:
+            with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as database:
                 found.extend(json.loads(row[0]) for row in database.execute(
                     'SELECT content FROM session_slots ORDER BY sequence'))
         return found
@@ -301,6 +302,27 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
 class ConfigurationBridgeOracle(unittest.TestCase):
     """Exercise the provider script itself before selecting an engine runtime."""
     bridge = CONFIGURATION_BRIDGE
+
+    def test_retained_slot_reader_closes_its_database_before_returning(self):
+        with tempfile.TemporaryDirectory(prefix='retained slot reader ') as directory:
+            case = InstalledConfigurationEngine('test_codex_generated_host_saved_change_reentry_and_restart')
+            case.environment = {'HOME': directory, 'XDG_STATE_HOME': directory}
+            path = Path(directory) / 'cf-workflows/installed-sessions' / ('a' * 64) / 'semantic/sessions.sqlite3'
+            path.parent.mkdir(parents=True)
+            with closing(sqlite3.connect(path)) as database:
+                database.execute('CREATE TABLE session_slots(sequence INTEGER, content TEXT)')
+                database.execute('INSERT INTO session_slots VALUES(1,?)', (json.dumps({'reader': 'fixture'}),))
+                database.commit()
+            connect, opened = sqlite3.connect, []
+            def tracked(*args, **kwargs):
+                result = connect(*args, **kwargs)
+                opened.append(result)
+                return result
+            with patch.object(sqlite3, 'connect', side_effect=tracked):
+                self.assertEqual(case.slots(), [{'reader': 'fixture'}])
+            self.assertEqual(len(opened), 1)
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed'):
+                opened[0].execute('SELECT 1')
 
     def invoke(self, task, *, required=REQUIRED, policy=None):
         node = shutil.which('node')
