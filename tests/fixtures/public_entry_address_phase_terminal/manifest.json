@@ -13,17 +13,17 @@
   "collector_page": 512,
   "collector_rows": 1024,
   "consumed_files": {
-    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": "14c2140e97e1625d568fdc5a80fe877fdab2d1ec5d64f1c8ad8f194787427e48",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": "dfa6728b70661028c6e7cc65cf1785e2b7a7137b2a3328825cf53b7fd3bc7120",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/capture.py": "6620aee00f5313003f74a364a948e9f6819a49618fcdb3c4c75ac1d17fa4e394",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py": "496663345c2f98d75f83515d9563fa0f884ca1e9d4428b9b0c7a0af714c8f10b",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/decisions.py": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_candidate.py": "7b8ef302fc3684ec67620262cfd533a02d45385bfd9c1a138b5e989ac3d0fcb0",
     "tests/address_phase_evidence_collector.py": "24300fd63f6d122a00e91a9e589a0470ef082ea1c20e1747452cdde5e5afc352",
-    "tests/ci_grant_witness.py": "c0caac0231bfa43c8ce83e4931da9b0930cbc4c3c42db547bd16799c26073803",
+    "tests/ci_grant_witness.py": "976a5c35da8e05e7b5bc603be3e8173c9072c9de9c4857e2c6cfababfad1cef0",
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "85a5d01c7988d7939876a0f0b735399dcde1305cf4fa31b69b7f6fd37dd27117",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "3c1dadb285e8bc8479944ace503ee3a5b0995d037a25e7a1616302b9143cca2a",
     "tests/installed_feedback_component.py": "718dc6ab37a9e47e4ad9503febb5f5194914872c453d96720b4d4ad93a7e6552",
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -33,11 +33,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "88eabe6fc62cd75cd027757272e63d10a1fe6f27b2ff5b4ac26666745824365d",
+    "tests/public_entry_address_phase_component.py": "93544d973cd8367b9f5f7b941b9159ebcabba9efaa10f6b8992a93aed81dd6d7",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "ba0b50c390dcb46cf0a7608e81ac6a66742915ce7324384c2d1ef44ec7834618"
+    "tests/test_public_entry_address_phase_terminal.py": "63548c6cf03ee8c1ab7b7abdbc256ad683118af493ab514725903d27f7c42588"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -215,8 +215,8 @@
     },
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
-      "closure_bytes": 26526,
-      "closure_sha256": "a755a797c418452d3e9fe9d242e2d5f638aabcb24bcfae4f553e9790c396fbac",
+      "closure_bytes": 26655,
+      "closure_sha256": "5947d6c448b35e4af49d4cd05e2054b935c3650d8433c976e74ea0a233b3010c",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -560,9 +560,9 @@
           "sha256": "ab371e0f03f24bd8f15ae7b4abbf37465c8079d089aedee134b28e3402009245"
         },
         "host/cf_workflows/source-installation.json": {
-          "bytes": 72671,
+          "bytes": 72800,
           "executable": false,
-          "sha256": "92c1752f65e464b5228155ab3f5f2b9c255e10f4451edad48d5e667366caddab"
+          "sha256": "174d7eac591b67ad28324b61819389b58c30421d4b3e17ff0baa8daeb990ad89"
         },
         "host/cf_workflows/splitting.py": {
           "bytes": 83598,
@@ -980,9 +980,9 @@
           "sha256": "fe33ebc59e64a6b1f14b08147d18302ce7d74cf45a4b3a80662501b9c126f2cd"
         },
         "workflows/helpers/prfix/app.py": {
-          "bytes": 91494,
+          "bytes": 91941,
           "executable": false,
-          "sha256": "14c2140e97e1625d568fdc5a80fe877fdab2d1ec5d64f1c8ad8f194787427e48"
+          "sha256": "dfa6728b70661028c6e7cc65cf1785e2b7a7137b2a3328825cf53b7fd3bc7120"
         },
         "workflows/helpers/prfix/approvers.py": {
           "bytes": 27444,
@@ -1115,9 +1115,9 @@
           "sha256": "6626a283f26c2108149baf8bcdfafe6c1b8a5291ded171c439d66f92439a2029"
         },
         "workflows/helpers/prfix/native_accept_source.py": {
-          "bytes": 6591,
+          "bytes": 7721,
           "executable": false,
-          "sha256": "d8a508728f63cc4381e420e9ae1438c24f03a0c236f4f204774a48d7ccdcf269"
+          "sha256": "8dbe94c5fba15304e9081b82b033061457b0afa2c0394067c34e12ccca0c552c"
         },
         "workflows/helpers/prfix/native_contract.json": {
           "bytes": 10167,
@@ -1158,6 +1158,11 @@
           "bytes": 10948,
           "executable": false,
           "sha256": "9e1dd7d57d5d66633a34a02cbcca06728a64c9a25a76df3c79b0e0cf77f6721e"
+        },
+        "workflows/helpers/prfix/ordinary_checklist_applied.py": {
+          "bytes": 23033,
+          "executable": false,
+          "sha256": "d46ebd7adbbf432fbd7a95467e9f2ea7c18e6ad7b1452bd8063fd33232cc53cb"
         },
         "workflows/helpers/prfix/ordinary_checklist_checkpoint.py": {
           "bytes": 10171,

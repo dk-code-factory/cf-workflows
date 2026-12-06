@@ -92,7 +92,12 @@ class NativeAcceptContext:
         rc._require(rc.time.monotonic()<self.deadline)
         after=rc._rpc(self.port._descriptor,{'operation':'get_current_run'},self.deadline)
         current(after,self.port)
-        rc._require(rc.go_json(after)==self.before_json and
+        rc._require(rc.go_json(after)==self.before_json)
+        self.recheck_local()
+
+    def recheck_local(self):
+        """Owned local bytes/end only; never a remote source/owner lease."""
+        rc._require(rc.time.monotonic()<self.deadline and
             native_controls._files(self.actions_root)=={p:(m,b) for p,m,b in self.mounted} and
             rc.time.monotonic()<self.deadline)
 
@@ -102,13 +107,18 @@ def read(port,*,_actions_root=Path('/actions'),_timeout=2.0):
     end=rc._read_deadline(port._caller_end_ns,_timeout,required=True)
     before=rc._rpc(port._descriptor,{'operation':'get_current_run'},end);prefix=current(before,port)
     proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
+    context=_source_context(proof,before,port,_actions_root,end,prefix)
+    context.finish();return context
+
+
+def _source_context(proof,before,port,actions_root,end,prefix):
     rc._keys(proof,('version','kind','execution_authority','current_run','capture_identity',
                     'source_manifest','helper_capture','sources'))
     rc._require(type(proof['version']) is int and proof['version']==1 and
         proof['kind']=='helper-source-closure-v1' and proof['execution_authority']=='none' and
         rc.go_json(proof['current_run'])==rc.go_json(before))
     rc._sha(proof['capture_identity'])
-    mounted=native_controls._files(_actions_root)
+    mounted=native_controls._files(actions_root)
     files,association=retained_source._decode_inventory(proof,before,mounted,ordinary_inputs.PATH,prefix)
     base,capsule=ordinary_inputs.validate(files)
     rc._require(capsule['provenance']=={key:before['provenance'][key] for key in ordinary_inputs._PROVENANCE})
@@ -122,5 +132,20 @@ def read(port,*,_actions_root=Path('/actions'),_timeout=2.0):
         definition['input']=='${{ parameters.payload }}' and
         job['container']['files']==['helpers/','agents/','native.yml'] and
         type(job['needs']) is list and set(('initial','retry','checklist'))<=set(job['needs']))
-    context=NativeAcceptContext(base,mounted,capsule,association,before,port,_actions_root,end,_seal=_VALIDATED)
-    context.finish();return context
+    return NativeAcceptContext(base,mounted,capsule,association,before,port,actions_root,end,_seal=_VALIDATED)
+
+
+def read_for_checklist_accept(port,*,_actions_root=Path('/actions')):
+    """Closed D2 seed, requiring fresh source-associated direct-needs evidence.
+
+    Its typed permit must validate native-dependency-v2 before acceptance and
+    before/finally inside the original report transaction. No initial controls
+    consumer or other read API opts out of its existing remote guards.
+    """
+    rc._require(type(port) is NativeAcceptPort)
+    end=rc._read_deadline(port._caller_end_ns,2.0,required=True)
+    proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
+    rc._require(type(proof) is dict)
+    before=proof.get('current_run');prefix=current(before,port)
+    context=_source_context(proof,before,port,_actions_root,end,prefix)
+    context.recheck_local();return context

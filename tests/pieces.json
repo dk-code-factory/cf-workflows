@@ -8455,6 +8455,132 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_committed_response_loss_keeps_original_result_and_fresh_sql_proof_without_replaying_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_final_native_revocation_and_claim_mutation_roll_back_and_no_default_route_is_enabled"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_flat_original_wire_refuses_wrappers_wrong_modes_rounds_and_noncanonical_branches_before_source_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_legacy_native_source_read_keeps_remote_guards_and_closed_seed_has_no_worker_grant"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_missing_preparation_and_unsealed_or_combined_permits_never_enter_report_transaction"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_native_identity_prompt_contract_scope_and_current_worker_injuries_refuse_before_report_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_numeric_contract_rejection_preserves_original_json_number_values_and_exact_native_digest"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_original_app_parser_must_preserve_every_authenticated_numeric_token"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-9",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_original_controlled_baseline_complete_incomplete_and_contract_rejected_reports_commit_with_proofs"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-10",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_original_verifier_definition_and_duplicate_sibling_session_guard_are_retained"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-applied-report-source-case-11",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_applied.OriginalChecklistApplied.test_real_report_transaction_interruption_rolls_back_original_rows_and_both_receipts"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-native-report-decoding-1",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_required_nulls_and_original_json_string_fields_retain_raw_digest_and_decoded_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-native-report-decoding-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_original_decoder_failure_keeps_raw_wire_and_checklist_rejection_keeps_decoded_wire"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-native-report-decoding-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_decoded_equivalent_report_never_substitutes_for_exact_raw_native_structured_digest"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

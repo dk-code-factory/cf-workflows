@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-checklist-native-report-decoding-1",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_required_nulls_and_original_json_string_fields_retain_raw_digest_and_decoded_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-native-report-decoding-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_original_decoder_failure_keeps_raw_wire_and_checklist_rejection_keeps_decoded_wire"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-native-report-decoding-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_report_decoding.OriginalChecklistReportDecoding.test_decoded_equivalent_report_never_substitutes_for_exact_raw_native_structured_digest"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}
