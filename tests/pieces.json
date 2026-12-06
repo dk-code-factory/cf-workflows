@@ -5447,6 +5447,78 @@
       "requires_engine": false
     },
     {
+      "id": "native-controlled-source-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_contract.SourceContract"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-controlled-source-contract-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_contract.ContractRefusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "helper-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_helper_caller_deadline.CallerDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-controlled-captured-source",
+      "tier": "unit",
+      "selectors": [
+        "test_native_control_capture.CapturedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "native-control-configured-inspector",
+      "tier": "component",
+      "selectors": [
+        "test_native_control_configured_component.ConfiguredControls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "native-controlled-runtime-reader",
+      "tier": "unit",
+      "selectors": [
+        "test_controlled_runtime.ControlledReader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-configured-inspector",
+      "tier": "component",
+      "selectors": [
+        "test_selected_configured_component.SelectedConfigured"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "native-controlled-retained-source",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source.RetainedReader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [

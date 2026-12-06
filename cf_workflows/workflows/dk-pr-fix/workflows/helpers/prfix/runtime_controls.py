@@ -369,14 +369,15 @@ def _controls(controls, raw_definition, contract, inputs, provenance):
 
 class RuntimeComponentPort:
     """Private transport from one original engine action-v1 envelope only."""
-    def __init__(self, descriptor, context, owner, phase, *, _seal=None):
+    def __init__(self, descriptor, context, owner, phase, *, _caller_end_ns=None, _seal=None):
         _require(_seal is _VALIDATED)
         self._descriptor, self._context, self._owner, self._phase = descriptor, context, owner, phase
+        self._caller_end_ns = _caller_end_ns
 
     @classmethod
     def from_engine_envelope(cls, envelope):
         try:
-            _keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint',))
+            _keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint', 'caller_deadline'))
             _require(envelope['protocol'] == 'action-v1')
             context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
             _keys(envelope['input'], ('operation', 'payload'))
@@ -404,10 +405,35 @@ class RuntimeComponentPort:
             _require(type(descriptor['token']) is str and re.fullmatch(r'[0-9a-f]{64}', descriptor['token']))
             if 'group' in descriptor:
                 _text(descriptor['group'])
-            # Own only private fields, without retaining caller input/checkpoint.
-            return cls(dict(descriptor), dict(context), dict(owner), envelope['phase'], _seal=_VALIDATED)
+            caller_end = None
+            if 'caller_deadline' in envelope:
+                caller = envelope['caller_deadline']
+                _keys(caller, ('version', 'clock', 'end_ns', 'scope'))
+                _require(type(caller['version']) is int and caller['version'] == 1 and
+                         caller['clock'] == 'linux-clock-monotonic-v1')
+                _integer(caller['end_ns'], 1)
+                _keys(caller['scope'], ('phase', 'context', 'runtime_owner'))
+                expected = {'phase': envelope['phase'], 'context': {key: item for key, item in context.items()
+                            if key not in ('execution_fingerprint', 'credential_refs')}, 'runtime_owner': owner}
+                _require(go_json(caller['scope']) == go_json(expected) and caller['end_ns'] > time.monotonic_ns())
+                caller_end = caller['end_ns']
+            # Retain only the original private absolute end, never input or a duration.
+            return cls(dict(descriptor), dict(context), dict(owner), envelope['phase'],
+                       _caller_end_ns=caller_end, _seal=_VALIDATED)
         except (KeyError, TypeError, UnicodeError):
             raise RuntimeUnavailable('invalid private runtime envelope') from None
+
+    def _inspection_deadline(self, timeout=2.0, *, require_caller=False):
+        _require(type(timeout) in (int, float) and 0 < timeout <= 5)
+        deadline = time.monotonic() + timeout
+        if self._caller_end_ns is None:
+            _require(not require_caller)
+        else:
+            _require(self._caller_end_ns > time.monotonic_ns())
+            # Float conversion can round up; select the preceding representable
+            # instant so conversion never adds time to the original nanosecond end.
+            deadline = min(deadline, math.nextafter(self._caller_end_ns / 1_000_000_000, -math.inf))
+        return deadline
 
     def inspect_initial(self, native_inputs, bindings, *, _actions_root=Path('/actions'), _timeout=2.0):
         """Read evidence for a complete frozen call; no default/semantic elision.
@@ -416,8 +442,7 @@ class RuntimeComponentPort:
         from request input, plan settings, environment or native payload.
         """
         try:
-            _require(type(_timeout) in (int, float) and 0 < _timeout <= 5)
-            deadline = time.monotonic() + _timeout
+            deadline = self._inspection_deadline(_timeout)
             inputs_raw = go_json(native_inputs)
             inputs = strict_json(inputs_raw)
             _keys(inputs, ('plan', 'claim', 'mode', 'definition', 'agent', 'prompt', 'task_input', 'round', 'publication', 'turns'))
