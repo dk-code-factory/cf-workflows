@@ -11,15 +11,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/native_control_component_probe.go'
-ENGINE_COMMIT = 'c42e7fd387f92536bef86f0d88fd1f70db18b78a'
-ENGINE_SOURCE_FINGERPRINT = '5b24bf45dc35d54a964864b34cff4b46a429724018595aae1f99aabf77ff53fb'
+ENGINE_COMMIT = 'c7cd33a5c073956dbc21c630813f3d836ed3c187'
+ENGINE_SOURCE_FINGERPRINT = 'b62ae17255a6aa501e55a148034f4346c665b382127a0e04843a8b6d3d962c59'
 
 
-def build(engine_source, output, go='go'):
+def recorded_source(engine_source):
     engine_source = Path(engine_source).resolve()
-    output = Path(output).absolute()
-    if output.exists() or output.with_name(output.name + '-build.json').exists():
-        raise ValueError('probe outputs must be new')
     if subprocess.check_output(['git', 'status', '--porcelain'], cwd=engine_source).strip():
         raise ValueError('engine source must be clean')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=engine_source, text=True).strip()
@@ -31,6 +28,14 @@ def build(engine_source, output, go='go'):
     fingerprint = module.source_fingerprint(engine_source)
     if fingerprint != ENGINE_SOURCE_FINGERPRINT:
         raise ValueError('qualified engine source fingerprint differs')
+    return engine_source, commit, fingerprint, module
+
+
+def build(engine_source, output, go='go'):
+    engine_source, commit, fingerprint, module = recorded_source(engine_source)
+    output = Path(output).absolute()
+    if output.exists() or output.with_name(output.name + '-build.json').exists():
+        raise ValueError('probe outputs must be new')
     source_hash = hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
     prefix = 'github.com/dk-code-factory/agent-workflow/internal/buildinfo.'
     flags = ' '.join('-X ' + prefix + key + '=' + value for key, value in (
