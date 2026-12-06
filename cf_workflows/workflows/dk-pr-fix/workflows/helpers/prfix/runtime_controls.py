@@ -74,6 +74,62 @@ def _sha(value):
     _require(type(value) is str and _HEX.fullmatch(value))
 
 
+def _caller_deadline_end(envelope, *, required=False):
+    """Validate only the engine-authored carrier; no task-state capability needed."""
+    _require(type(envelope) is dict)
+    if 'caller_deadline' not in envelope:
+        _require(not required)
+        return None
+    _require(envelope.get('protocol') == 'action-v1' and envelope.get('phase') in
+             ('bindings', 'execute', 'validate_checkpoint', 'reconcile'))
+    context, owner, caller = envelope.get('context'), envelope.get('runtime_owner'), envelope['caller_deadline']
+    _keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation', 'operation_key'),
+          ('execution_fingerprint', 'credential_refs'))
+    _require(type(context['run_id']) is str and _RUN.fullmatch(context['run_id']))
+    for key in ('job_id', 'step_id', 'attempt_id', 'operation_key'):
+        _text(context[key])
+    for key in ('iteration', 'attempt', 'generation'):
+        _integer(context[key])
+    if 'execution_fingerprint' in context: _sha(context['execution_fingerprint'])
+    if 'credential_refs' in context: _text(context['credential_refs'])
+    _keys(owner, ('run_id', 'generation'))
+    _require(type(owner['run_id']) is str and _RUN.fullmatch(owner['run_id']))
+    _integer(owner['generation'], 1)
+    _keys(caller, ('version', 'clock', 'end_ns', 'scope'))
+    _require(type(caller['version']) is int and caller['version'] == 1 and
+             caller['clock'] == 'linux-clock-monotonic-v1')
+    _integer(caller['end_ns'], 1)
+    _keys(caller['scope'], ('phase', 'context', 'runtime_owner'))
+    expected = {'phase': envelope['phase'], 'context': {key: item for key, item in context.items()
+                if key not in ('execution_fingerprint', 'credential_refs')}, 'runtime_owner': owner}
+    _require(go_json(caller['scope']) == go_json(expected) and caller['end_ns'] > time.monotonic_ns())
+    return caller['end_ns']
+
+
+def _read_deadline(end_ns, timeout, *, required=False):
+    _require(type(timeout) in (int, float) and 0 < timeout <= 5)
+    deadline = time.monotonic() + timeout
+    if end_ns is None:
+        _require(not required)
+    else:
+        _require(end_ns > time.monotonic_ns())
+        # Conversion can round up; the preceding float never adds original time.
+        deadline = min(deadline, math.nextafter(end_ns / 1_000_000_000, -math.inf))
+    return deadline
+
+
+def caller_deadline(envelope, timeout=2.0, *, required=True):
+    """One bounded original read end for helpers without a component capability.
+
+    Input/payload durations or deadline-like fields never supply this carrier.
+    Historical callers can explicitly retain absence behavior with required=False.
+    """
+    try:
+        return _read_deadline(_caller_deadline_end(envelope, required=required), timeout, required=required)
+    except (KeyError, TypeError, UnicodeError):
+        raise RuntimeUnavailable('invalid original caller deadline') from None
+
+
 class _Number(str):
     """A decoded JSON number token, never an application string."""
 
@@ -369,10 +425,11 @@ def _controls(controls, raw_definition, contract, inputs, provenance):
 
 class RuntimeComponentPort:
     """Private transport from one original engine action-v1 envelope only."""
-    def __init__(self, descriptor, context, owner, phase, *, _caller_end_ns=None, _seal=None):
+    def __init__(self, descriptor, context, owner, phase, *, _caller_end_ns=None, _operation=None, _seal=None):
         _require(_seal is _VALIDATED)
         self._descriptor, self._context, self._owner, self._phase = descriptor, context, owner, phase
         self._caller_end_ns = _caller_end_ns
+        self._operation = _operation
 
     @classmethod
     def from_engine_envelope(cls, envelope):
@@ -382,7 +439,7 @@ class RuntimeComponentPort:
             context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
             _keys(envelope['input'], ('operation', 'payload'))
             _require((envelope['phase'] == 'execute' and envelope['input']['operation'] in
-                      ('claim', 'task_status', 'coverage', 'completion')
+                      ('prepare', 'claim', 'task_status', 'coverage', 'completion')
                       or envelope['phase'] == 'validate_checkpoint' and envelope['input']['operation'] == 'completion')
                      and type(envelope['input']['payload']) is dict)
             _keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation', 'operation_key'),
@@ -405,35 +462,15 @@ class RuntimeComponentPort:
             _require(type(descriptor['token']) is str and re.fullmatch(r'[0-9a-f]{64}', descriptor['token']))
             if 'group' in descriptor:
                 _text(descriptor['group'])
-            caller_end = None
-            if 'caller_deadline' in envelope:
-                caller = envelope['caller_deadline']
-                _keys(caller, ('version', 'clock', 'end_ns', 'scope'))
-                _require(type(caller['version']) is int and caller['version'] == 1 and
-                         caller['clock'] == 'linux-clock-monotonic-v1')
-                _integer(caller['end_ns'], 1)
-                _keys(caller['scope'], ('phase', 'context', 'runtime_owner'))
-                expected = {'phase': envelope['phase'], 'context': {key: item for key, item in context.items()
-                            if key not in ('execution_fingerprint', 'credential_refs')}, 'runtime_owner': owner}
-                _require(go_json(caller['scope']) == go_json(expected) and caller['end_ns'] > time.monotonic_ns())
-                caller_end = caller['end_ns']
+            caller_end = _caller_deadline_end(envelope)
             # Retain only the original private absolute end, never input or a duration.
             return cls(dict(descriptor), dict(context), dict(owner), envelope['phase'],
-                       _caller_end_ns=caller_end, _seal=_VALIDATED)
+                       _caller_end_ns=caller_end, _operation=envelope['input']['operation'], _seal=_VALIDATED)
         except (KeyError, TypeError, UnicodeError):
             raise RuntimeUnavailable('invalid private runtime envelope') from None
 
     def _inspection_deadline(self, timeout=2.0, *, require_caller=False):
-        _require(type(timeout) in (int, float) and 0 < timeout <= 5)
-        deadline = time.monotonic() + timeout
-        if self._caller_end_ns is None:
-            _require(not require_caller)
-        else:
-            _require(self._caller_end_ns > time.monotonic_ns())
-            # Float conversion can round up; select the preceding representable
-            # instant so conversion never adds time to the original nanosecond end.
-            deadline = min(deadline, math.nextafter(self._caller_end_ns / 1_000_000_000, -math.inf))
-        return deadline
+        return _read_deadline(self._caller_end_ns, timeout, required=require_caller)
 
     def inspect_initial(self, native_inputs, bindings, *, _actions_root=Path('/actions'), _timeout=2.0):
         """Read evidence for a complete frozen call; no default/semantic elision.

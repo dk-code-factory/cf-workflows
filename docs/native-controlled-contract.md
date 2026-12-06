@@ -129,3 +129,39 @@ actual engine-owned helper bundle and authenticated socket while mapping their
 host locations explicitly. Such a deterministic fixture does not qualify a
 container runtime, the public main workflow, applied native controls, actual
 children, continuation or recovery. The public execution HOLD remains.
+
+Controlled preparation uses the same authenticated source read and a sealed,
+immutable source context. Only the original `prepare` envelope can create that
+context; the compiler accepts its exact private type and projects tasks from
+the already reconstructed source manifest. A dictionary, source path or expired
+context cannot substitute. The original compiler produces the same plan and
+task markers without reopening the missing full-stage directory. A generated
+controlled contract makes the preparation route require this proof; ordinary
+preparation retains its existing path. This source wiring grants no claim,
+reservation, native dispatch or acceptance, and the early claim HOLD remains.
+
+The `native-controlled-authenticated-source` component builds fresh genuine
+staged source and the original complete assignment with
+`scripts/build_retained_source_request.py`. It consumes the immutable Go test
+artifact built by `scripts/build_retained_source_probe.py`; this differs from
+the configured-inspector probe used by the other two component selectors.
+Both probe builders require the exact clean qualified engine source and record
+its actual source fingerprint. Reuse a matching immutable artifact across
+independent runs.
+
+The engine-owned test runs a fixed caller into the unchanged derived shared
+helper. It uses real admission, SQLite ownership and action journals, retained
+source storage, task-state capabilities, the captured Python consumer and the
+actual configured component inspector. The caller passes the request and
+wrapper hashes explicitly, checks them again after execution and refuses native
+provider execution. Source and controls modes each retain the original
+15-second fixture caller and the existing 2-second consumer read cap. The
+catalog records actual engine/source hashes, run and owner identities, deadline
+scope and returned controls. The configured-inspector selectors also pass on
+the combined qualified engine, including Claude child controls and unselected
+verifier isolation.
+
+These checks qualify this local deterministic boundary. The public main graph
+is retained for source reconstruction and skipped by the fixed caller. Actual
+container mounting, native turns, child execution, continuation, recovery and
+the release/host combination still need their original acceptance evidence.

@@ -5519,6 +5519,15 @@
       "requires_engine": false
     },
     {
+      "id": "native-controlled-authenticated-source",
+      "tier": "component",
+      "selectors": [
+        "test_retained_source_component.AuthenticatedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
