@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "428cfcadd777ab94667650ebef80cbde6d5922fdc0131b289b7311ec7c766848",
+    "tests/public_entry_address_phase_component.py": "d15eef4744f8b085c49c4b555163c67df1b853523070a73fc6d75116d0a8f329",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 26394,
-      "closure_sha256": "5efce9f2327cd0d8f7798bca096b71d71eb918adf21a213a053a8a0c40fd1eb7",
+      "closure_sha256": "f203d3ef41e68529857d670257104890b7c5c57227d63f311d0e5e200d64bb19",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -465,14 +465,14 @@
           "sha256": "2253f1f726b0fe8851ea7c9f69341d6f72cc69c193f08311a7361842defb2652"
         },
         "host/cf_workflows/installed_workflows.py": {
-          "bytes": 31886,
+          "bytes": 31927,
           "executable": false,
-          "sha256": "b0a6f817f030e480da93532e30c76453f0151679446f4332c08c101871d110b3"
+          "sha256": "45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641"
         },
         "host/cf_workflows/issue_assessment_recovery.py": {
-          "bytes": 20355,
+          "bytes": 24099,
           "executable": false,
-          "sha256": "49482274b1923e06219db80b37d9c8aa7588ccc1577d5c0e51b23e3ab56b7f5b"
+          "sha256": "eb9fdbc577b86bc7adfbbd8f85e5a756cfcdba404d93c93a5ad5bfe9eab4f381"
         },
         "host/cf_workflows/ordinary_effort_component.py": {
           "bytes": 11962,

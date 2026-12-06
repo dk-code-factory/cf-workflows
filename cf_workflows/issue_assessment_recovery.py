@@ -1,9 +1,12 @@
 """Typed retention of original issue assessment scratch; no engine execution."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 import re
 import hashlib
 import sqlite3
+import os
+import stat
+import tempfile
 
 from . import admission, alignment, installed_issue_journal, helper_sources
 
@@ -144,18 +147,87 @@ def physical_absence(namespace,key,read_artifact,issue_identity,*,historical_cop
     return bound,actual_parent,actual_directory
 
 
+@contextmanager
+def _absence_copy(path):
+    """Observe one stable DB/WAL cut without SQLite touching the source tree.
+
+    mode=ro can create source WAL/SHM files. SQLite sees only private copies;
+    committed WAL frames remain visible. This observation grants no ownership.
+    """
+    def version(info):
+        return (info.st_dev,info.st_ino,info.st_mode,info.st_uid,info.st_gid,
+                info.st_nlink,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+    held=[]
+    directory=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    parent=os.fstat(directory)
+    names=(path.name,path.name+'-wal',path.name+'-shm',path.name+'-journal')
+    def observed(name):
+        try:
+            value=os.stat(name,dir_fd=directory,follow_symlinks=False)
+        except FileNotFoundError:return None
+        admission.require(stat.S_ISREG(value.st_mode) and value.st_nlink==1,
+            'issue_assessment','disposition discovery requires regular unlinked source files')
+        return version(value)
+    def unchanged():
+        current=os.stat(path.parent,follow_symlinks=False)
+        admission.require((current.st_dev,current.st_ino,current.st_mode,current.st_uid,current.st_gid)==
+            (parent.st_dev,parent.st_ino,parent.st_mode,parent.st_uid,parent.st_gid) and
+            {name:observed(name) for name in names}==before,
+            'issue_assessment','disposition discovery source changed')
+    def read(fd,size,output=None):
+        digest=hashlib.sha256();remaining=size
+        while remaining:
+            chunk=os.read(fd,min(65536,remaining))
+            admission.require(bool(chunk),'issue_assessment','disposition discovery source shortened')
+            remaining-=len(chunk);digest.update(chunk)
+            if output is not None:output.write(chunk)
+        admission.require(not os.read(fd,1),'issue_assessment','disposition discovery source grew')
+        return digest.digest()
+    try:
+        before={name:observed(name) for name in names}
+        admission.require(before[path.name] is not None,'issue_assessment','disposition discovery database missing')
+        admission.require(before[names[3]] is None or before[names[3]][6]==0,
+            'issue_assessment','disposition discovery requires rollback journal recovery')
+        with tempfile.TemporaryDirectory(prefix='cf-issue-discovery-') as temporary:
+            copied=Path(temporary)/path.name
+            digests={}
+            for name in names[:2]:
+                if before[name] is None:continue
+                fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=directory);held.append(fd)
+                admission.require(version(os.fstat(fd))==before[name],
+                    'issue_assessment','disposition discovery source changed before copy')
+                with (Path(temporary)/name).open('xb') as output:
+                    os.fchmod(output.fileno(),0o600)
+                    digests[fd]=(read(fd,before[name][6],output),before[name][6])
+                admission.require(version(os.fstat(fd))==before[name],
+                    'issue_assessment','disposition discovery source changed during copy')
+            unchanged()
+            yield copied
+            # A successful query cannot publish keys from a torn or replaced cut.
+            unchanged()
+            for fd,(digest,size) in digests.items():
+                os.lseek(fd,0,os.SEEK_SET)
+                admission.require(read(fd,size)==digest,
+                    'issue_assessment','disposition discovery source bytes changed')
+            unchanged()
+    finally:
+        for fd in reversed(held):os.close(fd)
+        os.close(directory)
+
+
 def _absence_keys(namespace):
     keys=set()
     for path in sorted((Path(namespace)/'runs').glob('*.sqlite')):
         if not re.fullmatch(r'[0-9a-f]{64}\.sqlite',path.name):continue
-        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
-            # Supported historical PR stores predate operations. They cannot
-            # contain an issue disposition; the ordinary store identity/schema
-            # validator still verifies them before backup or migration.
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'").fetchone() is None:
-                continue
-            keys.update(row[0] for row in db.execute(
-                "SELECT input FROM operations WHERE kind='issue_assessment_disposition'"))
+        with _absence_copy(path) as copied:
+            with closing(sqlite3.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
+                db.execute('PRAGMA query_only=ON')
+                # Historical PR stores without operations cannot contain a
+                # disposition; ordinary schema/identity validation still runs.
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'").fetchone() is None:
+                    continue
+                keys.update(row[0] for row in db.execute(
+                    "SELECT input FROM operations WHERE kind='issue_assessment_disposition'"))
     admission.require(all(type(key) is str and re.fullmatch('[0-9a-f]{64}',key) for key in keys),
         'issue_assessment','invalid disposition owner key')
     return keys

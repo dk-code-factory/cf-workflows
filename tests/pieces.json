@@ -7323,6 +7323,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-assessment-absence-readonly-discovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_readonly.AbsenceReadOnly"
+      ],
+      "timeout_seconds": 5,
+      "requires_engine": false
+    },
+    {
+      "id": "public-result-single-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_public_result_observation.ResultObservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
