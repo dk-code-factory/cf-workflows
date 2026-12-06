@@ -80,8 +80,21 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
     if phase == "validate_checkpoint":
         return {**response, "valid": saved is not None and saved == request.get("checkpoint", {}).get("result")}
     if saved is not None:
+        if operation == "prepare" and phase == "execute":
+            from pathlib import Path
+            capsule_receipt = saved.get("evidence", {}).get("ordinary_inputs")
+            if capsule_receipt is not None or Path(__file__).with_name('ordinary_input_capsule.json').exists():
+                from . import ordinary_inputs, runtime_controls
+                port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
+                snapshot = validate_request(read_artifact(root, inputs["snapshot"]))
+                checked = ordinary_inputs.preparation(port, snapshot, inputs["controls"],
+                    _actions_root=Path(__file__).parent.parent.parent)
+                checked.finish()
+                if checked.receipt() != capsule_receipt:
+                    raise ValueError("original ordinary preparation capsule differs")
         return {**response, "result": saved}
     base = state_directory(root, create=True)
+    ordinary_context = None
     if operation == "snapshot_request":
         if set(inputs) != {"request"}:
             raise ValueError("snapshot requires request path")
@@ -121,12 +134,24 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         from .prepare import prepare
         snapshot = validate_request(read_artifact(root, inputs["snapshot"]))
         controlled_source = None
+        ordinary_context = None
         from pathlib import Path
-        if Path(__file__).with_name('native_control_contract.json').exists():
+        controls = inputs["controls"]
+        if Path(__file__).with_name('ordinary_input_capsule.json').exists():
+            from . import ordinary_inputs, runtime_controls
+            port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
+            ordinary_context = ordinary_inputs.preparation(port, snapshot, controls,
+                _actions_root=Path(__file__).parent.parent.parent)
+            snapshot, controls = ordinary_context.bound_inputs()
+            controlled_source = ordinary_context.source
+        elif Path(__file__).with_name('native_control_contract.json').exists():
             from . import retained_source, runtime_controls
             port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
             controlled_source = retained_source.preparation(port, _actions_root=Path(__file__).parent.parent.parent)
-        output = prepare(root, snapshot, inputs["controls"], execution, provider, controlled_source=controlled_source)
+        output = prepare(root, snapshot, controls, execution, provider, controlled_source=controlled_source)
+        if ordinary_context is not None:
+            # Publish no preparation result after owner/source/expiry drift.
+            ordinary_context.finish()
     elif operation == "prepare_issue":
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("prepare_issue requires immutable snapshot and fixed YAML controls")
@@ -167,6 +192,8 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
     else:
         raise ValueError("unknown preparation operation")
     result = {"output": output, "evidence": {"preparation": ident, "input": fingerprint}}
+    if ordinary_context is not None:
+        result["evidence"]["ordinary_inputs"] = ordinary_context.receipt()
     reference = artifact(root, {"input": fingerprint, "result": result})
     atomic_json(base / "preparations" / (ident + ".json"), {"input": fingerprint, "artifact": reference})
     return {**response, "result": result}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-input-capsule-source-owner-fences",
+      "tier": "unit",
+      "selectors": ["test_ordinary_input_capsule.OrdinaryInputCapsule"],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    }
+  ]
+}
