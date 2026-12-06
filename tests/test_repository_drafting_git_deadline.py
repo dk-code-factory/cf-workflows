@@ -75,7 +75,12 @@ git.wait()
                         left = (end - time.clock_gettime_ns(time.CLOCK_MONOTONIC)) / 1_000_000_000
                         self.assertGreater(left, 0, 'Git descendant outlived the original caller end')
                         time.sleep(min(.001, left))
-                self.assertTrue({value['git'], value['leaf']} <= reaped)
+                # Git or its alias shell can reap the leaf before the reader
+                # stops. Only surviving orphans are adopted by this process;
+                # either parent may have reaped an already stopped process.
+                for pid in (value['git'], value['leaf']):
+                    self.assertFalse(Path('/proc', str(pid)).exists(),
+                                     'owned Git descendant is still present')
                 self.assertLessEqual(time.clock_gettime_ns(time.CLOCK_MONOTONIC), end)
             finally:
                 # _reader_process owns and reserves the leader until it signals
