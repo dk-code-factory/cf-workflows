@@ -5558,6 +5558,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-flakes-original-presets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [

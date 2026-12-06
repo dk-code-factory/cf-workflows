@@ -53,6 +53,8 @@ _CONTRACTS = MappingProxyType({
          'settings', 'resources', 'turns'),
         ('tasks', 'reviewers', 'adapters', 'review_tasks', 'review_reviewers', 'review_adapters'),
         ('complete', 'ready', 'provisional', 'clean_review')),
+    'dk-ci-flakes': _Contract('dk-ci-flakes', 'workflows/flakes.yml',
+        ('request', 'options', 'targets', 'turns'), (), ('complete', 'result')),
     'dk-ci-approve': _Contract('dk-ci-approve', 'workflows/ci-approve.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -152,6 +154,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     if entry == 'dk-pr-description':
         from . import installed_description
         installed_description.check_inputs(inputs)
+    if entry == 'dk-ci-flakes':
+        from . import installed_flakes
+        installed_flakes.check_inputs(inputs)
     if entry in ('dk-pr-publish', 'dk-ci-approve'):
         from . import installed_publication
         installed_publication.check_inputs(entry, inputs)

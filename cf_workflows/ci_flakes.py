@@ -396,7 +396,7 @@ def installed_preflight(*, request, deployment, repository, transport, options=N
     reference = 'requests/' + hashlib.sha256(admission.canonical(staged)).hexdigest() + '.json'
     return {**admitted, 'workflow': entries.ENTRIES[NAME]['skill'],
             'installation': {'root': str(Path(install).resolve()), 'entry': WORKFLOW,
-                             'closure_digest': dk_pr_fix.verify_installation(install)},
+                             'closure_digest': dk_pr_fix.verify_preflight_installation(install, transport)},
             'inputs': {'request': reference,
                        'options': ({} if selected['kind'] == 'saved' else
                                    {key: value['value'] for key, value in admitted['entry']['options'].items()}),
