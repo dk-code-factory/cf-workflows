@@ -22,6 +22,12 @@ class _Contract(NamedTuple):
     outputs: tuple
 
 
+PR_ALTERNATIVES = MappingProxyType({'dk-issue-alternatives':'workflows/issue-alternatives.yml',
+    'dk-pr-alternatives':'workflows/pr-alternatives.yml',
+    'dk-alternatives-review':'workflows/alternatives-review.yml',
+    'dk-pr-review-alternatives':'workflows/pr-review-alternatives.yml'})
+
+
 _CONTRACTS = MappingProxyType({
     'dk-pr-approvers': _Contract('dk-pr-approvers', 'workflows/approvers.yml',
         ('request', 'head', 'override', 'turns'), (), ('complete', 'selection')),
@@ -40,6 +46,10 @@ _CONTRACTS = MappingProxyType({
            ('dk-code-simplify', 'workflows/code-simplify.yml',
             ('request', 'simplifier', 'adapters', 'limits', 'permissions', 'ci', 'merge_method',
              'accounts', 'settings', 'resources', 'turns')))},
+    **{entry:_Contract(entry, workflow,
+        ('request','tasks','finalizers','reviewers','adapters','limits','permissions','ci',
+         'merge_method','accounts','settings','resources','turns'), (),
+        ('complete','ready','provisional')) for entry,workflow in PR_ALTERNATIVES.items()},
     ENTRY: _Contract(ENTRY, WORKFLOW, dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
     'dk-pr-feedback-address': _Contract('dk-pr-feedback-address', 'workflows/feedback-address.yml',
         dk_pr_feedback.INPUTS + ('validation_commands',), (), ('complete', 'provisional')),
@@ -195,7 +205,7 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     if entry in ('dk-commit-split', 'dk-pr-split'):
         from . import installed_splitting
         installed_splitting.check_inputs(entry, inputs)
-    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue'):
+    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue', *PR_ALTERNATIVES):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
         for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
@@ -204,6 +214,23 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
             type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
             ('assignment_contract' not in inputs or inputs['assignment_contract'] in
              ('legacy', 'cf-initial-assignment-v1')), at, 'invalid main input projection')
+    # Whole-problem entries also retain repository-only ISSUE attempts. Those
+    # use the separately checked nonce/request contract, not the PR preset.
+    if entry in PR_ALTERNATIVES and workflow_path == PR_ALTERNATIVES[entry]:
+        admission.require(type(inputs['settings'].get('alternatives')) is dict, at,
+                          'original PR alternatives settings missing')
+        route=inputs['settings']['alternatives'].get('route')
+        adapter=('issue-alternatives' if entry=='dk-issue-alternatives' or
+            entry=='dk-alternatives-review' and route=='whole-problem' else 'pr-alternatives')
+        admission.require(inputs['tasks']==[adapter] and inputs['finalizers']==inputs['reviewers']==[] and
+            set(inputs['adapters'])=={adapter} and
+            inputs['adapters'][adapter].get('writes') is False and
+            inputs['adapters'][adapter].get('kind')=='alternatives' and
+            inputs['adapters'][adapter].get('definition')=='leaf' and
+            all(type(v) is bool and not v for v in inputs['permissions'].values()) and
+            set(inputs['settings'])=={'alternatives'} and
+            (route in ('whole-problem','branch') if entry=='dk-alternatives-review' else route is None),
+            at,'fixed PR alternatives projection differs or grants write permission')
     if entry == 'dk-ci':
         admission.require(inputs['tasks'] == [{'stage': 'ci'}] and
             inputs['finalizers'] == inputs['reviewers'] == [] and inputs['adapters'] == {} and
