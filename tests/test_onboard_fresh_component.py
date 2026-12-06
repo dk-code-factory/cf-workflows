@@ -1,10 +1,12 @@
 """Source-only guard and closed original preparation; no engine is started."""
 import copy
+from contextlib import contextmanager, ExitStack
 import hashlib
 import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +20,31 @@ from tests.test_installed_dispatch_engine import snapshot
 
 
 class FreshOnboardSourceControls(unittest.TestCase):
+    @contextmanager
+    def local_inputs(self):
+        # SCRIPTED source-control artifacts only. The genuine E2E qualifier and
+        # its historical manifests stay strict and are never repinned here.
+        value = copy.deepcopy(source.source_manifest())
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'the finite protocol oracle requires CI Node')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cli = root/'agent-workflow'; cli.write_text('SCRIPTED SOURCE ONLY'); cli.chmod(0o555)
+            receipt = root/'agent-workflow.json'; receipt.write_text('SCRIPTED SOURCE ONLY')
+            tuple_ = root/'tuple.json'; tuple_.write_text(json.dumps({'version_output':value['engine'],
+                'cli':str(cli),'sha256':{str(cli):source.digest(cli)}}))
+            coordinator = root/'coordinator.json'; coordinator.write_text('SCRIPTED SOURCE ONLY')
+            value.update(cli=str(cli),cli_sha256=source.digest(cli),cli_receipt_sha256=source.digest(receipt),
+                tuple=str(tuple_),tuple_sha256=source.digest(tuple_),coordinator_receipt=str(coordinator),
+                coordinator_receipt_sha256=source.digest(coordinator),
+                node={'path':str(Path(node).resolve()),'sha256':source.digest(node)})
+            manifest=root/'manifest.json';manifest.write_text(json.dumps(value))
+            (root/'default-configuration.json').write_bytes((source.FIXTURE.parent/'default-configuration.json').read_bytes())
+            with patch.object(source,'FIXTURE',manifest):yield value
+
+    def setUp(self):
+        self.enterContext(self.local_inputs())
+
     def test_fixed_inputs_reject_optin_path_or_changed_tuple_before_any_command(self):
         manifest=source.source_manifest()
         env={'CF_ONBOARD_FRESH_COMPONENT':'1','CF_PLAN_ENGINE':manifest['cli']}
@@ -28,6 +55,9 @@ class FreshOnboardSourceControls(unittest.TestCase):
             real=source.digest
             with patch.object(source,'digest',side_effect=lambda p:'0'*64 if str(p)==manifest['tuple']else real(p)):
                 with self.assertRaisesRegex(AssertionError,'closed component input changed'):source.qualify(env)
+            # Actual changed closed bytes, not a simulated digest result.
+            path=Path(manifest['tuple']);path.write_bytes(path.read_bytes()+b' ')
+            with self.assertRaisesRegex(AssertionError,'closed component input changed'):source.qualify(env)
 
     def test_exact_effective_defaults_native_input_and_public_paths_with_no_saved_settings(self):
         # The literal oracle is checked independently against the original
@@ -162,3 +192,25 @@ class FreshOnboardSourceControls(unittest.TestCase):
             [retained]=artifacts.iterdir()
             self.assertFalse(list(retained.rglob('state.db')))
             self.assertFalse(list(retained.rglob('onboard-provider.jsonl')))
+
+    def test_all_original_controls_run_with_historical_artifact_paths_forbidden(self):
+        historical='/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206'
+        def guarded(original):
+            def call(path,*args,**kwargs):
+                self.assertFalse(str(path)==historical or str(path).startswith(historical+'/'),
+                    'unit control tried a historical engine artifact: '+str(path))
+                return original(path,*args,**kwargs)
+            return call
+        names=[name for name in unittest.defaultTestLoader.getTestCaseNames(type(self))
+            if name!='test_all_original_controls_run_with_historical_artifact_paths_forbidden']
+        self.assertEqual(len(names),6)
+        from tests.test_onboard_fresh_claude_component import FreshClaudeOnboardSource
+        claude=unittest.defaultTestLoader.loadTestsFromTestCase(FreshClaudeOnboardSource)
+        suite=unittest.TestSuite([*(type(self)(name) for name in names),claude]);result=unittest.TestResult()
+        with ExitStack() as stack:
+            for name in ('open','stat','lstat','resolve'):
+                stack.enter_context(patch.object(Path,name,guarded(getattr(Path,name))))
+            suite.run(result)
+        self.assertEqual(result.testsRun,10)
+        self.assertEqual(result.errors,[]);self.assertEqual(result.failures,[])
+        self.assertEqual(result.skipped,[])

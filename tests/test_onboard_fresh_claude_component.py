@@ -26,6 +26,20 @@ from tests import test_installed_onboard_engine as onboard
 
 
 class FreshClaudeOnboardSource(unittest.TestCase):
+    def setUp(self):
+        # Explicit CURRENT unit-input closure. Keep the historical E2E manifest
+        # byte-exact: that old source closure must not silently accept changed
+        # unit files or be relabeled as newly runtime-qualified.
+        directory=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        value=json.loads(source.MANIFEST.read_bytes())
+        value['original_manifest_sha256']=base.digest(base.FIXTURE)
+        for name in ('tests/test_onboard_fresh_component.py',
+                     'tests/test_onboard_fresh_claude_component.py'):
+            value['sources'][name]=base.digest(source.ROOT/name)
+        manifest=directory/'SCRIPTED-current-claude-unit-manifest.json'
+        manifest.write_text(json.dumps(value))
+        self.enterContext(patch.object(source,'MANIFEST',manifest))
+
     @contextmanager
     def local_inputs(self):
         value=copy.deepcopy(source.manifest());old=base.source_manifest()
