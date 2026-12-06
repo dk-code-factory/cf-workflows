@@ -43,6 +43,18 @@ class NativeAcceptPort:
         if 'group' in descriptor:rc._text(descriptor['group'])
         return cls(envelope,_seal=_VALIDATED)
 
+    @classmethod
+    def from_original_envelope(cls,envelope):
+        """Exact native.yml argv native_accept and its flat payload wire.
+
+        The historical private wrapped parser above remains unchanged. Only
+        this separate original-declaration path accepts the six native fields.
+        """
+        rc._keys(envelope.get('input'),('plan','claim','mode','round','publication','results'))
+        value=copy.deepcopy(envelope)
+        value['input']={'operation':'native_accept','payload':value['input']}
+        return cls.from_engine_envelope(value)
+
 
 def current(value,port):
     rc._require(type(port) is NativeAcceptPort)
@@ -106,6 +118,8 @@ def read(port,*,_actions_root=Path('/actions'),_timeout=2.0):
     rc._require(len(step)==1 and step[0]['id']=='accepted' and step[0]['use-definition']=='retained-helper' and
         step[0]['with']['operation']=='native_accept' and definition['protocol']=='action-v1' and
         definition['caller-deadline']=='original-context-v1' and
+        definition['argv']==['python3','-B','/actions/helpers/action.py','${{ parameters.operation }}'] and
+        definition['input']=='${{ parameters.payload }}' and
         job['container']['files']==['helpers/','agents/','native.yml'] and
         type(job['needs']) is list and set(('initial','retry','checklist'))<=set(job['needs']))
     context=NativeAcceptContext(base,mounted,capsule,association,before,port,_actions_root,end,_seal=_VALIDATED)

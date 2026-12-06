@@ -59,16 +59,27 @@ class ActionBinding:
         object.__setattr__(self,'wire_json',rc.go_json(wire));object.__setattr__(self,'normalized_json',rc.go_json(normalized))
 
 
-def bind(envelope,root,ledger,plan,inputs,ident,fingerprint):
-    operation=envelope['input']['operation']
-    rc._require(operation in ('claim','native_accept') and rc.go_json(envelope['input']['payload'])==rc.go_json(inputs) and
+def _original_input(envelope,operation):
+    # helper.yml invokes the fixed router; native.yml invokes native_accept
+    # directly. Do not infer the argv operation from a mutable input field.
+    rc._require(operation in ('claim','native_accept'))
+    if operation=='claim':
+        rc._keys(envelope['input'],('operation','payload'))
+        rc._require(envelope['input']['operation']=='claim' and type(envelope['input']['payload']) is dict)
+        return envelope['input']['payload']
+    rc._keys(envelope['input'],('plan','claim','mode','round','publication','results'))
+    return envelope['input']
+
+
+def bind(envelope,root,ledger,plan,inputs,ident,fingerprint,*,operation):
+    rc._require(rc.go_json(_original_input(envelope,operation))==rc.go_json(inputs) and
         type(ledger) is core.Ledger and not ledger.read_only and not ledger.db.in_transaction and
         ident==core.digest([plan['logical_run'],operation,envelope['context']['operation_key']]) and
         fingerprint==core.digest([plan['fingerprint'],inputs]))
     if operation=='claim':
         port=rc.RuntimeComponentPort.from_engine_envelope(envelope);normalized=_claim_inputs(inputs,ident);job=''
     else:
-        port=native_accept_source.NativeAcceptPort.from_engine_envelope(envelope);normalized,job=_native_inputs(inputs)
+        port=native_accept_source.NativeAcceptPort.from_original_envelope(envelope);normalized,job=_native_inputs(inputs)
     rc._require(port._caller_end_ns is not None)
     saved=ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?',(ident,)).fetchone()
     rc._require(not saved or (tuple(saved)[:2]==(operation,fingerprint) and saved['state'] in ('uncertain','complete') and
@@ -154,19 +165,18 @@ class _ReadPort:
     _operation: str
     _caller_end_ns: int
 
-    def __init__(self,envelope,*,_seal=None):
+    def __init__(self,envelope,operation,*,_seal=None):
         rc._require(_seal is _SEAL)
         for key,value in (('_descriptor',envelope['task_state']),('_context',envelope['context']),
             ('_owner',envelope['runtime_owner']),('_phase',envelope['phase']),
-            ('_operation',envelope['input']['operation']),('_caller_end_ns',rc._caller_deadline_end(envelope,required=True))):
+            ('_operation',operation),('_caller_end_ns',rc._caller_deadline_end(envelope,required=True))):
             object.__setattr__(self,key,copy.deepcopy(value))
 
 
-def _read_port(envelope):
+def _read_port(envelope,operation):
     rc._keys(envelope,('protocol','phase','context','runtime_owner','input','task_state','caller_deadline'),('checkpoint',))
     rc._require(envelope['protocol']=='action-v1' and envelope['phase'] in ('reconcile','validate_checkpoint'))
-    rc._keys(envelope['input'],('operation','payload'))
-    operation=envelope['input']['operation'];rc._require(operation in ('claim','native_accept') and type(envelope['input']['payload']) is dict)
+    _original_input(envelope,operation)
     rc._caller_deadline_end(envelope,required=True)
     context=envelope['context'];expected=('action','action') if operation=='claim' else ('accept','accepted')
     rc._require((context['job_id'],context['step_id'])==expected);rc._sha(context.get('execution_fingerprint'))
@@ -174,7 +184,7 @@ def _read_port(envelope):
     rc._require(descriptor['socket']=='/engine-task-state/rpc.sock' and type(descriptor['token']) is str and
         re.fullmatch('[0-9a-f]{64}',descriptor['token']))
     if 'group' in descriptor:rc._text(descriptor['group'])
-    return _ReadPort(envelope,_seal=_SEAL)
+    return _ReadPort(envelope,operation,_seal=_SEAL)
 
 
 def _current(value,port):
@@ -222,7 +232,10 @@ def _source(port,plan,actions_root):
         rc._require(len(job['steps'])==1 and job['steps'][0]['id']=='accepted' and
             job['steps'][0]['use-definition']=='retained-helper' and job['steps'][0]['with']['operation']=='native_accept' and
             native['step-definitions']['retained-helper']['step']['protocol']=='action-v1' and
-            native['step-definitions']['retained-helper']['step']['caller-deadline']=='original-context-v1')
+            native['step-definitions']['retained-helper']['step']['caller-deadline']=='original-context-v1' and
+            native['step-definitions']['retained-helper']['step']['argv']==
+                ['python3','-B','/actions/helpers/action.py','${{ parameters.operation }}'] and
+            native['step-definitions']['retained-helper']['step']['input']=='${{ parameters.payload }}')
     context=_Source(rc.go_json(before),rc.go_json(association),rc.go_json(capsule),
         tuple((p,m,b) for p,(m,b) in sorted(base.items())),tuple((p,m,b) for p,(m,b) in sorted(mounted.items())),
         port,Path(actions_root),end)
@@ -291,13 +304,13 @@ def replay(port,root,ledger,plan,inputs,ident,fingerprint,*,_actions_root=Path('
     return result
 
 
-def recover(envelope,root,ledger,plan,inputs,ident,fingerprint,*,checkpoint=None,_actions_root=Path('/actions')):
+def recover(envelope,root,ledger,plan,inputs,ident,fingerprint,*,operation,checkpoint=None,_actions_root=Path('/actions')):
     """Only fixed original read phases; no SQLite transaction or implicit repair."""
-    phase=envelope.get('phase');operation=envelope.get('input',{}).get('operation')
+    phase=envelope.get('phase')
     try:
         rc._require(type(ledger) is core.Ledger and ledger.read_only and not ledger.db.in_transaction and
-            rc.go_json(envelope['input']['payload'])==rc.go_json(inputs))
-        port=_read_port(envelope)
+            rc.go_json(_original_input(envelope,operation))==rc.go_json(inputs))
+        port=_read_port(envelope,operation)
         row=ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?',(ident,)).fetchone()
         if row and row['state']=='complete':
             result=replay(port,root,ledger,plan,inputs,ident,fingerprint,_actions_root=_actions_root)

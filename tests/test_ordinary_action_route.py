@@ -19,7 +19,7 @@ class OrdinaryActionRoute(unittest.TestCase):
         self.c=c;self.f=c.f;self.h=c.f.f;self.core=c.core;self.rc=c.rc;self.plan=c.plan;self.ledger=c.ledger
         self.module=importlib.import_module(c.module.__package__+'.ordinary_action')
         self.proof=self.h.proof;self.native_report=None;self.inner=None;self.calls=[]
-        self.envelope=wire.envelope();self.envelope['input']={'operation':'claim','payload':{
+        self.command='invoke';self.envelope=wire.envelope();self.envelope['input']={'operation':'claim','payload':{
             'plan':c.inputs['plan'],'task':c.inputs['task'],'turns':self.plan['turns'],'cycle':1,'publication':''}}
         self.end=time.monotonic_ns()+8_000_000_000
         for name,value in (('app',c.module.app),('Ledger',self.core.Ledger),('__file__',str(self.h.actions/'helpers/action.py'))):
@@ -44,7 +44,7 @@ class OrdinaryActionRoute(unittest.TestCase):
     def handle(self,phase='execute',checkpoint=None,rpc=None):
         self.phase=phase
         with patch.object(self.rc,'_rpc',side_effect=rpc or self.rpc):
-            return action.handle('invoke',self.request(phase,checkpoint),self.h.repo,self.f.provider)
+            return action.handle(self.command,self.request(phase,checkpoint),self.h.repo,self.f.provider)
 
     def rows(self,t):return [dict(row) for row in self.ledger.db.execute('SELECT * FROM '+t+' ORDER BY rowid')]
 
@@ -61,8 +61,28 @@ class OrdinaryActionRoute(unittest.TestCase):
         selected=self.inner['projection']['prospective_component']['job']
         results={name:{'status':'skipped','output':{}} for name in ('initial','retry','checklist',selected)}
         results[selected]={'status':'succeeded','output':outputs}
-        self.envelope['input']={'operation':'native_accept','payload':{'plan':self.c.inputs['plan'],'claim':self.inner['result']['claim'],
-            'mode':'initial','round':0,'publication':'','results':results}}
+        # Derive actual argv and flat input from the authored specialized
+        # native.yml declaration, not the helper.yml invoke convention.
+        native=self.rc.strict_json((self.h.source/'workflows/native.yml').read_bytes())
+        step=native['jobs']['accept']['steps'][0]
+        declared=native['step-definitions'][step['use-definition']]['step']
+        self.assertEqual(declared['argv'][:3],['python3','-B','/actions/helpers/action.py'])
+        self.assertEqual(declared['argv'][3],'${{ parameters.operation }}')
+        self.assertEqual(declared['input'],'${{ parameters.payload }}')
+        self.command=step['with']['operation']
+        self.assertEqual(self.command,'native_accept')
+        values={'plan':self.c.inputs['plan'],'claim':self.inner['result']['claim'],
+            'mode':'initial','round':0,'publication':''}
+        def render(value):
+            if type(value) is dict:return {key:render(item) for key,item in value.items()}
+            self.assertTrue(type(value) is str and value.startswith('${{ ') and value.endswith(' }}'))
+            pieces=value[4:-3].split('.')
+            if pieces[0]=='inputs':
+                self.assertEqual(len(pieces),2);return copy.deepcopy(values[pieces[1]])
+            self.assertEqual(pieces[0],'needs');self.assertEqual(len(pieces),3)
+            return copy.deepcopy(results[pieces[1]][{'status':'status','outputs':'output'}[pieces[2]]])
+        self.envelope['input']=render(step['with']['payload'])
+        self.assertEqual(set(self.envelope['input']),{'plan','claim','mode','round','publication','results'})
         self.envelope['context'].update(job_id='accept',step_id='accepted',attempt_id='accept-attempt')
         self.proof['current_run']['original_action'].update(workflow='workflows/native.yml',job_id='accept',step_id='accepted',attempt_id='accept-attempt')
         self.proof['helper_capture']['workflow']='workflows/native.yml'
@@ -178,13 +198,13 @@ class OrdinaryActionRoute(unittest.TestCase):
 
     def test_original_report_rejection_is_also_atomic_and_checklist_continuation_stays_held(self):
         self.native();self.native_report['checklist']=[]
-        wire_report=self.envelope['input']['payload']['results'][self.inner['projection']['prospective_component']['job']]['output']['report']
+        wire_report=self.envelope['input']['results'][self.inner['projection']['prospective_component']['job']]['output']['report']
         wire_report['checklist']=[]
         result=self.handle();output=result['result']['output']
         self.assertFalse(output['complete']);self.assertTrue(output['checklist']);self.assertFalse(output['retry'])
         self.assertEqual(len(self.rows('report_rejections')),1);self.assertEqual(self.rows('accepted_reports'),[])
         self.assertEqual(self.handle('reconcile')['result'],result['result'])
-        self.envelope['input']['payload'].update(mode='checklist',round=1)
+        self.envelope['input'].update(mode='checklist',round=1)
         with self.assertRaises(ValueError):self.handle()
         self.assertEqual(len(self.rows('report_rejections')),1)
 
@@ -237,7 +257,7 @@ class OrdinaryActionRoute(unittest.TestCase):
         self.assertEqual(result['outcome'],'unknown');self.assertEqual(before,{t:self.rows(t) for t in before})
 
     def test_selected_original_native_branch_must_match_the_exact_applied_coordinate(self):
-        self.native();results=self.envelope['input']['payload']['results'];selected=self.inner['projection']['prospective_component']['job']
+        self.native();results=self.envelope['input']['results'];selected=self.inner['projection']['prospective_component']['job']
         outputs=results[selected]['output'];results[selected]={'status':'skipped','output':{}}
         results['initial_'+'0'*20]={'status':'succeeded','output':outputs}
         with self.assertRaises(self.rc.RuntimeUnavailable):self.handle()
@@ -254,3 +274,51 @@ class OrdinaryActionRoute(unittest.TestCase):
         with self.assertRaises(ValueError):self.handle()
         self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
         self.assertEqual(self.rows('operations'),before)
+
+    def test_native_direct_wire_refuses_invoke_wrapping_and_wrong_command_without_sql(self):
+        self.native();flat=copy.deepcopy(self.envelope['input'])
+        before={t:self.rows(t) for t in ('claims','operations','reservations','submissions','accepted_reports')}
+        for command,payload in (('invoke',{'operation':'native_accept','payload':flat}),
+                                ('native_accept',{'operation':'native_accept','payload':flat}),
+                                ('claim',flat)):
+            self.command=command;self.envelope['input']=copy.deepcopy(payload)
+            with self.subTest(command=command),self.assertRaises(ValueError):self.handle()
+            self.assertEqual(before,{t:self.rows(t) for t in before})
+        self.command='native_accept';self.envelope['input']=flat
+        self.assertTrue(self.handle()['result']['output']['complete'])
+
+    def test_direct_native_readonly_injuries_do_not_validate_or_repair(self):
+        self.native();result=self.handle();original=copy.deepcopy(self.envelope)
+        before={t:self.rows(t) for t in ('claims','operations','reservations','submissions','accepted_reports')}
+        for injury in ('wrapped','foreign-coordinate','deadline','payload','checkpoint'):
+            self.envelope=copy.deepcopy(original)
+            if injury=='wrapped':self.envelope['input']={'operation':'native_accept','payload':copy.deepcopy(original['input'])}
+            elif injury=='foreign-coordinate':self.envelope['context']['step_id']='foreign'
+            elif injury=='payload':self.envelope['input']['claim']='claim_foreign'
+            request=self.request('validate_checkpoint',result['result'])
+            if injury=='deadline':request.pop('caller_deadline')
+            elif injury=='checkpoint':request['checkpoint']['result']['output']['native_report']={}
+            with self.subTest(injury=injury),patch.object(self.rc,'_rpc',side_effect=self.rpc):
+                if injury in ('wrapped','payload'):
+                    with self.assertRaises(ValueError):action.handle(self.command,request,self.h.repo,self.f.provider)
+                else:self.assertFalse(action.handle(self.command,request,self.h.repo,self.f.provider)['valid'])
+            self.assertEqual(before,{t:self.rows(t) for t in before})
+        self.envelope=original
+        self.assertTrue(self.handle('validate_checkpoint',result['result'])['valid'])
+
+    def test_separate_native_original_parser_preserves_private_wrapped_parser_strictness(self):
+        self.native();value=self.request();cls=self.module.native_accept_source.NativeAcceptPort
+        direct=cls.from_original_envelope(value)
+        self.assertEqual(direct._operation,'native_accept')
+        self.assertEqual(direct._caller_end_ns,self.end)
+        with self.assertRaises(ValueError):cls.from_engine_envelope(value)
+        wrapped=copy.deepcopy(value);wrapped['input']={'operation':'native_accept','payload':value['input']}
+        cls.from_engine_envelope(wrapped)
+        with self.assertRaises(ValueError):cls.from_original_envelope(wrapped)
+        for injury in ('missing','extra','coordinate','expired'):
+            changed=copy.deepcopy(value)
+            if injury=='missing':changed['input'].pop('results')
+            elif injury=='extra':changed['input']['operation']='native_accept'
+            elif injury=='coordinate':changed['context']['job_id']='foreign'
+            else:changed['caller_deadline']['end_ns']=1
+            with self.subTest(injury=injury),self.assertRaises(ValueError):cls.from_original_envelope(changed)

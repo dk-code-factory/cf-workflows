@@ -383,9 +383,9 @@ def handle(operation, request, root=None, provider=None):
         if ordinary_source.exists() and operation in ('claim','native_accept'):
             ordinary=_ordinary_module()
             if phase=='execute':
-                runtime_port=ordinary.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint)
+                runtime_port=ordinary.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)
             else:
-                outcome=ordinary.recover(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,
+                outcome=ordinary.recover(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation,
                     checkpoint=request.get('checkpoint',{}).get('result',{}),_actions_root=Path(__file__).parent.parent)
                 return {**response,**outcome}
         if phase == "execute":
