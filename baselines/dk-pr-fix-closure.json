@@ -677,6 +677,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_original.py",
       "reason": "Closed original ISSUE attempt journal records and anchored reader shared by the private installed bridge and fixed helper; no public execution enablement."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_controls.py",
+      "reason": "Closed mounted occurrence-control source validation and inspection-only preclaim HOLD (#12/#16); no upstream counterpart (docs/semantic.md)."
     }
   ],
   "corrections": [
