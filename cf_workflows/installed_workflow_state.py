@@ -164,7 +164,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
             type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
             ('assignment_contract' not in inputs or inputs['assignment_contract'] in
              ('legacy', 'cf-initial-assignment-v1')), at, 'invalid main input projection')
-    if entry in PR_ALTERNATIVES:
+    # Whole-problem entries also retain repository-only ISSUE attempts. Those
+    # use the separately checked nonce/request contract, not the PR preset.
+    if entry in PR_ALTERNATIVES and workflow_path == PR_ALTERNATIVES[entry]:
         admission.require(type(inputs['settings'].get('alternatives')) is dict, at,
                           'original PR alternatives settings missing')
         route=inputs['settings']['alternatives'].get('route')

@@ -114,6 +114,28 @@ class PRFixture(Installed):
         self.assertEqual(self.dispatch(),result)
         self.assertEqual(self.engine.calls['start'],1)
         installed_recovery.audit(self.retained)
+        [journal] = (self.retained / 'workflows').glob('*.json')
+        original_bytes = journal.read_bytes()
+        original = json.loads(original_bytes)
+        scope = self.context['scope']
+        installed_workflow_state.validate(original, self.retained, scope)
+        # Shared entry names must not let the PR path bypass its fixed preset
+        # when repository-only ISSUE records use their own original contract.
+        for injury in ('settings', 'writes', 'tasks'):
+            damaged = copy.deepcopy(original)
+            inputs = damaged['workflow']['intent']['inputs']
+            if injury == 'settings':
+                inputs['settings'] = {}
+                message = 'original PR alternatives settings missing'
+            elif injury == 'writes':
+                inputs['permissions']['push'] = True
+                message = 'fixed PR alternatives projection differs'
+            else:
+                inputs['tasks'] = []
+                message = 'fixed PR alternatives projection differs'
+            with self.subTest(retained_contract=injury), self.assertRaisesRegex(ValueError, message):
+                installed_workflow_state.validate(damaged, self.retained, scope)
+        self.assertEqual(journal.read_bytes(), original_bytes)
         return result
 
 
