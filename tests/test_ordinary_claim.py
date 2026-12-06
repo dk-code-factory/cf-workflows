@@ -1,4 +1,8 @@
-"""Actual original claim SQL; authenticated engine observations are scripted."""
+"""Actual original claim SQL; authenticated engine observations are scripted.
+
+The injected Python provider exercises the unchanged private action body;
+the separate guardian component qualifies the new public process boundary.
+"""
 import copy
 import importlib
 import shutil
@@ -193,7 +197,7 @@ class OrdinaryClaim(unittest.TestCase):
                 patch.object(action,'__file__',str(self.f.f.actions/'helpers/action.py')), \
                 patch.object(self.module,'claim',side_effect=original_claim):
             with self.assertRaises(ReachedOriginalClaim):
-                action.handle('invoke',envelope,self.f.f.repo,self.f.provider)
+                action._handle('invoke',envelope,self.f.f.repo,self.f.provider)
         self.assertEqual(seen,[self.inputs])
         self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
 

@@ -223,57 +223,116 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
     with subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if data is not None
                           else subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, start_new_session=True, env=env) as child:
-        streams = {child.stdout: (bytearray(), limit),
-                   child.stderr: (bytearray(), MAX_STDERR)}
-        selector = selectors.DefaultSelector()
-        pending = memoryview(data or b"")
-        completed = False
-        try:
-            for stream in streams:
-                os.set_blocking(stream.fileno(), False)
-                selector.register(stream, selectors.EVENT_READ)
-            if child.stdin is not None:
-                os.set_blocking(child.stdin.fileno(), False)
-                if pending:
-                    selector.register(child.stdin, selectors.EVENT_WRITE)
-                else:
-                    child.stdin.close()
-            while selector.get_map():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("command deadline exceeded: " + argv[0])
-                for key, events in selector.select(min(remaining, 1)):
-                    stream = key.fileobj
-                    if events & selectors.EVENT_WRITE:
-                        try:
-                            count = os.write(stream.fileno(), pending[:65536])
-                        except BrokenPipeError:
-                            count = len(pending)
-                        pending = pending[count:]
-                        if not pending:
-                            selector.unregister(stream)
-                            stream.close()
-                        continue
-                    chunk = os.read(stream.fileno(), 65536)
-                    if not chunk:
+        return _bounded_output(child, data, limit, deadline)
+
+
+def _bounded_output(child, data, limit, deadline, *, lifetime=None):
+    # Only _run_original_helper supplies the concrete private lifetime object.
+    if lifetime is not None and type(lifetime) is not _OriginalHelperLifetime:
+        raise ValueError('invalid original helper lifetime')
+    streams = {child.stdout: (bytearray(), limit),
+               child.stderr: (bytearray(), MAX_STDERR)}
+    selector = selectors.DefaultSelector()
+    pending = memoryview(data or b"")
+    completed = False
+    try:
+        for stream in streams:
+            os.set_blocking(stream.fileno(), False)
+            selector.register(stream, selectors.EVENT_READ)
+        if child.stdin is not None:
+            os.set_blocking(child.stdin.fileno(), False)
+            if pending:
+                selector.register(child.stdin, selectors.EVENT_WRITE)
+            else:
+                child.stdin.close()
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("command deadline exceeded: " + child.args[0])
+            for key, events in selector.select(min(remaining, 1)):
+                stream = key.fileobj
+                if events & selectors.EVENT_WRITE:
+                    try:
+                        count = os.write(stream.fileno(), pending[:65536])
+                    except BrokenPipeError:
+                        count = len(pending)
+                    pending = pending[count:]
+                    if not pending:
                         selector.unregister(stream)
-                        continue
-                    output, bound = streams[stream]
-                    if len(output) + len(chunk) > bound:
-                        raise ValueError("command output exceeds retained limit: " + argv[0])
-                    output.extend(chunk)
-            code = child.wait(timeout=max(.001, deadline - time.monotonic()))
-            if code:
-                # Avoid copying credential-bearing gh diagnostics into durable
-                # application state. The enclosing runtime owns redaction.
-                raise CommandFailed(argv[0], code, bytes(streams[child.stdout][0]))
-            completed = True
-            return bytes(streams[child.stdout][0])
-        finally:
-            selector.close()
-            if not completed or child.poll() is None:
-                _kill_process_group(child)
-                child.wait(timeout=5)
+                        stream.close()
+                    continue
+                chunk = os.read(stream.fileno(), 65536)
+                if not chunk:
+                    selector.unregister(stream)
+                    continue
+                output, bound = streams[stream]
+                if len(output) + len(chunk) > bound:
+                    raise ValueError("command output exceeds retained limit: " + child.args[0])
+                output.extend(chunk)
+        code = child.wait(timeout=max(.001, deadline - time.monotonic()))
+        if code:
+            # Avoid copying credential-bearing gh diagnostics into durable
+            # application state. The enclosing runtime owns redaction.
+            raise CommandFailed(child.args[0], code, bytes(streams[child.stdout][0]))
+        if lifetime is not None and time.monotonic() >= deadline:
+            raise TimeoutError('original helper deadline expired before response')
+        completed = True
+        return bytes(streams[child.stdout][0])
+    finally:
+        selector.close()
+        if lifetime is not None:
+            # The existing engine guardian must survive to kill/reap its worker
+            # AND adopted nested sessions. Closing its private lifetime pipe is
+            # cancellation; killing the guardian first would abandon ownership.
+            lifetime.close()
+            child.wait(timeout=5)
+        elif not completed or child.poll() is None:
+            _kill_process_group(child)
+            child.wait(timeout=5)
+
+
+class _OriginalHelperLifetime:
+    def __init__(self, writer):
+        self.writer = writer
+
+    def close(self):
+        if self.writer is not None:
+            writer, self.writer = self.writer, None
+            os.close(writer)
+
+
+def _run_original_helper(root, operation, request, end):
+    """One fixed capsule worker under the existing mounted engine guardian.
+
+    No caller argv, guardian path, process mode or environment switch exists.
+    The original envelope alone occupies the unchanged 1MiB stdin boundary.
+    """
+    import sys
+    from . import ordinary_process
+    if operation not in ('invoke', 'native_accept') or not isinstance(request, bytes) or len(request) > 1 << 20:
+        raise ValueError('invalid original helper transport')
+    if _READ_END.get() is not None:
+        end = min(end, _READ_END.get())
+    if not math.isfinite(end) or time.monotonic() >= end:
+        raise TimeoutError('original helper expired before spawn')
+    guardian = ordinary_process._guardian()
+    worker = Path(__file__).parent.parent / 'ordinary_child.py'
+    end_ns = int(end * 1_000_000_000)
+    reader, writer = os.pipe2(os.O_CLOEXEC)
+    lifetime = _OriginalHelperLifetime(writer)
+    try:
+        if time.monotonic() >= end:
+            raise TimeoutError('original helper expired before spawn')
+        with subprocess.Popen([str(guardian), '__agent_workflow_guardian_v1', str(reader), '--',
+                sys.executable, '-I', '-B', str(worker), operation, str(end_ns)], cwd=root,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                pass_fds=(reader,), start_new_session=True) as child:
+            os.close(reader); reader = None
+            return _bounded_output(child, request, 1 << 20, end, lifetime=lifetime)
+    finally:
+        lifetime.close()
+        if reader is not None:
+            os.close(reader)
 
 
 def _decode(raw):

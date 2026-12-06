@@ -1,4 +1,6 @@
 """Baseline initial v2/report SQL joins; all engine observations SCRIPTED."""
+# Scripted Python provider/RPC seam exercises the unchanged private body; the
+# actual public process boundary has its own source/mechanism selectors.
 import copy
 import hashlib
 import importlib
@@ -131,7 +133,7 @@ class OrdinaryBaselineApplied(unittest.TestCase):
         def run(value='execute',checkpoint=None):
             phase[0]=value
             with patch.object(self.rc,'_rpc',side_effect=rpc):
-                return action.handle('native_accept',self.request(value,checkpoint),self.h.repo,self.f.f.f.provider)
+                return action._handle('native_accept',self.request(value,checkpoint),self.h.repo,self.f.f.f.provider)
         ordinary_action=importlib.import_module(self.module.__package__+'.ordinary_action')
         real=ordinary_action.completed;observed=[]
         class LostResponse(RuntimeError):pass

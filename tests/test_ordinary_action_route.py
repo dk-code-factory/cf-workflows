@@ -1,4 +1,6 @@
 """Actual original action.handle/SQL; engine observations are scripted only."""
+# Scripted Python provider/RPC seam exercises the unchanged private body; the
+# actual public process boundary has its own source/mechanism selectors.
 import copy
 import hashlib
 import importlib
@@ -44,7 +46,7 @@ class OrdinaryActionRoute(unittest.TestCase):
     def handle(self,phase='execute',checkpoint=None,rpc=None):
         self.phase=phase
         with patch.object(self.rc,'_rpc',side_effect=rpc or self.rpc):
-            return action.handle(self.command,self.request(phase,checkpoint),self.h.repo,self.f.provider)
+            return action._handle(self.command,self.request(phase,checkpoint),self.h.repo,self.f.provider)
 
     def rows(self,t):return [dict(row) for row in self.ledger.db.execute('SELECT * FROM '+t+' ORDER BY rowid')]
 
@@ -253,7 +255,7 @@ class OrdinaryActionRoute(unittest.TestCase):
         self.proof.clear();self.proof.update(original)
         request=self.request('reconcile');request.pop('caller_deadline')
         with patch.object(self.rc,'_rpc',side_effect=self.rpc):
-            result=action.handle('invoke',request,self.h.repo,self.f.provider)
+            result=action._handle('invoke',request,self.h.repo,self.f.provider)
         self.assertEqual(result['outcome'],'unknown');self.assertEqual(before,{t:self.rows(t) for t in before})
 
     def test_selected_original_native_branch_must_match_the_exact_applied_coordinate(self):
@@ -300,8 +302,8 @@ class OrdinaryActionRoute(unittest.TestCase):
             elif injury=='checkpoint':request['checkpoint']['result']['output']['native_report']={}
             with self.subTest(injury=injury),patch.object(self.rc,'_rpc',side_effect=self.rpc):
                 if injury in ('wrapped','payload'):
-                    with self.assertRaises(ValueError):action.handle(self.command,request,self.h.repo,self.f.provider)
-                else:self.assertFalse(action.handle(self.command,request,self.h.repo,self.f.provider)['valid'])
+                    with self.assertRaises(ValueError):action._handle(self.command,request,self.h.repo,self.f.provider)
+                else:self.assertFalse(action._handle(self.command,request,self.h.repo,self.f.provider)['valid'])
             self.assertEqual(before,{t:self.rows(t) for t in before})
         self.envelope=original
         self.assertTrue(self.handle('validate_checkpoint',result['result'])['valid'])

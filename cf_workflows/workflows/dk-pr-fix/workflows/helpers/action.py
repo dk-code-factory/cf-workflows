@@ -323,6 +323,17 @@ def _completion_settled(result):
 
 
 def handle(operation, request, root=None, provider=None):
+    # Only this captured capsule opts in. The original body is retained once;
+    # the fixed child calls it directly after installing the SAME absolute end.
+    capsule = Path(__file__).parent / 'prfix/ordinary_input_capsule.json'
+    if capsule.exists():
+        process = __import__(app.__package__+'.ordinary_process', fromlist=['ordinary_process'])
+        if process._selected(operation, request):
+            return process.invoke(operation, request, root, provider)
+    return _handle(operation, request, root, provider)
+
+
+def _handle(operation, request, root=None, provider=None):
     root = Path(root or Path.cwd()).resolve(strict=True)
     if request.get("protocol") != "action-v1" or request.get("phase") not in {"bindings", "execute", "validate_checkpoint", "reconcile"}:
         raise ValueError("unsupported helper protocol/phase")

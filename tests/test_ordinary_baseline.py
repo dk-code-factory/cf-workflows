@@ -1,4 +1,6 @@
 """Original SQL baseline permit; engine observations are scripted only."""
+# Scripted Python provider/RPC seam exercises the unchanged private body; the
+# actual public process boundary has its own source/mechanism selectors.
 import copy
 import hashlib
 import importlib
@@ -176,7 +178,7 @@ class OrdinaryBaseline(unittest.TestCase):
                 if query['operation']=='get_current_run':result['phase']=phase
                 elif 'current_run' in result:result['current_run']['phase']=phase
                 return result
-            with patch.object(self.rc,'_rpc',side_effect=rpc):return action.handle('invoke',value,self.h.repo,self.f.f.provider)
+            with patch.object(self.rc,'_rpc',side_effect=rpc):return action._handle('invoke',value,self.h.repo,self.f.f.provider)
         completed=run();self.assertTrue(completed['result']['output']['invoke'])
         self.assertEqual([(r['kind'],r['state']) for r in self.rows('operations')],[('claim','complete'),('ordinary-baseline-claim-v1','complete')])
         before={t:self.rows(t) for t in ('claims','operations','reservations','review_rounds')}
