@@ -119,6 +119,15 @@ def commit_claim(binding,context,reference,result):
     _save(binding,context,result,'ordinary-claim-source-v1',reference)
 
 
+def commit_baseline_claim(binding,context,reference,result):
+    _binding(binding,binding.root,binding.ledger,'claim')
+    record=core.read_artifact(binding.root,reference);normalized=rc.strict_json(binding.normalized_json)
+    rc._require(record['projection']['original_call']['plan']==normalized['plan'] and
+        record['projection']['task']==normalized['task'] and record['result']==result and
+        record['kind']=='cf-ordinary-baseline-claimed-v1')
+    _save(binding,context,result,'ordinary-baseline-claim-v1',reference)
+
+
 def commit_accept(binding,context,reference,result):
     _binding(binding,binding.root,binding.ledger,'native_accept')
     record=core.read_artifact(binding.root,reference);normalized=rc.strict_json(binding.normalized_json)
@@ -132,7 +141,13 @@ def claim(binding,root,provider,ledger,plan,inputs,*,actions_root):
     capsule=rc.strict_json((Path(actions_root)/'helpers/prfix/ordinary_input_capsule.json').read_bytes())
     # These local values are only arguments to the authenticated source reader.
     # The capsule itself supplies no authority and is rechecked before reserve.
-    result=ordinary_claim.claim(binding.port,root,capsule['request'],capsule['controls'],ledger,plan,
+    task=app._task(plan,inputs['task'])
+    if 'agent' in task or 'native_control' in task:
+        producer=ordinary_claim.claim
+    else:
+        from . import ordinary_baseline
+        producer=ordinary_baseline.claim
+    result=producer(binding.port,root,capsule['request'],capsule['controls'],ledger,plan,
         rc.strict_json(binding.normalized_json),provider=provider,_actions_root=actions_root,_action_binding=binding)
     return rc.strict_json(result.record_json)['result']
 
@@ -276,7 +291,10 @@ def replay(port,root,ledger,plan,inputs,ident,fingerprint,*,_actions_root=Path('
         proof['capsule_key']==rc.strict_json(context.capsule_json)['key'] and proof['wire_inputs_sha256']==core.digest(inputs) and
         evidence['operation']==ident and evidence['input']==fingerprint)
     inner=core.read_artifact(root,proof['inner_reference'])
-    if operation=='claim':
+    if operation=='claim' and proof['inner_kind']=='ordinary-baseline-claim-v1':
+        from . import ordinary_baseline
+        ordinary_baseline.retained(inner,context,root,ledger,plan,normalized,ident,proof['inner_reference'],result['output'])
+    elif operation=='claim':
         rc._require(proof['inner_kind']=='ordinary-claim-source-v1' and inner['kind']=='cf-ordinary-claimed-delivery-v1' and
             inner['execution_authority']=='none' and inner['result']==result['output'] and
             inner['projection']['original_call']['plan']==inputs['plan'] and inner['projection']['task']==inputs['task'])

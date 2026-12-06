@@ -485,16 +485,21 @@ def _claim_route(ledger, plan, task, fingerprint):
     return invocation, fingerprint, key
 
 
-def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None):
+def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None, _ordinary_source=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
     from . import native_controls
-    ordinary = None
+    ordinary = baseline = None
+    if _ordinary_source is not None:
+        from . import ordinary_baseline
+        if _ordinary_claim is not None:
+            raise ValueError('ordinary claim permits cannot be combined')
+        baseline = ordinary_baseline._validate(_ordinary_source, root, ledger, plan, task, inputs)
     if _ordinary_claim is not None:
         from . import ordinary_claim
         ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
-    else:
+    elif baseline is None:
         mounted_controls = native_controls.inspection_only()
         if mounted_controls or 'agent' in task or 'native_control' in task:
             if 'agent' in task or 'native_control' in task:
@@ -509,6 +514,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
     if supported and 'turns' in inputs and (type(inputs['turns']) is not int or inputs['turns'] != plan['turns']):
         raise ValueError('task native turns differ from strict plan/candidate')
     snapshot = ordinary.snapshot() if ordinary is not None else _snapshot(root, provider, plan)
+    if baseline is not None:
+        baseline.check_snapshot(snapshot)
     payload = inputs.get("payload", {})
     candidate_assignment = candidate = None
     if supported:
@@ -534,8 +541,11 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
         current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
                           runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
     if current:
-        return {"claim": current["id"], "invoke": False, "complete": True,
-                "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
+        result = {"claim": current["id"], "invoke": False, "complete": True,
+                  "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
+        if baseline is not None:
+            baseline.cached(current, result)
+        return result
     if not prospective:
         invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
     elif ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0] != invocation:
@@ -634,6 +644,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
             "WHERE r.task=? AND r.basis=? AND c.state!='superseded'", (task["id"], basis)).fetchone()[0]
         if ordinary is not None:
             ordinary.before_reserve(assignment, key, invocation)
+        if baseline is not None:
+            baseline.before_reserve(assignment, key, invocation)
         ledger.reserve("review_cycles", digest([basis, round_number]), plan["limits"]["review_cycles"])
     if task["id"] == "ci_repair":
         require_current(snapshot, "CI repair")
@@ -655,6 +667,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
     with ledger.transaction():
         if ordinary is not None:
             ordinary.before_insert(assignment, key, invocation)
+        if baseline is not None:
+            baseline.before_insert(assignment, key, invocation)
         unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
         if unfinished:
             raise ValueError("unfinished logical claim for original task: resume its originating engine execution")
@@ -671,6 +685,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
             ledger.db.execute("INSERT INTO review_rounds VALUES(?,?,?)", (key, task["id"], basis))
         if ordinary is not None:
             ordinary.after_insert(assignment, key, invocation)
+        if baseline is not None:
+            baseline.after_insert(assignment, key, invocation)
     return {"claim": key, "invoke": True, "complete": False,
             "definition": ordinary.selector if ordinary is not None else candidate["definition"] if candidate is not None else task["definition"],
             "prompt": prompt, "task_input": task_input, "report": ""}
