@@ -566,6 +566,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
                 task['native_control'] = native_controls.project(task, task['agent'], base_assignment=adapter['assignment'])
             else:
                 task['native_control'] = controlled_source.project(task, task['agent'], base_assignment=adapter['assignment'])
+        if kind == "alternatives":
+            from .alternatives import stage_definitions
+            task["stage_definitions"] = stage_definitions()
         tasks.append(task)
         return task["id"]
 

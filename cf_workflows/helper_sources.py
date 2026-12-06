@@ -1,7 +1,7 @@
 """Finite package-owned helper sources shared with the captured host loader."""
 from pathlib import Path
 
-NAMES = ('alignment', 'alternatives', 'issue_original')
+NAMES = ('alignment', 'alternatives', 'issue_original', 'issue_restore')
 
 
 def read(name, root):
