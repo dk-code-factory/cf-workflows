@@ -19,7 +19,7 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        'f2ff9315c925d7fb33b0946646e4b3551dc58236d84ebc0da0f0c62ff8b1232d',
+        '11baf08ef84755283ef9932467c8f2c2e70cbbe0aa40146813f025dedf436996',
     'pkg/clirunner/cf_selected_native_loopback_test.go':
         '0eceba0f5b5874fc5a2d0686603b39592b3222366405c4d0a062d9594fd22f09',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
@@ -78,7 +78,7 @@ class SelectedStockNative(unittest.TestCase):
         self.assertIs(assets['lock_sri_verified'], True)
         self.assertIs(assets['closure_read_only'], True)
         self.assertEqual(assets['sdk_receipt_sha256'],
-            '913f25ad135c01737e584223148194b5d6d9ddb4b4dca815f6870232b659a5d9')
+            '02bbd09614b6ef0971039ae53a5a82fe9529bfdf9e1eebbb822dedbb2337b374')
         method = ('TestCFSelectedStockNativeClaudeConsumedChildRecoveryHold' if child else
             'TestCFSelectedStockNativeCodexConsumedAttemptRecoveryHold') if unknown else (
             'TestCFSelectedStockNativeClaudeChildLifecycle' if child else
