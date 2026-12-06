@@ -142,6 +142,14 @@ class AcceptancePiecePlan(unittest.TestCase):
         self.assertIs(obligations['required'], True)
         self.assertTrue(obligations['rows'])
         rows = {row['skill']: row for row in matrix['rows']}
+        self.assertEqual(len(obligations['rows']), len({r['skill'] for r in obligations['rows']}))
+        prefixes = ('test_installed_decisions_engine.InstalledDecisionsEngine.',
+                    'test_installed_prose_engine.InstalledProseEngine.',
+                    'test_installed_splitting_engine.InstalledSplittingEngine.')
+        required_runtime = {reference for reference in index if reference.startswith(prefixes)}
+        for aspect in ('direct', 'recovery'):
+            self.assertEqual({reference for row in obligations['rows'] for reference in row[aspect]},
+                             required_runtime, 'separate runtime obligation missing or invented')
         for row in obligations['rows']:
             self.assertEqual(set(row), {'skill', 'direct', 'recovery'})
             self.assertIn(row['skill'], rows)
