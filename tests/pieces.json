@@ -5539,6 +5539,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "installed-publication-original-presets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication.PublicPublication"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
