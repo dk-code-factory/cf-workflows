@@ -30,3 +30,7 @@ selector `installed-workflow-first-observation` has a10s cap. Actual selector
 `installed-workflow-first-observation-controller` requires the exact tuple,
 fresh private output, fixed explicit opt-in and separate coordinator review;
 it is held until the complete source/proposal is frozen and reviewed.
+
+The same held helper now requires a second genuine pending lookup before release.
+Both public observations use one authenticated status/result/gate read; release
+and cold restart retain the original root and absolute end without another start.

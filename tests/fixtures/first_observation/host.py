@@ -67,6 +67,6 @@ def dispatch(context, engine):
     port.context, port._caller_deadline = context, context['caller_deadline']
     port.identity = identity
     port.contract = SimpleNamespace(entry='probe', outputs=('complete', 'ready', 'provisional'))
-    result = port.observe(workflow, run, _initial=initial)
+    result = port.observe(workflow, run, _once=True)
     return {'observed': result, 'calls': port.engine.calls,
             'original_end_ns': saved['original_end_ns']}

@@ -26,8 +26,7 @@ SYNTHETIC_AUTH = {'tokens': {'access_token': 'SYNTHETIC_NOT_A_CREDENTIAL',
                            'account_id': 'SYNTHETIC_UNUSED_ACCOUNT_ID_7D6D907A'}}
 
 
-class ProbeNotReady(ValueError):
-    pass
+ProbeNotReady = OSError
 
 
 def validate_health(value, selected):
@@ -270,11 +269,17 @@ class FirstObservationController(unittest.TestCase):
         end = original[0]['deadline']['end_ns']
         self.receipt.update(first=first, original_root=original[0]['id'])
         validate_deadline_captures(self.raw_end_ns, first['original_end_ns'], end)
+        held = self.dispatch()
+        self.assertEqual(held['observed']['status'], 'waiting', held)
+        self.assertEqual(held['calls'], ['status', 'result', 'gates'])
+        self.assertEqual(held['observed']['run_id'], original[0]['id'])
+        self.assertEqual(self.inventory(), original)
+        self.receipt['held_lookup'] = held
         release = self.workspace / 'probe-release.json'
         release.write_text('{"release":"original"}\n'); release.chmod(0o600)
         complete = self.dispatch()
         self.assertEqual(complete['observed']['status'], 'complete', complete)
-        self.assertEqual(complete['calls'], ['wait', 'result'])
+        self.assertEqual(complete['calls'], ['status', 'result'])
         self.assertEqual(self.inventory(), original)
         self.stop_controller(); self.start_controller()
         restored = self.dispatch()

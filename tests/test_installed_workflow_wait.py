@@ -32,13 +32,20 @@ class WorkflowWait(Fixture):
         self.end = time.clock_gettime_ns(time.CLOCK_MONOTONIC) + 30_000_000_000
         self.context['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
             'end_ns': self.end, 'scope': copy.deepcopy(self.context['scope'])}
-        # These controls qualify original lookup observation. Admission now
-        # returns one independently checked status; it must not consume a wait.
+        # These controls explicitly exercise the private wait implementation.
+        # Public admission/reconciliation separately qualify one-shot reads.
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.engine.calls.clear()
         self.engine.calls['start'] = 1
 
-    dispatch = fixture.FeedbackRead.dispatch
+    def dispatch(self):
+        # Exercise the existing internal wait path through the real entry's
+        # error/journal boundary; public requests themselves select _once=True.
+        observe = installed_workflows._PublicWorkflowTransport.observe
+        def explicit_internal_wait(port, workflow, run, *, _once=False):
+            return observe(port, workflow, run)
+        with patch.object(installed_workflows._PublicWorkflowTransport, 'observe', explicit_internal_wait):
+            return fixture.FeedbackRead.dispatch(self)
 
     def test_wait_uses_only_the_original_workflow_and_run_then_reads_result(self):
         calls = []
