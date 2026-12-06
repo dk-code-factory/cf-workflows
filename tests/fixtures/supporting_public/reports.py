@@ -15,7 +15,7 @@ def report(assignment,workspace):
                 for item in assignment['tests']], 'gaps':list(assignment['gaps'])}
     output=ordinary(assignment,workspace)
     kind=assignment['task']['kind']
-    if kind=='prepare-publication':
+    if assignment['task'].get('skill')=='prepare-publication':
         assert set(assignment['authorization'])=={'edit_pr'}
         output['operations']=[json.dumps({'kind':'edit_pr','head':assignment['snapshot']['head'],
             'target':assignment['snapshot']['target'],'payload':{'title':'Set fixture value to 2 from verified sources'}})]

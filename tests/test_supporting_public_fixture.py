@@ -75,7 +75,7 @@ class SourceControls(unittest.TestCase):
     def test_native_wire_uses_original_operation_strings_and_exact_independent_audience(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);(root/'AGENTS.md').write_text('Original source.\n')
-            task={'kind':'prepare-publication','checklist':[]}
+            task={'kind':'task','skill':'prepare-publication','checklist':[]}
             assignment={'task':task,'authorization':{'edit_pr':{}},'snapshot':{'head':'a'*40,'target':'b'*40}}
             result=self.report(assignment,root)
             self.assertIsInstance(result['operations'][0],str)
