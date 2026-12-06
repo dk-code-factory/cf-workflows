@@ -5627,6 +5627,29 @@
       "requires_engine": false
     },
     {
+      "id": "issue-finalized-disposition-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_closed_private_authority_and_unregistered_public_operation",
+        "test_issue_disposition.FinalizedDisposition.test_owner_change_after_prepared_intent_preserves_all_remaining_original_files",
+        "test_issue_disposition.FinalizedDisposition.test_success_removes_only_owned_scratch_and_reentry_rechecks_terminal_evidence",
+        "test_issue_disposition.FinalizedDisposition.test_uncertain_terminal_or_lost_authenticated_read_never_prepares_or_unlinks"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded",
+        "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting",
+        "test_issue_disposition.FinalizedDisposition.test_rejected_partial_result_remains_historical_after_safe_disposition"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
       "id": "issue-native-finalizer-preparation-continued",
       "tier": "unit",
       "selectors": [
