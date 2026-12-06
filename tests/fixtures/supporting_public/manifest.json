@@ -32,7 +32,7 @@
     "tests/fixtures/supporting_public/reports.py": "ae2631dfcaa849b36dee238275555efa32e8f85aad6a430687bf366da512d2ae",
     "tests/fixtures/supporting_public/world.py": "7a1e7f0b4f4b106ff55701341121d5e8a7a5118d611f7b59ad9a290de74a48de",
     "tests/fixtures/splitting_remote/world.py": "565b976492a60437c7326091877a179aebdced9498d58fb7dae6ca6077bc527b",
-    "tests/test_supporting_entry_runtime.py": "f8ce0eca2d07b4bf22ffbbfd59914fd2509484f25e9beee7cbc91897b20d921d"
+    "tests/test_supporting_entry_runtime.py": "50cc5bc82b228b0f1cce7fd0f6540e3c0cbbcff79b8f2da73576cb7cbaf9c66e"
   },
   "producer_commit": "b3420bd9ab288517cc0e9b1e063a2778d5399613",
   "producer_fit": "original checked action.py primitive argv; production encoder, fence and task-state capability; finite owned driver"

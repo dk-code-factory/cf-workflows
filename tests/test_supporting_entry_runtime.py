@@ -115,7 +115,14 @@ class SupportingEngine(main.InstalledMainEngine):
         (private/'provider').write_text('#!'+sys.executable+'\n'+(private/'provider').read_text());(private/'provider').chmod(0o700)
         shutil.copyfile(FIXTURES/'reports.py',private/'reports.py')
         shutil.copyfile(main.FIXTURES/'reports.py',private/'base_reports.py')
-        config=json.loads(spec.read_text());config.update(profile=self.profile,world=str(private/'world.json'),read_fixture=str(main.FIXTURES))
+        config=json.loads(spec.read_text())
+        # The closed read fixture's original PR7 has GraphQL fullDatabaseId117.
+        # Add that numeric identity only to this owned capture, never the shared main fixture.
+        self.assertEqual(config['evidence']['metadata']['number'],7)
+        self.assertEqual(config['evidence']['metadata']['html_url'],'https://github.com/fixture/repository/pull/7')
+        self.assertEqual(config['evidence']['metadata']['base']['repo']['full_name'],'fixture/repository')
+        config['evidence']['metadata']['id']=117
+        config.update(profile=self.profile,world=str(private/'world.json'),read_fixture=str(main.FIXTURES))
         if self.profile=='ci-approve':
             config['evidence']['viewer']={'id':2,'login':'maintainer'}
             config['evidence']['metadata']['head']['repo']['full_name']='contributor/repository'
