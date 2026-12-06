@@ -55,7 +55,7 @@ class SelectedPreparation(unittest.TestCase):
             self.assertEqual(prepared['local_git_head'],original['preparation']['snapshot']['head'])
             self.assertEqual(prepared['local_git_tree'],original['preparation']['snapshot']['local_tree'])
             self.assertEqual((prepared['claims'],prepared['accepted_reports']),(0,0))
-            self.assertEqual(prepared['plan'],'artifacts/'+prepared['fingerprint']+'.json')
+            self.assertEqual(prepared['plan'],'artifacts/'+prepared['plan_sha256']+'.json')
             self.assertEqual(consumer['controls']['selected_skill']['profile'],
                 'claude-sdk@0.3.332/sonnet46-one-read-child-v1' if child else
                 'codex-app-server@0.172.0/local-skill-no-delegation-v1')

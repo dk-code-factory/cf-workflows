@@ -5004,6 +5004,13 @@
       "requires_engine": false
     },
     {
+      "id": "selected-mounted-preparation-guards",
+      "tier": "unit",
+      "selectors": ["test_selected_preparation.SelectedPreparationGuards"],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "selected-mounted-preparation-codex",
       "tier": "component",
       "selectors": [

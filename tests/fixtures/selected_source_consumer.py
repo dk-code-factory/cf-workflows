@@ -98,6 +98,7 @@ def prepare_mounted(port, value, actions):
         # state/artifact/ledger and assignment readers run from the owned bundle.
         original=capture.capture
         capture.capture=lambda *args,**kwargs:rc.strict_json(rc.go_json(snapshot))
+        (base/'state').mkdir(mode=0o700)
         os.environ[core.STATE_ENV]=str(base/'state')
         try:
             prepared=selected_prepare.prepare_initial(port,root,value['request'],value['controls'],
@@ -111,7 +112,7 @@ def prepare_mounted(port, value, actions):
                 rc._require(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0]==0 and
                             ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0]==0)
             return prepared.initial_evidence,{'kind':candidate['kind'],'execution_authority':'none',
-                'plan':candidate['result']['plan'],'fingerprint':plan['fingerprint'],
+                'plan':candidate['result']['plan'],'plan_sha256':core.digest(plan),'fingerprint':plan['fingerprint'],
                 'task':task['id'],'assignment_sha256':core.digest(candidate['assignment']),
                 'call_sha256':core.digest(call),'helper_manifest_sha256':core.digest(plan['helper_manifest']),
                 'local_git_head':snapshot['head'],'local_git_tree':snapshot['local_tree'],
