@@ -256,11 +256,10 @@ def installed(name, *, request, configuration, deployment, repository, transport
     assignees (metadata) and an issue number to update, are passed as
     settings.drafting[name], which the installed helper validates again. The
     installed PR workflows run no invocation prompts. Repository commit-message
-    requests have a separate fixed admission/capture branch; its public run and
-    checked result remain held for their proof/currentness/recovery prerequisite.
+    requests use a separate fixed capture and original-completion reader branch.
     """
-    if name == 'dk-commit-message' and isinstance(request, dict) and 'repository' in request:
-        return _installed_repository(request=request, configuration=configuration, deployment=deployment,
+    if name in ('dk-commit-message', 'dk-issue') and isinstance(request, dict) and 'repository' in request:
+        return _installed_repository(name=name, request=request, configuration=configuration, deployment=deployment,
             repository=repository, transport=transport, invocation=invocation, options=options,
             metadata=metadata, issue=issue, roots=roots, home=home, install=install, ledger=ledger)
     entry = ENTRIES.get(name)
@@ -315,32 +314,40 @@ def installed(name, *, request, configuration, deployment, repository, transport
     return result
 
 
-def _repository_constraints(snapshot):
+def _repository_constraints(snapshot, *, name='dk-commit-message'):
     """The closed installed repository preset; ordinary PR constraints stay separate."""
     request = snapshot['request']
-    require(request['pr'] is None and request == repository_request('dk-commit-message', {
+    require(request['pr'] is None and request == _repository_request(name, {
         'repository': request.get('repository'), 'instructions': request['original_instructions'],
         'logical_run': request['logical_run']}), 'request', 'repository drafting accepts only its exact read-only request')
     tasks, stages = snapshot['plan']['tasks'], snapshot['plan']['stages']
-    require(len(tasks) == 1 and tasks[0]['adapter'] == 'draft-commit-message' and
+    adapter = ENTRIES[name]['adapter']
+    expected_stages = [{'id': 'stage_1', 'kind': 'tasks', 'phase': 'tasks', 'groups': [[tasks[0]['id']]]}] if tasks else []
+    if name == 'dk-issue':
+        expected_stages.append({'id': 'stage_2', 'kind': 'publication', 'phase': 'tasks'})
+    require(len(tasks) == 1 and tasks[0]['adapter'] == adapter and
         tasks[0]['kind'] == 'task' and not tasks[0]['writes'] and tasks[0]['definition'] == 'leaf' and
-        stages == [{'id': 'stage_1', 'kind': 'tasks', 'phase': 'tasks', 'groups': [[tasks[0]['id']]]}],
-        'plan', 'repository drafting requires the complete fixed commit-message preset')
+        stages == expected_stages,
+        'plan', 'repository drafting requires the complete fixed entry preset')
     require(not any(v['effective'] for v in snapshot['permissions'].values()),
             'permissions', 'repository drafting accepts no effective write permission')
     require(not any(snapshot.get('custom', {}).values()) and not any(t['resources'] for t in tasks),
             'custom', 'repository drafting custom inputs remain pending their separate admission')
     settings = snapshot['options']['settings']['value']
     require(isinstance(settings, dict) and set(settings) <= {'drafting'},
-            'settings', 'repository drafting settings belong to commit-message only')
+            'settings', 'repository drafting settings belong to the selected entry only')
     scoped = settings.get('drafting', {})
-    require(isinstance(scoped, dict) and set(scoped) <= {'dk-commit-message'},
-            'settings.drafting', 'repository drafting settings belong to commit-message only')
-    check_options('dk-commit-message', scoped.get('dk-commit-message'))
+    require(isinstance(scoped, dict) and set(scoped) <= {name},
+            'settings.drafting', 'repository drafting settings belong to the selected entry only')
+    check_options(name, scoped.get(name))
+    if name == 'dk-issue':
+        chosen = scoped.get(name, {})
+        require(not chosen.get('labels') and not chosen.get('assignees'), 'metadata',
+                'repository issue metadata awaits provider-bound capture')
 
 
-def _repository_projection(snapshot, options=None):
-    _repository_constraints(snapshot)
+def _repository_projection(snapshot, options=None, *, name='dk-commit-message'):
+    _repository_constraints(snapshot, name=name)
     projection = dk_pr_fix.workflow_projection(snapshot, repository_only=True)
     require(projection['request_document'].get('authorizations') == {}, 'permissions',
             'repository drafting cannot project authorizations')
@@ -349,28 +356,32 @@ def _repository_projection(snapshot, options=None):
     inputs = projection['inputs']
     inputs['request'] = projection['request_reference']
     inputs['permissions'] = {}
-    chosen = {key: copy.deepcopy(v['value']) for key, v in check_options('dk-commit-message', options).items()
+    chosen = {key: copy.deepcopy(v['value']) for key, v in check_options(name, options).items()
               if v['source'] == 'invocation'}
     if chosen:
         settings = copy.deepcopy(inputs['settings'])
         scoped = settings.setdefault('drafting', {})
-        scoped['dk-commit-message'] = {**scoped.get('dk-commit-message', {}), **chosen}
+        scoped[name] = {**scoped.get(name, {}), **chosen}
         inputs['settings'] = settings
+    if name == 'dk-issue':
+        require(not any(inputs['settings'].get('drafting', {}).get(name, {}).get(key)
+                        for key in ('labels', 'assignees')), 'metadata',
+                'repository issue metadata awaits provider-bound capture')
     return projection
 
 
 def _installed_repository(*, request, configuration, deployment, repository, transport, invocation, options,
-                          metadata, issue, roots, home, install, ledger):
+                          metadata, issue, roots, home, install, ledger, name='dk-commit-message'):
     """Genuine admission/capture only; no target start, draft ledger or result authority."""
     try:
-        repository_request('dk-commit-message', request)
-        check_options('dk-commit-message', options)
-        require(metadata is None and issue is None, 'metadata', 'repository commit-message takes no issue metadata')
+        _repository_request(name, request)
+        check_options(name, options)
+        require(metadata is None and issue is None, 'metadata', 'repository drafting takes no remote issue metadata')
         invocation = {} if invocation is None else invocation
         require(isinstance(invocation, dict) and set(invocation) <= {'permissions'} and
                 invocation.get('permissions', {}) == {}, 'invocation',
-                'repository commit-message fixes its read-only preset; custom inputs remain pending')
-        require(getattr(transport, 'context', {}).get('skill') == 'dk-commit-message' and
+                'repository drafting fixes its read-only preset; custom inputs remain pending')
+        require(getattr(transport, 'context', {}).get('skill') == name and
                 callable(getattr(type(transport), 'structural_admission', None)), 'target.procedure',
                 'repository drafting requires its fixed captured admission transport')
         enclosing = transport.context['request']['inputs']
@@ -387,7 +398,7 @@ def _installed_repository(*, request, configuration, deployment, repository, tra
                 Path(transport.install).resolve(strict=True) ==
                 Path(transport.roots[dk_pr_fix.INSTALL_ROOT]).resolve(strict=True), 'enclosing_roots',
                 'repository drafting roots differ from the original captured workspace or installation')
-        result = preflight('dk-commit-message', request=request, configuration=configuration,
+        result = preflight(name, request=request, configuration=configuration,
             deployment=deployment, repository=repository, transport=transport, options=options,
             roots=roots, install=install, ledger=ledger)
         if result['preflight'] != 'admitted':
@@ -395,13 +406,13 @@ def _installed_repository(*, request, configuration, deployment, repository, tra
         closure = getattr(transport, '_repository_source_closure', None)
         require(isinstance(closure, str) and admission.SHA256.fullmatch(closure),
                 'installation', 'repository drafting lacks its checked source closure')
-        projection = _repository_projection(result['snapshot'], options)
+        projection = _repository_projection(result['snapshot'], options, name=name)
         namespace = dk_pr_fix.state_namespace(home if home is not None else dk_pr_fix.state_home(), repository,
                                              repository=result['snapshot']['request']['repository'])
         require(all(dk_pr_fix._disjoint(namespace, other) for other in (repository, install)),
                 'state', 'state namespace must be disjoint from repository and installation')
-        return {**result, 'workflow': ENTRIES['dk-commit-message']['skill'],
-            'installation': {'root': str(Path(install).resolve()), 'entry': ENTRY_WORKFLOWS['dk-commit-message'],
+        return {**result, 'workflow': ENTRIES[name]['skill'],
+            'installation': {'root': str(Path(install).resolve()), 'entry': ENTRY_WORKFLOWS[name],
                              'closure_digest': closure}, 'inputs': projection['inputs'],
             'state': {'namespace': str(namespace), 'mount': dk_pr_fix.STATE_MOUNT,
                 'request': projection['request_reference'], 'request_document': projection['request_document'],
@@ -854,6 +865,12 @@ def collect(name, admitted, *, repository, capture=None, github=None, facts=(), 
     evidence['sources'] = sources
     evidence['constraints'] = prose.constraints([request['original_instructions']])
     return evidence
+
+
+def _repository_request(name, request):
+    require(name in ('dk-commit-message', 'dk-issue'), 'entry', 'unsupported repository drafting entry')
+    fields(request, 'request', ('repository', 'instructions'), ('logical_run',))
+    return admission.resolve_request(copy.deepcopy(request))
 
 
 def repository_request(name, request):

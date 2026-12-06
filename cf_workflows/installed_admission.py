@@ -74,17 +74,18 @@ def dispatch(context, engine, *, retained_root=None):
         if name in ('dk-commit-split', 'dk-pr-split'):
             from . import installed_splitting
             return installed_splitting.dispatch(context, engine, retained_root=retained_root)
-        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message'), 'target.procedure',
+        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows
         return installed_workflows.dispatch(context, engine, retained_root=retained_root)
     # No on-disk configuration path or model process is accepted from the caller.
     from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
-    repository_drafting = name == 'dk-commit-message' and 'repository' in inputs['request']
-    transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
+    repository_drafting = name in ('dk-commit-message', 'dk-issue') and 'repository' in inputs['request']
+    transport_type = (ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS and
+                      (name != 'dk-issue' or 'repository' in inputs['request']) else SemanticTransport)
     if repository_drafting and phase == 'admit':
-        from .installed_workflows import RepositoryDraftingTransport
-        transport_type = RepositoryDraftingTransport
+        from .installed_workflows import RepositoryDraftingTransport, RepositoryIssueDraftingTransport
+        transport_type = RepositoryIssueDraftingTransport if name == 'dk-issue' else RepositoryDraftingTransport
     transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
                                   retained_root=retained_root,

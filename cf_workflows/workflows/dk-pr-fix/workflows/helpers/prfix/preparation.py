@@ -81,10 +81,10 @@ def handle(operation, request, root, provider):
             from . import repository_drafting as local
             if (set(inputs) != {"snapshot", "controls"}
                     or not isinstance(inputs["controls"], dict)
-                    or inputs["controls"].get("entry") != local.ENTRY):
+                    or inputs["controls"].get("entry") not in (local.ENTRY, local.ISSUE_ENTRY)):
                 raise ValueError("repository main preparation requires the exact drafting entry")
             snapshot = local.validate_request(read_artifact(root, inputs["snapshot"]))
-            if retained.get("target") != local.target(snapshot):
+            if retained.get("target") != local.target(snapshot, entry=inputs["controls"]["entry"]):
                 raise ValueError("repository main preparation snapshot differs")
             plan = local.validate_plan(root, retained, execution)
             local.verify_binding(root, plan, saved["output"]["plan"])
@@ -107,7 +107,7 @@ def handle(operation, request, root, provider):
         if (set(inputs) not in ({"request"}, {"request", "entry"})
                 or "entry" in inputs and not isinstance(inputs["entry"], str)):
             raise ValueError("snapshot requires request path and optional entry")
-        validator = _commit_message_request if inputs.get("entry") == "dk-commit-message" else validate_request
+        validator = _commit_message_request if inputs.get("entry") in ("dk-commit-message", "dk-issue") else validate_request
         output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
                                         validator=validator)}
     elif operation == "flakes_snapshot_request":
@@ -147,7 +147,8 @@ def handle(operation, request, root, provider):
         if isinstance(raw_snapshot, dict) and "repository" in raw_snapshot:
             from .repository_drafting import prepare_drafting, validate_request as drafting_request
             snapshot = drafting_request(raw_snapshot)
-            output = prepare_drafting(root, snapshot, inputs["controls"], execution)
+            output = prepare_drafting(root, snapshot, inputs["controls"], execution,
+                                     entry=inputs["controls"].get("entry") if isinstance(inputs["controls"], dict) else None)
         else:
             snapshot = validate_request(raw_snapshot)
             output = prepare(root, snapshot, inputs["controls"], execution, provider)
@@ -163,7 +164,9 @@ def handle(operation, request, root, provider):
             raise ValueError("drafting_prepare requires immutable snapshot and fixed YAML controls")
         from .repository_drafting import prepare_drafting, validate_request as drafting_request
         snapshot = drafting_request(read_artifact(root, inputs["snapshot"]))
-        output = prepare_drafting(root, snapshot, inputs["controls"], execution)
+        controls = inputs["controls"]
+        output = prepare_drafting(root, snapshot, controls, execution,
+                                 entry=controls.get("entry") if isinstance(controls, dict) else None)
     elif operation == "approvers_collect":
         # cf-workflows:dk-pr-approvers (approvers.yml): read-only evidence, no request or approval.
         if set(inputs) != {"snapshot", "head", "override"}:

@@ -18,6 +18,11 @@ from prfix.capture import GitHub
 READ_ONLY = frozenset({"completion", "alignment_gate", "check_prepare", "task_status", "responses_status"})
 
 
+def read_only(operation, plan):
+    return operation in READ_ONLY or (operation == "publication_list" and
+        plan.get("target", {}).get("entry") == "dk-issue")
+
+
 def verify_closure(root, plan, execution_fingerprint):
     # Recovery runs retained helpers and agent definitions from engine snapshots.
     # Workspace copies may have evolved since admission; do not reload them.
@@ -32,6 +37,9 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
     if "target" in plan:
         from prfix.repository_drafting import guard
         guard(plan, operation, inputs, native_delivery=_native_delivery)
+        if operation == "publication_list":
+            from prfix.repository_drafting import publications
+            return publications(root, plan)
     if plan.get("kind") == "issue-alternatives":
         raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
     audience = inputs.get("publication", "")
@@ -178,7 +186,7 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
     if saved and saved["state"] == "complete":
         result = _retained_result(root, saved["result"])["result"]
         return {"result": result}
-    if saved and operation not in READ_ONLY:
+    if saved and not read_only(operation, plan):
         # Recheck service proof at execution time. Reconciliation hooks
         # remain read-only, and unknown effects never authorize replay.
         observed = None
@@ -195,7 +203,7 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
         output = dispatch(operation, root, provider, ledger, plan, {**inputs, "_operation": ident},
                           runtime_port=runtime_port)
     except Exception:
-        if operation in READ_ONLY:
+        if read_only(operation, plan):
             # No effect to resolve: a failed read leaves its key free to retry.
             with ledger.transaction():
                 ledger.db.execute("DELETE FROM operations WHERE id=? AND state='uncertain'", (ident,))
@@ -224,7 +232,7 @@ def _reconcile(operation, root, provider, ledger, plan, inputs, ident, fingerpri
         return observed
     if saved is None:
         return {"outcome": "no_effect", "proof": {"absent_application_operation": ident}}
-    if operation in READ_ONLY:
+    if read_only(operation, plan):
         return {"outcome": "no_effect", "proof": {"read_only_application_operation": ident}}
     return {"outcome": "unknown", "proof": {"unresolved_application_operation": ident}}
 

@@ -73,6 +73,8 @@ name: cf-workflows:dk-issue
       github_token:
         required: true
     outputs:
+      repository_drafting:
+        value: ${{ jobs.drafting.outputs.repository_drafting }}
       complete:
         value: ${{ jobs.drafting.outputs.complete }}
       ready:

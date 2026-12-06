@@ -533,18 +533,37 @@ def _drafting_context(context, settings):
     if not isinstance(settings, dict) or set(settings) - {'drafting'}:
         raise RecoveryError('repository drafting settings differ')
     scoped = settings.get('drafting', {})
-    if not isinstance(scoped, dict) or set(scoped) - {'dk-commit-message'}:
+    entry = context.get('entry')
+    issue = entry == 'dk-issue'
+    if entry not in ('dk-commit-message', 'dk-issue') or not isinstance(scoped, dict) or set(scoped) - {entry}:
         raise RecoveryError('repository drafting settings entry differs')
-    overrides = scoped.get('dk-commit-message', {})
-    expected = {'subject_target_length': 72, 'body_wrap_length': 72, 'max_line_length': 80}
+    overrides = scoped.get(entry, {})
+    expected = ({'template': None, 'labels': [], 'assignees': [], 'fallback_sections': ['Problem', 'Expected behavior']}
+                if issue else {'subject_target_length': 72, 'body_wrap_length': 72, 'max_line_length': 80})
+    if issue:
+        if not isinstance(overrides, dict) or overrides.get('metadata', {}) != {}:
+            raise RecoveryError('repository issue metadata is not admitted')
+        overrides = {key: value for key, value in overrides.items() if key != 'metadata'}
+        template = overrides.get('template')
+        sections = overrides.get('fallback_sections', expected['fallback_sections'])
+        if (template is not None and (not isinstance(template, str) or not template or '\\' in template
+                or Path(template).is_absolute() or any(part in ('', '.', '..') for part in template.split('/')))
+                or type(sections) is not list or len(sections) > 100
+                or any(not isinstance(value, str) or not value.strip() or '\0' in value or len(value) > 256 for value in sections)
+                or len(sections) != len(set(sections))
+                or any(type(overrides.get(key, [])) is not list or overrides.get(key, []) != []
+                       for key in ('labels', 'assignees'))):
+            raise RecoveryError('repository issue local options differ')
     if (not isinstance(overrides, dict) or set(overrides) - set(expected)
-            or any(type(value) is not int or not 1 <= value <= 1000 for value in overrides.values())):
+            or not issue and any(type(value) is not int or not 1 <= value <= 1000 for value in overrides.values())):
         raise RecoveryError('repository drafting settings options differ')
     expected.update(overrides)
     observed = context.get('options')
     if (type(observed) is not dict or set(observed) != set(expected)
-            or any(type(value) is not int for value in observed.values())
-            or observed != expected or context.get('role_prompt') != _DRAFTING_ROLE_PROMPT
+            or not issue and any(type(value) is not int for value in observed.values())
+            or admission.canonical(observed) != admission.canonical(expected)
+            or context.get('role_prompt') != ('Draft, create or update GitHub issues using repository templates and conventions.\n'
+                                              if issue else _DRAFTING_ROLE_PROMPT)
             or context.get('contract') != _DRAFTING_CONTRACT):
         raise RecoveryError('repository drafting effective context association differs')
 
@@ -560,10 +579,11 @@ def _drafting_identity(plan):
     request = target['request']
     admission.fields(request, 'drafting request', ('repository', 'instructions'), ('logical_run',))
     run, execution = plan['logical_run'], plan['execution_fingerprint']
+    issue = target['entry'] == 'dk-issue'
     if (plan['format'] != 'cf-workflows-dk-pr-fix-v1' or plan['pr'] is not None or plan['mode'] != 'fix'
             or plan['authorizations'] != {} or plan.get('assignment_contract', 'legacy') != 'legacy'
             or type(target['version']) is not int or target['version'] != 1
-            or target['kind'] != 'repository_drafting' or target['entry'] != 'dk-commit-message'
+            or target['kind'] != 'repository_drafting' or target['entry'] not in ('dk-commit-message', 'dk-issue')
             or not isinstance(target['repository'], str)
             or not re.fullmatch(r'[a-z0-9.-]+/[a-z0-9_.-]+/[a-z0-9_.-]+', target['repository'])
             or request['repository'] != target['repository'] or target['request_digest'] != admission.digest(request)
@@ -575,7 +595,10 @@ def _drafting_identity(plan):
             or run != request.get('logical_run', 'drafting_' + admission.digest([target, execution])[:64])
             or plan['fingerprint'] != admission.digest({k: v for k, v in plan.items() if k != 'fingerprint'})
             or any(not isinstance(plan[k], dict) for k in ('options', 'settings', 'limits', 'resources'))
-            or plan['options'].get('permissions', {})):
+            or (not issue and plan['options'].get('permissions', {}))
+            or issue and (not isinstance(plan['options'].get('permissions', {}), dict)
+                or set(plan['options'].get('permissions', {})) - {'create_issue', 'edit_issue'}
+                or any(value is not False for value in plan['options'].get('permissions', {}).values()))):
         raise RecoveryError('repository drafting plan identity association differs')
     hashes, definitions = plan['helper_manifest'], plan['definitions']
     if (not isinstance(hashes, dict) or not hashes or len(hashes) > 4096
@@ -586,10 +609,12 @@ def _drafting_identity(plan):
             or any(not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch('[0-9a-f]{64}', v)
                    for k, v in plan['resources'].items())
             or not isinstance(plan['tasks'], list) or len(plan['tasks']) != 1
-            or not isinstance(plan['stages'], list) or len(plan['stages']) != 1):
+            or not isinstance(plan['stages'], list) or len(plan['stages']) != (2 if issue else 1)):
         raise RecoveryError('repository drafting plan compiler association differs')
     task, stage = plan['tasks'][0], plan['stages'][0]
-    if (not isinstance(task, dict) or task.get('skill') != 'draft-commit-message' or task.get('kind') != 'task'
+    if issue and plan['stages'][1] != {'id': 'stage_2', 'kind': 'publication', 'phase': 'tasks'}:
+        raise RecoveryError('repository issue publication stage differs')
+    if (not isinstance(task, dict) or task.get('skill') != ('draft-issue' if issue else 'draft-commit-message') or task.get('kind') != 'task'
             or task.get('writes') is not False or task.get('definition') != 'leaf'
             or task.get('definition_digest') != definitions['leaf'] or task.get('implementation') != admission.digest(hashes)
             or task.get('runtime_fingerprint') != execution or not isinstance(stage, dict)
@@ -598,7 +623,8 @@ def _drafting_identity(plan):
         raise RecoveryError('repository drafting task occurrence differs')
     snapshot = plan['snapshot']
     admission.fields(snapshot, 'drafting snapshot', ('version', 'kind', 'target', 'head', 'local_head', 'local_tree',
-        'paths', 'instructions', 'settings', 'resource_digests', 'definitions', 'drafting'))
+        'paths', 'instructions', 'settings', 'resource_digests', 'definitions', 'drafting',
+        *(['repository_changes'] if issue else [])))
     context = snapshot['drafting']
     if (type(snapshot['version']) is not int or snapshot['version'] != 1
             or snapshot['kind'] != 'repository_drafting_snapshot' or snapshot['target'] != target
@@ -612,7 +638,10 @@ def _drafting_identity(plan):
             or context.get('tools') != 'read-only' or context.get('skills') != []):
         raise RecoveryError('repository drafting retained snapshot differs')
     _drafting_context(context, plan['settings'])
-    changes = context['evidence']['changes']
+    changes = snapshot['repository_changes'] if issue else context['evidence']['changes']
+    if issue and (context['evidence']['changes'] is not None or context['evidence']['current'] is not None
+            or context['evidence']['number'] is not None):
+        raise RecoveryError('repository issue contains unadmitted remote context')
     admission.fields(changes, 'drafting changes', ('head', 'staged', 'unstaged', 'untracked', 'paths', 'truncated', 'content', 'raw'))
     if (changes['head'] != snapshot['head'] or changes['paths'] != snapshot['paths']
             or changes['content'] != snapshot['local_tree'] or not isinstance(changes['paths'], list)
@@ -625,8 +654,11 @@ def _drafting_identity(plan):
             or len({row['id'] for row in sources}) != len(sources)):
         raise RecoveryError('repository drafting retained source identities differ')
     by_id = {row['id']: row for row in sources}
-    for name, expected in [('instruction:request', plan['instructions']), ('diff:staged', changes['staged']),
-                           ('diff:unstaged', changes['unstaged']), ('untracked', '\n'.join(changes['untracked']))]:
+    displayed = [('instruction:request', plan['instructions'])]
+    if not issue:
+        displayed += [('diff:staged', changes['staged']), ('diff:unstaged', changes['unstaged']),
+                      ('untracked', '\n'.join(changes['untracked']))]
+    for name, expected in displayed:
         if by_id.get(name, {}).get('text') != expected[:64 << 10]:
             raise RecoveryError('repository drafting raw and displayed source association differs')
     for source in context['evidence']['sources']:

@@ -36,6 +36,10 @@ _CONTRACTS = MappingProxyType({
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
         (), ('complete', 'ready', 'provisional', 'repository_drafting')),
+    'dk-issue': _Contract('dk-issue', 'workflows/issue.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional', 'repository_drafting')),
     'dk-pr-fix': _Contract('dk-pr-fix', 'workflows/main.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -141,7 +145,7 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     if entry in ('dk-commit-split', 'dk-pr-split'):
         from . import installed_splitting
         installed_splitting.check_inputs(entry, inputs)
-    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message'):
+    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue'):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
         for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
@@ -157,19 +161,24 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
             inputs['limits']['ci_repairs_per_cycle'] == 0 and
             all(type(v) is bool and not v for v in inputs['permissions'].values()),
             at, 'CI observation input projection differs from its fixed preset')
-    if entry == 'dk-commit-message':
+    if entry in ('dk-commit-message', 'dk-issue'):
         from . import drafting
-        admission.require(inputs['tasks'] == ['draft-commit-message'] and
+        adapter = 'draft-issue' if entry == 'dk-issue' else 'draft-commit-message'
+        tasks = [adapter, {'stage': 'publication'}] if entry == 'dk-issue' else [adapter]
+        admission.require(inputs['tasks'] == tasks and
             inputs['finalizers'] == inputs['reviewers'] == inputs['accounts'] == [] and
-            inputs['adapters'] == {'draft-commit-message': admission.check_adapter('draft-commit-message',
-                admission.BUNDLED_ADAPTERS['draft-commit-message'], at)} and
+            inputs['adapters'] == {adapter: admission.check_adapter(adapter,
+                admission.BUNDLED_ADAPTERS[adapter], at)} and
             all(type(v) is bool and not v for v in inputs['permissions'].values()) and
             inputs['turns'] == 8 and inputs['resources'] == [],
             at, 'repository drafting input projection differs from its read-only preset')
         settings = inputs['settings']
         admission.require(set(settings) <= {'drafting'} and type(settings.get('drafting', {})) is dict and
             set(settings.get('drafting', {})) <= {entry}, at, 'repository drafting settings scope differs')
-        drafting.check_options(entry, settings.get('drafting', {}).get(entry, {}))
+        checked = drafting.check_options(entry, settings.get('drafting', {}).get(entry, {}))
+        if entry == 'dk-issue':
+            admission.require(not any(checked[key]['value'] for key in ('labels', 'assignees')), at,
+                              'repository issue metadata is not admitted')
     admission.require(isinstance(inputs['request'], str) and
         re.fullmatch(r'requests/[0-9a-f]{64}\.json', inputs['request']), at,
         'workflow request must retain its original content reference')

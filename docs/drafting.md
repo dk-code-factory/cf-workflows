@@ -410,3 +410,35 @@ The bounded `repository-drafting-git-deadline` control starts actual Git and its
 child under the fixed reader owner, then verifies that both stop and are reaped
 within the same original caller end. This proves that reader boundary; the
 original engine dispatcher guardian and complete native graph remain unqualified.
+
+The internal `drafting_prepare` prerequisite can also prepare the original
+`dk-issue` preset for a repository without a PR identity. It retains the exact
+request, local templates and guidance, raw repository inputs and one canonical
+preparation owner. The original publication stage remains present with no grants
+or enabled permissions. Nonempty labels, assignees, update targets and custom
+controls refuse until their provider-bound capture and lifecycle are implemented.
+
+The original issue helper lifecycle now accepts a checked native draft through
+its canonical owner and exposes the original completion proof. Its retained
+publication stage lists no intents, recovers interrupted reads and rejects every
+publication write. These component tests use scripted native delivery envelopes;
+actual native and public host qualification remain required.
+
+Typed recovery now preserves the repository issue preparation owner, original
+raw inputs and accepted report through actual backup, verification and restore.
+It reads no current source and grants no new execution or publication authority.
+
+Repository issue public execution
+
+The fixed installed `dk-issue` repository route now uses the original issue
+wrapper, main snapshot/preparation, task acceptance and empty publication stage.
+Its original completion proof reaches the same fixed Landlock reader within the
+captured caller deadline. Entry and request digests must match; no PR identity
+is fabricated and the result never asserts PR readiness. Public inspect/admit,
+lost-response lookup, current-input refusal and actual backup/restore are covered
+by `repository-issue-drafting-public-execution` and
+`repository-issue-drafting-public-recovery` (30-second caps). Their prerequisites
+are the compiler, lifecycle and typed recovery pieces above plus the original
+repository public proof/deadline boundary. Engine/native delivery ports remain
+scripted; generated-host/native/provider qualification, custom controls and
+issue publication remain separate required work.
