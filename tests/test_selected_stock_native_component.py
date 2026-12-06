@@ -21,7 +21,7 @@ ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
         '2328e15341f0bdde1dcb2f05bb2b1d3876c010f6dae1ae953133622f283d61a9',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
-        '28e0ffc02503e7dc34551cda5ef3f0f3efc6e2a472f0d00cf63e822f05b73f0e',
+        'bc6485ff195972b96442f1692a4921a5448362c5f7c4b423bbbad342e6cd003e',
 }
 
 
