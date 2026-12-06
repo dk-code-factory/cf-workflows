@@ -5641,6 +5641,78 @@
       "requires_engine": false
     },
     {
+      "id": "current-ci-image-content",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentImageContent"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-image-source-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_image.CurrentImageContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-public-ci-claude-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-configured-exception",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-five-cycle-failure",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-ci-engine-artifact-binding",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentEngineArtifact"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-caller-deadline-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_image.CurrentCallerDeadlineContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [
