@@ -103,7 +103,7 @@
     "workflows/helpers/prfix/native_contract.json": "bebe1535160ad7bc2236bb412085745894b69cb1846e4ab2d3f32405cda8c955",
     "workflows/helpers/prfix/native_control_contract.py": "d33868d17c878939457a56425ed2ef6ed04dcd6c5d996d227bf76f52f47d8a52",
     "workflows/helpers/prfix/native_controls.py": "bf6cd302b24a556cf50be37e9c4cb3914fc6212bb8ee2cb6fc7260ba9f84720d",
-    "workflows/helpers/prfix/ordinary_claim.py": "1b62e6361e71a520d3adbdc891e7c1769607f5260309cbe1130d3906ae4a8c7a",
+    "workflows/helpers/prfix/ordinary_claim.py": "e60908334c588c05c629606001f5c3212d3fbd31e1ad30ff6be2423f70238801",
     "workflows/helpers/prfix/ordinary_inputs.py": "8e8589c885a6966fdb3cd1c983ff87f547a47fbbe7ea2618cc814f420de14030",
     "workflows/helpers/prfix/ordinary_prepare.py": "546662fd61b73d9100ab9536683816bae1ee65e48bfc801f1ddd920aad2178be",
     "workflows/helpers/prfix/preferences.py": "a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15",

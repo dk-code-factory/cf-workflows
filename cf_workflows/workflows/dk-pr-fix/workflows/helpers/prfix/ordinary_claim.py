@@ -88,7 +88,7 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
         owned=rc.strict_json(rc.go_json({'request':request,'controls':controls,'plan':plan,'inputs':inputs}))
         inputs,plan=owned['inputs'],owned['plan']
         rc._keys(inputs, ('plan','task','turns','payload','_operation'))
-        rc._require(inputs['payload']=={} and inputs['_operation']==core.digest(['claim',port._context['operation_key']]) and
+        rc._require(inputs['payload']=={} and inputs['_operation']==core.digest([plan['logical_run'],'claim',port._context['operation_key']]) and
                     inputs['plan']=='artifacts/'+core.digest(plan)+'.json' and
                     core.read_artifact(root,inputs['plan'])==plan and ledger.logical_run==plan['logical_run'])
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)

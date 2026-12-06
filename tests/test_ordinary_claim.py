@@ -14,7 +14,7 @@ class OrdinaryClaim(unittest.TestCase):
         self.rc=f.rc;self.core=f.core
         self.prepared=f.prepare();candidate=self.rc.strict_json(self.prepared.candidate_json)
         self.plan=candidate['plan'];self.inputs={**candidate['inputs'],
-            '_operation':self.core.digest(['claim',f.f.port(operation='claim')._context['operation_key']])}
+            '_operation':self.core.digest([candidate['plan']['logical_run'],'claim',f.f.port(operation='claim')._context['operation_key']])}
         self.ledger=self.core.Ledger(f.f.repo,self.plan['logical_run'],self.plan['pr']['url'])
         self.addCleanup(self.ledger.close)
 
@@ -169,3 +169,20 @@ class OrdinaryClaim(unittest.TestCase):
             self.assertFalse(path.exists())
         finally:path.write_bytes(raw)
         self.assertTrue(self.claim().reentry)
+
+    def test_original_action_execute_supplies_the_same_logical_operation_identity(self):
+        import action
+        class ReachedOriginalClaim(Exception):pass
+        seen=[];port=self.f.f.port(operation='claim')
+        payload={k:v for k,v in self.inputs.items() if k!='_operation'}
+        def original_claim(root,provider,ledger,plan,inputs,**kwargs):
+            seen.append(copy.deepcopy(inputs));raise ReachedOriginalClaim()
+        with patch.object(action,'app',self.module.app), \
+                patch.object(action,'__file__',str(self.f.f.actions/'helpers/action.py')), \
+                patch.object(self.module.app,'prepare_claim',side_effect=original_claim):
+            with self.assertRaises(ReachedOriginalClaim):
+                action.handle('invoke',{'protocol':'action-v1','phase':'execute',
+                    'context':port._context,'input':{'operation':'claim','payload':payload}},
+                    self.f.f.repo,self.f.provider)
+        self.assertEqual(seen,[self.inputs])
+        self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
