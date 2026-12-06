@@ -5643,6 +5643,69 @@
       ],
       "timeout_seconds": 240,
       "requires_engine": true
+    },
+    {
+      "id": "installed-review-family-fixture-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_engine.ReviewFixtureIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-incoming-review-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_incoming_review_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-incoming-review-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_incoming_review_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-simplification-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_simplification_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-simplification-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_simplification_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-selected-reviewers-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_selected_reviewers_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-selected-reviewers-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_selected_reviewers_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
     }
   ]
 }
