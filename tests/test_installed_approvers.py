@@ -1,5 +1,7 @@
 """Original public approver selection; engine selection ports are scripted."""
+from collections import Counter
 import copy
+import os
 from pathlib import Path
 import shutil
 from unittest.mock import patch
@@ -133,6 +135,53 @@ class PublicApprovers(ApproversFixture):
             with self.subTest(key=key):
                 self.assertEqual(self.dispatch()['status'], 'rejected')
         self.assertEqual(self.engine.calls['start'], 1)
+
+    def test_public_explicit_override_runs_actual_helper_procedure_without_identity_reads_or_native(self):
+        import dk_pr_fix  # noqa: F401 (loads the installed helper entrypoint)
+        import action
+        for override in ({'reviewers': ['OriginalUser'], 'team_reviewers': ['original-team']},
+                         {'reviewers': [], 'team_reviewers': []}):
+            # Each explicit request is its own public original; no prior result
+            # is reused to cover the second override.
+            self.context['scope']['request_id'] = 'override-' + admission.digest(override)[:12]
+            self.retained = self.base / self.context['scope']['request_id']
+            self.context['request']['inputs']['entry_inputs']['override'] = override
+            self.engine = Engine(self)
+            self.engine.outputs['selection'].update(**override)
+            result = self.dispatch()
+            self.assertEqual(result['status'], 'complete', result)
+            [workflow] = self.engine.started
+            inputs = workflow['intent']['inputs']
+            requests = list(self.state.rglob(Path(inputs['request']).name))
+            namespace = next(path.parent.parent for path in requests
+                             if 'plugin-state' in path.parts)
+            reads = Counter()
+            class NoGitHub:
+                def __getattr__(self, name):
+                    reads[name] += 1
+                    raise AssertionError('explicit override may not read GitHub or start a native session')
+            def run(operation, payload, phase='execute', checkpoint=None):
+                envelope = {'protocol': 'action-v1', 'phase': phase,
+                    'context': {'operation_key': operation + '-' + admission.digest(override),
+                                'execution_fingerprint': 'original-override'},
+                    'input': {'operation': operation, 'payload': payload}}
+                if checkpoint is not None:
+                    envelope['checkpoint'] = {'result': checkpoint}
+                return action.handle('invoke', envelope, self.repo, NoGitHub())
+            with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(namespace)}):
+                original = run('snapshot_request', {'request': inputs['request']})['result']['output']
+                collected = run('approvers_collect', {'snapshot': original['snapshot'],
+                    'head': inputs['head'], 'override': inputs['override']})['result']['output']
+                self.assertIs(collected['session'], False)
+                self.assertIsNone(collected['evidence'])
+                payload = {'collected': collected, 'session': {'status': 'skipped', 'agent': None, 'output': None}}
+                checked = run('approvers_check', payload)['result']
+                self.assertEqual(checked['output'], result['selection'])
+                self.assertEqual(run('approvers_check', payload, 'reconcile')['result'], checked)
+                self.assertTrue(run('approvers_check', payload, 'validate_checkpoint', checked)['valid'])
+            self.assertEqual(reads, Counter())
+            self.assertEqual(self.dispatch(), result)
+            self.assertEqual(self.engine.calls['start'], 1)
 
     def test_generated_hosts_use_original_read_only_approvers_wrapper(self):
         for host in ('codex', 'claude'):
