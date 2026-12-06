@@ -115,10 +115,12 @@ class InstalledClosure(unittest.TestCase):
                                    'flakes.yml',
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
-        # Host procedures dispatch assessment and configuration mode roots directly, outside public presets.
+        # Host procedures dispatch assessment, configuration and the fixed issue-only
+        # original root directly, outside public presets.
+        from cf_workflows import installed_issue_alternatives
         reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
             validator_binding.VALIDATION, validator_binding.CLARIFICATION,
-            *configuration_binding.SESSION_WORKFLOWS.values()))]
+            *configuration_binding.SESSION_WORKFLOWS.values(), installed_issue_alternatives.WORKFLOW))]
         while pending:
             name = pending.pop()
             if name in reachable:
