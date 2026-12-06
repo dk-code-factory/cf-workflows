@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-checklist-readonly-replay-completed-controlled-baseline-incomplete-and-rejected-round1-replay-without-any-writes",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_completed_controlled_baseline_incomplete_and_rejected_round1_replay_without_any_writes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-original-checkpoint-phase-compares-exact-retained-result-and-keeps-original-message-generation",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_original_checkpoint_phase_compares_exact_retained_result_and_keeps_original_message_generation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-full-strict-native-report-replays-original-decoded-storage-without-reacceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_full_strict_native_report_replays_original_decoded_storage_without_reacceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-missing-partial-changed-receipts-claim-and-later-history-are-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_missing_partial_changed_receipts_claim_and_later_history_are_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-inner-missing-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_inner_missing_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-outer-uncertain-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_outer_uncertain_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-inner-uncertain-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_inner_uncertain_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-outer-input-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_outer_input_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-inner-input-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_inner_input_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-inner-artifact-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_inner_artifact_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-claim-state-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_claim_state_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-claim-report-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_claim_report_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-later-history-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_later_history_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-actual-message-identity-and-current-worker-injuries-never-replay-another-result",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_actual_message_identity_and_current_worker_injuries_never_replay_another_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-source-final-owner-claim-mount-and-independently-current-remaining-change-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_source_final_owner_claim_mount_and_independently_current_remaining_change_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-readonly-replay-original-phase-scope-and-expiry-refuse-before-any-endpoint-and-legacy-execute-parser-stays-strict",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_original_phase_scope_and_expiry_refuse_before_any_endpoint_and_legacy_execute_parser_stays_strict"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

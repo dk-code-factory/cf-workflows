@@ -85,7 +85,7 @@
   "source_files": {
     "scripts/public_reply_image.py": "470343856965e364889f5233efa4af874082c42f1f161a953e1018d99444de13",
     "tests/fixtures/ci_grant/fake_gh.py": "8596bad00034a1bd4a4cd55ee6e4f8cb2d2b18f21b5e6f9a21d4d9cb580cae0f",
-    "tests/fixtures/public_entry_reply/contract.json": "8983dfadbca0b8b9af42da70c6d8db88290e43a77dc24cb876aee4b0b57b5a93",
+    "tests/fixtures/public_entry_reply/contract.json": "33c97a2ffd0717b0e1c3059e326e1f0e3bd2ecb6944d3f237b1df29fd1095c50",
     "tests/fixtures/public_entry_reply/expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "tests/fixtures/public_entry_reply/terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8",
     "tests/fixtures/public_entry_reply_full/README.md": "77ee92df1b90718dcad1db63a0f6ba86a4fd5572f1eec5313888575f2aa9a3f2",

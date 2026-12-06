@@ -25,7 +25,7 @@ class NativeAcceptPort:
                             ('_owner',envelope['runtime_owner'])):
             object.__setattr__(self,field,copy.deepcopy(value))
         object.__setattr__(self,'_caller_end_ns',rc._caller_deadline_end(envelope,required=True))
-        object.__setattr__(self,'_phase','execute');object.__setattr__(self,'_operation','native_accept')
+        object.__setattr__(self,'_phase',envelope['phase']);object.__setattr__(self,'_operation','native_accept')
 
     @classmethod
     def from_engine_envelope(cls,envelope):
@@ -55,6 +55,22 @@ class NativeAcceptPort:
         value['input']={'operation':'native_accept','payload':value['input']}
         return cls.from_engine_envelope(value)
 
+    @classmethod
+    def from_original_replay_envelope(cls,envelope):
+        """Separate original native_accept readonly phases; execute unchanged."""
+        rc._keys(envelope,('protocol','phase','context','runtime_owner','input','task_state','caller_deadline'),('checkpoint',))
+        rc._keys(envelope['input'],('plan','claim','mode','round','publication','results'))
+        rc._require(envelope['protocol']=='action-v1' and envelope['phase'] in ('reconcile','validate_checkpoint'))
+        rc._caller_deadline_end(envelope,required=True)
+        context=envelope['context'];descriptor=envelope['task_state']
+        rc._require(context['job_id']=='accept' and context['step_id']=='accepted')
+        rc._sha(context.get('execution_fingerprint'))
+        rc._keys(descriptor,('socket','token'),('group',))
+        rc._require(descriptor['socket']=='/engine-task-state/rpc.sock' and type(descriptor['token']) is str and
+            re.fullmatch('[0-9a-f]{64}',descriptor['token']))
+        if 'group' in descriptor:rc._text(descriptor['group'])
+        return cls(envelope,_seal=_VALIDATED)
+
 
 def current(value,port):
     rc._require(type(port) is NativeAcceptPort)
@@ -64,7 +80,7 @@ def current(value,port):
     rc._require(original.get('job_id')=='accept' and original.get('step_id')=='accepted')
     prefix=workflow[:-len(_WORKFLOW)]
     normalized=copy.deepcopy(value);normalized['original_action']['workflow']='workflows/helper.yml'
-    rc._current(normalized,port._context,port._owner,'execute')
+    rc._current(normalized,port._context,port._owner,port._phase)
     return prefix
 
 
@@ -143,6 +159,17 @@ def read_for_checklist_accept(port,*,_actions_root=Path('/actions')):
     consumer or other read API opts out of its existing remote guards.
     """
     rc._require(type(port) is NativeAcceptPort)
+    end=rc._read_deadline(port._caller_end_ns,2.0,required=True)
+    proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
+    rc._require(type(proof) is dict)
+    before=proof.get('current_run');prefix=current(before,port)
+    context=_source_context(proof,before,port,_actions_root,end,prefix)
+    context.recheck_local();return context
+
+
+def read_for_checklist_replay(port,*,_actions_root=Path('/actions')):
+    """Closed readonly D2 source seed; no lease or repair authority."""
+    rc._require(type(port) is NativeAcceptPort and port._phase in ('reconcile','validate_checkpoint'))
     end=rc._read_deadline(port._caller_end_ns,2.0,required=True)
     proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
     rc._require(type(proof) is dict)
