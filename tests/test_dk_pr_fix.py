@@ -116,7 +116,8 @@ class InstalledClosure(unittest.TestCase):
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
         # Host procedures dispatch assessment and configuration mode roots directly, outside public presets.
-        reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
+        # The fixed private Iter identity primitive is materialized by admission; public execution stays held.
+        reachable, pending = set(), [*entries, 'iter-identity.yml', *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
             validator_binding.VALIDATION, validator_binding.CLARIFICATION,
             *configuration_binding.SESSION_WORKFLOWS.values()))]
         while pending:
