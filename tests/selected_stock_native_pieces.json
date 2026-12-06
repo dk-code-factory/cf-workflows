@@ -5,7 +5,8 @@
     "selected-mounted-preparation-codex",
     "selected-mounted-preparation-claude-child",
     "frozen-original-deadline-and-cold-startup-engine",
-    "verified-stock-native-asset-closure"
+    "verified-stock-native-asset-closure",
+    "captured-single-slot-profile-for-single-slot-selectors"
   ],
   "pieces": [
     {
@@ -52,6 +53,40 @@
       ],
       "timeout_seconds": 60,
       "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-single-slot-codex-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true,
+      "capacity_profile": "single-slot-v1",
+      "prerequisites": [
+        "frozen-common-support498-production",
+        "exact-finite-capacity-test-producer",
+        "verified-stock-native-asset-closure",
+        "original-selected-calls-and-retained-source"
+      ],
+      "acceptance": "original native invocation/continuation/sibling/verifier/lost-completion recovery under captured one-slot shared pool; Claude requires one Read-only child; Codex unsupported high effort and children remain refusals"
+    },
+    {
+      "id": "selected-stock-native-single-slot-claude-child-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_claude_required_child_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true,
+      "capacity_profile": "single-slot-v1",
+      "prerequisites": [
+        "frozen-common-support498-production",
+        "exact-finite-capacity-test-producer",
+        "verified-stock-native-asset-closure",
+        "original-selected-calls-and-retained-source"
+      ],
+      "acceptance": "original native invocation/continuation/sibling/verifier/lost-completion recovery under captured one-slot shared pool; Claude requires one Read-only child; Codex unsupported high effort and children remain refusals"
     }
   ]
 }

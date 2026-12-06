@@ -19,7 +19,7 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        '11baf08ef84755283ef9932467c8f2c2e70cbbe0aa40146813f025dedf436996',
+        'd2f4455a4ce5de1309e71c16f0d603fc7342a5e8589712be84f7255884c6acb4',
     'pkg/clirunner/cf_selected_native_loopback_test.go':
         '0eceba0f5b5874fc5a2d0686603b39592b3222366405c4d0a062d9594fd22f09',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
@@ -56,7 +56,7 @@ class SelectedStockNative(unittest.TestCase):
     def test_claude_consumed_child_preserves_original_uncertainty(self):
         self.qualify(True, True)
 
-    def qualify(self, child, unknown):
+    def qualify(self, child, unknown, *, single_slot=False):
         name = os.environ.get('CF_SELECTED_NATIVE_TUPLE')
         if not name:
             self.skipTest('requires separately frozen stock-native engine component tuple')
@@ -66,6 +66,9 @@ class SelectedStockNative(unittest.TestCase):
         self.assertEqual(tuple_['kind'], 'cf-selected-stock-native-component-tuple-v1')
         self.assertEqual(tuple_['version'], 1)
         self.assertEqual(tuple_['component_files'], ENGINE_COMPONENT_FILES)
+        self.assertEqual(tuple_.get('capacity_profile', ''),
+                         'single-slot-v1' if single_slot else '',
+                         'the component tuple must select its exact captured capacity profile')
         self.assertIs(tuple_['engine']['dirty'], False)
         self.assertEqual(tuple_['bounds'], {'native_seconds': 45, 'parent_turns': 8,
             'child_turns': 2, 'child_calls': 1, 'reader_seconds': 2, 'caller_seconds': 15})
@@ -83,6 +86,10 @@ class SelectedStockNative(unittest.TestCase):
             'TestCFSelectedStockNativeCodexConsumedAttemptRecoveryHold') if unknown else (
             'TestCFSelectedStockNativeClaudeChildLifecycle' if child else
             'TestCFSelectedStockNativeCodexLifecycle')
+        if single_slot:
+            self.assertFalse(unknown, 'consumed uncertainty remains a separate original selector')
+            method = ('TestCFSelectedStockNativeSingleSlotClaudeChildLifecycle' if child else
+                      'TestCFSelectedStockNativeSingleSlotCodexLifecycle')
         # Packet generation is structural fixture preparation. It cannot invoke
         # the native binary; the separately frozen probe supplies only the
         # configured component prerequisite used by the original fixture.
@@ -118,6 +125,19 @@ class SelectedStockNative(unittest.TestCase):
             self.assertEqual(report['application_acceptance'], 'not_executed')
             self.assertEqual(report['live_provider_calls'], 0)
             self.assertIs(report['actual_container'], False)
+            if single_slot:
+                capacity = report['execution_capacity']
+                self.assertEqual(capacity['capacity_profile'], 'single-slot-v1')
+                self.assertEqual(capacity['captured_capacity'], 1)
+                self.assertIs(capacity['shared_pool_preserved'], True)
+                self.assertEqual(capacity['suspended_after'], 0)
+                self.assertEqual(capacity['held_slots_after'], 0)
+                self.assertTrue(capacity['reopened_store_family'])
+                self.assertTrue(all(row['parallel'] == 1 and
+                    row['capacity_profile'] == 'single-slot-v1' and
+                    row['capture_identity'] == capacity['capture_identity']
+                    for row in capacity['reopened_store_family']))
+                self.assertEqual(report['selected_effective_effort'], 'high' if child else '')
             if unknown:
                 self.assertIs(report['original_worker']['skill_turn_uncertain'], True)
                 self.assertIs(report['fresh_worker']['skill_turn_uncertain'], True)
@@ -131,3 +151,18 @@ class SelectedStockNative(unittest.TestCase):
             print(json.dumps({'kind': 'cf-selected-stock-native-component-result-v1',
                 'required_child': child, 'consumed_uncertainty': unknown,
                 'component_tuple_sha256': digest(path), 'record': report}, sort_keys=True))
+
+
+class SelectedStockNativeSingleSlot(unittest.TestCase):
+    def setUp(self):
+        engine = os.environ.get('CF_PLAN_ENGINE')
+        if not engine:
+            self.skipTest('requires the exact frozen single-slot native component probe')
+        self.engine = Path(engine).resolve()
+        self.assertTrue(self.engine.is_file() and os.access(self.engine, os.X_OK))
+
+    def test_codex_original_invocation_continuation_sibling_verifier_and_recovery(self):
+        SelectedStockNative.qualify(self, False, False, single_slot=True)
+
+    def test_claude_required_child_continuation_sibling_verifier_and_recovery(self):
+        SelectedStockNative.qualify(self, True, False, single_slot=True)
