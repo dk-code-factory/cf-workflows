@@ -29,6 +29,14 @@ transport records are scripted and do not qualify authenticated helper runtime.
 `scripts/build_selected_source_request.py --out NEWDIR` freezes the original
 selected packet and source capsule; `--required-child` selects the existing
 Claude one-Read-child profile. The separate wrapper consumes an engine-owned
-bundle/socket mapping. Genuine joined helper-service qualification is pending.
+bundle/socket mapping. The `selected-authenticated-codex` and
+`selected-authenticated-claude-child` catalog entries join a real configured
+runner, owned source storage, original action journal and authenticated helper
+service. Each has a 30-second component limit; every original caller retains
+its 15-second end and every consumer retains its two-second read cap. They
+verify the final owner read and refusal of stale ownership, an expired original
+end, a selected-source remap and capability revocation before the final fence.
+The engine artifact is an explicit test-only local boundary and stages only the
+captured fixture bridge metadata. It does not qualify an installed SDK.
 Invocation, required child execution, continuation, independent verification,
 recovery and container mounts remain unqualified. Execution HOLD stays in place.
