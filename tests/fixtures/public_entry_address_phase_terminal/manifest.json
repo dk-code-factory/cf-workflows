@@ -33,11 +33,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "28b9a89af9eccd806d32960deac96808795d361171e87ff958ca11c2550216d4",
+    "tests/public_entry_address_phase_component.py": "65ee4539a8b056dfada775460e69863858f7764df26ecc29d3ac1a4191e6e9b4",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "74c48a81a8688bee636961954a384c796ccda879ce1325bb952fc28f123af389"
+    "tests/test_public_entry_address_phase_terminal.py": "17b86f91a45d8d4fd060b91c8cc5e1c9d7f8ffbf028e5661df71ed8842d7506c"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 21753,
-      "closure_sha256": "5eaa9c4ace5f3a95054a9054b0d6d096a587d43421ee91c76dfe14cc0f416b1f",
+      "closure_sha256": "21baaf17ac41f7dace7022d75d97c4e3ff36b256327c7f903bd8263dd7632e72",
       "descriptor_sha256": "946dec38591da5979dba5829057f3ada4c661a313275f45a5ecbc79ce51c6881",
       "files": {
         "LICENSE": {
@@ -460,9 +460,9 @@
           "sha256": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48"
         },
         "host/cf_workflows/recovery.py": {
-          "bytes": 113809,
+          "bytes": 115722,
           "executable": false,
-          "sha256": "26bd4ac62e5653efe8ecebdb3c05651b4b8f5946351f2f528389c2be3a642607"
+          "sha256": "b85ce45134eb44a929af891f4d00450b0ed6a42b8668f696f20a59147aa73d16"
         },
         "host/cf_workflows/reviewers.py": {
           "bytes": 15241,
