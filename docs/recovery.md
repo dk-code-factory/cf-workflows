@@ -427,3 +427,15 @@ adapters record native dispatches. The cases cover the following:
   entry's harness. They are not separate end-to-end recovery scenarios for each
   of the 29 rows. The [acceptance matrix](qualification.md) lists each row's
   own recovery or permission-denial scenarios.
+
+Generated host installations are verified without rewriting their shipped closure.
+Recovery checks the original staged source record, allowed descriptor and entry
+rewrites, exact declared payload, host manifests, compatibility pin and generated
+dispatcher captures. It seals every shipped file and directory mode in the backup
+installation identity and retains the exact dispatcher host digests. Restore
+checks the same generated installation while preserving original attempts and
+helper evidence. A changed generated launcher changes that complete identity;
+these checks do not authenticate an engine publisher or qualify a release.
+The bounded `generated-installation-recovery` piece covers this installation
+boundary and its source/mode/currentness refusals (30 seconds); the generated
+host workflow pieces separately cover native execution and retained state.

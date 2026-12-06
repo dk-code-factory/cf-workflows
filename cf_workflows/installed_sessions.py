@@ -95,56 +95,8 @@ class EngineTransport:
         return remaining / 1_000_000_000
 
     def verify_installation(self):
-        """Check canonical source bytes locally inside the captured installed host.
-
-        Toolchain-generated entry suffixes and resource declarations are allowed;
-        original role/workflow bytes and the staged descriptor remain exact.
-        The subsequent pure capture independently seals the complete package.
-        """
-        raw = self.engine.read_asset('host/cf_workflows/source-installation.json')
-        record = admission.load_json(raw)
-        admission.fields(record, 'source_installation', ('version', 'files', 'descriptor', 'entries'))
-        admission.require(type(record['version']) is int and record['version'] == 1,
-                          'source_installation.version', 'unsupported source installation record')
-        admission.require(isinstance(record['files'], dict) and isinstance(record['entries'], dict),
-                          'source_installation', 'expected original files and entry bytes')
-        expected = package.parse_descriptor(record['descriptor'].encode('utf-8'))
-        actual = package.parse_descriptor(admission.read_file(self.install, 'plugin.yaml', 'installation'))
-        admission.require({key: value for key, value in actual.items() if key not in ('resources', 'hosts')} ==
-                          {key: value for key, value in expected.items() if key not in ('resources', 'hosts')},
-                          'installation', 'installed descriptor differs from the staged source')
-        admission.require(isinstance(actual.get('hosts'), list) and actual['hosts'] and
-                          len(actual['hosts']) == len(set(actual['hosts'])) and
-                          set(actual['hosts']) <= set(expected['hosts']), 'installation',
-                          'installed host selection differs from the source descriptor')
-        resources = [package.local_path(name, 'installation.resources')
-                     for name in actual.get('resources', [])]
-        for name in expected.get('resources', []):
-            resource = package.local_path(name, 'installation.resources')
-            members = [name for name in record['files']
-                       if name == resource or name.startswith(resource + '/')]
-            # Builds canonicalize directory spellings and can expand resources
-            # into individual captured files. Every original member stays covered.
-            admission.require(all(any(member == root or member.startswith(root + '/')
-                                      for root in resources) for member in members or [resource]),
-                              'installation', 'installed descriptor dropped a declared resource')
-        expected_entries = {item['path'] for item in expected['skills']}
-        admission.require(set(record['entries']) == expected_entries, 'installation',
-                          'source entry record differs from the descriptor')
-        for name, digest in record['files'].items():
-            admission.require(isinstance(digest, str) and admission.SHA256.fullmatch(digest),
-                              'installation', 'invalid original file digest')
-            content = admission.read_file(self.install, name, 'installation')
-            if name == 'plugin.yaml':
-                continue
-            if name in record['entries']:
-                original = record['entries'][name].encode('utf-8')
-                admission.require(hashlib.sha256(original).hexdigest() == digest and content.startswith(original),
-                                  'installation', 'installed skill does not preserve its original entry')
-            else:
-                admission.require(hashlib.sha256(content).hexdigest() == digest,
-                                  'installation', 'installed source file differs: ' + name)
-        return admission.digest(record['files'])
+        """Check source preservation before the complete engine package capture."""
+        return verify_source_installation(self.install, self.engine.read_asset)
 
     def _package(self):
         if self._derived is None:
@@ -341,3 +293,55 @@ class EngineTransport:
                     'definition_sha256': task['definition_sha256'], 'skills_loaded': [], 'operations': None,
                     'tool_policy': policy, 'claim': task['claim'],
                     **({'native': {'model': result['model']}} if 'model' in task.get('native', {}) else {})}}
+
+
+def verify_source_installation(install, read_asset):
+    """Check the existing generated descriptor/entry/source preservation contract.
+
+    A complete shipped package identity must still seal generated assets and
+    all host bytes; this source record alone is not a publisher signature.
+    """
+    raw = read_asset('host/cf_workflows/source-installation.json')
+    record = admission.load_json(raw)
+    admission.fields(record, 'source_installation', ('version', 'files', 'descriptor', 'entries'))
+    admission.require(type(record['version']) is int and record['version'] == 1,
+                      'source_installation.version', 'unsupported source installation record')
+    admission.require(isinstance(record['files'], dict) and isinstance(record['entries'], dict),
+                      'source_installation', 'expected original files and entry bytes')
+    expected = package.parse_descriptor(record['descriptor'].encode('utf-8'))
+    actual = package.parse_descriptor(admission.read_file(install, 'plugin.yaml', 'installation'))
+    admission.require({key: value for key, value in actual.items() if key not in ('resources', 'hosts')} ==
+                      {key: value for key, value in expected.items() if key not in ('resources', 'hosts')},
+                      'installation', 'installed descriptor differs from the staged source')
+    admission.require(isinstance(actual.get('hosts'), list) and actual['hosts'] and
+                      len(actual['hosts']) == len(set(actual['hosts'])) and
+                      set(actual['hosts']) <= set(expected['hosts']), 'installation',
+                      'installed host selection differs from the source descriptor')
+    resources = [package.local_path(name, 'installation.resources')
+                 for name in actual.get('resources', [])]
+    for name in expected.get('resources', []):
+        resource = package.local_path(name, 'installation.resources')
+        members = [name for name in record['files']
+                   if name == resource or name.startswith(resource + '/')]
+        # Builds canonicalize directory spellings and can expand resources
+        # into individual captured files. Every original member stays covered.
+        admission.require(all(any(member == root or member.startswith(root + '/')
+                                  for root in resources) for member in members or [resource]),
+                          'installation', 'installed descriptor dropped a declared resource')
+    expected_entries = {item['path'] for item in expected['skills']}
+    admission.require(set(record['entries']) == expected_entries, 'installation',
+                      'source entry record differs from the descriptor')
+    for name, digest in record['files'].items():
+        admission.require(isinstance(digest, str) and admission.SHA256.fullmatch(digest),
+                          'installation', 'invalid original file digest')
+        content = admission.read_file(install, name, 'installation')
+        if name == 'plugin.yaml':
+            continue
+        if name in record['entries']:
+            original = record['entries'][name].encode('utf-8')
+            admission.require(hashlib.sha256(original).hexdigest() == digest and content.startswith(original),
+                              'installation', 'installed skill does not preserve its original entry')
+        else:
+            admission.require(hashlib.sha256(content).hexdigest() == digest,
+                              'installation', 'installed source file differs: ' + name)
+    return admission.digest(record['files'])

@@ -1320,6 +1320,9 @@ class Engine:
 
 def installation(install=dk_pr_fix.INSTALL):
     """The installed release: descriptor version, closure digest and helper-manifest digest."""
+    if any((Path(install) / ('.'+host+'-plugin/plugin.json')).exists() for host in ('codex','claude')):
+        from .generated_installation import identity
+        return identity(install)
     closure = dk_pr_fix.verify_installation(install)
     version = re.search(r'(?m)^version: (\S+)$', (Path(install) / 'plugin.yaml').read_text())
     helpers = {path[len('workflows/helpers/'):]: value for path, value in dk_pr_fix.closure_digests(install).items()
