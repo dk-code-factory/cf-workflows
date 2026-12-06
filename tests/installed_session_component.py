@@ -331,6 +331,9 @@ class Leaf:
                 pass
         return result
 
+    def _emit_cleanup_receipt(self):
+        print('INSTALLED_LEAF_RECEIPT ' + json.dumps(self.receipt, sort_keys=True), flush=True)
+
     def finish(self):
         signal.setitimer(signal.ITIMER_REAL, 0)
         cleanup_started = time.monotonic()
@@ -367,5 +370,7 @@ class Leaf:
             if remaining:
                 remaining = max(.001, remaining - self.receipt['seconds'])
             signal.setitimer(signal.ITIMER_REAL, remaining, interval)
-            print('INSTALLED_LEAF_RECEIPT ' + json.dumps(self.receipt, sort_keys=True), flush=True)
-            self._dispose_base()
+            try:
+                self._emit_cleanup_receipt()
+            finally:
+                self._dispose_base()

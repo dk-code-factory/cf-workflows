@@ -33,7 +33,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
         value = FeedbackBoundary.__new__(FeedbackBoundary)
         value.base = Path(directory) / 'private'; value.base.mkdir()
         value.workspace = value.base / 'workspace'; value.workspace.mkdir()
-        value.evidence = Path(directory) / 'evidence'; value.evidence.mkdir()
+        value.evidence = Path(directory) / 'evidence'; value.evidence.mkdir(mode=0o700)
         value.namespace = value.base / 'namespace'
         value.request_key = 'a' * 64
         value.retained = value.base / 'state/cf-workflows/installed-sessions' / value.request_key
