@@ -54,7 +54,7 @@ def scope(value):
                    'original_digest', 'host_digest', 'request_digest'))
     admission.require(type(value['version']) is int and value['version'] == 1,
                       'installed_recovery', 'unsupported scope version')
-    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', 'dk-pr-alternatives', 'dk-pr-review-alternatives', 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES),
+    admission.require(value['skill'] in ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', *installed_workflow_state.PR_ALTERNATIVES, 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES),
                       'installed_recovery', 'unsupported installed request skill')
     for name in ('skill', 'request_id'):
         admission.text(value[name], name)
@@ -229,7 +229,7 @@ def audit(root, *, archive=False, issue_namespaces=None):
         for name in ('name', 'version', 'engine_version', 'skill'):
             admission.text(identity[name], name)
         if (identity['name'] != admission.SUITE or identity['skill'] not in
-                ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', 'dk-pr-alternatives', 'dk-pr-review-alternatives', 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES) or
+                ('dk-config', 'dk-preferences', 'dk-repo-onboard', 'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', *installed_workflow_state.PR_ALTERNATIVES, 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES) or
                 not package._exact_version(identity['version']) or
                 not package._exact_version(identity['engine_version'])):
             raise ValueError('foreign installed package identity')
@@ -238,10 +238,10 @@ def audit(root, *, archive=False, issue_namespaces=None):
         public = {'dk-repo-onboard': 'workflows/onboard.yml', 'dk-config': 'workflows/config.yml', 'dk-preferences': 'workflows/preferences.yml',
                   **{entry: installed_workflow_state._issue_contract(entry).workflow for entry in installed_issue_journal.ENTRIES},
                   **{entry: installed_workflow_state.contract(entry).workflow
-                     for entry in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', 'dk-pr-alternatives', 'dk-pr-review-alternatives', 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue')}}
+                     for entry in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', *installed_workflow_state.PR_ALTERNATIVES, 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue')}}
         allowed = (('workflows/configure-onboard.yml',) if identity['skill'] == 'dk-repo-onboard' else
                    (public[identity['skill']], installed_workflow_state._issue_contract(identity['skill']).workflow) if identity['skill'] in installed_issue_journal.ENTRIES else
-                   (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', 'dk-pr-alternatives', 'dk-pr-review-alternatives', 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES) else
+                   (public[identity['skill']],) if identity['skill'] in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-pr-decisions', *installed_workflow_state.PR_ALTERNATIVES, 'dk-plain-english', 'dk-asd-ste100', 'dk-commit-split', 'dk-pr-split', 'dk-commit-message', 'dk-issue', *installed_issue_journal.ENTRIES) else
                    (public[identity['skill']], derived_package.TARGET, 'workflows/configure-change.yml',
                     'workflows/main.yml', 'workflows/assess-validate.yml', 'workflows/assess-clarify.yml'))
         if identity['skill']=='dk-pr-fix' and has_selected:
