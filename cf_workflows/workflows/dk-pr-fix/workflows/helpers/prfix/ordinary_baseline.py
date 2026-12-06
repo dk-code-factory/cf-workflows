@@ -155,7 +155,7 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)
         with capture._read_deadline(context.deadline):
             task=app._task(plan,inputs['task']);_task(task)
-            request,controls=context.bound_inputs();capsule=rc.strict_json(context.capsule_json)
+            request,controls=context.compiler_inputs();capsule=rc.strict_json(context.capsule_json)
             rc._require(not any(row['occurrence']==task['id'] for row in capsule['occurrences']) and
                 initial_candidate.validate_plan(plan)=='legacy' and not request.get('continuations'))
             files=_source_fields(context,plan)

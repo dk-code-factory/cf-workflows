@@ -87,7 +87,7 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
                 from . import ordinary_inputs, runtime_controls
                 port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
                 snapshot = validate_request(read_artifact(root, inputs["snapshot"]))
-                checked = ordinary_inputs.preparation(port, snapshot, inputs["controls"],
+                checked = ordinary_inputs.preparation_original_main(port, snapshot, inputs["controls"],
                     _actions_root=Path(__file__).parent.parent.parent)
                 checked.finish()
                 if checked.receipt() != capsule_receipt:
@@ -140,9 +140,9 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         if Path(__file__).with_name('ordinary_input_capsule.json').exists():
             from . import ordinary_inputs, runtime_controls
             port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
-            ordinary_context = ordinary_inputs.preparation(port, snapshot, controls,
+            ordinary_context = ordinary_inputs.preparation_original_main(port, snapshot, controls,
                 _actions_root=Path(__file__).parent.parent.parent)
-            snapshot, controls = ordinary_context.bound_inputs()
+            snapshot, controls = ordinary_context.compiler_inputs()
             controlled_source = ordinary_context.source
         elif Path(__file__).with_name('native_control_contract.json').exists():
             from . import retained_source, runtime_controls

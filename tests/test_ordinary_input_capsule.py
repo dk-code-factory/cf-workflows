@@ -285,14 +285,14 @@ class OrdinaryInputCapsule(PreflightFixture):
             core.state_directory(self.repo,create=True)
             reference=core.artifact(self.repo,self.request)
             request={'phase':'execute','context':{'operation_key':'ordinary-prepare','execution_fingerprint':'f'*64},
-                'input':{'snapshot':reference,'controls':self.controls}}
-            with patch.object(self.module,'preparation',return_value=context), \
+                'input':{'snapshot':reference,'controls':context.compiler_inputs()[1]}}
+            with patch.object(self.module,'preparation_original_main',return_value=context), \
                     patch.object(self.rc.RuntimeComponentPort,'from_engine_envelope',return_value=context.port), \
                     patch.object(capture,'capture',return_value=snapshot), \
                     patch.object(self.rc,'_rpc',return_value=foreign),self.assertRaises(self.rc.RuntimeUnavailable):
                 preparation.handle('prepare',request,self.repo,object(),engine_envelope={})
             self.assertFalse((state/'preparations').exists(),'no stale preparation result receipt')
-            with patch.object(self.module,'preparation',return_value=context), \
+            with patch.object(self.module,'preparation_original_main',return_value=context), \
                     patch.object(self.rc.RuntimeComponentPort,'from_engine_envelope',return_value=context.port), \
                     patch.object(capture,'capture',return_value=snapshot), \
                     patch.object(self.rc,'_rpc',return_value=copy.deepcopy(self.proof['current_run'])):
@@ -301,7 +301,7 @@ class OrdinaryInputCapsule(PreflightFixture):
             self.assertEqual(len(list((state/'preparations').glob('*.json'))),1)
             # A saved result remains historical; replay must recheck the current
             # owner and retained capsule before returning it as preparation.
-            with patch.object(self.module,'preparation',return_value=context), \
+            with patch.object(self.module,'preparation_original_main',return_value=context), \
                     patch.object(self.rc.RuntimeComponentPort,'from_engine_envelope',return_value=context.port), \
                     patch.object(self.rc,'_rpc',return_value=foreign),self.assertRaises(self.rc.RuntimeUnavailable):
                 preparation.handle('prepare',request,self.repo,object(),engine_envelope={})

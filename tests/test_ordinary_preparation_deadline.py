@@ -24,7 +24,8 @@ class OrdinaryPreparationDeadline(unittest.TestCase):
         environment.start();self.addCleanup(environment.stop)
         self.core.state_directory(f.repo,create=True)
         self.snapshot=self.core.artifact(f.repo,f.request)
-        self.request={'phase':'execute','input':{'snapshot':self.snapshot,'controls':copy.deepcopy(f.controls)},
+        main=importlib.import_module(f.module.__package__+'.ordinary_main_controls')
+        self.request={'phase':'execute','input':{'snapshot':self.snapshot,'controls':main.expand(f.base_files,f.capsule)},
             'context':{'operation_key':'original-prepare-deadline','execution_fingerprint':'f'*64}}
         self.receipt=self.state/'preparations'/(self.core.digest(['prepare','original-prepare-deadline'])+'.json')
         self.rpc_calls=[]

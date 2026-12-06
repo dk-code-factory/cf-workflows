@@ -44,7 +44,7 @@ def prepare_initial(port, root, request, controls, *, task, provider,
         # arbitrary Python callbacks cannot claim this finite bounded read.
         with capture._read_deadline(context.deadline):
             occurrence = context.occurrence(owned['task'])
-            bound_request, bound_controls = context.bound_inputs()
+            bound_request, bound_controls = context.compiler_inputs()
             execution = port._context.get('execution_fingerprint'); rc._sha(execution)
             # The original compiler projects every requested occurrence through this
             # sealed source context. It keeps siblings and the verifier unchanged.

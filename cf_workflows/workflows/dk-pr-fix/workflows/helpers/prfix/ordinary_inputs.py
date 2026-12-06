@@ -94,6 +94,14 @@ class OrdinaryInputContext:
         capsule=rc.strict_json(self.capsule_json)
         return capsule['request'],capsule['controls']
 
+    def compiler_inputs(self):
+        """Original authored defaults, separately from unchanged capsule VALUES."""
+        rc._require(rc.time.monotonic() < self.deadline)
+        from . import ordinary_main_controls
+        capsule=rc.strict_json(self.capsule_json)
+        return capsule['request'],ordinary_main_controls.expand(
+            {p:(m,b) for p,m,b in self.source.files},capsule)
+
     def receipt(self):
         rc._require(rc.time.monotonic() < self.deadline)
         capsule=rc.strict_json(self.capsule_json)
@@ -133,7 +141,13 @@ def claim(port, request, controls, *, _actions_root=Path('/actions'), _timeout=2
     return _read(port, request, controls, operation='claim', _actions_root=_actions_root, _timeout=_timeout)
 
 
-def _read(port, request, controls, *, operation, _actions_root, _timeout):
+def preparation_original_main(port, request, controls, *, _actions_root=Path('/actions'), _timeout=2.0):
+    """Separate exact actual main.prepare wire; the old capsule parser stays exact."""
+    return _read(port, request, controls, operation='prepare', _actions_root=_actions_root,
+                 _timeout=_timeout, _original_main=True)
+
+
+def _read(port, request, controls, *, operation, _actions_root, _timeout, _original_main=False):
     try:
         rc._require(operation in ('prepare', 'claim') and type(port) is rc.RuntimeComponentPort and
                     port._phase=='execute' and port._operation==operation)
@@ -146,8 +160,14 @@ def _read(port, request, controls, *, operation, _actions_root, _timeout):
         files,association=retained_source._decode_owned(proof,before,port,mounted,PATH)
         base,capsule=validate(files)
         rc._require(capsule['provenance']=={key:before['provenance'][key] for key in _PROVENANCE})
-        rc._require(owned=={'request':capsule['request'],'controls':capsule['controls']} and
-            capsule['input_identity']==digest(owned) and rc.time.monotonic()<deadline)
+        expected={'request':capsule['request'],'controls':capsule['controls']}
+        rc._require(capsule['input_identity']==digest(expected))
+        if _original_main:
+            from . import ordinary_main_controls
+            rc._require(operation=='prepare')
+            expected['controls']=ordinary_main_controls.expand(base,capsule)
+        rc._require((rc.go_json(owned)==rc.go_json(expected) if _original_main else owned==expected) and
+                    rc.time.monotonic()<deadline)
         source=retained_source.ControlledSourceContext(base,association,deadline,_seal=retained_source._VALIDATED)
         result=OrdinaryInputContext(source,capsule,before,mounted,port,_actions_root,deadline,_seal=_VALIDATED)
         # Before compilation, a final fresh owner/mount check closes the source

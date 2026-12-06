@@ -125,7 +125,7 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)
         with capture._read_deadline(context.deadline):
             occurrence=context.occurrence(inputs['task']);task=app._task(plan,inputs['task'])
-            bound_request,bound_controls=context.bound_inputs()
+            bound_request,bound_controls=context.compiler_inputs()
             rc._require(task['kind']=='review' and task['writes'] is False and 'supplied_skill' not in task and
                 initial_candidate.validate_plan(plan)=='legacy' and
                 task['agent']==occurrence['native_control']['requested'] and inputs['turns']==plan['turns'] and
