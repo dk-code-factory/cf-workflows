@@ -12,8 +12,8 @@ from test_runtime_component_controls import envelope, current
 
 
 class ControlledReader(ContractFixture):
-    def fixture(self):
-        staged, app, controls, _, core, plan, result, ledger = self.compiled([
+    def fixture(self, agents=None):
+        staged, app, controls, _, core, plan, result, ledger = self.compiled(agents or [
             {'model': 'fixture-model', 'reasoning_effort': 'low'}])
         task = next(t for t in plan['tasks'] if t['kind'] == 'review')
         assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)
@@ -31,8 +31,9 @@ class ControlledReader(ContractFixture):
         self.projection = controls.project_call(plan, task, assignment, call, original_inputs=inputs)
         return ledger
 
-    def port(self, *, carried=True):
+    def port(self, *, carried=True, operation='claim'):
         value = envelope()
+        value['input']['operation'] = operation
         if carried:
             value['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
                 'end_ns': time.monotonic_ns() + 5_000_000_000,

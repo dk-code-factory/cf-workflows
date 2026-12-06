@@ -4,11 +4,13 @@ import copy
 import hashlib
 import importlib
 import json
+import os
 from unittest.mock import patch
 
 from test_native_control_contract import ContractFixture
 import test_controlled_runtime as controls_fixture
 from test_runtime_component_controls import current
+from cf_workflows import admission, dk_pr_fix
 
 
 def typed_hash(value):
@@ -154,3 +156,68 @@ class RetainedReader(ContractFixture):
                                                   _actions_root=self.actions)
             finally:
                 (self.actions / 'native.yml').chmod(0o444)
+
+    def test_original_compiler_consumes_only_sealed_preparation_source_and_keeps_hold(self):
+        self.fixture(); source, proof, mounted = self.proof(); calls = []
+        def rpc(descriptor, query, deadline):
+            calls.append((query, deadline))
+            return copy.deepcopy(proof) if query['operation'] == 'get_current_source_closure_v1' else current()
+        with patch.object(self.rc, '_rpc', side_effect=rpc):
+            context = source.preparation(self.port(operation='prepare'), _actions_root=self.actions)
+        self.assertEqual([row[0]['operation'] for row in calls],
+                         ['get_current_run', 'get_current_source_closure_v1', 'get_current_run'])
+        self.assertEqual(len({row[1] for row in calls}), 1)
+        with self.assertRaises(self.rc.RuntimeUnavailable):
+            source.ControlledSourceContext({}, {}, 1000.0)
+        with self.assertRaises(self.rc.RuntimeUnavailable):
+            source.preparation(self.port(operation='claim'), _actions_root=self.actions)
+        compiler = importlib.import_module(self.module.__package__ + '.prepare')
+        core = importlib.import_module(self.module.__package__ + '.core')
+        capture = importlib.import_module(self.module.__package__ + '.capture')
+        prepared = self.record([{'model': 'fixture-model', 'reasoning_effort': 'low'}])
+        projection = dk_pr_fix.prepared_projection(prepared['prepared'])
+        controls = dict(projection['inputs']); controls.pop('request')
+        namespace = self.base / 'authenticated-compiler-state'; namespace.mkdir()
+        with patch.dict(os.environ, CF_WORKFLOWS_STATE=str(namespace)), \
+                patch.object(capture, 'capture', return_value=copy.deepcopy(self.args[0]['snapshot'])), \
+                patch.object(self.module.native_controls, '_files', side_effect=AssertionError('full-stage path reopened')):
+            result = compiler.prepare(self.repo, projection['request_document'], controls, 'f' * 64, object(),
+                                      controlled_source=context)
+        plan = core.read_artifact(self.repo, result['plan'])
+        task = next(task for task in plan['tasks'] if 'native_control' in task)
+        self.assertEqual(task['native_control'], self.args[1]['native_control'])
+        self.assertEqual(plan, self.args[0])
+        with self.assertRaisesRegex(ValueError, 'authenticated retained source'):
+            compiler.prepare(self.repo, projection['request_document'], controls, 'f' * 64,
+                             controlled_source={'manifest': 'foreign'})
+        object.__setattr__(context, 'deadline', 1.0)  # Deliberate expired-context injury.
+        with self.assertRaises(self.rc.RuntimeUnavailable):
+            context.project(task, task['agent'], base_assignment='foreign')
+
+    def test_original_task_limit_fits_one_preparation_read_end(self):
+        def record(agents):
+            prepared = admission.prepare(request=self.request, configuration=None,
+                invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
+                    'reviewers': [{'task': 'review', 'agent': agent} for agent in agents],
+                    'limits': {'review_cycles': 1}}}, deployment=self.deployment,
+                roles=dk_pr_fix.role_catalog(self.clean),
+                roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean})
+            self.assertEqual(prepared['preflight'], 'prepared', prepared)
+            self.adapter_assignments = {name: adapter['assignment']
+                for name, adapter in prepared['prepared']['adapters'].items()}
+            return prepared
+        self.record = record
+        # The original compiler adds its verifier and fixer within the 40-task
+        # limit. Keep their two slots instead of expanding the allowed plan.
+        self.fixture([{'model': 'fixture-model', 'reasoning_effort': 'low'}] * 38)
+        source, proof, mounted = self.proof()
+        def rpc(descriptor, query, deadline):
+            return copy.deepcopy(proof) if query['operation'] == 'get_current_source_closure_v1' else current()
+        with patch.object(self.rc, '_rpc', side_effect=rpc):
+            context = source.preparation(self.port(operation='prepare'), _actions_root=self.actions)
+        tasks = [task for task in self.args[0]['tasks'] if 'native_control' in task]
+        self.assertEqual(len(self.args[0]['tasks']), 40)
+        self.assertEqual(len(tasks), 38)
+        for task in tasks:
+            projected = context.project(task, task['agent'], base_assignment=self.adapter_assignments[task['skill']])
+            self.assertEqual(projected, task['native_control'])

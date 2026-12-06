@@ -35,7 +35,7 @@ def _commit_message_request(request):
     return validate_request(request)
 
 
-def handle(operation, request, root, provider):
+def handle(operation, request, root, provider, *, engine_envelope=None):
     phase = request["phase"]
     inputs = request.get("input")
     context = request.get("context", {})
@@ -151,7 +151,13 @@ def handle(operation, request, root, provider):
                                      entry=inputs["controls"].get("entry") if isinstance(inputs["controls"], dict) else None)
         else:
             snapshot = validate_request(raw_snapshot)
-            output = prepare(root, snapshot, inputs["controls"], execution, provider)
+            controlled_source = None
+            from pathlib import Path
+            if Path(__file__).with_name('native_control_contract.json').exists():
+                from . import retained_source, runtime_controls
+                port = runtime_controls.RuntimeComponentPort.from_engine_envelope(engine_envelope)
+                controlled_source = retained_source.preparation(port, _actions_root=Path(__file__).parent.parent.parent)
+            output = prepare(root, snapshot, inputs["controls"], execution, provider, controlled_source=controlled_source)
     elif operation == "prepare_issue":
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("prepare_issue requires immutable snapshot and fixed YAML controls")

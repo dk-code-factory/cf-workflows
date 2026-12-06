@@ -1,6 +1,7 @@
 """Closed authenticated retained-source decoder; no caller path authority."""
 import base64
 import hashlib
+from dataclasses import dataclass
 
 from . import native_controls, runtime_controls as rc
 
@@ -8,6 +9,29 @@ _MAX_FILES = 4096
 _MAX_BYTES = 32 << 20
 _HELPER = 'workflows/helper.yml'
 _CONTRACT = 'workflows/helpers/prfix/native_control_contract.json'
+_VALIDATED = object()
+
+
+@dataclass(frozen=True, init=False)
+class ControlledSourceContext:
+    """Immutable authenticated bytes for this physical preparation only."""
+    files: tuple
+    association_json: bytes
+    deadline: float
+
+    def __init__(self, files, association, deadline, *, _seal=None):
+        rc._require(_seal is _VALIDATED)
+        object.__setattr__(self, 'files', tuple((path, mode, raw) for path, (mode, raw) in sorted(files.items())))
+        object.__setattr__(self, 'association_json', rc.go_json(association))
+        object.__setattr__(self, 'deadline', deadline)
+
+    def project(self, task, requested, *, base_assignment):
+        rc._require(rc.time.monotonic() < self.deadline)
+        files = {path: (mode, raw) for path, mode, raw in self.files}
+        manifest = native_controls._validate_v2(files)
+        projected = native_controls._project_task(task, requested, manifest, base_assignment=base_assignment)
+        rc._require(rc.time.monotonic() < self.deadline)
+        return projected
 
 
 def _path(value):
@@ -145,3 +169,20 @@ def read(port, before, deadline, *, _actions_root):
     files, association = _decode(proof, before, port, mounted)
     rc._require(rc.time.monotonic() < deadline)
     return files, mounted, association
+
+
+def preparation(port, *, _actions_root, _timeout=2.0):
+    """Fence the exact full source for an original controlled prepare action."""
+    try:
+        rc._require(type(port) is rc.RuntimeComponentPort and port._operation == 'prepare' and port._phase == 'execute')
+        deadline = port._inspection_deadline(_timeout, require_caller=True)
+        before = rc._rpc(port._descriptor, {'operation': 'get_current_run'}, deadline)
+        current(before, port)
+        files, mounted, association = read(port, before, deadline, _actions_root=_actions_root)
+        after = rc._rpc(port._descriptor, {'operation': 'get_current_run'}, deadline)
+        current(after, port)
+        rc._require(rc.go_json(after) == rc.go_json(before) and rc.time.monotonic() < deadline and
+                    native_controls._files(_actions_root) == mounted and rc.time.monotonic() < deadline)
+        return ControlledSourceContext(files, association, deadline, _seal=_VALIDATED)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, rc.http.client.HTTPException):
+        raise rc.RuntimeUnavailable('controlled preparation source unavailable') from None

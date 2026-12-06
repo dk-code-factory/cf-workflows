@@ -346,7 +346,11 @@ def _validate_commit_identity(root):
 
 
 def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None, *, issue_subject=None,
-            drafting_subject=None):
+            drafting_subject=None, controlled_source=None):
+    if controlled_source is not None:
+        from .retained_source import ControlledSourceContext
+        if type(controlled_source) is not ControlledSourceContext:
+            raise ValueError('controlled preparation requires authenticated retained source')
     root = Path(root).resolve(strict=True)
     if issue_subject is not None and drafting_subject is not None:
         raise ValueError("private preparation subjects are mutually exclusive")
@@ -558,7 +562,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         if 'agent' in call:
             from . import native_controls
             task['agent'] = native_controls.agent(call['agent'])
-            task['native_control'] = native_controls.project(task, task['agent'], base_assignment=adapter['assignment'])
+            if controlled_source is None:
+                task['native_control'] = native_controls.project(task, task['agent'], base_assignment=adapter['assignment'])
+            else:
+                task['native_control'] = controlled_source.project(task, task['agent'], base_assignment=adapter['assignment'])
         tasks.append(task)
         return task["id"]
 
