@@ -588,6 +588,64 @@ sock.close()
         self.assertFalse((state / 'controller.address').exists())
         self.assertFalse((state / 'socket').exists())
 
+    def test_unrelated_process_exits_after_proc_stat_open_without_aborting_normal_stop(self):
+        import subprocess
+        workspace, process = self.spawn('normal-proc-exit', shutdown_exit_delay=.1)
+        victim = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'], start_new_session=True)
+        self.addCleanup(lambda: victim.poll() is not None or (victim.kill(), victim.wait(timeout=1)))
+        target = Path('/proc') / str(victim.pid) / 'stat'
+        original, observed = Path.open, []
+        def opened(path, *args, **kwargs):
+            stream = original(path, *args, **kwargs)
+            if path == target and not observed:
+                observed.append(str(path))
+                # A real proc fd outlives the task; its next read raises ESRCH,
+                # rather than the ENOENT already handled by the original fixture.
+                victim.terminate(); victim.wait(timeout=1)
+            return stream
+        with patch.object(Path, 'open', opened):
+            self.stop(workspace, process, shutdown_timeout=1)
+        self.assertEqual(observed, [str(target)])
+        self.assertEqual((workspace / '.agent-workflow/requests').read_text(), 'shutdown')
+        self.assertFalse((workspace / '.agent-workflow/controller.address').exists())
+        self.assertFalse((workspace / '.agent-workflow/socket').exists())
+        self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+        diagnostics = json.loads((self.base / ('cleanup ' + str(process.pid) + '.json')).read_bytes())
+        self.assertEqual(diagnostics[-1]['errors'], [])
+
+    def test_owned_session_member_exits_after_second_proc_stat_open(self):
+        import subprocess
+        victim = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])
+        self.addCleanup(lambda: victim.poll() is not None or (victim.kill(), victim.wait(timeout=1)))
+        owner = main_harness.process_identity(os.getpid())
+        self.assertEqual(main_harness.process_identity(victim.pid)[2:], owner[2:])
+        target = Path('/proc') / str(victim.pid) / 'stat'
+        original, observed = Path.open, []
+        def opened(path, *args, **kwargs):
+            stream = original(path, *args, **kwargs)
+            if path == target:
+                observed.append(str(path))
+                if len(observed) == 2:
+                    # Freeze the second stat read after identity matched. No
+                    # signal is sent to any process by session_processes itself.
+                    victim.terminate(); victim.wait(timeout=1)
+            return stream
+        with patch.object(Path, 'open', opened):
+            members = main_harness.session_processes(owner)
+        self.assertEqual(observed, [str(target), str(target)])
+        self.assertIn(owner, members)
+        self.assertFalse(any(member[0] == victim.pid for member in members))
+
+    def test_proc_identity_permission_failure_still_surfaces(self):
+        target = Path('/proc') / str(os.getpid()) / 'stat'
+        original = Path.open
+        def denied(path, *args, **kwargs):
+            if path == target:
+                raise PermissionError(13, 'controlled permission failure')
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'open', denied), self.assertRaises(PermissionError):
+            main_harness.process_identity(os.getpid())
+
     def test_graceful_timeout_kills_owned_descendant_and_retains_stale_address(self):
         workspace, process = self.spawn('blocked', hang=True, child=True)
         protected_workspace, protected = self.spawn('protected')
