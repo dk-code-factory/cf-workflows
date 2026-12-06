@@ -1,0 +1,35 @@
+# Authored for the original dk-pr-iter admission: two read-only identity reads.
+# This fixed private target accepts no route, account, credential or deadline input.
+name: Original PR and authenticated actor identity capture
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
+'on':
+  workflow_call:
+    inputs:
+      request: {type: string, required: true}
+    secrets:
+      github_token: {required: true}
+    outputs:
+      identity:
+        value: ${{ jobs.capture.outputs.identity }}
+jobs:
+  capture:
+    container:
+      files: [helpers/]
+    steps:
+    - id: identity
+      argv: [python3, -B, /actions/helpers/action.py, iter_identity]
+      protocol: action-v1
+      caller-deadline: original-context-v1
+      effect: external_mutation
+      input-schema: {type: object}
+      output-schema: {type: object}
+      input:
+        request: ${{ inputs.request }}
+      env:
+        GH_TOKEN: ${{ secrets.github_token }}
+        GH_ENTERPRISE_TOKEN: ${{ secrets.github_token }}
+        CF_WORKFLOWS_STATE: /cf-workflows-state
+    outputs:
+      identity: ${{ steps.identity.outputs }}

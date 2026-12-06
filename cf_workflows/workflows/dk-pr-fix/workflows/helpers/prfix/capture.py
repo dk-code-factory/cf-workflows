@@ -9,6 +9,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 
 import hashlib
+import math
 import os
 from pathlib import Path
 import re
@@ -166,7 +167,7 @@ def _included(raw):
     return int(status.group(1)), parts[1] if len(parts) == 2 else ""
 
 
-def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export_deadline=False):
+def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export_deadline=False, original_end=None):
     """Bound both pipes while the process runs, including diagnostic output.
 
     Reading after ``communicate`` would only discover an oversized result after
@@ -181,6 +182,10 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
     from . import issue_deadline
     deadline = min(time.monotonic() + timeout, issue_deadline.end() or float('inf'))
     issue_deadline.remaining(timeout)
+    if original_end is not None:
+        if type(original_end) not in (int, float) or not math.isfinite(original_end) or original_end <= time.monotonic():
+            raise TimeoutError("original command deadline elapsed")
+        deadline = min(deadline, original_end)
     if export_deadline:
         env = dict(os.environ if env is None else env)
         env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
@@ -247,11 +252,12 @@ def _decode(raw):
 class GitHub:
     """A gh-backed transport. Credentials are environment references only."""
 
-    def __init__(self, root, host="github.com"):
+    def __init__(self, root, host="github.com", *, original_end=None):
         self.root = Path(root)
         if not isinstance(host, str) or not HOST.fullmatch(host):
             raise ValueError("invalid GitHub host")
         self.host = host.lower()
+        self.original_end = original_end
         self.last_capture = None
         self.last_ci = None
 
@@ -278,7 +284,8 @@ class GitHub:
             data = canonical(payload)
             args += ["--input", "-"]
         try:
-            observed = run(self.root, args, data, env=self._environment(), export_deadline=True)
+            limits = {} if self.original_end is None else {"original_end": self.original_end}
+            observed = run(self.root, args, data, env=self._environment(), export_deadline=True, **limits)
         except CommandFailed as failed:
             if not include:
                 raise

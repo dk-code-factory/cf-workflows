@@ -344,7 +344,7 @@ def _handle(operation, request, root=None, provider=None):
         operation = text(envelope["operation"], "helper operation")
         request = {**request, "input": envelope["payload"]}
     phase = request["phase"]
-    if operation in {"snapshot_request", "entry_preset", "iter_route", "prepare", "approvers_collect",
+    if operation in {"snapshot_request", "entry_preset", "iter_identity", "iter_route", "prepare", "approvers_collect",
                      "approvers_check", "flakes_snapshot_request", "flakes_collect", "flakes_check",
                      "issue_alternatives_snapshot_request", "prepare_issue", "drafting_prepare"}:
         from prfix.preparation import handle as preparation
