@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "original-review-family-offline-component",
+  "engine_commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+  "engine_source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9",
+  "description_manifest_sha256": "e5adb8dc545a356e2adb5900419950934f13c33fb13367b46d6ecec505319330",
+  "original_root_seconds": 120,
+  "controller_setup_seconds": 30,
+  "completed_only_observation_seconds": 30,
+  "entries": {
+    "dk-pr-review": {
+      "native_turns": 4,
+      "tasks": [
+        "read-feedback",
+        {
+          "stage": "reviews"
+        }
+      ]
+    },
+    "dk-code-simplify": {
+      "native_turns": 2,
+      "tasks": [
+        {
+          "stage": "reviews",
+          "reviewers": [
+            "simplify"
+          ]
+        }
+      ]
+    },
+    "dk-pr-reviewers-run": {
+      "native_turns": 3,
+      "tasks": [
+        {
+          "stage": "reviews"
+        }
+      ],
+      "options": {
+        "reviewers": [
+          "review",
+          "review"
+        ]
+      }
+    }
+  }
+}
