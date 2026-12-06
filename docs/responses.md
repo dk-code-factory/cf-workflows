@@ -165,3 +165,14 @@ captures and writes and fails every unmodeled route. The tests cover:
   own fixtures.
 - Real GitHub conformance needs separate authorization. One example is whether
   inline replies to a thread reply report the thread root as `in_reply_to_id`.
+
+## Current audience checkpoint observation
+
+An unfinished audience claim checkpoint uses one fresh application snapshot
+for both its claim fingerprint and the accepted publication source checks.
+The snapshot stays local to that one callback; the next checkpoint captures
+again. Other audience operations capture freshly by default. This preserves
+source identity, payload, claim, fingerprint and currentness validation without
+repeating the same capture within the callback. Completed claims keep their
+existing retained-history branch. The bounded source control is
+`audience-checkpoint-current-snapshot-once`; it is not installed runtime evidence.
