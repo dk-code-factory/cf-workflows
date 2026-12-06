@@ -75,6 +75,22 @@ A renamed login keeps the route. Then exactly one job runs: `fix` calls
 inputs. Their own `prepare` and capture checks apply unchanged. A replayed
 `iter_route` returns its retained result without reading again.
 
+The public `run` routes for the original incoming-review preset and the
+`dk-pr-reviewers-run` and `dk-code-simplify` wrappers use their existing preflight
+procedures and retain one original attempt. Incoming review keeps its default
+feedback and reviewer stages. The reviewer wrappers keep their original stage,
+selection and scheduling options; simplification cannot substitute for ordinary
+review or report readiness. Existing incoming-review permissions still require
+their own explicit authorizations. The two read-only reviewer entries reject
+all publication authority.
+
+Their captured contracts and restored requests are checked before original-root
+lookup. A lost start acknowledgment remains uncertain; reentry does not prepare
+a replacement from current configuration. Source and scripted-port checks are
+separate from genuine helper/native and released-host acceptance. Custom review
+inputs requiring semantic acceptance remain held by this fixed runtime route;
+the original semantic-admission procedure remains responsible for those inputs.
+
 ## Incoming review
 
 [`cf_workflows/dk_pr_review.py`](../cf_workflows/dk_pr_review.py) admits the

@@ -23,6 +23,17 @@ class _Contract(NamedTuple):
 
 
 _CONTRACTS = MappingProxyType({
+    **{entry: _Contract(entry, workflow, inputs, (), ('complete', 'clean_review', 'ready', 'provisional'))
+       for entry, workflow, inputs in (
+           ('dk-pr-review', 'workflows/review.yml',
+            ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+             'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns')),
+           ('dk-pr-reviewers-run', 'workflows/reviewers-run.yml',
+            ('request', 'reviewers', 'adapters', 'limits', 'permissions', 'ci', 'merge_method',
+             'accounts', 'settings', 'resources', 'turns')),
+           ('dk-code-simplify', 'workflows/code-simplify.yml',
+            ('request', 'simplifier', 'adapters', 'limits', 'permissions', 'ci', 'merge_method',
+             'accounts', 'settings', 'resources', 'turns')))},
     ENTRY: _Contract(ENTRY, WORKFLOW, dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
     'dk-pr-feedback-address': _Contract('dk-pr-feedback-address', 'workflows/feedback-address.yml',
         dk_pr_feedback.INPUTS + ('validation_commands',), (), ('complete', 'provisional')),
@@ -151,6 +162,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
+    if entry in ('dk-pr-review', 'dk-code-simplify', 'dk-pr-reviewers-run'):
+        from . import installed_review
+        installed_review.check_inputs(entry, inputs)
     if entry == 'dk-pr-description':
         from . import installed_description
         installed_description.check_inputs(inputs)
