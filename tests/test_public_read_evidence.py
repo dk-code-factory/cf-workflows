@@ -312,7 +312,14 @@ class ReadEvidenceProfile(unittest.TestCase):
             c.budget=lambda limit:min(limit,max(0,c.deadline-time.monotonic()))
             factory=c._evidence_closure;seen=[]
             def observed(target,end):
-                self.assertLessEqual(end,fixed_end);value=factory(target,end)
+                # Stopped/failure evidence has its own original cleanup cap;
+                # only active/terminal reads consume the retained work end.
+                now=time.monotonic()
+                cap=.8 if target.name in ('runtime-records','failure-records') else 1.5
+                self.assertGreater(end,now);self.assertLessEqual(end,now+cap)
+                if target.name in ('runtime-records','terminal'):
+                    self.assertLessEqual(end,fixed_end)
+                value=factory(target,end)
                 self.assertIsInstance(value,profile._OriginalReadClosure);seen.append((target,end));return value
             c._evidence_closure=observed
             value=c.runtime_snapshot('runtime',until=fixed_end)
@@ -321,7 +328,11 @@ class ReadEvidenceProfile(unittest.TestCase):
             # diagnostic absence is retained without claiming full acceptance.
             FeedbackBoundary.capture_failure_evidence(c)
             self.assertEqual(c.receipt['failure_evidence']['engine_database'],'captured')
+            # Exercise the real separate stopped deadline after enough setup
+            # that its full original 1.5s interval extends past the work end.
+            time.sleep(.55)
             FeedbackBoundary.capture_stable(c,'stopped')
+            self.assertGreater(seen[-1][1],fixed_end)
             with self.assertRaises(AssertionError):
                 ReadCodexTerminal.terminal_evidence(c,'terminal',rows['root']['id'])
             self.assertEqual([p.name for p,end in seen],['runtime-records','failure-records','stable-stopped','terminal'])
