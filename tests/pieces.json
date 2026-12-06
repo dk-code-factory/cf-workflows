@@ -1177,12 +1177,7 @@
         "dk_pr_fix.test_app.AppTests.test_completed_writer_rejects_missing_or_empty_manifest",
         "dk_pr_fix.test_app.AppTests.test_eligible_retry_checks_governing_evidence_before_reserving_a_turn",
         "dk_pr_fix.test_app.AppTests.test_exhausted_optional_writer_releases_fence_only_without_changes",
-        "dk_pr_fix.test_app.AppTests.test_fresh_noncacheable_reviewers_share_each_retained_round",
-        "dk_pr_fix.test_app.AppTests.test_fresh_review_assignments_do_not_receive_prior_reviewer_hypotheses",
-        "dk_pr_fix.test_app.AppTests.test_incoming_discussion_during_turn_cannot_gain_report_coverage",
-        "dk_pr_fix.test_app.AppTests.test_independent_reviewers_share_one_cycle_for_the_same_inputs",
-        "dk_pr_fix.test_app.AppTests.test_independent_verifier_must_account_for_every_original_finding",
-        "dk_pr_fix.test_app.AppTests.test_noncacheable_task_can_repeat_after_a_completed_invocation"
+        "dk_pr_fix.test_app.AppTests.test_fresh_noncacheable_reviewers_share_each_retained_round"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -1977,7 +1972,13 @@
       "id": "dk-pr-fix-continuation-continuation",
       "tier": "unit",
       "selectors": [
-        "test_dk_pr_fix_continuation.Continuation"
+        "test_dk_pr_fix_continuation.Continuation.test_capacity_one_and_parallel_readers_produce_the_same_occurrences",
+        "test_dk_pr_fix_continuation.Continuation.test_ci_window_is_absolute_across_runs_and_narrowed_by_a_smaller_ceiling",
+        "test_dk_pr_fix_continuation.Continuation.test_continued_reviewer_rejoins_its_original_round",
+        "test_dk_pr_fix_continuation.Continuation.test_exhausted_mandatory_work_blocks_and_continuation_extends_history",
+        "test_dk_pr_fix_continuation.Continuation.test_interrupted_finalizer_keeps_its_claim_until_the_original_settles",
+        "test_dk_pr_fix_continuation.Continuation.test_narrower_ceiling_applies_and_response_loss_never_consumes_twice",
+        "test_dk_pr_fix_continuation.Continuation.test_partial_parallel_failure_keeps_sibling_and_needs_explicit_continuation"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2069,7 +2070,11 @@
       "id": "dk-pr-fix-drafting-description",
       "tier": "unit",
       "selectors": [
-        "test_dk_pr_fix_drafting.Description"
+        "test_dk_pr_fix_drafting.Description.test_a_disabled_title_is_kept",
+        "test_dk_pr_fix_drafting.Description.test_an_edit_after_the_draft_is_never_overwritten",
+        "test_dk_pr_fix_drafting.Description.test_authorized_edit_publishes_once_and_reconciles_lost_responses",
+        "test_dk_pr_fix_drafting.Description.test_closing_keywords_and_decisions_of_the_current_body_are_kept",
+        "test_dk_pr_fix_drafting.Description.test_composed_dk_pr_fix_occurrence_and_decisions_section_share_one_intent"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5572,7 +5577,10 @@
       "id": "issue-partial-restore-authority",
       "tier": "unit",
       "selectors": [
-        "test_issue_public_execution.PublicPartialRecovery"
+        "test_issue_public_execution.PublicPartialRecovery.test_copied_directories_without_suite_restore_authority_cannot_resume",
+        "test_issue_public_execution.PublicPartialRecovery.test_lost_helper_uncertainty_is_retained_and_restore_operation_is_not_public",
+        "test_issue_public_execution.PublicPartialRecovery.test_partial_original_restore_resumes_writer_without_repeating_completed_stages",
+        "test_issue_public_execution.PublicPartialRecovery.test_repeated_verified_restore_appends_one_authority_chain_and_preserves_open_claim"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -5703,6 +5711,113 @@
       ],
       "tier": "unit",
       "timeout_seconds": 10
+    },
+    {
+      "id": "issue-partial-restore-authority-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_failure_before_authority_publication_rolls_back_all_targets",
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_proof_cannot_substitute_another_physical_directory_or_root",
+        "test_issue_public_execution.PublicPartialRecovery.test_restored_writer_holds_terminal_gate_while_public_disposal_is_held",
+        "test_issue_public_execution.PublicPartialRecovery.test_uncertain_restore_journal_cannot_authorize_a_writer"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "dk-pr-fix-app-review-claims-continued",
+      "tier": "unit",
+      "selectors": [
+        "dk_pr_fix.test_app.AppTests.test_fresh_review_assignments_do_not_receive_prior_reviewer_hypotheses",
+        "dk_pr_fix.test_app.AppTests.test_incoming_discussion_during_turn_cannot_gain_report_coverage",
+        "dk_pr_fix.test_app.AppTests.test_independent_reviewers_share_one_cycle_for_the_same_inputs",
+        "dk_pr_fix.test_app.AppTests.test_independent_verifier_must_account_for_every_original_finding",
+        "dk_pr_fix.test_app.AppTests.test_noncacheable_task_can_repeat_after_a_completed_invocation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "dk-pr-fix-continuation-continuation-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_dk_pr_fix_continuation.Continuation.test_relevant_changes_refresh_only_affected_occurrences",
+        "test_dk_pr_fix_continuation.Continuation.test_reordered_and_repeated_selections_keep_occurrence_identity_and_results",
+        "test_dk_pr_fix_continuation.Continuation.test_replacement_runs_changed_configuration_and_lost_checkpoints_keep_consumed_allowances",
+        "test_dk_pr_fix_continuation.Continuation.test_reviewers_with_different_claim_histories_share_each_round",
+        "test_dk_pr_fix_continuation.Continuation.test_selected_plan_completion_stays_separate_from_readiness",
+        "test_dk_pr_fix_continuation.Continuation.test_writers_never_supersede_an_unfinished_original",
+        "test_dk_pr_fix_continuation.Continuation.test_zero_and_exhausted_allowances_disable_attempts"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "dk-pr-fix-drafting-description-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_dk_pr_fix_drafting.Description.test_draft_is_checked_private_without_authority_and_reused_unchanged",
+        "test_dk_pr_fix_drafting.Description.test_each_unsupported_draft_rejects",
+        "test_dk_pr_fix_drafting.Description.test_repository_template_governs_and_quoted_wording_is_kept",
+        "test_dk_pr_fix_drafting.Description.test_unsupported_claims_get_a_same_session_correction"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-drafting-engine-codex-commit",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_codex_commit_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-claude-commit",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_claude_commit_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-codex-issue",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_codex_issue_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-claude-issue",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_claude_issue_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-runtime-reports",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_runtime_reports.CommitRuntimeReport",
+        "test_repository_drafting_runtime_reports.IssueRuntimeReport"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "recovery-implicit-archive-parents",
+      "tier": "unit",
+      "selectors": [
+        "test_recovery_implicit_parents.ImplicitParents"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

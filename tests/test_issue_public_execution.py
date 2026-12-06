@@ -10,6 +10,9 @@ import os
 import multiprocessing
 from pathlib import Path
 import subprocess
+import signal
+import sys
+import threading
 import time
 import shutil
 import sqlite3
@@ -27,6 +30,26 @@ from prfix import alternatives, issue_alternatives as issue, runtime_controls
 from prfix.core import Ledger, digest, read_artifact, state_directory
 
 EXECUTION = 'e' * 64
+
+
+def assert_descendant_exited(case, pid, started):
+    """Join the kernel exit observation inside the test's existing one second.
+
+    SIGKILL delivery is not an exit wait for the shim's descendant. The capture
+    runner joins its direct child; this observer retains the original Z/absent
+    requirement and adds neither a kill nor another command allowance.
+    """
+    status = Path('/proc') / str(pid) / 'stat'
+    while True:
+        elapsed = time.monotonic() - started
+        case.assertLess(elapsed, 1.0, 'descendant stayed live past the original observation ceiling')
+        try:
+            state = status.read_text().rsplit(')', 1)[1].split()[0]
+        except FileNotFoundError:
+            return
+        if state == 'Z':
+            return
+        time.sleep(min(.005, max(0, 1.0 - (time.monotonic() - started))))
 
 
 class ScriptedEngine:
@@ -661,7 +684,6 @@ class IssueCallerDeadline(PublicFixture):
         from prfix import issue_deadline
         self.engine.pause_after = 1
         self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
-        self.caller_end_ns = time.monotonic_ns() + 150_000_000
         # Capture creates a child Git shim which spawns a child of its own.
         # The existing capture runner must kill their process group at expiry.
         binary = self.base / 'bin'; binary.mkdir()
@@ -669,15 +691,82 @@ class IssueCallerDeadline(PublicFixture):
         script = binary / 'git'
         script.write_text('#!/usr/bin/python3\nimport os,subprocess,time\np=subprocess.Popen(["sleep","20"])\nopen(' + repr(str(pidfile)) + ',"w").write(str(p.pid))\ntime.sleep(20)\n')
         script.chmod(0o755)
+        # Filesystem setup grants no command authority and must finish before
+        # capturing this helper call's unchanged original150ms end.
+        self.caller_end_ns = time.monotonic_ns() + 150_000_000
         started = time.monotonic()
         with patch.dict(os.environ, {'PATH': str(binary) + ':' + os.environ['PATH']}):
             with self.assertRaises(TimeoutError): self.invoke('alternatives_next')
-        elapsed = time.monotonic() - started
-        self.assertLess(elapsed, 1.0)
         pid = int(pidfile.read_text())
-        status = Path('/proc') / str(pid) / 'stat'
-        if status.exists(): self.assertEqual(status.read_text().split()[2], 'Z')
+        assert_descendant_exited(self, pid, started)
+        self.assertLess(time.monotonic() - started, 1.0)
         self.assertIsNone(issue_deadline.end())
+
+    def test_git_fixture_setup_delay_precedes_the_original_command_end(self):
+        # The actual command and descendant still run with only150ms. Delay
+        # only this fixture's real chmod; do not replace production clocks,
+        # capture, Popen, PID evidence, group termination or exit observation.
+        chmod = Path.chmod
+        delayed = []
+        def setup(path, *args, **kwargs):
+            if path != self.base / 'bin/git':
+                return chmod(path, *args, **kwargs)
+            self.assertNotIn('caller_end_ns', self.__dict__, 'command end captured before filesystem setup')
+            started = time.monotonic_ns()
+            value = chmod(path, *args, **kwargs)
+            setup_end = started + 150_000_000
+            while (remaining := setup_end - time.monotonic_ns()) > 0:
+                threading.Event().wait(remaining / 1_000_000_000)
+            self.assertNotIn('caller_end_ns', self.__dict__, 'filesystem setup consumed command authority')
+            delayed.append(time.monotonic_ns() - started)
+            return value
+        with patch.object(Path, 'chmod', setup):
+            self.test_git_descendants_are_terminated_within_the_existing_original_caller_end()
+        self.assertEqual(len(delayed), 1)
+        self.assertGreaterEqual(delayed[0], 150_000_000)
+
+    def test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process(self):
+        # Observe an actual live process before a separate owned thread sends
+        # its one SIGKILL. No synthetic proc state or replacement Z is supplied.
+        child = subprocess.Popen([sys.executable, '-B', '-c', 'import time; time.sleep(20)'],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        observed, first_live = [], threading.Event()
+        status = Path('/proc') / str(child.pid) / 'stat'
+        original_read = Path.read_text
+        def read(path, *args, **kwargs):
+            value = original_read(path, *args, **kwargs)
+            if path == status:
+                observed.append(value.rsplit(')', 1)[1].split()[0])
+                first_live.set()
+            return value
+        def kill_after_observation():
+            if first_live.wait(1):
+                os.kill(child.pid, signal.SIGKILL)
+        killer = threading.Thread(target=kill_after_observation)
+        killer.start()
+        try:
+            started = time.monotonic()
+            with patch.object(Path, 'read_text', read):
+                assert_descendant_exited(self, child.pid, started)
+            self.assertLess(time.monotonic() - started, 1.0)
+            self.assertTrue(observed and observed[0] != 'Z')
+            self.assertEqual(observed[-1], 'Z')
+        finally:
+            first_live.set(); killer.join(1)
+            if child.poll() is None: child.kill()
+            child.wait(timeout=1)
+        self.assertFalse(killer.is_alive())
+        self.assertEqual(child.returncode, -signal.SIGKILL)
+
+        # The same original one-second ceiling must still reject a live child.
+        child = subprocess.Popen([sys.executable, '-B', '-c', 'import time; time.sleep(20)'],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            with self.assertRaisesRegex(AssertionError, 'original observation ceiling'):
+                assert_descendant_exited(self, child.pid, time.monotonic())
+            self.assertIsNone(child.poll())
+        finally:
+            child.kill(); child.wait(timeout=1)
 
     def test_sqlite_wait_uses_original_end_and_cannot_renew_it(self):
         self.engine.pause_after = 1
