@@ -9,6 +9,7 @@ import copy
 import hashlib
 import importlib
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -121,7 +122,21 @@ def read_frozen_packet(reference, cf_commit):
     with path.open('rb') as stream:
         raw = stream.read((16 << 20) + 1)
     require(len(raw) <= 16 << 20 and hashlib.sha256(raw).hexdigest() == reference['sha256'])
-    packet = admission.load_json(raw)
+    # This full source packet has its own existing16MiB bound. The ordinary
+    # admission document decoder retains its stricter1MiB public boundary.
+    def pairs(rows):
+        result = {}
+        for key, value in rows:
+            require(key not in result, 'duplicate ordinary packet JSON key')
+            result[key] = value
+        return result
+    def constant(_):
+        raise ValueError('nonfinite ordinary packet JSON number')
+    try:
+        packet = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        json.dumps(packet, allow_nan=False)
+    except (RecursionError, UnicodeError) as error:
+        raise ValueError('invalid ordinary packet JSON') from error
     validate_packet(packet)
     require(packet['cf_source_dirty'] is False and packet['cf_source_commit'] == cf_commit)
     return raw, packet

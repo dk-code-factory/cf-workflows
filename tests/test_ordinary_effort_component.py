@@ -162,3 +162,12 @@ class OrdinaryEffortSource(unittest.TestCase):
             if injury == 'sha':current['sha256'] = '0'*64
             with self.subTest(injury=injury),self.assertRaises(ValueError):
                 component.read_frozen_packet(current,commit)
+
+        for injury in ('duplicate','nonfinite','overflow'):
+            if injury == 'duplicate': changed = raw.replace(b'"kind":',b'"kind":"foreign","kind":',1)
+            elif injury == 'nonfinite': changed = raw.replace(b'"claims":0',b'"claims":NaN',1)
+            else: changed = raw.replace(b'"claims":0',b'"claims":1e999',1)
+            path.write_bytes(changed)
+            current = {'path':str(path), 'sha256':hashlib.sha256(changed).hexdigest()}
+            with self.subTest(injury=injury),self.assertRaises(ValueError):
+                component.read_frozen_packet(current,self.packet['cf_source_commit'])
