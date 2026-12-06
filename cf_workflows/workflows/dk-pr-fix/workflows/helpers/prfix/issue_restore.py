@@ -13,6 +13,7 @@ PROOF = 'issue-assessment-restore-v1'
 FORMAT = 'cf-workflows-state-backup-v3'
 ABSENCE_KIND = 'issue_assessment_absence_restore'
 ABSENCE_PROOF = 'issue-assessment-absence-restore-v1'
+UNKNOWN_ABSENCE_PROOF = 'issue-assessment-absence-restore-v2'
 
 
 def require(value, message):
@@ -221,9 +222,13 @@ def absence_chain(rows, *, owner, marker, marker_reference, namespace, binding, 
     require(len(rows)<=128, 'absence restore history exceeds its bounded reader')
     for row in rows:
         fields(row,('id','kind','input','state','result'));proof=read(row['result'])
+        unknown_absent=type(proof) is dict and type(proof.get('version')) is int and proof['version']==2
         fields(proof,('version','kind','key','owner','marker','namespace','backup','previous','run_sha256',
-            'disposition_intent','disposition_state','disposition_result','parent','directory'))
-        require(type(proof['version']) is int and proof['version']==1 and proof['kind']==ABSENCE_PROOF and
+            'disposition_intent','disposition_state','disposition_result','parent','directory')+
+            (('geometry',) if unknown_absent else ()))
+        require((type(proof['version']) is int and proof['version']==1 and proof['kind']==ABSENCE_PROOF or
+            unknown_absent and proof['kind']==UNKNOWN_ABSENCE_PROOF and proof['geometry']=='uncertain-absent' and
+            binding['state']=='uncertain' and binding['result'] is None and proof['directory'] is None) and
             proof['key']==key and proof['owner']==marker['owner'] and proof['marker']==marker_reference and
             proof['namespace']==str(namespace) and row['id']==absence_operation(key,proof) and
             row['kind']==ABSENCE_KIND and row['input']==digest(proof) and row['state']=='complete' and
@@ -231,7 +236,7 @@ def absence_chain(rows, *, owner, marker, marker_reference, namespace, binding, 
             (binding['intent'],binding['state'],binding['result']), 'absence restore association differs')
         physical(proof['parent']);sha(proof['run_sha256'])
         if proof['directory'] is not None:physical(proof['directory'])
-        require((proof['directory'] is None)==(binding['state']=='complete'), 'absence state differs')
+        require(unknown_absent or (proof['directory'] is None)==(binding['state']=='complete'), 'absence state differs')
         manifest=read(proof['backup'])
         fields(manifest,('format','suite','installation','engine','configuration','stores','files','directories'))
         require(manifest['format']==FORMAT and manifest['suite']=='cf-workflows' and
@@ -243,9 +248,12 @@ def absence_chain(rows, *, owner, marker, marker_reference, namespace, binding, 
             type(manifest['directories'].get(prefix+'issue-assessments')) is int and
             manifest['directories'][prefix+'issue-assessments']==0o700 and
             (type(manifest['directories'].get(prefix+marker['path'])) is int and
-             manifest['directories'][prefix+marker['path']]==0o700 if binding['state']=='uncertain'
+             manifest['directories'][prefix+marker['path']]==0o700 if binding['state']=='uncertain' and not unknown_absent
              else prefix+marker['path'] not in manifest['directories']),
             'absence backup physical layout differs')
+        if unknown_absent:
+            require(not any(prefix+marker['path'] in manifest[group] for group in ('stores','files','directories')),
+                'uncertain absence backup contains its key entry')
         references=[marker_reference,marker['owner'],*binding['evidence']]
         if binding['result'] is not None:references.append(binding['result'])
         if proof['previous'] is not None:references.append(proof['previous']);previous.add(proof['previous'])

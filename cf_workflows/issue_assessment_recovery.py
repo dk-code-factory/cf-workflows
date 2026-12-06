@@ -13,10 +13,15 @@ from . import admission, alignment, installed_issue_journal, helper_sources
 
 def binding(namespace, key, read_artifact, issue_identity):
     """Join one physical scratch coordinate to the original compiler and owner evidence."""
+    return _binding(namespace,key,read_artifact,issue_identity)[0]
+
+
+def _binding(namespace,key,read_artifact,issue_identity):
+    """Private owner observation plus its exact canonical journal and DB/WAL cut."""
     namespace = Path(namespace)
     matches = []
     for path in sorted((namespace / 'runs').glob('*.sqlite')):
-        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
+        with _read_store(path) as (db,cut):
             row = db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',
                              (admission.digest(['issue_assessment_owner', key]),)).fetchone()
             if row is None:
@@ -70,7 +75,10 @@ def binding(namespace, key, read_artifact, issue_identity):
                 'SELECT id,kind,input,state,result FROM operations WHERE kind=? ORDER BY rowid', (_CODEC.KIND,))]
             _CODEC.chain(restore_rows, owner=owner, marker=marker, marker_reference=row[4],
                 namespace=original['issue']['namespace'], read=lambda reference: read_artifact(namespace, reference))
-            matches.append({'plan': plan, 'owner': owner, 'marker': marker, 'marker_reference': row[4], 'run_path': path, 'original': original})
+            journal=[dict(zip(('id','kind','input','state','result'),values)) for values in db.execute(
+                'SELECT id,kind,input,state,result FROM operations ORDER BY rowid')]
+            matches.append(({'plan': plan, 'owner': owner, 'marker': marker, 'marker_reference': row[4],
+                'run_path': path, 'original': original},journal,cut))
     admission.require(len(matches) == 1, 'issue_assessment', 'assessment requires exactly one original owner')
     return matches[0]
 
@@ -103,10 +111,12 @@ _CODEC = _codec()
 
 def disposition_binding(namespace, key, read_artifact, issue_identity):
     """Historical association only; no engine or helper mutation authority."""
-    bound=binding(namespace,key,read_artifact,issue_identity)
-    with closing(sqlite3.connect(bound['run_path'].as_uri()+'?mode=ro',uri=True)) as db:
+    bound,original_rows,original_cut=_binding(namespace,key,read_artifact,issue_identity)
+    with _read_store(bound['run_path']) as (db,cut):
         rows=[dict(zip(('id','kind','input','state','result'),row)) for row in db.execute(
             'SELECT id,kind,input,state,result FROM operations ORDER BY rowid')]
+    admission.require(rows==original_rows and cut==original_cut,'issue_assessment',
+        'original assessment owner and disposition cuts differ')
     owner,marker=bound['owner'],bound['marker']
     read=lambda reference:read_artifact(Path(namespace),reference)
     detail=_CODEC.disposition(rows,owner=owner,marker=marker,marker_reference=bound['marker_reference'],
@@ -120,7 +130,7 @@ def disposition_binding(namespace, key, read_artifact, issue_identity):
 
 
 def physical_absence(namespace,key,read_artifact,issue_identity,*,historical_copy=False):
-    """Retain only an already-owned empty pending or absent completed directory."""
+    """Observe already-owned disposition geometry without completing uncertainty."""
     import os
     import stat
     namespace=Path(namespace);bound=disposition_binding(namespace,key,read_artifact,issue_identity)
@@ -131,11 +141,11 @@ def physical_absence(namespace,key,read_artifact,issue_identity,*,historical_cop
             stat.S_IMODE(value.st_mode)==0o700,'issue_assessment','absence directory must be owned and private')
         return [value.st_dev,value.st_ino,value.st_uid,stat.S_IMODE(value.st_mode)]
     actual_parent=identity(parent);actual_directory=None
-    if bound['disposition']['state']=='uncertain':
+    if bound['disposition']['state']=='uncertain' and os.path.lexists(directory):
         actual_directory=identity(directory)
         admission.require(not list(directory.iterdir()),'issue_assessment','pending disposition directory is not empty')
     else:
-        admission.require(not os.path.lexists(directory),'issue_assessment','completed disposition directory still exists')
+        admission.require(not os.path.lexists(directory),'issue_assessment','disposed directory still exists')
     tip=bound['absence_tip']
     expected=tip[1] if tip else (bound['scratch_tip'][1] if bound['scratch_tip'] else bound['disposition']['physical_marker'])
     admission.require(historical_copy or actual_parent==expected['parent'] and
@@ -215,6 +225,28 @@ def _absence_copy(path):
         os.close(directory)
 
 
+@contextmanager
+def _read_store(path):
+    """Historical rows from a stable private cut; never open source SQLite."""
+    with _absence_copy(path) as copied:
+        def version(item):
+            try:value=os.stat(item,follow_symlinks=False)
+            except FileNotFoundError:return None
+            return (value.st_dev,value.st_ino,value.st_mode,value.st_uid,value.st_gid,
+                value.st_nlink,value.st_size,value.st_mtime_ns,value.st_ctime_ns)
+        source_versions=tuple(version(item) for item in (path.parent,path,
+            Path(str(path)+'-wal'),Path(str(path)+'-shm'),Path(str(path)+'-journal')))
+        cut=[]
+        for item in (copied,Path(str(copied)+'-wal')):
+            if item.exists():
+                with item.open('rb') as stream:
+                    cut.append((item.stat().st_size,hashlib.file_digest(stream,'sha256').hexdigest()))
+            else:cut.append(None)
+        with closing(sqlite3.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
+            db.execute('PRAGMA query_only=ON')
+            yield db,(source_versions,tuple(cut))
+
+
 def _absence_keys(namespace):
     keys=set()
     for path in sorted((Path(namespace)/'runs').glob('*.sqlite')):
@@ -264,7 +296,7 @@ def _restore_absences(namespace,manifest,read_artifact,issue_identity,write_arti
             return [value.st_dev,value.st_ino,value.st_uid,stat.S_IMODE(value.st_mode)]
         parent=namespace/'issue-assessments';directory=parent/key
         parent_identity=identity(parent);directory_identity=None
-        if detail['state']=='uncertain':
+        if detail['state']=='uncertain' and os.path.lexists(directory):
             directory_identity=identity(directory)
             admission.require(not list(directory.iterdir()),'issue_assessment','restored pending directory is not empty')
         else:admission.require(not os.path.lexists(directory),'issue_assessment','restored completed directory exists')
@@ -274,6 +306,8 @@ def _restore_absences(namespace,manifest,read_artifact,issue_identity,write_arti
             'run_sha256':manifest['stores'][prefix+run]['sha256'],'disposition_intent':detail['intent'],
             'disposition_state':detail['state'],'disposition_result':detail['result'],
             'parent':parent_identity,'directory':directory_identity}
+        if detail['state']=='uncertain' and directory_identity is None:
+            proof.update(version=2,kind=_CODEC.UNKNOWN_ABSENCE_PROOF,geometry='uncertain-absent')
         reference=write_artifact(namespace,proof)
         with closing(sqlite3.connect(bound['run_path'].as_uri()+'?mode=rw',uri=True,isolation_level=None)) as db:
             db.execute('BEGIN IMMEDIATE')

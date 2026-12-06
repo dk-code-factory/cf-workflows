@@ -9301,6 +9301,78 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_post_rmdir_rollback_twice_suite_restore_stays_unknown_and_preserves_history"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_closed_v2_manifest_and_linear_chain_never_infer_completion"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_unknown_absence_preserves_parent_and_intent_refusals_before_backup_publication"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_private_owner_and_disposition_reads_see_committed_wal_without_source_sqlite"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_unknown_restore_journal_injury_never_publishes_and_expired_reentry_never_sends"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_owner_and_disposition_must_share_exact_journal_and_db_wal_cut"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-7",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_v1_pending_predecessor_keeps_own_geometry_before_v2_absence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-8",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_byte_equal_canonical_replacement_between_owner_and_disposition_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }
