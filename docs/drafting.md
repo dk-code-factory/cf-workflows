@@ -173,7 +173,8 @@ workflow's inputs with only the entry's own permission inputs. An invocation may
 enable only those permissions. Entry options set by the invocation, and for
 dk-issue the requested labels and assignees (`metadata`) and an issue number to
 update (`issue`), are passed as `settings.drafting.<entry>`. A repository
-target, invocation prompts and other authorizations reject before the engine is
+target is admitted for the closed `dk-commit-message` capture described below.
+Invocation prompts and other authorizations still reject before the engine is
 contacted. `prepare` rejects a different stage shape, task or mode under an
 `entry`, issue permissions or authorizations outside `dk-issue`, and
 `draft-commit-message` outside `dk-commit-message`. Only the `dk-commit-message`
@@ -278,8 +279,9 @@ checks. Nothing starts an engine, provider or host or runs the YAML graph.
   rows stay `not_implemented`,
   and `native_execution` stays `pending`. `plugin test` cannot run these entries
   because its fixture runner rejects container jobs ([packaging](packaging.md)).
-- **Installed scope.** The installed entries draft for one pull request the
-  actor maintains. A repository target, invocation prompts, caller-verified
+- **Installed scope.** The executable installed entries draft for one pull request the
+  actor maintains. The closed repository commit-message entry supports admission
+  and capture only; execution remains held. Invocation prompts, caller-verified
   facts, linked issues and commit-policy text run only through the library
   procedure; an installed description treats the issues that a closing keyword
   of the current body names as linked, so a draft may keep that keyword.
@@ -307,7 +309,7 @@ completion keeps `ready`, `clean_review` and `verified` false; it is a checked
 private draft, not PR readiness. Unknown operations, publication and explicit
 continuations remain refused before provider access.
 
-Public main routing, the complete original main/task graph qualification,
+Public repository execution, the complete original main/task graph qualification,
 required custom/profile support, actual both-host native qualification and
 repository issue drafting/publication remain owed. This internal component
 does not enable the public repository entry.
@@ -333,3 +335,20 @@ ledger, with scripted native delivery envelopes. They do not execute the YAML
 graph or qualify either generated host. The public installed repository entry,
 required custom/profile semantics, repository issue publication and full original
 graph/runtime qualification remain separate required work.
+
+
+Repository commit-message public admission
+------------------------------------------
+
+The fixed `dk-commit-message` installed transport now admits and inspects the
+closed repository request through the genuine semantic preflight, source and
+role checks, and canonical package projection. Its checked entry options enter
+that projection before the pure structural capture. The captured wrapper still
+selects the complete original main graph; no PR identity is manufactured.
+
+This component returns bound capture facts and private request inputs only.
+`run`, durable workflow reservation and result outputs remain refused pending
+the separate original completion proof, current-state and deadline work.
+Engine-free tests use the real installed dispatcher and capture implementation
+with explicitly scripted low-level pure ports. They do not qualify generated
+host execution, native acceptance, custom/profile support or issue publication.

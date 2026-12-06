@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from . import admission, derived_package, dk_ci, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state, installed_issue_journal
+from . import admission, derived_package, drafting, dk_ci, dk_pr_feedback, dk_pr_fix, installed_plans, installed_workflow_state, installed_issue_journal
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
@@ -33,8 +33,7 @@ class _PublicWorkflowTransport(SemanticTransport):
         record = prepared['prepared']
         self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
-        projection = dk_pr_fix.prepared_projection(record, repository_only=True) if self.contract.entry in (
-            installed_issue_journal.ENTRIES) else dk_pr_fix.prepared_projection(record)
+        projection = self._prepared_projection(record)
         if self.contract.entry in installed_issue_journal.ENTRIES:
             original = installed_issue_journal.reserve(self, projection)
             projection['inputs']['owner_nonce'] = original['issue']['nonce']
@@ -85,6 +84,10 @@ class _PublicWorkflowTransport(SemanticTransport):
                 self.pure['selected_role']: {'provider': admission.CODEX_PROVIDER,
                     'workflow_binding': {'entry': self.contract.entry, 'pure_identity': report['identity'],
                                          'execution_authority': 'none'}}}})
+
+    def _prepared_projection(self, record):
+        return dk_pr_fix.prepared_projection(record, repository_only=True) if self.contract.entry in (
+            installed_issue_journal.ENTRIES) else dk_pr_fix.prepared_projection(record)
 
     def _projection(self, projection, run_id=None):
         admission.fields(projection, 'workflow_projection',
@@ -295,6 +298,32 @@ class FeedbackReplyTransport(FeedbackReadTransport):
                    dk_pr_feedback._check_plan(self._entry, snapshot))
         if failure:
             raise admission.AdmissionError(*failure)
+
+
+class RepositoryDraftingTransport(_PublicWorkflowTransport):
+    """Fixed repository commit-message admission only; original execution stays held."""
+    _entry = 'dk-commit-message'
+    _scope_error = 'repository commit-message scope required'
+
+    def verify_installation(self):
+        self._repository_source_closure = super().verify_installation()
+        return self._repository_source_closure
+
+    def _check_prepared(self, record):
+        admission.require(not record['semantic_required'] and not any(record['custom'].values()) and
+                          not record['profiles'], 'custom',
+                          'repository drafting custom inputs remain pending their separate admission')
+        drafting._repository_constraints(dk_pr_fix.prepared_snapshot(record))
+
+    def _prepared_projection(self, record):
+        options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
+        return drafting._repository_projection(dk_pr_fix.prepared_snapshot(record), options)
+
+    def execute(self, prepared):
+        raise BindingError('repository drafting execution awaits original result proof and currentness admission')
+
+    def _outputs(self, result):
+        raise BindingError('repository drafting results are not admitted by the capture-only transport')
 
 
 class MainTransport(_PublicWorkflowTransport):

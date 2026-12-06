@@ -68,7 +68,11 @@ def dispatch(context, engine, *, retained_root=None):
         return installed_workflows.dispatch(context, engine, retained_root=retained_root)
     # No on-disk configuration path or model process is accepted from the caller.
     from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
+    repository_drafting = name == 'dk-commit-message' and 'repository' in inputs['request']
     transport_type = ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS else SemanticTransport
+    if repository_drafting and phase == 'admit':
+        from .installed_workflows import RepositoryDraftingTransport
+        transport_type = RepositoryDraftingTransport
     transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
                                   retained_root=retained_root,
@@ -104,7 +108,8 @@ def dispatch(context, engine, *, retained_root=None):
         ledger = transport.deferred_ledger()
         kwargs['ledger'] = ledger
     try:
-        result = module.preflight(name, **kwargs) if named else module.preflight(**kwargs)
+        result = (module.installed(name, **kwargs) if repository_drafting else
+                  module.preflight(name, **kwargs) if named else module.preflight(**kwargs))
     finally:
         if ledger is not None:
             ledger.close()

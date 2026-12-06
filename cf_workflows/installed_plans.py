@@ -7,11 +7,12 @@ import copy
 import hashlib
 import json
 
-from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, package, scoped_admission, component_controls
+from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, drafting, package, scoped_admission, component_controls
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
-PUBLIC_WORKFLOWS = {'dk-pr-fix': 'workflows/main.yml', 'dk-pr-review': 'workflows/review.yml',
+PUBLIC_WORKFLOWS = {'dk-commit-message': 'workflows/commit-message.yml',
+    'dk-pr-fix': 'workflows/main.yml', 'dk-pr-review': 'workflows/review.yml',
     'dk-ci': 'workflows/ci.yml', 'dk-plain-english': 'workflows/plain-english.yml',
     'dk-asd-ste100': 'workflows/asd-ste100.yml',
     **{name: entry['entry'] for name, entry in dk_pr_feedback.ENTRIES.items()}}
@@ -133,7 +134,8 @@ class ProspectiveTransport(SemanticTransport):
 
     def structural_admission(self, *, defaults=None, **arguments):
         name = self.context['skill']
-        if name not in PUBLIC_WORKFLOWS:
+        if (name not in PUBLIC_WORKFLOWS or name == 'dk-commit-message' and
+                'repository' not in self.context['request']['inputs']['request']):
             return super().structural_admission(defaults=defaults, **arguments)
         try:
             admission.require(self.inspect_only, 'phase', 'prospective plans are inspection only')
@@ -150,8 +152,12 @@ class ProspectiveTransport(SemanticTransport):
             snapshot = dk_pr_fix.prepared_snapshot(record)
             # The same local constraints run before semantic admission in the
             # executable preflight. A prospective report cannot bypass them.
-            rejected = dk_pr_fix._constraints({'snapshot': snapshot},
-                'review' if name == 'dk-pr-review' else 'fix', 'cf-workflows:' + name)
+            if name == 'dk-commit-message':
+                drafting._repository_constraints(snapshot)
+                rejected = None
+            else:
+                rejected = dk_pr_fix._constraints({'snapshot': snapshot},
+                    'review' if name == 'dk-pr-review' else 'fix', 'cf-workflows:' + name)
             if rejected:
                 raise admission.AdmissionError(*rejected)
             if name in dk_pr_feedback.ENTRIES:
@@ -160,7 +166,15 @@ class ProspectiveTransport(SemanticTransport):
                     raise admission.AdmissionError(*rejected)
             if callable(getattr(type(self), 'check_enclosing_scope', None)):
                 self.check_enclosing_scope(reserve=False)
-            projection = dk_pr_fix.prepared_projection(record)
+            if name == 'dk-commit-message':
+                scope = self.context['scope']
+                original = self.engine.package_identity(root=scope['original_root'])
+                admission.require(original['digest'] == scope['original_digest'] and
+                    original['host_digest'] == scope['host_digest'], 'prospective_plan',
+                    'original installed package identity differs')
+            projection = (drafting._repository_projection(snapshot,
+                self.context['request']['inputs'].get('entry_inputs', {}).get('options'))
+                if name == 'dk-commit-message' else dk_pr_fix.prepared_projection(record))
             if name in dk_pr_feedback.ENTRIES:
                 options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
                 projection['inputs'] = dk_pr_feedback.workflow_projection(name, projection['inputs'],
