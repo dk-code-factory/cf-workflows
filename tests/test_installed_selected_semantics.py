@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 from unittest.mock import patch
 
 from test_admission import Fixture
@@ -162,6 +163,35 @@ class ScriptedPort(IdentityPort):
 
 
 class LocalGuards(Fixture):
+    def test_original_slot_readers_close_on_success_and_malformed_slot(self):
+        scope = {'workspace': str(self.repo), 'request_id': 'original', 'original_root': str(self.roles_root)}
+        transport = SelectedSemanticTransport({'skill': 'dk-pr-fix', 'scope': scope}, object(),
+            install=self.roles_root, roots=self.roots, retained_root=self.base / 'retained',
+            read_asset=lambda name: admission.bootstrap_bytes())
+        _, path = transport._index()
+        index = transport._load_index(path)
+        slot = {'session': {'correlation_key': 'original'}, 'application_request': 'application',
+                'attempted': False, 'run_id': None}
+        index['slots'] = [slot]
+        transport._write_index(path, index)
+        connections, connect = [], sqlite3.connect
+        def tracked(*args, **kwargs):
+            database = connect(*args, **kwargs)
+            connections.append(database)
+            return database
+        with patch('sqlite3.connect', side_effect=tracked):
+            self.assertEqual(transport._selected_slots(), [slot])
+            # Preserve the real index schema/scope but refuse a malformed
+            # original subordinate reservation after the read completes.
+            index['slots'][0]['attempted'] = 'foreign'
+            transport._write_index(path, index)
+            with self.assertRaises(BindingError):
+                transport._selected_slots()
+        self.assertEqual(len(connections), 5)
+        for database in connections:
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed database'):
+                database.execute('SELECT 1')
+
     def test_invalid_or_default_proposal_never_queries_or_finishes(self):
         class Closed:
             def __getattr__(self, name):

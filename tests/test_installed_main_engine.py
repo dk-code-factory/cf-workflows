@@ -4,6 +4,7 @@ This reconstructs the full default scenario; the inaccessible historical #14
 harness is not represented as bit-identical provenance. No live effects run.
 """
 from collections import Counter
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -551,7 +552,7 @@ class InstalledMainEngine(unittest.TestCase):
                                 if frame['method'] == 'skills/config/write'))
         ledgers = [path for path in (state / 'runs').glob('*.sqlite') if len(path.stem) == 64]
         self.assertEqual(len(ledgers), 1)
-        with sqlite3.connect(ledgers[0].as_uri() + '?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect(ledgers[0].as_uri() + '?mode=ro', uri=True)) as db:
             claims = list(db.execute('SELECT task,state,agent FROM claims'))
             self.assertEqual({task for task, _, _ in claims}, native_ids)
             self.assertEqual({state for _, state, _ in claims}, {'complete'})

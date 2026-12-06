@@ -5,6 +5,7 @@ execution authority or a provider-wide skill/profile capability. Public
 factories deliberately do not select this transport.
 """
 import copy
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -122,7 +123,7 @@ class SelectedSemanticTransport(SemanticTransport):
         if not path.exists():
             return []
         import sqlite3
-        with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as database:
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as database:
             self._validate_index_schema(database)
             self._check_index_scope(database)
             rows = database.execute('SELECT sequence, correlation, content FROM session_slots ORDER BY sequence').fetchall()
