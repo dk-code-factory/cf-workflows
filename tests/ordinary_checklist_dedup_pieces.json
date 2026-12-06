@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-original-checklist-bounded-observations",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}
