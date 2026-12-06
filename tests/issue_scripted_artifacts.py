@@ -7,12 +7,14 @@ No test patches a strict reader or invokes a binary.
 from contextlib import contextmanager,ExitStack
 import copy,hashlib,json,tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 @contextmanager
 def fixture(module,*,derivative=False):
+    original_parent=module.PROFILE.parent
     profile=copy.deepcopy(json.loads(module.PROFILE.read_bytes()))
     # Deny all original retained artifact paths independently of replacement.
     # A later descriptor accidentally escaping the temp fixture must fail here,
@@ -70,7 +72,8 @@ def fixture(module,*,derivative=False):
             profile['disposition_artifacts']={'tuple':derivative_tuple,'controller':binary,'controller_receipt':derivative_receipt,'coordinator_verification':proof}
         profile_path=root/'SCRIPTED-profile.json';profile_path.write_text(json.dumps(profile,sort_keys=True,indent=2)+'\n')
         with ExitStack()as stack:
-            stack.enter_context(patch.object(module,'PROFILE',profile_path))
+            stack.enter_context(patch.object(module,'PROFILE',SimpleNamespace(
+                parent=original_parent,read_bytes=profile_path.read_bytes)))
             stack.enter_context(patch.object(Path,'open',opened))
             stack.enter_context(patch.object(Path,'stat',stated))
             stack.enter_context(patch.object(Path,'lstat',lstated))
