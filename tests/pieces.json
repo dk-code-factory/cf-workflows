@@ -5894,6 +5894,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": true
+    },
+    {
+      "id": "issue-native-terminal-handle-decoder",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_native_handles.NativeHandleDecoder"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }
