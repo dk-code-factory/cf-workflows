@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-native-effort-source-controls",
+      "tier": "unit",
+      "selectors": ["test_ordinary_effort_component.OrdinaryEffortSource"],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-native-effort-applied-controls",
+      "tier": "component",
+      "selectors": ["test_ordinary_effort_native_component.OrdinaryEffortNative.test_actual_requested_high_low_model_sibling_verifier_continuation_and_recovery"],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    }
+  ]
+}
