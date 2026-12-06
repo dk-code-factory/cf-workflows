@@ -224,7 +224,10 @@ class OriginalOwner(OwnerFixture):
         import yaml
         root = package.ROOT / 'workflows/issue-alternatives-repository.yml'
         document = yaml.safe_load(root.read_bytes())
-        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner', 'analysis'})
+        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner', 'analysis', 'finalize_assessments'})
+        finalizer=document['jobs']['finalize_assessments']
+        self.assertEqual(finalizer['if'], '${{ false }}')
+        self.assertEqual(finalizer['needs'], ['analysis'])
         self.assertEqual(document['jobs']['owner']['with']['operation'], OPERATION)
         self.assertEqual(document['jobs']['prepare']['with']['operation'], 'prepare_issue')
         self.assertEqual(document['jobs']['request']['with']['operation'], 'issue_alternatives_snapshot_request')

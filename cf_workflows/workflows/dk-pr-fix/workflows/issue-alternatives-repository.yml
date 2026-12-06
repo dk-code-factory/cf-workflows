@@ -1,6 +1,9 @@
 # Fixed repository-only original path. Retain the original owner before the full
 # alternatives Walk. Assessment disposal is held pending native handle closure.
 name: Compare the whole issue without a pull request
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
 'on':
   workflow_call:
     inputs:
@@ -144,3 +147,36 @@ jobs:
       turns: ${{ inputs.turns }}
     secrets:
       github_token: ${{ secrets.github_token }}
+  finalize_assessments:
+    # COMPONENT HOLD: source preparation only. Enable only after the genuine
+    # original-scope close/join and issue consumer tuple are qualified together.
+    if: ${{ false }}
+    needs: [analysis]
+    container:
+      files: [helpers/, agents/, native.yml]
+    steps:
+    - id: finalize
+      argv: [python3, -B, /actions/helpers/action.py, invoke]
+      protocol: action-v1
+      effect: external_mutation
+      caller-deadline: original-context-v1
+      native-handles: close-direct-needs-v1
+      input-schema:
+        type: object
+        properties:
+          operation:
+            type: string
+          payload:
+            type: object
+        required: [operation, payload]
+        additionalProperties: false
+      output-schema:
+        type: object
+      input:
+        operation: issue_alternatives_finalize
+        payload:
+          plan: ${{ needs.analysis.outputs.plan }}
+          task: ${{ needs.analysis.outputs.task }}
+          terminal: ${{ needs.analysis.outputs.result.terminal }}
+      env:
+        CF_WORKFLOWS_STATE: /cf-workflows-state

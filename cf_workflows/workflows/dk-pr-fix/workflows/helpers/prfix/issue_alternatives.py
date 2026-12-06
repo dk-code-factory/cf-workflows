@@ -215,6 +215,21 @@ def original_owner(root, ledger, plan, envelope):
     import time
     try:
         context, owner, descriptor = _owner_envelope(envelope, OPERATIONS)
+        expected, reference = retained_original_owner(root, ledger, plan)
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
+        runtime._current(current, context, owner, envelope['phase'])
+        if any(expected[key] != current[key] for key in
+               ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
+            raise ValueError('original owner association differs')
+        return expected, reference
+    except (KeyError, TypeError):
+        raise ValueError('invalid original owner envelope') from None
+
+
+def retained_original_owner(root, ledger, plan):
+    """The immutable O2 artifact; an authenticated current-run join is still required."""
+    from . import runtime_controls as runtime
+    try:
         row = ledger.db.execute('SELECT * FROM operations WHERE id=?',
                                 (digest(['issue_original_owner', plan['fingerprint']]),)).fetchone()
         if row is None or row['kind'] != 'issue_original_owner' or row['state'] != 'complete':
@@ -230,11 +245,6 @@ def original_owner(root, ledger, plan, envelope):
                          and expected['occurrence'] == alternatives.occurrence(plan)['id']
                          and expected['execution_fingerprint'] == plan['execution_fingerprint']
                          and row['input'] == digest(expected))
-        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
-        runtime._current(current, context, owner, envelope['phase'])
-        if any(expected[key] != current[key] for key in
-               ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
-            raise ValueError('original owner association differs')
         return expected, row['result']
     except (KeyError, TypeError):
         raise ValueError('invalid original owner envelope') from None
@@ -431,6 +441,11 @@ def _anchored(root):
 def disposition(ledger, owner):
     return ledger.db.execute('SELECT * FROM operations WHERE id=?',
         (digest(['issue_assessment_disposition', digest(owner)]),)).fetchone()
+
+
+def finalization(ledger, owner):
+    return ledger.db.execute('SELECT * FROM operations WHERE id=?',
+        (digest(['issue_assessment_finalization', digest(owner)]),)).fetchone()
 
 
 def _marker(ledger, owner):
@@ -802,6 +817,9 @@ def handle(root, plan, inputs, envelope):
     phase = envelope['phase']; operation = envelope['input']['operation']
     if 'caller_deadline' in inputs:
         raise ValueError('original caller deadline belongs only to the engine action envelope')
+    if operation == 'issue_alternatives_finalize':
+        from .issue_finalization import handle as finalize
+        return finalize(root, plan, inputs, envelope)
     if operation == BIND_OWNER:
         return bind_original_owner(root, plan, inputs, envelope)
     if operation not in OPERATIONS:
@@ -860,8 +878,8 @@ def handle(root, plan, inputs, envelope):
                         _closure(root, plan, owner, owner_reference, result['output']['terminal'])
                     _replay_current(root, ledger, plan, envelope, owner, owner_reference)
                     return {**response, 'result': result}
-                if disposition(ledger, owner) is not None:
-                    raise ValueError('issue assessment disposition prevents new effects')
+                if disposition(ledger, owner) is not None or finalization(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition or finalization prevents new effects')
                 if saved:
                     raise ValueError('interrupted issue helper effect remains unresolved')
                 from .core import artifact
@@ -872,8 +890,8 @@ def handle(root, plan, inputs, envelope):
                 validate_plan(root, plan, envelope['context']['execution_fingerprint'])
                 if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
                     raise ValueError('original owner changed before scoped read')
-                if disposition(ledger, owner) is not None:
-                    raise ValueError('issue assessment disposition prevents new effects')
+                if disposition(ledger, owner) is not None or finalization(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition or finalization prevents new effects')
                 with _scratch(root, ledger, owner, owner_reference, create=True) as scope:
                     ledger._issue_scope = (*scope, owner)
                     try:

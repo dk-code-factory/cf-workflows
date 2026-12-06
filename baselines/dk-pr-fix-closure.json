@@ -715,6 +715,10 @@
       "reason": "Closed read-only original assessment handle evidence decoder and inactive future disposal guards; no graph declaration, finalization invocation or disposal activation."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_finalization.py",
+      "reason": "Fixed original-root assessment finalization protocol and durable writer fence, held authored inline declaration, read-only reconciliation and future disposition preconditions; no disposal activation or runtime qualification."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
       "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
     },
