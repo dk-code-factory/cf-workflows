@@ -73,7 +73,7 @@ jobs:
         if: ${{ always() }}
         run: |
           mkdir "$RUNNER_TEMP/unit-shard-public"
-          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json"
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
       - name: Retain sanitized stopped witness diagnostic
         if: ${{ always() }}
         run: |
@@ -179,7 +179,7 @@ jobs:
         if: ${{ always() }}
         run: |
           mkdir "$RUNNER_TEMP/unit-shard-public"
-          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json"
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
       - name: Retain sanitized stopped witness diagnostic
         if: ${{ always() }}
         run: |
