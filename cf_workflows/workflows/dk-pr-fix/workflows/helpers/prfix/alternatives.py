@@ -1121,11 +1121,23 @@ def _handoff(root, ledger, plan):
         'commitments', 'exceptions', 'unresolved', 'questions', 'dependent_work')}}
 
 
+def stage_definitions():
+    """Exactly the two authored stage agents also selected by the fixed YAML."""
+    import hashlib
+    from .prepare import _definition
+    source = Path(__file__).resolve().parent.parent.parent
+    return {role: hashlib.sha256(_definition(source, 'agents/alternatives-' + role + '.yaml')).hexdigest()
+            for role in ('leaf', 'verifier')}
+
+
 def _walk(root, provider, ledger, plan, task, delivered=None):
     """The occurrence's walk at the current snapshot. Returns (walk, record, setting, outcome-or-step)."""
     from . import app
     from .core import state_directory
     setting = task['alternatives']
+    definitions = stage_definitions()
+    if task.get('stage_definitions') != definitions:
+        raise ValueError('alternatives stage definitions differ from the original compiled occurrence')
     issue = plan.get('kind') == 'issue-alternatives'
     if issue:
         from .issue_alternatives import walk_inputs
@@ -1147,8 +1159,8 @@ def _walk(root, provider, ledger, plan, task, delivered=None):
     try:
         identity = {'entry': 'cf-workflows:' + (setting['entry'] or setting['delegate']),
                     'skill': 'cf-workflows:' + setting['delegate'], 'adapter': task['skill'], 'role': task['definition'],
-                    'definition_sha256': task['definition_digest'],
-                    'verifier_sha256': plan['definitions']['verifier'], 'assignment': task['assignment'],
+                    'definition_sha256': definitions['leaf'],
+                    'verifier_sha256': definitions['verifier'], 'assignment': task['assignment'],
                     'checklist': task['checklist'], 'role_prompt': ROLE_PROMPTS[setting['delegate']],
                     'prompts': task.get('prompts', []), 'agent': task['definition'], 'provider': 'engine'}
         sessions = _Installed(record, delivered)

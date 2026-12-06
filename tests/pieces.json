@@ -5586,6 +5586,25 @@
       "requires_engine": false
     },
     {
+      "id": "issue-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "alternatives-native-stage-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_stage_agents.AlternativesStageAgents",
+        "test_alternatives_stage_agents.BoundStageAssignment"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [
@@ -5595,15 +5614,6 @@
         "test_issue_public_execution.PublicPartialRecovery.test_uncertain_restore_journal_cannot_authorize_a_writer"
       ],
       "timeout_seconds": 20,
-      "requires_engine": false
-    },
-    {
-      "id": "issue-original-caller-deadline",
-      "tier": "unit",
-      "selectors": [
-        "test_issue_public_execution.IssueCallerDeadline"
-      ],
-      "timeout_seconds": 15,
       "requires_engine": false
     },
     {

@@ -609,3 +609,21 @@ the consumer contract; a genuine opt-in engine/helper run remains required.
 The original staged child continues to expose its status string and also forwards
 the complete terminal helper result object. The issue root's boolean completion
 and analysis artifact outputs select that object, preserving its actual types.
+
+Original alternatives native stages now select two finite authored definitions,
+`agents/alternatives-leaf.yaml` and `agents/alternatives-verifier.yaml`. Their
+instructions agree with the existing `{stage,result}` schema and stage prompt.
+They retain the existing role aliases, configured model inheritance, verifier
+high effort, read-only task/tool constraints and empty supplied skills. The
+five generic PR maintenance definitions remain unchanged. The compiler records
+both stage source digests on the alternatives occurrence; each helper Walk
+checks those exact fixed sources and puts the applicable digest in its native
+assignment. Changed or missing source bindings refuse before another dispatch.
+Historical recovery records retain their original definitions and evidence.
+
+`alternatives-native-stage-contract` (10 seconds; original issue compiler and
+helper package prerequisites) verifies both authored graph bindings, exact
+leaf/verifier assignment digests, stage output contract, unchanged model/effort
+selection, read-only constraints and source-binding drift refusal. Earlier real
+native results remain historical. The corrected definitions require a fresh
+native component run on the settled engine tuple before live qualification.
