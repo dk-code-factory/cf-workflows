@@ -494,6 +494,21 @@ class WitnessBoundary(FeedbackBoundary):
         with self.bounded(self.phase_end()):
             return super()._write_receipt()
 
+    def dispose_verified_base(self, decision_end):
+        """Default release after the original stop, witness and eligibility checks."""
+        with self.bounded(decision_end):
+            raw, _, _ = self.read(self.evidence / 'receipt.json', 1048576)
+            if len(raw) > 1048576:
+                raise ValueError('parent receipt bound')
+            self.immutable('fixture-gh-deletion-decision.json', admission.canonical({
+                'base': str(self.base), 'receipt_sha256': sha(raw), 'decision': 'release'}) + b'\n')
+        with self.bounded(self.cleanup_end):
+            if not isinstance(self.temp, OwnedDirectory):
+                raise ValueError('guarded allocation missing')
+            self.temp.allowed = True
+            self.temp.cleanup()
+            self.receipt['base_disposal'] = 'removed'
+
     def finish(self):
         if self.cleanup_end is None:
             entered = time.monotonic()
@@ -502,22 +517,13 @@ class WitnessBoundary(FeedbackBoundary):
                 self.cleanup_end = min(self.cleanup_end, self.started + self.previous_alarm[0])
         try:
             super().finish()
-            with self.bounded(self.phase_end()):
+            decision_end = self.phase_end()
+            with self.bounded(decision_end):
                 if not self.completed and not self.work_failed:
                     self.deny('work-outcome-unknown')
                 if self.preserve_reason or not self.eligible:
                     raise ValueError('base disposal remains denied')
-                raw, _, _ = self.read(self.evidence / 'receipt.json', 1048576)
-                if len(raw) > 1048576:
-                    raise ValueError('parent receipt bound')
-                self.immutable('fixture-gh-deletion-decision.json', admission.canonical({
-                    'base': str(self.base), 'receipt_sha256': sha(raw), 'decision': 'release'}) + b'\n')
-            with self.bounded(self.cleanup_end):
-                if not isinstance(self.temp, OwnedDirectory):
-                    raise ValueError('guarded allocation missing')
-                self.temp.allowed = True
-                self.temp.cleanup()
-                self.receipt['base_disposal'] = 'removed'
+            self.dispose_verified_base(decision_end)
         except Exception as error:
             if isinstance(self.temp, OwnedDirectory):
                 self.temp.allowed = False
