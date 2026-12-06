@@ -99,6 +99,24 @@ class ControllerConfiguration(unittest.TestCase):
 
 
 class GitHubBoundary(unittest.TestCase):
+    def test_linked_issue_identity_is_the_actual_fixture_repository(self):
+        from prfix.decisions import ISSUE_QUERY
+        head = 'b' * 40
+        url = 'https://github.com/fixture/repository/pull/9'
+        port = GitHub({'head': head, 'pr': url, 'evidence': {'metadata': {
+            'head': {'sha': head}, 'base': {'repo': {'full_name': 'fixture/repository'}}, 'number': 9}}})
+        value = port.request('POST', 'graphql', {'query': ISSUE_QUERY,
+            'variables': {'owner': 'fixture', 'name': 'repository', 'number': 9}})
+        repository = value['data']['repository']
+        self.assertEqual(repository['nameWithOwner'], 'fixture/repository')
+        self.assertEqual(repository['pullRequest']['url'], url)
+        self.assertEqual(repository['pullRequest']['number'], 9)
+        self.assertEqual(repository['pullRequest']['headRefOid'], head)
+        for variables in ({'owner': 'owner', 'name': 'repo', 'number': 9},
+                          {'owner': 'fixture', 'name': 'repository', 'number': 7}):
+            with self.assertRaises(AssertionError):
+                port.request('POST', 'graphql', {'query': ISSUE_QUERY, 'variables': variables})
+
     def test_unconfigured_queries_variables_and_effects_reject(self):
         port = GitHub({'head': 'a' * 40, 'pr': continuation.PR_URL, 'evidence': {'metadata': {
             'base': {'repo': {'full_name': 'owner/repo'}}, 'number': 7}}})

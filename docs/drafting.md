@@ -476,6 +476,25 @@ needs no helper replay just to make auxiliary files.
 with the original preparation/lifecycle/proof pieces as prerequisites. It uses
 SQLite APIs present in the required Python 3.11 and 3.13 matrix.
 
+
+The closed 1f3 authenticated offline description component now passes separately
+on generated Codex and Claude packages. Each original PR draft ran one native
+turn and nine real helper operations, retained the accepted diff-backed title
+and body, and completed with `ready: false`. The original caller end bounded all
+helpers. Original-root reentry, cold restart and generated read-only backup and
+restore preserved the same 18-run family, claim and native/helper observations.
+Only the read of an already-completed restored root received a new bounded
+caller context; the original execution end stayed unchanged.
+
+[`component-results.json`](../tests/fixtures/description/component-results.json)
+binds the two roots, exact source/CLI/controller receipts, package snapshots,
+retained failures and measured durations. The two initial fixture failures remain
+historical: a private-context scope comparison and an expired caller context on
+a completed-root observation. Their fixes add no execution allowance. These
+results use scripted provider/GitHub and a local helper/container boundary;
+released closure, live publication and stock-host acceptance remain pending.
+
+
 The four `repository-drafting-engine-{codex,claude}-{commit,issue}` component
 selectors now exercise generated hosts and the genuine original engine/native
 lifecycle with the source-bound submitted393 tuple. Each requires one native
