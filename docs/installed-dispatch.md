@@ -51,6 +51,30 @@ operations are outside this onboarding piece.
 
 ## Feedback read adapter (workflow-result API dependency)
 
+Enclosing-workflow observation uses `wait_workflow_status(workflow, run_id)`
+when the engine bridge exposes it. The wait uses the original caller context
+and the same retained workflow and root; it carries no duration, cursor or new
+execution allowance. An older bridge keeps its immediate `workflow_status`
+read. Both paths validate the returned root and plan identity before reading
+the application result or gates. An expired or failed wait leaves the original
+attempt reserved for lookup and cannot permit another start.
+
+The engine must authenticate the initial observation and freshly verify the
+family, source, policy and owner before returning a changed or terminal status.
+The adapter controls prove method selection, identity refusal and uncertain
+reentry with scripted ports. Runtime deadline qualification remains pending.
+
+A capable bridge can report an intermediate family change while its root is
+still queued or running. The adapter keeps waiting inside the same original
+caller end, validating every changed root and plan. It reads current gates after
+each active observation and returns promptly for a pending input gate; waiting,
+interrupted, needs-attention and terminal roots also end this loop. Consumed gate
+history does not hold an active run. A separate final application-result read
+and the original final gate read remain mandatory. No duration, cursor, retry,
+new reservation, or new caller end is introduced. Cancellation propagates and
+expiration preserves the original attempt for later lookup. The historical
+bridge without this capability keeps its immediate observation behavior.
+
 The feedback-read adapter accepts `phase: run` for `dk-pr-feedback-read`.
 It uses that entry's existing preflight, fixed options and read-only preset,
 then preserves the public `workflows/feedback-read.yml` binding and every original

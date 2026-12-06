@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "dfb4f2918a047cd3bdf12aa8cc0f8fb2d6d350e817bd298f7005e035b9c6a14a",
+    "tests/public_entry_address_phase_component.py": "4985ab49a19e783d31642d49696a5a6a6ae575bb5ca01b539bcad7f12647c9ff",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 21875,
-      "closure_sha256": "f4ce35d7a42966b845b26e053cb863805cd1d5f3e2fe9137537ad99c803e72bd",
+      "closure_sha256": "5543ed4013798084a2a33df7b0823b686e2c893b8e96578ac75ca96d716e30df",
       "descriptor_sha256": "946dec38591da5979dba5829057f3ada4c661a313275f45a5ecbc79ce51c6881",
       "files": {
         "LICENSE": {
@@ -435,9 +435,9 @@
           "sha256": "506bf8978bb50786073dcf615cf07c783f009c4e67072a1b80bcf0f35aa86d54"
         },
         "host/cf_workflows/installed_workflows.py": {
-          "bytes": 29922,
+          "bytes": 31551,
           "executable": false,
-          "sha256": "27d6fbd8cad8822fb9bc91daa6ba5fbfb8268455f97ab314e9bf2a82d00d6655"
+          "sha256": "3518dc61b6adff7063fadc0bd26ac3d357499fadf6d3ac7a0d1a773c95cfa548"
         },
         "host/cf_workflows/issue_assessment_recovery.py": {
           "bytes": 11514,
