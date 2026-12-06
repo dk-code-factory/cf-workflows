@@ -56,6 +56,9 @@ class OrdinaryCapsuleWrapper(original.OrdinaryInputCapsule):
     test_original_scope_and_input_hash_are_required_and_separate_retained_requests=None
     test_reentry_preserves_original_without_source_readthrough_and_partial_loss_refuses=None
     test_self_rehashed_changed_capsule_cannot_replace_authenticated_retained_bytes=None
+    test_lost_receipt_refuses_before_source_read_even_after_valid_source_update_or_removal=None
+    test_concurrent_first_writers_preserve_exact_matching_original=None
+    test_competing_source_candidate_cannot_silently_adopt_published_first_writer=None
 
     def wrapper(self):
         spec=importlib.util.spec_from_file_location('ordinary_capsule_fixture',WRAPPER)
