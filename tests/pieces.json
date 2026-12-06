@@ -5243,6 +5243,24 @@
       "requires_engine": true
     },
     {
+      "id": "installed-onboard-provider-oracle",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_onboard_engine.OnboardBridgeOracle"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-onboard-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_onboard_engine.InstalledOnboardEngine"
+      ],
+      "timeout_seconds": 1200,
+      "requires_engine": true
+    },
+    {
       "id": "repository-drafting-staged-request",
       "tier": "unit",
       "selectors": [
