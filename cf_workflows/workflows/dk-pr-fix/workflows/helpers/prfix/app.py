@@ -1023,7 +1023,8 @@ def _assignment_contract(root, plan, task, claim):
     return assignment
 
 
-def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ordinary_source=None):
+def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ordinary_source=None,
+           _ordinary_checklist=None):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
     from .responses import check_feedback, retain_feedback, role as feedback_role
@@ -1031,16 +1032,22 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ord
     claim = _active(_claim(ledger, inputs["claim"]))
     task = _task(plan, claim["task"])
     ordinary = None
+    if _ordinary_checklist is not None:
+        if _ordinary_applied is not None or _ordinary_source is not None:
+            raise ValueError('ordinary acceptance permits cannot be combined')
+        from . import ordinary_checklist_applied
+        ordinary = ordinary_checklist_applied._validate(_ordinary_checklist, root, ledger, plan, inputs, claim)
     if _ordinary_source is not None:
         from . import ordinary_baseline_applied
         if _ordinary_applied is not None:
             raise ValueError('ordinary acceptance permits cannot be combined')
         ordinary = ordinary_baseline_applied._validate(_ordinary_source, root, ledger, plan, inputs, claim)
     if 'native_control' in task or 'agent' in task:
-        if _ordinary_applied is None:
-            raise ValueError('controlled acceptance remains HOLD pending native applied-evidence proof')
-        from . import ordinary_applied
-        ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
+        if _ordinary_checklist is None:
+            if _ordinary_applied is None:
+                raise ValueError('controlled acceptance remains HOLD pending native applied-evidence proof')
+            from . import ordinary_applied
+            ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
     elif _ordinary_applied is not None:
         raise ValueError('ordinary applied proof requires its original controlled task')
     elif ordinary is None:
