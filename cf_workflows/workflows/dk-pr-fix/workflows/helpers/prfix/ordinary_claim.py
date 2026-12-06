@@ -36,9 +36,12 @@ class _Intent:
     selector: str
     invocation: int
     key: str
+    operation: str
+    input_identity: str
+    record_reference: str
 
     def __init__(self, context, root, ledger, plan, task, inputs, assignment, snapshot,
-                 projection, *, _seal=None):
+                 projection, operation, input_identity, record_reference, *, _seal=None):
         rc._require(_seal is _VALIDATED)
         object.__setattr__(self, 'context', context);object.__setattr__(self, 'ledger', ledger)
         object.__setattr__(self, 'root', Path(root))
@@ -48,6 +51,9 @@ class _Intent:
         object.__setattr__(self, 'selector', projection['delivery_call']['definition'])
         object.__setattr__(self, 'invocation', assignment['invocation'])
         object.__setattr__(self, 'key', assignment['claim'])
+        object.__setattr__(self, 'operation', operation)
+        object.__setattr__(self, 'input_identity', input_identity)
+        object.__setattr__(self, 'record_reference', record_reference)
 
     def snapshot(self):
         return rc.strict_json(self.snapshot_json)
@@ -63,6 +69,21 @@ class _Intent:
         # The original reservation remains historical if this fresh fence fails.
         # No new allowance, SAVEPOINT or replacement claim is introduced.
         self.before_reserve(assignment, key, invocation)
+
+    def after_insert(self, assignment, key, invocation):
+        # Called only inside the original claim INSERT transaction. The claim
+        # and its exact immutable source/delivery association commit together.
+        rc._require(self.ledger.db.in_transaction and key==self.key and invocation==self.invocation and
+                    rc.go_json(assignment)==self.assignment_json)
+        row=app._claim(self.ledger,key)
+        rc._require(row['assignment']=='artifacts/'+core.digest(assignment)+'.json' and
+            core.read_artifact(self.root,row['assignment'])==assignment and row['state']=='claimed' and
+            not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(self.operation,)).fetchone())
+        self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
+            (self.operation,'ordinary-claim-source-v1',self.input_identity,'complete',self.record_reference))
+        # An owner/source change here rolls back both the original claim and
+        # receipt. Its earlier original reservation remains historical.
+        self.context.finish()
 
 
 def _validate(intent, root, ledger, plan, task, inputs):
@@ -177,24 +198,20 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
                 # Reentry retains the original delivery/proof, not a fresh owner
                 # substituted into historical evidence; no app reserve/claim runs.
                 return OrdinaryClaim(original_record,True,_seal=_VALIDATED)
-            intent=_Intent(context,root,ledger,plan,task,inputs,assignment,snapshot,projection,_seal=_VALIDATED)
-            result=app.prepare_claim(root,provider,ledger,plan,inputs,_ordinary_claim=intent)
-            rc._require(result=={'claim':key,'invoke':True,'complete':False,
+            expected_result={'claim':key,'invoke':True,'complete':False,
                 'definition':projection['delivery_call']['definition'],'prompt':call['prompt'],
-                'task_input':assignment,'report':''})
-            context.finish()
+                'task_input':assignment,'report':''}
             record={'version':1,'kind':'cf-ordinary-claimed-delivery-v1','execution_authority':'none',
                 'input_identity':identity,'ordinary_inputs':context.receipt(),'projection':projection,
-                'source':source,'inspection':evidence,'result':result,'applied_evidence':'required-before-acceptance'}
+                'source':source,'inspection':evidence,'result':expected_result,'applied_evidence':'required-before-acceptance'}
+            # An immutable artifact may remain historical after interruption.
+            # Its operations association is written in the original claim tx.
             reference=core.artifact(root,record)
-            with ledger.transaction():
-                context.finish()
-                row=app._claim(ledger,key)
-                rc._require(row['assignment']=='artifacts/'+core.digest(assignment)+'.json' and
-                    core.read_artifact(root,row['assignment'])==assignment and row['state']=='claimed' and
-                    not ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(operation,)).fetchone())
-                ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
-                    (operation,'ordinary-claim-source-v1',identity,'complete',reference))
+            intent=_Intent(context,root,ledger,plan,task,inputs,assignment,snapshot,projection,
+                           operation,identity,reference,_seal=_VALIDATED)
+            result=app.prepare_claim(root,provider,ledger,plan,inputs,_ordinary_claim=intent)
+            rc._require(result==expected_result)
+            context.finish()
             return OrdinaryClaim(record,False,_seal=_VALIDATED)
     except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary original claim delivery unavailable') from None

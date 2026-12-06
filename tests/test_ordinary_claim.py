@@ -191,3 +191,39 @@ class OrdinaryClaim(unittest.TestCase):
                     self.f.f.repo,self.f.provider)
         self.assertEqual(seen,[self.inputs])
         self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
+
+    def test_interruption_inside_actual_claim_insert_rolls_back_claim_and_receipt(self):
+        class InterruptedClaim(RuntimeError):pass
+        observed=[]
+        def interrupt(intent,assignment,key,invocation):
+            self.assertTrue(self.ledger.db.in_transaction)
+            observed.append(dict(self.ledger.db.execute('SELECT * FROM claims WHERE id=?',(key,)).fetchone()))
+            self.assertEqual(len(self.rows('review_rounds')),1)
+            self.assertEqual(self.rows('operations'),[])
+            raise InterruptedClaim('after original claim INSERT, before original commit')
+        with patch.object(self.module._Intent,'after_insert',new=interrupt),self.assertRaises(InterruptedClaim):
+            self.claim()
+        self.assertEqual(len(observed),1)
+        self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('review_rounds'),[])
+        self.assertEqual(self.rows('operations'),[])
+        reservations=self.rows('reservations');self.assertEqual(len(reservations),1)
+        completed=self.claim();self.assertFalse(completed.reentry)
+        self.assertEqual(self.rows('reservations'),reservations)
+        self.assertEqual(self.rows('claims')[0]['id'],observed[0]['id'])
+        self.assertEqual(len(self.rows('operations')),1)
+
+    def test_response_lost_after_actual_commit_reenters_exact_original_claim_and_receipt(self):
+        class ResponseLost(RuntimeError):pass
+        original=self.module.app.prepare_claim;committed=[]
+        def lost(*args,**kwargs):
+            result=original(*args,**kwargs)
+            self.assertFalse(self.ledger.db.in_transaction)
+            self.assertEqual(len(self.rows('claims')),1);self.assertEqual(len(self.rows('operations')),1)
+            committed.append(copy.deepcopy(result));raise ResponseLost('original committed response lost')
+        with patch.object(self.module.app,'prepare_claim',side_effect=lost),self.assertRaises(ResponseLost):self.claim()
+        before={t:self.rows(t) for t in ('claims','reservations','review_rounds','operations','accepted_reports')}
+        self.ledger.close();self.ledger=self.core.Ledger(self.f.f.repo,self.plan['logical_run'],self.plan['pr']['url'])
+        self.addCleanup(self.ledger.close)
+        replay=self.claim();self.assertTrue(replay.reentry)
+        self.assertEqual(self.rc.strict_json(replay.record_json)['result'],committed[0])
+        self.assertEqual(before,{t:self.rows(t) for t in before})

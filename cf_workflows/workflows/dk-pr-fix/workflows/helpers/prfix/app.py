@@ -669,6 +669,8 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
                           (key, task["id"], fingerprint, "claimed", reference))
         if basis is not None:
             ledger.db.execute("INSERT INTO review_rounds VALUES(?,?,?)", (key, task["id"], basis))
+        if ordinary is not None:
+            ordinary.after_insert(assignment, key, invocation)
     return {"claim": key, "invoke": True, "complete": False,
             "definition": ordinary.selector if ordinary is not None else candidate["definition"] if candidate is not None else task["definition"],
             "prompt": prompt, "task_input": task_input, "report": ""}
