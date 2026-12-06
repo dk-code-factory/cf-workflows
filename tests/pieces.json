@@ -5004,6 +5004,24 @@
       "requires_engine": false
     },
     {
+      "id": "selected-controlled-source",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_source.SelectedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-controlled-source-configured",
+      "tier": "component",
+      "selectors": [
+        "test_selected_source_component.SelectedSourceConfigured"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
       "id": "native-controlled-authenticated-source",
       "tier": "component",
       "selectors": [

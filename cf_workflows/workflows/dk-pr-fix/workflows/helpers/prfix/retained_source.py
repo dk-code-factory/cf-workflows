@@ -87,8 +87,8 @@ def _inventory(value):
     return by_path
 
 
-def _decode(proof, before, port, mounted):
-    """Private decoder input is the authenticated RPC response, never payload."""
+def _decode_owned(proof, before, port, mounted, contract_path):
+    """Shared owned inventory checks; typed consumers fix their own anchor."""
     rc._keys(proof, ('version', 'kind', 'execution_authority', 'current_run', 'capture_identity',
                      'source_manifest', 'helper_capture', 'sources'))
     rc._require(type(proof['version']) is int and proof['version'] == 1 and
@@ -127,8 +127,8 @@ def _decode(proof, before, port, mounted):
                     original['sha256'] == captured['sha256'] == hashlib.sha256(data).hexdigest())
         full[source] = (original['mode'], data)
     rc._require(seen_mounts == list(by_mount) and
-                any(row == {'source_path': prefix + _CONTRACT,
-                            'mount_path': 'helpers/prfix/native_control_contract.json'} for row in aliases))
+                any(row == {'source_path': prefix + contract_path,
+                            'mount_path': contract_path.removeprefix('workflows/')} for row in aliases))
     sources = proof['sources']; rc._require(type(sources) is list)
     expected = [path for path, entry in inventory.items() if entry['kind'] == 'file' and path not in full]
     rc._require(len(sources) == len(expected))
@@ -154,11 +154,17 @@ def _decode(proof, before, port, mounted):
         _path(path); rc._sha(sha); rc._require(prefix + path in full)
         package[path] = full[prefix + path]
         rc._require(hashlib.sha256(package[path][1]).hexdigest() == sha)
-    native_controls._validate_v2(package)
     return package, {'kind': 'cf-authenticated-retained-source-v1', 'execution_authority': 'none',
         'capture_identity': proof['capture_identity'], 'source_manifest_id': proof['source_manifest']['id'],
         'helper_bundle_id': bundle['id'], 'package_prefix': prefix,
         'native_plan_identity': before['native_plan_identity']}
+
+
+def _decode(proof, before, port, mounted):
+    """The ordinary reader remains closed to native-control version 2."""
+    package, association = _decode_owned(proof, before, port, mounted, _CONTRACT)
+    native_controls._validate_v2(package)
+    return package, association
 
 
 def read(port, before, deadline, *, _actions_root):
@@ -167,6 +173,18 @@ def read(port, before, deadline, *, _actions_root):
     proof = rc._rpc(port._descriptor, {'operation': 'get_current_source_closure_v1'}, deadline)
     mounted = native_controls._files(_actions_root)
     files, association = _decode(proof, before, port, mounted)
+    rc._require(rc.time.monotonic() < deadline)
+    return files, mounted, association
+
+
+def read_selected(port, before, deadline, *, _actions_root):
+    """Separate selected graph, using only authenticated retained inventory."""
+    from . import selected_source
+    rc._require(type(port) is rc.RuntimeComponentPort and rc.time.monotonic() < deadline)
+    proof = rc._rpc(port._descriptor, {'operation': 'get_current_source_closure_v1'}, deadline)
+    mounted = native_controls._files(_actions_root)
+    files, association = _decode_owned(proof, before, port, mounted, selected_source.CONTRACT)
+    selected_source.validate(files)
     rc._require(rc.time.monotonic() < deadline)
     return files, mounted, association
 
