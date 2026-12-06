@@ -16,7 +16,7 @@
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
     "tests/installed_minigraph_component.py": "67f33d2ee91406d59d81514ff83c3feb241695dcafb68f211ac5e3516350457f",
-    "tests/installed_session_component.py": "6cf62e4b816c7eb87804da021efe8bc2883c75d7d7b264971bf3b5bb40bdb467",
+    "tests/installed_session_component.py": "579d825ce2cfe8b4cd9ffb355ae1881b79acc32889102f14a259f7061f53136b",
     "tests/public_entry_address_component.py": "b9d5b0ff119fbe8a90286701e71f8d3fd5b400e959cc70e5a6a2026e05a63147",
     "tests/public_entry_address_fixture.py": "d234f47db404db1d89ce2722574b34deb54009d199b150d234f227bcc8a7f4bb",
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",

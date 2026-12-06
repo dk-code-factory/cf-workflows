@@ -269,3 +269,8 @@ pin, and the artifacts remain unchanged after inspection.
 fixed `892388` artifact tuple and needs `CF_ADDRESS_HISTORICAL_ARTIFACTS=1` plus
 those original files. Its result remains attributed to that historical tuple.
 Neither artifact selector starts an application workflow or provider session.
+
+The `installed-session-expired-work-alarm` unit piece reproduces imminent and
+pending duplicate work-alarm reporting with registered cleanup. Its five-second
+bound checks that the original expired deadline consumes only its owned alarm;
+a replacement handler and timer remain untouched. No runtime deadline changes.

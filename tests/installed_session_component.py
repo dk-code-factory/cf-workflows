@@ -84,6 +84,7 @@ class Leaf:
         self.previous_alarm = signal.getitimer(signal.ITIMER_REAL)
         def expired(_signum, _frame):
             raise TimeoutError('one installed native leaf exceeded its 45-second work deadline')
+        self.work_alarm_handler = expired
         signal.signal(signal.SIGALRM, expired)
         signal.setitimer(signal.ITIMER_REAL, 45)
         self.cli = str(Path(os.environ['CF_PLAN_ENGINE']).resolve())
@@ -112,6 +113,17 @@ class Leaf:
     def budget(self, limit):
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
+            # The explicit deadline check and the one-shot alarm report the
+            # same expiration. Consume our pending alarm before raising, so it
+            # cannot interrupt unittest failure reporting before cleanup runs.
+            if signal.getsignal(signal.SIGALRM) is getattr(self, 'work_alarm_handler', None):
+                previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})
+                try:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                    if signal.SIGALRM in signal.sigpending():
+                        signal.sigwait({signal.SIGALRM})
+                finally:
+                    signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
             raise TimeoutError('one installed native leaf exceeded its 45-second work deadline')
         return min(limit, remaining)
 
