@@ -5367,6 +5367,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "generated-installation-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_generated_installation_recovery.GeneratedRecoveryIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

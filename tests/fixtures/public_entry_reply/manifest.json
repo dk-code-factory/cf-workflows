@@ -48,7 +48,7 @@
   "image_id": "sha256:bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
   "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
   "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
-  "original_contract_sha256": "a820f0c5a1b8cd60ebd031b8c6a0135323d351d0e65a446ae70aa18901a5cb96",
+  "original_contract_sha256": "3012e87419eec254fa7aa3c3474813c6a84420e7e6f6b02a9c4f400c7723b397",
   "d2_sha256": "1f24452dcbaeafb30ab01f893e5c870969aaa52c0739f84078dda82ba69c6230",
   "hook_sha256": "7b87be52ff8e54c709fbdca322b174bbf78429f43ada3891acad507638174202",
   "files": {
