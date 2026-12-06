@@ -50,7 +50,7 @@
   "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
   "original_contract_sha256": "dba42eaad0bb212cbe1249f557cdb94b4ce6dfa43a4abf0ef30c3095d9a58880",
   "d2_sha256": "4b0250fb96187346a5cbe3213f325730a7519ae67b73c58bc09f35966e7f3f28",
-  "hook_sha256": "23f847f452de15a90975ddad527a646fcfa48e0b5e2245203c559f9f3a610253",
+  "hook_sha256": "506e6116a5f0b7a612d517e283b1e2743ff20dbdb622ed24a6c6c0fbf71166be",
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
     "contract.json": "269cdf2abd5800b514ccfb5cec229f6ec6134856aa931ba4f1d22a0ac9ace1d3",

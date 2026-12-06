@@ -966,6 +966,38 @@ class FeedbackBoundary(Leaf):
             values.append('final-stable-evidence-capture-failed')
         return values
 
+    def _emit_cleanup_receipt(self):
+        # Keep the complete pre-final proof private before any stdout. This is
+        # distinct from receipt.json, which records the later finally cleanup.
+        path = self.evidence / 'leaf-cleanup-receipt.json'
+        if self.evidence != self.evidence.resolve(strict=True):
+            raise ValueError('private feedback evidence must be canonical')
+        directory = os.open(self.evidence, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(directory)
+            if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+                raise ValueError('private feedback evidence directory required')
+            raw = self.public_fixture().canonical(self.receipt) + b'\n'
+            descriptor = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                 0o600, dir_fd=directory)
+            with os.fdopen(descriptor, 'wb') as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+        cleanup = self.receipt.get('cleanup', {})
+        summary = {'receipt': str(path), 'sha256': digest(raw), 'bytes': len(raw),
+            'stage': 'pre-final-leaf-cleanup',
+            'address_removed': cleanup.get('address_removed') is True,
+            'leftover_pid_count': len(cleanup.get('leftover_pids', []))}
+        line = 'INSTALLED_FEEDBACK_LEAF_RECEIPT ' + json.dumps(summary, sort_keys=True)
+        if len(line.encode()) > 32768:
+            raise ValueError('bounded feedback cleanup summary')
+        print(line, flush=True)
+
     def _write_receipt(self):
         path = self.evidence / 'receipt.json'
         path.write_bytes(self.public_fixture().canonical(self.receipt) + b'\n')
