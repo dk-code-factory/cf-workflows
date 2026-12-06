@@ -37,7 +37,7 @@ WHERE = {'runs': ' WHERE id=? OR origin_id=?', 'attempts': ' WHERE run_id' + OWN
     'workers': ' WHERE run_id' + OWNED,
     'messages': ' WHERE worker_id IN (SELECT id FROM workers WHERE run_id' + OWNED + ')',
     'invocations': ' WHERE run_id' + OWNED}
-ORIGINAL_SHA256 = 'a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87'
+ORIGINAL_SHA256 = '882fbbc5810fa90aaa3c82d45ef92782dff2a3d771d1995c186e4e4d452a04e6'
 
 
 class Collector(unittest.TestCase):

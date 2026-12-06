@@ -9229,6 +9229,78 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-actual-optional-entry-and-legacy-snapshot-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_actual_optional_entry_and_legacy_snapshot_capture"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-payload-shape-and-entry-type-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_payload_shape_and_entry_type_refusals"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-retained-ci-request-and-two-field-payload-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_retained_ci_request_and_two_field_payload_capture"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-foreign-and-malformed-literal-references-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_foreign_and_malformed_literal_references_refuse"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-optional-entry-does-not-relax-canonical-request-hash",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_optional_entry_does_not_relax_canonical_request_hash"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-optional-entry-does-not-relax-physical-request-ownership",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_optional_entry_does_not_relax_physical_request_ownership"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-optional-entry-does-not-forgive-completed-prepare-ledger",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_optional_entry_does_not_forgive_completed_prepare_ledger"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "snapshot-request-entry-evidence-optional-entry-does-not-relax-original-limits-or-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_optional_entry_does_not_relax_original_limits_or_deadline"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

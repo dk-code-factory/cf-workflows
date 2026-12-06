@@ -809,7 +809,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
         return {'engine': source, 'root': root, 'child': child, 'references':
                 {request, runtime, assignment, plan, preparation}, 'body': body, 'assignment': assignment}
 
-    def production_snapshot_fixture(self, component, **changes):
+    def production_snapshot_fixture(self, component, *, snapshot_entry=None, **changes):
         # Import the unchanged installed action code via the existing helper
         # fixture bootstrap. No subprocess/provider/controller is used here.
         from tests import dk_pr_fix as _helpers  # noqa: F401
@@ -821,6 +821,8 @@ class FeedbackBoundaryContract(unittest.TestCase):
         raw = admission.canonical(request)
         reference = 'requests/' + fixture.digest(raw) + '.json'
         inputs = {'operation': 'snapshot_request', 'payload': {'request': reference}}
+        if snapshot_entry is not None:
+            inputs['payload']['entry'] = snapshot_entry
         with patch.dict(os.environ, {STATE_ENV: str(component.namespace)}):
             state_directory(component.workspace, create=True)
             (component.namespace / 'requests').mkdir()
