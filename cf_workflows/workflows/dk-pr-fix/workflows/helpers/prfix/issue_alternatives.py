@@ -176,7 +176,9 @@ BIND_OWNER = 'issue_alternatives_bind_owner'
 
 def _owner_envelope(envelope, operations):
     from . import runtime_controls as runtime
-    runtime._keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint',))
+    runtime._keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint', 'caller_deadline'))
+    if 'caller_deadline' in envelope:
+        runtime.caller_deadline(envelope)
     runtime._require(envelope['protocol'] == 'action-v1' and envelope['phase'] in
                      ('bindings', 'execute', 'reconcile', 'validate_checkpoint'))
     runtime._keys(envelope['input'], ('operation', 'payload'))
@@ -205,7 +207,7 @@ def _owner_envelope(envelope, operations):
 
 
 def original_owner(root, ledger, plan, envelope):
-    from . import runtime_controls as runtime
+    from . import runtime_controls as runtime, issue_deadline
     import time
     try:
         context, owner, descriptor = _owner_envelope(envelope, OPERATIONS)
@@ -224,7 +226,7 @@ def original_owner(root, ledger, plan, envelope):
                          and expected['occurrence'] == alternatives.occurrence(plan)['id']
                          and expected['execution_fingerprint'] == plan['execution_fingerprint']
                          and row['input'] == digest(expected))
-        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + 2)
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
         runtime._current(current, context, owner, envelope['phase'])
         if any(expected[key] != current[key] for key in
                ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
@@ -236,14 +238,14 @@ def original_owner(root, ledger, plan, envelope):
 
 def _owner_capture(root, plan, inputs, envelope):
     """Join the before-send original journal to the authenticated original root."""
-    from . import issue_original as records, runtime_controls as runtime
+    from . import issue_original as records, runtime_controls as runtime, issue_deadline
     from .core import state_directory
     import time
     try:
         records.fields(inputs, ('plan', 'owner_nonce'))
         records.sha(inputs['owner_nonce'])
         context, runtime_owner, descriptor = _owner_envelope(envelope, (BIND_OWNER,))
-        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + 2)
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
         runtime._current(current, context, runtime_owner, envelope['phase'])
         namespace = state_directory(root)
         relative = 'issue-original-attempts/' + inputs['owner_nonce'] + '.json'
@@ -489,9 +491,22 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
                 reference = artifact(root, value)
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
                     (_marker(ledger, owner), 'issue_assessment_owner', key, 'complete', reference))
-            elif (marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete'
-                  or marker['input'] != key or read_artifact(root, marker['result']) != value):
-                raise ValueError('issue assessment owner association differs')
+            else:
+                if (marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete'
+                        or marker['input'] != key):
+                    raise ValueError('issue assessment owner association differs')
+                historical = read_artifact(root, marker['result'])
+                if historical != value:
+                    from . import issue_restore
+                    if ({k: historical.get(k) for k in value if k not in ('parent', 'directory')} !=
+                            {k: v for k, v in value.items() if k not in ('parent', 'directory')} or
+                            set(historical) != set(value)):
+                        raise ValueError('issue assessment original marker differs')
+                    rows = [dict(row) for row in ledger.db.execute(
+                        "SELECT * FROM operations WHERE kind=? ORDER BY rowid", (issue_restore.KIND,))]
+                    issue_restore.current(rows, owner=owner, marker=historical, marker_reference=marker['result'],
+                        namespace=namespace, parent=parent_identity, directory=identity,
+                        read=lambda reference: read_artifact(root, reference))
             def stable():
                 check()
                 if (_directory(os.fstat(parent)) != parent_identity or
@@ -781,6 +796,8 @@ def handle(root, plan, inputs, envelope):
     """Closed repository-only action protocol; PR/default dispatch is untouched."""
     from .core import FORMAT, Ledger
     phase = envelope['phase']; operation = envelope['input']['operation']
+    if 'caller_deadline' in inputs:
+        raise ValueError('original caller deadline belongs only to the engine action envelope')
     if operation == BIND_OWNER:
         return bind_original_owner(root, plan, inputs, envelope)
     if operation not in OPERATIONS:
@@ -791,6 +808,13 @@ def handle(root, plan, inputs, envelope):
     with Ledger(root, plan['logical_run'], None, read_only=True) as reader:
         owner, owner_reference = original_owner(root, reader, plan, envelope)
     alternatives._task(plan, inputs)
+    if operation == 'issue_alternatives_dispose':
+        from . import issue_original
+        if owner['package']['workflow'] == issue_original.TARGET:
+            # The fixed public root has no disposal job. Even a directly
+            # submitted helper action cannot promote assessment/agent fields
+            # into actual engine terminal-handle authority.
+            raise ValueError('issue disposal held: original native terminal handles are not qualified')
     ident = digest([plan['logical_run'], operation, envelope['context']['operation_key'], owner_reference])
     fingerprint = digest([plan['fingerprint'], owner_reference, inputs])
     response = {'protocol': 'action-v1', 'phase': phase}

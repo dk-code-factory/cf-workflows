@@ -1,0 +1,158 @@
+"""Typed retention of original issue assessment scratch; no engine execution."""
+from contextlib import closing
+from pathlib import Path
+import re
+import hashlib
+import sqlite3
+
+from . import admission, alignment, installed_issue_journal
+
+
+def binding(namespace, key, read_artifact, issue_identity):
+    """Join one physical scratch coordinate to the original compiler and owner evidence."""
+    namespace = Path(namespace)
+    matches = []
+    for path in sorted((namespace / 'runs').glob('*.sqlite')):
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
+            row = db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',
+                             (admission.digest(['issue_assessment_owner', key]),)).fetchone()
+            if row is None:
+                continue
+            admission.require(row[1:4] == ('issue_assessment_owner', key, 'complete'),
+                              'issue_assessment', 'assessment owner operation differs')
+            marker = read_artifact(namespace, row[4])
+            admission.fields(marker, 'issue assessment marker', ('version', 'kind', 'owner', 'key', 'path', 'parent', 'directory'))
+            admission.require(type(marker['version']) is int and marker['version'] == 1 and
+                marker['kind'] == 'issue-assessment-owner-v1' and marker['key'] == key and
+                marker['path'] == 'issue-assessments/' + key and all(isinstance(marker[k], list) and len(marker[k]) == 4
+                and all(type(v) is int and v >= 0 for v in marker[k]) and marker[k][-1] == 0o700
+                for k in ('parent', 'directory')), 'issue_assessment', 'assessment marker association differs')
+            owner = read_artifact(namespace, marker['owner'])
+            admission.fields(owner, 'issue original owner', ('version', 'kind', 'plan', 'repository', 'request',
+                'logical_run', 'occurrence', 'execution_fingerprint', 'root_run_id', 'native_plan_identity', 'package', 'provenance'))
+            admission.require(admission.digest(owner) == key, 'issue_assessment', 'assessment owner key differs')
+            prepared = db.execute("SELECT id,kind,input,state,result FROM operations WHERE kind='issue_prepare_binding'").fetchall()
+            admission.require(len(prepared) == 1, 'issue_assessment', 'assessment compiler owner missing')
+            plan = read_artifact(namespace, prepared[0][4])
+            run = issue_identity(plan)
+            admission.require(prepared[0][:4] == (admission.digest(['issue_prepare_binding', run]), 'issue_prepare_binding',
+                plan['fingerprint'], 'complete') and path.stem == hashlib.sha256(run.encode()).hexdigest(),
+                'issue_assessment', 'assessment compiler operation differs')
+            original_owner = db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',
+                (admission.digest(['issue_original_owner', plan['fingerprint']]),)).fetchone()
+            source = db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',
+                (admission.digest(['issue_original_capture', plan['fingerprint']]),)).fetchone()
+            admission.require(original_owner is not None and original_owner[1:] == ('issue_original_owner',
+                admission.digest(owner), 'complete', marker['owner']) and source is not None,
+                'issue_assessment', 'original authenticated owner/capture missing')
+            original = read_artifact(namespace, source[4])
+            scope = installed_issue_journal._H.journal(original)
+            admission.require(source[1:4] == ('issue_original_capture', admission.digest([owner, original]), 'complete')
+                and original['attempted'] and owner['version'] == 1 and owner['kind'] == 'issue-alternatives-original-owner'
+                and owner['plan'] == plan['fingerprint'] and owner['logical_run'] == run
+                and owner['repository'] == plan['repository'] and owner['request'] == admission.digest(plan['issue_request'])
+                and owner['occurrence'] == plan['tasks'][0]['id'] and owner['execution_fingerprint'] == plan['execution_fingerprint']
+                and re.fullmatch('[0-9a-f]{32}', owner['root_run_id'])
+                and owner['native_plan_identity'] == original['workflow']['expected_identity']
+                and owner['package'] == original['binding']['identity']
+                and owner['provenance'] == {'version': 1, 'request_id': scope['request_id'], 'request_digest': scope['request_digest'],
+                    'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest(),
+                    'source_digest': scope['original_digest'], 'host_digest': scope['host_digest'], 'skill': scope['skill'],
+                    'purpose': 'workflow'} and original['issue']['logical_run'] == run
+                and original['issue']['request_document_sha256'] == owner['request'],
+                'issue_assessment', 'assessment original capture association differs')
+            journal = installed_issue_journal._H.read(namespace, 'issue-original-attempts/' + original['issue']['nonce'] + '.json')
+            admission.require(journal == original, 'issue_assessment', 'original assessment journal changed')
+            restore_rows = [dict(zip(('id', 'kind', 'input', 'state', 'result'), values)) for values in db.execute(
+                'SELECT id,kind,input,state,result FROM operations WHERE kind=? ORDER BY rowid', (_CODEC.KIND,))]
+            _CODEC.chain(restore_rows, owner=owner, marker=marker, marker_reference=row[4],
+                namespace=original['issue']['namespace'], read=lambda reference: read_artifact(namespace, reference))
+            matches.append({'plan': plan, 'owner': owner, 'marker': marker, 'marker_reference': row[4], 'run_path': path, 'original': original})
+    admission.require(len(matches) == 1, 'issue_assessment', 'assessment requires exactly one original owner')
+    return matches[0]
+
+
+def check(db, key, namespace, read_artifact, issue_identity):
+    bound = binding(namespace, key, read_artifact, issue_identity)
+    expected = {'suite': admission.SUITE, 'kind': 'alignment_state', 'logical_run': 'issue',
+                'subject': 'repository:' + bound['plan']['repository'], 'scope': 'whole-problem'}
+    admission.require(dict(db.execute('SELECT key,value FROM meta')) == expected,
+                      'issue_assessment', 'assessment metadata differs from its original owner')
+    def objects(connection):
+        return {(kind, name, table): re.sub(r'\s+', ' ', sql.replace('IF NOT EXISTS ', '')).strip() if sql else None
+            for kind, name, table, sql in connection.execute('SELECT type,name,tbl_name,sql FROM sqlite_master')}
+    with closing(sqlite3.connect(':memory:')) as expected_db:
+        expected_db.executescript(alignment.SCHEMA + ';' + alignment.ANSWERS)
+        admission.require(objects(db) == objects(expected_db), 'issue_assessment', 'assessment schema differs')
+    return bound
+
+
+def _codec():
+    import types
+    source = installed_issue_journal._ROOT / 'workflows/helpers/prfix/issue_restore.py'
+    module = types.ModuleType('_issue_assessment_restore_codec')
+    exec(compile(source.read_bytes(), str(source), 'exec'), module.__dict__)
+    return module
+
+
+_CODEC = _codec()
+
+
+def restore_stage(namespace, manifest, read_artifact, issue_identity, write_artifact):
+    """Issue authority only inside the verified, empty-target restore staging tree.
+
+    Caller has verified every source and copied-store hash before this function;
+    these directories are still unpublished and cannot have active helper writers.
+    Original markers/owner/journal stay untouched. New authority is appended to the
+    existing protocol journal, atomically with its ordinary proof artifacts.
+    """
+    import os
+    import stat
+    namespace = Path(namespace)
+    for directory in sorted((namespace / 'issue-assessments').glob('*')):
+        key = directory.name
+        bound = binding(namespace, key, read_artifact, issue_identity)
+        owner, marker = bound['owner'], bound['marker']
+        original_namespace = bound['original']['issue']['namespace']
+        prefix = 'mounted/' + owner['provenance']['workspace_digest'] + '/'
+        run = 'runs/' + bound['run_path'].name
+        assessment = marker['path'] + '/issue.alignment.sqlite'
+        # Hash the actual unpublished copies before the first authority write.
+        # A manifest-shaped claim cannot authorize a different database pair.
+        for local, kind in ((run, 'run'), (assessment, 'issue_assessment')):
+            record = manifest['stores'][prefix + local]
+            admission.require(record['store'] == kind and
+                hashlib.sha256((namespace / local).read_bytes()).hexdigest() == record['sha256'],
+                'issue_assessment', 'copied store differs from verified restore authority')
+        with closing(sqlite3.connect(bound['run_path'].as_uri() + '?mode=rw', uri=True, isolation_level=None)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                rows = [dict(zip(('id', 'kind', 'input', 'state', 'result'), row)) for row in db.execute(
+                    'SELECT id,kind,input,state,result FROM operations WHERE kind=? ORDER BY rowid', (_CODEC.KIND,))]
+                previous = _CODEC.chain(rows, owner=owner, marker=marker,
+                    marker_reference=bound['marker_reference'], namespace=original_namespace,
+                    read=lambda reference: read_artifact(namespace, reference))
+                def identity(path):
+                    value = os.stat(path, follow_symlinks=False)
+                    admission.require(stat.S_ISDIR(value.st_mode) and value.st_uid == os.getuid()
+                        and stat.S_IMODE(value.st_mode) == 0o700, 'issue_assessment', 'restored directory must be private and owned')
+                    return [value.st_dev, value.st_ino, value.st_uid, stat.S_IMODE(value.st_mode)]
+                proof = {'version': 1, 'kind': _CODEC.PROOF, 'key': key, 'owner': marker['owner'],
+                    'marker': bound['marker_reference'], 'namespace': original_namespace,
+                    'backup': write_artifact(namespace, manifest), 'previous': previous[0] if previous else None,
+                    'parent': identity(directory.parent), 'directory': identity(directory),
+                    'run_sha256': manifest['stores'][prefix + run]['sha256'],
+                    'assessment_sha256': manifest['stores'][prefix + assessment]['sha256']}
+                reference = write_artifact(namespace, proof)
+                row = {'id': _CODEC.operation(key, proof), 'kind': _CODEC.KIND,
+                       'input': admission.digest(proof), 'state': 'complete', 'result': reference}
+                # Decode before granting authority; no unchecked caller object becomes a receipt.
+                _CODEC.current([*rows, row], owner=owner, marker=marker,
+                    marker_reference=bound['marker_reference'], namespace=original_namespace,
+                    parent=proof['parent'], directory=proof['directory'],
+                    read=lambda reference: read_artifact(namespace, reference))
+                db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)', tuple(row.values()))
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise

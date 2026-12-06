@@ -178,7 +178,9 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
     if data is not None and len(data) > 1 << 20:
         raise ValueError("command input exceeds 1 MiB")
     # One existing command end, shared with a bounded child journal waiter.
-    deadline = time.monotonic() + timeout
+    from . import issue_deadline
+    deadline = min(time.monotonic() + timeout, issue_deadline.end() or float('inf'))
+    issue_deadline.remaining(timeout)
     if export_deadline:
         env = dict(os.environ if env is None else env)
         env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
