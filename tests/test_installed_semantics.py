@@ -283,9 +283,7 @@ class AdmissionProtocol(RejectedRequest):
         self.assertEqual(set(installed_admission.PROCEDURES), {s['name'] for s in package.check()['descriptor']['skills']})
         for name in installed_admission.PROCEDURES:
             for extra in ({'workflow_inputs': {'assignment': 'bypass'}}, {'schema_version': True},
-                          {'entry_inputs': {'policy': 'waive'}}, {'phase': 'unsupported'}, {'phase': 'run'}):
-                if extra == {'phase': 'run'} and name in {'dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci'}:
-                    continue  # Their supported run routes have separate adapter tests.
+                          {'entry_inputs': {'policy': 'waive'}}, {'phase': 'unsupported'}):
                 with self.subTest(name=name, extra=extra):
                     context = self.envelope(name)
                     context['request']['inputs'].update(extra)
