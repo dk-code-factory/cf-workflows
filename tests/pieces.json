@@ -5595,6 +5595,42 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-branch",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.BranchPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-manual",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.ManualPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.CompatibilityPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-optional-pr",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.WholeProblemPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

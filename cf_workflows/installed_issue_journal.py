@@ -21,6 +21,12 @@ exec(compile(helper_sources.read('issue_original', _ROOT), str(_SOURCE), 'exec')
 ENTRIES = _H.ENTRIES
 
 
+def applicable(context):
+    """Only repository targets use O1; the original PR presets retain PR state."""
+    return context.get('skill') in ENTRIES and admission.resolve_request(
+        context['request']['inputs']['request'])['pr'] is None
+
+
 def _publish(root, relative, value, *, previous=None):
     """Durable compare-and-publish under the caller's original workflows lock."""
     raw = _H.canonical(value)

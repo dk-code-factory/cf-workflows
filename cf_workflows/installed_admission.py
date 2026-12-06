@@ -52,7 +52,7 @@ def dispatch(context, engine, *, retained_root=None):
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])
     split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
-    issue = name in ('dk-issue-alternatives', 'dk-alternatives-review')
+    issue = name in ('dk-issue-alternatives', 'dk-alternatives-review', 'dk-pr-alternatives', 'dk-pr-review-alternatives')
     issue_fields = ('requirements', 'route') if issue else ()
     entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields))
     admission.require(phase == 'run' or not any(key in entry_inputs for key in split_fields),
@@ -76,7 +76,7 @@ def dispatch(context, engine, *, retained_root=None):
         if name in ('dk-commit-split', 'dk-pr-split'):
             from . import installed_splitting
             return installed_splitting.dispatch(context, engine, retained_root=retained_root)
-        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue', 'dk-issue-alternatives', 'dk-alternatives-review'), 'target.procedure',
+        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue', 'dk-issue-alternatives', 'dk-alternatives-review', 'dk-pr-alternatives', 'dk-pr-review-alternatives'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows
         return installed_workflows.dispatch(context, engine, retained_root=retained_root)
