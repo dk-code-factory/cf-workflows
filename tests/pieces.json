@@ -5638,6 +5638,47 @@
       "requires_engine": false
     },
     {
+      "id": "installed-review-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_incoming_default_retains_feedback_review_simplification_and_original_attempt",
+        "test_installed_review.PublicReview.test_incoming_review_retains_only_its_original_explicit_publication_grant"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-simplification-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_simplification_original_options_select_only_one_bundled_reviewer"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-reviewers-run-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_selected_reviewers_preserve_parallel_repeated_occurrences_and_scheduling"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-public-recovery-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_all_originals_restore_lookup_only_before_current_configuration",
+        "test_installed_review.PublicReview.test_foreign_writes_authority_custom_adapters_and_presets_refuse",
+        "test_installed_review.PublicReview.test_result_types_and_entry_authority_injuries_refuse",
+        "test_installed_review.PublicReview.test_read_only_entries_never_confer_readiness_or_simplifier_ordinary_coverage",
+        "test_installed_review.PublicReview.test_generated_hosts_have_each_original_wrapper_and_reentry"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [
