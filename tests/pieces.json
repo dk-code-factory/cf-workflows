@@ -5503,6 +5503,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "recovery-implicit-archive-parents",
+      "tier": "unit",
+      "selectors": [
+        "test_recovery_implicit_parents.ImplicitParents"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
