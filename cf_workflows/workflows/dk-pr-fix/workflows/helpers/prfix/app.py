@@ -901,7 +901,7 @@ def _preserve_submitted_findings(ledger, claim, report, round_number):
                 raise ReportContractError("checklist continuation rewrote original finding " + original["id"])
 
 
-def _reject_report(root, provider, ledger, plan, claim, assignment, report, agent, round_number, error):
+def _reject_report(root, provider, ledger, plan, claim, assignment, report, agent, round_number, error, *, _ordinary_applied=None):
     if claim["state"] not in {"claimed", "incomplete"}:
         raise ValueError("a rejected report cannot replace completed task coverage")
     if not continuation_current(root, provider, ledger, plan, claim, assignment):
@@ -911,7 +911,13 @@ def _reject_report(root, provider, ledger, plan, claim, assignment, report, agen
     reference = artifact(root, {"claim": claim["id"], "agent": agent, "round": round_number,
                                 "report": report, "contract_error": reason})
     encoded = canonical(report).decode()
+    result = {"claim": claim["id"], "complete": False, "agent": agent, "settled": False,
+            "feedback": {"checklist": assignment["task"]["checklist"], "prior_report": reference,
+                         "original_findings": assignment["findings"], "contract_error": reason},
+            "report": reference}
     with ledger.transaction():
+        if _ordinary_applied is not None:
+            _ordinary_applied.before_update()
         if ledger.db.execute("SELECT 1 FROM submissions WHERE claim_id=? AND round=?",
                              (claim["id"], round_number)).fetchone():
             raise ValueError("a rejected report conflicts with an accepted original round")
@@ -923,12 +929,11 @@ def _reject_report(root, provider, ledger, plan, claim, assignment, report, agen
                           (claim["id"], round_number, agent, encoded, reason))
         ledger.db.execute("UPDATE claims SET state='incomplete',agent=?,report=?,coverage='' WHERE id=?",
                           (agent, reference, claim["id"]))
+        if _ordinary_applied is not None:
+            _ordinary_applied.commit(result, reference)
     if round_number == 3:
         raise ValueError("report contract remains invalid after bounded same-session corrections")
-    return {"claim": claim["id"], "complete": False, "agent": agent, "settled": False,
-            "feedback": {"checklist": assignment["task"]["checklist"], "prior_report": reference,
-                         "original_findings": assignment["findings"], "contract_error": reason},
-            "report": reference}
+    return result
 
 
 def _assignment_contract(root, plan, task, claim):
@@ -957,13 +962,21 @@ def _assignment_contract(root, plan, task, claim):
     return assignment
 
 
-def accept(root, provider, ledger, plan, inputs):
+def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
     from .responses import check_feedback, retain_feedback, role as feedback_role
     validated = decided = None
     claim = _active(_claim(ledger, inputs["claim"]))
     task = _task(plan, claim["task"])
+    ordinary = None
+    if 'native_control' in task or 'agent' in task:
+        if _ordinary_applied is None:
+            raise ValueError('controlled acceptance remains HOLD pending native applied-evidence proof')
+        from . import ordinary_applied
+        ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
+    elif _ordinary_applied is not None:
+        raise ValueError('ordinary applied proof requires its original controlled task')
     assignment = _assignment_contract(root, plan, task, claim)
     agent = text(inputs.get("agent"), "opaque native agent reference")
     if not re.fullmatch(r"agent_[a-f0-9]{32}", agent):
@@ -1048,7 +1061,7 @@ def accept(root, provider, ledger, plan, inputs):
                 raise ReportContractError("feedback assessments: " + str(error)) from error
     except ReportContractError as error:
         return _reject_report(root, provider, ledger, plan, claim, assignment,
-                              report, agent, round_number, error)
+                              report, agent, round_number, error, _ordinary_applied=ordinary)
     if ledger.db.execute("SELECT 1 FROM report_rejections WHERE claim_id=? AND round=?",
                          (claim["id"], round_number)).fetchone():
         raise ValueError("a rejected original round requires a later same-session correction")
@@ -1086,8 +1099,14 @@ def accept(root, provider, ledger, plan, inputs):
     if decided is not None:
         # Recorded under the claim before it completes; a lost response replays the same row.
         decisions.retain(root, plan, claim["id"], assignment, decided, reference)
+    result = {"claim": claim["id"], "complete": complete, "agent": agent,
+            "settled": complete or not task["required"] and round_number == 3,
+            "feedback": {"checklist": task["checklist"], "prior_report": reference,
+                         "original_findings": assignment["findings"]}, "report": reference}
     coverage = _fingerprint(snapshot, task, ledger)
     with ledger.transaction():
+        if ordinary is not None:
+            ordinary.before_update()
         old = ledger.db.execute("SELECT agent,report FROM submissions WHERE claim_id=? AND round=?",
                                 (claim["id"], round_number)).fetchone()
         encoded = canonical(report).decode()
@@ -1100,12 +1119,11 @@ def accept(root, provider, ledger, plan, inputs):
         if complete:
             ledger.db.execute("INSERT OR IGNORE INTO accepted_reports VALUES(?,?,?,?,?,?)",
                               (reference, task["id"], task["kind"], coverage, agent, encoded))
+        if ordinary is not None:
+            ordinary.commit(result, reference)
     if (complete or settled_optional) and task["writes"]:
         writer_lease(root, plan["logical_run"], claim["id"], release=True)
-    return {"claim": claim["id"], "complete": complete, "agent": agent,
-            "settled": complete or not task["required"] and round_number == 3,
-            "feedback": {"checklist": task["checklist"], "prior_report": reference,
-                         "original_findings": assignment["findings"]}, "report": reference}
+    return result
 
 
 def turn_result(root, provider, ledger, plan, inputs):

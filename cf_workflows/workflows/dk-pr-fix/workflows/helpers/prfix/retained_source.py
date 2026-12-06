@@ -96,6 +96,11 @@ def _decode_owned(proof, before, port, mounted, contract_path):
                 rc.go_json(proof['current_run']) == rc.go_json(before))
     prefix = current(proof['current_run'], port)
     rc._sha(proof['capture_identity'])
+    return _decode_inventory(proof, before, mounted, contract_path, prefix)
+
+
+def _decode_inventory(proof, before, mounted, contract_path, prefix):
+    """Pure reconstruction after a fixed typed reader authenticated current."""
     inventory = _inventory(proof['source_manifest'])
     helper = proof['helper_capture']; rc._keys(helper, ('workflow', 'bundle', 'aliases'))
     rc._require(helper['workflow'] == before['original_action']['workflow'])
