@@ -281,3 +281,38 @@ projection, complete original call injuries and legacy/strict producer controls.
 They use real local preparation, Git, original compiler/assignment readers and
 SQLite with scripted remote capture only. They grant no controlled execution;
 the absolute preclaim HOLD and all B2b/B2s/B3 requirements remain.
+
+### Current-source public CI components
+
+The `current-ci-image-source-contract` (30s) and
+`current-ci-caller-deadline-contract` (10s) pure pieces bind the existing finite
+CI worlds, original request, helper derivation and raw deadline proof. Only the
+component's staged helper opts into `original-context-v1`; the shipped helper
+and historical 892388 fixtures retain their bytes and behavior. The staged
+source record includes the derived helper and ingress bytes before closure
+regeneration. Current consumed-source hashes describe this checkout; historical
+image and failed runtime receipts retain their original identities.
+
+`scripts/current_ci_image.py` is the unchanged offline producer for the verified
+seven-file current read image. `current-ci-image-content` (30s) requires its exact
+private receipt and actual read-only image content; `current-ci-engine-artifact-binding`
+(30s) separately checks the closed local CLI, guardians and immutable bundle.
+`scripts/current_ci_artifacts.py` accepts only the fixed shared CLI receipt and
+source archive and reuses that binary. These component artifacts do not change
+the shipped engine pin or establish a release.
+
+`current-public-ci-codex-success`, `current-public-ci-codex-five-cycle-failure`,
+`current-public-ci-codex-configured-exception` and `current-public-ci-claude-success`
+each retain a60s outer bound,45s original work,30s public dispatch and15s cleanup.
+Their actual execution needs separate approval and exact source/engine/image
+inputs; skipped or timed-out cases remain incomplete. The full five-cycle
+failure case is preserved. A failed first success attempt stays failed; source
+checks or a changed engine cannot retroactively qualify it.
+
+The component records paired monotonic/wall clocks at CLI/helper ingress and
+requires each raw helper end to fit the captured original root/CLI end. Every
+retained family snapshot participates, including missing-deadline failures. Full
+private source assets, SQLite/journals and original evidence survive failure
+and successful owned cleanup under the existing256MiB capture bound. The
+`installed-session-expired-work-alarm` (5s) piece proves that only the matching
+expired work alarm is drained; it adds no execution allowance.
