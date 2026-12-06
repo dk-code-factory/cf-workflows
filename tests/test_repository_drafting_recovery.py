@@ -325,14 +325,22 @@ class Snapshot(RepositoryFixture):
 
     def test_cross_cut_change_retries_and_unbound_or_mixed_ledgers_refuse(self):
         calls = []
-        def change(index):
-            calls.append(index)
-            if len(calls) == 1:
-                with Ledger(self.root, self.plan['logical_run'], None) as ledger:
-                    ledger.reserve('fixture', 'committed-after-cut', 4)
-        with patch.object(recovery, '_acquired', change):
-            recovery.backup(self.home, self.backup, attempts=2)
+        # This cross-cut case deliberately exercises supported concurrent WAL
+        # commits. Hold its writer before readers acquire their snapshots; do
+        # not attempt a DELETE-to-WAL mode change under a retained read lock.
+        with Ledger(self.root, self.plan['logical_run'], None, journal_mode='WAL') as writer:
+            self.assertEqual(writer.db.execute('PRAGMA journal_mode').fetchone()[0], 'wal')
+            def change(index):
+                calls.append(index)
+                if len(calls) == 1:
+                    writer.reserve('fixture', 'committed-after-cut', 4)
+            with patch.object(recovery, '_acquired', change):
+                recovery.backup(self.home, self.backup, attempts=2)
         self.assertEqual(calls, [0, 0])
+        relative = self.path.relative_to(self.home / recovery.SUITE_DIR)
+        with sqlite3.connect(self.backup / 'state' / relative) as copied:
+            self.assertEqual(copied.execute('SELECT operation FROM reservations').fetchall(),
+                             [('committed-after-cut',)])
         with Ledger(self.root, 'unbound', None) as ledger:
             ledger.reserve('fixture', 'unbound', 1)
         with self.assertRaises(recovery.RecoveryError):
