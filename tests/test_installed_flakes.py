@@ -137,7 +137,7 @@ class PublicFlakes(FlakesFixture):
 
     def test_outputs_cannot_invent_readiness_verification_or_waiver(self):
         for number,output in enumerate([
-            {'complete':True,'result':{'status':'blocked','authority':'none','waives':False}},
+            {'complete':True,'result':{'status':'incomplete','authority':'none','waives':False}},
             {'complete':True,'result':{'status':'complete','authority':'none','waives':True}},
             {'complete':True,'result':{'status':'complete','saved':True,'verified':True,'authority':'none','waives':False}},
             {'complete':True,'ready':True,'result':{'status':'complete','authority':'none','waives':False}},
@@ -155,7 +155,7 @@ class PublicFlakes(FlakesFixture):
             self.assertEqual(self.engine.calls['start'],1)
 
     def test_missing_evidence_settles_as_original_blocker_without_completion(self):
-        self.engine.outputs={'complete':False,'result':{'status':'blocked','authority':'none','waives':False,
+        self.engine.outputs={'complete':False,'result':{'status':'incomplete','authority':'none','waives':False,
             'blockers':['exact attempt logs unavailable']}}
         result=self.dispatch()
         self.assertEqual(result['status'],'settled',result)

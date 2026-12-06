@@ -10,7 +10,7 @@ refused. No write permission or CI waiver is introduced.
 
 The installed result preserves exactly `complete` and `result`. Gaps and bounded
 coverage remain visible inside the original result. A blocked evidence read is
-settled with `complete: false`; saved observations retain `verified: false`.
+settled with original `status: incomplete` and `complete: false`; saved observations retain `verified: false`.
 There is no invented application readiness output. The original graph still owns
 read-only evidence collection and checking of any native report.
 

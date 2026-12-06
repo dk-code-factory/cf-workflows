@@ -67,7 +67,7 @@ class FlakesTransport(_PublicWorkflowTransport):
         outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', ('complete', 'result'))
         value = outputs['result']
         admission.require(type(outputs['complete']) is bool and isinstance(value, dict) and
-            value.get('status') in ('complete', 'blocked') and
+            value.get('status') in ('complete', 'incomplete') and
             outputs['complete'] == (value['status'] == 'complete') and
             value.get('authority') == 'none' and value.get('waives') is False,
             'workflow_result.outputs', 'flakes must retain its original result and grant no waiver')
