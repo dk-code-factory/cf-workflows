@@ -48,7 +48,8 @@ def process_identity(pid):
         root = Path('/proc') / str(pid)
         fields = (root / 'stat').read_text().rsplit(')', 1)[1].split()
         return (pid, int(fields[19]), int(fields[3]), root.stat().st_uid)
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # An opened proc-stat fd can report ESRCH after the task is reaped.
         return None
 
 
@@ -65,7 +66,8 @@ def session_processes(owner):
                 # still reaps the controller itself below.
                 try:
                     fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):
+                    # The member can exit after its identity was observed.
                     continue
                 if fields[0] != 'Z':
                     members.append(identity)
