@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "required_runtime_acceptance_components",
+  "required": true,
+  "rows": [
+    {
+      "skill": "dk-pr-decisions",
+      "direct": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+      ],
+      "recovery": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+      ]
+    }
+  ]
+}

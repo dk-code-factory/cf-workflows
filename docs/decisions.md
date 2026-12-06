@@ -290,6 +290,30 @@ the default and authorized edit projections, original-attempt recovery,
 foreign restored presets/permissions and invalid or unreadable results. They
 do not execute the reconciliation helper, native session or publication.
 
+The separate `installed-decisions-recorded-engine` selector exercises the
+default public entry with actual native execution and installed helpers on
+both generated host packages. It uses the reviewed source-bound main-controller
+fixture: production controller, executor, worker, result and helper code run,
+while the container boundary invokes the real helpers locally and GitHub and
+the Codex app-server provider are scripted. It is not container/image or live
+provider conformance. One user-sourced decision must survive acceptance and
+private retention without `edit_pr` permission or any publication effect.
+The original root, native claim, report and helper results must remain after
+suite-state backup, deletion, restore and an owned controller restart.
+
+This E2E selector has a 420-second limit and a 120-second original-root bound
+per host. Its cold controller readiness bound is 30 seconds; the full-main
+fixture keeps its original 10-second default. It requires the immutable source-bound `CF_PLAN_ENGINE`,
+`CF_MAIN_CONTROLLER` and independently supplied
+`CF_MAIN_CONTROLLER_RECEIPT_SHA256`; optional `CF_MAIN_ARTIFACTS` retains actual
+identities and cleanup evidence. `CF_SUPPORT_ENGINE_TUPLE=engine393-v1` selects
+the explicitly fixed #393 source component, projecting its exact `0.2.19`
+engine metadata into the owned staged package closure. The suite's engine pin
+and release qualification stay unchanged. The default tuple checks the current
+package-build pin. Select directly with `PYTHONPATH=tests:. python3 -B -m
+unittest -v test_installed_decisions_engine.InstalledDecisionsEngine`; the
+unit/component piece runner refuses E2E selectors.
+
 ## What remains
 
 - The installed workflow runs the procedure as an engine-managed native session
@@ -301,10 +325,10 @@ do not execute the reconciliation helper, native session or publication.
   [current development engine pin](packaging.md#current-development-engine-pin);
   released runtime qualification remains pending. No local controller
   or launcher stands in. The inventory row stays `not_implemented`.
-- The public transport and existing helper procedure need exact current-engine
-  execution and original-attempt recovery qualification on each host. The
-  scripted-port checks above supply no released-runtime or native judgment
-  evidence.
+- The public transport and helper procedure still need qualification against
+  the final released engine and package closure on each host. The bounded
+  source component above does not qualify live native judgment, authorized
+  publication or the real container runtime.
 - The helper checks recency and authority, not meaning. Real native-session
   judgment, a user-supplied skill (#16, Agent Workflow
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139)) and
