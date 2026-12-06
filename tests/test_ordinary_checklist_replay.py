@@ -71,33 +71,62 @@ class OriginalChecklistReplay(unittest.TestCase):
         self.assertEqual(actual['outcome'],'completed');self.assertEqual(actual['result'],expected)
         self.assertEqual(before,self.snapshot(f))
 
+    def assert_receipt_injury_unknown_without_repair(self,injury):
+        f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
+        inner=next(r for r in f.rows('operations') if r['kind']==module.applied._KIND)
+        outer=next(r for r in f.rows('operations') if r['kind']=='native_accept')
+        with f.ledger.transaction():
+            if injury.endswith('-missing'):
+                f.ledger.db.execute('DELETE FROM operations WHERE id=?',((outer if injury.startswith('outer') else inner)['id'],))
+            elif injury.endswith('-uncertain'):
+                f.ledger.db.execute("UPDATE operations SET state='uncertain' WHERE id=?",((outer if injury.startswith('outer') else inner)['id'],))
+            elif injury.endswith('-input'):
+                f.ledger.db.execute("UPDATE operations SET input='foreign' WHERE id=?",((outer if injury.startswith('outer') else inner)['id'],))
+            elif injury=='inner-artifact':
+                f.ledger.db.execute('UPDATE operations SET result=? WHERE id=?',(f.core.artifact(h.repo,{'version':1}),inner['id']))
+            elif injury=='claim-state':f.ledger.db.execute("UPDATE claims SET state='superseded' WHERE id=?",(envelope['input']['claim'],))
+            elif injury=='claim-report':f.ledger.db.execute("UPDATE claims SET report='artifacts/foreign.json' WHERE id=?",(envelope['input']['claim'],))
+            else:
+                row=next(r for r in f.rows('submissions') if r['round']==1);row['round']=2
+                f.ledger.db.execute('INSERT INTO submissions('+','.join(row)+') VALUES('+','.join('?' for k in row)+')',tuple(row.values()))
+        before=self.snapshot(f)
+        with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc),\
+                f.core.Ledger(h.repo,f.plan['logical_run'],f.plan['pr']['url'],read_only=True) as ledger:
+            actual=module.recover(envelope,h.repo,ledger,f.plan,_actions_root=h.actions)
+            self.assertEqual(actual['outcome'],'unknown');self.assertNotEqual(actual['outcome'],'no_effect')
+            self.assertEqual(ledger.db.total_changes,0)
+        self.assertEqual(before,self.snapshot(f))
+
+
     def test_missing_partial_changed_receipts_claim_and_later_history_are_unknown_without_repair(self):
-        for injury in ('outer-missing','inner-missing','outer-uncertain','inner-uncertain','outer-input','inner-input',
-                       'inner-artifact','claim-state','claim-report','later-history'):
-            f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
-            inner=next(r for r in f.rows('operations') if r['kind']==module.applied._KIND)
-            outer=next(r for r in f.rows('operations') if r['kind']=='native_accept')
-            with f.ledger.transaction():
-                if injury.endswith('-missing'):
-                    f.ledger.db.execute('DELETE FROM operations WHERE id=?',((outer if injury.startswith('outer') else inner)['id'],))
-                elif injury.endswith('-uncertain'):
-                    f.ledger.db.execute("UPDATE operations SET state='uncertain' WHERE id=?",((outer if injury.startswith('outer') else inner)['id'],))
-                elif injury.endswith('-input'):
-                    f.ledger.db.execute("UPDATE operations SET input='foreign' WHERE id=?",((outer if injury.startswith('outer') else inner)['id'],))
-                elif injury=='inner-artifact':
-                    f.ledger.db.execute('UPDATE operations SET result=? WHERE id=?',(f.core.artifact(h.repo,{'version':1}),inner['id']))
-                elif injury=='claim-state':f.ledger.db.execute("UPDATE claims SET state='superseded' WHERE id=?",(envelope['input']['claim'],))
-                elif injury=='claim-report':f.ledger.db.execute("UPDATE claims SET report='artifacts/foreign.json' WHERE id=?",(envelope['input']['claim'],))
-                else:
-                    row=next(r for r in f.rows('submissions') if r['round']==1);row['round']=2
-                    f.ledger.db.execute('INSERT INTO submissions('+','.join(row)+') VALUES('+','.join('?' for k in row)+')',tuple(row.values()))
-            before=self.snapshot(f)
-            with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc),\
-                    f.core.Ledger(h.repo,f.plan['logical_run'],f.plan['pr']['url'],read_only=True) as ledger:
-                actual=module.recover(envelope,h.repo,ledger,f.plan,_actions_root=h.actions)
-                self.assertEqual(actual['outcome'],'unknown');self.assertNotEqual(actual['outcome'],'no_effect')
-                self.assertEqual(ledger.db.total_changes,0)
-            self.assertEqual(before,self.snapshot(f))
+        self.assert_receipt_injury_unknown_without_repair('outer-missing')
+
+    def test_replay_inner_missing_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('inner-missing')
+
+    def test_replay_outer_uncertain_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('outer-uncertain')
+
+    def test_replay_inner_uncertain_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('inner-uncertain')
+
+    def test_replay_outer_input_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('outer-input')
+
+    def test_replay_inner_input_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('inner-input')
+
+    def test_replay_inner_artifact_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('inner-artifact')
+
+    def test_replay_claim_state_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('claim-state')
+
+    def test_replay_claim_report_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('claim-report')
+
+    def test_replay_later_history_is_unknown_without_repair(self):
+        self.assert_receipt_injury_unknown_without_repair('later-history')
 
     def test_actual_message_identity_and_current_worker_injuries_never_replay_another_result(self):
         f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
