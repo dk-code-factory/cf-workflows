@@ -19,7 +19,7 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        'd5ae748fb1d43185352692df5d50acbd5267fab6343f719fee6b05ee5bafbf5d',
+        'df777f7c9c464ad1159022da9444e6e0e32d5f2b93076ab4b04f150648fb14df',
     'pkg/clirunner/cf_selected_native_loopback_test.go':
         '0eceba0f5b5874fc5a2d0686603b39592b3222366405c4d0a062d9594fd22f09',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
@@ -151,6 +151,7 @@ class SelectedStockNative(unittest.TestCase):
             print(json.dumps({'kind': 'cf-selected-stock-native-component-result-v1',
                 'required_child': child, 'consumed_uncertainty': unknown,
                 'component_tuple_sha256': digest(path), 'record': report}, sort_keys=True))
+            return report
 
 
 class SelectedStockNativeSingleSlot(unittest.TestCase):

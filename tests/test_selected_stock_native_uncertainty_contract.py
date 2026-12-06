@@ -74,11 +74,13 @@ class ConsumedEffectContract(unittest.TestCase):
                 with self.subTest(child=child), patch.dict(os.environ,
                         {'CF_SELECTED_NATIVE_TUPLE': str(path),
                          'CF_SELECTED_NATIVE_TUPLE_SHA256': component.digest(path)}, clear=True), \
-                        patch.object(component.SelectedStockNative, 'qualify') as original:
+                        patch.object(component.SelectedStockNative, 'qualify') as original, \
+                        patch.object(component, 'validate_report') as validate:
                     case = component.SelectedStockNativeConsumedEffect(
                         'test_codex_consumed_attempt_preserves_original_uncertainty')
                     case.qualify_uncertainty(child)
                     original.assert_called_once_with(case, child, True)
+                    validate.assert_called_once_with(original.return_value)
 
     def test_catalog_matches_finite_classes_and_engine_gates(self):
         from scripts.test_piece_catalog import index_tests, validate
@@ -87,10 +89,44 @@ class ConsumedEffectContract(unittest.TestCase):
         selected = {key: value for key, value in indexed.items()
                     if key.startswith(('test_selected_stock_native_uncertainty.',
                                        'test_selected_stock_native_uncertainty_contract.'))}
-        self.assertEqual(len(selected), 8)
+        self.assertEqual(len(selected), 10)
         catalog = json.loads((root / 'selected_stock_native_uncertainty_pieces.json').read_text())
         validate(catalog, selected)
         runtime = [row for row in catalog['pieces'] if row['tier'] == 'component']
         self.assertEqual(len(runtime), 2)
         self.assertTrue(all(row['requires_engine'] and row['timeout_seconds'] == 60
                             for row in runtime))
+
+    def test_terminal_failure_without_public_retry_ledger_keeps_original_hold(self):
+        report = self.report()
+        self.assertNotIn('uncertain_attempts', report['original_worker']['skill_evidence'])
+        component.validate_report(report)
+
+    def report(self):
+        worker = {'id': 'worker', 'session_id': 'session', 'skill_turn_uncertain': True,
+            'skill_active_message_id': 'message', 'remaining_turns': 7, 'task_turns': 8,
+            'skill_evidence': {'plan_id': 'skill', 'observations': []}}
+        message = {'id': 'message', 'worker_id': 'worker', 'task_attempt_id': 'attempt',
+            'execution_generation': 1, 'result': {'session_id': 'session'}, 'status': 'failed'}
+        return {'original_worker': worker, 'fresh_worker': copy.deepcopy(worker),
+            'original_message': message, 'fresh_message': copy.deepcopy(message),
+            'generation_before': 1, 'generation_after': 1, 'retry_error': 'original effect hold',
+            'gateway': {'counts': {'selected': 1}},
+            'gateway_after_retry': {'counts': {'selected': 1}},
+            'usage': {'summary': {'complete': False}}, 'usage_incomplete': True}
+
+    def test_report_identity_allowance_generation_requests_and_usage_injuries_refuse(self):
+        for injury in ('message', 'attempt', 'session', 'flag', 'budget',
+                       'generation', 'requests', 'usage', 'ledger'):
+            with self.subTest(injury=injury):
+                row = self.report()
+                if injury == 'message': row['fresh_message']['id'] = 'foreign'
+                elif injury == 'attempt': row['fresh_message']['task_attempt_id'] = 'foreign'
+                elif injury == 'session': row['fresh_worker']['session_id'] = 'foreign'
+                elif injury == 'flag': row['original_worker']['skill_turn_uncertain'] = False
+                elif injury == 'budget': row['fresh_worker']['remaining_turns'] = 8
+                elif injury == 'generation': row['generation_after'] = 2
+                elif injury == 'requests': row['gateway_after_retry']['counts']['selected'] = 2
+                elif injury == 'usage': row['usage']['summary']['complete'] = True
+                else: row['fresh_worker']['skill_evidence']['uncertain_attempts'] = ['invented']
+                with self.assertRaises(ValueError): component.validate_report(row)
