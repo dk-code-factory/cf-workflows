@@ -689,6 +689,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_control_contract.py",
       "reason": "Closed controlled source contract derive/parser with full staged-package reconstruction; no runtime or execution authority (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
+      "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
+      "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
     }
   ],
   "corrections": [
