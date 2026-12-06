@@ -19,7 +19,7 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        'd2f4455a4ce5de1309e71c16f0d603fc7342a5e8589712be84f7255884c6acb4',
+        '5527f798ad8ae86312925796fe6f1a7073624a21be798a92b358bb1a824f8c45',
     'pkg/clirunner/cf_selected_native_loopback_test.go':
         '0eceba0f5b5874fc5a2d0686603b39592b3222366405c4d0a062d9594fd22f09',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
