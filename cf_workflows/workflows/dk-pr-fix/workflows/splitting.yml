@@ -60,16 +60,36 @@ jobs:
     - question
     - approved
     uses: workflows/helper.yml
-    if: ${{ needs.build.outputs.result.operation or needs.approved.outputs.result.operation }}
+    if: ${{ needs.build.outputs.result.operation }}
     for-each:
-      items: ${{ needs.approved.outputs.result.items or needs.build.outputs.result.items }}
+      items: ${{ needs.build.outputs.result.items }}
       key: ${{ item.commit }}
       concurrency: 1
     with:
       operation: split_validate
       payload:
         plan: ${{ inputs.plan }}
-        operation: ${{ needs.approved.outputs.result.operation or needs.build.outputs.result.operation }}
+        operation: ${{ needs.build.outputs.result.operation }}
+        commit: ${{ item.commit }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  # Logical OR returns a boolean; each admitted path retains its own typed items.
+  validate_approved:
+    needs:
+    - build
+    - question
+    - approved
+    uses: workflows/helper.yml
+    if: ${{ needs.approved.outputs.result.operation }}
+    for-each:
+      items: ${{ needs.approved.outputs.result.items }}
+      key: ${{ item.commit }}
+      concurrency: 1
+    with:
+      operation: split_validate
+      payload:
+        plan: ${{ inputs.plan }}
+        operation: ${{ needs.approved.outputs.result.operation }}
         commit: ${{ item.commit }}
     secrets:
       github_token: ${{ secrets.github_token }}
@@ -79,6 +99,7 @@ jobs:
     - question
     - approved
     - validate
+    - validate_approved
     uses: workflows/helper.yml
     with:
       operation: split_apply
@@ -86,8 +107,18 @@ jobs:
         plan: ${{ inputs.plan }}
     secrets:
       github_token: ${{ secrets.github_token }}
-    if: ${{ (needs.build.outputs.result.operation or needs.approved.outputs.result.operation)
+    # The expression grammar gives AND precedence over OR without grouping.
+    if: ${{ needs.build.outputs.result.operation
       and needs.question.status != 'failed' and needs.question.status != 'needs_attention' and needs.question.status != 'canceled'
       and needs.approved.status != 'failed' and needs.approved.status != 'needs_attention' and needs.approved.status != 'canceled'
       and needs.validate.status != 'failed' and needs.validate.status != 'needs_attention'
-      and needs.validate.status != 'canceled' }}
+      and needs.validate.status != 'canceled'
+      and needs.validate_approved.status != 'failed' and needs.validate_approved.status != 'needs_attention'
+      and needs.validate_approved.status != 'canceled'
+      or needs.approved.outputs.result.operation
+      and needs.question.status != 'failed' and needs.question.status != 'needs_attention' and needs.question.status != 'canceled'
+      and needs.approved.status != 'failed' and needs.approved.status != 'needs_attention' and needs.approved.status != 'canceled'
+      and needs.validate.status != 'failed' and needs.validate.status != 'needs_attention'
+      and needs.validate.status != 'canceled'
+      and needs.validate_approved.status != 'failed' and needs.validate_approved.status != 'needs_attention'
+      and needs.validate_approved.status != 'canceled' }}
