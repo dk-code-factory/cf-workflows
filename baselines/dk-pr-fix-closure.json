@@ -721,6 +721,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_disposition.py",
       "reason": "Unwired fixed same-finalizer disposition continuation; sealed private authenticator, fresh joined engine proof, canonical writer exclusion and append-only restored physical bindings. No public operation or default activation."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
+      "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
+      "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
     }
   ],
   "corrections": [
