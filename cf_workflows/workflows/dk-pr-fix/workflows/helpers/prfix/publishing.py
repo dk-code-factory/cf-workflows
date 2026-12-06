@@ -387,7 +387,7 @@ def publication_execute(root, provider, ledger, plan, inputs):
     return {"id": saved["id"], "receipt": result}
 
 
-def audience_scope(root, provider, ledger, plan, operation, inputs):
+def audience_scope(root, provider, ledger, plan, operation, inputs, *, snapshot=None):
     """Bind ordinary retained task operations to one immutable public intent."""
     from . import app
     from .prepare import CHECKLIST
@@ -402,7 +402,7 @@ def audience_scope(root, provider, ledger, plan, operation, inputs):
         "assignment": "Review the exact public intent in payload for its audience. Return a source-backed checklist and audience={fingerprint,suitable,evidence}. Do not publish or change the payload."}
     active = {**plan, "tasks": [task]}
     observed = dict(inputs)
-    snapshot = app._snapshot(root, provider, plan)
+    snapshot = snapshot if snapshot is not None else app._snapshot(root, provider, plan)
     for source in saved["intent"]["sources"]:
         _source(root, provider, ledger, plan, source, snapshot=snapshot)
     if operation == "claim":

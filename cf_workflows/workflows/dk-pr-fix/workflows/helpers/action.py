@@ -245,6 +245,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
     evidence = checkpoint.get("evidence", {})
     valid = evidence.get("operation") == ident and evidence.get("input") == fingerprint
     publication_validated = False
+    current_snapshot = None
     if valid and evidence.get("artifact"):
         value = _retained_result(root, evidence["artifact"])
         expected = value["result"]
@@ -271,6 +272,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
         valid = retained["state"] != "superseded"
         if valid and retained["state"] not in {"complete", "optional_failed"}:
             current = app._snapshot(root, provider, plan)
+            current_snapshot = current
             if assignment["task"]["writes"]:
                 from prfix.core import verify_writer_lease
                 verify_writer_lease(root, plan["logical_run"], retained["id"])
@@ -299,7 +301,7 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
             from prfix.publishing import audience_scope
             from prfix.publication import PublicationError
             try:
-                audience_scope(root, provider, ledger, plan, operation, inputs)
+                audience_scope(root, provider, ledger, plan, operation, inputs, snapshot=current_snapshot)
             except (ValueError, KeyError, TypeError, PublicationError):
                 valid = False
     if valid and operation == "completion":
