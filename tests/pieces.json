@@ -5767,6 +5767,33 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_initial_observation.FirstObservation"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation-controller",
+      "tier": "component",
+      "selectors": [
+        "test_first_observation_controller.FirstObservationController"
+      ],
+      "timeout_seconds": 45,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-workflow-first-observation-fixture",
+      "tier": "unit",
+      "selectors": [
+        "test_first_observation_fixture_contract.PlaintextProbeContract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

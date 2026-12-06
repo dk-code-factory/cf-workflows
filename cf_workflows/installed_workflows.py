@@ -161,13 +161,13 @@ class _PublicWorkflowTransport(SemanticTransport):
             return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
         return self.observe(workflow, found['retained'])
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _initial=False):
         run = self._projection(run)
         run_id = run['run_id']
         # A capable bridge waits inside this caller's existing request instead
         # of repeatedly verifying an unchanged family on separate status reads.
         # Older bridges retain their original immediate observation behavior.
-        observe_status = getattr(self.engine, 'wait_workflow_status', None)
+        observe_status = None if _initial else getattr(self.engine, 'wait_workflow_status', None)
         if not callable(observe_status):
             observe_status = self.engine.workflow_status
             status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
@@ -266,7 +266,9 @@ class _PublicWorkflowTransport(SemanticTransport):
                     return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
             else:
                 return self.lookup(workflow)
-            return self.observe(workflow, run)
+            # Admission is durable before this first observation. Return the
+            # actual current root promptly; a later original lookup may wait.
+            return self.observe(workflow, run, _initial=True)
 
 
 class FeedbackReadTransport(_PublicWorkflowTransport):
@@ -355,10 +357,10 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
         self.caller_end_ns()
         return super().execute(prepared)
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _initial=False):
         # Both first observation and lookup supply the SAME checked original.
         self._repository_workflow = workflow
-        return super().observe(workflow, run)
+        return super().observe(workflow, run, _initial=_initial)
 
     def _outputs(self, result):
         from . import installed_drafting

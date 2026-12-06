@@ -32,6 +32,11 @@ class WorkflowWait(Fixture):
         self.end = time.clock_gettime_ns(time.CLOCK_MONOTONIC) + 30_000_000_000
         self.context['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
             'end_ns': self.end, 'scope': copy.deepcopy(self.context['scope'])}
+        # These controls qualify original lookup observation. Admission now
+        # returns one independently checked status; it must not consume a wait.
+        self.assertEqual(self.dispatch()['status'], 'complete')
+        self.engine.calls.clear()
+        self.engine.calls['start'] = 1
 
     dispatch = fixture.FeedbackRead.dispatch
 

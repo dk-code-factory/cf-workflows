@@ -51,7 +51,14 @@ operations are outside this onboarding piece.
 
 ## Feedback read adapter (workflow-result API dependency)
 
-Enclosing-workflow observation uses `wait_workflow_status(workflow, run_id)`
+After one durable original admission, the first public response reads the
+authenticated current workflow status once, then independently reads its result
+and final gates. A running original root can return genuine `waiting` before
+the foreground command ends. This does not change its retained execution end,
+start another root, or turn a canceled/failed command into a pending response.
+Repository draft output proof and issue disposal rules apply to this first read.
+
+Later original lookup observation uses `wait_workflow_status(workflow, run_id)`
 when the engine bridge exposes it. The wait uses the original caller context
 and the same retained workflow and root; it carries no duration, cursor or new
 execution allowance. An older bridge keeps its immediate `workflow_status`
