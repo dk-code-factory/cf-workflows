@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "kind": "offline-description-component-results",
+  "consumer_commit": "0fe9fa134833aa40fe0dd5836d4ebb807313bde3",
+  "release_qualification": false,
+  "suite_version": "0.1.1",
+  "component_engine": "1f3c991604866064df7b1d4b0d818578b365bd68",
+  "component_source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9",
+  "boundary_scope": "scripted provider and GitHub; local actual helper boundary using reviewed authenticated controller; no image/stock-host/live/released-closure qualification",
+  "original_execution_seconds": 120,
+  "controller_setup_seconds": 30,
+  "completed_only_observation_seconds": 30,
+  "host_results": [
+    {
+      "host": "codex",
+      "result": "PASS",
+      "elapsed_seconds": 127.52,
+      "root": "1777aecca640b083b8a1a335c6a668b1",
+      "case": "installed-description-codex-recorded-engine",
+      "native_turns": 1,
+      "helper_executions": 9,
+      "max_helper_end_minus_original_ns": -2335,
+      "outputs": {
+        "complete": true,
+        "provisional": false,
+        "ready": false
+      },
+      "engine_sha256": "29b2f9afc50844cce9223a0f302dfda3ce18eac031fa2cbd2cfcc6c280595107",
+      "controller_sha256": "fc55e53522cbaaa6ee18bb2fdac976983ba5e30494a12434181fab21e260cadf",
+      "package_snapshot_sha256": "b1b45528ea6ce22fb184dace0aca6db80136dee1bcc22041385564fdbdba9338",
+      "run_count_before_restore": 18,
+      "run_count_after_observation": 18,
+      "original_durable_deadline": {
+        "version": 1,
+        "clock": "linux-clock-monotonic-v1",
+        "end_ns": 257879330791567,
+        "boot_id": "89141a20-c3be-4021-a16b-859052e72b9e"
+      },
+      "startup": [
+        {
+          "elapsed_seconds": 0.05067899898858741,
+          "controller_cpu_seconds": 0.0,
+          "pid": 3989792,
+          "owner": [
+            3989792,
+            25775928,
+            3989792,
+            1000
+          ],
+          "ready_allowance_seconds": 30
+        },
+        {
+          "elapsed_seconds": 17.250294877012493,
+          "controller_cpu_seconds": 30.9,
+          "pid": 4010633,
+          "owner": [
+            4010633,
+            25786338,
+            4010633,
+            1000
+          ],
+          "ready_allowance_seconds": 30
+        }
+      ],
+      "cleanup": "owned_controller_stopped",
+      "receipt_path": "/extra/dkropachev/tmp/cf-closeout-description-1f3-20261205/codex-pass-receipt.json",
+      "receipt_sha256": "8012f9a836ea65aadbafb754cde38d0a75fbcee41955fc8082c1b1d8f7a295ac",
+      "log_sha256": "d279c732c06a07904c16cb3ccdfb38caff3de659b7648370f866aa2173dbe973",
+      "reentry_restart_generated_readonly_restore": "PASS; unchanged accepted draft, claims, helper/native observations and durable original end"
+    },
+    {
+      "host": "claude",
+      "result": "PASS",
+      "elapsed_seconds": 130.228,
+      "root": "bb73aacbd22180289259b19842363f15",
+      "case": "installed-description-claude-recorded-engine",
+      "native_turns": 1,
+      "helper_executions": 9,
+      "max_helper_end_minus_original_ns": -2266,
+      "outputs": {
+        "complete": true,
+        "provisional": false,
+        "ready": false
+      },
+      "engine_sha256": "29b2f9afc50844cce9223a0f302dfda3ce18eac031fa2cbd2cfcc6c280595107",
+      "controller_sha256": "fc55e53522cbaaa6ee18bb2fdac976983ba5e30494a12434181fab21e260cadf",
+      "package_snapshot_sha256": "273b89c031aa20c37b4ed56119ab130361f0d7e93e9b3a183c33332fd32ca71b",
+      "run_count_before_restore": 18,
+      "run_count_after_observation": 18,
+      "original_durable_deadline": {
+        "version": 1,
+        "clock": "linux-clock-monotonic-v1",
+        "end_ns": 258114818871759,
+        "boot_id": "89141a20-c3be-4021-a16b-859052e72b9e"
+      },
+      "startup": [
+        {
+          "elapsed_seconds": 0.05058987298980355,
+          "controller_cpu_seconds": 0.0,
+          "pid": 4039919,
+          "owner": [
+            4039919,
+            25799476,
+            4039919,
+            1000
+          ],
+          "ready_allowance_seconds": 30
+        },
+        {
+          "elapsed_seconds": 17.247496327996487,
+          "controller_cpu_seconds": 29.51,
+          "pid": 4060514,
+          "owner": [
+            4060514,
+            25810209,
+            4060514,
+            1000
+          ],
+          "ready_allowance_seconds": 30
+        }
+      ],
+      "cleanup": "owned_controller_stopped",
+      "receipt_path": "/extra/dkropachev/tmp/cf-closeout-description-1f3-20261205/claude-pass-receipt.json",
+      "receipt_sha256": "1a0029ac0bc3f0e4de5b24aea9c42bb2284ac3525301d66492fbb26d487c047b",
+      "log_sha256": "6f8c86c16bb0630be2f7835342f5c70d6344152403f6e8aa39f3da2e5b8346c3",
+      "reentry_restart_generated_readonly_restore": "PASS; unchanged accepted draft, claims, helper/native observations and durable original end"
+    }
+  ],
+  "retained_failures": [
+    {
+      "path": "/extra/dkropachev/tmp/cf-closeout-description-1f3-20261205/codex-first-failure.json",
+      "sha256": "09d217571d879f8cb6601ee55aa11543e4354b684a387e4aa5cc1aa3b3389d2d",
+      "consumer_commit": "d4ffd9e8b5e1983c73bc01ff1aa69054588bc748",
+      "root": "62c441d1c6c1af5d685d92dee3f48044",
+      "cause": "Description fixture compared all raw action context fields, but deadline scope intentionally excludes execution_fingerprint and credential_refs. Original production encoder preserves that documented closure. Fixture fails before any helper execute/native turn.",
+      "result": "FAIL",
+      "log_sha256": "51de22a9ebea3eacf51c9b17f1501b842d19b6c23a106c69edd4fa4a94fec650"
+    },
+    {
+      "path": "/extra/dkropachev/tmp/cf-closeout-description-1f3-20261205/codex-scope-fixed-failure.json",
+      "sha256": "a27cdc8594a19f1795c71aaba4f99712f414bc50e3978ab87c08cffdb4f2157e",
+      "consumer_commit": "27a520fddc334b6719fc1e8f548f0db1c7ab2018",
+      "root": "f7a98c1680487561abfaf8320403d3bd",
+      "cause": "Original root completed and same-root reentry passed; generated readonly backup/restore succeeded and controller cold restart became ready. Subsequent observation attempted to reuse original expired caller end (7.532 seconds after it), so fixture refused before dispatch. No root end refresh or post-deadline helper execution was attempted.",
+      "result": "FAIL",
+      "log_sha256": "01776984d15d22dca343ecc1fa228bd70527320f2b45f505dcec0f8edf88f825"
+    }
+  ]
+}

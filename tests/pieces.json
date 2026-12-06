@@ -5755,6 +5755,33 @@
       "requires_engine": false
     },
     {
+      "id": "installed-description-fixture-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description_engine.DescriptionFixtureIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_description_engine.InstalledDescriptionEngine.test_codex_original_description_native_result_and_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-description-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_description_engine.InstalledDescriptionEngine.test_claude_original_description_native_result_and_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [
