@@ -184,6 +184,8 @@ name: cf-workflows:dk-pr-fix
         value: ${{ jobs.completion.outputs.result.provisional.provisional }}
       clean_review:
         value: ${{ jobs.completion.outputs.result.clean_review }}
+      repository_drafting:
+        value: ${{ jobs.completion.outputs.result.repository_drafting }}
 jobs:
   request:
     uses: workflows/helper.yml

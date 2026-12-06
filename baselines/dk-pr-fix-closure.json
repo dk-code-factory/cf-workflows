@@ -681,6 +681,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_controls.py",
       "reason": "Closed mounted occurrence-control source validation and inspection-only preclaim HOLD (#12/#16); no upstream counterpart (docs/semantic.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_drafting_read.py",
+      "reason": "Fixed original-source repository draft proof reader, with kernel-enforced child read-only WAL access and canonical accepted-report joins (docs/drafting.md)."
     }
   ],
   "corrections": [

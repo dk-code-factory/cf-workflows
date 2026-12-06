@@ -28,7 +28,7 @@
     "coverage",
     "completion"
   ],
-  "original_contract_sha256": "494713ecd7300aae7e71eb84a006bcfd3e1c365db3816cb113c05dc258d35948",
+  "original_contract_sha256": "9f52daabb4b91f9ca468fd0169a4e65b718cc514ba8db15f8fdc104330a8192b",
   "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
   "files": {
     "README.md": "de30f2f99ee2c386983d9eb895848694aee4f71ac3b675a771734f2c6fb80f4a",
