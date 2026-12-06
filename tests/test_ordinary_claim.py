@@ -179,16 +179,21 @@ class OrdinaryClaim(unittest.TestCase):
         import action
         class ReachedOriginalClaim(Exception):pass
         seen=[];port=self.f.f.port(operation='claim')
-        payload={k:v for k,v in self.inputs.items() if k!='_operation'}
-        def original_claim(root,provider,ledger,plan,inputs,**kwargs):
+        payload={k:self.inputs[k] for k in ('plan','task','turns')}
+        payload.update(cycle=1,publication='')
+        envelope={'protocol':'action-v1','phase':'execute','context':port._context,
+            'runtime_owner':port._owner,'task_state':port._descriptor,
+            'input':{'operation':'claim','payload':payload},
+            'caller_deadline':{'version':1,'clock':'linux-clock-monotonic-v1','end_ns':port._caller_end_ns,
+                'scope':{'phase':'execute','context':{k:v for k,v in port._context.items()
+                    if k not in ('execution_fingerprint','credential_refs')},'runtime_owner':port._owner}}}
+        def original_claim(port,root,request,controls,ledger,plan,inputs,**kwargs):
             seen.append(copy.deepcopy(inputs));raise ReachedOriginalClaim()
-        with patch.object(action,'app',self.module.app), \
+        with patch.object(action,'app',self.module.app),patch.object(action,'Ledger',self.core.Ledger), \
                 patch.object(action,'__file__',str(self.f.f.actions/'helpers/action.py')), \
-                patch.object(self.module.app,'prepare_claim',side_effect=original_claim):
+                patch.object(self.module,'claim',side_effect=original_claim):
             with self.assertRaises(ReachedOriginalClaim):
-                action.handle('invoke',{'protocol':'action-v1','phase':'execute',
-                    'context':port._context,'input':{'operation':'claim','payload':payload}},
-                    self.f.f.repo,self.f.provider)
+                action.handle('invoke',envelope,self.f.f.repo,self.f.provider)
         self.assertEqual(seen,[self.inputs])
         self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
 

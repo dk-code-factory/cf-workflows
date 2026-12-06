@@ -28,11 +28,29 @@ def verify_closure(root, plan, execution_fingerprint):
         raise ValueError("prepared helper closure differs before dispatch")
 
 
+def _ordinary_module():
+    # Fixed sibling code from the already closure-verified app package.
+    return __import__(app.__package__+'.ordinary_action',fromlist=['ordinary_action'])
+
+
+def _ordinary_binding(port):
+    return port is not None and type(port) is _ordinary_module().ActionBinding
+
+
 def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None):
     if "target" in plan:
         raise ValueError("repository drafting plan is compiler-only; execution/status/disposal are not enabled")
     if plan.get("kind") == "issue-alternatives":
         raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
+    if _ordinary_binding(runtime_port):
+        ordinary=_ordinary_module();actions_root=Path(__file__).parent.parent
+        if operation=='claim':
+            return ordinary.claim(runtime_port,root,provider,ledger,plan,
+                {k:v for k,v in inputs.items() if k!='_operation'},actions_root=actions_root)
+        if operation=='native_accept':
+            wire={k:v for k,v in inputs.items() if k!='_operation'}
+            selected,turn_inputs=native_acceptance(wire)
+            return ordinary.accept(runtime_port,root,provider,ledger,plan,wire,selected,turn_inputs,actions_root=actions_root)
     audience = inputs.get("publication", "")
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
@@ -168,9 +186,12 @@ def _retained_result(root, reference):
 
 def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved, *, runtime_port=None):
     if saved and saved["state"] == "complete":
+        if _ordinary_binding(runtime_port):
+            return {"result":_ordinary_module().replay(runtime_port.port,root,ledger,plan,inputs,ident,fingerprint,
+                _actions_root=Path(__file__).parent.parent)}
         result = _retained_result(root, saved["result"])["result"]
         return {"result": result}
-    if saved and operation not in READ_ONLY:
+    if saved and operation not in READ_ONLY and not _ordinary_binding(runtime_port):
         # Recheck service proof at execution time. Reconciliation hooks
         # remain read-only, and unknown effects never authorize replay.
         observed = None
@@ -192,6 +213,8 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
             with ledger.transaction():
                 ledger.db.execute("DELETE FROM operations WHERE id=? AND state='uncertain'", (ident,))
         raise
+    if _ordinary_binding(runtime_port):
+        return _ordinary_module().completed(runtime_port,output)
     result = {"output": output, "evidence": {"operation": ident, "input": fingerprint}}
     reference = artifact(root, {"operation": ident, "input": fingerprint, "result": result})
     result["evidence"]["artifact"] = reference
@@ -356,6 +379,15 @@ def handle(operation, request, root=None, provider=None):
                 runtime_port = RuntimeComponentPort.from_engine_envelope(engine_envelope)
             except RuntimeUnavailable:
                 pass
+        ordinary_source=Path(__file__).parent/'prfix/ordinary_input_capsule.json'
+        if ordinary_source.exists() and operation in ('claim','native_accept'):
+            ordinary=_ordinary_module()
+            if phase=='execute':
+                runtime_port=ordinary.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint)
+            else:
+                outcome=ordinary.recover(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,
+                    checkpoint=request.get('checkpoint',{}).get('result',{}),_actions_root=Path(__file__).parent.parent)
+                return {**response,**outcome}
         if phase == "execute":
             outcome = _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved,
                                runtime_port=runtime_port)

@@ -132,9 +132,10 @@ class _Intent:
     original_claim_json: bytes
     base_json: bytes
     operation: str
-    def __init__(self,context,root,ledger,plan,inputs,claim,base,operation,*,_seal=None):
+    action_binding: object
+    def __init__(self,context,root,ledger,plan,inputs,claim,base,operation,action_binding=None,*,_seal=None):
         rc._require(_seal is _VALIDATED)
-        for field,value in (('context',context),('root',Path(root)),('ledger',ledger),('operation',operation)):
+        for field,value in (('context',context),('root',Path(root)),('ledger',ledger),('operation',operation),('action_binding',action_binding)):
             object.__setattr__(self,field,value)
         for field,value in (('binding_json',[plan,inputs]),('original_claim_json',claim),('base_json',base)):
             object.__setattr__(self,field,rc.go_json(value))
@@ -154,6 +155,9 @@ class _Intent:
         rc._require(not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
             (self.operation,'ordinary-applied-v1',core.digest(base),'complete',artifact))
+        if self.action_binding is not None:
+            from . import ordinary_action
+            ordinary_action.commit_accept(self.action_binding,self.context,artifact,result)
         self.context.finish()
 
 
@@ -189,7 +193,7 @@ def _validate(intent,root,ledger,plan,inputs,claim):
     intent.context.finish();return intent
 
 
-def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'),_timeout=2.0):
+def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'),_timeout=2.0,_action_binding=None):
     """Initial round0 only. Original checklist continuation remains held."""
     try:
         rc._require(type(port) is source.NativeAcceptPort and type(provider) is capture.GitHub and
@@ -198,6 +202,10 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
         rc._keys(inputs,('plan','claim','agent','report','round'))
         rc._require(type(inputs['round']) is int and inputs['round']==0 and
             inputs['plan']=='artifacts/'+core.digest(plan)+'.json' and core.read_artifact(root,inputs['plan'])==plan)
+        if _action_binding is not None:
+            from . import ordinary_action
+            ordinary_action._binding(_action_binding,root,ledger,'native_accept')
+            rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=source.read(port,_actions_root=_actions_root,_timeout=_timeout)
         with capture._read_deadline(context.deadline):
             claim=app._active(app._claim(ledger,inputs['claim']));task=app._task(plan,claim['task'])
@@ -257,7 +265,7 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
             rc._require(claim['state']=='claimed' and not claim['agent'] and
                 not ledger.db.execute('SELECT 1 FROM submissions WHERE claim_id=?',(claim['id'],)).fetchone() and
                 not ledger.db.execute('SELECT 1 FROM report_rejections WHERE claim_id=?',(claim['id'],)).fetchone())
-            intent=_Intent(context,root,ledger,plan,inputs,claim,base,operation,_seal=_VALIDATED)
+            intent=_Intent(context,root,ledger,plan,inputs,claim,base,operation,_action_binding,_seal=_VALIDATED)
             result=app.accept(root,provider,ledger,plan,inputs,_ordinary_applied=intent)
             context.finish()
             saved=ledger.db.execute('SELECT result FROM operations WHERE id=?',(operation,)).fetchone()

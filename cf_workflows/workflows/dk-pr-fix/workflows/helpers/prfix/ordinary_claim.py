@@ -39,9 +39,10 @@ class _Intent:
     operation: str
     input_identity: str
     record_reference: str
+    action_binding: object
 
     def __init__(self, context, root, ledger, plan, task, inputs, assignment, snapshot,
-                 projection, operation, input_identity, record_reference, *, _seal=None):
+                 projection, operation, input_identity, record_reference, action_binding=None, *, _seal=None):
         rc._require(_seal is _VALIDATED)
         object.__setattr__(self, 'context', context);object.__setattr__(self, 'ledger', ledger)
         object.__setattr__(self, 'root', Path(root))
@@ -54,6 +55,7 @@ class _Intent:
         object.__setattr__(self, 'operation', operation)
         object.__setattr__(self, 'input_identity', input_identity)
         object.__setattr__(self, 'record_reference', record_reference)
+        object.__setattr__(self, 'action_binding', action_binding)
 
     def snapshot(self):
         return rc.strict_json(self.snapshot_json)
@@ -81,6 +83,10 @@ class _Intent:
             not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
             (self.operation,'ordinary-claim-source-v1',self.input_identity,'complete',self.record_reference))
+        if self.action_binding is not None:
+            from . import ordinary_action
+            record=core.read_artifact(self.root,self.record_reference)
+            ordinary_action.commit_claim(self.action_binding,self.context,self.record_reference,record['result'])
         # An owner/source change here rolls back both the original claim and
         # receipt. Its earlier original reservation remains historical.
         self.context.finish()
@@ -96,7 +102,7 @@ def _validate(intent, root, ledger, plan, task, inputs):
 
 
 def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
-          _actions_root=Path('/actions'), _timeout=2.0):
+          _actions_root=Path('/actions'), _timeout=2.0, _action_binding=None):
     """Join one original controlled reviewer to the original application claim.
 
     This private source component is not called by action.dispatch. Existing
@@ -112,6 +118,10 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
         rc._require(inputs['payload']=={} and inputs['_operation']==core.digest([plan['logical_run'],'claim',port._context['operation_key']]) and
                     inputs['plan']=='artifacts/'+core.digest(plan)+'.json' and
                     core.read_artifact(root,inputs['plan'])==plan and ledger.logical_run==plan['logical_run'])
+        if _action_binding is not None:
+            from . import ordinary_action
+            ordinary_action._binding(_action_binding,root,ledger,'claim')
+            rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)
         with capture._read_deadline(context.deadline):
             occurrence=context.occurrence(inputs['task']);task=app._task(plan,inputs['task'])
@@ -208,7 +218,7 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
             # Its operations association is written in the original claim tx.
             reference=core.artifact(root,record)
             intent=_Intent(context,root,ledger,plan,task,inputs,assignment,snapshot,projection,
-                           operation,identity,reference,_seal=_VALIDATED)
+                           operation,identity,reference,_action_binding,_seal=_VALIDATED)
             result=app.prepare_claim(root,provider,ledger,plan,inputs,_ordinary_claim=intent)
             rc._require(result==expected_result)
             context.finish()
