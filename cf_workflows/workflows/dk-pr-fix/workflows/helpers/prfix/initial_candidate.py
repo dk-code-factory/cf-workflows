@@ -48,6 +48,10 @@ def supports(plan, task, inputs):
             and not inputs.get("publication"))
 
 
+def original_prompt(task):
+    return task["assignment"] + "\nReturn the exact structured report contract and checklist."
+
+
 def render(assignment, *, turns):
     """Render the actual miss delivery, or decline unsupported assignment context.
 
@@ -69,5 +73,5 @@ def render(assignment, *, turns):
     value["task"].pop("assignment_contract", None)
     value["payload_contract"] = CONTRACT
     return {"definition": assignment["task"]["definition"], "turns": turns,
-            "prompt": assignment["task"]["assignment"] + "\nReturn the exact structured report contract and checklist.",
+            "prompt": original_prompt(assignment["task"]),
             "task_input": value}

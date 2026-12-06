@@ -663,7 +663,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         ledger.reserve("ci-repair:" + str(cycle), key, plan["limits"]["ci_repairs_per_cycle"])
         assignment["ci"] = bounded_json(latest["result"])
         reference = artifact(root, assignment)
-    prompt = candidate["prompt"] if candidate is not None else task["assignment"] + "\nReturn the exact structured report contract and checklist."
+    prompt = candidate["prompt"] if candidate is not None else initial_candidate.original_prompt(task)
     task_input = candidate["task_input"] if candidate is not None else assignment
     if len(prompt.encode()) + len(canonical(task_input)) > 900 << 10:
         raise ValueError("assignment exceeds native prompt allowance")

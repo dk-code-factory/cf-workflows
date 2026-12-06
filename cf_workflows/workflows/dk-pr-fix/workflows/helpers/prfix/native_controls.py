@@ -245,3 +245,84 @@ def validate_task(task, root=PACKAGE):
     require('agent' in task and 'native_control' in task, 'native control marker is missing')
     require(task['native_control'] == project(task, task['agent'], root), 'native control task marker differs')
     return task['native_control']
+
+
+def _associate_call(plan, task, assignment, call, inputs):
+    """Compare original producer values only; authenticate no capture or history.
+
+    Legacy keeps the complete original procedure context. Only the existing
+    strict renderer owns its declared internal metadata projection.
+    """
+    from . import initial_candidate, runtime_controls
+    from .core import ARTIFACT
+    try:
+        require(all(type(value) is dict for value in (plan, task, assignment, call, inputs)))
+        runtime_controls.go_json(assignment)
+        runtime_controls.go_json(call)
+        require(set(call) == {'plan', 'claim', 'mode', 'definition', 'agent', 'prompt',
+                              'task_input', 'round', 'publication', 'turns'})
+        require(initial_candidate.FIELDS <= set(assignment))
+        matches = [row for row in plan['tasks'] if row['id'] == task['id']]
+        require(len(matches) == 1 and canonical(matches[0]) == canonical(task) and
+                canonical(assignment['task']) == canonical(task), 'original complete task differs')
+        require(inputs['task'] == task['id'] and type(inputs['plan']) is str and
+                ARTIFACT.fullmatch(inputs['plan']) and call['plan'] == inputs['plan'])
+        require(type(call['mode']) is str and call['mode'] == 'initial' and
+                type(call['agent']) is str and call['agent'] == '' and
+                type(call['round']) is int and call['round'] == 0 and
+                type(call['publication']) is str and
+                call['publication'] == inputs.get('publication', ''))
+        require(type(call['claim']) is str and bool(call['claim']) and call['claim'] == assignment['claim'])
+        require(type(assignment['invocation']) is int and assignment['invocation'] >= 0)
+        require(all(type(value) is int and value > 0 for value in
+                    (call['turns'], inputs['turns'], plan['turns'])) and
+                call['turns'] == inputs['turns'] == plan['turns'])
+        for field, expected in (('format', plan['format']), ('instructions', plan['instructions']),
+                                ('settings', plan.get('settings', {})),
+                                ('authorization', plan.get('authorizations', {}))):
+            require(canonical(assignment[field]) == canonical(expected), 'original assignment plan differs')
+        require(type(call['prompt']) is str and call['prompt'] == initial_candidate.original_prompt(task)
+                and call['definition'] == task['definition'], 'original native prompt or definition differs')
+        require(type(call['task_input']) is dict and
+                len(call['prompt'].encode('utf-8')) + len(canonical(call['task_input'])) <= 900 << 10,
+                'assignment exceeds native prompt allowance')
+        contract = initial_candidate.validate_plan(plan)
+        if contract == initial_candidate.CONTRACT:
+            require(initial_candidate.supports(plan, task, inputs), 'unsupported strict original context')
+            rendered = initial_candidate.render(assignment, turns=plan['turns'])
+            require(rendered is not None and rendered['definition'] == call['definition'] and
+                    rendered['turns'] == call['turns'] and rendered['prompt'] == call['prompt'])
+            expected = rendered['task_input']
+        else:
+            expected = assignment
+        require(canonical(call['task_input']) == canonical(expected), 'original complete native input differs')
+        return contract
+    except (KeyError, TypeError, AttributeError, UnicodeError, RecursionError, OverflowError) as error:
+        raise ValueError('invalid original native call association') from error
+
+
+def project_call(plan, task, original_assignment, original_call, *, original_inputs, root=PACKAGE):
+    """Project requested source only; the application preclaim HOLD stays exact.
+
+    All original producer arguments remain necessary; this pure association is
+    neither a current candidate inspector nor selected-skill admission.
+    """
+    try:
+        control = validate_task(task, root)
+        require('supplied_skill' not in task, 'selected native control inspection remains HOLD')
+        contract = _associate_call(plan, task, original_assignment, original_call, original_inputs)
+        delivery = copy.deepcopy(original_call)
+        delivery['definition'] = control['selector']
+        model = control['requested'].get('model')
+        return {'version': 1, 'kind': 'cf-native-call-projection-v1', 'execution_authority': 'none',
+                'manifest': control['manifest'], 'binding': control['binding'], 'task': task['id'],
+                'base_role': control['base_role'], 'base_sha256': control['base_sha256'],
+                'definition_path': control['definition_path'],
+                'definition_sha256': control['definition_sha256'],
+                'original_call': copy.deepcopy(original_call), 'delivery_call': delivery,
+                'requested_model': model,
+                'prospective_component': {'workflow': 'workflows/native.yml',
+                    'job': 'initial_' + digest(task['id'])[:20] if model is not None else 'initial', 'step': 1},
+                'original_assignment_sha256': digest(original_assignment), 'assignment_contract': contract}
+    except (KeyError, TypeError, AttributeError, UnicodeError, RecursionError, OverflowError) as error:
+        raise ValueError('invalid native control call projection') from error
