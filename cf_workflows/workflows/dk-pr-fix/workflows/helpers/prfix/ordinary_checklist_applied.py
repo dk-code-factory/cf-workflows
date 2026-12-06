@@ -64,7 +64,19 @@ def _basis(context,root,ledger,plan,inputs):
 
 
 def _prepared_basis(context,root,ledger,plan,inputs,claim,assignment):
-    rc._require(type(context) is source.NativeAcceptContext and type(ledger) is core.Ledger and
+    # Original round1 current native-child association remains exact. The
+    # historical pure validator never supplies current-owner/dispatch authority.
+    rc._require(type(context) is source.NativeAcceptContext)
+    result=_historical_prepared(context,root,ledger,plan,inputs,claim,assignment)
+    prepared=result[-1];before=rc.strict_json(context.before_json)
+    rc._require(prepared['native']['current_run']['original_action']['run_id']==before['original_action']['run_id'] and
+        prepared['native']['continuation']=={'workflow':before['original_action']['workflow'],
+        'run_id':before['original_action']['run_id'],'job_id':'checklist','step_id':'task','iteration':1})
+    return result
+
+
+def _historical_prepared(context,root,ledger,plan,inputs,claim,assignment):
+    rc._require(type(context) in (source.NativeAcceptContext,predecessor.source.CheckPrepareContext) and type(ledger) is core.Ledger and
         inputs['plan']=='artifacts/'+core.digest(plan)+'.json' and core.read_artifact(root,inputs['plan'])==plan and
         ledger.logical_run==plan['logical_run'] and plan['execution_fingerprint']==context.port._context['execution_fingerprint'])
     task=app._task(plan,claim['task'])
@@ -88,9 +100,9 @@ def _prepared_basis(context,root,ledger,plan,inputs,claim,assignment):
         prepared['native']['current_run']['original_action']['job_id']=='prepare' and
         prepared['native']['current_run']['original_action']['step_id']=='check' and
         prepared['native']['current_run']['original_action']['workflow']==before['original_action']['workflow'] and
-        prepared['native']['current_run']['original_action']['run_id']==before['original_action']['run_id'] and
         prepared['native']['continuation']=={'workflow':before['original_action']['workflow'],
-        'run_id':before['original_action']['run_id'],'job_id':'checklist','step_id':'task','iteration':1})
+        'run_id':prepared['native']['current_run']['original_action']['run_id'],
+        'job_id':'checklist','step_id':'task','iteration':1})
     facts=prepared['predecessor'];rc._keys(facts,('kind','execution_authority','inputs','claim','assignment_reference',
         'claim_operation','applied_operation','initial_native','prior_report_reference','delivery_call_sha256'))
     rc._require(facts['kind']=='cf-ordinary-initial-checklist-predecessor-v1' and facts['execution_authority']=='none' and
@@ -145,6 +157,12 @@ def _prepared_basis(context,root,ledger,plan,inputs,claim,assignment):
 
 def _native(value,context,prepared,inputs):
     initial._evidence_header(value,context);source.current(value['current_run'],context.port)
+    return _native_delivery(value,context,prepared,inputs)
+
+
+def _native_delivery(value,context,prepared,inputs):
+    # Fixed historical delivery projection only; current source/owner is a
+    # separate mandatory guard of the live caller, never granted here.
     old=prepared['native'];future=old['continuation']
     rc._require(value['coordinate']==future['workflow']+'/jobs/'+future['job_id']+'/steps/'+future['step_id'] and
         value['current_run']['original_action']['run_id']==future['run_id'] and

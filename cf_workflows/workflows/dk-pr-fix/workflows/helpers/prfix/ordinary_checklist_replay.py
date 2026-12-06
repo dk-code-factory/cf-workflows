@@ -19,7 +19,22 @@ def _identity(port,plan,wire,inputs):
 
 
 def _stored(context,root,ledger,plan,wire,inputs,ident,fingerprint,inner):
-    rc._require(type(ledger) is core.Ledger and ledger.read_only and not ledger.db.in_transaction)
+    rc._require(type(context) is source.NativeAcceptContext and type(ledger) is core.Ledger and
+        ledger.read_only and not ledger.db.in_transaction)
+    result=_historical_stored(context,root,ledger,plan,wire,inputs,ident,fingerprint,inner)
+    before=rc.strict_json(context.before_json);prepared=result[1]
+    rc._require(result[0]['source']==rc.strict_json(context.association_json) and
+        prepared['native']['current_run']['original_action']['run_id']==before['original_action']['run_id'] and
+        prepared['native']['continuation']=={'workflow':before['original_action']['workflow'],
+        'run_id':before['original_action']['run_id'],'job_id':'checklist','step_id':'task','iteration':1})
+    return result
+
+
+def _historical_stored(context,root,ledger,plan,wire,inputs,ident,fingerprint,inner):
+    # Pure owned SQL/artifact history. No current-worker or helper lease, no
+    # transaction, no repair and no fake historical Ledger/physical context.
+    rc._require(type(context) in (source.NativeAcceptContext,predecessor.source.CheckPrepareContext) and
+        type(ledger) is core.Ledger)
     outer=ledger.db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',(ident,)).fetchone()
     saved=ledger.db.execute('SELECT id,kind,input,state,result FROM operations WHERE id=?',(inner,)).fetchone()
     rc._require(outer and saved and tuple(outer)[:4]==(ident,'native_accept',fingerprint,'complete') and
@@ -31,8 +46,12 @@ def _stored(context,root,ledger,plan,wire,inputs,ident,fingerprint,inner):
     rc._require(type(record['version']) is int and record['version']==1 and record['kind']=='cf-ordinary-checklist-applied-v1' and
         record['execution_authority']=='none' and record['operation']==ident and record['fingerprint']==fingerprint and
         rc.go_json(record['wire'])==rc.go_json(wire) and rc.go_json(record['inputs'])==rc.go_json(inputs) and
-        saved['input']==core.digest(base) and record['ordinary_inputs']==applied._receipt(context) and
-        record['source']==rc.strict_json(context.association_json))
+        saved['input']==core.digest(base) and record['ordinary_inputs']==applied._receipt(context))
+    association=rc.strict_json(context.association_json);old=record['source']
+    rc._keys(old,tuple(association))
+    rc._require(old['kind']==association['kind'] and old['execution_authority']=='none' and
+        all(old[k]==association[k] for k in ('capture_identity','source_manifest_id','native_plan_identity','package_prefix')))
+    rc._sha(old['helper_bundle_id'])
     claim=app._claim(ledger,inputs['claim'])
     rc._require(record['claim_row']==claim and claim['state'] in ('complete','incomplete') and claim['agent']==inputs['agent'] and
         claim['report']==record['report_reference'])
@@ -42,9 +61,25 @@ def _stored(context,root,ledger,plan,wire,inputs,ident,fingerprint,inner):
         all(prior[k]==claim[k] for k in claim if k not in ('state','coverage','report')))
     # Original immutable D1 and round-zero proof validation, using its retained
     # prior claim. It reads actual existing SQL/artifacts, never a fake Ledger.
-    _,_,claim_record,prepared_row,prepared=applied._prepared_basis(context,root,ledger,plan,inputs,prior,assignment)
+    _,_,claim_record,prepared_row,prepared=applied._historical_prepared(context,root,ledger,plan,inputs,prior,assignment)
     rc._require(record['prepared_reference']==prepared_row['result'] and record['prepared_operation']==prepared_row and
         record['claim_record']==prepared['predecessor']['claim_operation']['result'])
+    native=record['native']
+    rc._keys(native,applied.initial._FIELDS,('provider_model_observation','effort'))
+    rc._require(type(native['version']) is int and native['version']==2 and native['kind']=='helper-native-dependency-v2' and
+        native['execution_authority']=='none')
+    before=native['current_run']
+    rc._keys(before,('version','phase','original_action','runtime_owner','root_run_id','native_plan_identity','package','provenance'))
+    rc._require(type(before['version']) is int and before['version']==1 and before['phase']=='execute')
+    rc._keys(before['original_action'],('workflow','run_id','job_id','step_id','iteration','attempt_id','attempt','generation'))
+    rc._keys(before['runtime_owner'],('run_id','generation'))
+    predecessor._scope(before,rc.strict_json(context.before_json))
+    rc._require(before['original_action']['workflow']==prepared['native']['continuation']['workflow'] and
+        before['original_action']['job_id']=='accept' and before['original_action']['step_id']=='accepted')
+    rc._integer(before['original_action']['iteration'])
+    for key in ('attempt','generation'):rc._integer(before['original_action'][key],1)
+    for key in ('run_id','attempt_id'):rc._text(before['original_action'][key],256)
+    applied._native_delivery(native,context,prepared,inputs)
     history=ledger.db.execute('SELECT round FROM submissions WHERE claim_id=? UNION ALL SELECT round FROM report_rejections WHERE claim_id=?',
         (claim['id'],claim['id'])).fetchall()
     rc._require(sorted(tuple(row) for row in history)==[(0,),(1,)])
