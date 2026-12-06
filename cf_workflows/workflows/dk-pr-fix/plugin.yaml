@@ -105,6 +105,8 @@ resources:
   - workflows/configure-onboard.yml
   - workflows/configure-explain.yml
   - workflows/configure-change.yml
+  # Private repository-only issue owner-binding prerequisite; no public activation.
+  - workflows/issue-alternatives-repository.yml
   - workflows/validator/configuration-validator.yaml
   - closure.json
   - request.example.json

@@ -691,6 +691,10 @@
       "reason": "Closed controlled source contract derive/parser with full staged-package reconstruction; no runtime or execution authority (docs/native-controlled-contract.md)."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml",
+      "reason": "Fixed internal O2 issue root retaining before-send original journal ownership through authenticated current-run inspection; no public route or native execution activation (docs/alternatives.md)."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
       "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
     },

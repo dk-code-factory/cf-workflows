@@ -212,7 +212,7 @@ def _issue_contract(entry):
     admission.require(entry in ('dk-issue-alternatives', 'dk-alternatives-review'),
                       'workflow_reservation', 'fixed whole-problem ISSUE contract required')
     return _Contract(entry, 'workflows/issue-alternatives-repository.yml',
-        _CONTRACTS['dk-pr-fix'].required_inputs + ('owner_nonce',), ('assignment_contract',),
+        _CONTRACTS['dk-pr-fix'].required_inputs + ('owner_nonce',), ('assignment_contract', 'entry'),
         ('complete', 'ready', 'provisional', 'analysis'))
 
 
@@ -233,6 +233,8 @@ def _issue_attempt(record, root, scope, *, archive=False):
         inputs['request'] == issue['request_reference'] and
         record['binding']['scope'] == scope,
         'workflow_reservation', 'ISSUE original nonce/request association differs')
+    admission.require(inputs.get('entry', 'dk-issue-alternatives') == scope['skill'],
+        'workflow_reservation', 'original ISSUE entry identity differs')
     # Reuse the existing main input type checks; no new arbitrary input schema.
     for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
         admission.require(isinstance(inputs[name], list), 'workflow_reservation', 'ISSUE list input differs')

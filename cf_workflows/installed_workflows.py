@@ -37,6 +37,8 @@ class _PublicWorkflowTransport(SemanticTransport):
         if self.contract.entry in installed_issue_journal.ENTRIES:
             original = installed_issue_journal.reserve(self, projection)
             projection['inputs']['owner_nonce'] = original['issue']['nonce']
+            if self.contract.entry == 'dk-alternatives-review':
+                projection['inputs']['entry'] = self.contract.entry
         if self.contract.entry in (ENTRY, 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
             projection['inputs'] = dk_pr_feedback.workflow_projection(self.contract.entry, projection['inputs'],
