@@ -5376,6 +5376,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "captured-host-core-codecs",
+      "tier": "unit",
+      "selectors": [
+        "test_captured_helper_sources.CapturedHelperSources"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

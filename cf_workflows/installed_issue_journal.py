@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import types
 
-from . import admission, derived_package, dk_pr_fix, installed_workflow_state
+from . import admission, derived_package, dk_pr_fix, installed_workflow_state, helper_sources
 
 _MODULE = Path(__file__).resolve()
 # Same fixed source/generated-host layout as admission._ci_policy; no search or fallback.
@@ -17,7 +17,7 @@ _SOURCE = _ROOT / _RELATIVE
 _H = types.ModuleType('cf_workflows._issue_original_records')
 _H.__file__ = str(_SOURCE)
 # Fixed installed closure source only; no caller path, callback, search or import hook.
-exec(compile(admission.read_file(_ROOT, _RELATIVE, 'issue_original'), str(_SOURCE), 'exec'), _H.__dict__)
+exec(compile(helper_sources.read('issue_original', _ROOT), str(_SOURCE), 'exec'), _H.__dict__)
 ENTRIES = _H.ENTRIES
 
 

@@ -45,12 +45,13 @@ import subprocess
 import tempfile
 import types
 
-from . import admission, alignment, configuration, dk_pr_fix, entries, semantic
+from . import admission, alignment, configuration, dk_pr_fix, entries, semantic, helper_sources
 from .admission import AdmissionError, fields, require
 from .configuration import Blocked, entry_options as configuration_entry_options
 
-_SOURCE = (Path(__file__).resolve().parent / 'workflows' / 'dk-pr-fix' / 'workflows' / 'helpers' / 'prfix'
-           / 'alternatives.py')
+_MODULE = Path(__file__).resolve()
+_ROOT = (_MODULE.parents[2] if _MODULE.parent.parent.name == 'host' else _MODULE.parent / 'workflows/dk-pr-fix')
+_SOURCE = _ROOT / 'workflows/helpers/prfix/alternatives.py'
 
 
 def _procedure():
@@ -58,7 +59,7 @@ def _procedure():
     module = types.ModuleType('_cf_workflows_alternatives_procedure')
     module.__file__ = str(_SOURCE)
     module._RECORDS = alignment._R
-    exec(compile(_SOURCE.read_bytes(), str(_SOURCE), 'exec'), module.__dict__)
+    exec(compile(helper_sources.read('alternatives', _ROOT), str(_SOURCE), 'exec'), module.__dict__)
     return module
 
 

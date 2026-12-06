@@ -28,19 +28,21 @@ too; this module re-exports them and adds partial COMMENT eligibility.
 """
 from pathlib import Path
 import types
+from . import helper_sources
 
 
 # The gate, record reads and writes are the installed helpers' prfix/alignment.py, so the
 # library and the installed workflow apply one implementation (docs/alignment.md#installed-gate).
-_SOURCE = (Path(__file__).resolve().parent / 'workflows' / 'dk-pr-fix' / 'workflows' / 'helpers' / 'prfix'
-           / 'alignment.py')
+_MODULE = Path(__file__).resolve()
+_ROOT = (_MODULE.parents[2] if _MODULE.parent.parent.name == 'host' else _MODULE.parent / 'workflows/dk-pr-fix')
+_SOURCE = _ROOT / 'workflows/helpers/prfix/alignment.py'
 
 
 def _records():
     # Compiled in memory: loading it never adds bytecode to the installed closure.
     module = types.ModuleType('cf_workflows._alignment_records')
     module.__file__ = str(_SOURCE)
-    exec(compile(_SOURCE.read_bytes(), str(_SOURCE), 'exec'), module.__dict__)
+    exec(compile(helper_sources.read('alignment', _ROOT), str(_SOURCE), 'exec'), module.__dict__)
     return module
 
 
