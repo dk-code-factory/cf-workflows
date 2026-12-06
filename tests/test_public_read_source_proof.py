@@ -329,13 +329,17 @@ class ReadCaptureSourceProof(unittest.TestCase):
             self.assertIsNone(closure._source_proof);closed(self,fds)
 
     def test_full_old_new_capture_equal_all_rows_references_files_and_proof_counts(self):
+        # The historical algorithm is an OUTPUT oracle under this existing15s
+        # piece, not the current collector capacity obligation. Its former1.5s
+        # internal end prevented equivalence checks for valid slower sources.
+        oracle_end = time.monotonic() + 15
         self.assertEqual(hashlib.sha256(BASELINE.read_bytes()).hexdigest(), BASELINE_SHA)
         spec=importlib.util.spec_from_file_location('read_source_proof_original',BASELINE)
         old=importlib.util.module_from_spec(spec);spec.loader.exec_module(old)
         with tempfile.TemporaryDirectory() as directory, sources(directory) as root:
             c,rows,path=_fixture(self,directory)
             old.__file__=str(root/'tests/public_read_evidence.py')
-            baseline=old._OriginalReadClosure(c.base,c.namespace,c.evidence/'old',time.monotonic()+1.5)
+            baseline=old._OriginalReadClosure(c.base,c.namespace,c.evidence/'old',oracle_end)
             with patch.object(old,'_source_bound',wraps=old._source_bound) as old_proofs:
                 before=baseline.capture(rows['engine'],rows['root']['id'])
             current=profile._OriginalReadClosure(c.base,c.namespace,c.evidence/'new',time.monotonic()+1.5)
@@ -354,3 +358,49 @@ class ReadCaptureSourceProof(unittest.TestCase):
             for name in before['files']:
                 self.assertEqual((baseline.target/name).read_bytes(),(current.target/name).read_bytes())
             self.assertIsNone(current._source_proof)
+
+
+    def test_actual_current_capture_expires_at_original_end_after_full_body_and_closes_fds(self):
+        with tempfile.TemporaryDirectory() as directory, sources(directory):
+            c, rows, path = _fixture(self, directory)
+            end = time.monotonic() + 1.5
+            closure = profile._OriginalReadClosure(c.base, c.namespace, c.evidence/'expired-full', end)
+            original_source = profile._source_bound
+            original_open = profile._CaptureSourceProof.open
+            original_capture = evidence.Closure.capture
+            held, calls, completed = [], [], []
+            def opened(proof):
+                result = original_open(proof)
+                held.extend(descriptors(proof))
+                return result
+            def full_source_work():
+                started = time.monotonic_ns()
+                expected = None
+                for number in range(128):
+                    value = original_source()
+                    if number == 0:
+                        expected = value
+                    else:
+                        self.assertEqual(value, expected)
+                    if time.monotonic_ns() - started >= 550_000_000:
+                        calls.append(number + 1)
+                        return value
+                self.fail('fixed128 original source validations did not reach fixed0.55s floor')
+            def capture_body(collector, *args, **kwargs):
+                result = original_capture(collector, *args, **kwargs)
+                completed.append(result)
+                return result
+            with patch.object(profile._CaptureSourceProof, 'open', opened), \
+                    patch.object(profile, '_source_bound', full_source_work), \
+                    patch.object(evidence.Closure, 'capture', capture_body), \
+                    self.assertRaisesRegex(TimeoutError, '^evidence closure deadline$'):
+                closure.capture(rows['engine'], rows['root']['id'])
+            # Actual complete body precedes the mandatory final full source proof;
+            # that final proof consumes the same original1.5s end and cannot return.
+            self.assertEqual(len(completed), 1)
+            self.assertEqual(len(calls), 3)
+            self.assertTrue(held)
+            closed(self, set(held))
+            self.assertIsNone(closure._source_proof)
+            self.assertFalse(closure._capture_active)
+            self.assertEqual(closure.deadline, end)

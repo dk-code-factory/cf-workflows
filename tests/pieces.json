@@ -9589,6 +9589,15 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "public-read-source-proof-actual-current-capture-expires-at-original-end",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_actual_current_capture_expires_at_original_end_after_full_body_and_closes_fds"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
