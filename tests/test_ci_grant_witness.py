@@ -470,7 +470,22 @@ class Capture(Fixture):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('nested live snapshot original sentinel')
         inner = PrimaryCase(); c = self.make(inner); c.completed = False; c.work_failed = True
-        c.cleanup_end = time.monotonic() + .08
+        self.stopped(c)
+        snapshot, delegated_ends = c.snapshot_witness, []
+        setup_end = c.cleanup_end
+        def prepared_snapshot(phase):
+            if not delegated_ends:
+                # A slow prerequisite must not consume the later .08s probe.
+                time.sleep(.12)
+            captured = snapshot(phase)
+            if not delegated_ends:
+                # Complete the genuine prerequisite before starting the nested
+                # blocking-I/O probe; shorten the existing ends exactly once.
+                self.assertEqual(captured['status'], 'captured')
+                end = min(c.cleanup_end, c.stopped_end, time.monotonic() + .08)
+                delegated_ends.append(end)
+                c.cleanup_end = c.stopped_end = end
+            return captured
         controller_log = c.base / 'controller.log'; controller_log.write_bytes(b'original controller bytes')
         nested_reads, later_io = [], []
         read = c.read
@@ -490,7 +505,10 @@ class Capture(Fixture):
         with self.no_runtime(), patch.object(c, 'read', side_effect=nested_read), \
                 patch.object(FeedbackBoundary, 'capture_materials', side_effect=original_material), \
                 patch.object(c, 'runtime_snapshot', side_effect=runtime), patch.object(Path, 'open', observed_open), \
+                patch.object(c, 'snapshot_witness', side_effect=prepared_snapshot), \
                 patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        self.assertEqual(len(delegated_ends), 1)
+        self.assertLessEqual(delegated_ends[0], setup_end)
         self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
         self.assertIn('nested live snapshot original sentinel', result.failures[0][1])
         self.assertEqual(len(nested_reads), 1); self.assertLess(nested_reads[0], .2)

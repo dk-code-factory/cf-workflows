@@ -1,0 +1,51 @@
+{
+  "bounds_seconds": {
+    "catalog": 600,
+    "controller_ready": 10,
+    "dispatch": 60,
+    "local_alarm": 300,
+    "settle": 120
+  },
+  "build_executed": false,
+  "case": "fresh configuration absent + original uninspected source incomplete + original result suite-only restore/coldrestart",
+  "cli": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/agent-workflow",
+  "cli_receipt_sha256": "5bab4aa71d98cec6031f94b908cb1df75d4e5fc0df5c23c9147a3aa4e2db4151",
+  "cli_sha256": "b339e25320c31f0a5fe52188b9a9b1c2014e7836e2efb19aa4c651848d78de59",
+  "component_executed": false,
+  "coordinator_receipt": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/coordinator-built-verification.json",
+  "coordinator_receipt_sha256": "5195adfa6653a5f4985beb8abf5f827d115a860a1a37b01a842f2e9115198364",
+  "effective_defaults_sha256": "0d02cdf2593a54ced9fbe841b05c051ee7d57632a902a1a83834289d31395250",
+  "engine": {
+    "arch": "amd64",
+    "commit": "a039ab9ab3115ba18822ecfed3f155339a53afff",
+    "dirty": "false",
+    "go": "go1.27.3",
+    "os": "linux",
+    "source_fingerprint": "a8d93dba9c7ed43ab06de6f76a73608aae822c4cdbb02a669fdd7b23a52f7fd3",
+    "version": "0.2.20"
+  },
+  "exclusions": [
+    "no live provider",
+    "no engine-total-loss",
+    "no semantic/#12 acceptance",
+    "no supplied-skill/#16 evidence",
+    "no release closure qualification"
+  ],
+  "format": "cf-fresh-codex-onboard-source-proposal-v1",
+  "host": "generated Codex package",
+  "node": {
+    "path": "/usr/bin/node",
+    "sha256": "d1de76d8edf2fededf6f8b30d244e2c0529ac607923a018283b77e9c74bd932c"
+  },
+  "original_sources": {
+    "cf_workflows/configuration.py": "fcb2e3d259a2aba3a9ae9b6e02e7d7f51bfb11aa6cd3f8f66e0936d43147e1fd",
+    "cf_workflows/configuration_binding.py": "19dcc8c5fd0b16cff3f91c3a0bba0b49dbe06eef7052282947e99415208c7f3e",
+    "cf_workflows/installed_dispatch.py": "badf91f67b2a0fd43b6608ee848a6bd3aad5084647a0440a2c781124319d6364",
+    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
+    "tests/test_installed_onboard_engine.py": "884efea48402e7e4f3431135d1fe3e66acd62b9e653f44972f9fd2f355c09515",
+    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a"
+  },
+  "provider": "unchanged scripted local SDK protocol, no SDK loaded",
+  "tuple": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/tuple.json",
+  "tuple_sha256": "63106c4c9e2f2aa74490f487ef658c95055bd74080d2e32cf749fc333a062dcb"
+}
