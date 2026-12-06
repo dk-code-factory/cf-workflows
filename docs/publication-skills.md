@@ -252,3 +252,14 @@ and the captured workflow lifecycle) checks original request routing, exact
 preset and permission boundaries, generated host routing, typed results and
 lost-start reentry after restore with scripted engine ports. It does not prove
 actual review publication or released-host functionality.
+
+`installed-review-post-authorized-helper-join` (30 seconds; requires the original
+public review-post preset and publication helpers) joins its captured public
+request and fixed authored wrapper inputs to the actual preparation, claim,
+verification and publication procedures on one disposable repository. A missing
+grant refuses before start. With the explicit findings grant, the finite GitHub
+fixture receives one correctly anchored comment review; reopening the original
+journal recovers a lost response without another write or audience report. The
+public reentry preserves the original attempt and the checkout stays unchanged.
+Reports, engine completion and GitHub responses are scripted here; this unit
+piece establishes no native execution or live publication conformance.

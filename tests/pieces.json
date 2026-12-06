@@ -5620,7 +5620,22 @@
       "id": "installed-approvers-public",
       "tier": "unit",
       "selectors": [
-        "test_installed_approvers.PublicApprovers"
+        "test_installed_approvers.PublicApprovers.test_original_exact_override_and_head_are_the_only_workflow_inputs",
+        "test_installed_approvers.PublicApprovers.test_explicit_empty_override_stays_empty_and_discovery_is_distinct",
+        "test_installed_approvers.PublicApprovers.test_discovery_does_not_fabricate_an_override_or_request_reviews",
+        "test_installed_approvers.PublicApprovers.test_default_missing_head_foreign_options_controls_or_authority_refuse",
+        "test_installed_approvers.PublicApprovers.test_lost_start_and_restore_use_original_before_current_definition",
+        "test_installed_approvers.PublicApprovers.test_foreign_selection_identity_or_authority_never_becomes_result",
+        "test_installed_approvers.PublicApprovers.test_generated_hosts_use_original_read_only_approvers_wrapper"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-approvers-explicit-override-helper",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approvers.PublicApprovers.test_public_explicit_override_runs_actual_helper_procedure_without_identity_reads_or_native"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5660,6 +5675,15 @@
         "test_supporting_public_fixture.ClosedWorld"
       ],
       "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-post-authorized-helper-join",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_post.PublicReviewPostHelperJoin"
+      ],
+      "timeout_seconds": 30,
       "requires_engine": false
     },
     {

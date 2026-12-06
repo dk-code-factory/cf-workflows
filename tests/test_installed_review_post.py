@@ -1,4 +1,5 @@
 """Public original review-post boundaries; engine reports alone are scripted."""
+from collections import Counter
 import copy
 from pathlib import Path
 import shutil
@@ -127,3 +128,88 @@ class PublicReviewPost(ReviewPostFixture):
                 [workflow] = self.engine.started
                 self.assertEqual(workflow['intent']['scope']['skill'], installed_review_post.ENTRY)
                 self.assertEqual(self.engine.calls['start'], 1)
+
+
+class PublicReviewPostHelperJoin(ReviewPostFixture):
+    """Join captured public inputs to real helpers; reports and GitHub stay finite fixtures."""
+
+    def test_authorized_public_inputs_publish_once_and_recover_lost_effect_in_fixture(self):
+        import test_publication_skills as publication
+        from prfix import publishing
+        from prfix.core import read_artifact
+        from prfix.prepare import prepare
+        from test_dk_pr_review import AGENTS, git
+
+        grant = self.request['authorizations']
+        self.request['authorizations'] = {}
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls['start'], 0)
+        self.request['authorizations'] = grant
+        helper = publication.Helpers(methodName='runTest')
+        helper.setUp()
+        self.addCleanup(helper.doCleanups)
+        self.repo = helper.root
+        (self.repo / 'agents.yml').write_text('agent-runtime: selected\n')
+        git(self.repo, 'add', 'agents.yml')
+        git(self.repo, 'commit', '-m', 'Select fixture runtime')
+        helper.commit = git(self.repo, 'rev-parse', 'HEAD')
+        helper.github = publication.GitHub(helper.commit, helper.target)
+        helper.github.git_head = helper.commit
+        self.context['scope']['workspace'] = str(self.repo)
+        self.context['request']['inputs']['entry_inputs'] = {'options': {'blocking_event': 'COMMENT'}}
+        public_result = self.dispatch()
+        self.assertEqual(public_result['status'], 'complete', public_result)
+        [workflow] = self.engine.started
+        controls = copy.deepcopy(workflow['intent']['inputs'])
+        [staged] = list(self.state.rglob(Path(controls.pop('request')).name))
+        request = admission.load_json(staged.read_bytes())
+        self.assertEqual(request['pr'], publication.PR_URL)
+        import yaml
+        wrapper = yaml.safe_load((self.install / installed_review_post.WORKFLOW).read_text())
+        forwarding = wrapper['jobs']['post']['with']
+        self.assertEqual({key: value for key, value in forwarding.items() if key not in controls and key != 'request'},
+                         {'mode': 'review', 'entry': installed_review_post.ENTRY})
+        for key in controls:
+            self.assertEqual(forwarding[key], '${{ inputs.' + key + ' }}')
+        controls.update(mode=forwarding['mode'], entry=forwarding['entry'])
+        prepared = prepare(self.repo, request, controls, 'exec-1', helper.github, helper.definitions)
+        plan = read_artifact(self.repo, prepared['plan'])
+        self.assertEqual(plan['mode'], 'review')
+        self.assertEqual([task['skill'] for task in plan['tasks']],
+                         ['read-feedback', 'review', 'simplify', 'finding_verification'])
+        ledger = helper.ledger(plan)
+        helper.execute(plan, ledger, 'read-feedback', AGENTS[0])
+        finding = helper.finding('inline', publication.INLINE, 'diff', path='code.py', line=1, side='RIGHT')
+        helper.execute(plan, ledger, 'review', AGENTS[1], helper.report(findings=[finding]))
+        helper.execute(plan, ledger, 'simplify', AGENTS[2])
+        helper.verify(plan, ledger, AGENTS[3])
+        [proposal] = helper.listed(plan, ledger)['items']
+        helper.github.fault = 'after'
+        with self.assertRaisesRegex(OSError, 'response lost after effect'):
+            helper.publish(plan, ledger, proposal)
+        helper.github.fault = None
+        # The finite feedback snapshot enumerates the newly created inline thread too.
+        helper.github.evidence['threads'] = [{'id': 'fixture-thread-' + str(item['id']),
+            'isResolved': False, 'comments': {'nodes': [{'databaseId': item['id']}]}}
+            for item in helper.github.evidence['inline']]
+        # Reopen the durable journal before recovering the lost effect.
+        helper.ledgers.remove(ledger)
+        ledger.close()
+        ledger = helper.ledger(plan)
+        receipt = publishing.publication_recover(self.repo, helper.github, ledger, plan, {'id': proposal['id']})
+        self.assertEqual(receipt['receipt']['kind'], 'submit_review')
+        self.assertEqual(helper.publish(plan, ledger, proposal), receipt)
+        self.assertEqual(helper.writes(), 1)
+        [payload] = helper.github.posted
+        self.assertEqual({key: value for key, value in payload.items() if key != 'comments'},
+                         {'commit_id': helper.commit, 'event': 'COMMENT', 'body': ''})
+        [comment] = payload['comments']
+        self.assertEqual({key: value for key, value in comment.items() if key != 'body'},
+                         {'path': 'code.py', 'line': 1, 'side': 'RIGHT'})
+        self.assertIn(publication.INLINE, comment['body'])
+        helper.assert_private(plan, ledger, comment['body'])
+        self.assertEqual(helper.native, Counter({'inspection': 1, 'review': 2, 'verification': 1, 'audience': 1}))
+        self.assertEqual(self.dispatch(), public_result)
+        self.assertEqual(self.engine.calls['start'], 1)
+        self.assertEqual(git(self.repo, 'rev-parse', 'HEAD'), helper.commit)
+        self.assertEqual(git(self.repo, 'status', '--porcelain'), '')

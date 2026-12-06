@@ -277,3 +277,12 @@ source verification and lost-start reentry after restore with scripted engine
 ports. Actual evidence collection, native recipient selection and released-host
 acceptance remain separate required qualification. A restored attempt looks up
 its original capture before reading a current role definition or preparing again.
+
+
+`installed-approvers-explicit-override-helper` joins the real public staged
+request to the original `snapshot_request`, `approvers_collect` and
+`approvers_check` helpers for both populated and empty explicit overrides.
+It checks the exact result and checkpoint/reconcile replay while a provider that
+refuses every read observes zero calls. The original override branch starts no
+native selection session; the public workflow envelope remains a scripted port
+in this check. Automatic discovery still needs its separate engine/native proof.
