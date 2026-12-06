@@ -5643,6 +5643,26 @@
       "requires_engine": false
     },
     {
+      "id": "installed-commit-split-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-pr-split-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [
