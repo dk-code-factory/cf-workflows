@@ -59,8 +59,8 @@ class IssueAlternativesTransport(_PublicWorkflowTransport):
             'workflow_result.outputs', 'expected the original terminal analysis artifact without readiness')
         return outputs
 
-    def observe(self, workflow, run):
-        result = super().observe(workflow, run)
+    def observe(self, workflow, run, *, _once=False):
+        result = super().observe(workflow, run, _once=_once)
         result['disposal'] = {'status': 'held', 'reason': 'original native assessment handle closure is not qualified'}
         return result
 

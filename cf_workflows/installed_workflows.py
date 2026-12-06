@@ -159,13 +159,38 @@ class _PublicWorkflowTransport(SemanticTransport):
         admission.require(type(found['found']) is bool, 'workflow_lookup', 'expected boolean lookup state')
         if not found['found']:
             return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
-        return self.observe(workflow, found['retained'])
+        return self.observe(workflow, found['retained'], _once=True)
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _once=False):
         run = self._projection(run)
         run_id = run['run_id']
-        status = self._observation(self.engine.workflow_status(workflow=copy.deepcopy(workflow), run_id=run_id),
-                                   workflow, run_id)
+        # A capable bridge waits inside this caller's existing request instead
+        # of repeatedly verifying an unchanged family on separate status reads.
+        # Older bridges retain their original immediate observation behavior.
+        if _once and self._caller_deadline is not None:
+            self.caller_end_ns()
+        observe_status = None if _once else getattr(self.engine, 'wait_workflow_status', None)
+        if not callable(observe_status):
+            observe_status = self.engine.workflow_status
+            status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
+                                       workflow, run_id)
+        else:
+            # A changed family is not necessarily a settled root. Keep this
+            # invocation's original end while observing subsequent changes.
+            original_end = self.caller_end_ns()
+            while True:
+                admission.require(self.caller_end_ns() == original_end, 'caller_deadline',
+                                  'workflow wait changed the original caller end')
+                status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
+                                           workflow, run_id)
+                if status['workflow']['status'] not in ('queued', 'running'):
+                    break
+                gates = self._workflow_gates(workflow, run_id)
+                admission.require(all(type(gate) is dict and gate.get('state') in
+                    ('pending', 'accepted', 'consumed', 'canceled', 'replaced')
+                    for gate in gates['gates']), 'workflow_gates', 'unsupported retained gate state')
+                if any(gate['state'] == 'pending' for gate in gates['gates']):
+                    break
         result = self._observation(self.engine.read_workflow_result(workflow=copy.deepcopy(workflow),
             run_id=run_id), workflow, run_id, result=True)
         response = {'status': 'waiting', 'run_id': run_id, 'engine_status': status,
@@ -177,14 +202,18 @@ class _PublicWorkflowTransport(SemanticTransport):
             response['status'] = 'blocked'
             response['error'] = {'path': 'workflow_result', 'message': 'original root has no readable application result'}
         else:
-            gates = self.engine.read_workflow_gates(workflow=copy.deepcopy(workflow), run_id=run_id)
-            admission.fields(gates, 'workflow_gates', ('version', 'session', 'plan_identity', 'gates'))
-            self._projection(gates['session'], run_id)
-            admission.require(type(gates['version']) is int and gates['version'] == 1 and
-                gates['plan_identity'] == workflow['expected_identity'] and isinstance(gates['gates'], list),
-                'workflow_gates', 'original workflow gate binding differs')
+            gates = self._workflow_gates(workflow, run_id)
             response['gates'] = gates
         return response
+
+    def _workflow_gates(self, workflow, run_id):
+        gates = self.engine.read_workflow_gates(workflow=copy.deepcopy(workflow), run_id=run_id)
+        admission.fields(gates, 'workflow_gates', ('version', 'session', 'plan_identity', 'gates'))
+        self._projection(gates['session'], run_id)
+        admission.require(type(gates['version']) is int and gates['version'] == 1 and
+            gates['plan_identity'] == workflow['expected_identity'] and isinstance(gates['gates'], list),
+            'workflow_gates', 'original workflow gate binding differs')
+        return gates
 
     def execute(self, prepared):
         self.check_enclosing_scope(reserve=False if self.contract.workflow == installed_issue_journal._H.TARGET else True)
@@ -239,7 +268,9 @@ class _PublicWorkflowTransport(SemanticTransport):
                     return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
             else:
                 return self.lookup(workflow)
-            return self.observe(workflow, run)
+            # Admission is durable before this first observation. Return the
+            # actual current root promptly without consuming the work allowance.
+            return self.observe(workflow, run, _once=True)
 
 
 class FeedbackReadTransport(_PublicWorkflowTransport):
@@ -328,10 +359,10 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
         self.caller_end_ns()
         return super().execute(prepared)
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _once=False):
         # Both first observation and lookup supply the SAME checked original.
         self._repository_workflow = workflow
-        return super().observe(workflow, run)
+        return super().observe(workflow, run, _once=_once)
 
     def _outputs(self, result):
         from . import installed_drafting

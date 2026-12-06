@@ -1,0 +1,23 @@
+on:
+  workflow_call:
+    outputs:
+      complete: {value: '${{ jobs.probe.outputs.complete }}'}
+      ready: {value: '${{ jobs.probe.outputs.ready }}'}
+      provisional: {value: '${{ jobs.probe.outputs.provisional }}'}
+jobs:
+  probe:
+    container:
+      files: [helpers/]
+    steps:
+    - id: probe
+      argv: [python3, -B, /actions/helpers/action.py, probe]
+      protocol: action-v1
+      caller-deadline: original-context-v1
+      effect: external_mutation
+      input-schema: {type: object}
+      output-schema: {type: object}
+      input: {}
+    outputs:
+      complete: '${{ steps.probe.outputs.complete }}'
+      ready: '${{ steps.probe.outputs.ready }}'
+      provisional: '${{ steps.probe.outputs.provisional }}'
