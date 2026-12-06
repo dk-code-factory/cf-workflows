@@ -9301,6 +9301,42 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "onboard-fresh-codex-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_fresh_component.FreshOnboardSourceControls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-onboard-fresh-incomplete-codex",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_onboard_fresh_engine.InstalledFreshCodexOnboardEngine.test_codex_fresh_incomplete_report_no_settings_and_original_suite_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "onboard-fresh-claude-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_fresh_claude_component.FreshClaudeOnboardSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-onboard-fresh-incomplete-claude",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_onboard_fresh_claude_engine.InstalledFreshClaudeOnboardEngine.test_claude_fresh_incomplete_report_no_settings_and_original_suite_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
     }
   ]
 }

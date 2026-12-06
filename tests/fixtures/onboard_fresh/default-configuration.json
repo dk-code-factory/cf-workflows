@@ -1,0 +1,200 @@
+{
+  "inactive": [],
+  "paths": [
+    "options.accounts",
+    "options.adapters",
+    "options.ci",
+    "options.finalizers",
+    "options.limits",
+    "options.merge_method",
+    "options.prohibitions",
+    "options.requirements",
+    "options.reviewers",
+    "options.settings",
+    "options.tasks",
+    "options.turns",
+    "permissions.approve_fork_ci",
+    "permissions.approve_pr",
+    "permissions.create_issue",
+    "permissions.create_pr",
+    "permissions.edit_issue",
+    "permissions.edit_pr",
+    "permissions.merge",
+    "permissions.post_findings",
+    "permissions.push",
+    "permissions.reply",
+    "permissions.request_review",
+    "permissions.rerun_ci",
+    "permissions.resolve_thread"
+  ],
+  "preferences": [],
+  "prompts": [],
+  "revision": null,
+  "scopes": [],
+  "skills": [],
+  "valid": true,
+  "values": {
+    "options.accounts": {
+      "path": null,
+      "source": "default",
+      "value": []
+    },
+    "options.adapters": {
+      "path": null,
+      "source": "default",
+      "value": {}
+    },
+    "options.ci": {
+      "path": null,
+      "source": "default",
+      "value": {
+        "timeout_seconds": 1800
+      }
+    },
+    "options.finalizers": {
+      "path": null,
+      "source": "default",
+      "value": [
+        "inspect-commits",
+        "sync-guidance",
+        {
+          "stage": "responses"
+        },
+        {
+          "stage": "ci"
+        }
+      ]
+    },
+    "options.limits": {
+      "path": null,
+      "source": "default",
+      "value": {
+        "ci_repairs_per_cycle": 5,
+        "ci_reruns_per_head": 3,
+        "max_parallel_reviewers": 0,
+        "retries_per_task": 1,
+        "review_cycles": 5
+      }
+    },
+    "options.merge_method": {
+      "path": null,
+      "source": "default",
+      "value": "merge"
+    },
+    "options.prohibitions": {
+      "path": null,
+      "source": "accumulated",
+      "value": []
+    },
+    "options.requirements": {
+      "path": null,
+      "source": "accumulated",
+      "value": []
+    },
+    "options.reviewers": {
+      "path": null,
+      "source": "default",
+      "value": [
+        "review"
+      ]
+    },
+    "options.settings": {
+      "path": null,
+      "source": "default",
+      "value": {}
+    },
+    "options.tasks": {
+      "path": null,
+      "source": "default",
+      "value": [
+        "read-feedback",
+        "reconcile-decisions",
+        "address-feedback",
+        {
+          "stage": "publication"
+        },
+        {
+          "stage": "responses"
+        },
+        "assess-scope",
+        "describe-pr",
+        {
+          "stage": "reviews"
+        },
+        {
+          "stage": "publication"
+        }
+      ]
+    },
+    "options.turns": {
+      "path": null,
+      "source": "default",
+      "value": 8
+    },
+    "permissions.approve_fork_ci": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.approve_pr": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.create_issue": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.create_pr": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.edit_issue": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.edit_pr": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.merge": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.post_findings": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.push": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.reply": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.request_review": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.rerun_ci": {
+      "path": null,
+      "source": "default",
+      "value": false
+    },
+    "permissions.resolve_thread": {
+      "path": null,
+      "source": "default",
+      "value": false
+    }
+  }
+}

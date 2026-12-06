@@ -1,0 +1,32 @@
+{
+  "derivative": "Only fixed hostcodex\u2192claude +requestid inexercise andhostallowlist ininstalled; rawactualdispatchobserver beforeassertions, alloriginalscenario/recoveryguards retained",
+  "format": "cf-fresh-claude-onboard-source-v1",
+  "host": "generatedClaude package; unchanged scriptedlocalClaudeSDKprotocol",
+  "original_bounds": {
+    "catalog": 600,
+    "controller_ready": 10,
+    "dispatch": 60,
+    "local_alarm": 300,
+    "settle": 120
+  },
+  "original_consumer_head": "78afa209b98f9ab1934b98a0bc26e15dbfb9103a",
+  "original_manifest_sha256": "581889f4d3c460d896d21ce4326a77f83b12f61f5f124f078c85439cf0f58045",
+  "prior_codex_evidence": "/extra/dkropachev/tmp/cf-onboard-fresh-a039-defaults-qualified-attempt-20261206/qualification.json",
+  "runtime_qualified": false,
+  "sources": {
+    "cf_workflows/configuration.py": "fcb2e3d259a2aba3a9ae9b6e02e7d7f51bfb11aa6cd3f8f66e0936d43147e1fd",
+    "cf_workflows/configuration_binding.py": "19dcc8c5fd0b16cff3f91c3a0bba0b49dbe06eef7052282947e99415208c7f3e",
+    "cf_workflows/installed_dispatch.py": "badf91f67b2a0fd43b6608ee848a6bd3aad5084647a0440a2c781124319d6364",
+    "docs/onboard-fresh-claude-component.md": "8eb18f7b48973e3ee4dfb06d4a0cd511055aa8e9ff98cc0bf97d0ac1b9bdec04",
+    "tests/fixtures/onboard_fresh/default-configuration.json": "0d02cdf2593a54ced9fbe841b05c051ee7d57632a902a1a83834289d31395250",
+    "tests/onboard_fresh_claude_component.py": "a7206475278e67c985751241903033a130e5bf123be52bda342bcb4175e3b622",
+    "tests/onboard_fresh_component.py": "37ee8f75063cf736e380b160c0b0007795de1e167745dd6c4c7af46d8ba8c6bc",
+    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
+    "tests/test_installed_onboard_engine.py": "884efea48402e7e4f3431135d1fe3e66acd62b9e653f44972f9fd2f355c09515",
+    "tests/test_installed_onboard_fresh_claude_engine.py": "5e6069e044fbf9e2ed6b0f1c30628226b349fc08b8ae9c4fd0645753eb6fc1bb",
+    "tests/test_installed_onboard_fresh_engine.py": "f9aadd5574b7a7a79f2464633aef46543e85682d8bf7e394d75a6db64d9ab30b",
+    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
+    "tests/test_onboard_fresh_claude_component.py": "60e7013098e13d69c000ae3fc10d3a358cd431aee8500a35b6b776750fbf6f94",
+    "tests/test_onboard_fresh_component.py": "8c86d3bd7f6a6abcf9e05f472e7f0f929125823adeacea3ef243a77fc95d03e3"
+  }
+}
