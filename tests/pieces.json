@@ -5768,6 +5768,59 @@
       "requires_engine": true
     },
     {
+      "id": "installed-workflow-caller-owned-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_initial_observation.FirstObservation.test_absent_reconciliation_stays_uncertain_without_second_start_or_status",
+        "test_installed_workflow_initial_observation.FirstObservation.test_both_observation_overrides_preserve_once_checks_and_refusals",
+        "test_installed_workflow_initial_observation.FirstObservation.test_first_status_or_final_gate_identity_refusal_never_becomes_pending",
+        "test_installed_workflow_initial_observation.FirstObservation.test_lost_admission_ack_preserves_attempted_original_and_lookup_never_starts",
+        "test_installed_workflow_initial_observation.FirstObservation.test_new_root_and_discarded_response_lookup_return_pending_for_same_original"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_initial_observation.FirstObservation.test_once_cancellation_propagates_and_leaves_one_original_attempt",
+        "test_installed_workflow_initial_observation.FirstObservation.test_once_final_gate_identity_refuses_after_independent_result",
+        "test_installed_workflow_initial_observation.FirstObservation.test_reconciled_pending_lookup_rejects_foreign_status_result_and_gate",
+        "test_installed_workflow_initial_observation.FirstObservation.test_reconciliation_cancellation_and_expired_end_never_become_pending",
+        "test_installed_workflow_initial_observation.FirstObservation.test_terminal_once_observation_still_reads_independent_result"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation-controller",
+      "tier": "component",
+      "selectors": [
+        "test_first_observation_controller.FirstObservationController"
+      ],
+      "timeout_seconds": 45,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-workflow-first-observation-fixture",
+      "tier": "unit",
+      "selectors": [
+        "test_first_observation_fixture_contract.PlaintextProbeContract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [

@@ -51,6 +51,25 @@ operations are outside this onboarding piece.
 
 ## Feedback read adapter (workflow-result API dependency)
 
+After one durable original admission, the first public response reads the
+authenticated current workflow status once, then independently reads its result
+and final gates. A running original root can return genuine `waiting` before
+the foreground command ends. This does not change its retained execution end,
+start another root, or turn a canceled/failed command into a pending response.
+Repository draft output proof and issue disposal rules apply to this first read.
+
+Original lookup and uncertain-start reconciliation use the same single current
+status, independent application result and final gates. A still-running original
+can return genuine `waiting`; lookup does not wait for its execution allowance
+to expire or start another root. An absent original remains uncertain. Source,
+identity, result and gate refusals remain failures; cancellation is not pending.
+
+The existing private observation path can use `wait_workflow_status(workflow,
+run_id)` when explicitly invoked internally. Its wait loop retains the original
+caller end, authenticates each change and validates current input gates. Its
+scripted controls do not establish a public terminal-within-subcall requirement.
+Public procedures choose the single-observation path even on capable bridges.
+
 The feedback-read adapter accepts `phase: run` for `dk-pr-feedback-read`.
 It uses that entry's existing preflight, fixed options and read-only preset,
 then preserves the public `workflows/feedback-read.yml` binding and every original
