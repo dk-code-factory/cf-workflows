@@ -5605,6 +5605,15 @@
       "requires_engine": false
     },
     {
+      "id": "issue-native-terminal-handle-decoder",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_native_handles.NativeHandleDecoder"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [
