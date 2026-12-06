@@ -25,7 +25,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "7f046d57196c15bb90f536e2792e55c560a747fb62ed12e6e04721ab5db02bb1",
+    "project/closure.json": "530bae0772d398d817ab7952ada37f32c7bfbc549b564a38398dfe0d7823e885",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/native-control-specialization.yaml": "40e7553997ff80516fdba9cfa2f009de937c2817a4205e0a36e8c08219bdae65",
     "project/plugin.yaml": "8dedfd94bd11cb4ecbcf2c2fbb9c2bcf3048da60b5f111b150069dc8e7f3c0ff",
@@ -121,6 +121,7 @@
     "project/workflows/helpers/prfix/initial_runtime.py": "b08ee6f1023f1da37517fb0cefaa9af324d65fda05da642bf38e3f70af6d1e76",
     "project/workflows/helpers/prfix/issue_alternatives.py": "19a55d19ccf2cab2c20880c4ab6e507da6dbd7b3714d7884be4045c3353ee9dd",
     "project/workflows/helpers/prfix/issue_deadline.py": "a00946475870a28c61df3c6f59988a2391103eb1abfd05916a5d80841df80d9d",
+    "project/workflows/helpers/prfix/issue_native_handles.py": "e9c32c354c34069348998adb5afa4305373f37cf85b7b503b4aaf73da646d456",
     "project/workflows/helpers/prfix/issue_original.py": "f7409dccb2b5aec4a7d210df837afa22c87c224dc8491015bfeec3256e99c5f6",
     "project/workflows/helpers/prfix/issue_restore.py": "f0343588cb9bae0afb99c43cd725ad77055b502a2f6884c73d9db15c92e77642",
     "project/workflows/helpers/prfix/iteration.py": "59da93997b27ef5e6e3d6c12cd07b8d31cfc2cb9554148561878c685bcaae1b8",

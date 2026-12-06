@@ -709,6 +709,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/alternatives-verifier.yaml",
       "reason": "Finite read-only original alternatives stage verifier instructions matching the stage/result native output contract; no extra role, model or tool options."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_native_handles.py",
+      "reason": "Closed read-only original assessment handle evidence decoder and inactive future disposal guards; no graph declaration, finalization invocation or disposal activation."
     }
   ],
   "corrections": [
