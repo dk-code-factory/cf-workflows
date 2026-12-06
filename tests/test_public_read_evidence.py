@@ -328,15 +328,16 @@ class ReadEvidenceProfile(unittest.TestCase):
             # diagnostic absence is retained without claiming full acceptance.
             FeedbackBoundary.capture_failure_evidence(c)
             self.assertEqual(c.receipt['failure_evidence']['engine_database'],'captured')
-            # Exercise the real separate stopped deadline after enough setup
-            # that its full original 1.5s interval extends past the work end.
-            time.sleep(.55)
-            FeedbackBoundary.capture_stable(c,'stopped')
-            self.assertGreater(seen[-1][1],fixed_end)
+            # Terminal capture consumes the original work end. Exercise it
+            # before deliberately expiring that end for the stopped route.
             with self.assertRaises(AssertionError):
                 ReadCodexTerminal.terminal_evidence(c,'terminal',rows['root']['id'])
-            self.assertEqual([p.name for p,end in seen],['runtime-records','failure-records','stable-stopped','terminal'])
             self.assertTrue((c.evidence/'terminal/closure.json').is_file())
+            time.sleep(max(.55,fixed_end-time.monotonic()+.01))
+            self.assertGreater(time.monotonic(),fixed_end)
+            FeedbackBoundary.capture_stable(c,'stopped')
+            self.assertGreater(seen[-1][1],fixed_end)
+            self.assertEqual([p.name for p,end in seen],['runtime-records','failure-records','terminal','stable-stopped'])
             self.assertEqual(c.deadline,fixed_end)
             self.assertIs(driver.CurrentReadCodexTerminal.owned_get,FeedbackBoundary.owned_get)
             self.assertIs(driver.CurrentReadCodexTerminal.start_original,ReadCodexTerminal.start_original)
