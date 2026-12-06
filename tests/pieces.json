@@ -8761,6 +8761,375 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-actual-controlled-baseline-and-rejected-prior-history-keep-original-round2-formatter-and-remaining",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_actual_controlled_baseline_and_rejected_prior_history_keep_original_round2_formatter_and_remaining"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-baseline-prior-history-formatter-and-remaining",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_baseline_prior_history_formatter_and_remaining"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-rejected-prior-history-formatter-and-remaining",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_rejected_prior_history_formatter_and_remaining"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-all-historical-messages-parent-child-controls-usage-and-uncertainty-injuries-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_all_historical_messages_parent_child_controls_usage_and_uncertainty_injuries_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-1-message-owner-attempt-id-2-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_message_owner_attempt_id_2_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-0-operation-digest-3-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_0_operation_digest_3_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-1-dispatch-input-digest-4-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_dispatch_input_digest_4_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-0-prompt-sha256-5-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_0_prompt_sha256_5_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-1-structured-sha256-6-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_structured_sha256_6_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-1-generation-7-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_generation_7_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-messages-1-selected-attempt-id-8-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_selected_attempt_id_8_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-parent-iteration-9-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_parent_iteration_9_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-parent-run-id-10-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_parent_run_id_10_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-producer-run-id-11-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_producer_run_id_11_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-continuation-run-id-12-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_continuation_run_id_12_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-continuation-iteration-13-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_continuation_iteration_13_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-role-14-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_role_14_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-definition-identity-15-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_definition_identity_15_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-delivery-effort-16-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_delivery_effort_16_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-worker-remaining-turns-17-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_remaining_turns_17_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-worker-remaining-turns-18-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_remaining_turns_18_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-worker-status-19-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_status_19_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-uncertainty-uncertain-20-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_uncertainty_uncertain_20_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-usage-invocations-21-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_usage_invocations_21_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-usage-incomplete-invocations-22-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_usage_incomplete_invocations_22_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-historical-capture-identity-23-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_capture_identity_23_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-missing-partial-receipts-round-gap-and-original-claim-changes-never-create-history",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_missing_partial_receipts_round_gap_and_original_claim_changes_never_create_history"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-applied-partial-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_applied_partial_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-prepare-missing-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_prepare_missing_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-outer-missing-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_outer_missing_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-applied-input-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_applied_input_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-claim-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_claim_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-receipt-round-gap-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_receipt_round_gap_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round3-without-genuine-previous-producer-round1-and-expired-carrier-refuse-before-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round3_without_genuine_previous_producer_round1_and_expired_carrier_refuse_before_source"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-round1-refuses-before-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_round1_refuses_before_source"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-expired-refuses-before-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_expired_refuses_before_source"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-final-owner-source-local-mount-and-claim-change-refuse-without-report-or-budget-writes",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_final_owner_source_local_mount_and_claim_change_refuse_without_report_or_budget_writes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-final-source-change-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_final_source_change_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-final-mount-change-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_final_mount_change_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-round2-final-claim-change-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_final_claim_change_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-round2-history-fresh-readonly-history-and-local-same-transaction-recheck-have-no-authority-or-remote-skip",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_fresh_readonly_history_and_local_same_transaction_recheck_have_no_authority_or_remote_skip"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

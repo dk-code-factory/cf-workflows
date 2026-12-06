@@ -837,6 +837,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_replay.py",
       "reason": "Read the original completed checklist result from authenticated native history and canonical SQL without another acceptance or repair."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_history.py",
+      "reason": "Observe genuine original round-two correction history and current worker without granting a prompt, acceptance or new execution allowance."
     }
   ],
   "corrections": [
