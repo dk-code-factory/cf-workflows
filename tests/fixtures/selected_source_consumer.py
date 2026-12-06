@@ -20,6 +20,15 @@ def main():
     envelope = rc.strict_json(sys.stdin.buffer.read(rc.MAX_BYTES + 1))
     port = rc.RuntimeComponentPort.from_engine_envelope(envelope)
     port._descriptor = {**port._descriptor, 'socket': args.socket}
+    started_ns = rc.time.monotonic_ns()
+    original_deadline, read_end = port._inspection_deadline, []
+    def inspection_deadline(*args, **kwargs):
+        nonlocal started_ns
+        end = original_deadline(*args, **kwargs)
+        started_ns = rc.time.monotonic_ns()
+        read_end.append(end)
+        return end
+    port._inspection_deadline = inspection_deadline
     value = envelope['input']['payload']['component']
     rc._keys(value, ('plan', 'task', 'assignment', 'call', 'inputs'))
     if args.mode == 'selected-stale-owner': port._owner = {**port._owner, 'generation': port._owner['generation'] + 1}
@@ -45,7 +54,8 @@ def main():
                 'inspect_selected_component_controls_v1', 'get_current_run']}
         rc._require(operations == expected[args.mode])
         print(json.dumps({'kind': 'cf-retained-selected-refusal-fixture-v1', 'execution_authority': 'none',
-            'injury': args.mode, 'refused': True, 'operations': operations}, sort_keys=True))
+            'injury': args.mode, 'refused': True, 'operations': operations,
+            'caller_end_ns': envelope['caller_deadline']['end_ns']}, sort_keys=True))
         return
     rc._require(args.mode == 'selected' and operations == ['get_current_run', 'get_current_source_closure_v1',
                 'inspect_selected_component_controls_v1', 'get_current_run'])
@@ -54,7 +64,10 @@ def main():
     print(json.dumps({'kind': 'cf-retained-selected-component-fixture-v1', 'execution_authority': 'none',
         'source': rc.strict_json(result.source_json), 'task': projection['task'], 'binding': projection['binding'],
         'definition_sha256': evidence['controls']['definition_sha256'], 'coordinate': evidence['coordinate'],
-        'controls': evidence['controls']}, ensure_ascii=False, sort_keys=True))
+        'controls': evidence['controls'], 'reader': {'started_ns': started_ns,
+            'finished_ns': rc.time.monotonic_ns(), 'end_ns': int(read_end[0] * 1_000_000_000),
+            'caller_end_ns': envelope['caller_deadline']['end_ns'], 'cap_ns': 2_000_000_000}},
+        ensure_ascii=False, sort_keys=True))
 
 
 if __name__ == '__main__': main()
