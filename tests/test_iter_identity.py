@@ -139,6 +139,11 @@ class IterIdentity(unittest.TestCase):
         self.assertEqual(step['caller-deadline'], 'original-context-v1')
         self.assertNotIn('agent', step)
         self.assertEqual(set(step['input']), {'request'})
+        # completeAction exposes ActionValue.Output directly as step outputs.
+        self.assertEqual(workflow['jobs']['capture']['outputs'],
+                         {'identity': '${{ steps.identity.outputs }}'})
+        self.assertEqual(workflow['on']['workflow_call']['outputs'],
+                         {'identity': {'value': '${{ jobs.capture.outputs.identity }}'}})
 
     def test_git_hub_descendants_terminate_with_original_end_instead_of_fresh_sixty_seconds(self):
         pids = self.root / 'descendants'

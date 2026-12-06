@@ -32,4 +32,4 @@ jobs:
         GH_ENTERPRISE_TOKEN: ${{ secrets.github_token }}
         CF_WORKFLOWS_STATE: /cf-workflows-state
     outputs:
-      identity: ${{ steps.identity.outputs.result.output }}
+      identity: ${{ steps.identity.outputs }}
