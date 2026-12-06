@@ -72,7 +72,20 @@ class OrdinaryPreparationDeadline(unittest.TestCase):
         self.assertEqual(len(children),1);self.assertIsNotNone(children[0].returncode)
         with self.assertRaises(ChildProcessError):os.waitpid(data['leader'],os.WNOHANG)
         descendant=Path('/proc')/str(data['descendant'])/'stat'
-        if descendant.exists():self.assertEqual(descendant.read_text().split(') ',1)[1][0],'Z')
+        # SIGKILL is asynchronous. Reaping the direct leader does not wait for
+        # the init-owned group descendant's kernel exit; R may be transient.
+        # Observe it readonly inside the ORIGINAL overall1.8s bound, without
+        # signalling a numeric PID, renewing the800ms end or extending cleanup.
+        observed=[]
+        while True:
+            try:state=descendant.read_text().split(') ',1)[1][0]
+            except FileNotFoundError:break
+            if state=='Z':break
+            if len(observed)<8:observed.append(state)
+            remaining=began+1.8-time.monotonic()
+            self.assertGreater(remaining,0,'owned descendant did not exit within original bound: '+repr(observed)+' last='+state)
+            time.sleep(min(.001,remaining))
+        self.assertLess(time.monotonic()-began,1.8)
         self.assertFalse(late.exists());self.assertFalse(self.receipt.exists())
         self.assertEqual([name for name,end in self.rpc_calls],
                          ['get_current_run','get_current_source_closure_v1','get_current_run'])
