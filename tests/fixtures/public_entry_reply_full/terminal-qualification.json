@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "engine_tuple": null,
+  "cases": {
+    "read-claude": {"host": "claude", "runtime_binding": null, "status": "source_prepared_not_run"},
+    "reply-codex": {"host": "codex", "runtime_binding": null, "status": "source_prepared_not_run"},
+    "reply-claude": {"host": "claude", "runtime_binding": null, "status": "source_prepared_not_run"}
+  },
+  "remaining_prerequisites": [
+    "Freeze qualified engine tuple including ordered original caller deadline correction",
+    "Verify separate full Reply image receipt",
+    "Bind staged exact source descriptor, helper deadline ingress and package closure",
+    "Bind original finite witness and mutable service state ownership",
+    "Review closed prepare wiring and retain full private capture",
+    "Approve each isolated terminal host component"
+  ],
+  "original_limits": {"work_seconds": 45, "dispatch_seconds": 30, "cleanup_seconds": 15},
+  "provider": "scripted Codex MODEL bridge only; no Claude SDK or live provider qualification"
+}

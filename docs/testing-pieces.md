@@ -316,3 +316,25 @@ private source assets, SQLite/journals and original evidence survive failure
 and successful owned cleanup under the existing256MiB capture bound. The
 `installed-session-expired-work-alarm` (5s) piece proves that only the matching
 expired work alarm is drained; it adds no execution allowance.
+
+### Full Reply local service prerequisite
+
+`public-reply-full-helper-source` (30s) preserves the98 historical calls and
+14 captures around the single original `comment:400` response obligation. It
+checks the exact one-reply REST effect, independent audience, original helper
+completion and lost-acknowledgement reconciliation without another write,
+including after permission/grant withdrawal. Unknown writes retain a refused
+witness; thread resolution remains forbidden. Full success/recovery transcripts
+have233 calls, within the original256-row/128KiB journal bound.
+
+`public-reply-full-image-producer` has a120s producer deadline and150s outer
+bound, using a fresh `CF_REPLY_FULL_IMAGE_OUTPUT` evidence directory. Its frozen
+six-file child image changes no CI image or engine input, executes no gh
+transport and uses no network. Original producer/build receipts remain bound
+to their original source, even when current helper preparation is refreshed.
+`public-feedback-terminal-source-preparation` (30s) checks the explicit pending
+engine/image/staged-package bindings. `public-read-claude-terminal` and the two
+`public-reply-{codex,claude}-terminal` selectors retain60s outer bounds and the
+original45s work/30s dispatch/15s cleanup. Their prepared drivers refuse before
+runtime effects until closed preparation is reviewed. A refusal or skip is no
+full terminal qualification; both hosts and live conformance remain incomplete.
