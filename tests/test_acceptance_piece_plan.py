@@ -124,6 +124,50 @@ class AcceptancePiecePlan(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), self.plan())
         self.assertFalse(self.marker.exists())
 
+    def test_current_matrix_plans_units_and_retains_separate_runtime_obligations(self):
+        # Real CI integration: AST-index the complete source without importing tests.
+        root = Path(__file__).resolve().parents[1]
+        document = json.loads((root / 'tests/pieces.json').read_text())
+        matrix = json.loads((root / 'baselines/acceptance-matrix.json').read_text())
+        index = planner.catalog.index_tests(root / 'tests')
+        plan = planner.build_plan(document, index, planner.matrix_references(matrix))
+        self.assertTrue(plan['pieces'])
+        self.assertTrue(all(p['tier'] == 'unit' and not p['requires_engine']
+                            for p in plan['pieces']))
+        # Runtime requirements remain machine-readable without entering unit CI.
+        obligations = json.loads((root / 'baselines/runtime-acceptance-components.json').read_text())
+        self.assertEqual(set(obligations), {'schema_version', 'kind', 'required', 'rows'})
+        self.assertEqual(obligations['schema_version'], 1)
+        self.assertEqual(obligations['kind'], 'required_runtime_acceptance_components')
+        self.assertIs(obligations['required'], True)
+        self.assertTrue(obligations['rows'])
+        rows = {row['skill']: row for row in matrix['rows']}
+        self.assertEqual(len(obligations['rows']), len({r['skill'] for r in obligations['rows']}))
+        prefixes = ('test_installed_decisions_engine.InstalledDecisionsEngine.',
+                    'test_installed_prose_engine.InstalledProseEngine.',
+                    'test_installed_splitting_engine.InstalledSplittingEngine.',
+                    'test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.')
+        required_runtime = {reference for reference in index if reference.startswith(prefixes)}
+        for aspect in ('direct', 'recovery'):
+            self.assertEqual({reference for row in obligations['rows'] for reference in row[aspect]},
+                             required_runtime, 'separate runtime obligation missing or invented')
+        for row in obligations['rows']:
+            self.assertEqual(set(row), {'skill', 'direct', 'recovery'})
+            self.assertIn(row['skill'], rows)
+            for aspect in ('direct', 'recovery'):
+                self.assertTrue(row[aspect])
+                for reference in row[aspect]:
+                    self.assertIn(reference, index)
+                    owners = [p for p in document['pieces'] if any(
+                        reference == selector.removeprefix('tests.') or
+                        reference.startswith(selector.removeprefix('tests.') + '.')
+                        for selector in p['selectors'])]
+                    self.assertEqual(len(owners), 1, reference)
+                    self.assertEqual(owners[0]['tier'], 'e2e', reference)
+                    self.assertTrue(owners[0]['requires_engine'], reference)
+                    self.assertNotIn(reference, planner.matrix_references(matrix))
+                    self.assertIn(reference, rows[row['skill']]['remaining'])
+
     def test_invalid_matrix_structure_is_a_bounded_cli_failure(self):
         with self.assertRaisesRegex(planner.PlanError, 'invalid acceptance reference structure'):
             planner.matrix_references({'rows': [{'skill': 'sample'}]})
