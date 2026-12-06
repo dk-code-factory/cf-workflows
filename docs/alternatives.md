@@ -478,3 +478,20 @@ terminal recovery uses the unchanged recognized artifact namespace.
 This helper support preserves the original complete Walk, questions, bounds
 and four procedures. It does not qualify installed execution, custom semantic
 options, either native host, or the original public admission/cleanup bridge.
+
+
+The `issue-assessment-finalization` component uses the retained issue compiler,
+original-owner binding and canonical protocol gate as prerequisites. Its
+15-second catalog piece observes real SQLite connections: interrupted session
+adapter or Walk construction and failed terminal accounting close the opened
+assessment, retain uncertain operation records and preserve completed history.
+A permission failure while setting the database mode also closes its newly
+opened connection before the original error propagates.
+The complete manual-selection Walk also closes every assessment before the
+existing terminal disposition procedure removes its exact scratch directory.
+A separate process holds an active assessment writer under the canonical gate;
+a concurrent disposition waits, then proceeds after that writer closes its
+assessment connection.
+This component uses the scripted original-owner RPC from the existing fixture;
+it does not establish the still-required public owner producer or native host
+qualification.
