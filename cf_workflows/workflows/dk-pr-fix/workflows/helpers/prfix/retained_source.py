@@ -184,9 +184,9 @@ def read_selected(port, before, deadline, *, _actions_root):
     proof = rc._rpc(port._descriptor, {'operation': 'get_current_source_closure_v1'}, deadline)
     mounted = native_controls._files(_actions_root)
     files, association = _decode_owned(proof, before, port, mounted, selected_source.CONTRACT)
-    selected_source.validate(files)
+    contract, selected = selected_source.validate(files)
     rc._require(rc.time.monotonic() < deadline)
-    return files, mounted, association
+    return files, mounted, association, contract, selected
 
 
 def preparation(port, *, _actions_root, _timeout=2.0):

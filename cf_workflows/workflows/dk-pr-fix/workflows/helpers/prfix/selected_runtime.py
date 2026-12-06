@@ -102,8 +102,8 @@ def inspect_retained(port, plan, task, assignment, call, *, original_inputs,
             'call': call, 'inputs': original_inputs}))
         before = rc._rpc(port._descriptor, {'operation': 'get_current_run'}, deadline)
         retained_source.current(before, port)
-        files, mounted, association = retained_source.read_selected(port, before, deadline, _actions_root=_actions_root)
-        contract, selected = selected_source.validate(files)
+        files, mounted, association, contract, selected = retained_source.read_selected(
+            port, before, deadline, _actions_root=_actions_root)
         projection = project(contract, selected, owned['plan'], owned['task'], owned['assignment'], owned['call'], owned['inputs'])
         component = {**projection['component'], 'workflow': association['package_prefix'] + projection['component']['workflow']}
         inputs = projection['delivery_call']
