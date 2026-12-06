@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import shutil
+import shlex
 import sqlite3
 from contextlib import closing
 from unittest.mock import patch
@@ -689,7 +690,10 @@ class IssueCallerDeadline(PublicFixture):
         binary = self.base / 'bin'; binary.mkdir()
         pidfile = self.base / 'descendant-pid'
         script = binary / 'git'
-        script.write_text('#!/usr/bin/python3\nimport os,subprocess,time\np=subprocess.Popen(["sleep","20"])\nopen(' + repr(str(pidfile)) + ',"w").write(str(p.pid))\ntime.sleep(20)\n')
+        # A shell builtin publishes the real child PID without cold Python
+        # interpreter/subprocess imports consuming the original150ms command end.
+        script.write_text("#!/bin/sh\nsleep 20 &\nprintf '%s\\n' \"$!\" > "
+            + shlex.quote(str(pidfile)) + '\nwait\n')
         script.chmod(0o755)
         # Filesystem setup grants no command authority and must finish before
         # capturing this helper call's unchanged original150ms end.
