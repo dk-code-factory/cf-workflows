@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "pieces": [{
+    "id": "ordinary-fixer-original-witness-recovery",
+    "tier": "unit",
+    "selectors": ["test_ordinary_fixer_recovery.OrdinaryFixerRecovery"],
+    "timeout_seconds": 15,
+    "requires_engine": false
+  }]
+}
