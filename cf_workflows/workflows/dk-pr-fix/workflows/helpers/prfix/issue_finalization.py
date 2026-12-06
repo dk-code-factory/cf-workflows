@@ -1,7 +1,7 @@
 """Fixed original assessment finalization; authored graph remains on component HOLD.
 
-The engine alone selects and closes native handles. Ordinary artifacts prove the
-original analysis and accepted sessions, never worker/session terminal state.
+The engine alone selects and closes native handles. A fixed subsequent authored
+step commits the ordinary receipt from its authenticated captured dataflow.
 No operation in this module unlinks scratch or grants disposition authority.
 """
 from dataclasses import asdict
@@ -13,21 +13,21 @@ OPERATION = 'issue_alternatives_finalize'
 KIND = 'issue_assessment_finalization'
 
 
-def _envelope(envelope, inputs):
+def _envelope(envelope, inputs, *, commit=False):
     runtime._keys(envelope, ('protocol','phase','context','runtime_owner','input','task_state'),
                   ('checkpoint','caller_deadline'))
     runtime.caller_deadline(envelope)
     runtime._require(envelope['protocol']=='action-v1' and envelope['phase'] in
                      ('bindings','execute','reconcile','validate_checkpoint'))
     runtime._keys(envelope['input'], ('operation','payload'))
-    runtime._require(envelope['input']['operation']==OPERATION and
+    runtime._require(envelope['input']['operation']==('issue_alternatives_commit_finalization' if commit else OPERATION) and
                      runtime.go_json(envelope['input']['payload'])==runtime.go_json(inputs))
-    runtime._keys(inputs, ('plan','task','terminal'))
-    for key in inputs:runtime._text(inputs[key])
+    runtime._keys(inputs, ('plan','task','terminal','closure') if commit else ('plan','task','terminal'))
+    for key in ('plan','task','terminal'):runtime._text(inputs[key])
     context=envelope['context']
     runtime._keys(context, ('run_id','job_id','step_id','iteration','attempt_id','attempt','generation',
                            'operation_key','execution_fingerprint'), ('credential_refs',))
-    runtime._require(context['job_id']==handles.JOB and context['step_id']==handles.STEP)
+    runtime._require(context['job_id']==handles.JOB and context['step_id']==(handles.COMMIT_STEP if commit else handles.STEP))
     for key in ('run_id','attempt_id'):handles._run(context[key])
     for key in ('iteration','attempt','generation'):runtime._integer(context[key],1)
     runtime._sha(context['execution_fingerprint']);runtime._text(context['operation_key'])
@@ -95,6 +95,13 @@ def _intent(root,ledger,owner,owner_ref,ident,fingerprint,inputs,evidence):
     return row,value
 
 
+def observation(evidence,agents,terminal,ident,fingerprint,intent):
+    handles.require_finalized(evidence,agents)
+    receipt={'operation':ident,'input':fingerprint,'intent':intent}
+    return {'output':{'finalized':True,'terminal':terminal,'native_handles':_snapshot(evidence),
+                      'disposal':'held','receipt':receipt},'evidence':receipt}
+
+
 def require_disposition(root,ledger,plan,inputs,envelope):
     """Future disposition precondition, never an activation or unlink operation.
 
@@ -114,8 +121,7 @@ def require_disposition(root,ledger,plan,inputs,envelope):
     _intent(root,ledger,owner,owner_ref,saved['id'],fingerprint,inputs,evidence)
     result=issue._retained(root,saved,saved['id'],fingerprint)
     handles.require_finalized(evidence,agents)
-    runtime._require(result['output']=={'finalized':True,'terminal':inputs['terminal'],
-                                       'native_handles':_snapshot(evidence),'disposal':'held'})
+    runtime._require(result['output']==observation(evidence,agents,inputs['terminal'],saved['id'],fingerprint,row['result'])['output'])
     return result
 
 
@@ -149,23 +155,18 @@ def handle(root,plan,inputs,envelope):
                 if saved['state']=='uncertain':
                     runtime._require(read_artifact(root,saved['result'])==
                         {'plan':plan['fingerprint'],'owner':owner_ref,'inputs':inputs})
-            if saved is not None and saved['state']=='complete':
-                runtime._require(intent[0]['state']=='complete')
-                handles.require_finalized(evidence,agents)
-                result=issue._retained(root,saved,ident,fingerprint)
-                runtime._require(result['output']=={'finalized':True,'terminal':inputs['terminal'],
-                    'native_handles':_snapshot(evidence),'disposal':'held'})
+            if saved is not None and evidence.finalized:
+                result=observation(evidence,agents,inputs['terminal'],ident,fingerprint,intent[0]['result'])
+                if saved['state']=='complete':
+                    runtime._require(issue._retained(root,saved,ident,fingerprint)['output']==result['output'])
                 return saved,result
             return saved,None
         saved,result=retained()
         if phase!='execute':
             if result is not None:
                 if phase=='reconcile':return {**response,'outcome':'completed','result':result,
-                    'proof':{'artifact':saved['result'],'input':fingerprint}}
+                    'proof':{'intent':result['output']['receipt']['intent'],'scope':_scope(evidence)}}
                 return {**response,'valid':envelope.get('checkpoint',{}).get('result')==result}
-            # A response lost after engine closure still needs an execute phase
-            # to capture its receipt. Read-only reconciliation cannot invent a
-            # committed ordinary artifact or repeat the finalization mutation.
             return {**response,**({'valid':False} if phase=='validate_checkpoint' else
                 {'outcome':'no_effect' if saved is None else 'unknown','proof':{'operation':ident}})}
         with ledger.transaction():
@@ -186,7 +187,8 @@ def handle(root,plan,inputs,envelope):
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
                     (digest([KIND,digest(owner)]),KIND,digest(owner),'uncertain',intent))
         # The durable intent excludes every new assessment writer. A response
-        # lost here leaves both rows uncertain; the next execute first reads.
+        # lost here leaves both rows uncertain. Read-only reconciliation can
+        # observe durable engine closure without fabricating an ordinary receipt.
         if not evidence.finalized:evidence=handles.finalize(envelope,owner)
         handles.require_finalized(evidence,agents)
         with ledger.transaction():
@@ -196,7 +198,5 @@ def handle(root,plan,inputs,envelope):
             if result is not None:return {**response,'result':result}
             runtime._require(saved is not None and issue.disposition(ledger,owner) is None)
             handles.require_finalized(current,agents)
-            output={'finalized':True,'terminal':inputs['terminal'],'native_handles':_snapshot(current),'disposal':'held'}
-            result=issue._save(root,ledger,ident,fingerprint,output,saved['result'])
-            ledger.db.execute("UPDATE operations SET state='complete' WHERE id=?",(digest([KIND,digest(owner)]),))
-            return {**response,'result':result}
+            intent=_intent(root,ledger,owner,owner_ref,ident,fingerprint,inputs,current)
+            return {**response,'result':observation(current,agents,inputs['terminal'],ident,fingerprint,intent[0]['result'])}

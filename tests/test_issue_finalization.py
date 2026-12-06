@@ -3,6 +3,8 @@
 No engine finalization/disposal qualification is asserted by these tests.
 """
 import copy
+import base64
+import hashlib
 import json
 import multiprocessing
 from pathlib import Path
@@ -56,7 +58,7 @@ class IssueFinalization(PublicFixture):
         def call(descriptor,query,deadline):
             self.assertEqual(descriptor,envelope['task_state'])
             self.assertLessEqual(deadline*1e9,envelope['caller_deadline']['end_ns'])
-            self.assertIn(query,({'operation':'get_current_run'},{'operation':'get_current_native_handles_v1'}, {'operation':'finalize_current_native_handles_v1'}))
+            self.assertIn(query,({'operation':'get_current_run'},{'operation':'get_current_native_handles_v1'}, {'operation':'finalize_current_native_handles_v1'},{'operation':'get_current_original_root_source_v1'}))
             if query['operation']=='finalize_current_native_handles_v1':
                 self.mutations+=1
                 if self.injury:self.injury()
@@ -65,6 +67,11 @@ class IssueFinalization(PublicFixture):
                 'original_action':{'workflow':final.handles.ROOT,**{k:v for k,v in envelope['context'].items()
                     if k not in ('operation_key','execution_fingerprint')}}}
             if query['operation']=='get_current_run':return current
+            if query['operation']=='get_current_original_root_source_v1':
+                raw=(dk_pr_fix.INSTALL/final.handles.ROOT).read_bytes()
+                return {'version':1,'kind':'helper-original-root-source-v1','execution_authority':'none','current_run':current,
+                    'capture_identity':'6'*64,'root':{'workflow':final.handles.ROOT,'mode':0o644,'size':len(raw),
+                    'sha256':hashlib.sha256(raw).hexdigest(),'data':base64.b64encode(raw).decode()}}
             result={'version':1,'kind':'helper-native-handles-v1','execution_authority':'none','current_run':current,
                 'scope_digest':'5'*64,'capture_identity':'6'*64,'finalized':self.finalized,'handles':[]}
             for i in range(1,6):
@@ -86,6 +93,18 @@ class IssueFinalization(PublicFixture):
         envelope=self.envelope(phase,checkpoint)
         with patch.object(runtime,'_rpc',side_effect=self.rpc(envelope)), \
              patch.object(action,'GitHub',side_effect=AssertionError('no provider')):
+            result=action.handle('invoke',envelope,self.repo)
+        if phase=='execute':self.commit_receipt(result['result']['output'])
+        return result
+
+    def commit_receipt(self,closure,phase='execute',checkpoint=None):
+        envelope=self.envelope(phase,checkpoint)
+        envelope['context']['step_id']=final.handles.COMMIT_STEP
+        envelope['context']['operation_key']='original-finalizer-receipt'
+        envelope['input']['operation']='issue_alternatives_commit_finalization'
+        envelope['input']['payload']['closure']=closure
+        envelope['caller_deadline']['scope']['context']={k:v for k,v in envelope['context'].items() if k!='execution_fingerprint'}
+        with patch.object(runtime,'_rpc',side_effect=self.rpc(envelope)),patch.object(action,'GitHub',side_effect=AssertionError('no provider')):
             return action.handle('invoke',envelope,self.repo)
 
     def preserved(self):
@@ -103,7 +122,10 @@ class IssueFinalization(PublicFixture):
         graph=yaml.safe_load((dk_pr_fix.INSTALL/'workflows/issue-alternatives-repository.yml').read_text())
         node=graph['jobs']['finalize_assessments']
         self.assertEqual(node['if'],'${{ false }}');self.assertEqual(node['needs'],['analysis'])
-        [step]=node['steps']
+        step,commit=node['steps']
+        self.assertEqual(commit['id'],final.handles.COMMIT_STEP)
+        self.assertNotIn('native-handles',commit)
+        self.assertEqual(commit['input']['payload']['closure'],'${{ steps.finalize.outputs }}')
         self.assertEqual(step['id'],final.handles.STEP)
         self.assertEqual(step['native-handles'],'close-direct-needs-v1')
         self.assertEqual(step['caller-deadline'],'original-context-v1')
@@ -122,7 +144,7 @@ class IssueFinalization(PublicFixture):
         envelope=self.envelope()
         with Ledger(self.repo,self.plan['logical_run'],None) as ledger,patch.object(runtime,'_rpc',side_effect=self.rpc(envelope)):
             with ledger.transaction():
-                self.assertEqual(final.require_disposition(self.repo,ledger,self.plan,envelope['input']['payload'],envelope),result)
+                self.assertEqual(final.require_disposition(self.repo,ledger,self.plan,envelope['input']['payload'],envelope)['output'],result['output'])
         with self.assertRaisesRegex(ValueError,'terminal handles are not qualified'):
             self.invoke('issue_alternatives_dispose',status='untrusted')
         with self.assertRaisesRegex(ValueError,'finalization'):
@@ -136,9 +158,16 @@ class IssueFinalization(PublicFixture):
         self.injury=lost
         with self.assertRaisesRegex(OSError,'lost actual'):self.finalize()
         self.injury=None
-        self.assertEqual(self.finalize('reconcile')['outcome'],'unknown')
+        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
+            before=list(ledger.db.iterdump())
+        recovered=self.finalize('reconcile');self.assertEqual(recovered['outcome'],'completed')
+        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
+            self.assertEqual(list(ledger.db.iterdump()),before)
+            self.assertEqual(ledger.db.execute('SELECT state FROM operations WHERE kind=?',(final.KIND,)).fetchone()[0],'uncertain')
+        self.assertTrue(self.finalize('validate_checkpoint',recovered['result'])['valid'])
         self.assertEqual(self.mutations,1);self.preserved()
-        result=self.finalize()['result']
+        self.commit_receipt(recovered['result']['output'])
+        result=self.finalize('reconcile')['result']
         self.assertEqual(self.mutations,1)
         self.assertEqual(self.finalize('reconcile')['result'],result)
         self.preserved()
@@ -177,7 +206,9 @@ class IssueFinalization(PublicFixture):
         self.finalize();self.assertEqual(self.mutations,1);self.preserved()
 
     def test_uncertain_intent_survives_authorized_restore_without_rebinding_original_marker(self):
-        def fail():raise OSError('close remains uncertain')
+        def fail():
+            self.finalized=True
+            raise OSError('close remains uncertain')
         self.injury=fail
         with self.assertRaisesRegex(OSError,'uncertain'):self.finalize()
         namespace=Path(self.original['issue']['namespace'])
@@ -196,7 +227,10 @@ class IssueFinalization(PublicFixture):
         with self.assertRaisesRegex(ValueError,'finalization'):
             self.invoke('alternatives_next',key='writer-after-pending-restore')
         self.injury=None
-        self.finalize();self.assertEqual(self.mutations,2);self.preserved()
+        recovered=self.finalize('reconcile')
+        self.assertEqual(recovered['outcome'],'completed')
+        self.commit_receipt(recovered['result']['output'])
+        self.assertEqual(self.mutations,1);self.preserved()
 
     def test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session(self):
         envelope=self.envelope();rpc=self.rpc(envelope)

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "pieces": [{
+    "id": "ordinary-original-checklist-formatter-source",
+    "tier": "unit",
+    "selectors": ["test_ordinary_checklist_source.OriginalChecklistFormatter", "test_ordinary_checklist_source.OrdinaryChecklistSource"],
+    "timeout_seconds": 15,
+    "requires_engine": false
+  }]
+}

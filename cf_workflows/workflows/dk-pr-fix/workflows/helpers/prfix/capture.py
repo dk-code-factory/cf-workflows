@@ -7,6 +7,8 @@ The caller owns storage of ``GitHub.last_capture`` as immutable evidence.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 
 import hashlib
 import math
@@ -167,6 +169,34 @@ def _included(raw):
     return int(status.group(1)), parts[1] if len(parts) == 2 else ""
 
 
+_READ_END = ContextVar('ordinary_original_read_end', default=None)
+
+
+@contextmanager
+def _read_deadline(end):
+    """Private original absolute end; nested reads cannot add time allowance."""
+    if type(end) not in (int, float) or not math.isfinite(end):
+        raise ValueError('invalid original read deadline')
+    previous = _READ_END.get()
+    clipped = min(end, previous) if previous is not None else end
+    if clipped <= time.monotonic():
+        raise TimeoutError('original read deadline expired')
+    token = _READ_END.set(clipped)
+    try:
+        yield
+        if time.monotonic() >= clipped:
+            raise TimeoutError('original read deadline expired')
+    finally:
+        _READ_END.reset(token)
+
+
+def _submit_read(pool, function, *args):
+    if _READ_END.get() is None:
+        return pool.submit(function, *args)
+    # One independent Context per branch; never enter one Context concurrently.
+    return pool.submit(copy_context().run, function, *args)
+
+
 def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export_deadline=False, original_end=None):
     """Bound both pipes while the process runs, including diagnostic output.
 
@@ -186,63 +216,129 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
         if type(original_end) not in (int, float) or not math.isfinite(original_end) or original_end <= time.monotonic():
             raise TimeoutError("original command deadline elapsed")
         deadline = min(deadline, original_end)
+    active_end = _READ_END.get()
+    if active_end is not None:
+        deadline = min(deadline, active_end)
+        if deadline <= time.monotonic():
+            raise TimeoutError('original read deadline expired before command: ' + argv[0])
     if export_deadline:
         env = dict(os.environ if env is None else env)
         env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
+    if original_end is not None and deadline <= time.monotonic():
+        raise TimeoutError('original read deadline expired before command: ' + argv[0])
     with subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if data is not None
                           else subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, start_new_session=True, env=env) as child:
-        streams = {child.stdout: (bytearray(), limit),
-                   child.stderr: (bytearray(), MAX_STDERR)}
-        selector = selectors.DefaultSelector()
-        pending = memoryview(data or b"")
-        completed = False
-        try:
-            for stream in streams:
-                os.set_blocking(stream.fileno(), False)
-                selector.register(stream, selectors.EVENT_READ)
-            if child.stdin is not None:
-                os.set_blocking(child.stdin.fileno(), False)
-                if pending:
-                    selector.register(child.stdin, selectors.EVENT_WRITE)
-                else:
-                    child.stdin.close()
-            while selector.get_map():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("command deadline exceeded: " + argv[0])
-                for key, events in selector.select(min(remaining, 1)):
-                    stream = key.fileobj
-                    if events & selectors.EVENT_WRITE:
-                        try:
-                            count = os.write(stream.fileno(), pending[:65536])
-                        except BrokenPipeError:
-                            count = len(pending)
-                        pending = pending[count:]
-                        if not pending:
-                            selector.unregister(stream)
-                            stream.close()
-                        continue
-                    chunk = os.read(stream.fileno(), 65536)
-                    if not chunk:
+        return _bounded_output(child, data, limit, deadline)
+
+
+def _bounded_output(child, data, limit, deadline, *, lifetime=None):
+    # Only _run_original_helper supplies the concrete private lifetime object.
+    if lifetime is not None and type(lifetime) is not _OriginalHelperLifetime:
+        raise ValueError('invalid original helper lifetime')
+    streams = {child.stdout: (bytearray(), limit),
+               child.stderr: (bytearray(), MAX_STDERR)}
+    selector = selectors.DefaultSelector()
+    pending = memoryview(data or b"")
+    completed = False
+    try:
+        for stream in streams:
+            os.set_blocking(stream.fileno(), False)
+            selector.register(stream, selectors.EVENT_READ)
+        if child.stdin is not None:
+            os.set_blocking(child.stdin.fileno(), False)
+            if pending:
+                selector.register(child.stdin, selectors.EVENT_WRITE)
+            else:
+                child.stdin.close()
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("command deadline exceeded: " + child.args[0])
+            for key, events in selector.select(min(remaining, 1)):
+                stream = key.fileobj
+                if events & selectors.EVENT_WRITE:
+                    try:
+                        count = os.write(stream.fileno(), pending[:65536])
+                    except BrokenPipeError:
+                        count = len(pending)
+                    pending = pending[count:]
+                    if not pending:
                         selector.unregister(stream)
-                        continue
-                    output, bound = streams[stream]
-                    if len(output) + len(chunk) > bound:
-                        raise ValueError("command output exceeds retained limit: " + argv[0])
-                    output.extend(chunk)
-            code = child.wait(timeout=max(.001, deadline - time.monotonic()))
-            if code:
-                # Avoid copying credential-bearing gh diagnostics into durable
-                # application state. The enclosing runtime owns redaction.
-                raise CommandFailed(argv[0], code, bytes(streams[child.stdout][0]))
-            completed = True
-            return bytes(streams[child.stdout][0])
-        finally:
-            selector.close()
-            if not completed or child.poll() is None:
-                _kill_process_group(child)
-                child.wait(timeout=5)
+                        stream.close()
+                    continue
+                chunk = os.read(stream.fileno(), 65536)
+                if not chunk:
+                    selector.unregister(stream)
+                    continue
+                output, bound = streams[stream]
+                if len(output) + len(chunk) > bound:
+                    raise ValueError("command output exceeds retained limit: " + child.args[0])
+                output.extend(chunk)
+        code = child.wait(timeout=max(.001, deadline - time.monotonic()))
+        if code:
+            # Avoid copying credential-bearing gh diagnostics into durable
+            # application state. The enclosing runtime owns redaction.
+            raise CommandFailed(child.args[0], code, bytes(streams[child.stdout][0]))
+        if lifetime is not None and time.monotonic() >= deadline:
+            raise TimeoutError('original helper deadline expired before response')
+        completed = True
+        return bytes(streams[child.stdout][0])
+    finally:
+        selector.close()
+        if lifetime is not None:
+            # The existing engine guardian must survive to kill/reap its worker
+            # AND adopted nested sessions. Closing its private lifetime pipe is
+            # cancellation; killing the guardian first would abandon ownership.
+            lifetime.close()
+            child.wait(timeout=5)
+        elif not completed or child.poll() is None:
+            _kill_process_group(child)
+            child.wait(timeout=5)
+
+
+class _OriginalHelperLifetime:
+    def __init__(self, writer):
+        self.writer = writer
+
+    def close(self):
+        if self.writer is not None:
+            writer, self.writer = self.writer, None
+            os.close(writer)
+
+
+def _run_original_helper(root, operation, request, end):
+    """One fixed capsule worker under the existing mounted engine guardian.
+
+    No caller argv, guardian path, process mode or environment switch exists.
+    The original envelope alone occupies the unchanged 1MiB stdin boundary.
+    """
+    import sys
+    from . import ordinary_process
+    if operation not in ('invoke', 'native_accept') or not isinstance(request, bytes) or len(request) > 1 << 20:
+        raise ValueError('invalid original helper transport')
+    if _READ_END.get() is not None:
+        end = min(end, _READ_END.get())
+    if not math.isfinite(end) or time.monotonic() >= end:
+        raise TimeoutError('original helper expired before spawn')
+    guardian = ordinary_process._guardian()
+    worker = Path(__file__).parent.parent / 'ordinary_child.py'
+    end_ns = int(end * 1_000_000_000)
+    reader, writer = os.pipe2(os.O_CLOEXEC)
+    lifetime = _OriginalHelperLifetime(writer)
+    try:
+        if time.monotonic() >= end:
+            raise TimeoutError('original helper expired before spawn')
+        with subprocess.Popen([str(guardian), '__agent_workflow_guardian_v1', str(reader), '--',
+                sys.executable, '-I', '-B', str(worker), operation, str(end_ns)], cwd=root,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                pass_fds=(reader,), start_new_session=True) as child:
+            os.close(reader); reader = None
+            return _bounded_output(child, request, 1 << 20, end, lifetime=lifetime)
+    finally:
+        lifetime.close()
+        if reader is not None:
+            os.close(reader)
 
 
 def _decode(raw):
@@ -411,10 +507,10 @@ class GitHub:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = []
             try:
-                futures.append(pool.submit(self.pages, prefix + "/issues/" + str(pr["number"]) + "/comments"))
-                futures.append(pool.submit(self.pages, route + "/reviews"))
-                futures.append(pool.submit(self.pages, route + "/comments"))
-                futures.append(pool.submit(self._capture_threads, pr))
+                futures.append(_submit_read(pool, self.pages, prefix + "/issues/" + str(pr["number"]) + "/comments"))
+                futures.append(_submit_read(pool, self.pages, route + "/reviews"))
+                futures.append(_submit_read(pool, self.pages, route + "/comments"))
+                futures.append(_submit_read(pool, self._capture_threads, pr))
                 comments, reviews, inline, threads = [future.result() for future in futures]
             except BaseException:
                 for future in futures:

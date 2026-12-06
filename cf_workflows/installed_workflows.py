@@ -166,15 +166,13 @@ class _PublicWorkflowTransport(SemanticTransport):
         run_id = run['run_id']
         # A capable bridge waits inside this caller's existing request instead
         # of repeatedly verifying an unchanged family on separate status reads.
-        # Older bridges retain their original immediate observation behavior.
+        # Immediate observations use the same authenticated lifecycle fields
+        # already returned by the independently checked result read below.
         if _once and self._caller_deadline is not None:
             self.caller_end_ns()
         observe_status = None if _once else getattr(self.engine, 'wait_workflow_status', None)
-        if not callable(observe_status):
-            observe_status = self.engine.workflow_status
-            status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
-                                       workflow, run_id)
-        else:
+        status = None
+        if callable(observe_status):
             # A changed family is not necessarily a settled root. Keep this
             # invocation's original end while observing subsequent changes.
             original_end = self.caller_end_ns()
@@ -193,6 +191,9 @@ class _PublicWorkflowTransport(SemanticTransport):
                     break
         result = self._observation(self.engine.read_workflow_result(workflow=copy.deepcopy(workflow),
             run_id=run_id), workflow, run_id, result=True)
+        if status is None:
+            status = {key: copy.deepcopy(result[key]) for key in
+                      ('version', 'workflow', 'plan_identity', 'terminal', 'succeeded')}
         response = {'status': 'waiting', 'run_id': run_id, 'engine_status': status,
                     'workflow_result': result, 'target_execution': 'requested'}
         if result['ready']:

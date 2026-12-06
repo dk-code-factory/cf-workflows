@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-original-checklist-current-worker-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_continuation_worker.CurrentChecklistWorker"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

@@ -11,6 +11,8 @@ from . import runtime_controls as runtime
 
 ROOT = 'workflows/issue-alternatives-repository.yml'
 JOB, STEP = 'finalize_assessments', 'finalize'
+COMMIT_STEP = 'commit_finalization'
+DISPOSE_STEP = 'dispose'
 STAGE = 'workflows/alternatives-stage.yml'
 LIMIT = 8192
 TERMINAL = frozenset({'succeeded', 'failed', 'canceled', 'skipped'})
@@ -61,9 +63,10 @@ def _run(value):
     runtime._require(type(value) is str and _RUN.fullmatch(value))
 
 
-def _current(current,envelope,original_owner):
+def _current(current,envelope,original_owner,*,step=STEP):
     """Authenticate only the fixed inline original root, including preadmission."""
     runtime.caller_deadline(envelope)
+    runtime._require(step in (STEP,COMMIT_STEP,DISPOSE_STEP))
     runtime._keys(current, ('version','phase','original_action','runtime_owner','root_run_id',
                             'native_plan_identity','package','provenance'))
     runtime._require(type(current['version']) is int and current['version']==1 and
@@ -74,7 +77,7 @@ def _current(current,envelope,original_owner):
     action=current['original_action']
     fields=('run_id','job_id','step_id','iteration','attempt_id','attempt','generation')
     runtime._keys(action, ('workflow',*fields))
-    runtime._require(action['workflow']==ROOT and action['job_id']==JOB and action['step_id']==STEP and
+    runtime._require(action['workflow']==ROOT and action['job_id']==JOB and action['step_id']==step and
         all(type(action[k]) is type(envelope['context'][k]) and action[k]==envelope['context'][k] for k in fields))
     _run(current['root_run_id'])
     runtime._require(action['run_id']==current['root_run_id'] and
@@ -96,6 +99,11 @@ def _decode(value, envelope, original_owner):
         type(value['finalized']) is bool)
     for key in ('scope_digest','capture_identity'):runtime._sha(value[key])
     current=_current(value['current_run'],envelope,original_owner)
+    return Evidence(current['root_run_id'],current['native_plan_identity'],value['scope_digest'],
+                    value['capture_identity'],value['finalized'],_handles(value,current['runtime_owner']['generation']))
+
+
+def _handles(value,generation):
     runtime._require(type(value['handles']) is list and 0<len(value['handles'])<=LIMIT)
     handles=[];seen_attempts=set();seen_messages=set();previous=None;messages_count=0
     for handle in value['handles']:
@@ -147,9 +155,8 @@ def _decode(value, envelope, original_owner):
             runtime._require(handle.attempt_id==owner.attempt_id and handle.messages and
                 any(alias.message_owner_attempt_id==handle.attempt_id and alias.attempt_id!=handle.attempt_id and
                     alias.attempt_status=='succeeded' for alias in handles) and
-                all(message.generation<current['runtime_owner']['generation'] for message in handle.messages))
-    return Evidence(current['root_run_id'],current['native_plan_identity'],value['scope_digest'],
-                    value['capture_identity'],value['finalized'],tuple(handles))
+                all(message.generation<generation for message in handle.messages))
+    return tuple(handles)
 
 
 def decode(value, envelope, original_owner):
@@ -157,6 +164,18 @@ def decode(value, envelope, original_owner):
         return _decode(value, envelope, original_owner)
     except (KeyError, TypeError, UnicodeError):
         raise runtime.RuntimeUnavailable('invalid original native handle evidence') from None
+
+
+def decode_observation(value,original_owner,generation):
+    """Pure snapshot validation; only authenticated authored dataflow may use it."""
+    runtime.go_json(value)
+    runtime._keys(value,('root_run_id','native_plan_identity','scope_digest','capture_identity','finalized','handles'))
+    runtime._integer(generation,1)
+    runtime._require(value['root_run_id']==original_owner['root_run_id'] and
+        value['native_plan_identity']==original_owner['native_plan_identity'] and type(value['finalized']) is bool)
+    for key in ('native_plan_identity','scope_digest','capture_identity'):runtime._sha(value[key])
+    return Evidence(value['root_run_id'],value['native_plan_identity'],value['scope_digest'],
+                    value['capture_identity'],value['finalized'],_handles(value,generation))
 
 
 def _descriptor(envelope):
@@ -176,10 +195,10 @@ def _request(envelope, original_owner, operation):
     return decode(runtime._rpc(descriptor,{'operation':operation},deadline),envelope,original_owner)
 
 
-def inspect_current(envelope,original_owner):
+def inspect_current(envelope,original_owner,*,step=STEP):
     """Current source/owner join only; no terminal handle or action-journal claim."""
     descriptor,deadline=_descriptor(envelope)
-    return _current(runtime._rpc(descriptor,{'operation':'get_current_run'},deadline),envelope,original_owner)
+    return _current(runtime._rpc(descriptor,{'operation':'get_current_run'},deadline),envelope,original_owner,step=step)
 
 
 def inspect(envelope, original_owner):

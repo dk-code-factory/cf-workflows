@@ -1,14 +1,14 @@
-"""Unwired fixed continuation of the original inline assessment finalizer.
+"""Unwired fixed same-job continuation of the original assessment finalizer.
 
 No public helper operation, selector, path or flag enables this code. A future
-qualified continuation must hold the same original finalizer capability; an
-ordinary report or a closed-worker label cannot authorize removal.
+qualified continuation requires the dedicated read-only prior-finalizer scope;
+an ordinary report or a closed-worker label cannot authorize removal.
 """
 import os
 
-from . import issue_alternatives as issue, issue_finalization as final, issue_restore as restore
+from . import issue_alternatives as issue, issue_prior_finalizer as prior, issue_restore as restore
 from . import runtime_controls as runtime
-from .core import Ledger, artifact, digest, read_artifact
+from .core import FORMAT, Ledger, artifact, digest, read_artifact
 
 _OPERATION='issue_alternatives_dispose_finalized'
 _RESTORE='issue_assessment_disposition_restore'
@@ -24,11 +24,7 @@ class _Authority:
 
     def read(self,ledger):
         runtime._require(type(self) is _Authority and self.seal is _SEAL and ledger.db.in_transaction)
-        final._envelope(self.envelope,self.inputs)
-        issue.validate_plan(self.root,self.plan,self.envelope['context']['execution_fingerprint'])
-        issue.verify_binding(self.root,self.plan,self.inputs['plan'])
-        receipt=final.require_disposition(self.root,ledger,self.plan,self.inputs,self.envelope)
-        owner,owner_ref=issue.retained_original_owner(self.root,ledger,self.plan)
+        owner,owner_ref,receipt=prior.receipt(self.root,ledger,self.plan,self.inputs,self.envelope)
         runtime._require(receipt['output']['terminal']==self.inputs['terminal'])
         return owner,owner_ref,receipt
 
@@ -45,7 +41,21 @@ def _absent(root,ledger,owner,owner_ref,marker_ref,marker):
         try:
             issue._private(os.fstat(parent));identity=list(issue._directory(os.fstat(parent)))
             tip=_restored(root,ledger,owner,marker_ref,marker,namespace)
-            runtime._require(identity==(tip[1]['parent'] if tip else marker['parent']))
+            expected=tip[1]['parent'] if tip else marker['parent']
+            absence_rows=[dict(row) for row in ledger.db.execute(
+                'SELECT * FROM operations WHERE kind=? ORDER BY rowid',(restore.ABSENCE_KIND,))]
+            if absence_rows or identity!=expected:
+                rows=[dict(row) for row in ledger.db.execute('SELECT * FROM operations ORDER BY rowid')]
+                prepared=ledger.db.execute("SELECT result FROM operations WHERE kind='issue_prepare_binding'").fetchall()
+                runtime._require(len(prepared)==1);plan=read_artifact(root,prepared[0]['result'])
+                runtime._require(plan['fingerprint']==owner['plan'])
+                binding=restore.disposition(rows,owner=owner,marker=marker,marker_reference=marker_ref,plan=plan,
+                    read=lambda ref:read_artifact(root,ref))
+                runtime._require(binding['state']=='complete')
+                absence=restore.absence_chain(absence_rows,
+                    owner=owner,marker=marker,marker_reference=marker_ref,namespace=namespace,binding=binding,
+                    read=lambda ref:read_artifact(root,ref))
+                runtime._require(absence is not None and absence[1]['parent']==identity and absence[1]['directory'] is None)
             try:os.stat(digest(owner),dir_fd=parent,follow_symlinks=False)
             except FileNotFoundError:pass
             else:raise ValueError('issue assessment disposal absence is not proved')
@@ -118,8 +128,8 @@ def _files_for_current(root,ledger,owner,owner_ref,intent_ref,intent,scope):
 
 
 def dispose_finalized(root,plan,inputs,envelope):
-    """Future same-finalizer continuation only; never registered or called publicly."""
-    final._envelope(envelope,inputs)
+    """Future same-job continuation only; never registered or called publicly."""
+    prior.envelope(envelope,inputs)
     runtime._require(envelope['phase']=='execute')
     authority=_Authority(_SEAL,root,plan,inputs,envelope)
     with Ledger(root,plan['logical_run'],None) as ledger:
@@ -171,6 +181,7 @@ def dispose_finalized(root,plan,inputs,envelope):
                         runtime._require(authority.read(ledger)==(owner,owner_ref,receipt))
                         current[3]();runtime._require(issue._files(directory)==files)
                         os.unlink(name,dir_fd=directory);os.fsync(directory);del files[name]
+                    runtime._require(authority.read(ledger)==(owner,owner_ref,receipt))
                     current[3]();runtime._require(not os.listdir(directory))
                     os.rmdir(digest(owner),dir_fd=parent);os.fsync(parent)
             except ValueError as error:
@@ -183,3 +194,53 @@ def dispose_finalized(root,plan,inputs,envelope):
             ledger.db.execute("UPDATE operations SET state='complete',result=? WHERE id=?",(tombstone,bound[0]['id']))
             request=artifact(root,{'plan':plan['fingerprint'],'owner':owner_ref,'inputs':inputs})
             return issue._save(root,ledger,ident,fingerprint,{'disposed':True,'tombstone':tombstone},request)
+
+
+def handle(root,plan,inputs,envelope):
+    """Private action-v1 continuation only; never registered in public dispatch."""
+    from . import issue_deadline
+    with issue_deadline.scope(envelope):
+        return _handle(root,plan,inputs,envelope)
+
+
+def _handle(root,plan,inputs,envelope):
+    prior.envelope(envelope,inputs)
+    issue.validate_plan(root,plan,envelope['context']['execution_fingerprint'])
+    issue.verify_binding(root,plan,inputs['plan']);issue.alternatives._task(plan,inputs)
+    phase=envelope['phase'];response={'protocol':'action-v1','phase':phase}
+    if phase=='execute':return {**response,'result':dispose_finalized(root,plan,inputs,envelope)}
+    with Ledger(root,plan['logical_run'],None,read_only=True) as ledger:
+        if phase=='bindings':
+            owner,_=issue.retained_original_owner(root,ledger,plan)
+            # Bindings precedes physical action admission. Do not infer terminal
+            # authority from a candidate coordinate or send a close request.
+            prior.handles.inspect_current(envelope,owner,step=prior.handles.DISPOSE_STEP)
+            return {**response,'capabilities':['bindings','execute','reconcile','validate_checkpoint'],
+                'read_only_phases':['bindings','reconcile','validate_checkpoint'],
+                'bindings':{'format':FORMAT,'plan':plan['fingerprint'],'logical_run':plan['logical_run'],
+                    'execution_fingerprint':plan['execution_fingerprint'],'definitions':plan['definitions']}}
+        # A read-only SQLite snapshot grants no writer/removal authority. Only a
+        # committed tombstone and fresh authenticated prior audit can complete
+        # this original attempt; pending intents remain unknown without resend.
+        ledger.db.execute('BEGIN')
+        try:
+            authority=_Authority(_SEAL,root,plan,inputs,envelope)
+            owner,owner_ref,receipt=authority.read(ledger)
+            ident=digest([_OPERATION,owner_ref,receipt['evidence']['artifact']])
+            fingerprint=digest([plan['fingerprint'],owner_ref,inputs])
+            bound=_intent(root,ledger,owner,owner_ref,receipt,inputs,ident,fingerprint)
+            result=None
+            if bound is not None:
+                row=ledger.db.execute('SELECT * FROM operations WHERE id=?',(ident,)).fetchone()
+                runtime._require(row is not None and row['kind']==_OPERATION and
+                    row['input']==fingerprint and row['state']==bound[0]['state'])
+                if row['state']=='complete':
+                    _absent(root,ledger,owner,owner_ref,bound[2]['marker_reference'],bound[2]['marker'])
+                    result=issue._retained(root,row,ident,fingerprint)
+                    runtime._require(result['output']=={'disposed':True,'tombstone':bound[0]['result']})
+            if phase=='validate_checkpoint':return {**response,'valid':result is not None and
+                envelope.get('checkpoint',{}).get('result')==result}
+            return {**response,'outcome':'completed' if result else 'no_effect' if bound is None else 'unknown',
+                **({'result':result} if result else {}),'proof':{'operation':ident,
+                    **({'intent':bound[1]} if bound is not None else {})}}
+        finally:ledger.db.rollback()

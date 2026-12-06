@@ -33,6 +33,15 @@ def verify_closure(root, plan, execution_fingerprint):
         raise ValueError("prepared helper closure differs before dispatch")
 
 
+def _ordinary_module():
+    # Fixed sibling code from the already closure-verified app package.
+    return __import__(app.__package__+'.ordinary_action',fromlist=['ordinary_action'])
+
+
+def _ordinary_binding(port):
+    return port is not None and type(port) is _ordinary_module().ActionBinding
+
+
 def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None, _native_delivery=False):
     if "target" in plan:
         from prfix.repository_drafting import guard
@@ -42,6 +51,15 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
             return publications(root, plan)
     if plan.get("kind") == "issue-alternatives":
         raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
+    if _ordinary_binding(runtime_port):
+        ordinary=_ordinary_module();actions_root=Path(__file__).parent.parent
+        if operation=='claim':
+            return ordinary.claim(runtime_port,root,provider,ledger,plan,
+                {k:v for k,v in inputs.items() if k!='_operation'},actions_root=actions_root)
+        if operation=='native_accept':
+            wire={k:v for k,v in inputs.items() if k!='_operation'}
+            selected,turn_inputs=native_acceptance(wire)
+            return ordinary.accept(runtime_port,root,provider,ledger,plan,wire,selected,turn_inputs,actions_root=actions_root)
     audience = inputs.get("publication", "")
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
@@ -74,28 +92,9 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
             result.update(agent=retained["agent"], structured=retained["report"])
         return result
     if operation == "check_prepare":
-        claim = app._claim(ledger, inputs["claim"])
-        if claim["agent"] != inputs["agent"] or claim["state"] != "incomplete":
-            raise ValueError("checklist continuation must retain the original incomplete session")
-        round_number = inputs["round"]
-        if type(round_number) is not int or not 1 <= round_number <= 3:
-            raise ValueError("checklist continuation allowance exceeded")
-        previous = ledger.db.execute("SELECT round FROM submissions WHERE claim_id=? UNION ALL "
-                                     "SELECT round FROM report_rejections WHERE claim_id=? ORDER BY round DESC LIMIT 1",
-                                     (claim["id"], claim["id"])).fetchone()
-        if not previous or previous[0] != round_number - 1:
-            raise ValueError("checklist continuation cannot skip an original round")
-        assignment = read_artifact(root, claim["assignment"])
-        if not app.continuation_current(root, provider, ledger, plan, claim, assignment):
-            raise ValueError("governing inputs changed before checklist dispatch")
-        # Both bodies already belong to this original session. References keep
-        # their complete immutable bytes available without combining two valid
-        # large documents into an invalid helper/native input envelope.
-        prior = read_artifact(root, claim["report"])
-        return {"prompt": "Correct only the rejected report contract or complete its remaining checklist in this original native session. Return exactly the assigned checklist IDs, with no additional IDs; put test results and supplemental checks in deliverables. Disposition sources name only evidence IDs from this report; preserve original report/artifact references in deliverables. Preserve existing source edits, original analysis and every finding/source ID. The exact assignment and your prior report are earlier in this session; task_input names their immutable state references, which are held outside the workspace. Return the full report contract.",
-                "task_input": {"claim": claim["id"], "assignment_reference": claim["assignment"],
-                               "prior_report_reference": claim["report"], "round": round_number,
-                               "contract_error": prior.get("contract_error", "")}}
+        # One fixed original producer, shared by legacy and sealed routes.
+        module=__import__(app.__package__+'.checklist',fromlist=['checklist'])
+        return module.prepare(root,provider,ledger,plan,inputs)
     if operation == "coverage":
         return app.coverage(root, provider, ledger, plan, inputs, runtime_port=runtime_port)
     if operation == "alignment":
@@ -184,9 +183,12 @@ def _retained_result(root, reference):
 
 def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved, *, runtime_port=None):
     if saved and saved["state"] == "complete":
+        if _ordinary_binding(runtime_port):
+            return {"result":_ordinary_module().replay(runtime_port.port,root,ledger,plan,inputs,ident,fingerprint,
+                _actions_root=Path(__file__).parent.parent)}
         result = _retained_result(root, saved["result"])["result"]
         return {"result": result}
-    if saved and not read_only(operation, plan):
+    if saved and not read_only(operation, plan) and not _ordinary_binding(runtime_port):
         # Recheck service proof at execution time. Reconciliation hooks
         # remain read-only, and unknown effects never authorize replay.
         observed = None
@@ -208,6 +210,8 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
             with ledger.transaction():
                 ledger.db.execute("DELETE FROM operations WHERE id=? AND state='uncertain'", (ident,))
         raise
+    if _ordinary_binding(runtime_port):
+        return _ordinary_module().completed(runtime_port,output)
     result = {"output": output, "evidence": {"operation": ident, "input": fingerprint}}
     reference = artifact(root, {"operation": ident, "input": fingerprint, "result": result})
     result["evidence"]["artifact"] = reference
@@ -319,12 +323,19 @@ def _completion_settled(result):
 
 
 def handle(operation, request, root=None, provider=None):
+    # Only this captured capsule opts in. The original body is retained once;
+    # the fixed child calls it directly after installing the SAME absolute end.
+    capsule = Path(__file__).parent / 'prfix/ordinary_input_capsule.json'
+    if capsule.exists():
+        process = __import__(app.__package__+'.ordinary_process', fromlist=['ordinary_process'])
+        if process._selected(operation, request):
+            return process.invoke(operation, request, root, provider)
     from prfix import issue_deadline
     inputs = request.get('input')
     invoked = inputs.get('operation') if operation == 'invoke' and isinstance(inputs, dict) else operation
     issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',
                         'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',
-                        'issue_alternatives_dispose', 'issue_alternatives_finalize'}
+                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}
     if issue and 'caller_deadline' in request:
         with issue_deadline.scope(request):
             return _handle(operation, request, root, provider)
@@ -398,6 +409,19 @@ def _handle(operation, request, root=None, provider=None):
                 runtime_port = RuntimeComponentPort.from_engine_envelope(engine_envelope)
             except RuntimeUnavailable:
                 pass
+        ordinary_source=Path(__file__).parent/'prfix/ordinary_input_capsule.json'
+        if ordinary_source.exists() and operation=='check_prepare':
+            # Initial-only source qualification cannot issue an unqualified
+            # same-session continuation before its later acceptance refuses.
+            raise ValueError('ordinary checklist continuation remains HOLD pending original continuation proof')
+        if ordinary_source.exists() and operation in ('claim','native_accept'):
+            ordinary=_ordinary_module()
+            if phase=='execute':
+                runtime_port=ordinary.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)
+            else:
+                outcome=ordinary.recover(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation,
+                    checkpoint=request.get('checkpoint',{}).get('result',{}),_actions_root=Path(__file__).parent.parent)
+                return {**response,**outcome}
         if phase == "execute":
             outcome = _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved,
                                runtime_port=runtime_port)

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "cf-ordinary-guardian-pin-v1",
+  "protocol": "__agent_workflow_guardian_v1",
+  "guardians": {
+    "amd64": {
+      "sha256": "86540ef77e247ee9a459da88cbb6cbc032da13f318ea95332dff40cd424cf83c",
+      "size": 9945248
+    },
+    "arm64": {
+      "sha256": "34c7520124fcf7584333d534c56907ff99afe34540edd396a11a126b2b2e386f",
+      "size": 9240736
+    }
+  }
+}

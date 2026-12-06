@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-original-checklist-predecessor-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

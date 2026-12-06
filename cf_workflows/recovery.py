@@ -144,6 +144,7 @@ FILES = {
     'specialization': NAMESPACE + r'specializations/[0-9a-f]{64}/.+',
     'specialization_receipt': NAMESPACE + r'specializations/[0-9a-f]{64}\.retained',
     'issue_original': MOUNTED_NAMESPACE + r'issue-original-attempts/[0-9a-f]{64}\.json',
+    'ordinary_empty_fix': NAMESPACE + r'ordinary-empty-fix/[0-9a-f]{64}\.json',
     'journal': re.escape(JOURNAL),
 }
 FILES.update(installed_recovery.FILES)
@@ -742,12 +743,113 @@ def check_store(path, name, relative=None, *, _installed_root=None, _run_root=No
     return version
 
 
+
+def _ordinary_empty_fix(path):
+    """One original F2a witness, retained as data; never capsule authority."""
+    path=Path(path).absolute();namespace=path.parents[1]
+    try:
+        for directory in (namespace,path.parent):
+            info=directory.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or
+                    stat.S_IMODE(info.st_mode)!=0o700):
+                raise RecoveryError('original empty-fix directories must be private and owned')
+        # Reuse the existing held-directory bounded reader; no link-following,
+        # file-mode relaxation or second JSON/filesystem validator is added.
+        raw=installed_recovery.installed_selected_state._content(namespace,
+            'ordinary-empty-fix/'+path.name,0o600,1<<20)
+        value=admission.load_json(raw)
+        admission.fields(value,'ordinary.empty-fix',('version','kind','logical_run','claim','task','plan',
+            'capsule_key','input_identity','assignment_sha256','original'))
+        if (raw!=admission.canonical(value) or type(value['version']) is not int or value['version']!=1 or
+                value['kind']!='cf-ordinary-empty-fix-original-v1' or value['task']!='finding_fix' or
+                not isinstance(value['logical_run'],str) or not value['logical_run'].strip() or
+                '\0' in value['logical_run'] or not isinstance(value['claim'],str) or
+                not re.fullmatch(r'claim_[0-9a-f]{64}',value['claim']) or
+                path.stem!=admission.digest([value['logical_run'],value['claim']])):
+            raise RecoveryError('original empty-fix witness identity differs')
+        for field in ('capsule_key','input_identity','assignment_sha256'):
+            if not isinstance(value[field],str) or not admission.SHA256.fullmatch(value[field]):
+                raise RecoveryError('original empty-fix digest differs: '+field)
+        if not isinstance(value['plan'],str) or not re.fullmatch(r'artifacts/[0-9a-f]{64}\.json',value['plan']):
+            raise RecoveryError('original empty-fix plan reference differs')
+        original=value['original']
+        admission.fields(original,'ordinary.empty-fix.original',('head','head_tree','index_sha256','index_size',
+            'local_tree','diff','status_fingerprint'))
+        patterns={'head':r'[0-9a-f]{40}','head_tree':r'[0-9a-f]{40}',
+            'local_tree':r'(?:[0-9a-f]{40}|[0-9a-f]{64})',
+            **{key:r'[0-9a-f]{64}' for key in ('index_sha256','diff','status_fingerprint')}}
+        if (any(not isinstance(original[k],str) or not re.fullmatch(pattern,original[k])
+                for k,pattern in patterns.items()) or type(original['index_size']) is not int or
+                not 0<original['index_size']<=16<<20):
+            raise RecoveryError('original empty-fix index/snapshot evidence differs')
+        # Historical witness publication can precede these artifacts. Keep
+        # missing bytes missing: they grant no authority on restore. If present,
+        # their original content addresses and associations must agree exactly.
+        plan=assignment=None
+        if os.path.lexists(namespace/value['plan']):
+            plan=_issue_plan(namespace,value['plan'])  # Existing canonical owned artifact reader.
+            tasks=[t for t in plan.get('tasks',[]) if t.get('id')=='finding_fix']
+            if (plan.get('format')!=dk_pr_fix.STATE_FORMAT or plan.get('mode')!='fix' or
+                    plan.get('logical_run')!=value['logical_run'] or len(tasks)!=1 or
+                    any(tasks[0].get(k)!=v for k,v in (('kind','fix'),('definition','fixer'))) or
+                    tasks[0].get('writes') is not True or tasks[0].get('required') is not True or
+                    any(k in tasks[0] for k in ('agent','native_control','supplied_skill'))):
+                raise RecoveryError('original empty-fix plan/task differs')
+        assignment_ref='artifacts/'+value['assignment_sha256']+'.json'
+        if os.path.lexists(namespace/assignment_ref):
+            assignment=_issue_plan(namespace,assignment_ref)
+            if (assignment.get('format')!=dk_pr_fix.STATE_FORMAT or assignment.get('claim')!=value['claim'] or
+                    assignment.get('findings')!=[] or assignment.get('verified_existing_fixes')!={} or
+                    assignment.get('payload')!={} or type(assignment.get('invocation')) is not int or
+                    assignment['invocation']<0 or plan is not None and assignment.get('task')!=tasks[0]):
+                raise RecoveryError('original empty-fix assignment differs')
+            assigned=assignment['task']
+            if (assigned.get('id')!='finding_fix' or assigned.get('kind')!='fix' or
+                    assigned.get('definition')!='fixer' or assigned.get('writes') is not True or
+                    assigned.get('required') is not True or any(k in assigned for k in ('agent','native_control','supplied_skill'))):
+                raise RecoveryError('original empty-fix assignment task differs')
+            snapshot=assignment['snapshot']
+            if (snapshot['local_head']!=original['head'] or any(snapshot[k]!=original[k]
+                    for k in ('local_tree','diff','status_fingerprint'))):
+                raise RecoveryError('original empty-fix assignment snapshot differs')
+        database=namespace/'runs'/(hashlib.sha256(value['logical_run'].encode()).hexdigest()+'.sqlite')
+        if os.path.lexists(database):
+            if database.is_symlink():raise RecoveryError('original empty-fix run must not be a link')
+            db=sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)
+            try:
+                if _run_identity(db,database,namespace)!=value['logical_run']:
+                    raise RecoveryError('original empty-fix run differs')
+                claim=db.execute('SELECT task,assignment FROM claims WHERE id=?',(value['claim'],)).fetchone()
+                if claim is not None and claim!=('finding_fix',assignment_ref):
+                    raise RecoveryError('original empty-fix claim assignment differs')
+                rows=db.execute("SELECT result FROM operations WHERE kind='ordinary-baseline-claim-v1' AND state='complete'").fetchall()
+                matches=[]
+                for (reference,) in rows:
+                    record=_issue_plan(namespace,reference)
+                    if record.get('result',{}).get('claim')==value['claim'] and record['result'].get('invoke') is True:
+                        matches.append(record)
+                if len(matches)>1:raise RecoveryError('original empty-fix claim receipt is ambiguous')
+                if matches:
+                    record=matches[0];capsule=record['ordinary_inputs'];call=record['projection']['original_call']
+                    if (record.get('writer_original')!=value or record.get('kind')!='cf-ordinary-baseline-claimed-v1' or
+                            record.get('execution_authority')!='none' or capsule['key']!=value['capsule_key'] or
+                            capsule['input_identity']!=value['input_identity'] or call['plan']!=value['plan'] or
+                            assignment is not None and (call['task_input']!=assignment or record['result']['task_input']!=assignment)):
+                        raise RecoveryError('original empty-fix capsule/claim receipt differs')
+            finally:db.close()
+        return value
+    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,sqlite3.Error) as error:
+        raise RecoveryError('invalid original empty-fix witness: '+str(error)) from error
+
+
 def check_file(path, name, relative=None):
     if name == 'issue_original':
         value = installed_issue_journal._H.read(path.parent.parent, 'issue-original-attempts/' + path.name)
         installed_issue_journal._H.journal(value)
         if value['issue']['nonce'] != path.stem:
             raise RecoveryError('original ISSUE journal nonce differs')
+    if name == 'ordinary_empty_fix':
+        _ordinary_empty_fix(path)
     if name in ADDRESSED and _sha256(path) != Path(path).stem:
         raise RecoveryError('content-addressed file differs from its name: ' + str(relative or path))
     if name == 'marker' and Path(path).read_bytes() != admission.canonical({'format': dk_pr_fix.STATE_FORMAT}):
@@ -846,15 +948,34 @@ def audit(suite, *, prefix='', archive=False):
             if re.fullmatch(MOUNTED_NAMESPACE + r'issue-assessments/.+', relative) and (
                     os.lstat(path).st_nlink != 1 or stat.S_IMODE(mode) != 0o600):
                 raise RecoveryError('issue assessment file must be private and unlinked: ' + relative)
+            if name == 'ordinary_empty_fix':
+                _ordinary_empty_fix(path)
             if installed_recovery.LOCK.fullmatch(relative) and path.stat().st_size:
                 raise RecoveryError('installed lock must be empty: ' + relative)
             if kind == 'skipped':
                 found['skipped'].append(relative)
             else:
                 found[kind + 's'][relative] = name
+    pending_empty=set()
+    # A completed disposition has no key directory. Discover its namespace
+    # through the canonical run store too, so deleting the empty parent cannot
+    # turn required original physical ownership into an unobserved absence.
+    assessment_namespaces={relative.rsplit('/',1)[0] for relative in found['directories']
+        if re.fullmatch(MOUNTED_NAMESPACE+r'issue-assessments',relative)}
+    assessment_namespaces.update(relative.rsplit('/runs/',1)[0] for relative,name in found['stores'].items()
+        if name=='run' and re.fullmatch(MOUNTED_NAMESPACE+r'runs/[0-9a-f]{64}\.sqlite',relative))
+    for relative in sorted(assessment_namespaces):
+        from . import issue_assessment_recovery
+        namespace=suite if prefix else suite/relative
+        try:
+            keys=issue_assessment_recovery.audit_absences(namespace,_issue_plan,_issue_identity,
+                historical_copy=archive)
+        except (ValueError,OSError,KeyError,TypeError,sqlite3.Error) as error:
+            raise RecoveryError('invalid retained issue disposition absence: '+str(error)) from error
+        pending_empty.update(relative+'/issue-assessments/'+key for key in keys)
     for relative in found['directories']:
         if re.fullmatch(MOUNTED_NAMESPACE + r'issue-assessments/[0-9a-f]{64}', relative) and (
-                relative + '/issue.alignment.sqlite' not in found['stores']):
+                relative + '/issue.alignment.sqlite' not in found['stores'] and relative not in pending_empty):
             raise RecoveryError('issue assessment directory lacks its original record: ' + relative)
     _check_specializations(suite, found['files'], prefix)
     if not prefix:
@@ -1061,12 +1182,14 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             order = ('marker', 'journal', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
-                     'installed_selected_preparation','installed_selected_semantic','installed_selected_blob')
+                     'installed_selected_preparation','installed_selected_semantic','installed_selected_blob','ordinary_empty_fix')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 shutil.copyfile(paths[relative], path)
                 os.chmod(path,modes[relative] if files[relative]=='installed_selected_package' else 0o600)
+                if files[relative]=='ordinary_empty_fix':
+                    _private_run_copy(target,path.parents[1],output_identity)
                 check_file(path,files[relative],relative)
             after = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
             current = _collect(home)

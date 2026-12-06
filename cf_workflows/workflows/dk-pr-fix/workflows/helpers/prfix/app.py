@@ -16,6 +16,18 @@ def git(root, *args, check=True):
         from .capture import run
         return run(root, ["git", "-C", str(root), *args], timeout=issue_deadline.remaining(60),
                    env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    from . import capture
+    if capture._READ_END.get() is not None:
+        try:
+            return capture.run(root, ["git", "-C", str(root), *args], timeout=60,
+                               limit=16 << 20,
+                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except capture.CommandFailed as error:
+            if check:
+                # The scoped transport retains bounded stdout but deliberately
+                # drops possibly credential-bearing stderr, as capture.run does.
+                raise ValueError("Git command failed: " + str(error)) from None
+            return error.stdout
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
                             timeout=60, check=False,
                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
@@ -510,16 +522,26 @@ def _claim_route(ledger, plan, task, fingerprint):
     return invocation, fingerprint, key
 
 
-def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
+def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _ordinary_claim=None, _ordinary_source=None):
     from . import initial_candidate
     contract = initial_candidate.validate_plan(plan)
     task = _task(plan, inputs["task"])
     from . import native_controls
-    mounted_controls = native_controls.inspection_only()
-    if mounted_controls or 'agent' in task or 'native_control' in task:
-        if 'agent' in task or 'native_control' in task:
-            native_controls.validate_task(task)
-        raise ValueError('controlled execution remains HOLD pending native applied-evidence proof')
+    ordinary = baseline = None
+    if _ordinary_source is not None:
+        from . import ordinary_baseline
+        if _ordinary_claim is not None:
+            raise ValueError('ordinary claim permits cannot be combined')
+        baseline = ordinary_baseline._validate(_ordinary_source, root, ledger, plan, task, inputs)
+    if _ordinary_claim is not None:
+        from . import ordinary_claim
+        ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
+    elif baseline is None:
+        mounted_controls = native_controls.inspection_only()
+        if mounted_controls or 'agent' in task or 'native_control' in task:
+            if 'agent' in task or 'native_control' in task:
+                native_controls.validate_task(task)
+            raise ValueError('controlled execution remains HOLD pending native applied-evidence proof')
     from . import alternatives
     if alternatives.role(task):
         raise ValueError("an alternatives occurrence runs only through its staged procedure (alternatives.yml)")
@@ -528,7 +550,9 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         raise ValueError("unsupported strict initial assignment context")
     if supported and 'turns' in inputs and (type(inputs['turns']) is not int or inputs['turns'] != plan['turns']):
         raise ValueError('task native turns differ from strict plan/candidate')
-    snapshot = _snapshot(root, provider, plan)
+    snapshot = ordinary.snapshot() if ordinary is not None else _snapshot(root, provider, plan)
+    if baseline is not None:
+        baseline.check_snapshot(snapshot)
     payload = inputs.get("payload", {})
     candidate_assignment = candidate = None
     if supported:
@@ -542,7 +566,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         supersede(ledger, task, unfinished["id"])
     # Inspect a prospective miss without minting a claim/reservation. Legacy
     # and unavailable private routes keep the original lookup/delivery behavior.
-    prospective = candidate is not None and runtime_port is not None and 'turns' in inputs
+    prospective = ordinary is None and candidate is not None and runtime_port is not None and 'turns' in inputs
     verified = None
     if prospective:
         invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
@@ -550,7 +574,7 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         verified = initial_runtime.inspect(runtime_port, inputs.get('plan'), key, candidate, plan, task, snapshot, inputs)
     from .initial_reuse import resolve
     current = None
-    if task.get("cacheable", True):
+    if ordinary is None and task.get("cacheable", True):
         current = resolve(root, provider, ledger, plan, task, snapshot, inputs,
                           runtime_port=runtime_port, candidate=candidate, verified=verified, allow_scoped=not unfinished)
     if current and "target" in plan:
@@ -558,8 +582,11 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         if original["payload"] != payload:
             current = None
     if current:
-        return {"claim": current["id"], "invoke": False, "complete": True,
-                "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
+        result = {"claim": current["id"], "invoke": False, "complete": True,
+                  "definition": task["definition"], "prompt": "", "task_input": {}, "report": current["report"]}
+        if baseline is not None:
+            baseline.cached(current, result)
+        return result
     if not prospective:
         invocation, fingerprint, key = _claim_route(ledger, plan, task, fingerprint)
     elif ledger.db.execute("SELECT count(*) FROM claims WHERE task=?", (task["id"],)).fetchone()[0] != invocation:
@@ -656,6 +683,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
         round_number = ledger.db.execute(
             "SELECT count(*) FROM review_rounds r JOIN claims c ON c.id=r.claim_id "
             "WHERE r.task=? AND r.basis=? AND c.state!='superseded'", (task["id"], basis)).fetchone()[0]
+        if ordinary is not None:
+            ordinary.before_reserve(assignment, key, invocation)
+        if baseline is not None:
+            baseline.before_reserve(assignment, key, invocation)
         ledger.reserve("review_cycles", digest([basis, round_number]), plan["limits"]["review_cycles"])
     if task["id"] == "ci_repair":
         require_current(snapshot, "CI repair")
@@ -675,6 +706,10 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
     if task["writes"]:
         writer_lease(root, plan["logical_run"], key, acquire=True)
     with ledger.transaction():
+        if ordinary is not None:
+            ordinary.before_insert(assignment, key, invocation)
+        if baseline is not None:
+            baseline.before_insert(assignment, key, invocation)
         unfinished = ledger.db.execute("SELECT id FROM claims WHERE task=? AND state IN ('claimed','incomplete') LIMIT 1", (task["id"],)).fetchone()
         if unfinished:
             raise ValueError("unfinished logical claim for original task: resume its originating engine execution")
@@ -689,8 +724,12 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None):
                           (key, task["id"], fingerprint, "claimed", reference))
         if basis is not None:
             ledger.db.execute("INSERT INTO review_rounds VALUES(?,?,?)", (key, task["id"], basis))
+        if ordinary is not None:
+            ordinary.after_insert(assignment, key, invocation)
+        if baseline is not None:
+            baseline.after_insert(assignment, key, invocation)
     return {"claim": key, "invoke": True, "complete": False,
-            "definition": candidate["definition"] if candidate is not None else task["definition"],
+            "definition": ordinary.selector if ordinary is not None else candidate["definition"] if candidate is not None else task["definition"],
             "prompt": prompt, "task_input": task_input, "report": ""}
 
 
@@ -919,7 +958,7 @@ def _preserve_submitted_findings(ledger, claim, report, round_number):
                 raise ReportContractError("checklist continuation rewrote original finding " + original["id"])
 
 
-def _reject_report(root, provider, ledger, plan, claim, assignment, report, agent, round_number, error):
+def _reject_report(root, provider, ledger, plan, claim, assignment, report, agent, round_number, error, *, _ordinary_applied=None):
     if claim["state"] not in {"claimed", "incomplete"}:
         raise ValueError("a rejected report cannot replace completed task coverage")
     if not continuation_current(root, provider, ledger, plan, claim, assignment):
@@ -929,7 +968,13 @@ def _reject_report(root, provider, ledger, plan, claim, assignment, report, agen
     reference = artifact(root, {"claim": claim["id"], "agent": agent, "round": round_number,
                                 "report": report, "contract_error": reason})
     encoded = canonical(report).decode()
+    result = {"claim": claim["id"], "complete": False, "agent": agent, "settled": False,
+            "feedback": {"checklist": assignment["task"]["checklist"], "prior_report": reference,
+                         "original_findings": assignment["findings"], "contract_error": reason},
+            "report": reference}
     with ledger.transaction():
+        if _ordinary_applied is not None:
+            _ordinary_applied.before_update()
         if ledger.db.execute("SELECT 1 FROM submissions WHERE claim_id=? AND round=?",
                              (claim["id"], round_number)).fetchone():
             raise ValueError("a rejected report conflicts with an accepted original round")
@@ -941,12 +986,11 @@ def _reject_report(root, provider, ledger, plan, claim, assignment, report, agen
                           (claim["id"], round_number, agent, encoded, reason))
         ledger.db.execute("UPDATE claims SET state='incomplete',agent=?,report=?,coverage='' WHERE id=?",
                           (agent, reference, claim["id"]))
+        if _ordinary_applied is not None:
+            _ordinary_applied.commit(result, reference)
     if round_number == 3:
         raise ValueError("report contract remains invalid after bounded same-session corrections")
-    return {"claim": claim["id"], "complete": False, "agent": agent, "settled": False,
-            "feedback": {"checklist": assignment["task"]["checklist"], "prior_report": reference,
-                         "original_findings": assignment["findings"], "contract_error": reason},
-            "report": reference}
+    return result
 
 
 def _assignment_contract(root, plan, task, claim):
@@ -979,13 +1023,30 @@ def _assignment_contract(root, plan, task, claim):
     return assignment
 
 
-def accept(root, provider, ledger, plan, inputs):
+def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ordinary_source=None):
     from . import ci_retry, decisions, drafting, splitting
     from .feedback import FeedbackError
     from .responses import check_feedback, retain_feedback, role as feedback_role
     validated = decided = None
     claim = _active(_claim(ledger, inputs["claim"]))
     task = _task(plan, claim["task"])
+    ordinary = None
+    if _ordinary_source is not None:
+        from . import ordinary_baseline_applied
+        if _ordinary_applied is not None:
+            raise ValueError('ordinary acceptance permits cannot be combined')
+        ordinary = ordinary_baseline_applied._validate(_ordinary_source, root, ledger, plan, inputs, claim)
+    if 'native_control' in task or 'agent' in task:
+        if _ordinary_applied is None:
+            raise ValueError('controlled acceptance remains HOLD pending native applied-evidence proof')
+        from . import ordinary_applied
+        ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
+    elif _ordinary_applied is not None:
+        raise ValueError('ordinary applied proof requires its original controlled task')
+    elif ordinary is None:
+        from . import native_controls
+        if native_controls.inspection_only():
+            raise ValueError('baseline acceptance remains HOLD pending native applied-evidence proof')
     assignment = _assignment_contract(root, plan, task, claim)
     agent = text(inputs.get("agent"), "opaque native agent reference")
     if not re.fullmatch(r"agent_[a-f0-9]{32}", agent):
@@ -1070,7 +1131,7 @@ def accept(root, provider, ledger, plan, inputs):
                 raise ReportContractError("feedback assessments: " + str(error)) from error
     except ReportContractError as error:
         return _reject_report(root, provider, ledger, plan, claim, assignment,
-                              report, agent, round_number, error)
+                              report, agent, round_number, error, _ordinary_applied=ordinary)
     if ledger.db.execute("SELECT 1 FROM report_rejections WHERE claim_id=? AND round=?",
                          (claim["id"], round_number)).fetchone():
         raise ValueError("a rejected original round requires a later same-session correction")
@@ -1108,8 +1169,14 @@ def accept(root, provider, ledger, plan, inputs):
     if decided is not None:
         # Recorded under the claim before it completes; a lost response replays the same row.
         decisions.retain(root, plan, claim["id"], assignment, decided, reference)
+    result = {"claim": claim["id"], "complete": complete, "agent": agent,
+            "settled": complete or not task["required"] and round_number == 3,
+            "feedback": {"checklist": task["checklist"], "prior_report": reference,
+                         "original_findings": assignment["findings"]}, "report": reference}
     coverage = _fingerprint(snapshot, task, ledger)
     with ledger.transaction():
+        if ordinary is not None:
+            ordinary.before_update()
         old = ledger.db.execute("SELECT agent,report FROM submissions WHERE claim_id=? AND round=?",
                                 (claim["id"], round_number)).fetchone()
         encoded = canonical(report).decode()
@@ -1122,12 +1189,11 @@ def accept(root, provider, ledger, plan, inputs):
         if complete:
             ledger.db.execute("INSERT OR IGNORE INTO accepted_reports VALUES(?,?,?,?,?,?)",
                               (reference, task["id"], task["kind"], coverage, agent, encoded))
+        if ordinary is not None:
+            ordinary.commit(result, reference)
     if (complete or settled_optional) and task["writes"]:
         writer_lease(root, plan["logical_run"], claim["id"], release=True)
-    return {"claim": claim["id"], "complete": complete, "agent": agent,
-            "settled": complete or not task["required"] and round_number == 3,
-            "feedback": {"checklist": task["checklist"], "prior_report": reference,
-                         "original_findings": assignment["findings"]}, "report": reference}
+    return result
 
 
 def turn_result(root, provider, ledger, plan, inputs):

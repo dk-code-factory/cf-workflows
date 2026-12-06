@@ -817,6 +817,9 @@ def handle(root, plan, inputs, envelope):
     phase = envelope['phase']; operation = envelope['input']['operation']
     if 'caller_deadline' in inputs:
         raise ValueError('original caller deadline belongs only to the engine action envelope')
+    if operation == 'issue_alternatives_commit_finalization':
+        from .issue_finalization_commit import handle as commit
+        return commit(root,plan,inputs,envelope)
     if operation == 'issue_alternatives_finalize':
         from .issue_finalization import handle as finalize
         return finalize(root, plan, inputs, envelope)

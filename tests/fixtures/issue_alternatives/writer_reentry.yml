@@ -1,0 +1,28 @@
+# Component fixture only; never an installed public workflow.
+name: Fixed original Walk writer reentry barrier
+'on':
+  workflow_call:
+    inputs:
+      plan: {type: string, required: true}
+      task: {type: string, required: true}
+    secrets:
+      github_token: {required: true}
+jobs:
+  race_gate:
+    steps:
+    - id: wait
+      uses: input/wait
+      with:
+        prompt: Release the fixed original Walk writer reentry component
+        evidence-id: issue-original-writer-reentry-v1
+        payload: {component: issue-original-writer-reentry-v1}
+  writer:
+    needs: [race_gate]
+    uses: workflows/helper.yml
+    with:
+      operation: alternatives_next
+      payload:
+        plan: ${{ inputs.plan }}
+        task: ${{ inputs.task }}
+    secrets:
+      github_token: ${{ secrets.github_token }}

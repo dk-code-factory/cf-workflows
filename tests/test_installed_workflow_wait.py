@@ -63,7 +63,7 @@ class WorkflowWait(Fixture):
         self.assertFalse(hasattr(self.engine, 'wait_workflow_status'))
         result = self.dispatch()
         self.assertEqual(result['status'], 'complete', result)
-        self.assertEqual(self.engine.calls['status'], 2)  # status and scripted result
+        self.assertEqual(self.engine.calls['status'], 1)  # scripted result builder; no separate status RPC
         self.assertEqual(self.engine.calls['start'], 1)
 
     def test_failed_wait_preserves_original_attempt_for_lookup_without_new_start(self):

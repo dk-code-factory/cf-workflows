@@ -74,14 +74,15 @@ class FirstObservation(Fixture):
 
     def test_first_status_or_final_gate_identity_refusal_never_becomes_pending(self):
         _pending(self)
-        original = self.engine.workflow_status
+        # The result authenticates the lifecycle projection before outputs or gates.
+        original = self.engine.read_workflow_result
         def foreign(**kw):
             value = original(**kw); value['workflow']['run_id'] = '9' * 32
             return value
-        with patch.object(self.engine, 'workflow_status', side_effect=foreign):
+        with patch.object(self.engine, 'read_workflow_result', side_effect=foreign):
             result = self.dispatch()
         self.assertIn(result['status'], ('blocked', 'rejected'), result)
-        self.assertEqual(self.engine.calls['result'], 0)
+        self.assertEqual(self.engine.calls['result'], 1)
         self.assertEqual(self.engine.calls['start'], 1)
 
     def test_once_final_gate_identity_refuses_after_independent_result(self):
@@ -117,9 +118,12 @@ class FirstObservation(Fixture):
         self.assertTrue(derived_package.read(saved)['attempted'])
 
     def test_once_cancellation_propagates_and_leaves_one_original_attempt(self):
-        with patch.object(self.engine, 'workflow_status', side_effect=CancelledError('original cancelled')):
+        def canceled(**kw):
+            self.engine.calls['result'] += 1
+            raise CancelledError('original cancelled')
+        with patch.object(self.engine, 'read_workflow_result', side_effect=canceled):
             with self.assertRaises(CancelledError): self.dispatch()
-        self.assertEqual(self.engine.calls['result'], 0)
+        self.assertEqual(self.engine.calls['result'], 1)
         self.assertEqual(self.engine.calls['start'], 1)
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
@@ -127,7 +131,7 @@ class FirstObservation(Fixture):
     def test_reconciled_pending_lookup_rejects_foreign_status_result_and_gate(self):
         _pending(self); self.assertEqual(self.dispatch()['status'], 'waiting')
         for method, mutate in (
-            ('workflow_status', lambda value:value['workflow'].update(run_id='9'*32)),
+            ('read_workflow_result', lambda value:value['workflow'].update(run_id='9'*32)),
             ('read_workflow_result', lambda value:value.update(plan_identity='9'*64)),
             ('read_workflow_gates', lambda value:value.update(plan_identity='9'*64))):
             with self.subTest(method=method):
@@ -141,7 +145,7 @@ class FirstObservation(Fixture):
 
     def test_reconciliation_cancellation_and_expired_end_never_become_pending(self):
         _pending(self); self.assertEqual(self.dispatch()['status'], 'waiting')
-        with patch.object(self.engine,'workflow_status',side_effect=CancelledError('original canceled')):
+        with patch.object(self.engine,'read_workflow_result',side_effect=CancelledError('original canceled')):
             with self.assertRaises(CancelledError): self.dispatch()
         self.context['caller_deadline']['end_ns']=1
         result=self.dispatch()
