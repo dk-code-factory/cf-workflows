@@ -40,6 +40,10 @@ _CONTRACTS = MappingProxyType({
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
         ('assignment_contract',), ('complete', 'ready', 'provisional', 'clean_review')),
+    'dk-pr-decisions': _Contract('dk-pr-decisions', 'workflows/decisions.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional')),
 })
 
 
@@ -118,6 +122,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
+    if entry == 'dk-pr-decisions':
+        from . import installed_decisions
+        installed_decisions.check_inputs(inputs)
     if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message'):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)

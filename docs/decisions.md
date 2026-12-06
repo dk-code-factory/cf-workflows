@@ -271,6 +271,25 @@ acceptance, source-count bounds and unchanged decision reuse after a fix push.
 These are installed helper checks; they establish no native judgment, public
 host execution or live GitHub conformance.
 
+The public `cf-workflows-admission` envelope now supports `phase: run` for
+`dk-pr-decisions`. Its dedicated transport selects the existing
+`workflows/decisions.yml`, with one bundled reconciliation occurrence and the
+publication stage. Only the existing `edit_pr` authority can be effective.
+The installed entry's existing heading and language-pass options reach the
+captured inputs; custom prompts and supplied skills still refuse. The shared
+workflow lifecycle retains its original scope, package, private request and
+configured identity before one start. Reentry and application-state restore
+look up that attempt before mutable configuration or installation preparation.
+Missing originals and changed requests remain held.
+
+The `installed-public-decisions` catalog piece has a 30-second limit and needs
+the captured workflow-result API and shared public-workflow reservation/recovery
+contracts. Its scripted-port tests use real package staging, source checks,
+request files and backup/restore. They cover both generated host package shapes,
+the default and authorized edit projections, original-attempt recovery,
+foreign restored presets/permissions and invalid or unreadable results. They
+do not execute the reconciliation helper, native session or publication.
+
 ## What remains
 
 - The installed workflow runs the procedure as an engine-managed native session
@@ -282,9 +301,10 @@ host execution or live GitHub conformance.
   [current development engine pin](packaging.md#current-development-engine-pin);
   released runtime qualification remains pending. No local controller
   or launcher stands in. The inventory row stays `not_implemented`.
-- The public installed dispatcher still refuses decisions execution. Its
-  existing helper procedure and linked-issue capture need a qualified public
-  route and original-attempt recovery on each host.
+- The public transport and existing helper procedure need exact current-engine
+  execution and original-attempt recovery qualification on each host. The
+  scripted-port checks above supply no released-runtime or native judgment
+  evidence.
 - The helper checks recency and authority, not meaning. Real native-session
   judgment, a user-supplied skill (#16, Agent Workflow
   [#139](https://github.com/dk-code-factory/agent-workflow/issues/139)) and
