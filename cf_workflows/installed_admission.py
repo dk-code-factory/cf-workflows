@@ -51,7 +51,10 @@ def dispatch(context, engine, *, retained_root=None):
     admission.resolve_deployment(inputs['deployment'])
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])
-    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls'))
+    split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
+    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields))
+    admission.require(phase == 'run' or not any(key in entry_inputs for key in split_fields),
+        'entry_inputs', 'local splitting parameters belong to the execution procedure')
     module_name, named = PROCEDURES[name]
     module = importlib.import_module('cf_workflows.' + module_name)
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
@@ -68,6 +71,9 @@ def dispatch(context, engine, *, retained_root=None):
         if name in ('dk-plain-english', 'dk-asd-ste100'):
             from . import installed_prose
             return installed_prose.dispatch(context, engine, retained_root=retained_root)
+        if name in ('dk-commit-split', 'dk-pr-split'):
+            from . import installed_splitting
+            return installed_splitting.dispatch(context, engine, retained_root=retained_root)
         admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows

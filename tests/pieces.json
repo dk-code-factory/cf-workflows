@@ -5216,6 +5216,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-public-splitting",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting.PublicSplitting"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "repository-drafting-staged-request",
       "tier": "unit",
       "selectors": [
