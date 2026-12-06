@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-reachable-original-main-source",
+      "tier": "unit",
+      "selectors": ["test_ordinary_original_workflow.OrdinaryOriginalWorkflow"],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    }
+  ]
+}
