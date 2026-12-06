@@ -9,8 +9,8 @@ import unittest
 
 from scripts.build_selected_source_request import build
 
-ENGINE_COMMIT = 'fba1535ed309b1097c40a1b9d1d3be66ef388215'
-ENGINE_FINGERPRINT = '9d7ca61ec8f48d1b64930d1dc87af956b839e7add74b1d7a123d490742196245'
+ENGINE_COMMIT = '002bb499323cbb3a46be41f95602a127e3b8854f'
+ENGINE_FINGERPRINT = 'f756b603463c9fe29b7b04d3272f918bae7f4c9d390ada6742a141d7c6866322'
 WRAPPER = Path(__file__).resolve().parent / 'fixtures/selected_source_consumer.py'
 MODES = ('selected', 'selected-stale-owner', 'selected-expired', 'selected-remap', 'selected-final-revoked')
 
