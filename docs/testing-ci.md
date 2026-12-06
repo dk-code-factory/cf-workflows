@@ -38,10 +38,12 @@ Check the scheduling contract locally without starting an engine:
 python3 -B -m unittest -v tests.test_ci_test_tiers
 ```
 
-Python 3.11 and 3.13 each use four runner shards. Each shard keeps the original
-four-worker scheduler, piece boundaries and timeouts. The complete default unit
-selection is partitioned in catalog order by ordinal modulo four; no pieces are
-skipped or split. Package validation and static acceptance validation run once
+Python 3.11 and 3.13 each use four runner shards. Each shard uses two workers
+to reduce contention within the original piece timeouts. Independent methods in
+the affected baseline, checklist predecessor and disposition groups have their
+own catalog pieces; their test identities, assertions and limits are preserved.
+The complete default unit selection is partitioned in catalog order by ordinal
+modulo four; the shard planner does not skip or split catalog pieces. Package validation and static acceptance validation run once
 per Python version on shard zero. Plans and raw reports remain under
 `RUNNER_TEMP`, outside the source checkout.
 

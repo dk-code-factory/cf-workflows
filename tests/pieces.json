@@ -7106,7 +7106,70 @@
       "id": "ordinary-original-baseline-native-report-join",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_baseline_applied.OrdinaryBaselineApplied"
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_baseline_original_result_and_same_record_reentry_preserve_all_controls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_foreign_claim_change_after_v2_observation_refuses_original_accept_transaction"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_missing_original_claim_proof_cannot_be_repaired_by_applied_reentry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_original_direct_accept_atomic_outer_checkpoint_and_readonly_owner_recovery"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_original_report_session_independence_guard_is_preserved"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-6",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_original_verifier_distinct_role_and_session_accepts_without_inheriting_selected_controls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-7",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_report_transaction_and_applied_receipt_rollback_together_after_owner_revoke"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join-case-8",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied.test_v2_source_coordinate_session_values_worker_and_digest_injuries_precede_accept_sql"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -8028,7 +8091,15 @@
       "id": "issue-finalized-disposition-prior-audit",
       "tier": "unit",
       "selectors": [
-        "test_issue_disposition.FinalizedDisposition.test_prior_reader_never_closes_and_rechecks_before_each_unlink",
+        "test_issue_disposition.FinalizedDisposition.test_prior_reader_never_closes_and_rechecks_before_each_unlink"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-prior-audit-case-2",
+      "tier": "unit",
+      "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_unknown_ordinary_receipt_refuses_before_disposition_intent_or_unlink"
       ],
       "timeout_seconds": 10,
@@ -8200,7 +8271,43 @@
       "id": "ordinary-original-checklist-predecessor-source",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_checklist_join.InitialChecklistPredecessor"
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_actual_controlled_baseline_incomplete_and_rejected_original_sql_bind"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_later_round_completed_claim_and_foreign_currentness_never_release_a_prompt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_missing_original_receipt_or_duplicate_prior_round_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_original_envelope_input_is_detached_and_cannot_be_swapped_after_source_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_same_tx_claim_change_and_rehashed_historical_report_refuse"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

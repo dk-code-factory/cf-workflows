@@ -5,7 +5,43 @@
       "id": "ordinary-original-checklist-predecessor-source",
       "tier": "unit",
       "selectors": [
-        "test_ordinary_checklist_join.InitialChecklistPredecessor"
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_actual_controlled_baseline_incomplete_and_rejected_original_sql_bind"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-2",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_later_round_completed_claim_and_foreign_currentness_never_release_a_prompt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-3",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_missing_original_receipt_or_duplicate_prior_round_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-4",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_original_envelope_input_is_detached_and_cannot_be_swapped_after_source_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source-case-5",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor.test_same_tx_claim_change_and_rehashed_historical_report_refuse"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

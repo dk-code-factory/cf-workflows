@@ -150,7 +150,7 @@ class UnitCIShards(unittest.TestCase):
                 self.assertEqual(aggregate['if'], '${{ always() }}')
                 run = next(s['run'] for s in shard['steps'] if s.get('name') == 'Unit tests')
                 self.assertIn('scripts/run_test_pieces.py', run)
-                self.assertIn('--jobs 4', run)
+                self.assertIn('--jobs 2', run)
                 self.assertNotIn('--engine', run)
                 self.assertNotIn('continue-on-error', shard)
         self.assertEqual(jobs['acceptance']['name'], 'Acceptance matrix (per-row tests)')
