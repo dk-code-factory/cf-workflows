@@ -70,6 +70,9 @@ def dispatch(context, engine, *, retained_root=None):
         if name == 'dk-pr-description':
             from . import installed_description
             return installed_description.dispatch(context, engine, retained_root=retained_root)
+        if name in ('dk-pr-publish', 'dk-ci-approve'):
+            from . import installed_publication
+            return installed_publication.dispatch(context, engine, retained_root=retained_root)
         if name == 'dk-pr-decisions':
             from . import installed_decisions
             return installed_decisions.dispatch(context, engine, retained_root=retained_root)

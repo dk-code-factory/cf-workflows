@@ -5617,6 +5617,30 @@
       "requires_engine": false
     },
     {
+      "id": "installed-publication-original-presets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication.PublicPublication.test_changes_preserve_original_exact_grants_and_nullable_clean_review",
+        "test_installed_publication.PublicPublication.test_each_original_lost_ack_restore_is_lookup_only_before_mutable_preflight",
+        "test_installed_publication.PublicPublication.test_foreign_retained_preset_or_permission_refuses_before_original_lookup",
+        "test_installed_publication.PublicPublication.test_missing_mixed_foreign_authority_and_selection_overrides_refuse_before_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-publication-original-presets-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication.PublicPublication.test_ci_approval_keeps_complete_incoming_review_and_own_permission_only",
+        "test_installed_publication.PublicPublication.test_inconsistent_original_output_types_are_blocked",
+        "test_installed_publication.PublicPublication.test_merge_uses_original_review_layout_and_only_separate_bridge_grant",
+        "test_installed_publication.PublicPublication.test_original_typed_outputs_and_generated_hosts_preserve_each_selected_entry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
