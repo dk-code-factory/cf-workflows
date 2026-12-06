@@ -157,9 +157,21 @@ class IterIdentity(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(len(pids.read_text().splitlines()), 2)
         for pid in pids.read_text().splitlines():
-            stat = Path('/proc') / pid / 'stat'
-            if stat.exists():
-                self.assertEqual(stat.read_text().rsplit(')', 1)[1].split()[0], 'Z')
+            # SIGKILL delivery need not be visible as a kernel exit immediately.
+            # Join the same real Z/absent observation within the existing two
+            # seconds; this observer sends no signal or new command allowance.
+            status = Path('/proc') / pid / 'stat'
+            while True:
+                self.assertLess(time.monotonic() - started, 2,
+                                'descendant stayed live past the original observation ceiling')
+                try:
+                    state = status.read_text().rsplit(')', 1)[1].split()[0]
+                except FileNotFoundError:
+                    break
+                if state == 'Z':
+                    break
+                time.sleep(min(.005, max(0, started + 2 - time.monotonic())))
+        self.assertLess(time.monotonic() - started, 2)
         with patch.object(capture.subprocess, 'Popen', side_effect=AssertionError('expired child spawn')):
             with self.assertRaises(TimeoutError):
                 capture.run(self.root, [sys.executable, '-c', 'pass'], original_end=started)
