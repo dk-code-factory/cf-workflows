@@ -337,3 +337,15 @@ upstream #138 fixtures for the guard itself.
   or dispatched.
 - GitHub publication conformance needs separate authorization; these fixtures
   do not establish it.
+
+
+A recovered `publication_proof` checkpoint checks its original intent and the
+current remote effect once within that checkpoint callback. Artifact-backed
+publication checkpoints also require that current validation. A later callback
+performs its own fresh check; the local result never authorizes another write.
+The `publication-checkpoint-current-read-once` unit component (15s) exercises a
+real local publication journal and captured fixture service, with no engine or
+network execution. It verifies one fresh capture per callback, false current
+effects, foreign operation/input evidence, changed receipts and private-state
+ownership refusal. This correction does not relax unfinished-claim freshness,
+completion readiness or original uncertain-effect reconciliation.
