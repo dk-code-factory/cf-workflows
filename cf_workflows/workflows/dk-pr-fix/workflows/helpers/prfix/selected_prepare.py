@@ -7,7 +7,7 @@ import copy
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import app, core, prepare, runtime_controls as rc, selected_runtime as runtime
+from . import app, core, initial_candidate, prepare, runtime_controls as rc, selected_runtime as runtime
 
 _VALIDATED = object()
 
@@ -66,12 +66,14 @@ def prepare_initial(port, root, request, controls, *, task, payload, provider,
         with core.Ledger(root,plan['logical_run'],plan['pr']['url']) as ledger:
             counts=tuple(ledger.db.execute('SELECT count(*) FROM '+table).fetchone()[0]
                          for table in ('claims','accepted_reports'))
-            invocation,_,claim=app._claim_route(ledger,plan,original,core.digest(plan['snapshot']))
+            fingerprint=app._fingerprint(plan['snapshot'],original,ledger)
+            if owned['payload']:fingerprint=core.digest([fingerprint,owned['payload']])
+            invocation,_,claim=app._claim_route(ledger,plan,original,fingerprint)
             assignment=app._initial_assignment(root,provider,ledger,plan,original,plan['snapshot'],
                                                owned['payload'],claim,invocation)
             inputs={'plan':result['plan'],'task':task,'turns':plan['turns'],'payload':owned['payload']}
             call={'plan':result['plan'],'claim':claim,'mode':'initial','definition':original['definition'],'agent':'',
-                  'prompt':original['assignment']+'\nReturn the exact structured report contract and checklist.',
+                  'prompt':initial_candidate.original_prompt(original),
                   'task_input':copy.deepcopy(assignment),'round':0,'publication':'','turns':plan['turns']}
             evidence=runtime._inspect_read(port,read,plan,original,assignment,call,inputs,_actions_root)
             rc._require(counts==tuple(ledger.db.execute('SELECT count(*) FROM '+table).fetchone()[0]

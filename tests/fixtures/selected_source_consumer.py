@@ -94,30 +94,36 @@ def prepare_mounted(port, value, actions):
         git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
         snapshot={'head':git('rev-parse','HEAD'),'local_tree':git('rev-parse','HEAD^{tree}'),'paths':['AGENTS.md']}
         rc._require(snapshot==value['snapshot'])
-        # Only the remote observation is scripted. Compiler, local Git, original
-        # state/artifact/ledger and assignment readers run from the owned bundle.
-        original=capture.capture
-        capture.capture=lambda *args,**kwargs:rc.strict_json(rc.go_json(snapshot))
+        # Only the remote service response is scripted. The original full
+        # capture (including all Git observations) and compiler run unchanged.
+        class Remote:
+            def capture(self,pr):
+                rc._require(pr['url']==value['request']['pr'])
+                repository=pr['owner']+'/'+pr['name']
+                return {'metadata':{'html_url':pr['url'],'number':pr['number'],'state':'open','merged':False,
+                    'draft':False,'title':'Selected component fixture','body':'Explicit scripted remote response.',
+                    'user':{'id':1,'login':'fixture-owner'},
+                    'head':{'sha':snapshot['head'],'ref':'fixture-head','repo':{'full_name':repository}},
+                    'base':{'sha':snapshot['head'],'ref':'fixture-base','repo':{'full_name':repository}}},
+                    'viewer':{'id':1,'login':'fixture-owner'},'comments':[],'reviews':[],'inline':[],'threads':[]}
         (base/'state').mkdir(mode=0o700)
         os.environ[core.STATE_ENV]=str(base/'state')
-        try:
-            prepared=selected_prepare.prepare_initial(port,root,value['request'],value['controls'],
-                task=value['task'],payload=value['payload'],provider=object(),_actions_root=actions)
-            rc._require(type(prepared) is selected_prepare.SelectedPreparedInitial)
-            candidate=rc.strict_json(prepared.candidate_json)
-            plan=candidate['plan'];task=candidate['task'];call=candidate['call']
-            rc._require(core.digest({k:v for k,v in plan.items() if k!='fingerprint'})==plan['fingerprint'] and
-                core.read_artifact(root,candidate['result']['plan'])==plan and call['task_input']==candidate['assignment'])
-            with core.Ledger(root,plan['logical_run'],plan['pr']['url']) as ledger:
-                rc._require(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0]==0 and
-                            ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0]==0)
-            return prepared.initial_evidence,{'kind':candidate['kind'],'execution_authority':'none',
-                'plan':candidate['result']['plan'],'plan_sha256':core.digest(plan),'fingerprint':plan['fingerprint'],
-                'task':task['id'],'assignment_sha256':core.digest(candidate['assignment']),
-                'call_sha256':core.digest(call),'helper_manifest_sha256':core.digest(plan['helper_manifest']),
-                'local_git_head':snapshot['head'],'local_git_tree':snapshot['local_tree'],
-                'claims':0,'accepted_reports':0,'remote_observation':'scripted-exact-snapshot'}
-        finally:capture.capture=original
+        prepared=selected_prepare.prepare_initial(port,root,value['request'],value['controls'],
+            task=value['task'],payload=value['payload'],provider=Remote(),_actions_root=actions)
+        rc._require(type(prepared) is selected_prepare.SelectedPreparedInitial)
+        candidate=rc.strict_json(prepared.candidate_json)
+        plan=candidate['plan'];task=candidate['task'];call=candidate['call']
+        rc._require(core.digest({k:v for k,v in plan.items() if k!='fingerprint'})==plan['fingerprint'] and
+            core.read_artifact(root,candidate['result']['plan'])==plan and call['task_input']==candidate['assignment'])
+        with core.Ledger(root,plan['logical_run'],plan['pr']['url']) as ledger:
+            rc._require(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0]==0 and
+                        ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0]==0)
+        return prepared.initial_evidence,{'kind':candidate['kind'],'execution_authority':'none',
+            'plan':candidate['result']['plan'],'plan_sha256':core.digest(plan),'fingerprint':plan['fingerprint'],
+            'task':task['id'],'assignment_sha256':core.digest(candidate['assignment']),
+            'call_sha256':core.digest(call),'helper_manifest_sha256':core.digest(plan['helper_manifest']),
+            'local_git_head':snapshot['head'],'local_git_tree':snapshot['local_tree'],
+            'claims':0,'accepted_reports':0,'remote_observation':'scripted-remote-response-original-full-capture'}
 
 
 if __name__ == '__main__': main()
