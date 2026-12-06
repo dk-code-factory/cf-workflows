@@ -701,6 +701,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py",
       "reason": "Private original-context-v1 caller end for the fixed issue-only derived helper; bounds original RPC, Git descendants and SQLite waits without new time allowance."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
+      "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
+      "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
     }
   ],
   "corrections": [
