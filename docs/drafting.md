@@ -493,3 +493,17 @@ historical: a private-context scope comparison and an expired caller context on
 a completed-root observation. Their fixes add no execution allowance. These
 results use scripted provider/GitHub and a local helper/container boundary;
 released closure, live publication and stock-host acceptance remain pending.
+
+
+The four `repository-drafting-engine-{codex,claude}-{commit,issue}` component
+selectors now exercise generated hosts and the genuine original engine/native
+lifecycle with the source-bound submitted393 tuple. Each requires one native
+session, eight commit or nine issue helper executions, the fixed read-only
+reader, original-root reentry, controller restart and actual generated-installation
+backup/restore. Each retains a 180-second original root end and a 240-second piece
+cap. The explicit component-only 30-second controller setup bound is separate
+from the unchanged full-main 10-second gate. Native protocol responses and the
+container boundary remain deterministic fixture ports; see
+[the fixture scope](../tests/fixtures/repository_drafting/README.md). Final release
+qualification still requires the frozen release tuple, custom/profile controls,
+active engine recovery and separately authorized live-provider/publication work.
