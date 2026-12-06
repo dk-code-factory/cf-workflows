@@ -25,6 +25,7 @@ class GitHub(ReadGitHub):
     def capture(self,pr):
         assert pr['url']==self.spec['pr']
         self.last_capture=copy.deepcopy(self.world()['evidence'])
+        assert self.last_capture['metadata']['base']['repo']['full_name']=='fixture/repository', 'foreign original repository identity'
         return self.last_capture
 
     def pages(self,path,key=None):

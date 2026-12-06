@@ -30,7 +30,7 @@
     "tests/fixtures/supporting_public/lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
     "tests/fixtures/supporting_public/provider.py": "19f0605825e09e7a72b44e13f46fea694d0e29e1feddd1733309ee5a2298f940",
     "tests/fixtures/supporting_public/reports.py": "ae2631dfcaa849b36dee238275555efa32e8f85aad6a430687bf366da512d2ae",
-    "tests/fixtures/supporting_public/world.py": "7a1e7f0b4f4b106ff55701341121d5e8a7a5118d611f7b59ad9a290de74a48de",
+    "tests/fixtures/supporting_public/world.py": "25e6c6fe089f207d627ab68c0cfe5e9c5cb2f8a7953c70f9fb3591806f154ff4",
     "tests/fixtures/splitting_remote/world.py": "565b976492a60437c7326091877a179aebdced9498d58fb7dae6ca6077bc527b",
     "tests/test_supporting_entry_runtime.py": "50cc5bc82b228b0f1cce7fd0f6540e3c0cbbcff79b8f2da73576cb7cbaf9c66e"
   },
