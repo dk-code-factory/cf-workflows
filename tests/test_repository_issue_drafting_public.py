@@ -71,7 +71,7 @@ class IssuePublicCase(public_fixture.PublicCase):
         claimed = self.invoke('claim',{'task':self.task_id})['result']['output']
         self.assertTrue(self.deliver(claimed)['output']['complete'])
         self.assertEqual(self.invoke('publication_list',{'kind':'ordinary'})['result']['output'],{'items':[]})
-        self.writer = Ledger(self.root,self.plan['logical_run'],None)
+        self.writer = Ledger(self.root,self.plan['logical_run'],None,journal_mode='DELETE')
         self.addCleanup(self.writer.close)
         self.completion = self.invoke('completion')['result']['output']
         self.engine.outputs = {k:self.completion[k] for k in ('complete','ready','repository_drafting')}

@@ -365,7 +365,7 @@ def handle(operation, request, root=None, provider=None):
                 "read_only_phases": ["bindings", "validate_checkpoint", "reconcile"],
                 "bindings": {"format": FORMAT, "plan": plan["fingerprint"], "logical_run": plan["logical_run"],
                              "execution_fingerprint": plan["execution_fingerprint"], "definitions": plan["definitions"]}}
-    with Ledger(root, plan["logical_run"], None if local else plan["pr"]["url"], read_only=phase != "execute") as ledger:
+    with Ledger(root, plan["logical_run"], None if local else plan["pr"]["url"], read_only=phase != "execute", journal_mode="DELETE" if local else "WAL") as ledger:
         if local:
             from prfix.repository_drafting import _owner
             if _owner(ledger, plan, inputs["plan"])[1] is None:

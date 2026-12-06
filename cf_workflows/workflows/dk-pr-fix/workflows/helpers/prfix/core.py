@@ -267,7 +267,9 @@ def _migrate(db):
 
 
 class Ledger:
-    def __init__(self, root, logical_run, pr=None, read_only=False):
+    def __init__(self, root, logical_run, pr=None, read_only=False, *, journal_mode="WAL"):
+        if journal_mode not in ("WAL", "DELETE"):
+            raise ValueError("unsupported canonical ledger journal mode")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", text(logical_run, "logical run")):
             raise ValueError("invalid logical run")
         directory = state_directory(root, create=not read_only)
@@ -287,7 +289,9 @@ class Ledger:
             self.db.execute("PRAGMA busy_timeout=15000")
             if not read_only:
                 os.chmod(path, 0o600)
-                self.db.execute("PRAGMA journal_mode=WAL")
+                observed_mode = self.db.execute("PRAGMA journal_mode=" + journal_mode).fetchone()[0]
+                if observed_mode.upper() != journal_mode:
+                    raise ValueError("canonical ledger journal mode was not accepted")
                 self.db.execute("PRAGMA synchronous=FULL")
                 _schema_version(self.db)
                 self.db.executescript(SCHEMA)
