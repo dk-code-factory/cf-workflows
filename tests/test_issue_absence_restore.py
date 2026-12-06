@@ -56,16 +56,24 @@ class AbsenceRestore(FinalizedDisposition):
     def test_completed_restore_preserves_originals_and_rechecks_actual_authenticated_absence(self):
         result=self.call('execute')['result'];before=self.rows()
         artifacts={p.name:p.read_bytes() for p in (self.scratch.parent/'artifacts').iterdir()}
-        parent=(self.scratch.stat().st_dev,self.scratch.stat().st_ino)
-        for name in ('first-completed-backup','second-completed-backup'):
-            self.restore(name)
-            self.assertNotEqual((self.scratch.stat().st_dev,self.scratch.stat().st_ino),parent)
-            self.assertEqual([r for r in self.rows() if r['kind']!=codec.ABSENCE_KIND],before)
-            self.assertTrue(all((self.scratch.parent/'artifacts'/n).read_bytes()==raw for n,raw in artifacts.items()))
-            with patch.object(disposal.os,'unlink',side_effect=AssertionError('no repeated unlink')):
-                observed=self.call('reconcile')
-                self.assertEqual((observed['outcome'],observed['result']),('completed',result))
-                self.assertTrue(self.call('validate_checkpoint',result)['valid'])
+        # Keep the deleted original inode alive while comparing both restored
+        # parents. Without this reference the filesystem may reuse its number.
+        original_parent=os.open(self.scratch,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            held=os.fstat(original_parent)
+            self.assertTrue(os.path.samestat(held,self.scratch.stat()))
+            parent=(held.st_dev,held.st_ino)
+            for name in ('first-completed-backup','second-completed-backup'):
+                self.restore(name)
+                self.assertNotEqual((self.scratch.stat().st_dev,self.scratch.stat().st_ino),parent)
+                self.assertEqual([r for r in self.rows() if r['kind']!=codec.ABSENCE_KIND],before)
+                self.assertTrue(all((self.scratch.parent/'artifacts'/n).read_bytes()==raw for n,raw in artifacts.items()))
+                with patch.object(disposal.os,'unlink',side_effect=AssertionError('no repeated unlink')):
+                    observed=self.call('reconcile')
+                    self.assertEqual((observed['outcome'],observed['result']),('completed',result))
+                    self.assertTrue(self.call('validate_checkpoint',result)['valid'])
+        finally:
+            os.close(original_parent)
         self.assertEqual(len([r for r in self.rows() if r['kind']==codec.ABSENCE_KIND]),2)
         self.assertEqual(self.mutations,1)
         self.finalized=False

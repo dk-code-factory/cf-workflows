@@ -58,19 +58,27 @@ class UnknownAbsentRestore(AbsenceRestore):
     def test_post_rmdir_rollback_twice_suite_restore_stays_unknown_and_preserves_history(self):
         before=self.rollback_after_rmdir()
         artifacts={p.name:p.read_bytes() for p in (self.scratch.parent/'artifacts').iterdir()}
-        original_parent=(self.scratch.stat().st_dev,self.scratch.stat().st_ino)
-        for number in (1,2):
-            self.restore('unknown-absent-backup-'+str(number))
-            self.assertFalse(list(self.scratch.iterdir()))
-            self.assertNotEqual((self.scratch.stat().st_dev,self.scratch.stat().st_ino),original_parent)
-            rows=self.rows();self.assertEqual([r for r in rows if r['kind']!=codec.ABSENCE_KIND],before)
-            self.assertTrue(all((self.scratch.parent/'artifacts'/n).read_bytes()==raw for n,raw in artifacts.items()))
-            proofs=[read_artifact(self.repo,r['result']) for r in rows if r['kind']==codec.ABSENCE_KIND]
-            self.assertEqual(len(proofs),number)
-            self.assertTrue(all(p['version']==2 and p['kind']==codec.UNKNOWN_ABSENCE_PROOF and
-                p['geometry']=='uncertain-absent' and p['directory'] is None and
-                p['disposition_state']=='uncertain' and p['disposition_result'] is None for p in proofs))
-            self.unknown()
+        # Holding the deleted parent prevents legitimate inode-number reuse
+        # from masquerading as reuse of the original physical directory.
+        original_parent_fd=os.open(self.scratch,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            held=os.fstat(original_parent_fd)
+            self.assertTrue(os.path.samestat(held,self.scratch.stat()))
+            original_parent=(held.st_dev,held.st_ino)
+            for number in (1,2):
+                self.restore('unknown-absent-backup-'+str(number))
+                self.assertFalse(list(self.scratch.iterdir()))
+                self.assertNotEqual((self.scratch.stat().st_dev,self.scratch.stat().st_ino),original_parent)
+                rows=self.rows();self.assertEqual([r for r in rows if r['kind']!=codec.ABSENCE_KIND],before)
+                self.assertTrue(all((self.scratch.parent/'artifacts'/n).read_bytes()==raw for n,raw in artifacts.items()))
+                proofs=[read_artifact(self.repo,r['result']) for r in rows if r['kind']==codec.ABSENCE_KIND]
+                self.assertEqual(len(proofs),number)
+                self.assertTrue(all(p['version']==2 and p['kind']==codec.UNKNOWN_ABSENCE_PROOF and
+                    p['geometry']=='uncertain-absent' and p['directory'] is None and
+                    p['disposition_state']=='uncertain' and p['disposition_result'] is None for p in proofs))
+                self.unknown()
+        finally:
+            os.close(original_parent_fd)
         with patch.object(issue,'_scratch',side_effect=AssertionError('writer cannot recreate scratch')),\
              self.assertRaisesRegex(ValueError,'finalization'):
             self.invoke('alternatives_next',key='writer-after-unknown-absent-restore')
