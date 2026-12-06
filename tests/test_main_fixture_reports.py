@@ -1,8 +1,11 @@
 """Fast validation of synthetic full-main reports through actual helper acceptance."""
 from pathlib import Path
+from contextlib import contextmanager
 import copy
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -440,6 +443,82 @@ class MainCleanup(unittest.TestCase):
         self.base = Path(self.temporary.name)
         self.base.chmod(0o700)
 
+    @contextmanager
+    def retained_proc_observation(self, process, observed, victim):
+        """Retain finite facts before unittest's backstop, preserving the failure."""
+        primary = None
+        try:
+            current = main_harness.process_identity(process.pid)
+            ownership = 'absent' if current is None else 'exact' if current == process.cf_owner else 'changed'
+        except OSError:
+            ownership = 'unavailable'
+        try:
+            yield
+        except BaseException as error:
+            primary = error
+            raise
+        finally:
+            try:
+                self.retain_proc_observation(process, observed, victim, ownership, primary)
+            except BaseException as diagnostic_error:
+                if primary is None:
+                    raise
+                primary.add_note('bounded proc cleanup diagnostic failed: ' + type(diagnostic_error).__name__)
+
+    def retain_proc_observation(self, process, observed, victim, ownership, primary):
+        from scripts import unit_ci_shards as unit
+        destination = os.environ.get('CF_PR212_DIAGNOSTIC_ROOT')
+        if destination is None:
+            return
+        # The original stopped-witness fixture exclusively creates its own
+        # directory. This fixed sibling preserves that ownership contract.
+        destination = Path(destination).parent / 'unit-main-proc-diagnostic'
+        destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if (destination.is_symlink() or any(parent.is_symlink() for parent in destination.parents) or
+                destination.stat().st_uid != os.getuid() or destination.stat().st_mode & 0o777 != 0o700):
+            raise ValueError('owned proc diagnostic directory required')
+        record = {'format': unit.PROC_FORMAT, 'selector': unit.PROC_TEST,
+            'run_id': os.environ.get('CF_TEST_PIECE_RUN_ID', ''),
+            'source_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            'ownership_before': ownership, 'procfd_observed': bool(observed),
+            'victim_reaped': victim.returncode is not None,
+            'stop_outcome': 'passed' if primary is None else 'failed' if isinstance(primary, AssertionError) else 'error',
+            'receipt_status': 'missing', 'error_categories': [], 'stages': [],
+            'survivors': 'unknown', 'owner_receipt_match': False}
+        receipt = self.base / ('cleanup ' + str(process.pid) + '.json')
+        if receipt.exists():
+            try:
+                data = receipt.read_bytes()
+                if len(data) > 16384:
+                    raise ValueError('bounded cleanup receipt required')
+                last = json.loads(data)[-1]
+                record.update(receipt_status='present', owner_receipt_match=last['owner'] == list(process.cf_owner),
+                    survivors='none' if last['survivors'] == [] else 'present' if isinstance(last['survivors'], list) else 'unknown')
+                categories = {'controller PID identity changed; refusing signals': 'identity',
+                    'process identity changed; refusing signal': 'identity',
+                    'controller address identity changed; refusing stop request': 'address_identity',
+                    'controller socket peer identity changed; refusing stop request': 'peer_identity',
+                    'controller stop request failed': 'stop_response',
+                    'controller graceful shutdown exceeded bound': 'graceful_bound',
+                    'owned controller or descendants survived bounded cleanup': 'survivors',
+                    'controller address remains after bounded cleanup': 'stale_address',
+                    'controller socket remains after bounded cleanup': 'stale_socket'}
+                for error in last['errors']:
+                    match = re.match(r'^\[Errno (2|3|13|32|104)\](?: |$)', error) if isinstance(error, str) else None
+                    record['error_categories'].append(categories.get(error, 'errno_' + match[1] if match else 'other'))
+                for stage in last['stages']:
+                    if 'stop_response' in stage:
+                        record['stages'].append('shutdown_ok' if stage['stop_response'].startswith('HTTP/1.0 200 ') else 'shutdown_failed')
+                    if stage.get('signal') in (main_harness.signal.SIGTERM, main_harness.signal.SIGKILL):
+                        record['stages'].append('term' if stage['signal'] == main_harness.signal.SIGTERM else 'kill')
+                record['error_categories'] = sorted(set(record['error_categories']))
+                record['stages'] = list(dict.fromkeys(record['stages']))
+            except (OSError, ValueError, TypeError, KeyError, IndexError):
+                record.update(receipt_status='invalid', error_categories=[], stages=[],
+                    survivors='unknown', owner_receipt_match=False)
+        unit.proc_diagnostic(record, record['run_id'], record['source_sha256'])
+        unit.write(destination / unit.PROC_FILE, record)
+
     def spawn(self, name, *, hang=False, child=False, early_exit=False, shutdown_exit_delay=0):
         main_harness.require_pidfd()
         import subprocess
@@ -603,15 +682,16 @@ sock.close()
                 # rather than the ENOENT already handled by the original fixture.
                 victim.terminate(); victim.wait(timeout=1)
             return stream
-        with patch.object(Path, 'open', opened):
-            self.stop(workspace, process, shutdown_timeout=1)
-        self.assertEqual(observed, [str(target)])
-        self.assertEqual((workspace / '.agent-workflow/requests').read_text(), 'shutdown')
-        self.assertFalse((workspace / '.agent-workflow/controller.address').exists())
-        self.assertFalse((workspace / '.agent-workflow/socket').exists())
-        self.assertEqual(main_harness.session_processes(process.cf_owner), [])
-        diagnostics = json.loads((self.base / ('cleanup ' + str(process.pid) + '.json')).read_bytes())
-        self.assertEqual(diagnostics[-1]['errors'], [])
+        with self.retained_proc_observation(process, observed, victim):
+            with patch.object(Path, 'open', opened):
+                self.stop(workspace, process, shutdown_timeout=1)
+            self.assertEqual(observed, [str(target)])
+            self.assertEqual((workspace / '.agent-workflow/requests').read_text(), 'shutdown')
+            self.assertFalse((workspace / '.agent-workflow/controller.address').exists())
+            self.assertFalse((workspace / '.agent-workflow/socket').exists())
+            self.assertEqual(main_harness.session_processes(process.cf_owner), [])
+            diagnostics = json.loads((self.base / ('cleanup ' + str(process.pid) + '.json')).read_bytes())
+            self.assertEqual(diagnostics[-1]['errors'], [])
 
     def test_owned_session_member_exits_after_second_proc_stat_open(self):
         import subprocess
