@@ -78,7 +78,7 @@ class SelectedStockNative(unittest.TestCase):
         self.assertIs(assets['lock_sri_verified'], True)
         self.assertIs(assets['closure_read_only'], True)
         self.assertEqual(assets['sdk_receipt_sha256'],
-            '02bbd09614b6ef0971039ae53a5a82fe9529bfdf9e1eebbb822dedbb2337b374')
+            'afe948c824725a79b05278603fa912cb7682603a9c7a22b01c52872ea4695196')
         method = ('TestCFSelectedStockNativeClaudeConsumedChildRecoveryHold' if child else
             'TestCFSelectedStockNativeCodexConsumedAttemptRecoveryHold') if unknown else (
             'TestCFSelectedStockNativeClaudeChildLifecycle' if child else
