@@ -7,6 +7,7 @@ this producer must not relabel its full explicit source as that package closure.
 import base64
 import copy
 import hashlib
+import os
 from pathlib import Path
 
 from . import admission, derived_package, dk_pr_fix, installed_plans, ordinary_inputs
@@ -90,6 +91,7 @@ def _capture(prepared,source_root,retained_root,*,original_scope,engine):
     projection=dk_pr_fix.prepared_projection(owned['prepared'])
     key=admission.digest({'prepared_digest':owned['prepared_digest'],'scope':scope,'projection':projection})
     parent=derived_package.safe_directory(Path(retained_root)/'ordinary-main-sources');receipt=parent/(key+'.json')
+    witness=parent/key
     with derived_package.lock(parent/(key+'.lock')):
         if receipt.exists() or receipt.is_symlink():
             saved=derived_package.read(receipt)
@@ -98,6 +100,9 @@ def _capture(prepared,source_root,retained_root,*,original_scope,engine):
             _require(type(saved['version']) is int and saved['version']==1 and saved['kind']==KIND and
                 saved['execution_authority']=='none' and saved['key']==key and saved['scope']==scope and
                 saved['prepared_digest']==owned['prepared_digest'])
+            _require(witness.is_dir() and not witness.is_symlink() and
+                set(p.name for p in witness.iterdir())=={'source.json'} and
+                derived_package.read(witness/'source.json')==saved)
             original=_identity(saved['original_identity']);identity=_identity(saved['identity'])
             _require(original['digest']==scope['original_digest'] and original['host_digest']==identity['host_digest']==scope['host_digest'] and
                 all(identity[k]==original[k] for k in ('name','version','engine_version','skill','workflow')))
@@ -106,6 +111,9 @@ def _capture(prepared,source_root,retained_root,*,original_scope,engine):
             _require(admission.digest(request)==saved['request_sha256'] and source==saved['source'] and
                 engine.package_identity(root=staged['root'])==identity)
         else:
+            # The stable original-input witness survives receipt-only loss.
+            # Refuse it before consulting the mutable source or configuration.
+            _require(not os.path.lexists(witness))
             original=_identity(engine.package_identity(root=str(source_root)))
             _require(original['digest']==scope['original_digest'] and original['host_digest']==scope['host_digest'])
             repository=Path(scope['workspace'])
@@ -123,7 +131,9 @@ def _capture(prepared,source_root,retained_root,*,original_scope,engine):
                 'scope':scope,'original_identity':original,'identity':identity,'configuration':configuration,
                 'request_sha256':admission.digest(request),'source':source}
             _require(len(admission.canonical(saved))<=1<<20)
-            derived_package.write(receipt,saved)
+            with derived_package._tree({'source.json':(0o600,admission.canonical(saved))},{},parent) as temporary:
+                os.rename(temporary,witness)
+                derived_package.write(receipt,saved)
     return {'version':1,'kind':KIND,'execution_authority':'none','root':staged['root'],'request':request,
         'request_sha256':saved['request_sha256'],'source':source,'original_identity':original,'identity':identity,
         'scope':scope,'public_package_capture':'HOLD: capsule originals not declared by the unchanged descriptor'}

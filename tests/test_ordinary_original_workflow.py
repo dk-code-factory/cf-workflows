@@ -118,3 +118,40 @@ class OrdinaryOriginalWorkflow(unittest.TestCase):
         changed=copy.deepcopy(self.f.prepared);changed['prepared']['tasks'][0]['agent']['reasoning_effort']='low'
         with self.assertRaises(ValueError):self.capture(prepared=changed)
         self.assertEqual(first,self.capture())
+
+    def test_lost_own_receipt_refuses_before_mutable_config_update_or_removal(self):
+        first=self.capture();receipt=next((self.f.home/'ordinary-main-sources').glob('*.json'))
+        raw=receipt.read_bytes();receipt.unlink();self.calls.clear()
+        for removed in (False,True):
+            if removed:
+                (self.f.repo/'agents.yml').unlink();shutil.rmtree(self.f.clean)
+            else:(self.f.repo/'agents.yml').write_bytes(CONFIG+b'\n# valid different configuration source\n')
+            with self.subTest(removed=removed),self.assertRaises(ValueError):self.capture()
+            self.assertEqual(self.calls,[]);self.assertFalse(receipt.exists())
+        receipt.write_bytes(raw);receipt.chmod(0o600)
+        self.assertEqual(self.capture(),first)
+
+    def test_lost_own_witness_refuses_without_implicit_reconstruction(self):
+        self.capture();receipt=next((self.f.home/'ordinary-main-sources').glob('*.json'))
+        witness=receipt.with_suffix('');raw=(witness/'source.json').read_bytes();(witness/'source.json').unlink()
+        try:
+            with self.assertRaises(ValueError):self.capture()
+            self.assertFalse((witness/'source.json').exists())
+        finally:
+            (witness/'source.json').write_bytes(raw);(witness/'source.json').chmod(0o600)
+
+    def test_lost_response_after_own_receipt_publication_reopens_exact_original_source(self):
+        from unittest.mock import patch
+        class ResponseLost(RuntimeError):pass
+        write=derived_package.write;observed=[]
+        def lost(path,value):
+            write(path,value)
+            if value.get('kind')==module.KIND:
+                observed.append(copy.deepcopy(value))
+                self.assertEqual(derived_package.read(path.with_suffix('')/'source.json'),value)
+                raise ResponseLost('original source receipt response lost after publication')
+        with patch.object(derived_package,'write',side_effect=lost),self.assertRaises(ResponseLost):self.capture()
+        self.assertEqual(len(observed),1)
+        shutil.rmtree(self.f.clean);(self.f.repo/'agents.yml').unlink();self.calls.clear()
+        replay=self.capture();self.assertEqual(replay['request_sha256'],observed[0]['request_sha256'])
+        self.assertEqual(self.calls,[replay['root']])
