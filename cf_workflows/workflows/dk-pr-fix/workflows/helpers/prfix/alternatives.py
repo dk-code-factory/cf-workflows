@@ -162,6 +162,14 @@ def failure(error):
 # -- Pins and inputs --------------------------------------------------------------------------------
 
 def _git(repository, *args):
+    # Library admission keeps its historical path; installed issue execution
+    # has a private action context and shares the existing bounded runner.
+    import sys
+    deadline = sys.modules.get('prfix.issue_deadline')
+    if deadline is not None and deadline.end() is not None:
+        from prfix.capture import run
+        return run(repository, ['git', '-C', str(repository), *args],
+                   timeout=deadline.remaining(60)).decode('utf-8')
     return subprocess.run(['git', '-C', str(repository), *args], check=True, capture_output=True, text=True).stdout
 
 

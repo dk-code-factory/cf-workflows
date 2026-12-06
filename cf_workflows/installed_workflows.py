@@ -406,6 +406,9 @@ class CIObservationTransport(_PublicWorkflowTransport):
 
 
 def dispatch(context, engine, *, retained_root=None):
+    if context.get('skill') in installed_issue_journal.ENTRIES:
+        from . import installed_issue_alternatives
+        return installed_issue_alternatives.dispatch(context, engine, retained_root=retained_root)
     main = context.get('skill') == 'dk-pr-fix'
     address = context.get('skill') == 'dk-pr-feedback-address'
     reply = context.get('skill') == 'dk-pr-feedback-reply'

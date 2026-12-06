@@ -130,6 +130,11 @@ STORES = {
         'tables': {'writer': 'recovery: the one writer fencing the shared Git index'}},
 }
 
+# Original issue-only scratch uses the existing alignment schema, with a closed
+# owner/capture join rather than the PR record naming rule.
+STORES['issue_assessment'] = {**STORES['alignment'],
+    'path': MOUNTED_NAMESPACE + r'issue-assessments/[0-9a-f]{64}/issue\.alignment\.sqlite'}
+
 # Other retained files. Content-addressed files must match their names.
 FILES = {
     'marker': NAMESPACE + re.escape(MARKER),
@@ -158,9 +163,9 @@ ROWS = {
     'dk-repo-onboard': (),
     'dk-config': ('configuration', 'installed_semantic'),
     'dk-preferences': ('configuration',),
-    'dk-issue-alternatives': ('alignment', 'run'),
+    'dk-issue-alternatives': ('alignment', 'run', 'issue_assessment'),
     'dk-pr-alternatives': ('alignment', 'run'),
-    'dk-alternatives-review': ('alignment', 'run'),
+    'dk-alternatives-review': ('alignment', 'run', 'issue_assessment'),
     'dk-pr-review-alternatives': ('alignment', 'run'),
     'dk-plain-english': ('prose', 'configuration', 'run', 'writer'),
     'dk-asd-ste100': ('prose', 'configuration', 'run', 'writer'),
@@ -688,7 +693,7 @@ def _run_identity(db, path, namespace):
     return run
 
 
-def check_store(path, name, relative=None, *, _installed_root=None, _run_root=None):
+def check_store(path, name, relative=None, *, _installed_root=None, _run_root=None, _issue_assessment_root=None):
     """Integrity, identity, justified tables and schema version of one store; returns its version."""
     spec = STORES[name]
     try:
@@ -714,6 +719,11 @@ def check_store(path, name, relative=None, *, _installed_root=None, _run_root=No
                 owned=Path(_installed_root) if _installed_root is not None else Path(path).parents[1]
                 scope,selected,has_selected=installed_recovery.installed_selected_state.audit(owned,archive=True)
                 installed_recovery.index(db,Path(relative or path).parents[1],scope,selected if has_selected else None)
+            if name == 'issue_assessment':
+                from . import issue_assessment_recovery
+                namespace = Path(_issue_assessment_root) if _issue_assessment_root is not None else Path(path).parents[2]
+                key = Path(relative or path).parent.name
+                issue_assessment_recovery.check(db, key, namespace, _issue_plan, _issue_identity)
             if name == 'run':
                 _run_identity(db, path, Path(_run_root) if _run_root is not None else Path(path).absolute().parents[1])
         finally:
@@ -817,6 +827,10 @@ def audit(suite, *, prefix='', archive=False):
                         selected = suite / '/'.join(parts[:2]) / 'workflows' / (parts[1] + '.json')
                         if selected.is_file() and not selected.is_symlink():
                             issue_directory = derived_issue_index(selected)
+                if re.match(MOUNTED_NAMESPACE + r'issue-assessments(?:/|$)', relative):
+                    if not re.fullmatch(MOUNTED_NAMESPACE + r'issue-assessments(?:/[0-9a-f]{64})?', relative):
+                        raise RecoveryError('unknown issue assessment directory: ' + relative)
+                    issue_directory = True
                 if issue_directory:
                     if stat.S_IMODE(mode) != 0o700:
                         raise RecoveryError('original ISSUE directory must retain private mode')
@@ -825,12 +839,19 @@ def audit(suite, *, prefix='', archive=False):
             if not stat.S_ISREG(mode):
                 raise RecoveryError('retained state must contain only regular files: ' + relative)
             kind, name = classify(relative)
+            if re.fullmatch(MOUNTED_NAMESPACE + r'issue-assessments/.+', relative) and (
+                    os.lstat(path).st_nlink != 1 or stat.S_IMODE(mode) != 0o600):
+                raise RecoveryError('issue assessment file must be private and unlinked: ' + relative)
             if installed_recovery.LOCK.fullmatch(relative) and path.stat().st_size:
                 raise RecoveryError('installed lock must be empty: ' + relative)
             if kind == 'skipped':
                 found['skipped'].append(relative)
             else:
                 found[kind + 's'][relative] = name
+    for relative in found['directories']:
+        if re.fullmatch(MOUNTED_NAMESPACE + r'issue-assessments/[0-9a-f]{64}', relative) and (
+                relative + '/issue.alignment.sqlite' not in found['stores']):
+            raise RecoveryError('issue assessment directory lacks its original record: ' + relative)
     _check_specializations(suite, found['files'], prefix)
     if not prefix:
         has_issue = any(name == 'issue_original' or name == 'installed_workflow' and derived_issue_index(suite / relative)
@@ -1031,7 +1052,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                     _private_run_copy(target, path.parents[1], output_identity)
                 versions[relative] = check_store(path,stores[relative],relative,
                     _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
-                    _run_root=paths[relative].parents[1] if stores[relative]=='run' else None)
+                    _run_root=paths[relative].parents[1] if stores[relative]=='run' else None,
+                    _issue_assessment_root=paths[relative].parents[2] if stores[relative]=='issue_assessment' else None)
             order = ('marker', 'journal', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
@@ -1463,7 +1485,8 @@ def verify(source):
             shutil.copyfile(state / relative, copy)
             if check_store(copy,record['store'],relative,
                 _installed_root=(state/relative).parents[1] if record['store']=='installed_semantic' else None,
-                _run_root=(state/relative).parents[1] if record['store']=='run' else None) != record['schema_version']:
+                _run_root=(state/relative).parents[1] if record['store']=='run' else None,
+                _issue_assessment_root=(state/relative).parents[2] if record['store']=='issue_assessment' else None) != record['schema_version']:
                 raise RecoveryError('backup store version differs from its manifest: ' + relative)
     for relative, record in manifest['files'].items():
         if found['files'][relative] != record['file']:
@@ -1533,10 +1556,25 @@ def unsettled(state):
                     intents = [row[0] for row in db.execute(
                         f'SELECT id FROM publication_intents WHERE state IN ({marks}) ORDER BY id',
                         states)] if 'publication_intents' in tables else []
+                    issue_operations = [row[0] for row in db.execute(
+                        "SELECT id FROM operations WHERE state!='complete' ORDER BY id")] if (
+                        'operations' in tables and db.execute("SELECT 1 FROM operations WHERE kind='issue_prepare_binding'").fetchone()) else []
                 finally:
                     db.close()
-            if claims or intents:
-                result[(namespace, run)] = {'claims': claims, 'publications': intents, 'operations': []}
+            if claims or intents or issue_operations:
+                result[(namespace, run)] = {'claims': claims, 'publications': intents, 'operations': issue_operations}
+        for path in sorted((root / 'issue-assessments').glob('*/issue.alignment.sqlite')):
+            from . import issue_assessment_recovery
+            bound = issue_assessment_recovery.binding(root, path.parent.name, _issue_plan, _issue_identity)
+            db = _connect(path)
+            try:
+                active = [row[0] for row in db.execute("SELECT operation FROM attempts WHERE state='claimed' ORDER BY seq")]
+            finally:
+                db.close()
+            if active:
+                entry = result.setdefault((namespace, bound['plan']['logical_run']),
+                    {'claims': [], 'publications': [], 'operations': []})
+                entry['operations'] = sorted(entry['operations'] + ['issue-assessment:' + operation for operation in active])
         for path in sorted([*(root / 'runs').glob('*.splitting.sqlite'),
                             *(root / 'runs').glob('*.split-operations.sqlite')]):
             with tempfile.TemporaryDirectory() as scratch:
@@ -1690,6 +1728,24 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
             os.chmod(staged[key] / 'state' / local, mode)
         if isinstance(engine, Engine) and engine.owned():
             raise RecoveryError('stop the engine controller before restoring state')
+        # Explicit restore authority is issued only after every copied byte
+        # matched the verified manifest, while all roots remain unpublished.
+        from . import issue_assessment_recovery
+        def restore_artifact(namespace, value):
+            raw = admission.canonical(value)
+            if len(raw) > 16 << 20:
+                raise RecoveryError('issue restore authority exceeds its artifact bound')
+            reference = 'artifacts/' + hashlib.sha256(raw).hexdigest() + '.json'
+            path = namespace / reference
+            if path.exists():
+                if path.read_bytes() != raw:
+                    raise RecoveryError('issue restore authority artifact changed')
+            else:
+                _atomic(path, raw)
+            return reference
+        for key in sorted(mounted):
+            issue_assessment_recovery.restore_stage(staged['mounted/' + key] / 'state', manifest,
+                _issue_plan, _issue_identity, restore_artifact)
         for key, target in targets.items():
             # A concurrent writer cannot be overwritten: rename refuses a nonempty directory.
             if os.path.lexists(target):

@@ -100,7 +100,12 @@ def stage(context, engine, retained_root, *, target=TARGET, public=False):
     if public:
         descriptor = package.parse_descriptor((source / 'plugin.yaml').read_bytes())
         selected = [item for item in descriptor['skills'] if item['name'] == context['skill']]
-        if len(selected) != 1 or selected[0]['workflow'] != target:
+        original_issue_routes = {'dk-issue-alternatives': 'workflows/issue-alternatives.yml',
+                                 'dk-alternatives-review': 'workflows/alternatives-review.yml'}
+        fixed_issue = (context['skill'] in original_issue_routes and
+            target == 'workflows/issue-alternatives-repository.yml' and len(selected) == 1 and
+            selected[0]['workflow'] == original_issue_routes[context['skill']])
+        if len(selected) != 1 or not (selected[0]['workflow'] == target or fixed_issue):
             raise ValueError('prospective inspection must preserve the public workflow binding')
     elif target not in allowed:
         raise ValueError('unsupported derived workflow selection')
@@ -136,6 +141,21 @@ def stage(context, engine, retained_root, *, target=TARGET, public=False):
         descriptor['resources'] = [name for name in descriptor.get('resources', [])
                                    if package.local_path(name, 'derived.resources') != 'agents.yml']
         files.pop('agents.yml', None)
+        if target == 'workflows/issue-alternatives-repository.yml':
+            # Only this fixed captured graph opts in; the installed shared helper
+            # and every other derived/public route retain their original bytes.
+            relative = 'workflows/helper.yml'
+            mode, original_helper = files[relative]
+            declaration = b'      protocol: action-v1\n'
+            if original_helper.count(declaration) != 1 or b'caller-deadline:' in original_helper:
+                raise ValueError('original issue helper declaration differs')
+            files[relative] = mode, original_helper.replace(declaration,
+                declaration + b'      caller-deadline: original-context-v1\n')
+            archive = 'retained-source/issue-original-helper.yml'
+            if archive in files:
+                raise ValueError('original issue helper archive already exists')
+            files[archive] = 0o600, original_helper
+            descriptor['resources'].append(archive)
         mode, _ = files['plugin.yaml']
         files['plugin.yaml'] = mode, json.dumps(descriptor, sort_keys=True, indent=2).encode() + b'\n'
         with _tree(files, directories, parent) as temporary:

@@ -5548,6 +5548,43 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue",
+        "test_issue_public_execution.PublicCompatibility"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-partial-restore-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
