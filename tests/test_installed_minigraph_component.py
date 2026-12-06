@@ -29,6 +29,30 @@ from scripts import run_test_pieces as runner
 from tests import installed_minigraph_fixture as fixture
 
 
+class PreparedObserverConnection:
+    """One real accepted socket for the four-phase HTTP reader fixture only."""
+    def __init__(self, channel, address):
+        self.channel, self.address = channel, str(address)
+        self.claimed = self.connected = False
+
+    def claim(self, *args, **kwargs):
+        if args != (socket.AF_UNIX, socket.SOCK_STREAM) or kwargs:
+            raise ValueError('prepared observer socket family/type differs')
+        if self.claimed:
+            raise ValueError('prepared observer socket already claimed')
+        self.claimed = True
+        return self
+
+    def connect(self, address):
+        if (not self.claimed or self.connected or address != self.address
+                or self.channel.getpeername() != self.address):
+            raise ValueError('prepared observer socket address or claim differs')
+        self.connected = True
+
+    def __getattr__(self, name):
+        return getattr(self.channel, name)
+
+
 def transport():
     spec = importlib.util.spec_from_file_location('f03c_fake_gh', fixture.FIXTURE / 'image/fake_gh.py')
     module = importlib.util.module_from_spec(spec)
@@ -318,7 +342,7 @@ class MinigraphFixtureContract(unittest.TestCase):
             'workflow_ref': 'workflows/f03c-minigraph.yml', 'jobs': {}, 'status': status}
 
     @contextmanager
-    def observer_server(self, replies):
+    def observer_server(self, replies, *, prepared_connection=False):
         # A private local HTTP protocol fixture only; no engine/provider process.
         with tempfile.TemporaryDirectory(prefix='f3-observer-', dir='/tmp') as directory:
             root = Path(directory); component = self.failure_component(root)
@@ -333,7 +357,7 @@ class MinigraphFixtureContract(unittest.TestCase):
             locator.parent.mkdir(); locator.write_text(str(address) + '\n'); locator.chmod(0o600)
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             listener.bind(str(address)); address.chmod(0o600); listener.listen(); listener.settimeout(.02)
-            stop = threading.Event(); ready = threading.Event(); paths = []; errors = []
+            stop = threading.Event(); ready = threading.Event(); accepted = threading.Event(); paths = []; errors = []
             def serve():
                 try:
                     ready.set()
@@ -346,6 +370,7 @@ class MinigraphFixtureContract(unittest.TestCase):
                         else:
                             return
                         with client:
+                            accepted.set()
                             client.settimeout(.5); request = bytearray()
                             while b'\r\n\r\n' not in request:
                                 block = client.recv(4096)
@@ -366,15 +391,41 @@ class MinigraphFixtureContract(unittest.TestCase):
                     pass
                 except Exception as error:
                     errors.append(error)
-            thread = threading.Thread(target=serve); thread.start()
+            thread = threading.Thread(target=serve)
+            setup_end = time.monotonic() + .4; prepared = None
+            thread.start()
             try:
                 # Thread.start only schedules the fixture. Establish its
                 # readiness before the caller creates the original work end.
-                self.assertTrue(ready.wait(.4), 'local observer fixture failed to start')
-                with patch.object(runner, '_leader_exited', return_value=False):
-                    yield component, paths
+                self.assertTrue(ready.wait(max(0, setup_end - time.monotonic())),
+                                'local observer fixture failed to start')
+                if prepared_connection:
+                    # Transport setup owns no HTTP bytes and precedes creation
+                    # of the original .12 HTTP-read-phase end in the caller.
+                    channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    prepared = PreparedObserverConnection(channel, address)
+                    remaining = setup_end - time.monotonic()
+                    self.assertGreater(remaining, 0, 'local observer fixture setup deadline')
+                    channel.settimeout(remaining); channel.connect(str(address))
+                    self.assertTrue(accepted.wait(max(0, setup_end - time.monotonic())),
+                                    'local observer fixture failed to accept')
+                    self.assertLess(time.monotonic(), setup_end, 'local observer fixture setup deadline')
+                    self.assertEqual(paths, [], 'HTTP request sent during transport setup')
+                    component.receipt['prepared_http_reader_setup'] = {
+                        'end': setup_end, 'accepted': time.monotonic(), 'request_bytes': 0,
+                        'response_bytes': 0}
+                    from tests import installed_minigraph_component as implementation
+                    namespace = SimpleNamespace(**vars(socket)); namespace.socket = prepared.claim
+                    with patch.object(implementation, 'socket', namespace), \
+                            patch.object(runner, '_leader_exited', return_value=False):
+                        yield component, paths
+                else:
+                    with patch.object(runner, '_leader_exited', return_value=False):
+                        yield component, paths
             finally:
-                stop.set(); thread.join(1); listener.close()
+                stop.set()
+                if prepared is not None: prepared.close()
+                thread.join(1); listener.close()
                 self.assertFalse(thread.is_alive(), 'local observer fixture failed to stop')
                 self.assertEqual(errors, [])
 
@@ -498,7 +549,7 @@ class MinigraphFixtureContract(unittest.TestCase):
             sent = []
             def trickle(client, stop):
                 self._observer_trickle_phase(client, stop, prefix, chunk, sent)
-            with self.subTest(phase=phase), self.observer_server([trickle]) as (component, paths):
+            with self.subTest(phase=phase), self.observer_server([trickle], prepared_connection=True) as (component, paths):
                 component.deadline = time.monotonic() + .12
                 component.command = Mock(return_value=self.dispatcher_bound_result())
                 started = time.monotonic()
@@ -508,6 +559,9 @@ class MinigraphFixtureContract(unittest.TestCase):
                 self.assertGreaterEqual(len(sent), 3)  # Data keeps arriving below the inactivity timeout.
                 self._assert_observer_trickle_traffic(sent)
                 self.assertEqual(component.command.call_count, 1)
+                self.assertEqual(paths, ['GET /runs/' + 'a' * 32 + ' HTTP/1.1'])
+                self.assertEqual(component.receipt['prepared_http_reader_setup']['request_bytes'], 0)
+                self.assertLess(component.receipt['prepared_http_reader_setup']['accepted'], started)
                 self.assertTrue(component.receipt['observer_watchdogs'][-1]['joined'])
                 self.assertFalse(getattr(component, 'observer_watchdog_leaks', []))
                 self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
@@ -550,10 +604,72 @@ class MinigraphFixtureContract(unittest.TestCase):
         with patch('threading.Thread', side_effect=delayed_thread):
             original.run(result)
         self.assertEqual(result.errors, [])
-        self.assertEqual(result.failures, [])
+        self.assertEqual(result.failures, [], '\n'.join(error for _, error in result.failures))
         self.assertEqual(len(startups), 4)
         self.assertTrue(all(seconds >= .105 for seconds in startups))
         self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_prepared_observer_connection_is_single_claim_exact_address_family_and_type(self):
+        with tempfile.TemporaryDirectory(prefix='f3-prepared-', dir='/tmp') as directory:
+            address = str(Path(directory) / 'socket')
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+                listener.bind(address); listener.listen(); listener.settimeout(.4)
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
+                    channel.settimeout(.4); channel.connect(address)
+                    peer, _ = listener.accept()
+                    with peer:
+                        prepared = PreparedObserverConnection(channel, address)
+                        for args, kwargs in (((socket.AF_INET, socket.SOCK_STREAM), {}),
+                                             ((socket.AF_UNIX, socket.SOCK_DGRAM), {}),
+                                             ((socket.AF_UNIX, socket.SOCK_STREAM), {'fileno':channel.fileno()})):
+                            with self.assertRaisesRegex(ValueError, 'family/type'):
+                                prepared.claim(*args, **kwargs)
+                        self.assertIs(prepared.claim(socket.AF_UNIX, socket.SOCK_STREAM), prepared)
+                        with self.assertRaisesRegex(ValueError, 'already claimed'):
+                            prepared.claim(socket.AF_UNIX, socket.SOCK_STREAM)
+                        with self.assertRaisesRegex(ValueError, 'address or claim'):
+                            prepared.connect(address + '-foreign')
+                        prepared.connect(address)
+                        with self.assertRaisesRegex(ValueError, 'address or claim'):
+                            prepared.connect(address)
+                        prepared.sendall(b'exact real socket')
+                        self.assertEqual(peer.recv(64), b'exact real socket')
+                        self.assertEqual(prepared.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12),
+                                         channel.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+
+    def test_observer_trickle_prepares_actual_accept_before_original_read_deadline(self):
+        original_accept = socket.socket.accept; accepts = []
+        def delayed_accept(channel, *args, **kwargs):
+            if str(channel.getsockname()).endswith('/controller.sock'):
+                started = time.monotonic(); time.sleep(.105)
+                accepts.append(time.monotonic() - started)
+            return original_accept(channel, *args, **kwargs)
+        original = type(self)('test_observer_trickle_fixture_waits_for_scheduled_server_before_work_deadline')
+        result = unittest.TestResult()
+        with patch.object(socket.socket, 'accept', delayed_accept):
+            original.run(result)
+        self.assertEqual(result.errors, [], '\n'.join(error for _, error in result.errors))
+        self.assertEqual(result.failures, [], '\n'.join(error for _, error in result.failures))
+        self.assertEqual(len(accepts), 4)
+        self.assertTrue(all(seconds >= .105 for seconds in accepts))
+        self.assertFalse(any(t.name == 'f03c-observer-deadline' for t in threading.enumerate()))
+
+    def test_observer_prepared_connection_setup_failure_closes_its_descriptor(self):
+        original_accept = socket.socket.accept; original_prepared = PreparedObserverConnection; owned = []
+        def reserve(channel, address):
+            result = original_prepared(channel, address); owned.append(result); return result
+        def delayed_accept(channel, *args, **kwargs):
+            if str(channel.getsockname()).endswith('/controller.sock'):
+                time.sleep(.45)  # Beyond the existing finite .4 setup cap.
+            return original_accept(channel, *args, **kwargs)
+        with patch.object(socket.socket, 'accept', delayed_accept), \
+                patch(__name__ + '.PreparedObserverConnection', side_effect=reserve):
+            with self.assertRaisesRegex(AssertionError, 'failed to accept'):
+                with self.observer_server([{}], prepared_connection=True):
+                    self.fail('failed setup yielded a reader')
+        self.assertEqual(len(owned), 1)
+        self.assertEqual(owned[0].channel.fileno(), -1)
+        self.assertFalse(owned[0].claimed)
 
     def test_observer_trickle_fixture_survives_first_producer_wakeup_delay(self):
         # Actual HTTP observer and original assertion body in all four phases.
