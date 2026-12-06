@@ -397,16 +397,20 @@ class PhaseRetention(unittest.TestCase):
         # Only the file/lifecycle seam receives SCRIPTED canonical bytes here;
         # no engine/native/acceptance rows or237 helper calls are constructed.
         value = self.component(); files = scripted_files(); self.populate(value, files)
-        record = value.capture_phase('stopped-canonical-body-control')
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            record = value.capture_phase('stopped-canonical-body-control')
         proof = admission.canonical({'qualification': 'SCRIPTED lifecycle contract only', 'original_bytes': 'preserve exactly'})
         closure = {'bytes': 0, 'directory': str(value.base)}
-        value._record_certificate(proof, closure, record)
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, closure, record)
         path = value.evidence / 'phase-certificate.json'
         self.assertTrue(path.is_file(), 'original canonical body must be durable before any phase unlink')
         self.assertEqual(path.read_bytes(), proof)
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o400)
         self.assertEqual(value.receipt['phase_certificate']['sha256'], cert.sha(proof))
-        first = path.stat(); value._record_certificate(proof, closure, record)
+        first = path.stat()
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, closure, record)
         self.assertEqual((path.stat().st_dev, path.stat().st_ino), (first.st_dev, first.st_ino))
         value._stopped_phase_record = record; value._stopped_phase_ready = True
         # This lifecycle seam uses the already captured ten-second caller end.
@@ -443,9 +447,11 @@ class PhaseRetention(unittest.TestCase):
 
     def test_expired_disposition_preserves_certificate_and_phase_without_finalizing(self):
         value = self.component(); files = scripted_files(); self.populate(value, files)
-        record = value.capture_phase('stopped-before-disposition-deadline')
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            record = value.capture_phase('stopped-before-disposition-deadline')
         proof = admission.canonical({'qualification': 'SCRIPTED expired lifecycle seam'})
-        value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
         value._stopped_phase_record = record; value._stopped_phase_ready = True
         value.deadline = time.monotonic() - 1
         with patch.object(WitnessBoundary, 'finalize_witness') as original, \
@@ -462,8 +468,11 @@ class PhaseRetention(unittest.TestCase):
         for injury in ('missing', 'bytes', 'inode', 'symlink', 'hardlink', 'mode', 'parent'):
             with self.subTest(injury=injury):
                 value = self.component(); self.populate(value, scripted_files())
-                record = value.capture_phase('stopped-before-certificate-injury')
-                value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
+                # Positive raw/certificate setup precedes the deliberate injury.
+                # The expiry/storage controls below keep the production phase cap.
+                with patch.object(value, 'phase_end', return_value=value.deadline):
+                    record = value.capture_phase('stopped-before-certificate-injury')
+                    value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
                 value._stopped_phase_record = record; value._stopped_phase_ready = True
                 path = value.evidence / 'phase-certificate.json'
                 if injury == 'missing': path.unlink()
@@ -496,7 +505,9 @@ class PhaseRetention(unittest.TestCase):
                     value._record_certificate(proof, closure, record)
                 self.assertIs(observed, primary)
             self.assertTrue(value.base.exists()); self.assertFalse(value.eligible)
-        value = self.component(); value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, {'bytes': 1})
+        value = self.component()
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, {'bytes': 1})
         with self.assertRaises(ValueError):
             value._record_certificate(admission.canonical({'different': 'reentry'}),
                 {'bytes': 0, 'directory': str(value.base)}, {'bytes': 1})
@@ -504,10 +515,12 @@ class PhaseRetention(unittest.TestCase):
 
     def test_actual_stopped_hook_rechecks_full_canonical_body(self):
         value = self.component(); self.populate(value, scripted_files())
-        record = value.capture_phase('earlier-complete-schema-proof')
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            record = value.capture_phase('earlier-complete-schema-proof')
         proof = admission.canonical({'qualification': 'SCRIPTED stopped storage seam only'})
         closure = {'bytes': 0, 'directory': str(value.base)}
-        value._record_certificate(proof, closure, record)
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, closure, record)
         value._phase_barrier = {'qualification': 'SCRIPTED stopped barrier callout'}
         value._phase_expected = {'qualification': 'SCRIPTED verifier callout only'}
         value.cleanup_end = value.stopped_end = time.monotonic() + 5
@@ -515,7 +528,10 @@ class PhaseRetention(unittest.TestCase):
         path.chmod(0o600); path.write_bytes(proof.replace(b'SCRIPTED', b'ALTERED!')); path.chmod(0o400)
         # Exercise the actual stopped hook and body readback, isolating only
         # unchanged original parent/engine semantic ports. No accepted SQL.
-        with patch.object(WitnessBoundary, 'capture_stable', return_value=closure), \
+        # Retain both original caller and stopped-capture ends while reaching
+        # the intended altered-body refusal, rather than timing out its raw setup.
+        with patch.object(value, 'phase_end', return_value=min(value.deadline, value.stopped_end, value.cleanup_end)), \
+                patch.object(WitnessBoundary, 'capture_stable', return_value=closure), \
                 patch.object(value, '_stopped_barrier', return_value=value._phase_barrier), \
                 patch.object(value, '_captured_files', return_value={}), \
                 patch.object(cert, 'validate', return_value=proof), self.assertRaises(ValueError):
@@ -527,7 +543,8 @@ class PhaseRetention(unittest.TestCase):
     def test_actual_certificate_bytes_and_metadata_consume_original_budget(self):
         value = self.component(); proof = admission.canonical({'qualification': 'SCRIPTED budget contract'})
         closure = {'bytes': 0, 'directory': str(value.base)}
-        value._record_certificate(proof, closure, {'bytes': 1})
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, closure, {'bytes': 1})
         retained = value._phase_certificate_record
         cost = len(proof) + len(admission.canonical(retained))
         self.assertEqual(retained['bytes'], len(proof))
@@ -608,7 +625,10 @@ class PhaseRetention(unittest.TestCase):
             if injury == 'partial': files['journal.jsonl'] = b'actual incomplete raw\n'
             else:
                 key = next(k for k in files if k.startswith('cells/')); files[key] = b'changed raw'
-            self.populate(value, files); record = value.capture_phase('live-malformed')
+            self.populate(value, files)
+            # Raw retention is positive; semantic rejection happens after capture.
+            with patch.object(value, 'phase_end', return_value=value.deadline):
+                record = value.capture_phase('live-malformed')
             self.assertEqual(record['status'], 'captured', record)
             retained = value._phase_files(record); self.assertEqual(retained, files)
             with self.assertRaises((ValueError, json.JSONDecodeError, KeyError)):
@@ -683,7 +703,10 @@ class PhaseRetention(unittest.TestCase):
 
     def test_actual_mixin_hooks_delegate_and_collector_patch_restores_on_primary(self):
         value = self.component(); calls = []
-        with patch.object(WitnessBoundary, 'capture_materials', lambda self, label: calls.append(label) or 'original'):
+        # This positive delegation check retains the captured ten-second end;
+        # short observation expiry has its own refusal tests, not this hook test.
+        with patch.object(value, 'phase_end', return_value=value.deadline), \
+                patch.object(WitnessBoundary, 'capture_materials', lambda self, label: calls.append(label) or 'original'):
             self.assertEqual(value.capture_materials('live'), 'original')
         self.assertEqual(calls, ['live']); self.assertEqual(value.phase_captures[0]['status'], 'captured')
         prior_address, prior_feedback = address.Closure, feedback.Closure
@@ -696,9 +719,11 @@ class PhaseRetention(unittest.TestCase):
 
     def test_stopped_changed_raw_refuses_disposition_and_keeps_durable_prior_pack(self):
         value = self.component(); self.populate(value, scripted_files())
-        record = value.capture_phase('accepted-earlier-raw')
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            record = value.capture_phase('accepted-earlier-raw')
         proof = admission.canonical({'qualification': 'SCRIPTED earlier stopped raw'})
-        value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
         value._stopped_phase_record = record; value._stopped_phase_ready = True
         path = value.phase_root / 'journal.jsonl'; raw = path.read_bytes(); path.write_bytes(raw.replace(b'pending', b'changed', 1))
         value.finalize_witness()
@@ -707,9 +732,11 @@ class PhaseRetention(unittest.TestCase):
 
     def test_valid_owned_disposition_happens_before_original_GH_finalizer(self):
         value = self.component(); self.populate(value, scripted_files())
-        record = value.capture_phase('stopped-raw')
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            record = value.capture_phase('stopped-raw')
         proof = admission.canonical({'qualification': 'SCRIPTED valid original parent callout'})
-        value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
+        with patch.object(value, 'phase_end', return_value=value.deadline):
+            value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
         value._stopped_phase_record = record; value._stopped_phase_ready = True
         events = []
         def finalizer(component):
