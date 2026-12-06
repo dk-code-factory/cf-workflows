@@ -1,5 +1,6 @@
 """Capture-only portable proofs. Authentication server/contexts are SCRIPTED, never engine evidence."""
 import ast
+from contextlib import contextmanager
 import copy
 import hashlib
 import http.server
@@ -91,15 +92,40 @@ class Authentication:
         return runtime_controls._rpc({**descriptor, 'socket': str(self.path)}, request, deadline)
 
 
+def external_link_identity(raw_identity, parent):
+    """Only nlink of exact ancestors above the retained parent is incidental."""
+    external_links = {(info.st_dev, info.st_ino): info.st_nlink
+                      for path in parent.parents for info in (path.stat(),)}
+    def fixture_identity(info):
+        value = raw_identity(info)
+        key = (info.st_dev, info.st_ino)
+        return value[:-1] + (external_links[key],) if key in external_links else value
+    return fixture_identity
+
+
 class PhaseCapture(unittest.TestCase):
     def setUp(self):
         configured = os.environ.get('CF_ADDRESS_PHASE_RAW_ROOT')
-        parent = Path(configured) if configured else Path(tempfile.mkdtemp(prefix='cf-address-phase-raw-', dir='/tmp'))
+        if configured:
+            parent = Path(configured)
+        else:
+            # A private external ancestor makes the deliberate sibling-change
+            # controls independent of unrelated agents creating/removing /tmp dirs.
+            outer = Path(tempfile.mkdtemp(prefix='cf-address-phase-external-', dir='/tmp'))
+            parent = outer / 'retained-raw'; parent.mkdir(mode=0o700)
         print('PHASE_CAPTURE_RAW_PARENT', parent, 'caller_owned' if configured else 'unit_owned', flush=True)
         self.assertEqual(parent, parent.resolve(strict=True))
         self.assertEqual((parent.stat().st_uid, parent.stat().st_mode & 0o777), (os.getuid(), 0o700))
         self.temp = tempfile.TemporaryDirectory(prefix='phase-capture-', dir=parent); self.temp._finalizer.detach()
         self.root = Path(self.temp.name); self.observer = module()
+        # Only ancestors outside this fixture's private top-level parent may
+        # gain unrelated sibling directories while stat/fstat is in progress.
+        # Keep their actual dev/inode/mode/uid, and keep EVERY owned directory's
+        # real nlink. The derived observer itself remains completely unchanged.
+        self.raw_identity = self.observer.identity
+        self.external_ancestors = tuple(parent.parents)
+        patch.object(self.observer, 'identity', side_effect=
+                     external_link_identity(self.raw_identity, parent)).start()
         self.auth = Authentication(self.root); self.addCleanup(self.auth.close)
         self.addCleanup(patch.stopall)
         patch.object(self.observer, '_rpc', side_effect=self.auth.rpc).start()
@@ -109,6 +135,158 @@ class PhaseCapture(unittest.TestCase):
         patch.dict(os.environ, {STATE_ENV: str(self.namespace)}).start()
         state_directory(self.workspace, create=True)
         self.log = fixture.reserve(self.namespace)
+
+    @contextmanager
+    def private_injury_fixture(self):
+        # Always create a separate mutation tree INSIDE the authoritative raw
+        # fixture. Never mutate a caller's external ancestors, even when the
+        # configured raw parent lives directly beneath /tmp or an unwritable dir.
+        original = {name: getattr(self, name) for name in
+                    ('root', 'workspace', 'namespace', 'log', 'external_ancestors')}
+        outer = Path(tempfile.mkdtemp(prefix='private-injury-', dir=self.root))
+        parent = outer / 'retained-raw'; parent.mkdir(mode=0o700)
+        root = parent / 'owned-root'; root.mkdir(mode=0o700)
+        self.root = root
+        self.workspace = root / 'workspace'; self.workspace.mkdir(mode=0o700)
+        self.namespace = root / 'namespace'; self.namespace.mkdir(mode=0o700)
+        self.external_ancestors = tuple(parent.parents)
+        try:
+            with patch.dict(os.environ, {STATE_ENV: str(self.namespace)}), patch.object(
+                    self.observer, 'identity', side_effect=
+                    external_link_identity(self.raw_identity, parent)):
+                state_directory(self.workspace, create=True)
+                self.log = fixture.reserve(self.namespace)
+                yield
+        finally:
+            for name, value in original.items(): setattr(self, name, value)
+
+    @contextmanager
+    def real_link_churn(self, ancestor):
+        """Change real membership after path stat but before descriptor stat."""
+        ancestor = Path(ancestor); before = ancestor.stat(); changes = []
+        original_stat = os.stat
+        def observed_stat(path, *args, **kwargs):
+            info = original_stat(path, *args, **kwargs)
+            if ('dir_fd' in kwargs and not changes and
+                    (info.st_dev, info.st_ino) == (before.st_dev, before.st_ino)):
+                changes.append(Path(tempfile.mkdtemp(prefix='phase-real-sibling-', dir=ancestor)))
+            return info
+        try:
+            with patch.object(self.observer.os, 'stat', side_effect=observed_stat):
+                yield changes
+            after = ancestor.stat()
+            self.assertTrue(changes)
+            self.assertNotEqual(before.st_nlink, after.st_nlink)
+            self.assertEqual((before.st_dev, before.st_ino, before.st_mode, before.st_uid),
+                             (after.st_dev, after.st_ino, after.st_mode, after.st_uid))
+        finally:
+            for path in changes: path.rmdir()
+
+    def test_external_link_churn_still_refuses_without_fixture_isolation(self):
+        with self.private_injury_fixture():
+            self.assertEqual(set(self.external_ancestors), set(self.root.parent.parents))
+            with self.real_link_churn(self.external_ancestors[0]):
+                with patch.object(self.observer, 'identity', self.raw_identity):
+                    with self.assertRaises(self.observer.Refused):
+                        fd = self.observer.opened(self.log / 'journal.jsonl')
+                        os.close(fd)
+
+    def test_external_link_churn_preserves_real_original_command_failure(self):
+        with self.private_injury_fixture():
+            primary = capture.CommandFailed('gh', 73, b'exact-original-refusal-stdout')
+            def failed(op, request, root, provider):
+                return capture.run(root, ['gh', 'api', 'fixed-refusal'], b'')
+            with self.real_link_churn(self.external_ancestors[0]):
+                with patch.object(capture, 'run', side_effect=primary) as original_run:
+                    with self.assertRaises(capture.CommandFailed) as raised: self.invoke(failed)
+                    self.assertIs(raised.exception, primary); original_run.assert_called_once()
+            self.assertEqual(self.rows()[-1]['kind'], 'failed')
+            error = [r for r in self.rows() if r['kind'] == 'gh_response' and 'error' in r['data']][-1]
+            self.assertEqual(error['data']['error']['code'], 73)
+            self.assertEqual(self.cells()[error['data']['error']['stdout']], primary.stdout)
+            self.assert_private()
+
+    def test_external_mode_and_inode_changes_are_not_normalized(self):
+        with self.private_injury_fixture():
+            ancestor = self.external_ancestors[0]
+            for injury in ('mode', 'inode'):
+                with self.subTest(injury=injury):
+                    before = ancestor.stat(); changed = []; saved_stat = os.stat
+                    held = ancestor.with_name(ancestor.name + '.held-original')
+                    def observed_stat(path, *args, **kwargs):
+                        info = saved_stat(path, *args, **kwargs)
+                        if ('dir_fd' in kwargs and not changed and
+                                (info.st_dev, info.st_ino) == (before.st_dev, before.st_ino)):
+                            changed.append(True)
+                            if injury == 'mode': ancestor.chmod(0o750)
+                            else:
+                                ancestor.rename(held); ancestor.mkdir(mode=0o700)
+                                # Return the real replacement entry against the
+                                # already-held original descriptor.
+                                return saved_stat(path, *args, **kwargs)
+                        return info
+                    original = Mock(return_value={'never': 'reached'})
+                    try:
+                        with patch.object(self.observer.os, 'stat', side_effect=observed_stat):
+                            with self.assertRaises(self.observer.Refused): self.invoke(original)
+                        self.assertTrue(changed); original.assert_not_called()
+                    finally:
+                        if changed:
+                            if injury == 'mode': ancestor.chmod(before.st_mode & 0o777)
+                            else: ancestor.rmdir(); held.rename(ancestor)
+
+    def test_owned_link_churn_still_refuses_before_original_effect(self):
+        with self.private_injury_fixture():
+            original = Mock(return_value={'never': 'reached'})
+            with self.real_link_churn(self.root):
+                with self.assertRaises(self.observer.Refused): self.invoke(original)
+            original.assert_not_called()
+            # The private parent itself is also owned and is never normalized.
+            with self.real_link_churn(self.root.parent):
+                with self.assertRaises(self.observer.Refused): self.invoke(original)
+            original.assert_not_called()
+
+    def test_configured_raw_parent_never_mutates_external_ancestors(self):
+        configured = self.root / 'configured-authoritative'; configured.mkdir(mode=0o700)
+        original_metadata = (configured.stat().st_ino, configured.stat().st_mode)
+        child = PhaseCapture('test_external_link_churn_still_refuses_without_fixture_isolation')
+        with patch.dict(os.environ, {'CF_ADDRESS_PHASE_RAW_ROOT': str(configured)}):
+            child.setUp()
+        try:
+            self.assertEqual(child.root.parent, configured)
+            allowed = child.root
+            mutations = []
+            def guarded(function):
+                def call(path, *args, **kwargs):
+                    paths = [Path(path)]
+                    for value in paths:
+                        relative = value.relative_to(allowed)
+                        self.assertTrue(relative.parts and relative.parts[0].startswith('private-injury-'))
+                    mutations.append(function.__name__)
+                    return function(path, *args, **kwargs)
+                return call
+            original_mkdir, original_chmod = os.mkdir, os.chmod
+            original_rename, original_rmdir = os.rename, os.rmdir
+            # Guard closures compare the stable original rename, not patched os.rename.
+            def rename(source, target, *args, **kwargs):
+                for value in (Path(source), Path(target)):
+                    relative = value.relative_to(allowed)
+                    self.assertTrue(relative.parts and relative.parts[0].startswith('private-injury-'))
+                mutations.append('rename'); return original_rename(source, target, *args, **kwargs)
+            with patch.object(os, 'mkdir', side_effect=guarded(original_mkdir)), patch.object(
+                    os, 'chmod', side_effect=guarded(original_chmod)), patch.object(
+                    os, 'rename', side_effect=rename), patch.object(
+                    os, 'rmdir', side_effect=guarded(original_rmdir)):
+                for name in (
+                        'test_external_link_churn_still_refuses_without_fixture_isolation',
+                        'test_external_link_churn_preserves_real_original_command_failure',
+                        'test_external_mode_and_inode_changes_are_not_normalized',
+                        'test_owned_link_churn_still_refuses_before_original_effect'):
+                    getattr(child, name)()
+            self.assertTrue({'mkdir', 'chmod', 'rename', 'rmdir'} <= set(mutations))
+            self.assertEqual((configured.stat().st_ino, configured.stat().st_mode), original_metadata)
+        finally:
+            child.doCleanups()
 
     def rows(self):
         return [json.loads(line) for line in (self.log / 'journal.jsonl').read_bytes().splitlines()]

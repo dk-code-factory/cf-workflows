@@ -9369,7 +9369,79 @@
       "id": "public-read-evidence-profile",
       "requires_engine": false,
       "selectors": [
-        "test_public_read_evidence.ReadEvidenceProfile"
+        "test_public_read_evidence.ReadEvidenceProfile.test_all_capture_constructor_routes_use_same_profile_and_original_deadlines"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-empty-pre-admission-stays-default32-and-source-or-bound-mutation-refuses",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_empty_pre_admission_stays_default32_and_source_or_bound_mutation_refuses"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-profile-full-closure-still-retains-all-rows-references-and-preparation-ledger",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_profile_full_closure_still_retains_all_rows_references_and_preparation_ledger"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-profile-needs-actual-admission-and-immutable-declared-source-not-names",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_profile_needs_actual_admission_and_immutable_declared_source_not_names"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-profile-reference-capture-keeps-canonical-and-physical-refusals",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_profile_reference_capture_keeps_canonical_and_physical_refusals"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-profile-retains-all-resource-limits-with-explicit-overflow",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_profile_retains_all_resource_limits_with_explicit_overflow"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-same-origin-foreign-transitive-and-native-helper-carrier-mutations-refuse",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_same_origin_foreign_transitive_and_native_helper_carrier_mutations_refuse"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-source-geometry-keeps-original-graph-and-exact-report-text-and-structured",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_source_geometry_keeps_original_graph_and_exact_report_text_and_structured"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-evidence-profile-wal-cut-and-final-mutation-refuse-without-per-node-sql-or-source-proofs",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_read_evidence.ReadEvidenceProfile.test_wal_cut_and_final_mutation_refuse_without_per_node_sql_or_source_proofs"
       ],
       "tier": "unit",
       "timeout_seconds": 15
@@ -9514,6 +9586,87 @@
       "tier": "unit",
       "selectors": [
         "test_feedback_cleanup_receipt.CleanupReceipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_post_rmdir_rollback_twice_suite_restore_stays_unknown_and_preserves_history"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_closed_v2_manifest_and_linear_chain_never_infer_completion"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_unknown_absence_preserves_parent_and_intent_refusals_before_backup_publication"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_private_owner_and_disposition_reads_see_committed_wal_without_source_sqlite"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_unknown_restore_journal_injury_never_publishes_and_expired_reentry_never_sends"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_owner_and_disposition_must_share_exact_journal_and_db_wal_cut"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-7",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_v1_pending_predecessor_keeps_own_geometry_before_v2_absence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-unknown-absent-restore-source-8",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_byte_equal_canonical_replacement_between_owner_and_disposition_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-source-proof-actual-current-capture-expires-at-original-end",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_actual_current_capture_expires_at_original_end_after_full_body_and_closes_fds"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
