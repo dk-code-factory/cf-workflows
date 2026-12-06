@@ -9,8 +9,8 @@ import unittest
 
 from scripts.build_selected_source_request import build
 
-ENGINE_COMMIT = '8e9d9b62e473c237a68e9b4b7f36b8e547cb328b'
-ENGINE_FINGERPRINT = '4d40a5e2dab10d330ccc447e12e0cfb1e635243fdf31deadd647d119ba60af98'
+ENGINE_COMMIT = 'fba1535ed309b1097c40a1b9d1d3be66ef388215'
+ENGINE_FINGERPRINT = '9d7ca61ec8f48d1b64930d1dc87af956b839e7add74b1d7a123d490742196245'
 WRAPPER = Path(__file__).resolve().parent / 'fixtures/selected_source_consumer.py'
 MODES = ('selected', 'selected-stale-owner', 'selected-expired', 'selected-remap', 'selected-final-revoked')
 
@@ -80,7 +80,12 @@ class SelectedAuthenticated(unittest.TestCase):
                     self.assertEqual(consumer['injury'], mode)
                     if mode == 'selected-expired': self.assertEqual(report['operations'], [])
                     elif mode == 'selected-stale-owner': self.assertEqual(len(report['operations']), 1)
-                    else: self.assertEqual(report['operations'][-1]['status'], 409 if mode == 'selected-remap' else 401)
+                    else:
+                        last = report['operations'][-1]
+                        self.assertEqual(last['status'], 409 if mode == 'selected-remap' else 401)
+                        if mode == 'selected-remap':
+                            self.assertEqual(json.loads(last['error']), {'error': 'helper_selected_component_source_mapping_differs'})
+                        else: self.assertEqual(last['error'], 'inactive task-state capability\n')
                 records.append(report)
             print(json.dumps({'kind': 'cf-selected-authenticated-component-results-v1', 'required_child': child,
                               'records': records}, sort_keys=True))
