@@ -140,7 +140,7 @@ jobs:
     uses: workflows/alternatives.yml
     with:
       plan: ${{ needs.prepare.outputs.result.plan }}
-      task: ${{ needs.prepare.outputs.result.stages[0].groups[0].tasks[0].id }}
+      task: ${{ needs.prepare.outputs.result.task }}
       turns: ${{ inputs.turns }}
     secrets:
       github_token: ${{ secrets.github_token }}

@@ -451,6 +451,10 @@ def _issue_identity(plan):
             or any(task['alternatives'].get(k) != v for k, v in
                    [('entry', controls['entry']), ('delegate', 'dk-issue-alternatives'),
                     ('scope', 'whole-problem'), ('through', 'analysis'), ('caller', None)])
+            or task.get('stage_definitions') is not None and (not isinstance(task['stage_definitions'], dict)
+                or set(task['stage_definitions']) != {'leaf', 'verifier'}
+                or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
+                       for value in task['stage_definitions'].values()))
             or task.get('implementation') != admission.digest(hashes) or task.get('runtime_fingerprint') != execution
             or task.get('definition') not in definitions or task.get('definition_digest') != definitions[task['definition']]
             or not isinstance(stage, dict) or (stage.get('kind'), stage.get('phase')) != ('alternatives', 'tasks')):

@@ -57,8 +57,8 @@ jobs:
         agent:
           select: ${{ needs.next.outputs.result.definition }}
           definitions:
-            leaf: agents/leaf.yaml
-            verifier: agents/verifier.yaml
+            leaf: agents/alternatives-leaf.yaml
+            verifier: agents/alternatives-verifier.yaml
         turns: ${{ inputs.turns }}
         prompt: ${{ needs.next.outputs.result.prompt }}
         input: ${{ needs.next.outputs.result.task_input }}

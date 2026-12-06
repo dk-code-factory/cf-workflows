@@ -5585,6 +5585,16 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "alternatives-native-stage-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_stage_agents.AlternativesStageAgents",
+        "test_alternatives_stage_agents.BoundStageAssignment"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

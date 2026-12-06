@@ -102,6 +102,7 @@ def validate_plan(root, plan, execution):
             or plan.get('resources') != current['capture']['resource_digests']
             or plan.get('settings') != current['controls'].get('settings', {})
             or not isinstance(tasks, list) or len(tasks) != 1 or tasks[0].get('kind') != 'alternatives'
+            or tasks[0].get('stage_definitions') != alternatives.stage_definitions()
             or tasks[0].get('writes') is not False or tasks[0].get('definition_digest') != definitions[tasks[0]['definition']]
             or tasks[0].get('implementation') != digest(plan['helper_manifest'])
             or tasks[0].get('runtime_fingerprint') != execution
@@ -120,7 +121,10 @@ def validate_plan(root, plan, execution):
 def prepare_issue(root, request, controls, execution):
     from .prepare import prepare
     value = subject(root, request, controls, execution)
-    return prepare(root, request, controls, execution, issue_subject=value)
+    result = prepare(root, request, controls, execution, issue_subject=value)
+    # The fixed original occurrence is exported directly: engine expressions
+    # select object fields and deliberately do not interpret array indexes.
+    return {**result, 'task': result['stages'][0]['alternatives']}
 
 
 # Exact current core application tables. No extra schema or issue state store.

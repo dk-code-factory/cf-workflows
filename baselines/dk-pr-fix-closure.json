@@ -701,6 +701,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py",
       "reason": "Private original-context-v1 caller end for the fixed issue-only derived helper; bounds original RPC, Git descendants and SQLite waits without new time allowance."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/alternatives-leaf.yaml",
+      "reason": "Finite read-only original alternatives stage leaf instructions matching the stage/result native output contract; no extra role, model or tool options."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/alternatives-verifier.yaml",
+      "reason": "Finite read-only original alternatives stage verifier instructions matching the stage/result native output contract; no extra role, model or tool options."
     }
   ],
   "corrections": [

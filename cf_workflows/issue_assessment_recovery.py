@@ -5,7 +5,7 @@ import re
 import hashlib
 import sqlite3
 
-from . import admission, alignment, installed_issue_journal
+from . import admission, alignment, installed_issue_journal, helper_sources
 
 
 def binding(namespace, key, read_artifact, issue_identity):
@@ -91,7 +91,7 @@ def _codec():
     import types
     source = installed_issue_journal._ROOT / 'workflows/helpers/prfix/issue_restore.py'
     module = types.ModuleType('_issue_assessment_restore_codec')
-    exec(compile(source.read_bytes(), str(source), 'exec'), module.__dict__)
+    exec(compile(helper_sources.read('issue_restore', installed_issue_journal._ROOT), str(source), 'exec'), module.__dict__)
     return module
 
 
