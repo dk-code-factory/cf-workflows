@@ -85,7 +85,7 @@
   "source_files": {
     "scripts/public_reply_image.py": "470343856965e364889f5233efa4af874082c42f1f161a953e1018d99444de13",
     "tests/fixtures/ci_grant/fake_gh.py": "8596bad00034a1bd4a4cd55ee6e4f8cb2d2b18f21b5e6f9a21d4d9cb580cae0f",
-    "tests/fixtures/public_entry_reply/contract.json": "761ccfa18917e3636ef4f159422b5c00459a5bda5b5de3fa1bf88b8e0c52e184",
+    "tests/fixtures/public_entry_reply/contract.json": "269cdf2abd5800b514ccfb5cec229f6ec6134856aa931ba4f1d22a0ac9ace1d3",
     "tests/fixtures/public_entry_reply/expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "tests/fixtures/public_entry_reply/terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8",
     "tests/fixtures/public_entry_reply_full/README.md": "77ee92df1b90718dcad1db63a0f6ba86a4fd5572f1eec5313888575f2aa9a3f2",
@@ -98,8 +98,8 @@
     "tests/public_entry_reply_component.py": "8073c7cc0a5ec061f244f608776b2c8d1555f818dd679ff60e75d7ef58c533b2",
     "tests/public_entry_reply_fixture.py": "af3fd88367035bcca7ce0cce803b3564e6287fdced075b983da79f619b678a7c",
     "tests/public_feedback_terminal_preparation.py": "d2a33653c5c7d188eec5f47900ead581ed2fa457efc775ef82d7ae11f2e96676",
-    "tests/test_public_entry_reply_full.py": "b7661e9b51cd749547411c1ad8537914b8ef212574229f4062f3331bbce5d3cf",
-    "tests/test_public_entry_reply_runtime.py": "b7ac695ebab9e280cdcfde11977be91f7df773b70a97fc2127a007c72421bdd0",
+    "tests/test_public_entry_reply_full.py": "7505ac1d050f9c6f1f71da49f3301b380907bd049f09924cf7332d4b008b3756",
+    "tests/test_public_entry_reply_runtime.py": "38cea39010840caac329c455c607563a6599c3af8cc1b5d08767ed1e8cdb81c4",
     "tests/test_public_feedback_terminal_preparation.py": "554aa13931933d9b41c1404d1cfceef1c3456880a721ae86bc451fa207fd48c0",
     "tests/test_public_reply_image.py": "2b5a72bf7cc8bf58ac780f2b0a3ac88db7fe600dec5788e76b889fda2693e8bc"
   },
