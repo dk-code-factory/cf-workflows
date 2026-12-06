@@ -124,7 +124,7 @@ def _json(raw):
                       parse_constant=lambda _: require(False))
 
 
-def validate_package(root=PACKAGE):
+def _validate_v1(root=PACKAGE):
     """Verify current retained bytes, never recreate or query original authority."""
     try:
         files = _files(root)
@@ -266,7 +266,8 @@ def _associate_call(plan, task, assignment, call, inputs):
         require(len(matches) == 1 and canonical(matches[0]) == canonical(task) and
                 canonical(assignment['task']) == canonical(task), 'original complete task differs')
         require(inputs['task'] == task['id'] and type(inputs['plan']) is str and
-                ARTIFACT.fullmatch(inputs['plan']) and call['plan'] == inputs['plan'])
+                ARTIFACT.fullmatch(inputs['plan']) and call['plan'] == inputs['plan'] and
+                inputs['plan'] == 'artifacts/' + digest(plan) + '.json', 'original plan reference differs')
         require(type(call['mode']) is str and call['mode'] == 'initial' and
                 type(call['agent']) is str and call['agent'] == '' and
                 type(call['round']) is int and call['round'] == 0 and
@@ -314,6 +315,13 @@ def project_call(plan, task, original_assignment, original_call, *, original_inp
         delivery = copy.deepcopy(original_call)
         delivery['definition'] = control['selector']
         model = control['requested'].get('model')
+        manifest = validate_package(root)
+        if manifest['schema_version'] == 2:
+            expected = {'occurrence': task['id'], 'workflow': 'workflows/native.yml',
+                        'job': 'initial_' + digest(task['id'])[:20] if model is not None else 'initial',
+                        'step': 1, 'model': model}
+            require([row for row in manifest['components'] if row['occurrence'] == task['id']] == [expected],
+                    'native control call component differs')
         return {'version': 1, 'kind': 'cf-native-call-projection-v1', 'execution_authority': 'none',
                 'manifest': control['manifest'], 'binding': control['binding'], 'task': task['id'],
                 'base_role': control['base_role'], 'base_sha256': control['base_sha256'],
@@ -326,3 +334,185 @@ def project_call(plan, task, original_assignment, original_call, *, original_inp
                 'original_assignment_sha256': digest(original_assignment), 'assignment_contract': contract}
     except (KeyError, TypeError, AttributeError, UnicodeError, RecursionError, OverflowError) as error:
         raise ValueError('invalid native control call projection') from error
+
+
+
+def _validate_v2(files):
+    """Independently reconstruct the complete allowed source graph overlay."""
+    manifest = _json(files[MANIFEST][1])
+    require(type(manifest) is dict and set(manifest) == {'schema_version', 'kind', 'execution_authority',
+        'prepared_digest', 'source_closure_sha256', 'source_files', 'assets', 'draft', 'bindings',
+        'components', 'controlled_contract', 'key'})
+    require(type(manifest['schema_version']) is int and manifest['schema_version'] == 2 and
+            manifest['kind'] == 'native_control_specialization' and manifest['execution_authority'] is False and
+            manifest['controlled_contract'] is None)
+    require(manifest['key'] == digest({k: v for k, v in manifest.items() if k != 'key'}))
+    for key in ('prepared_digest', 'source_closure_sha256'):
+        require(type(manifest[key]) is str and re.fullmatch('[0-9a-f]{64}', manifest[key]))
+    source = {name: files[ORIGINALS + name] if name in ('closure.json', 'workflows/native.yml')
+              else files[name] for name in manifest['source_files']}
+    require(not any(name == MANIFEST or name.startswith(ORIGINALS) for name in source))
+    require(records(source) == manifest['source_files'])
+    require(hashlib.sha256(source['closure.json'][1]).hexdigest() == manifest['source_closure_sha256'])
+    closure = _json(source['closure.json'][1])
+    require(closure['files'] == {n: hashlib.sha256(b).hexdigest() for n, (_, b) in source.items()
+                                 if n != 'closure.json'}, 'original native control closure differs')
+    graph = _json(source['skill-graph.json'][1])
+    for name in ('workflows/native.yml', 'native-control-specialization.yaml'):
+        require(set(graph[name]) == {'sha256', 'document'} and
+                graph[name]['sha256'] == hashlib.sha256(source[name][1]).hexdigest())
+    recipe = graph['native-control-specialization.yaml']['document']
+    require(type(recipe) is dict and set(recipe) == {'schema_version', 'kind', 'effort_operations', 'model_operations'} and
+            type(recipe['schema_version']) is int and recipe['schema_version'] == 2 and
+            recipe['kind'] == 'native_control_materialization')
+    # The runtime reconstructs graph semantics below and never executes recipe
+    # operations or trusts the producer's generated document.
+    original = graph['workflows/native.yml']['document']
+    _check_recipe_v2(recipe, original)
+    native = copy.deepcopy(original)
+    definitions = native['jobs']['initial']['steps'][0]['with']['agent']['definitions']
+    require(definitions == {r: 'agents/' + r + '.yaml' for r in ROLES})
+    expected_assets, draft_bindings, components = {}, [], []
+    tasks, occurrences, aliases, hashes = set(), set(), {}, {}
+    bindings = manifest['bindings']
+    require(type(bindings) is list and 0 < len(bindings) <= 40)
+    for row in bindings:
+        require(type(row) is dict and set(row) == {'task', 'occurrence', 'adapter', 'assignment_sha256', 'native_control'})
+        require(type(row['task']) is str and row['task'] and row['task'] not in tasks and
+                type(row['occurrence']) is str and re.fullmatch('task_[0-9a-f]{24}', row['occurrence']) and
+                row['occurrence'] not in occurrences and type(row['adapter']) is str and
+                type(row['assignment_sha256']) is str and re.fullmatch('[0-9a-f]{64}', row['assignment_sha256']))
+        tasks.add(row['task']); occurrences.add(row['occurrence'])
+        control = row['native_control']; require(type(control) is dict and set(control) == FIELDS)
+        requested = agent(control['requested']); role = control['base_role']
+        require(role in ROLES and type(control['version']) is int and control['version'] == 1)
+        base_path = 'workflows/agents/' + role + '.yaml'; base = source[base_path][1]
+        require(len(base) <= 1 << 20 and control['base_sha256'] == hashlib.sha256(base).hexdigest())
+        full = digest({'base_role': role, 'base_sha256': control['base_sha256'], 'requested': requested})
+        require(control['binding'] == full)
+        derived = base
+        if 'reasoning_effort' in requested:
+            require(requested['reasoning_effort'] in EFFORTS, 'unsupported effort definition')
+            lines = base.splitlines(keepends=True)
+            replacement = ('reasoning-effort: ' + json.dumps(requested['reasoning_effort']) + '\n').encode()
+            indexes = [i for i, line in enumerate(lines) if line.startswith(b'reasoning-effort: ')]
+            if indexes: lines[indexes[0]] = replacement
+            else: lines.append(replacement)
+            derived = b''.join(lines)
+        require(len(derived) <= 1 << 20)
+        selector = role if derived == base else 'controlled_' + full[:20]
+        path = base_path if derived == base else 'workflows/agents/' + selector + '.yaml'
+        require(control['selector'] == selector and control['definition_path'] == path and
+                control['definition_sha256'] == hashlib.sha256(derived).hexdigest())
+        if derived != base:
+            require(selector not in aliases or aliases[selector] == full, 'native control alias collision')
+            aliases[selector] = full
+            require(path not in source and (path not in expected_assets or expected_assets[path] == (0o644, derived)))
+            expected_assets[path] = (0o644, derived); definitions[selector] = 'agents/' + selector + '.yaml'
+        if 'reasoning_effort' in requested:
+            draft_bindings.append({'task': row['task'], 'native_control': control})
+        model = requested.get('model')
+        job = 'initial'
+        if model is not None:
+            full_job = digest(row['occurrence'])
+            require(full_job not in hashes or hashes[full_job] == row['occurrence'])
+            hashes[full_job] = row['occurrence']
+            job = 'initial_' + full_job[:20]
+        components.append({'occurrence': row['occurrence'], 'workflow': 'workflows/native.yml',
+                           'job': job, 'step': 1, 'model': model})
+    effort_assets = dict(expected_assets)
+    if effort_assets:
+        effort_assets['workflows/native.yml'] = (0o644, (json.dumps(native, ensure_ascii=False, indent=2) + '\n').encode())
+    draft = manifest['draft']
+    if draft_bindings:
+        expected_draft = {'schema_version': 1, 'kind': manifest['kind'], 'execution_authority': False,
+                         'prepared_digest': manifest['prepared_digest'], 'source_files': manifest['source_files'],
+                         'assets': records(effort_assets), 'bindings': draft_bindings}
+        expected_draft['key'] = digest(expected_draft)
+        require(canonical(draft) == canonical(expected_draft), 'native control intermediate effort draft differs')
+    else:
+        require(draft is None and not effort_assets)
+    require(canonical(manifest['components']) == canonical(components), 'native control component coordinates differ')
+    models = [(row, component) for row, component in zip(bindings, components) if component['model'] is not None]
+    if models:
+        exclusions = ["inputs.task_input.task.id != '" + row['occurrence'] + "'" for row, _ in models]
+        native['jobs']['initial']['if'] = "${{ inputs.mode == 'initial' and " + ' and '.join(exclusions) + ' }}'
+        for row, component in models:
+            job = component['job']; control = row['native_control']
+            require(job not in native['jobs'], 'native control model job collision')
+            new = copy.deepcopy(original['jobs']['initial'])
+            new['if'] = "${{ inputs.mode == 'initial' and inputs.task_input.task.id == '" + row['occurrence'] + "' }}"
+            new['steps'][0]['with']['model'] = component['model']
+            new['steps'][0]['with']['agent']['definitions'] = {
+                control['selector']: control['definition_path'].removeprefix('workflows/')}
+            native['jobs'][job] = new
+            native['jobs']['accept']['needs'].append(job)
+            native['jobs']['accept']['steps'][0]['with']['payload']['results'][job] = {
+                'status': '${{ needs.' + job + '.status }}', 'output': '${{ needs.' + job + '.outputs }}'}
+        extra = ''.join(" and needs." + component['job'] + ".status != 'failed' and needs." + component['job'] +
+                        ".status != 'needs_attention'" for _, component in models)
+        native['jobs']['accept']['if'] = ("${{ needs.initial.status != 'failed' and needs.initial.status != 'needs_attention' and "
+            "needs.retry.status != 'failed' and needs.retry.status != 'needs_attention' and "
+            "needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'" + extra + ' }}')
+    if expected_assets or models:
+        expected_assets['workflows/native.yml'] = (0o644, (json.dumps(native, ensure_ascii=False, indent=2) + '\n').encode())
+    require(records(expected_assets) == manifest['assets'])
+    for name, entry in expected_assets.items(): require(files[name] == entry, 'native control reconstructed graph differs')
+    expected = set(source) | set(expected_assets) | {MANIFEST, ORIGINALS + 'closure.json', ORIGINALS + 'workflows/native.yml'}
+    require(set(files) == expected, 'foreign native control package file')
+    for name, value in source.items():
+        if name != 'closure.json' and name not in expected_assets: require(files[name] == value)
+    require(files['closure.json'][0] == source['closure.json'][0] and files[MANIFEST][0] == 0o644)
+    final_closure = _json(files['closure.json'][1])
+    require(final_closure['files'] == {n: hashlib.sha256(b).hexdigest() for n, (_, b) in files.items()
+                                      if n != 'closure.json'}, 'current native control closure differs')
+    return manifest
+
+
+def validate_package(root=PACKAGE):
+    """Frozen v1 remains inspection-only; new v2 reconstructs literal model jobs."""
+    try:
+        files = _files(root)
+        manifest = _json(files[MANIFEST][1])
+        require(type(manifest) is dict and type(manifest.get('schema_version')) is int)
+        if manifest['schema_version'] == 1:
+            return _validate_v1(root)
+        require(manifest['schema_version'] == 2, 'unsupported native control source schema')
+        return _validate_v2(files)
+    except (KeyError, TypeError, IndexError, AttributeError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
+        raise ValueError('invalid native control projection') from error
+
+
+
+def _check_recipe_v2(recipe, original):
+    """Check the finite recipe without importing its host-side materializer."""
+    effort = [{'action': 'set', 'document': 'workflows/native.yml',
+               'path': ['jobs', 'initial', 'steps', 0, 'with', 'agent', 'definitions'],
+               'value': {'$value': 'definitions'}}]
+    job = copy.deepcopy(original['jobs']['initial'])
+    job['if'] = "${{ inputs.mode == 'initial' and inputs.task_input.task.id == '@@occurrence.id@@' }}"
+    job['steps'][0]['with']['model'] = {'$value': 'occurrence.model'}
+    job['steps'][0]['with']['agent']['definitions'] = {'@@occurrence.selector@@': '@@occurrence.role@@'}
+    model = [
+        {'action': 'set', 'document': 'workflows/native.yml', 'path': ['jobs', 'initial', 'if'],
+         'value': {'$join': {'separator': '', 'items': ["${{ inputs.mode == 'initial' and ",
+             {'$join': {'separator': ' and ', 'items': {'$each': {'source': 'occurrences', 'as': 'occurrence',
+                 'value': "inputs.task_input.task.id != '@@occurrence.id@@'"}}}}, ' }}']}}},
+        {'for_each': 'occurrences', 'as': 'occurrence', 'operations': [
+            {'action': 'set', 'document': 'workflows/native.yml', 'path': ['jobs', '@@occurrence.job@@'], 'value': job},
+            {'action': 'append', 'document': 'workflows/native.yml', 'path': ['jobs', 'accept', 'needs'],
+             'value': '@@occurrence.job@@'},
+            {'action': 'set', 'document': 'workflows/native.yml',
+             'path': ['jobs', 'accept', 'steps', 0, 'with', 'payload', 'results', '@@occurrence.job@@'],
+             'value': {'status': '${{ needs.@@occurrence.job@@.status }}',
+                       'output': '${{ needs.@@occurrence.job@@.outputs }}'}}]},
+        {'action': 'set', 'document': 'workflows/native.yml', 'path': ['jobs', 'accept', 'if'],
+         'value': {'$join': {'separator': '', 'items': [
+             "${{ needs.initial.status != 'failed' and needs.initial.status != 'needs_attention' and "
+             "needs.retry.status != 'failed' and needs.retry.status != 'needs_attention' and "
+             "needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'",
+             {'$join': {'separator': '', 'items': {'$each': {'source': 'occurrences', 'as': 'occurrence',
+                 'value': " and needs.@@occurrence.job@@.status != 'failed' and needs.@@occurrence.job@@.status != 'needs_attention'"}}}},
+             ' }}']}}}]
+    require(canonical(recipe['effort_operations']) == canonical(effort) and
+            canonical(recipe['model_operations']) == canonical(model), 'unsupported native control recipe')

@@ -126,8 +126,8 @@ class Refusals(DeliveryFixture):
         task = next(t for t in plan['tasks'] if t['kind'] == 'review')
         assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)
         for injury in ('assignment-task', 'duplicate-plan-task', 'foreign-plan-task', 'plan-settings',
-                       'inputs-task', 'inputs-turns', 'inputs-plan', 'marker', 'source'):
-            p, t, a, i = copy.deepcopy((plan, task, assignment, inputs))
+                       'inputs-task', 'inputs-turns', 'inputs-plan', 'joint-plan-reference', 'marker', 'source'):
+            p, t, a, i, c = copy.deepcopy((plan, task, assignment, inputs, call))
             source = Path(staged['root']) / task['native_control']['definition_path']
             raw = source.read_bytes()
             try:
@@ -138,10 +138,12 @@ class Refusals(DeliveryFixture):
                 elif injury == 'inputs-task': i['task'] = 'foreign'
                 elif injury == 'inputs-turns': i['turns'] = True
                 elif injury == 'inputs-plan': i['plan'] = 'artifacts/' + '0' * 64 + '.json'
+                elif injury == 'joint-plan-reference':
+                    i['plan'] = c['plan'] = 'artifacts/' + '0' * 64 + '.json'
                 elif injury == 'marker': t['native_control']['manifest'] = '0' * 64
                 else: source.write_bytes(raw + b'\n')
                 with self.subTest(injury=injury), self.assertRaises(ValueError):
-                    controls.project_call(p, t, a, call, original_inputs=i)
+                    controls.project_call(p, t, a, c, original_inputs=i)
             finally:
                 source.write_bytes(raw)
 

@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "kind": "native_control_materialization",
-  "operations": [
+  "effort_operations": [
     {
       "action": "set",
       "document": "workflows/native.yml",
@@ -16,6 +16,147 @@
       ],
       "value": {
         "$value": "definitions"
+      }
+    }
+  ],
+  "model_operations": [
+    {
+      "action": "set",
+      "document": "workflows/native.yml",
+      "path": [
+        "jobs",
+        "initial",
+        "if"
+      ],
+      "value": {
+        "$join": {
+          "separator": "",
+          "items": [
+            "${{ inputs.mode == 'initial' and ",
+            {
+              "$join": {
+                "separator": " and ",
+                "items": {
+                  "$each": {
+                    "source": "occurrences",
+                    "as": "occurrence",
+                    "value": "inputs.task_input.task.id != '@@occurrence.id@@'"
+                  }
+                }
+              }
+            },
+            " }}"
+          ]
+        }
+      }
+    },
+    {
+      "for_each": "occurrences",
+      "as": "occurrence",
+      "operations": [
+        {
+          "action": "set",
+          "document": "workflows/native.yml",
+          "path": [
+            "jobs",
+            "@@occurrence.job@@"
+          ],
+          "value": {
+            "if": "${{ inputs.mode == 'initial' and inputs.task_input.task.id == '@@occurrence.id@@' }}",
+            "steps": [
+              {
+                "id": "task",
+                "uses": "agent/run",
+                "with": {
+                  "agent": {
+                    "select": "${{ inputs.definition }}",
+                    "definitions": {
+                      "@@occurrence.selector@@": "@@occurrence.role@@"
+                    }
+                  },
+                  "turns": "${{ inputs.turns }}",
+                  "prompt": "${{ inputs.prompt }}",
+                  "input": "${{ inputs.task_input }}",
+                  "output": {
+                    "format": "json",
+                    "repair-attempts": 0,
+                    "schema": "task-report"
+                  },
+                  "model": {
+                    "$value": "occurrence.model"
+                  }
+                },
+                "continue-on-error": true
+              }
+            ],
+            "outputs": {
+              "agent": "${{ steps.task.outputs.agent }}",
+              "report": "${{ steps.task.outputs.structured }}",
+              "status": "${{ steps.task.status }}",
+              "error": "${{ steps.task.error }}",
+              "failure_class": "${{ steps.task.failure_class }}",
+              "unsafe_failure_class": "${{ steps.task.unsafe_failure_class }}"
+            }
+          }
+        },
+        {
+          "action": "append",
+          "document": "workflows/native.yml",
+          "path": [
+            "jobs",
+            "accept",
+            "needs"
+          ],
+          "value": "@@occurrence.job@@"
+        },
+        {
+          "action": "set",
+          "document": "workflows/native.yml",
+          "path": [
+            "jobs",
+            "accept",
+            "steps",
+            0,
+            "with",
+            "payload",
+            "results",
+            "@@occurrence.job@@"
+          ],
+          "value": {
+            "status": "${{ needs.@@occurrence.job@@.status }}",
+            "output": "${{ needs.@@occurrence.job@@.outputs }}"
+          }
+        }
+      ]
+    },
+    {
+      "action": "set",
+      "document": "workflows/native.yml",
+      "path": [
+        "jobs",
+        "accept",
+        "if"
+      ],
+      "value": {
+        "$join": {
+          "separator": "",
+          "items": [
+            "${{ needs.initial.status != 'failed' and needs.initial.status != 'needs_attention' and needs.retry.status != 'failed' and needs.retry.status != 'needs_attention' and needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'",
+            {
+              "$join": {
+                "separator": "",
+                "items": {
+                  "$each": {
+                    "source": "occurrences",
+                    "as": "occurrence",
+                    "value": " and needs.@@occurrence.job@@.status != 'failed' and needs.@@occurrence.job@@.status != 'needs_attention'"
+                  }
+                }
+              }
+            },
+            " }}"
+          ]
+        }
       }
     }
   ]
