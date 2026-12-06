@@ -54,7 +54,10 @@ def dispatch(context, engine, *, retained_root=None):
     split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
     issue = name in ('dk-issue-alternatives', 'dk-alternatives-review')
     issue_fields = ('requirements', 'route') if issue else ()
-    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields))
+    flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()
+    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields))
+    admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),
+        'entry_inputs', 'flakes selections belong to the execution procedure')
     admission.require(phase == 'run' or not any(key in entry_inputs for key in split_fields),
         'entry_inputs', 'local splitting parameters belong to the execution procedure')
     module_name, named = PROCEDURES[name]
@@ -70,6 +73,9 @@ def dispatch(context, engine, *, retained_root=None):
         if name == 'dk-pr-description':
             from . import installed_description
             return installed_description.dispatch(context, engine, retained_root=retained_root)
+        if name == 'dk-ci-flakes':
+            from . import installed_flakes
+            return installed_flakes.dispatch(context, engine, retained_root=retained_root)
         if name in ('dk-pr-publish', 'dk-ci-approve'):
             from . import installed_publication
             return installed_publication.dispatch(context, engine, retained_root=retained_root)
