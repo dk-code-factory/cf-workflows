@@ -495,3 +495,44 @@ assessment connection.
 This component uses the scripted original-owner RPC from the existing fixture;
 it does not establish the still-required public owner producer or native host
 qualification.
+
+
+The private O2 root, `workflows/issue-alternatives-repository.yml`, now stops at
+original-owner binding. It snapshots the retained repository request, uses the
+existing issue compiler and joins the O1 journal retained before the first
+start to authenticated `get_current_run` evidence. The complete original
+request, nonce, logical run, projected YAML controls, structural capture,
+configured root identity, package and provenance must agree. Only the fixed
+root's all-false permission projection narrows to the compiler's empty map.
+Bindings, checkpoint validation and reconciliation remain read-only; execution
+serializes one ordinary owner artifact in the existing protocol Ledger and
+rechecks the journal/current root before commit. A missing, partial, changed,
+foreign or stale original stays held. Reentry never starts another workflow.
+
+The `issue-original-owner` catalog piece has a 15-second limit and requires O1,
+the original issue compiler and the authenticated current-run interface. Its
+local checks use real retained journals and protocol Ledgers with scripted
+engine metadata; they never insert a positive owner row manually. The public
+skill descriptors retain their existing routes. This component neither invokes
+the Walk nor enables native execution or disposal. Genuine root execution and
+lost-response/recovery qualification against the settled engine are required
+before activating the public issue-only workflow.
+
+
+The original `dk-alternatives-review` whole-problem route retains its own entry
+identity in the private root, journal, package, provenance and compiled
+occurrence; its delegate remains `dk-issue-alternatives`. The only added root
+selector names one of those two original entries and must equal the captured
+scope. An absent selector retains the canonical issue default; a retained
+compatibility attempt without its original identity stays held. The
+`issue-original-owner-compatibility` 15-second piece requires O2 and verifies
+both the explicit compatibility route and refusal of canonical substitution.
+The PR branch route and public descriptor bindings remain unchanged.
+
+
+Successful O2 binding retains the exact original journal as an immutable
+ordinary artifact. One completed source operation and the owner operation
+commit in the same existing protocol transaction. Reentry requires that exact
+original capture; even a changed preparation digest cannot relabel the retained
+owner evidence. Interrupted binding commits neither operation, while immutable
+partial artifacts remain historical.

@@ -1,4 +1,5 @@
 """F11 compiler-owned repository ledgers round-trip without invented PR identities."""
+from contextlib import closing
 import copy
 import hashlib
 import json
@@ -75,7 +76,7 @@ class RoundTrip(RepositoryFixture):
             report = recovery.restore(self.backup, self.home)
         self.assertEqual(report['blocked'], [])
         self.assertEqual((self.namespace / self.reference).read_bytes(), raw)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(list(db.iterdump()), before)
             self.assertEqual(db.execute('SELECT count(*) FROM groups').fetchone()[0], 0)
         self.assertEqual(self.check(), 3)
@@ -191,7 +192,7 @@ class Snapshot(RepositoryFixture):
             finally:
                 ledger.db.rollback()
         relative = self.path.relative_to(self.home / recovery.SUITE_DIR)
-        with sqlite3.connect(self.backup / 'state' / relative) as db:
+        with closing(sqlite3.connect(self.backup / 'state' / relative)) as db:
             self.assertEqual(db.execute('SELECT operation FROM reservations ORDER BY operation').fetchall(), [('committed',)])
             self.assertEqual(db.execute('SELECT kind FROM operations').fetchall(), [('issue_prepare_binding',)])
         recovery.verify(self.backup)

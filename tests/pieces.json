@@ -5530,6 +5530,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-original-owner",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_owner.OriginalOwner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-owner-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_owner.CompatibilityOwner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
