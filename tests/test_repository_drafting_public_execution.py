@@ -237,33 +237,67 @@ class OriginalPublicRecovery(PublicCase):
 
 import unittest
 class FixedReaderOwnership(unittest.TestCase):
-    def test_actual_child_normal_error_oversize_and_blocked_io_stop_before_reap(self):
+    @staticmethod
+    def _reader_clock():
+        # Fixture observation only. Production retains its own actual clock.
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+
+    def _check_actual_child(self, script, expected, error):
         import subprocess
+        children=[]; events=[]; finished=[]
+        popen=subprocess.Popen;killpg=os.killpg
+        def launch(*a,**k):
+            child=popen(*a,**k);children.append(child);return child
+        def stop(pid,signal):
+            self.assertIsNone(children[0].returncode,'group signal after leader reap')
+            events.append(('stop',pid));return killpg(pid,signal)
+        end=self._reader_clock()+700_000_000
+        def read():
+            try:
+                return installed_drafting._reader_process([sys.executable,'-B','-c',script],b'{}',
+                    workspace=os.getcwd(),environment={'PATH':os.defpath},end_ns=end)
+            finally:
+                # Observe the actual call, before exception assertion handling
+                # or unrelated ownership assertions can be descheduled.
+                finished.append(self._reader_clock())
+        with patch.object(subprocess,'Popen',launch), patch.object(os,'killpg',stop):
+            if error:
+                with self.assertRaises(error):read()
+            else:
+                self.assertEqual(read(),expected)
+        self.assertEqual(events,[('stop',children[0].pid)])
+        self.assertIsNotNone(children[0].returncode)
+        with self.assertRaises(ChildProcessError):os.waitid(os.P_PID,children[0].pid,os.WEXITED|os.WNOHANG)
+        self.assertEqual(len(finished),1)
+        self.assertLessEqual(finished[0],end)
+
+    def test_actual_child_normal_error_oversize_and_blocked_io_stop_before_reap(self):
         cases = [('normal',"import sys;sys.stdout.buffer.write(b'original')",b'original',None),
             ('error',"import sys;sys.stderr.write('fixed refusal');sys.exit(7)",None,ValueError),
             ('oversize',"import sys;sys.stdout.buffer.write(b'x'*(2<<20))",None,ValueError),
             ('blocked',"import time;time.sleep(10)",None,TimeoutError)]
         for name,script,expected,error in cases:
-            children=[]; events=[]
-            popen=subprocess.Popen;killpg=os.killpg
-            def launch(*a,**k):
-                child=popen(*a,**k);children.append(child);return child
-            def stop(pid,signal):
-                self.assertIsNone(children[0].returncode,'group signal after leader reap')
-                events.append(('stop',pid));return killpg(pid,signal)
-            end=time.clock_gettime_ns(time.CLOCK_MONOTONIC)+700_000_000
-            with self.subTest(case=name), patch.object(subprocess,'Popen',launch), patch.object(os,'killpg',stop):
-                if error:
-                    with self.assertRaises(error):
-                        installed_drafting._reader_process([sys.executable,'-B','-c',script],b'{}',
-                            workspace=os.getcwd(),environment={'PATH':os.defpath},end_ns=end)
-                else:
-                    self.assertEqual(installed_drafting._reader_process([sys.executable,'-B','-c',script],b'{}',
-                        workspace=os.getcwd(),environment={'PATH':os.defpath},end_ns=end),expected)
-            self.assertEqual(events,[('stop',children[0].pid)])
-            self.assertIsNotNone(children[0].returncode)
-            with self.assertRaises(ChildProcessError):os.waitid(os.P_PID,children[0].pid,os.WEXITED|os.WNOHANG)
-            self.assertLessEqual(time.clock_gettime_ns(time.CLOCK_MONOTONIC),end)
+            with self.subTest(case=name):self._check_actual_child(script,expected,error)
+
+    def test_actual_call_deadline_observation_precedes_post_reap_assertions(self):
+        actual_waitid=os.waitid
+        post_reap=[]
+        def waited(pid_kind,pid,flags):
+            try:return actual_waitid(pid_kind,pid,flags)
+            finally:
+                # The production exit observation uses WNOWAIT. This is only
+                # the fixture's later assertion that the child is reaped.
+                if flags == os.WEXITED|os.WNOHANG:post_reap.append(True)
+        def fixture_clock():
+            self.assertFalse(post_reap,'deadline sampled after unrelated post-reap assertion')
+            return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+        # No production clock is mocked and the actual normal child must still
+        # stop/reap under its unchanged 700ms end. Only a late fixture clock
+        # probe is refused deterministically, without sleeping or raising a cap.
+        with patch.object(os,'waitid',waited), patch.object(self,'_reader_clock',side_effect=fixture_clock) as observed:
+            self._check_actual_child("import sys;sys.stdout.buffer.write(b'original')",b'original',None)
+        self.assertEqual(post_reap,[True])
+        self.assertEqual(observed.call_count,2)
 
     def test_first_io_failure_survives_cleanup_failure_and_all_pipes_close(self):
         import subprocess
