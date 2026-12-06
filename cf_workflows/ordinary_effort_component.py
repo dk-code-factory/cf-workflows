@@ -150,14 +150,17 @@ def validate_runtime(packet, report, *, engine_commit, engine_fingerprint, asset
         rows = messages[worker['id']]
         require(len(rows) == (2 if worker['id'] == first['id'] else 1) and
                 all(row['status'] == 'succeeded' and row['worker_id'] == worker['id'] and
-                    row['task_attempt_id'] and row['execution_generation'] == 1 for row in rows))
+                    row['task_attempt_id'] for row in rows))
+        expected_generations = [1, 2] if worker['id'] == first['id'] else [2]
+        require([row['execution_generation'] for row in rows] == expected_generations)
         source_task = rows[0]['input']['task']['id']
         labels = [label for label in LABELS if packet['calls'][label]['task']['id'] == source_task]
         require(len(labels) == 1 and worker['agent_definition']['model_reasoning_effort'] == EXPECTED[labels[0]][1])
         if worker['id'] != first['id']:
             require(worker['remaining_turns'] == 7 and worker['task_turns'] == 8)
     recovery = report['recovery']
-    require(recovery['removed_mutable_sources'] is True and recovery['fresh_store_verified'] is True and
+    require(recovery['generation_before'] == 1 and recovery['generation_after'] == 2 and
+            recovery['removed_mutable_sources'] is True and recovery['fresh_store_verified'] is True and
             recovery['original_message_id'] == messages[first['id']][0]['id'] and
             recovery['fresh_message_id'] == recovery['original_message_id'] and
             recovery['capture_identity_before'] == recovery['capture_identity_after'] and

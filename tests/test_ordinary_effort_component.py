@@ -84,7 +84,7 @@ class OrdinaryEffortSource(unittest.TestCase):
                     'agent_definition':{'model_reasoning_effort':component.EXPECTED[label][1]}}
                    for label in component.LABELS]
         messages = {label:[{'id':label+'-'+str(i), 'worker_id':label, 'status':'succeeded',
-            'task_attempt_id':label+'-attempt-'+str(i), 'execution_generation':1,
+            'task_attempt_id':label+'-attempt-'+str(i), 'execution_generation':1 if label=='high' and i==0 else 2,
             'input':{'task':calls[label]['task']}} for i in range(2 if label=='high' else 1)]
             for label in component.LABELS}
         return {'kind':'cf-ordinary-effort-applied-result-v1', 'packet_sha256':admission.digest(self.packet),
@@ -99,7 +99,7 @@ class OrdinaryEffortSource(unittest.TestCase):
                 'verifier_saw_original_finding':True},
             'workers_before':[{**workers[0], 'remaining_turns':7}], 'workers_after':workers,
             'all_native_messages':messages, 'usage':{'summary':{'complete':True}},
-            'recovery':{'removed_mutable_sources':True,'fresh_store_verified':True,
+            'recovery':{'generation_before':1,'generation_after':2,'removed_mutable_sources':True,'fresh_store_verified':True,
                 'original_message_id':'high-0','fresh_message_id':'high-0',
                 'capture_identity_before':'captured-original','capture_identity_after':'captured-original',
                 'native_plan_identity_before':'engine-original','native_plan_identity_after':'engine-original',
