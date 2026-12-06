@@ -33,11 +33,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "dfa0885becc64f42d214fa53a1e9c3e052d75fbf8c37cb1c2002598f6e16c62e",
+    "tests/public_entry_address_phase_component.py": "1f45df5c62aa16b7a89442a73013dd449c656e51920ab6be060de0d3d9acd171",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "d2aebcf20b94a85a35f00989c29b038f3793a5b979a7067678629314c331a1f3"
+    "tests/test_public_entry_address_phase_terminal.py": "a717430a011c6786f97f15a37fe06d72a346b1026118c76b9195f24d29990ca5"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -215,8 +215,8 @@
     },
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
-      "closure_bytes": 21500,
-      "closure_sha256": "f036acd7764a89d3d076ea742a8665db6d07076e9a02f88af24db74db7a1b079",
+      "closure_bytes": 21616,
+      "closure_sha256": "a2ea51df5d9bfc222de4885b37d6bddf88d3491218da679157377186f53034b0",
       "descriptor_sha256": "484850e6f6445e91d9989b607189c0f6561f97725d32c4834d106518d0fe61e8",
       "files": {
         "LICENSE": {
@@ -260,9 +260,9 @@
           "sha256": "ee2e8ce982ba594e67e0ea2bcbd23023dbc2b06fbd014f2d5116abde032b7d0c"
         },
         "host/cf_workflows/approvers.py": {
-          "bytes": 22442,
+          "bytes": 22463,
           "executable": false,
-          "sha256": "2f37551a96fd24e11ce1c744d00f5d411d455a68969c3fd102ac54c47d4f1e79"
+          "sha256": "56b1f8c2eeffaace44178cf97d8841655a707802aa595df77d8bd11a7bc3abe6"
         },
         "host/cf_workflows/bootstrap/configuration-validator.toml": {
           "bytes": 1115,
@@ -350,9 +350,14 @@
           "sha256": "0b0fc98fae64bac528b1ae7669a9d0f533e6aa4a229fad62d66f686c26266fcd"
         },
         "host/cf_workflows/installed_admission.py": {
-          "bytes": 10373,
+          "bytes": 10840,
           "executable": false,
-          "sha256": "e744fe0d8078bf53543f17c913001784ebb780628be1e44b4a8c58abd369d8c2"
+          "sha256": "d96cd41dfe0874a6ac7a49a83c44ce82f6b54f08d06a17d52d9cbdce0cc75385"
+        },
+        "host/cf_workflows/installed_approvers.py": {
+          "bytes": 6855,
+          "executable": false,
+          "sha256": "48e831e957797c17c0cc74c12e2c7e0b6388707241ffe824b43440098aaa838f"
         },
         "host/cf_workflows/installed_configuration.py": {
           "bytes": 20013,
@@ -405,9 +410,9 @@
           "sha256": "9892d67142fd5481707095447cf36477db582dde0960e89b5accf5feff94d9a0"
         },
         "host/cf_workflows/installed_recovery.py": {
-          "bytes": 22629,
+          "bytes": 22705,
           "executable": false,
-          "sha256": "ac3cbfc8a712fdc28f41a1f196a1bbf2a9fa20c88b7d2cd6840b05c2b609b87e"
+          "sha256": "f450a3fb047f82c7c6d3a1e50010b7c6f931c7260885b17bea56ef63d7584d07"
         },
         "host/cf_workflows/installed_review.py": {
           "bytes": 6956,
@@ -445,9 +450,9 @@
           "sha256": "bd354f144bfda269703073912020239dcec10214bf463c75cb3728d86d1b2ea5"
         },
         "host/cf_workflows/installed_workflow_state.py": {
-          "bytes": 18622,
+          "bytes": 18909,
           "executable": false,
-          "sha256": "b398d02dbcdcea9d792c6e177f005aab017d998a56d1bf9c9c2bb2b003444ffe"
+          "sha256": "77385d9c4d276d90149d9a17f9620d409cc5cb87e7510340ea17e958831a9f81"
         },
         "host/cf_workflows/installed_workflows.py": {
           "bytes": 29266,

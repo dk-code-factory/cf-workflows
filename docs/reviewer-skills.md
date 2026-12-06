@@ -260,3 +260,20 @@ cases.
   `cf-workflows:dk-pr-publish` (#31).
 - Real provider-session adherence and GitHub conformance need separate
   authorization; these fixtures do not establish them.
+
+
+The public `dk-pr-approvers` run route carries the existing exact `head` and
+optional recipient `override` arguments in `entry_inputs`. A missing head
+refuses before execution; the route never invents a PR head from checkout state.
+An explicit override, including two empty recipient lists, remains exact. An
+omitted override retains automatic discovery. Both paths use the original
+`approvers.yml` procedure and return only its typed `complete` and `selection`
+outputs. The selection must match the original PR and requested head, carry no
+authority and state that no reviews were requested.
+
+`installed-approvers-public` (30 seconds; the original approver preflight,
+read-only workflow and captured lifecycle) checks those boundaries, generated
+source verification and lost-start reentry after restore with scripted engine
+ports. Actual evidence collection, native recipient selection and released-host
+acceptance remain separate required qualification. A restored attempt looks up
+its original capture before reading a current role definition or preparing again.

@@ -23,6 +23,8 @@ class _Contract(NamedTuple):
 
 
 _CONTRACTS = MappingProxyType({
+    'dk-pr-approvers': _Contract('dk-pr-approvers', 'workflows/approvers.yml',
+        ('request', 'head', 'override', 'turns'), (), ('complete', 'selection')),
     'dk-pr-review-post': _Contract('dk-pr-review-post', 'workflows/review-post.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -166,6 +168,9 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
+    if entry == 'dk-pr-approvers':
+        from . import installed_approvers
+        installed_approvers.check_inputs(inputs)
     if entry == 'dk-pr-review-post':
         from . import installed_review_post
         installed_review_post.check_inputs(inputs)

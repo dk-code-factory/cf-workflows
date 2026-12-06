@@ -400,7 +400,7 @@ def installed_preflight(*, request, head, deployment, repository, transport, ove
     reference = 'requests/' + hashlib.sha256(admission.canonical(staged)).hexdigest() + '.json'
     return {**admitted, 'workflow': entries.ENTRIES[NAME]['skill'],
             'installation': {'root': str(Path(install).resolve()), 'entry': WORKFLOW,
-                             'closure_digest': dk_pr_fix.verify_installation(install)},
+                             'closure_digest': dk_pr_fix.verify_preflight_installation(install, transport)},
             'inputs': {'request': reference, 'head': head, 'override': {} if checked is None else checked,
                        'turns': snapshot['options']['turns']['value']},
             'state': {'namespace': str(namespace), 'mount': dk_pr_fix.STATE_MOUNT, 'request': reference,
