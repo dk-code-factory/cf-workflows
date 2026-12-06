@@ -5726,6 +5726,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-approvers-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approvers.PublicApprovers"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [
