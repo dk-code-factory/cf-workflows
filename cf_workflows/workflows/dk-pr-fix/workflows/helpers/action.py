@@ -380,6 +380,10 @@ def handle(operation, request, root=None, provider=None):
             except RuntimeUnavailable:
                 pass
         ordinary_source=Path(__file__).parent/'prfix/ordinary_input_capsule.json'
+        if ordinary_source.exists() and operation=='check_prepare':
+            # Initial-only source qualification cannot issue an unqualified
+            # same-session continuation before its later acceptance refuses.
+            raise ValueError('ordinary checklist continuation remains HOLD pending original continuation proof')
         if ordinary_source.exists() and operation in ('claim','native_accept'):
             ordinary=_ordinary_module()
             if phase=='execute':
