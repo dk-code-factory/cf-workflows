@@ -60,9 +60,11 @@ class NativeHandleDecoder(unittest.TestCase):
         with self.assertRaises(runtime.RuntimeUnavailable):handles.require_finalized(evidence,['agent_'+'4'*32])
 
     def test_missing_worker_failure_is_retained_without_becoming_an_accepted_session(self):
-        self.value['handles'][0].update(worker_present=False,messages=[])
+        self.value['handles'][0].update(worker_present=False,attempt_status='failed',messages=[])
         evidence=self.decode();self.assertFalse(evidence.handles[0].worker_present)
         with self.assertRaises(runtime.RuntimeUnavailable):handles.require_finalized(evidence,['agent_'+'4'*32])
+        self.value['handles'][0]['attempt_status']='succeeded'
+        with self.assertRaises(runtime.RuntimeUnavailable):self.decode()
 
     def test_recovered_physical_alias_retains_one_original_message_owner(self):
         original=self.value['handles'][0]

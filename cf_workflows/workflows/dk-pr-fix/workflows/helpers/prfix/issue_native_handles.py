@@ -1,6 +1,6 @@
-"""Closed read-only decoder for the pending original assessment handle interface.
+"""Closed decoder for the pending original assessment handle interface.
 
-No shipped workflow declares or calls this port. A decoded response is evidence,
+The fixed source-only finalizer is held. A decoded response is evidence,
 not permission to dispose: engine integration and genuine finalization remain held.
 The engine alone selects the original direct-Needs subtree; inputs select nothing.
 """
@@ -61,17 +61,9 @@ def _run(value):
     runtime._require(type(value) is str and _RUN.fullmatch(value))
 
 
-def _decode(value, envelope, original_owner):
-    """Validate an authenticated read against its original owner and inline hook."""
-    runtime.caller_deadline(envelope)  # Reject malformed, foreign or expired scopes.
-    runtime.go_json(value)  # Bounded graph/types; never normalize caller objects.
-    runtime._keys(value, ('version','kind','execution_authority','current_run','scope_digest',
-                          'capture_identity','finalized','handles'))
-    runtime._require(type(value['version']) is int and value['version']==1 and
-        value['kind']=='helper-native-handles-v1' and value['execution_authority']=='none' and
-        type(value['finalized']) is bool)
-    for key in ('scope_digest','capture_identity'):runtime._sha(value[key])
-    current=value['current_run']
+def _current(current,envelope,original_owner):
+    """Authenticate only the fixed inline original root, including preadmission."""
+    runtime.caller_deadline(envelope)
     runtime._keys(current, ('version','phase','original_action','runtime_owner','root_run_id',
                             'native_plan_identity','package','provenance'))
     runtime._require(type(current['version']) is int and current['version']==1 and
@@ -90,6 +82,20 @@ def _decode(value, envelope, original_owner):
             for k in ('root_run_id','native_plan_identity','package','provenance')) and
         current['package']['workflow']==ROOT)
     runtime._sha(current['native_plan_identity'])
+    return current
+
+
+def _decode(value, envelope, original_owner):
+    """Validate an authenticated read against its original owner and inline hook."""
+    runtime.caller_deadline(envelope)  # Reject malformed, foreign or expired scopes.
+    runtime.go_json(value)  # Bounded graph/types; never normalize caller objects.
+    runtime._keys(value, ('version','kind','execution_authority','current_run','scope_digest',
+                          'capture_identity','finalized','handles'))
+    runtime._require(type(value['version']) is int and value['version']==1 and
+        value['kind']=='helper-native-handles-v1' and value['execution_authority']=='none' and
+        type(value['finalized']) is bool)
+    for key in ('scope_digest','capture_identity'):runtime._sha(value[key])
+    current=_current(value['current_run'],envelope,original_owner)
     runtime._require(type(value['handles']) is list and 0<len(value['handles'])<=LIMIT)
     handles=[];seen_attempts=set();seen_messages=set();previous=None;messages_count=0
     for handle in value['handles']:
@@ -106,7 +112,8 @@ def _decode(value, envelope, original_owner):
         coordinate=tuple(handle[k] for k in ('run_id','job','step','iteration','attempt'))
         runtime._require((previous is None or previous<coordinate) and handle['attempt_id'] not in seen_attempts)
         previous=coordinate;seen_attempts.add(handle['attempt_id'])
-        runtime._require(handle['worker_present'] or handle['closed'] and not handle['messages'])
+        runtime._require(handle['worker_present'] or handle['attempt_status']!='succeeded' and
+                         handle['closed'] and not handle['messages'])
         messages=[];sequence=0
         for message in handle['messages']:
             messages_count+=1;runtime._require(messages_count<=LIMIT)
@@ -152,8 +159,8 @@ def decode(value, envelope, original_owner):
         raise runtime.RuntimeUnavailable('invalid original native handle evidence') from None
 
 
-def inspect(envelope, original_owner):
-    """One operation-only authenticated read; no mutation/finalize operation here."""
+def _descriptor(envelope):
+    """The original capability and deadline select the scope, never payload fields."""
     deadline=runtime.caller_deadline(envelope)
     runtime._require(envelope['protocol']=='action-v1')
     descriptor=envelope['task_state']
@@ -161,7 +168,29 @@ def inspect(envelope, original_owner):
     runtime._require(descriptor['socket']=='/engine-task-state/rpc.sock')
     runtime._sha(descriptor['token'])
     if 'group' in descriptor:runtime._text(descriptor['group'])
-    return decode(runtime._rpc(descriptor,{'operation':'get_current_native_handles_v1'},deadline),envelope,original_owner)
+    return descriptor,deadline
+
+
+def _request(envelope, original_owner, operation):
+    descriptor,deadline=_descriptor(envelope)
+    return decode(runtime._rpc(descriptor,{'operation':operation},deadline),envelope,original_owner)
+
+
+def inspect_current(envelope,original_owner):
+    """Current source/owner join only; no terminal handle or action-journal claim."""
+    descriptor,deadline=_descriptor(envelope)
+    return _current(runtime._rpc(descriptor,{'operation':'get_current_run'},deadline),envelope,original_owner)
+
+
+def inspect(envelope, original_owner):
+    return _request(envelope, original_owner, 'get_current_native_handles_v1')
+
+
+def finalize(envelope, original_owner):
+    # Reconciliation is deliberately read-only even though the engine also
+    # permits its finalization operation during that phase.
+    runtime._require(envelope['phase']=='execute')
+    return _request(envelope, original_owner, 'finalize_current_native_handles_v1')
 
 
 def require_finalized(evidence, accepted_agents):

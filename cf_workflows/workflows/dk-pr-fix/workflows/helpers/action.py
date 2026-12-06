@@ -324,7 +324,7 @@ def handle(operation, request, root=None, provider=None):
     invoked = inputs.get('operation') if operation == 'invoke' and isinstance(inputs, dict) else operation
     issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',
                         'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',
-                        'issue_alternatives_dispose'}
+                        'issue_alternatives_dispose', 'issue_alternatives_finalize'}
     if issue and 'caller_deadline' in request:
         with issue_deadline.scope(request):
             return _handle(operation, request, root, provider)

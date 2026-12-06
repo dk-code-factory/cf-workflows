@@ -23,7 +23,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tests'))
-from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, configuration_binding, installed_issue_alternatives, validator_binding, writes  # noqa: E402
+from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, configuration_binding, validator_binding, writes  # noqa: E402
 from test_acceptance import Interrupted, Store  # noqa: E402
 from test_semantic import Engine, verdict  # noqa: E402
 
@@ -115,7 +115,9 @@ class InstalledClosure(unittest.TestCase):
                                    'flakes.yml',
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
-        # Host procedures dispatch assessment, configuration and repository issue roots outside public presets.
+        # Host procedures dispatch assessment, configuration and the fixed issue-only
+        # original root directly, outside public presets.
+        from cf_workflows import installed_issue_alternatives
         reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
             validator_binding.VALIDATION, validator_binding.CLARIFICATION,
             *configuration_binding.SESSION_WORKFLOWS.values(), installed_issue_alternatives.WORKFLOW))]
@@ -317,7 +319,7 @@ class PersistentState(unittest.TestCase):
                     self.assertEqual(step['env']['CF_WORKFLOWS_STATE'], dk_pr_fix.STATE_MOUNT, name)
             else:
                 self.assertNotIn('persistent-state', workflow, name)
-        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml'})
+        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml', 'issue-alternatives-repository.yml'})
 
     def test_namespace_matches_engine_workspace_package_and_resource_contract(self):
         with tempfile.TemporaryDirectory(prefix='persistent state ') as temp:
