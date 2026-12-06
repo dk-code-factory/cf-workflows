@@ -558,6 +558,7 @@ installed-runtime qualification remain pending. The delivered #226/#227/#237
 APIs are consumed within this bounded route; a source pin or pure report alone
 establishes no live-provider or released-engine compatibility.
 
-The default acceptance CI plan runs onboarding unit references. Its explicit
-installed runtime selectors remain in the E2E catalog and require separately
-qualified engine inputs; unit receipts do not establish native or release parity.
+The default acceptance CI plan runs the onboarding and preferences unit
+references. Their explicit installed runtime selectors remain in the E2E
+catalog for separately bound engine qualification; unit receipts do not
+establish native or release parity.

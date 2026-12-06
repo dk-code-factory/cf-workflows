@@ -270,9 +270,7 @@
         "test_configuration_skills.Preferences.test_new_preference_gets_explicit_modes_a_stable_id_and_readback",
         "test_configuration_skills.Preferences.test_overlapping_preferences_need_the_user_not_an_invented_winner",
         "test_configuration_skills.NativeControls.test_controls_bind_the_saved_request_and_reach_both_writers",
-        "test_configuration_binding.EngineBound.test_preferences_and_explanations_use_their_own_presets",
-        "test_installed_preferences_engine.InstalledPreferencesEngine.test_codex_preferences_result_restart_restore_and_idempotent_upgrade",
-        "test_installed_preferences_engine.InstalledPreferencesEngine.test_claude_preferences_result_restart_restore_and_idempotent_upgrade"
+        "test_configuration_binding.EngineBound.test_preferences_and_explanations_use_their_own_presets"
       ],
       "composed": [
         "test_configuration_skills.Preferences.test_composed_pr_admission_consumes_saved_scoped_preferences",
@@ -283,9 +281,7 @@
         "test_configuration_skills.Preferences.test_preferences_are_personal_or_for_this_repository",
         "test_configuration_skills.Selection.test_admission_rejects_malformed_preference_scopes_and_targets",
         "test_dk_pr_fix.PreferenceHandoff.test_prepared_occurrences_receive_only_their_modes",
-        "test_dk_pr_fix.PreferenceHandoff.test_installed_selectors_are_the_library_selectors_verbatim",
-        "test_installed_preferences_engine.InstalledPreferencesEngine.test_codex_preferences_result_restart_restore_and_idempotent_upgrade",
-        "test_installed_preferences_engine.InstalledPreferencesEngine.test_claude_preferences_result_restart_restore_and_idempotent_upgrade"
+        "test_dk_pr_fix.PreferenceHandoff.test_installed_selectors_are_the_library_selectors_verbatim"
       ],
       "status": {
         "parity": "not_implemented",
