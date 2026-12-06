@@ -1,5 +1,6 @@
 """Deterministic already-produced dispatcher state recovery; no provider access."""
 from collections import Counter
+from contextlib import closing
 import copy
 import fcntl
 import hashlib
@@ -134,9 +135,30 @@ class InstalledRecovery(unittest.TestCase):
 
     def file_content(self, path):
         if path.name == 'sessions.sqlite3':
-            with sqlite3.connect(path) as database:
+            with closing(sqlite3.connect(path)) as database:
                 return tuple(database.iterdump())
         return path.read_bytes()
+
+    def test_audit_closes_original_index_on_success_and_refusal(self):
+        self.send('audit-handle')
+        connect = sqlite3.connect
+        for refusal in (False, True):
+            with self.subTest(refusal=refusal):
+                opened = []
+                def tracked(*args, **kwargs):
+                    result = connect(*args, **kwargs)
+                    opened.append(result)
+                    return result
+                with patch.object(sqlite3, 'connect', side_effect=tracked):
+                    if refusal:
+                        with patch.object(installed_recovery, 'index', side_effect=ValueError('fixture refusal')):
+                            with self.assertRaisesRegex(ValueError, 'fixture refusal'):
+                                installed_recovery.audit(self.retained)
+                    else:
+                        installed_recovery.audit(self.retained)
+                self.assertEqual(len(opened), 1)
+                with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed'):
+                    opened[0].execute('SELECT 1')
 
     def test_partial_siblings_unknown_attempt_and_questions_reopen_without_effects(self):
         self.send('successful-sibling')

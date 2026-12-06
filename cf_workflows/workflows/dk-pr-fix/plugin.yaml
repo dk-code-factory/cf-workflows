@@ -101,10 +101,14 @@ resources:
   - workflows/assess.yml
   - workflows/assess-validate.yml
   - workflows/assess-clarify.yml
+  # Fixed read-only author/actor identity capture for the public iter entry.
+  - workflows/iter-identity.yml
   # Host-bound configuration sessions; public skill workflow bindings stay unchanged.
   - workflows/configure-onboard.yml
   - workflows/configure-explain.yml
   - workflows/configure-change.yml
+  # Private repository-only issue owner-binding prerequisite; no public activation.
+  - workflows/issue-alternatives-repository.yml
   - workflows/validator/configuration-validator.yaml
   - closure.json
   - request.example.json

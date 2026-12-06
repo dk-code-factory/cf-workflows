@@ -1,0 +1,138 @@
+{
+  "application_runtime_qualified": false,
+  "bundle": {
+    "build": {
+      "cli": {
+        "build": {
+          "commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+          "identity": {
+            "environment": {
+              "sha256": "c80872f0265eb69b6aeeb3e33a1c9718b933d1274c9d083b97dfc7b6ed86999a"
+            },
+            "flags": [
+              "build",
+              "-ldflags",
+              "-X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Commit=1f3c991604866064df7b1d4b0d818578b365bd68 -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Dirty=false -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.SourceFingerprint=78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9",
+              "./cmd/agent-workflow"
+            ],
+            "toolchain": {
+              "compile": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283",
+              "go": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b",
+              "link": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe",
+              "settings_sha256": "a0eb6034e857ee34e6864298d59290cdb89c3657486c999640150b7d3448f80e"
+            }
+          },
+          "source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9"
+        },
+        "schema_version": 1,
+        "sha256": "29b2f9afc50844cce9223a0f302dfda3ce18eac031fa2cbd2cfcc6c280595107"
+      },
+      "commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+      "guardians": {
+        "environment_sha256": {
+          "amd64": "173937c1bcdfe17d19c93e142f553a0dccd80519f64d0a02e9826142d0a399bc",
+          "arm64": "64f8c2bd29b8094f955ba30e24332df4367f2504d3bfeb5c5eb7278ca7d77568"
+        },
+        "flags": [
+          "build",
+          "-trimpath",
+          "-buildvcs=false",
+          "-ldflags",
+          "-s -w"
+        ],
+        "machines": {
+          "amd64": 62,
+          "arm64": 183
+        },
+        "target": "./cmd/agent-workflow-guardian",
+        "toolchains": {
+          "amd64": {
+            "settings": {
+              "GOAMD64": "v1",
+              "GOARCH": "amd64",
+              "GOARM64": "",
+              "GOEXPERIMENT": "",
+              "GOFIPS140": "off",
+              "GOOS": "linux",
+              "GOROOT": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64",
+              "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+              "GOVERSION": "go1.27.3"
+            },
+            "tools": {
+              "compiler": {
+                "mode": "0o555",
+                "path_sha256": "26c832da83472b23be39f8ef520486c527c8bce7675043131d1ebd968b83a7b8",
+                "sha256": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283"
+              },
+              "go": {
+                "mode": "0o555",
+                "path_sha256": "19f59bcc5981e33b7d8a29a65eb04f7ca9f323b687f55ad08ae1033c2a6b9fa9",
+                "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+              },
+              "linker": {
+                "mode": "0o555",
+                "path_sha256": "5a06fdaba387f5e3db70ca5efcd4b126a9bf73dad8b109629eed76fbc7a61936",
+                "sha256": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+              }
+            }
+          },
+          "arm64": {
+            "settings": {
+              "GOAMD64": "",
+              "GOARCH": "arm64",
+              "GOARM64": "v8.0",
+              "GOEXPERIMENT": "",
+              "GOFIPS140": "off",
+              "GOOS": "linux",
+              "GOROOT": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64",
+              "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+              "GOVERSION": "go1.27.3"
+            },
+            "tools": {
+              "compiler": {
+                "mode": "0o555",
+                "path_sha256": "26c832da83472b23be39f8ef520486c527c8bce7675043131d1ebd968b83a7b8",
+                "sha256": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283"
+              },
+              "go": {
+                "mode": "0o555",
+                "path_sha256": "19f59bcc5981e33b7d8a29a65eb04f7ca9f323b687f55ad08ae1033c2a6b9fa9",
+                "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+              },
+              "linker": {
+                "mode": "0o555",
+                "path_sha256": "5a06fdaba387f5e3db70ca5efcd4b126a9bf73dad8b109629eed76fbc7a61936",
+                "sha256": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+              }
+            }
+          }
+        }
+      },
+      "source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9"
+    },
+    "schema_version": 1,
+    "sha256": {
+      "agent-workflow": "29b2f9afc50844cce9223a0f302dfda3ce18eac031fa2cbd2cfcc6c280595107",
+      "guardians/checksums.json": "47122f6b7c460c63f0739eddc3ffcc35f472a62288219659df41324c1e3d46eb",
+      "guardians/linux-amd64": "d36ccf7ed64e7ee528afd3cf37512715372bfcd49d6933d23b224d13b3357451",
+      "guardians/linux-arm64": "8b0884250d0ee9de89e5894e00ca2e877856420064286477b0e998d641a9e234"
+    }
+  },
+  "engine_identity": {
+    "commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+    "dirty": "false",
+    "source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9",
+    "version": "0.2.19"
+  },
+  "kind": "current-ci-engine-component-binding-v1",
+  "prerequisites": {
+    "artifact_receipt_sha256": "63aed06bdec05da70e0b0b5ff1f49760d36c7f79f25a0b10bd8a368b2f2f3744",
+    "engine398_submitted_head": "7fa8fd66ed5111a46d928e17271e0081e99d7ca3",
+    "engine404_submitted_head": "dfdd93756ef434b277cd62826886e30244cfc514",
+    "joined_source_commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+    "qualified_runtime": false,
+    "shared_cli_input_sha256": "52c5c5129ecc74d78a025686a45fd5c0f953edb27b1a77e260096e46f4f271d8"
+  },
+  "released": false,
+  "schema_version": 1
+}

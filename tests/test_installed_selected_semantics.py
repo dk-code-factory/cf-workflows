@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 from unittest.mock import patch
 
 from test_admission import Fixture
@@ -162,6 +163,35 @@ class ScriptedPort(IdentityPort):
 
 
 class LocalGuards(Fixture):
+    def test_original_slot_readers_close_on_success_and_malformed_slot(self):
+        scope = {'workspace': str(self.repo), 'request_id': 'original', 'original_root': str(self.roles_root)}
+        transport = SelectedSemanticTransport({'skill': 'dk-pr-fix', 'scope': scope}, object(),
+            install=self.roles_root, roots=self.roots, retained_root=self.base / 'retained',
+            read_asset=lambda name: admission.bootstrap_bytes())
+        _, path = transport._index()
+        index = transport._load_index(path)
+        slot = {'session': {'correlation_key': 'original'}, 'application_request': 'application',
+                'attempted': False, 'run_id': None}
+        index['slots'] = [slot]
+        transport._write_index(path, index)
+        connections, connect = [], sqlite3.connect
+        def tracked(*args, **kwargs):
+            database = connect(*args, **kwargs)
+            connections.append(database)
+            return database
+        with patch('sqlite3.connect', side_effect=tracked):
+            self.assertEqual(transport._selected_slots(), [slot])
+            # Preserve the real index schema/scope but refuse a malformed
+            # original subordinate reservation after the read completes.
+            index['slots'][0]['attempted'] = 'foreign'
+            transport._write_index(path, index)
+            with self.assertRaises(BindingError):
+                transport._selected_slots()
+        self.assertEqual(len(connections), 5)
+        for database in connections:
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed database'):
+                database.execute('SELECT 1')
+
     def test_invalid_or_default_proposal_never_queries_or_finishes(self):
         class Closed:
             def __getattr__(self, name):
@@ -339,7 +369,7 @@ class SelectedChecks:
                 self.assertIsNone(self.transport._question_binding)
         self.assertEqual(self.engine.started, [])
 
-    def test_inherited_validator_results_reuse_and_changed_proposal_invalidate(self):
+    def test_inherited_validator_results_reuse_and_foreign_original_request_refuses(self):
         self.setup_transport()
         ledger = acceptance.Ledger(self.base / 'acceptance.sqlite3')
         self.addCleanup(ledger.close)
@@ -356,11 +386,16 @@ class SelectedChecks:
         self.assertEqual(again['preflight'], 'admitted', again)
         self.assertEqual(len(self.engine.started), 1)
         self.assertTrue(again['reuse']['reused'])
+        # The enclosing request is immutable. A changed original request cannot
+        # reuse this scope or start another validator under its old evidence.
+        before=len(self.engine.components)
         self.request['instructions'] += ' Preserve another exact constraint.'
         changed = self.assess(ledger)
-        self.assertEqual(changed['preflight'], 'admitted', changed)
-        self.assertEqual(len(self.engine.started), 2)
-        self.assertNotEqual(first['admission']['capability_digest'], changed['admission']['capability_digest'])
+        self.assertEqual(changed['preflight'], 'blocked', changed)
+        self.assertEqual(changed['error']['path'], 'selected.scoped_evidence')
+        self.assertEqual(len(self.engine.started), 1)
+        self.assertEqual(len(self.engine.components), before)
+        self.assertIsNone(self.transport._selected_proof)
         self.assert_no_target_effect()
 
     def test_lost_ack_is_lookup_only_and_foreign_configured_or_result_refuses(self):
@@ -440,15 +475,37 @@ class SelectedChecks:
             self.assertEqual(len(self.engine.started), 1)
             self.assert_no_target_effect()
 
-    def test_removed_source_blocks_real_assignment_before_start(self):
+    def test_removed_source_uses_exact_retained_assignment_and_missing_capture_refuses(self):
         self.setup_transport()
         result = self.structural()
         self.assertEqual(result['preflight'], 'semantic_required', result)
+        task = semantic.assignment(result, result['admission']['request_id'], [], acceptance.plan(result, None))
+        expected=validator_binding.validate_inputs(task,self.roots)
         shutil.rmtree(self.skills_root)
-        with self.assertRaisesRegex(admission.AdmissionError, 'missing resource'):
-            task = semantic.assignment(result, result['admission']['request_id'], [], acceptance.plan(result, None))
+        # A complete original structural capture includes the validator's exact
+        # readable bytes. Mutable sources are never consulted after capture.
+        with patch.object(admission,'read_file',wraps=admission.read_file) as reads:
+            observed=self.transport.validator_session(task)
+        self.assertFalse(any(Path(call.args[0])==self.skills_root for call in reads.call_args_list))
+        self.assertEqual(self.engine.started[0]['intent']['inputs'], expected)
+        semantic.check_session(observed,task,set())
+        self.assertEqual(len(self.engine.started),1)
+        self.assert_no_target_effect()
+
+    def test_missing_retained_skill_bytes_refuses_before_first_semantic_start(self):
+        self.setup_transport()
+        result=self.structural()
+        task=semantic.assignment(result,result['admission']['request_id'],[],acceptance.plan(result,None))
+        name=next(name for name in task['readable'] if name.startswith('skill:'))
+        retained=self.transport._selected_record['readables'][name]['relative']
+        path=self.transport.retained_root/retained
+        path.chmod(0o600);path.unlink()
+        # Keep the mutable source present: it cannot replace missing original
+        # captured evidence or permit a fresh semantic attempt.
+        self.assertTrue(self.skills_root.exists())
+        with self.assertRaisesRegex(derived_package.SelectedCaptureMissing,'retained preparation bytes are missing'):
             self.transport.validator_session(task)
-        self.assertEqual(self.engine.started, [])
+        self.assertEqual(self.engine.started,[])
 
 
 class CodexSelected(SelectedChecks, GeneratedCase):

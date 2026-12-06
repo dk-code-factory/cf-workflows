@@ -51,8 +51,16 @@ def dispatch(context, engine, *, retained_root=None):
     admission.resolve_deployment(inputs['deployment'])
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])
+    approver_fields = ('head', 'override') if name == 'dk-pr-approvers' else ()
     split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
-    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields))
+    issue = name in ('dk-issue-alternatives', 'dk-alternatives-review', 'dk-pr-alternatives', 'dk-pr-review-alternatives')
+    issue_fields = ('requirements', 'route') if issue else ()
+    flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()
+    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields, *approver_fields))
+    admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),
+        'entry_inputs', 'flakes selections belong to the execution procedure')
+    admission.require(phase == 'run' or not any(key in entry_inputs for key in approver_fields),
+        'entry_inputs', 'exact approver head and override belong to its execution procedure')
     admission.require(phase == 'run' or not any(key in entry_inputs for key in split_fields),
         'entry_inputs', 'local splitting parameters belong to the execution procedure')
     module_name, named = PROCEDURES[name]
@@ -65,6 +73,24 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     if phase == 'run':
+        if name == 'dk-pr-approvers':
+            from . import installed_approvers
+            return installed_approvers.dispatch(context, engine, retained_root=retained_root)
+        if name == 'dk-pr-review-post':
+            from . import installed_review_post
+            return installed_review_post.dispatch(context, engine, retained_root=retained_root)
+        if name in ('dk-pr-review', 'dk-code-simplify', 'dk-pr-reviewers-run'):
+            from . import installed_review
+            return installed_review.dispatch(context, engine, retained_root=retained_root)
+        if name == 'dk-pr-description':
+            from . import installed_description
+            return installed_description.dispatch(context, engine, retained_root=retained_root)
+        if name == 'dk-ci-flakes':
+            from . import installed_flakes
+            return installed_flakes.dispatch(context, engine, retained_root=retained_root)
+        if name in ('dk-pr-publish', 'dk-ci-approve'):
+            from . import installed_publication
+            return installed_publication.dispatch(context, engine, retained_root=retained_root)
         if name == 'dk-pr-decisions':
             from . import installed_decisions
             return installed_decisions.dispatch(context, engine, retained_root=retained_root)
@@ -74,10 +100,12 @@ def dispatch(context, engine, *, retained_root=None):
         if name in ('dk-commit-split', 'dk-pr-split'):
             from . import installed_splitting
             return installed_splitting.dispatch(context, engine, retained_root=retained_root)
-        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue'), 'target.procedure',
+        admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue', 'dk-issue-alternatives', 'dk-alternatives-review', 'dk-pr-alternatives', 'dk-pr-review-alternatives'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows
         return installed_workflows.dispatch(context, engine, retained_root=retained_root)
+    admission.require(not set(entry_inputs) & {'requirements', 'route'}, 'entry_inputs',
+        'issue execution inputs are supported only by the original run path')
     # No on-disk configuration path or model process is accepted from the caller.
     from .installed_plans import PUBLIC_WORKFLOWS, ProspectiveTransport
     repository_drafting = name in ('dk-commit-message', 'dk-issue') and 'repository' in inputs['request']

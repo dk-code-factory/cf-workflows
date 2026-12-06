@@ -835,81 +835,86 @@ class PackageBuild(unittest.TestCase):
             build_check.main(self.base / 'missing engine', output=self.base)
 
     def test_required_skill_gate_must_pass_before_retaining_output_and_retry_uses_same_path(self):
-        for fault in ('failure', 'timeout'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' retained output')
-                real_run = subprocess.run
-                gates = []
+        self._assert_required_skill_gate_case('failure')
 
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    # Verification really built and checked both package copies,
-                    # but publication-intended output must still be absent.
-                    self.assertFalse(destination.exists())
-                    self.assertEqual(kwargs['env']['CF_SKILL_ENGINE'], str(cli))
-                    self.assertEqual(kwargs['env']['CF_ASSESS_ENGINE'], str(cli))
-                    self.assertEqual(kwargs['env']['CF_CONFIG_ENGINE'], str(cli))
-                    self.assertEqual(kwargs['env']['CF_REVIEW_SKILL_ENGINE'], str(cli))
-                    self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
-                    self.assertTrue(argv[-1].startswith(('test_skill_installation.Specialization.',
-                                                        'test_assessment_engine.EngineFixtures.',
-                                                        'test_configuration_engine.EngineFixtures.',
-                                                        'test_review_skill_installation.ReviewFixtures.',
-                                                        'test_plan_admission_engine.EngineFixtures.',
-                                                        'test_installed_dispatch_engine.InstalledDispatcherEngine',
-                                                        'test_installed_plans_engine.InstalledProspectivePlans',
-                                                        'test_installed_session_engine.InstalledSessionEngine',
-                                                        'test_installed_semantic_engine.InstalledSemanticEngine',
-                                                        'test_installed_configuration_engine.InstalledConfigurationEngine',
-                                                        'tests.test_main_fixture_reports.NativeReports.',
-                                                        'tests.test_installed_main_engine.InstalledMainEngine.')))
-                    gates.append(argv)
-                    if len(gates) == 1:
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
-                    report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
-                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
-                              else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.',
-                                                                                     'test_installed_configuration_engine.', 'tests.test_main_fixture_reports.',
-                                                                                     'tests.test_installed_main_engine.'))
-                              else b'')
-                    return subprocess.CompletedProcess(argv, 0, b'', report)
+    def test_required_skill_gate_timeout_prevents_retaining_output_and_retry_uses_same_path(self):
+        self._assert_required_skill_gate_case('timeout')
 
-                (self.base / 'fixture-controller.json').write_bytes(b'synthetic trusted controller build receipt')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch('tests.test_installed_main_engine.build_controller', return_value=(cli, self.base / 'fixture-controller')), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                    self.assertFalse(destination.exists())
-                    summary = build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 24)
-                self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
-                self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
-                self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
-                self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
-                self.assertEqual(summary['native_plan_fixture_cases'], 11)
-                self.assertEqual(summary['installed_dispatch_tests'], 4)
-                self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
-                self.assertEqual(summary['installed_prospective_tests'], 2)
-                self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
-                self.assertEqual(summary['installed_session_tests'], 2)
-                self.assertEqual(summary['installed_semantic_tests'], 3)
-                self.assertEqual(summary['installed_configuration_tests'], 8)
-                self.assertEqual(summary['installed_session_fixture_cases'], 3)
-                expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
-                build_check.check_output(destination, package.check(expected)['descriptor'], expected)
-                before = build_check.tree(destination)
-                with patch.object(build_check, 'build_cli') as build_cli, \
-                     self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
+    def _assert_required_skill_gate_case(self, fault):
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' retained output')
+            real_run = subprocess.run
+            gates = []
+
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
+                # Verification really built and checked both package copies,
+                # but publication-intended output must still be absent.
+                self.assertFalse(destination.exists())
+                self.assertEqual(kwargs['env']['CF_SKILL_ENGINE'], str(cli))
+                self.assertEqual(kwargs['env']['CF_ASSESS_ENGINE'], str(cli))
+                self.assertEqual(kwargs['env']['CF_CONFIG_ENGINE'], str(cli))
+                self.assertEqual(kwargs['env']['CF_REVIEW_SKILL_ENGINE'], str(cli))
+                self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                self.assertTrue(argv[-1].startswith(('test_skill_installation.Specialization.',
+                                                    'test_assessment_engine.EngineFixtures.',
+                                                    'test_configuration_engine.EngineFixtures.',
+                                                    'test_review_skill_installation.ReviewFixtures.',
+                                                    'test_plan_admission_engine.EngineFixtures.',
+                                                    'test_installed_dispatch_engine.InstalledDispatcherEngine',
+                                                    'test_installed_plans_engine.InstalledProspectivePlans',
+                                                    'test_installed_session_engine.InstalledSessionEngine',
+                                                    'test_installed_semantic_engine.InstalledSemanticEngine',
+                                                    'test_installed_configuration_engine.InstalledConfigurationEngine',
+                                                    'tests.test_main_fixture_reports.NativeReports.',
+                                                    'tests.test_installed_main_engine.InstalledMainEngine.')))
+                gates.append(argv)
+                if len(gates) == 1:
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    return subprocess.CompletedProcess(argv, 1, b'', b'synthetic skill fixture failure')
+                report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                          else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
+                          else b'Ran 1 test in 0.01s\n\nOK\n' if argv[-1].startswith(('test_installed_session_engine.', 'test_installed_semantic_engine.',
+                                                                                 'test_installed_configuration_engine.', 'tests.test_main_fixture_reports.',
+                                                                                 'tests.test_installed_main_engine.'))
+                          else b'')
+                return subprocess.CompletedProcess(argv, 0, b'', report)
+
+            (self.base / 'fixture-controller.json').write_bytes(b'synthetic trusted controller build receipt')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch('tests.test_installed_main_engine.build_controller', return_value=(cli, self.base / 'fixture-controller')), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
                     build_check.main(self.base / 'unused source', output=destination)
-                build_cli.assert_not_called()
-                self.assertEqual(build_check.tree(destination), before)
+                self.assertFalse(destination.exists())
+                summary = build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 24)
+            self.assertEqual(summary['supplied_skill_fixture_cases'], 5)
+            self.assertEqual(summary['internal_assessment_fixture_cases'], 4)
+            self.assertEqual(summary['internal_configuration_fixture_cases'], 4)
+            self.assertEqual(summary['incoming_review_skill_fixture_cases'], 4)
+            self.assertEqual(summary['native_plan_fixture_cases'], 11)
+            self.assertEqual(summary['installed_dispatch_tests'], 4)
+            self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
+            self.assertEqual(summary['installed_prospective_tests'], 2)
+            self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
+            self.assertEqual(summary['installed_session_tests'], 2)
+            self.assertEqual(summary['installed_semantic_tests'], 3)
+            self.assertEqual(summary['installed_configuration_tests'], 8)
+            self.assertEqual(summary['installed_session_fixture_cases'], 3)
+            expected = build_check.runtime_package.stage(self.base / (fault + ' expected staged source'))
+            build_check.check_output(destination, package.check(expected)['descriptor'], expected)
+            before = build_check.tree(destination)
+            with patch.object(build_check, 'build_cli') as build_cli, \
+                 self.assertRaisesRegex(build_check.BuildCheckError, 'output must not exist'):
+                build_check.main(self.base / 'unused source', output=destination)
+            build_cli.assert_not_called()
+            self.assertEqual(build_check.tree(destination), before)
 
     def test_internal_assessment_gate_must_pass_before_output_is_retained(self):
         for fault in ('failure', 'timeout'):

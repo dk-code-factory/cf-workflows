@@ -22,7 +22,34 @@ class _Contract(NamedTuple):
     outputs: tuple
 
 
+PR_ALTERNATIVES = MappingProxyType({'dk-issue-alternatives':'workflows/issue-alternatives.yml',
+    'dk-pr-alternatives':'workflows/pr-alternatives.yml',
+    'dk-alternatives-review':'workflows/alternatives-review.yml',
+    'dk-pr-review-alternatives':'workflows/pr-review-alternatives.yml'})
+
+
 _CONTRACTS = MappingProxyType({
+    'dk-pr-approvers': _Contract('dk-pr-approvers', 'workflows/approvers.yml',
+        ('request', 'head', 'override', 'turns'), (), ('complete', 'selection')),
+    'dk-pr-review-post': _Contract('dk-pr-review-post', 'workflows/review-post.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'clean_review', 'ready', 'provisional')),
+    **{entry: _Contract(entry, workflow, inputs, (), ('complete', 'clean_review', 'ready', 'provisional'))
+       for entry, workflow, inputs in (
+           ('dk-pr-review', 'workflows/review.yml',
+            ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+             'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns')),
+           ('dk-pr-reviewers-run', 'workflows/reviewers-run.yml',
+            ('request', 'reviewers', 'adapters', 'limits', 'permissions', 'ci', 'merge_method',
+             'accounts', 'settings', 'resources', 'turns')),
+           ('dk-code-simplify', 'workflows/code-simplify.yml',
+            ('request', 'simplifier', 'adapters', 'limits', 'permissions', 'ci', 'merge_method',
+             'accounts', 'settings', 'resources', 'turns')))},
+    **{entry:_Contract(entry, workflow,
+        ('request','tasks','finalizers','reviewers','adapters','limits','permissions','ci',
+         'merge_method','accounts','settings','resources','turns'), (),
+        ('complete','ready','provisional')) for entry,workflow in PR_ALTERNATIVES.items()},
     ENTRY: _Contract(ENTRY, WORKFLOW, dk_pr_feedback.INPUTS, (), ('complete', 'provisional')),
     'dk-pr-feedback-address': _Contract('dk-pr-feedback-address', 'workflows/feedback-address.yml',
         dk_pr_feedback.INPUTS + ('validation_commands',), (), ('complete', 'provisional')),
@@ -44,6 +71,21 @@ _CONTRACTS = MappingProxyType({
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
         ('assignment_contract',), ('complete', 'ready', 'provisional', 'clean_review')),
+    'dk-pr-description': _Contract('dk-pr-description', 'workflows/description.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional')),
+    'dk-pr-publish': _Contract('dk-pr-publish', 'workflows/publish.yml',
+        ('request', 'finalizers', 'limits', 'permissions', 'ci', 'merge_method', 'accounts',
+         'settings', 'resources', 'turns'),
+        ('tasks', 'reviewers', 'adapters', 'review_tasks', 'review_reviewers', 'review_adapters'),
+        ('complete', 'ready', 'provisional', 'clean_review')),
+    'dk-ci-flakes': _Contract('dk-ci-flakes', 'workflows/flakes.yml',
+        ('request', 'options', 'targets', 'turns'), (), ('complete', 'result')),
+    'dk-ci-approve': _Contract('dk-ci-approve', 'workflows/ci-approve.yml',
+        ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
+         'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
+        (), ('complete', 'ready', 'provisional', 'clean_review')),
     'dk-pr-decisions': _Contract('dk-pr-decisions', 'workflows/decisions.yml',
         ('request', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits', 'permissions',
          'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns'),
@@ -136,6 +178,24 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow capture identity differs')
     inputs = admission.fields(intent['inputs'], at + '.inputs',
                               selected_contract.required_inputs, selected_contract.optional_inputs)
+    if entry == 'dk-pr-approvers':
+        from . import installed_approvers
+        installed_approvers.check_inputs(inputs)
+    if entry == 'dk-pr-review-post':
+        from . import installed_review_post
+        installed_review_post.check_inputs(inputs)
+    if entry in ('dk-pr-review', 'dk-code-simplify', 'dk-pr-reviewers-run'):
+        from . import installed_review
+        installed_review.check_inputs(entry, inputs)
+    if entry == 'dk-pr-description':
+        from . import installed_description
+        installed_description.check_inputs(inputs)
+    if entry == 'dk-ci-flakes':
+        from . import installed_flakes
+        installed_flakes.check_inputs(inputs)
+    if entry in ('dk-pr-publish', 'dk-ci-approve'):
+        from . import installed_publication
+        installed_publication.check_inputs(entry, inputs)
     if entry == 'dk-pr-decisions':
         from . import installed_decisions
         installed_decisions.check_inputs(inputs)
@@ -145,7 +205,7 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
     if entry in ('dk-commit-split', 'dk-pr-split'):
         from . import installed_splitting
         installed_splitting.check_inputs(entry, inputs)
-    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue'):
+    if entry in ('dk-pr-fix', 'dk-ci', 'dk-commit-message', 'dk-issue', *PR_ALTERNATIVES):
         for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
             admission.require(isinstance(inputs[name], list), at, 'main input must be a list: ' + name)
         for name in ('adapters', 'limits', 'permissions', 'ci', 'settings'):
@@ -154,6 +214,23 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
             type(inputs['turns']) is int and inputs['turns'] > 0 and inputs['resources'] == [] and
             ('assignment_contract' not in inputs or inputs['assignment_contract'] in
              ('legacy', 'cf-initial-assignment-v1')), at, 'invalid main input projection')
+    # Whole-problem entries also retain repository-only ISSUE attempts. Those
+    # use the separately checked nonce/request contract, not the PR preset.
+    if entry in PR_ALTERNATIVES and workflow_path == PR_ALTERNATIVES[entry]:
+        admission.require(type(inputs['settings'].get('alternatives')) is dict, at,
+                          'original PR alternatives settings missing')
+        route=inputs['settings']['alternatives'].get('route')
+        adapter=('issue-alternatives' if entry=='dk-issue-alternatives' or
+            entry=='dk-alternatives-review' and route=='whole-problem' else 'pr-alternatives')
+        admission.require(inputs['tasks']==[adapter] and inputs['finalizers']==inputs['reviewers']==[] and
+            set(inputs['adapters'])=={adapter} and
+            inputs['adapters'][adapter].get('writes') is False and
+            inputs['adapters'][adapter].get('kind')=='alternatives' and
+            inputs['adapters'][adapter].get('definition')=='leaf' and
+            all(type(v) is bool and not v for v in inputs['permissions'].values()) and
+            set(inputs['settings'])=={'alternatives'} and
+            (route in ('whole-problem','branch') if entry=='dk-alternatives-review' else route is None),
+            at,'fixed PR alternatives projection differs or grants write permission')
     if entry == 'dk-ci':
         admission.require(inputs['tasks'] == [{'stage': 'ci'}] and
             inputs['finalizers'] == inputs['reviewers'] == [] and inputs['adapters'] == {} and
@@ -212,7 +289,7 @@ def _issue_contract(entry):
     admission.require(entry in ('dk-issue-alternatives', 'dk-alternatives-review'),
                       'workflow_reservation', 'fixed whole-problem ISSUE contract required')
     return _Contract(entry, 'workflows/issue-alternatives-repository.yml',
-        _CONTRACTS['dk-pr-fix'].required_inputs + ('owner_nonce',), ('assignment_contract',),
+        _CONTRACTS['dk-pr-fix'].required_inputs + ('owner_nonce',), ('assignment_contract', 'entry'),
         ('complete', 'ready', 'provisional', 'analysis'))
 
 
@@ -233,6 +310,8 @@ def _issue_attempt(record, root, scope, *, archive=False):
         inputs['request'] == issue['request_reference'] and
         record['binding']['scope'] == scope,
         'workflow_reservation', 'ISSUE original nonce/request association differs')
+    admission.require(inputs.get('entry', 'dk-issue-alternatives') == scope['skill'],
+        'workflow_reservation', 'original ISSUE entry identity differs')
     # Reuse the existing main input type checks; no new arbitrary input schema.
     for name in ('tasks', 'finalizers', 'reviewers', 'accounts', 'resources'):
         admission.require(isinstance(inputs[name], list), 'workflow_reservation', 'ISSUE list input differs')

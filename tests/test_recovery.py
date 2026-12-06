@@ -233,14 +233,16 @@ class Catalog(unittest.TestCase):
         _, index = port._index()
         port._load_index(index)
         paths['installed_semantic'] = index
-        self.assertEqual(set(paths), set(recovery.STORES))
+        # Issue scratch requires genuine O1/O2 ownership; its table/purpose and
+        # classifier checks live in PublicRecoveryAdmission, never a schema-only owner fixture.
+        self.assertEqual(set(paths), set(recovery.STORES) - {'issue_assessment'})
         for name, path in paths.items():
             with self.subTest(store=name):
                 self.assertEqual(self.tables(path), set(recovery.STORES[name]['tables']))
                 relative = path.relative_to(suite).as_posix()
                 self.assertEqual(recovery.classify(relative), ('store', name))
                 self.assertEqual(recovery.check_store(path, name), recovery.STORES[name]['version'])
-        self.assertEqual(set(recovery.audit(suite)['stores'].values()), set(recovery.STORES))
+        self.assertEqual(set(recovery.audit(suite)['stores'].values()), set(recovery.STORES) - {'issue_assessment'})
         # A derived copy (an extra table) is not retained state.
         db = sqlite3.connect(paths['decisions'])
         db.execute('CREATE TABLE transcripts (body TEXT)')
@@ -254,7 +256,7 @@ class Catalog(unittest.TestCase):
             self.assertTrue(set(stores) <= set(recovery.STORES), row)
         # Each store a delivered row retains is exercised by a recovery scenario below.
         covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
-                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry'}
+                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry', 'issue_assessment'}
         self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
         self.assertEqual(covered, set(recovery.STORES))
 

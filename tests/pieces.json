@@ -3171,6 +3171,15 @@
       "requires_engine": false
     },
     {
+      "id": "package-build-required-skill-gate-timeout-prevents-retaining-output-and-retry-uses-same-path",
+      "tier": "unit",
+      "selectors": [
+        "test_package.PackageBuild.test_required_skill_gate_timeout_prevents_retaining_output_and_retry_uses_same_path"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "package-build-unconfigured-toolchain-operations-fail",
       "tier": "unit",
       "selectors": [
@@ -5528,6 +5537,874 @@
       "requires_engine": true
     },
     {
+      "id": "issue-assessment-finalization",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_alternatives_execution.AssessmentFinalization"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-owner",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_owner.OriginalOwner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-owner-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_original_owner.CompatibilityOwner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_completed_public_original_backup_restore_reuses_all_original_evidence"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-foreign-terminal-projection-cannot-complete-the-public-result",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_foreign_terminal_projection_cannot_complete_the_public_result"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-lost-response-preserves-one-original-and-completed-work-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_lost_response_preserves_one_original_and_completed_work_before_lookup"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-missing-requirements-custom-prompts-pr-and-write-requests-refuse-before-start",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_missing_requirements_custom_prompts_pr_and_write_requests_refuse_before_start"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-public-path-runs-original-full-walk-and-retains-disposal-hold",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_public_path_runs_original_full_walk_and_retains_disposal_hold"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-relocated-host-imports-original-procedure-from-the-shipped-closure",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_relocated_host_imports_original_procedure_from_the_shipped_closure"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-root-projects-the-genuine-terminal-object-through-the-original-child-output",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue.test_root_projects_the_genuine_terminal_object_through_the_original_child_output"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-branch-or-missing-route-is-not-inferred-as-whole-problem",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicCompatibility.test_branch_or_missing_route_is_not_inferred_as_whole_problem"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-execution-own-entry-whole-problem-delegate-original-walk-and-reentry",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicCompatibility.test_own_entry_whole_problem_delegate_original_walk_and_reentry"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_assessment_requires_original_bound_owner_and_repository_subject"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-extra-assessment-table-and-nonprivate-directory-refuse-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_extra_assessment_table_and_nonprivate_directory_refuse_retention"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-original-owned-assessment-tables-classifier-and-purposes-are-complete",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_original_owned_assessment_tables_classifier_and_purposes_are_complete"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment-uncertain-original-owner-and-unowned-scratch-cannot-be-adopted",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission.test_uncertain_original_owner_and_unowned_scratch_cannot_be_adopted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-partial-restore-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery.test_copied_directories_without_suite_restore_authority_cannot_resume",
+        "test_issue_public_execution.PublicPartialRecovery.test_lost_helper_uncertainty_is_retained_and_restore_operation_is_not_public",
+        "test_issue_public_execution.PublicPartialRecovery.test_partial_original_restore_resumes_writer_without_repeating_completed_stages",
+        "test_issue_public_execution.PublicPartialRecovery.test_repeated_verified_restore_appends_one_authority_chain_and_preserves_open_claim"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-expired-or-foreign-carrier-rejects-before-issue-scratch-or-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_expired_or_foreign_carrier_rejects_before_issue_scratch_or_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-expiry-rolls-back-the-helper-result-and-retains-original-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_expiry_rolls_back_the_helper_result_and_retains_original_uncertainty"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-git-descendants-are-terminated-within-the-existing-original-caller-end",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_git_descendants_are_terminated_within_the_existing_original_caller_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-git-fixture-setup-delay-precedes-the-original-command-end",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_git_fixture_setup_delay_precedes_the_original_command_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-private-carrier-clips-every-authenticated-read-and-stays-out-of-payload",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_private_carrier_clips_every_authenticated_read_and_stays_out_of_payload"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline-sqlite-wait-uses-original-end-and-cannot-renew-it",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline.test_sqlite_wait_uses_original_end_and_cannot_renew_it"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "alternatives-native-stage-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_stage_agents.AlternativesStageAgents",
+        "test_alternatives_stage_agents.BoundStageAssignment"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-decisions-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-plain-english-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-ste-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-supporting-terminal-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decisions_engine.SupportingRootObservation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-commit-split-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-pr-split-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
+        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-commit-split-rewrite-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
+        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-pr-split-manual-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "splitting-closed-remote-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_remote_boundary.ClosedRemote"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-ci-image-content",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentImageContent"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-image-source-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_image.CurrentImageContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-public-ci-claude-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-configured-exception",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-five-cycle-failure",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-codex-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-ci-engine-artifact-binding",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_image.CurrentEngineArtifact"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-caller-deadline-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_image.CurrentCallerDeadlineContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "public-reply-full-helper-source",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_reply_full.FullReplyHelper",
+        "test_public_entry_reply_full.FullReplyServiceContract"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-reply-full-image-producer",
+      "tier": "component",
+      "selectors": [
+        "test_public_reply_image.ReplyFullImageProduction"
+      ],
+      "timeout_seconds": 150,
+      "requires_engine": true
+    },
+    {
+      "id": "public-feedback-terminal-source-preparation",
+      "tier": "unit",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_read_claude_terminal_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-reply-codex-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_codex_terminal_exact_reply_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-reply-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_claude_terminal_exact_reply_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_cancelled_changed_wait_preserves_original_for_later_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-changed-end-or-cancellation-does-not-receive-another-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_changed_end_or_cancellation_does_not_receive_another_wait"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-consumed-gate-history-does-not-end-active-wait",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_consumed_gate_history_does_not_end_active_wait"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-failed-wait-preserves-original-attempt-for-lookup-without-new-start",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_failed_wait_preserves_original_attempt_for_lookup_without_new_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-historical-bridge-without-wait-preserves-status-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_historical_bridge_without_wait_preserves_status_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-intermediate-changes-wait-until-terminal-then-read-result-independently",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_intermediate_changes_wait_until_terminal_then_read_result_independently"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-later-foreign-status-or-gate-refuses-before-result",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_later_foreign_status_or_gate_refuses_before_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-pending-input-returns-promptly-and-keeps-final-result-and-gate-checks",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_pending_input_returns_promptly_and_keeps_final_result_and_gate_checks"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-quiescent-root-does-not-wait-for-another-change",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_quiescent_root_does_not_wait_for_another_change"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-terminal-wait-does-not-replace-independent-result-validation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_terminal_wait_does_not_replace_independent_result_validation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-unchanged-wait-expires-at-same-original-end-without-result-or-restart",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_unchanged_wait_expires_at_same_original_end_without_result_or_restart"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-wait-observation-cannot-replace-the-original-identity-or-run",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_wait_observation_cannot_replace_the_original_identity_or_run"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-caller-owned-wait-wait-uses-only-the-original-workflow-and-run-then-reads-result",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_wait.WorkflowWait.test_wait_uses_only_the_original_workflow_and_run_then_reads_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_initial_observation.FirstObservation.test_absent_reconciliation_stays_uncertain_without_second_start_or_status",
+        "test_installed_workflow_initial_observation.FirstObservation.test_both_observation_overrides_preserve_once_checks_and_refusals",
+        "test_installed_workflow_initial_observation.FirstObservation.test_first_status_or_final_gate_identity_refusal_never_becomes_pending",
+        "test_installed_workflow_initial_observation.FirstObservation.test_lost_admission_ack_preserves_attempted_original_and_lookup_never_starts",
+        "test_installed_workflow_initial_observation.FirstObservation.test_new_root_and_discarded_response_lookup_return_pending_for_same_original"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_workflow_initial_observation.FirstObservation.test_once_cancellation_propagates_and_leaves_one_original_attempt",
+        "test_installed_workflow_initial_observation.FirstObservation.test_once_final_gate_identity_refuses_after_independent_result",
+        "test_installed_workflow_initial_observation.FirstObservation.test_reconciled_pending_lookup_rejects_foreign_status_result_and_gate",
+        "test_installed_workflow_initial_observation.FirstObservation.test_reconciliation_cancellation_and_expired_end_never_become_pending",
+        "test_installed_workflow_initial_observation.FirstObservation.test_terminal_once_observation_still_reads_independent_result"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-workflow-first-observation-controller",
+      "tier": "component",
+      "selectors": [
+        "test_first_observation_controller.FirstObservationController"
+      ],
+      "timeout_seconds": 45,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-workflow-first-observation-fixture",
+      "tier": "unit",
+      "selectors": [
+        "test_first_observation_fixture_contract.PlaintextProbeContract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-partial-restore-authority-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_failure_before_authority_publication_rolls_back_all_targets",
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_proof_cannot_substitute_another_physical_directory_or_root",
+        "test_issue_public_execution.PublicPartialRecovery.test_restored_writer_holds_terminal_gate_while_public_disposal_is_held",
+        "test_issue_public_execution.PublicPartialRecovery.test_uncertain_restore_journal_cannot_authorize_a_writer"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-publication-original-presets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication.PublicPublication.test_changes_preserve_original_exact_grants_and_nullable_clean_review",
+        "test_installed_publication.PublicPublication.test_each_original_lost_ack_restore_is_lookup_only_before_mutable_preflight",
+        "test_installed_publication.PublicPublication.test_foreign_retained_preset_or_permission_refuses_before_original_lookup",
+        "test_installed_publication.PublicPublication.test_missing_mixed_foreign_authority_and_selection_overrides_refuse_before_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_changed_original_inputs_or_retained_scan_refuse_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-generated-codex-and-claude-envelopes-retain-original-scan",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_generated_codex_and_claude_envelopes_retain_original_scan"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-invalid-original-options-selections-custom-inputs-and-authority-refuse-before-start",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_invalid_original_options_selections_custom_inputs_and_authority_refuse_before_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-lost-ack-backup-restore-reuses-original-before-mutable-scan-preflight",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_lost_ack_backup_restore_reuses_original_before_mutable_scan_preflight"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-missing-evidence-settles-as-original-blocker-without-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_missing_evidence_settles_as_original_blocker_without_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-original-scan-options-targets-and-distinct-outputs-are-retained",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_original_scan_options_targets_and_distinct_outputs_are_retained"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-outputs-cannot-invent-readiness-verification-or-waiver",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_outputs_cannot_invent_readiness_verification_or_waiver"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-repository-target-needs-no-fabricated-pr-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_repository_target_needs_no_fabricated_pr_identity"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-flakes-original-presets-saved-page-is-original-unverified-selection-without-scan-options",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flakes.PublicFlakes.test_saved_page_is_original_unverified_selection_without_scan_options"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_incoming_default_retains_feedback_review_simplification_and_original_attempt",
+        "test_installed_review.PublicReview.test_incoming_review_retains_only_its_original_explicit_publication_grant"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-simplification-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_simplification_original_options_select_only_one_bundled_reviewer"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-reviewers-run-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_selected_reviewers_preserve_parallel_repeated_occurrences_and_scheduling"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-public-recovery-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review.PublicReview.test_all_originals_restore_lookup_only_before_current_configuration",
+        "test_installed_review.PublicReview.test_foreign_writes_authority_custom_adapters_and_presets_refuse",
+        "test_installed_review.PublicReview.test_result_types_and_entry_authority_injuries_refuse",
+        "test_installed_review.PublicReview.test_read_only_entries_never_confer_readiness_or_simplifier_ordinary_coverage",
+        "test_installed_review.PublicReview.test_generated_hosts_have_each_original_wrapper_and_reentry"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-post-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_post.PublicReviewPost"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-approvers-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approvers.PublicApprovers.test_original_exact_override_and_head_are_the_only_workflow_inputs",
+        "test_installed_approvers.PublicApprovers.test_explicit_empty_override_stays_empty_and_discovery_is_distinct",
+        "test_installed_approvers.PublicApprovers.test_discovery_does_not_fabricate_an_override_or_request_reviews",
+        "test_installed_approvers.PublicApprovers.test_default_missing_head_foreign_options_controls_or_authority_refuse",
+        "test_installed_approvers.PublicApprovers.test_lost_start_and_restore_use_original_before_current_definition",
+        "test_installed_approvers.PublicApprovers.test_foreign_selection_identity_or_authority_never_becomes_result",
+        "test_installed_approvers.PublicApprovers.test_generated_hosts_use_original_read_only_approvers_wrapper"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-approvers-explicit-override-helper",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approvers.PublicApprovers.test_public_explicit_override_runs_actual_helper_procedure_without_identity_reads_or_native"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-fixture-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description_engine.DescriptionFixtureIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_description_engine.InstalledDescriptionEngine.test_codex_original_description_native_result_and_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-description-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_description_engine.InstalledDescriptionEngine.test_claude_original_description_native_result_and_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "supporting-public-runtime-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_supporting_public_fixture.SourceControls",
+        "test_supporting_public_fixture.ClosedWorld"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-post-authorized-helper-join",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_post.PublicReviewPostHelperJoin"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-publication-original-presets-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication.PublicPublication.test_ci_approval_keeps_complete_incoming_review_and_own_permission_only",
+        "test_installed_publication.PublicPublication.test_inconsistent_original_output_types_are_blocked",
+        "test_installed_publication.PublicPublication.test_merge_uses_original_review_layout_and_only_separate_bridge_grant",
+        "test_installed_publication.PublicPublication.test_original_typed_outputs_and_generated_hosts_preserve_each_selected_entry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-preparation-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_preparation.SelectedPreparationGuards"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-preparation-codex",
+      "tier": "component",
+      "selectors": [
+        "test_selected_preparation_component.SelectedPreparation.test_codex_original_compiler_and_assignment_join_authenticated_controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-mounted-preparation-claude-child",
+      "tier": "component",
+      "selectors": [
+        "test_selected_preparation_component.SelectedPreparation.test_claude_child_original_compiler_and_assignment_join_authenticated_controls"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [
@@ -5620,6 +6497,330 @@
         "test_recovery_implicit_parents.ImplicitParents"
       ],
       "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description.PublicDescription"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-description-generated-hosts",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_description.GeneratedDescription"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-authenticated-codex",
+      "tier": "component",
+      "selectors": [
+        "test_selected_authenticated_component.SelectedAuthenticated.test_codex_source_controls_original_owner_and_refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-authenticated-claude-child",
+      "tier": "component",
+      "selectors": [
+        "test_selected_authenticated_component.SelectedAuthenticated.test_claude_read_child_source_controls_original_owner_and_refusals"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-controlled-source",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_source.SelectedSource"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-controlled-source-configured",
+      "tier": "component",
+      "selectors": [
+        "test_selected_source_component.SelectedSourceConfigured"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-native-terminal-handle-decoder",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_native_handles.NativeHandleDecoder"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-fixed-inline-graph-has-literal-hold-no-input-activation-or-generic-privilege",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-new-writer-is-excluded-during-engine-close-and-readonly-hooks-never-mutate",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_new_writer_is_excluded_during_engine_close_and_readonly_hooks_never_mutate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-generic-helper-context-and-caller-selected-handle-inputs-refuse-before-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-lost-response-keeps-intent-history-and-reconciles-read-only-before-capturing",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-branch",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.BranchPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-manual",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.ManualPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-compatibility",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.CompatibilityPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "pr-alternatives-public-optional-pr",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_public.WholeProblemPR"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "iter-original-identity-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_iter_identity.IterIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-review-family-fixture-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_engine.ReviewFixtureIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-incoming-review-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_incoming_review_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-incoming-review-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_incoming_review_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-simplification-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_simplification_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-simplification-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_simplification_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-selected-reviewers-codex-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_codex_selected_reviewers_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-selected-reviewers-claude-recorded-engine",
+      "tier": "component",
+      "selectors": [
+        "test_installed_review_engine.InstalledReviewEngine.test_claude_selected_reviewers_original_native_verifier_and_restore"
+      ],
+      "timeout_seconds": 600,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-finalized-disposition-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_closed_private_authority_and_unregistered_public_operation"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-owner-change-after-prepared-intent-preserves-all-remaining-original-files",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_owner_change_after_prepared_intent_preserves_all_remaining_original_files"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-pending-intent-restores-under-append-only-authority-then-disposes-without-reminting",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-uncertain-intent-survives-authorized-restore-without-rebinding-original-marker",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_uncertain_intent_survives_authorized_restore_without_rebinding_original_marker"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-preparation-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-native-finalizer-success-label-cannot-replace-joined-cleanup-or-an-actual-accepted-session",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_success_label_cannot_replace_joined_cleanup_or_an_actual_accepted_session"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-history",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_rejected_partial_result_remains_historical_after_safe_disposition"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-reentry",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_success_removes_only_owned_scratch_and_reentry_rechecks_terminal_evidence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-uncertain-terminal-or-lost-authenticated-read-never-prepares-or-unlinks",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_uncertain_terminal_or_lost_authenticated_read_never_prepares_or_unlinks"
+      ],
+      "timeout_seconds": 10,
       "requires_engine": false
     }
   ]

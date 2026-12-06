@@ -333,6 +333,10 @@ class FeedbackBoundary(Leaf):
             'sha256': digest(image_receipt_path.read_bytes()), 'image_id': self.public_fixture().IMAGE_ID, 'image_reference': self.image}
         return image_receipt, context
 
+    def engine_identity(self):
+        return {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
+                'source_fingerprint': self.public_fixture().ENGINE_FINGERPRINT}
+
     def prepare(self):
         # This dependency is intentionally explicit. No old CLI/no-guardian or
         # cross-worktree module fallback is permitted before F03c0 is present.
@@ -343,8 +347,7 @@ class FeedbackBoundary(Leaf):
                               digest(Path(os.environ['CF_PLAN_ENGINE']).resolve().read_bytes()))
         actual = self.command('version', limit=3)
         self.case.assertEqual({k: actual[k] for k in ('commit', 'version', 'dirty', 'source_fingerprint')},
-            {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
-             'source_fingerprint': self.public_fixture().ENGINE_FINGERPRINT})
+            self.engine_identity())
         self.receipt.update(source=runner.source_identity(Path(__file__).resolve().parents[1]),
             helper_sha256=digest(Path(__file__).read_bytes()),
             fixture_helper_sha256=digest(Path(self.public_fixture().__file__).read_bytes()),
@@ -426,7 +429,7 @@ class FeedbackBoundary(Leaf):
         until = time.monotonic() + self.budget(3)
         while True:
             try:
-                self.owned_get('/health', {'version': 1, 'engine_version': '0.2.15'})
+                self.owned_get('/health', {'version': 1, 'engine_version': self.engine_identity()['version']})
                 break
             except FileNotFoundError:
                 if time.monotonic() >= until:

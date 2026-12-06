@@ -1,0 +1,182 @@
+# Fixed repository-only original path. Retain the original owner before the full
+# alternatives Walk. Assessment disposal is held pending native handle closure.
+name: Compare the whole issue without a pull request
+persistent-state:
+  ledger:
+    mount-target: /cf-workflows-state
+'on':
+  workflow_call:
+    inputs:
+      request:
+        type: string
+        required: true
+      tasks:
+        type: array
+        default:
+        - issue-alternatives
+      finalizers:
+        type: array
+        default: []
+      reviewers:
+        type: array
+        default: []
+      adapters:
+        type: object
+        default:
+          issue-alternatives:
+            kind: alternatives
+            writes: false
+            definition: leaf
+            assignment: Perform only the assigned alternatives stage for the whole
+              problem stated by the issue requirements, with an existing pull request
+              as an optional candidate. Estimate every option against the pinned target
+              revision. Return the stage contract with source evidence; do not edit,
+              commit or publish.
+            checklist:
+            - id: assignment
+              text: Perform the assigned stage only, from the issue requirements.
+            - id: evidence
+              text: Cite requirement sources and repository files for every claim.
+            - id: scope
+              text: A selection grants no edit or publication permission.
+      limits:
+        type: object
+        default:
+          review_cycles: 5
+          retries_per_task: 1
+          ci_repairs_per_cycle: 5
+          ci_reruns_per_head: 3
+          max_parallel_reviewers: 0
+      permissions:
+        type: object
+        default: {}
+      ci:
+        type: object
+        default:
+          timeout_seconds: 1800
+      merge_method:
+        type: string
+        default: merge
+      accounts:
+        type: array
+        default: []
+      settings:
+        type: object
+        default: {}
+      resources:
+        type: array
+        default: []
+      turns:
+        type: number
+        default: 8
+      owner_nonce:
+        type: string
+        required: true
+      entry:
+        type: string
+        default: dk-issue-alternatives
+      assignment_contract:
+        type: string
+        default: legacy
+    secrets:
+      github_token:
+        required: true
+    outputs:
+      complete:
+        value: ${{ jobs.analysis.outputs.result.complete }}
+      ready:
+        value: ${{ false }}
+      provisional:
+        value: ${{ false }}
+      analysis:
+        value: ${{ jobs.analysis.outputs.result.terminal }}
+jobs:
+  request:
+    uses: workflows/helper.yml
+    with:
+      operation: issue_alternatives_snapshot_request
+      payload:
+        request: ${{ inputs.request }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  prepare:
+    needs:
+    - request
+    uses: workflows/helper.yml
+    with:
+      operation: prepare_issue
+      payload:
+        snapshot: ${{ needs.request.outputs.result.snapshot }}
+        controls:
+          assignment_contract: ${{ inputs.assignment_contract }}
+          tasks: ${{ inputs.tasks }}
+          finalizers: ${{ inputs.finalizers }}
+          reviewers: ${{ inputs.reviewers }}
+          adapters: ${{ inputs.adapters }}
+          limits: ${{ inputs.limits }}
+          ci: ${{ inputs.ci }}
+          merge_method: ${{ inputs.merge_method }}
+          accounts: ${{ inputs.accounts }}
+          settings: ${{ inputs.settings }}
+          resources: ${{ inputs.resources }}
+          turns: ${{ inputs.turns }}
+          mode: review
+          entry: ${{ inputs.entry }}
+          permissions: {}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  owner:
+    needs:
+    - prepare
+    uses: workflows/helper.yml
+    with:
+      operation: issue_alternatives_bind_owner
+      payload:
+        plan: ${{ needs.prepare.outputs.result.plan }}
+        owner_nonce: ${{ inputs.owner_nonce }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  analysis:
+    needs:
+    - prepare
+    - owner
+    uses: workflows/alternatives.yml
+    with:
+      plan: ${{ needs.prepare.outputs.result.plan }}
+      task: ${{ needs.prepare.outputs.result.task }}
+      turns: ${{ inputs.turns }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  finalize_assessments:
+    # COMPONENT HOLD: source preparation only. Enable only after the genuine
+    # original-scope close/join and issue consumer tuple are qualified together.
+    if: ${{ false }}
+    needs: [analysis]
+    container:
+      files: [helpers/, agents/, native.yml]
+    steps:
+    - id: finalize
+      argv: [python3, -B, /actions/helpers/action.py, invoke]
+      protocol: action-v1
+      effect: external_mutation
+      caller-deadline: original-context-v1
+      native-handles: close-direct-needs-v1
+      input-schema:
+        type: object
+        properties:
+          operation:
+            type: string
+          payload:
+            type: object
+        required: [operation, payload]
+        additionalProperties: false
+      output-schema:
+        type: object
+      input:
+        operation: issue_alternatives_finalize
+        payload:
+          plan: ${{ needs.analysis.outputs.plan }}
+          task: ${{ needs.analysis.outputs.task }}
+          terminal: ${{ needs.analysis.outputs.result.terminal }}
+      env:
+        CF_WORKFLOWS_STATE: /cf-workflows-state

@@ -102,6 +102,7 @@ def validate_plan(root, plan, execution):
             or plan.get('resources') != current['capture']['resource_digests']
             or plan.get('settings') != current['controls'].get('settings', {})
             or not isinstance(tasks, list) or len(tasks) != 1 or tasks[0].get('kind') != 'alternatives'
+            or tasks[0].get('stage_definitions') != alternatives.stage_definitions()
             or tasks[0].get('writes') is not False or tasks[0].get('definition_digest') != definitions[tasks[0]['definition']]
             or tasks[0].get('implementation') != digest(plan['helper_manifest'])
             or tasks[0].get('runtime_fingerprint') != execution
@@ -120,7 +121,10 @@ def validate_plan(root, plan, execution):
 def prepare_issue(root, request, controls, execution):
     from .prepare import prepare
     value = subject(root, request, controls, execution)
-    return prepare(root, request, controls, execution, issue_subject=value)
+    result = prepare(root, request, controls, execution, issue_subject=value)
+    # The fixed original occurrence is exported directly: engine expressions
+    # select object fields and deliberately do not interpret array indexes.
+    return {**result, 'task': result['stages'][0]['alternatives']}
 
 
 # Exact current core application tables. No extra schema or issue state store.
@@ -171,35 +175,61 @@ _FILES = frozenset({'issue.alignment.sqlite', 'issue.alignment.sqlite-wal',
                     'issue.alignment.sqlite-shm', 'issue.alignment.sqlite-journal'})
 
 
-def original_owner(root, ledger, plan, envelope):
+BIND_OWNER = 'issue_alternatives_bind_owner'
+
+
+def _owner_envelope(envelope, operations):
     from . import runtime_controls as runtime
+    runtime._keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint', 'caller_deadline'))
+    if 'caller_deadline' in envelope:
+        runtime.caller_deadline(envelope)
+    runtime._require(envelope['protocol'] == 'action-v1' and envelope['phase'] in
+                     ('bindings', 'execute', 'reconcile', 'validate_checkpoint'))
+    runtime._keys(envelope['input'], ('operation', 'payload'))
+    runtime._require(envelope['input']['operation'] in operations and type(envelope['input']['payload']) is dict)
+    context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
+    runtime._keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation',
+                           'operation_key', 'execution_fingerprint'), ('credential_refs',))
+    runtime._require(type(context['run_id']) is str and runtime._RUN.fullmatch(context['run_id']))
+    for key in ('attempt_id', 'operation_key'):
+        runtime._text(context[key])
+    runtime._require(context['job_id'] == 'action' and context['step_id'] == 'action')
+    for key in ('iteration', 'attempt', 'generation'):
+        runtime._integer(context[key])
+    runtime._sha(context['execution_fingerprint'])
+    if 'credential_refs' in context:
+        runtime._text(context['credential_refs'])
+    runtime._keys(owner, ('run_id', 'generation'))
+    runtime._require(type(owner['run_id']) is str and runtime._RUN.fullmatch(owner['run_id']))
+    runtime._integer(owner['generation'], 1)
+    runtime._keys(descriptor, ('socket', 'token'), ('group',))
+    runtime._require(descriptor['socket'] == '/engine-task-state/rpc.sock' and type(descriptor['token']) is str
+                     and re.fullmatch(r'[a-f0-9]{64}', descriptor['token']))
+    if 'group' in descriptor:
+        runtime._text(descriptor['group'])
+    return context, owner, descriptor
+
+
+def original_owner(root, ledger, plan, envelope):
+    from . import runtime_controls as runtime, issue_deadline
     import time
     try:
-        runtime._keys(envelope, ('protocol', 'phase', 'context', 'runtime_owner', 'input', 'task_state'), ('checkpoint',))
-        runtime._require(envelope['protocol'] == 'action-v1' and envelope['phase'] in
-                         ('bindings', 'execute', 'reconcile', 'validate_checkpoint'))
-        runtime._keys(envelope['input'], ('operation', 'payload'))
-        runtime._require(envelope['input']['operation'] in OPERATIONS and type(envelope['input']['payload']) is dict)
-        context, owner, descriptor = envelope['context'], envelope['runtime_owner'], envelope['task_state']
-        runtime._keys(context, ('run_id', 'job_id', 'step_id', 'iteration', 'attempt_id', 'attempt', 'generation',
-                               'operation_key', 'execution_fingerprint'), ('credential_refs',))
-        runtime._require(type(context['run_id']) is str and runtime._RUN.fullmatch(context['run_id']))
-        for key in ('attempt_id', 'operation_key'):
-            runtime._text(context[key])
-        runtime._require(context['job_id'] == 'action' and context['step_id'] == 'action')
-        for key in ('iteration', 'attempt', 'generation'):
-            runtime._integer(context[key])
-        runtime._sha(context['execution_fingerprint'])
-        if 'credential_refs' in context:
-            runtime._text(context['credential_refs'])
-        runtime._keys(owner, ('run_id', 'generation'))
-        runtime._require(type(owner['run_id']) is str and runtime._RUN.fullmatch(owner['run_id']))
-        runtime._integer(owner['generation'], 1)
-        runtime._keys(descriptor, ('socket', 'token'), ('group',))
-        runtime._require(descriptor['socket'] == '/engine-task-state/rpc.sock' and type(descriptor['token']) is str
-                         and re.fullmatch(r'[a-f0-9]{64}', descriptor['token']))
-        if 'group' in descriptor:
-            runtime._text(descriptor['group'])
+        context, owner, descriptor = _owner_envelope(envelope, OPERATIONS)
+        expected, reference = retained_original_owner(root, ledger, plan)
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
+        runtime._current(current, context, owner, envelope['phase'])
+        if any(expected[key] != current[key] for key in
+               ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
+            raise ValueError('original owner association differs')
+        return expected, reference
+    except (KeyError, TypeError):
+        raise ValueError('invalid original owner envelope') from None
+
+
+def retained_original_owner(root, ledger, plan):
+    """The immutable O2 artifact; an authenticated current-run join is still required."""
+    from . import runtime_controls as runtime
+    try:
         row = ledger.db.execute('SELECT * FROM operations WHERE id=?',
                                 (digest(['issue_original_owner', plan['fingerprint']]),)).fetchone()
         if row is None or row['kind'] != 'issue_original_owner' or row['state'] != 'complete':
@@ -215,14 +245,160 @@ def original_owner(root, ledger, plan, envelope):
                          and expected['occurrence'] == alternatives.occurrence(plan)['id']
                          and expected['execution_fingerprint'] == plan['execution_fingerprint']
                          and row['input'] == digest(expected))
-        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + 2)
-        runtime._current(current, context, owner, envelope['phase'])
-        if any(expected[key] != current[key] for key in
-               ('root_run_id', 'native_plan_identity', 'package', 'provenance')):
-            raise ValueError('original owner association differs')
         return expected, row['result']
     except (KeyError, TypeError):
         raise ValueError('invalid original owner envelope') from None
+
+
+def _owner_capture(root, plan, inputs, envelope):
+    """Join the before-send original journal to the authenticated original root."""
+    from . import issue_original as records, runtime_controls as runtime, issue_deadline
+    from .core import state_directory
+    import time
+    try:
+        records.fields(inputs, ('plan', 'owner_nonce'))
+        records.sha(inputs['owner_nonce'])
+        context, runtime_owner, descriptor = _owner_envelope(envelope, (BIND_OWNER,))
+        current = runtime._rpc(descriptor, {'operation': 'get_current_run'}, time.monotonic() + issue_deadline.remaining(2))
+        runtime._current(current, context, runtime_owner, envelope['phase'])
+        namespace = state_directory(root)
+        relative = 'issue-original-attempts/' + inputs['owner_nonce'] + '.json'
+        original = records.read(namespace, relative)
+        scope = records.journal(original)
+        records.require(original['attempted'] is True, 'original start has not been attempted')
+        part, binding = original['issue'], original['binding']
+        records.require(part['nonce'] == inputs['owner_nonce'] and
+            part['logical_run'] == plan['logical_run'] and
+            part['request_document_sha256'] == digest(plan['issue_request']),
+            'original issue plan/request/nonce differs')
+        raw = records.content(namespace, part['request_reference'])
+        records.require(hashlib.sha256(raw).hexdigest() == part['request_document_sha256'] and
+            records.read(namespace, part['request_reference']) == plan['issue_request'],
+            'original request bytes differ')
+        workflow = records.fields(original['workflow'], ('intent', 'expected_pure_identity', 'expected_identity'))
+        intent = records.fields(workflow['intent'], ('scope', 'derived_root', 'derived_digest', 'inputs', 'secret_refs'))
+        records.require(intent['scope'] == scope and
+            binding['workflow'] == {key: value for key, value in workflow.items() if key != 'expected_identity'} and
+            intent['derived_digest'] == binding['identity']['digest'] and
+            intent['secret_refs'] == {'github_token': 'CF_WORKFLOWS_GITHUB_TOKEN'},
+            'original workflow capture differs')
+        records.absolute(intent['derived_root'])
+        package_key = digest({'source': scope['original_digest'], 'host': scope['host_digest'],
+                             'skill': scope['skill'], 'target': records.TARGET})
+        suffix = Path('installed-sessions') / records.key(scope) / 'packages' / package_key
+        records.require(Path(intent['derived_root']).parts[-len(suffix.parts):] == suffix.parts,
+                        'original captured package coordinate differs')
+        input_fields = ('request', 'owner_nonce', 'tasks', 'finalizers', 'reviewers', 'adapters', 'limits',
+                        'permissions', 'ci', 'merge_method', 'accounts', 'settings', 'resources', 'turns')
+        captured = records.fields(intent['inputs'], input_fields + tuple(
+            key for key in ('assignment_contract', 'entry') if key in intent['inputs']))
+        records.require(captured['request'] == part['request_reference'] and
+            captured['owner_nonce'] == part['nonce'] and type(captured['permissions']) is dict and
+            all(type(value) is bool and not value for value in captured['permissions'].values()),
+            'original issue input identity or permissions differ')
+        controls = {key: copy.deepcopy(value) for key, value in captured.items()
+                    if key not in ('request', 'owner_nonce', 'permissions', 'assignment_contract', 'entry')}
+        # The fixed root narrows the projected all-false map to the compiler's
+        # empty permission set; no permission or other input can be added here.
+        entry = captured.get('entry', 'dk-issue-alternatives')
+        records.require(entry == scope['skill'], 'original issue entry identity differs')
+        controls.update(entry=entry, mode='review', permissions={},
+                        assignment_contract=captured.get('assignment_contract', 'legacy'))
+        records.require(plan['issue_subject']['controls'] == controls, 'original YAML controls differ')
+        selected = records.fields(original['configured'], ('version', 'bound', 'pending', 'admitted',
+            'selection_binding', 'selected_role', 'selected_runtime', 'identity'))
+        pure = binding['pure']
+        records.require(type(selected['version']) is int and selected['version'] == 1 and selected['bound'] is True and
+            selected['selection_binding'] == 'actual-configured-runner' and type(selected['pending']) is bool and
+            type(selected['admitted']) is bool and selected['admitted'] == (not selected['pending']) and
+            selected['selected_role'] == pure['selected_role'] and selected['selected_runtime'] == pure['selected_runtime'] and
+            selected['identity'] == workflow['expected_identity'] == current['native_plan_identity'] and
+            workflow['expected_pure_identity'] == pure['identity'], 'original configured root identity differs')
+        expected_scope = {'original_package_digest': scope['original_digest'],
+            'derived_package_digest': binding['identity']['digest'], 'host_digest': scope['host_digest'],
+            'request_digest': scope['request_digest'],
+            'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()}
+        records.require(type(pure['version']) is int and pure['version'] == 1 and pure['kind'] == 'dispatcher-plan-pure-v1' and pure['bound'] is True and
+            pure['selection_binding'] == 'captured-config-only' and pure['execution_authority'] == 'none' and
+            not pure.get('diagnostics') and all(pure[key] == value for key, value in expected_scope.items()) and
+            pure['inputs_digest'] == hashlib.sha256(b'dispatcher-pure-v1\0' + runtime.go_json(captured)).hexdigest(),
+            'original structural capture differs')
+        expected_provenance = {'version': 1, 'request_id': scope['request_id'], 'request_digest': scope['request_digest'],
+            'workspace_digest': expected_scope['workspace_digest'], 'source_digest': scope['original_digest'],
+            'host_digest': scope['host_digest'], 'skill': scope['skill'], 'purpose': 'workflow'}
+        records.require(current['package'] == binding['identity'] and current['package']['workflow'] == records.TARGET and
+            current['provenance'] == expected_provenance, 'authenticated original root capture differs')
+        value = {'version': 1, 'kind': 'issue-alternatives-original-owner', 'plan': plan['fingerprint'],
+            'repository': plan['repository'], 'request': digest(plan['issue_request']), 'logical_run': plan['logical_run'],
+            'occurrence': alternatives.occurrence(plan)['id'], 'execution_fingerprint': plan['execution_fingerprint'],
+            **{key: copy.deepcopy(current[key]) for key in ('root_run_id', 'native_plan_identity', 'package', 'provenance')}}
+        return value, original
+    except (KeyError, TypeError):
+        raise ValueError('invalid original issue owner capture') from None
+
+
+def bind_original_owner(root, plan, inputs, envelope):
+    """Bind only the captured original root, never a first-helper self-assertion."""
+    from .core import FORMAT, Ledger, artifact
+    phase = envelope['phase']
+    validate_plan(root, plan, envelope.get('context', {}).get('execution_fingerprint'))
+    verify_binding(root, plan, inputs['plan'])
+    candidate = _owner_capture(root, plan, inputs, envelope)
+    ident = digest(['issue_original_owner', plan['fingerprint']])
+    source_ident = digest(['issue_original_capture', plan['fingerprint']])
+    response = {'protocol': 'action-v1', 'phase': phase}
+    def result(reference, source_reference):
+        return {'output': {'bound': True, 'owner': reference, 'original_capture': source_reference,
+                           'complete': False, 'ready': False},
+                'evidence': {'operation': ident, 'input': digest(candidate[0]), 'artifact': reference}}
+    def retained(ledger):
+        row = ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone()
+        if row is not None and (dict(row) != {'id': ident, 'kind': 'issue_original_owner',
+                'input': digest(candidate[0]), 'state': 'complete', 'result': row['result']} or
+                read_artifact(root, row['result']) != candidate[0]):
+            raise ValueError('original issue owner already bound differently or uncertain')
+        source = ledger.db.execute('SELECT * FROM operations WHERE id=?', (source_ident,)).fetchone()
+        if row is None:
+            if source is not None:
+                raise ValueError('original issue capture exists without its bound owner')
+        elif source is None or (dict(source) != {'id': source_ident, 'kind': 'issue_original_capture',
+                'input': digest(candidate), 'state': 'complete', 'result': source['result']} or
+                read_artifact(root, source['result']) != candidate[1]):
+            raise ValueError('original issue capture differs from its retained binding')
+        return row, source
+    with Ledger(root, plan['logical_run'], None, read_only=phase != 'execute') as ledger:
+        if _owner(ledger, plan, inputs['plan'])[1] is None:
+            raise ValueError('issue plan ownership missing')
+        if phase != 'execute':
+            row, source = retained(ledger)
+            if _owner_capture(root, plan, inputs, envelope) != candidate:
+                raise ValueError('original issue owner capture changed during read')
+            if phase == 'bindings':
+                return {**response, 'capabilities': ['bindings', 'execute', 'validate_checkpoint', 'reconcile'],
+                    'read_only_phases': ['bindings', 'validate_checkpoint', 'reconcile'],
+                    'bindings': {'format': FORMAT, 'plan': plan['fingerprint'], 'logical_run': plan['logical_run'],
+                                 'execution_fingerprint': plan['execution_fingerprint']}}
+            saved = result(row['result'], source['result']) if row else None
+            if phase == 'validate_checkpoint':
+                return {**response, 'valid': saved is not None and envelope.get('checkpoint', {}).get('result') == saved}
+            return {**response, 'outcome': 'completed' if saved else 'no_effect',
+                    **({'result': saved} if saved else {}), 'proof': {'operation': ident}}
+        with ledger.transaction():
+            if _owner(ledger, plan, inputs['plan'])[1] is None:
+                raise ValueError('issue plan ownership missing')
+            if _owner_capture(root, plan, inputs, envelope) != candidate:
+                raise ValueError('original issue owner capture changed before bind')
+            row, source = retained(ledger)
+            reference = row['result'] if row else artifact(root, candidate[0])
+            source_reference = source['result'] if source else artifact(root, candidate[1])
+            if row is None:
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                    (ident, 'issue_original_owner', digest(candidate[0]), 'complete', reference))
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
+                    (source_ident, 'issue_original_capture', digest(candidate), 'complete', source_reference))
+            if _owner_capture(root, plan, inputs, envelope) != candidate:
+                raise ValueError('original issue owner capture changed before commit')
+            return {**response, 'result': result(reference, source_reference)}
 
 
 def _directory(value):
@@ -265,6 +441,11 @@ def _anchored(root):
 def disposition(ledger, owner):
     return ledger.db.execute('SELECT * FROM operations WHERE id=?',
         (digest(['issue_assessment_disposition', digest(owner)]),)).fetchone()
+
+
+def finalization(ledger, owner):
+    return ledger.db.execute('SELECT * FROM operations WHERE id=?',
+        (digest(['issue_assessment_finalization', digest(owner)]),)).fetchone()
 
 
 def _marker(ledger, owner):
@@ -329,9 +510,22 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
                 reference = artifact(root, value)
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
                     (_marker(ledger, owner), 'issue_assessment_owner', key, 'complete', reference))
-            elif (marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete'
-                  or marker['input'] != key or read_artifact(root, marker['result']) != value):
-                raise ValueError('issue assessment owner association differs')
+            else:
+                if (marker['kind'] != 'issue_assessment_owner' or marker['state'] != 'complete'
+                        or marker['input'] != key):
+                    raise ValueError('issue assessment owner association differs')
+                historical = read_artifact(root, marker['result'])
+                if historical != value:
+                    from . import issue_restore
+                    if ({k: historical.get(k) for k in value if k not in ('parent', 'directory')} !=
+                            {k: v for k, v in value.items() if k not in ('parent', 'directory')} or
+                            set(historical) != set(value)):
+                        raise ValueError('issue assessment original marker differs')
+                    rows = [dict(row) for row in ledger.db.execute(
+                        "SELECT * FROM operations WHERE kind=? ORDER BY rowid", (issue_restore.KIND,))]
+                    issue_restore.current(rows, owner=owner, marker=historical, marker_reference=marker['result'],
+                        namespace=namespace, parent=parent_identity, directory=identity,
+                        read=lambda reference: read_artifact(root, reference))
             def stable():
                 check()
                 if (_directory(os.fstat(parent)) != parent_identity or
@@ -401,8 +595,10 @@ def _terminal(root, ledger, plan, inputs, owner, owner_reference):
     from .core import artifact
     task = alternatives._task(plan, inputs)
     walk, record, outcome = alternatives._walk(root, None, ledger, plan, task)
-    usage = walk.usage()
-    record.close()
+    try:
+        usage = walk.usage()
+    finally:
+        record.close()
     if outcome['status'] not in alternatives.SETTLED['analysis']:
         raise ValueError('the issue alternatives procedure did not settle: ' + outcome['status'])
     path = ledger._issue_scope[0] / 'issue.alignment.sqlite'
@@ -619,6 +815,13 @@ def handle(root, plan, inputs, envelope):
     """Closed repository-only action protocol; PR/default dispatch is untouched."""
     from .core import FORMAT, Ledger
     phase = envelope['phase']; operation = envelope['input']['operation']
+    if 'caller_deadline' in inputs:
+        raise ValueError('original caller deadline belongs only to the engine action envelope')
+    if operation == 'issue_alternatives_finalize':
+        from .issue_finalization import handle as finalize
+        return finalize(root, plan, inputs, envelope)
+    if operation == BIND_OWNER:
+        return bind_original_owner(root, plan, inputs, envelope)
     if operation not in OPERATIONS:
         raise ValueError('closed issue route does not permit this operation')
     validate_plan(root, plan, envelope.get('context', {}).get('execution_fingerprint'))
@@ -627,6 +830,13 @@ def handle(root, plan, inputs, envelope):
     with Ledger(root, plan['logical_run'], None, read_only=True) as reader:
         owner, owner_reference = original_owner(root, reader, plan, envelope)
     alternatives._task(plan, inputs)
+    if operation == 'issue_alternatives_dispose':
+        from . import issue_original
+        if owner['package']['workflow'] == issue_original.TARGET:
+            # The fixed public root has no disposal job. Even a directly
+            # submitted helper action cannot promote assessment/agent fields
+            # into actual engine terminal-handle authority.
+            raise ValueError('issue disposal held: original native terminal handles are not qualified')
     ident = digest([plan['logical_run'], operation, envelope['context']['operation_key'], owner_reference])
     fingerprint = digest([plan['fingerprint'], owner_reference, inputs])
     response = {'protocol': 'action-v1', 'phase': phase}
@@ -668,8 +878,8 @@ def handle(root, plan, inputs, envelope):
                         _closure(root, plan, owner, owner_reference, result['output']['terminal'])
                     _replay_current(root, ledger, plan, envelope, owner, owner_reference)
                     return {**response, 'result': result}
-                if disposition(ledger, owner) is not None:
-                    raise ValueError('issue assessment disposition prevents new effects')
+                if disposition(ledger, owner) is not None or finalization(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition or finalization prevents new effects')
                 if saved:
                     raise ValueError('interrupted issue helper effect remains unresolved')
                 from .core import artifact
@@ -680,8 +890,8 @@ def handle(root, plan, inputs, envelope):
                 validate_plan(root, plan, envelope['context']['execution_fingerprint'])
                 if original_owner(root, ledger, plan, envelope) != (owner, owner_reference):
                     raise ValueError('original owner changed before scoped read')
-                if disposition(ledger, owner) is not None:
-                    raise ValueError('issue assessment disposition prevents new effects')
+                if disposition(ledger, owner) is not None or finalization(ledger, owner) is not None:
+                    raise ValueError('issue assessment disposition or finalization prevents new effects')
                 with _scratch(root, ledger, owner, owner_reference, create=True) as scope:
                     ledger._issue_scope = (*scope, owner)
                     try:

@@ -393,14 +393,74 @@ native sessions or publication. Literal/configured policy and supplied-skill
 requests stay held at the public boundary until their semantic admission is
 connected; existing installed-helper policy tests remain separate evidence.
 
+The `installed-commit-split-recorded-engine` and
+`installed-pr-split-recorded-engine` E2E pieces run
+[`InstalledSplittingEngine`](../tests/test_installed_splitting_engine.py) on both
+generated host packages. Each default entry assesses every original commit or
+changed path through the original YAML graph, real helpers and a genuine native
+claim/result. These cases accept `no_change` or `keep`, preserve the exact Git
+head, tree and author history, and grant no local rewrite or remote action.
+After suite host and mounted helper state are backed up, deleted and restored,
+the original root, claim and accepted report remain after cold restart with no
+second helper execution or native turn.
+
+Each piece has a 420-second E2E limit, a 120-second original-root bound per host
+and a 30-second cold readiness bound. They use the explicit `engine393-v1`
+component tuple and independently bound CLI/controller described by the
+[decisions component](decisions.md), with only owned staged `0.2.19` metadata.
+Run individual methods with `PYTHONPATH=tests:. python3 -B -m unittest -v` and
+the same explicit engine opt-ins; the unit/component runner refuses E2E pieces.
+Provider, GitHub and the local helper/container boundary are scripted. These
+components do not establish rewrite execution, manual gate interaction,
+container/image conformance, live judgment or release qualification.
+
+The separate `installed-commit-split-rewrite-recorded-engine` and
+`installed-pr-split-manual-recorded-engine` pieces exercise the original local
+write paths. Each has a 600-second catalog limit for its two host methods and
+a captured 240-second root deadline per method; cold readiness stays bounded
+at 30 seconds. The rewrite method proposes a reorder in one native session,
+requires the helper to build and validate every new intermediate commit before
+moving refs, then requires a second native session to assess the actual new
+series. Original tree, per-commit author identity and recovery refs must survive
+suite-state restore without another rewrite or assessment.
+
+The manual method uses the real engine `input/wait` gate. It stops the controller
+only after the original root reports waiting, restores suite host and mounted
+helper state, and requires the exact original gate, evidence, payload and claim.
+A foreign evidence ID must refuse before any Git change. An explicit answer
+through the supported CLI names the original gate and plan digest; only then
+may the helper build, validate and apply the local split. No remote permission
+is enabled. The original engine database remains in place during this
+suite-state restore; total engine-state loss remains a separate recovery gate.
+
+The explicit `engine404398-v1` opt-in identifies a separately verified source
+component tuple; it does not change the canonical engine pin. The Codex manual
+case completed within its original 240-second deadline on that tuple. The
+Codex rewrite case accepted both native reports but reached that deadline
+before final completion, so it remains incomplete. The corresponding Claude
+cases have not been run on this tuple. Earlier exact393 failures and both
+original deadlines are retained; these pieces establish no released host,
+container/image or live-provider qualification.
+
+[`test_splitting_remote_boundary.py`](../tests/test_splitting_remote_boundary.py)
+provides a separate closed prerequisite for partial remote splitting: Git uses
+one disposable bare repository, all API routes are scripted and unlisted routes
+refuse. An injected response loss preserves one actual fake split-PR identity;
+blocked observation and later reconciliation never create another. These
+controls do not yet execute the partial-remote path through the native graph.
+
 ## What remains
 
 - **Runtime.** The installed entries are wired and checked structurally with
   Agent Workflow main, which has
   [#129](https://github.com/dk-code-factory/agent-workflow/issues/129) and
   [#130](https://github.com/dk-code-factory/agent-workflow/issues/130). No
-  release contains them yet, and nothing has run the YAML graph. Both inventory
-  rows stay `not_implemented`, and native execution stays pending.
+  release contains them yet. The source-bound components execute each default
+  assessment path through the YAML graph and retain it across restore on both
+  generated host packages. The Codex manual component has bounded source-tuple evidence; rewrite
+  completion, the remaining host cases and final release acceptance still
+  require their own runtime evidence. Both inventory rows stay
+  `not_implemented`, and native release qualification stays pending.
 - **Installed gaps.** Public policy/custom-input admission still needs its
   semantic authority. Literal and configured cleanup policies reach the installed helper, and
   manual approval reaches its original builder in deterministic tests.

@@ -20,7 +20,7 @@ WORKFLOW = 'workflows/feedback-read.yml'
 class _PublicWorkflowTransport(SemanticTransport):
     def __init__(self, context, *args, **kwargs):
         self.contract = (installed_workflow_state._issue_contract(context['scope']['skill'])
-            if context['scope']['skill'] in installed_issue_journal.ENTRIES else
+            if installed_issue_journal.applicable(context) else
             installed_workflow_state.contract(context['scope']['skill']))
         admission.require(context['skill'] == self.contract.entry == self._entry,
                           'dispatcher.scope', self._scope_error)
@@ -34,9 +34,11 @@ class _PublicWorkflowTransport(SemanticTransport):
         self._check_prepared(record)
         self.check_enclosing_scope(reserve=False)
         projection = self._prepared_projection(record)
-        if self.contract.entry in installed_issue_journal.ENTRIES:
+        if self.contract.workflow == installed_issue_journal._H.TARGET:
             original = installed_issue_journal.reserve(self, projection)
             projection['inputs']['owner_nonce'] = original['issue']['nonce']
+            if self.contract.entry == 'dk-alternatives-review':
+                projection['inputs']['entry'] = self.contract.entry
         if self.contract.entry in (ENTRY, 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
             projection['inputs'] = dk_pr_feedback.workflow_projection(self.contract.entry, projection['inputs'],
@@ -86,8 +88,7 @@ class _PublicWorkflowTransport(SemanticTransport):
                                          'execution_authority': 'none'}}}})
 
     def _prepared_projection(self, record):
-        return dk_pr_fix.prepared_projection(record, repository_only=True) if self.contract.entry in (
-            installed_issue_journal.ENTRIES) else dk_pr_fix.prepared_projection(record)
+        return dk_pr_fix.prepared_projection(record, repository_only=True) if self.contract.workflow == installed_issue_journal._H.TARGET else dk_pr_fix.prepared_projection(record)
 
     def _projection(self, projection, run_id=None):
         admission.fields(projection, 'workflow_projection',
@@ -128,7 +129,7 @@ class _PublicWorkflowTransport(SemanticTransport):
         self.check_enclosing_scope(reserve=False)
         directory = self.retained_root / 'workflows'
         path = directory / (self.request_key + '.json')
-        if self.contract.entry in installed_issue_journal.ENTRIES:
+        if self.contract.workflow == installed_issue_journal._H.TARGET:
             if not os.path.lexists(path):
                 installed_issue_journal._H.require(not os.path.lexists(self.retained_root / 'outer-request.json'),
                     'original ISSUE index missing; restore original state')
@@ -158,13 +159,38 @@ class _PublicWorkflowTransport(SemanticTransport):
         admission.require(type(found['found']) is bool, 'workflow_lookup', 'expected boolean lookup state')
         if not found['found']:
             return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
-        return self.observe(workflow, found['retained'])
+        return self.observe(workflow, found['retained'], _once=True)
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _once=False):
         run = self._projection(run)
         run_id = run['run_id']
-        status = self._observation(self.engine.workflow_status(workflow=copy.deepcopy(workflow), run_id=run_id),
-                                   workflow, run_id)
+        # A capable bridge waits inside this caller's existing request instead
+        # of repeatedly verifying an unchanged family on separate status reads.
+        # Older bridges retain their original immediate observation behavior.
+        if _once and self._caller_deadline is not None:
+            self.caller_end_ns()
+        observe_status = None if _once else getattr(self.engine, 'wait_workflow_status', None)
+        if not callable(observe_status):
+            observe_status = self.engine.workflow_status
+            status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
+                                       workflow, run_id)
+        else:
+            # A changed family is not necessarily a settled root. Keep this
+            # invocation's original end while observing subsequent changes.
+            original_end = self.caller_end_ns()
+            while True:
+                admission.require(self.caller_end_ns() == original_end, 'caller_deadline',
+                                  'workflow wait changed the original caller end')
+                status = self._observation(observe_status(workflow=copy.deepcopy(workflow), run_id=run_id),
+                                           workflow, run_id)
+                if status['workflow']['status'] not in ('queued', 'running'):
+                    break
+                gates = self._workflow_gates(workflow, run_id)
+                admission.require(all(type(gate) is dict and gate.get('state') in
+                    ('pending', 'accepted', 'consumed', 'canceled', 'replaced')
+                    for gate in gates['gates']), 'workflow_gates', 'unsupported retained gate state')
+                if any(gate['state'] == 'pending' for gate in gates['gates']):
+                    break
         result = self._observation(self.engine.read_workflow_result(workflow=copy.deepcopy(workflow),
             run_id=run_id), workflow, run_id, result=True)
         response = {'status': 'waiting', 'run_id': run_id, 'engine_status': status,
@@ -176,17 +202,21 @@ class _PublicWorkflowTransport(SemanticTransport):
             response['status'] = 'blocked'
             response['error'] = {'path': 'workflow_result', 'message': 'original root has no readable application result'}
         else:
-            gates = self.engine.read_workflow_gates(workflow=copy.deepcopy(workflow), run_id=run_id)
-            admission.fields(gates, 'workflow_gates', ('version', 'session', 'plan_identity', 'gates'))
-            self._projection(gates['session'], run_id)
-            admission.require(type(gates['version']) is int and gates['version'] == 1 and
-                gates['plan_identity'] == workflow['expected_identity'] and isinstance(gates['gates'], list),
-                'workflow_gates', 'original workflow gate binding differs')
+            gates = self._workflow_gates(workflow, run_id)
             response['gates'] = gates
         return response
 
+    def _workflow_gates(self, workflow, run_id):
+        gates = self.engine.read_workflow_gates(workflow=copy.deepcopy(workflow), run_id=run_id)
+        admission.fields(gates, 'workflow_gates', ('version', 'session', 'plan_identity', 'gates'))
+        self._projection(gates['session'], run_id)
+        admission.require(type(gates['version']) is int and gates['version'] == 1 and
+            gates['plan_identity'] == workflow['expected_identity'] and isinstance(gates['gates'], list),
+            'workflow_gates', 'original workflow gate binding differs')
+        return gates
+
     def execute(self, prepared):
-        self.check_enclosing_scope(reserve=False if self.contract.entry in installed_issue_journal.ENTRIES else True)
+        self.check_enclosing_scope(reserve=False if self.contract.workflow == installed_issue_journal._H.TARGET else True)
         directory = derived_package.safe_directory(self.retained_root / 'workflows')
         path = directory / (self.request_key + '.json')
         with derived_package.lock(directory / (self.request_key + '.lock')):
@@ -195,7 +225,7 @@ class _PublicWorkflowTransport(SemanticTransport):
                        'workflow': copy.deepcopy(workflow), 'pure': self.pure,
                        'request_inputs_digest': admission.digest(self.context['request']['inputs']),
                        'identity': copy.deepcopy(self.identity)}
-            if self.contract.entry in installed_issue_journal.ENTRIES:
+            if self.contract.workflow == installed_issue_journal._H.TARGET:
                 saved = installed_issue_journal.for_execute(self, binding)
                 if saved['attempted']:
                     return installed_issue_journal._lookup(self, saved)
@@ -219,16 +249,16 @@ class _PublicWorkflowTransport(SemanticTransport):
                 attempted = {**saved, 'workflow': workflow, 'configured': plan, 'attempted': True}
                 # Check the exact bytes the existing bounded reader will reopen,
                 # before staging the private request or attempting any start.
-                if self.contract.entry in installed_issue_journal.ENTRIES:
+                if self.contract.workflow == installed_issue_journal._H.TARGET:
                     installed_workflow_state._issue_attempt(attempted, self.retained_root, self.context['scope'])
                 else:
                     installed_workflow_state.validate(attempted, self.retained_root, self.context['scope'])
                 # Stage only the existing preflight's private request, never an
                 # arbitrary assignment or workflow. Persist before one start.
-                if self.contract.entry in installed_issue_journal.ENTRIES:
+                if self.contract.workflow == installed_issue_journal._H.TARGET:
                     installed_issue_journal.check_request(self, prepared)
                 dk_pr_fix.stage_request(prepared)
-                if self.contract.entry in installed_issue_journal.ENTRIES:
+                if self.contract.workflow == installed_issue_journal._H.TARGET:
                     installed_issue_journal.commit(self, attempted)
                 else:
                     derived_package.write(path, attempted)
@@ -238,7 +268,9 @@ class _PublicWorkflowTransport(SemanticTransport):
                     return {'status': 'waiting', 'phase': 'reconciliation', 'uncertain': True}
             else:
                 return self.lookup(workflow)
-            return self.observe(workflow, run)
+            # Admission is durable before this first observation. Return the
+            # actual current root promptly without consuming the work allowance.
+            return self.observe(workflow, run, _once=True)
 
 
 class FeedbackReadTransport(_PublicWorkflowTransport):
@@ -327,10 +359,10 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
         self.caller_end_ns()
         return super().execute(prepared)
 
-    def observe(self, workflow, run):
+    def observe(self, workflow, run, *, _once=False):
         # Both first observation and lookup supply the SAME checked original.
         self._repository_workflow = workflow
-        return super().observe(workflow, run)
+        return super().observe(workflow, run, _once=_once)
 
     def _outputs(self, result):
         from . import installed_drafting
@@ -404,6 +436,12 @@ class CIObservationTransport(_PublicWorkflowTransport):
 
 
 def dispatch(context, engine, *, retained_root=None):
+    if context.get('skill') in ('dk-pr-alternatives', 'dk-pr-review-alternatives', *installed_issue_journal.ENTRIES) and not installed_issue_journal.applicable(context):
+        from . import installed_pr_alternatives
+        return installed_pr_alternatives.dispatch(context, engine, retained_root=retained_root)
+    if installed_issue_journal.applicable(context):
+        from . import installed_issue_alternatives
+        return installed_issue_alternatives.dispatch(context, engine, retained_root=retained_root)
     main = context.get('skill') == 'dk-pr-fix'
     address = context.get('skill') == 'dk-pr-feedback-address'
     reply = context.get('skill') == 'dk-pr-feedback-reply'

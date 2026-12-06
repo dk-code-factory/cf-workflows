@@ -691,12 +691,60 @@
       "reason": "Closed controlled source contract derive/parser with full staged-package reconstruction; no runtime or execution authority (docs/native-controlled-contract.md)."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml",
+      "reason": "Fixed internal O2 issue root retaining before-send original journal ownership through authenticated current-run inspection; no public route or native execution activation (docs/alternatives.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_restore.py",
+      "reason": "Closed explicit suite-restore authority chain for original issue assessment directories; immutable original markers and budgets remain historical, with no new public operation or disposal enablement."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py",
+      "reason": "Private original-context-v1 caller end for the fixed issue-only derived helper; bounds original RPC, Git descendants and SQLite waits without new time allowance."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/alternatives-leaf.yaml",
+      "reason": "Finite read-only original alternatives stage leaf instructions matching the stage/result native output contract; no extra role, model or tool options."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/agents/alternatives-verifier.yaml",
+      "reason": "Finite read-only original alternatives stage verifier instructions matching the stage/result native output contract; no extra role, model or tool options."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_native_handles.py",
+      "reason": "Closed read-only original assessment handle evidence decoder and inactive future disposal guards; no graph declaration, finalization invocation or disposal activation."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_finalization.py",
+      "reason": "Fixed original-root assessment finalization protocol and durable writer fence, held authored inline declaration, read-only reconciliation and future disposition preconditions; no disposal activation or runtime qualification."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_disposition.py",
+      "reason": "Unwired fixed same-finalizer disposition continuation; sealed private authenticator, fresh joined engine proof, canonical writer exclusion and append-only restored physical bindings. No public operation or default activation."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
       "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
     },
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
       "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_source.py",
+      "reason": "Original supplied-skill source inspection and preparation; no upstream counterpart (docs/selected-controlled-source.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_runtime.py",
+      "reason": "Original supplied-skill source inspection and preparation; no upstream counterpart (docs/selected-controlled-source.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_prepare.py",
+      "reason": "Original supplied-skill source inspection and preparation; no upstream counterpart (docs/selected-controlled-source.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/iter-identity.yml",
+      "reason": "Original helper-only GitHub identity capture primitive; no upstream counterpart (docs/review.md)."
     }
   ],
   "corrections": [

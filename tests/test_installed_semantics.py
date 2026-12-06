@@ -1,5 +1,6 @@
 """Scoped semantic controls, immutable subsidiary reservations and shared ingress."""
 import copy
+from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
@@ -98,7 +99,8 @@ class InstalledSemantics(Fixture):
             port._send(session, pure, 'application-1')
         self.assertEqual(engine.starts, 1)
         parent, path = port._index()
-        self.assertEqual(sqlite3.connect(path).execute('PRAGMA user_version').fetchone()[0], 1)
+        with closing(sqlite3.connect(path)) as database:
+            self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 1)
         reopened = self.port(engine=engine)
         original, run = reopened._send(session, pure, 'application-1')
         self.assertEqual(run['run_id'], 'original-run')
@@ -131,6 +133,40 @@ class InstalledSemantics(Fixture):
         with self.assertRaises(BindingError):
             port._load_index(path)
         self.assertFalse(path.exists())
+
+    def test_semantic_index_closes_handles_and_rolls_back_failed_slot_update(self):
+        port = self.port()
+        _, path = port._index()
+        connected, connect = [], sqlite3.connect
+        def tracked(*args, **kwargs):
+            database = connect(*args, **kwargs)
+            connected.append(database)
+            return database
+        with patch('cf_workflows.installed_semantics.sqlite3.connect', side_effect=tracked):
+            index = port._load_index(path)
+            def slot(correlation):
+                return {'session': {'correlation_key': correlation}, 'application_request': 'application',
+                        'attempted': False, 'run_id': None}
+            index['slots'] = [slot('original')]
+            port._write_index(path, index)
+            changed = copy.deepcopy(index)
+            changed['slots'][0]['attempted'] = True
+            # A duplicate correlation fails after the first row was updated.
+            # The whole write must roll back before its handle closes.
+            changed['slots'].append(slot('original'))
+            with self.assertRaises(sqlite3.IntegrityError):
+                port._write_index(path, changed)
+            self.assertEqual(port._load_index(path), index)
+            port.check_enclosing_scope()
+            port.context['scope']['request_digest'] = 'e' * 64
+            with self.assertRaises(BindingError):
+                port.check_enclosing_scope()
+            with self.assertRaises(BindingError):
+                port._load_index(path)
+        self.assertEqual(len(connected), 7)
+        for database in connected:
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, 'closed database'):
+                database.execute('SELECT 1')
 
     def test_deferred_acceptance_opens_only_after_structural_custom_admission(self):
         opened = []

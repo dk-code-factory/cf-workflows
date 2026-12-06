@@ -18,8 +18,14 @@ name: The staged alternatives procedure of one occurrence
       github_token:
         required: true
     outputs:
+      plan:
+        value: ${{ inputs.plan }}
+      task:
+        value: ${{ inputs.task }}
       status:
         value: ${{ jobs.status.outputs.result.status }}
+      result:
+        value: ${{ jobs.status.outputs.result }}
 jobs:
   stages:
     # Bounded: the record's retained allowances bound native attempts, and a rejected

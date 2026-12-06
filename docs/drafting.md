@@ -181,6 +181,20 @@ contacted. `prepare` rejects a different stage shape, task or mode under an
 plan may start from a checkout with uncommitted changes, because those changes
 are what it describes.
 
+The public `dk-pr-description` run route retains this exact preset and the
+original PR request. It accepts the existing description options and `edit_pr`
+authority, with publication still requiring the original explicit authorization.
+Its declared result is the exact typed `complete`, `ready` and `provisional`
+outputs. Reentry and restored requests look up the original attempt before
+reading current configuration or preparing another draft. A missing start
+acknowledgment remains uncertain and cannot create a replacement attempt.
+
+`installed-description-public` checks admission, permission and option boundaries,
+result types and lost-response recovery. `installed-description-generated-hosts`
+checks the generated Codex and Claude entry routes with scripted engine ports.
+These source and scripted-port results do not establish native drafting or live
+publication.
+
 The helper side is
 [`prfix/drafting.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/drafting.py).
 A drafting occurrence is an ordinary task occurrence (`task.yml`, `native.yml`):
@@ -461,6 +475,25 @@ needs no helper replay just to make auxiliary files.
 `repository-drafting-canonical-journal` checks this boundary within 30 seconds,
 with the original preparation/lifecycle/proof pieces as prerequisites. It uses
 SQLite APIs present in the required Python 3.11 and 3.13 matrix.
+
+
+The closed 1f3 authenticated offline description component now passes separately
+on generated Codex and Claude packages. Each original PR draft ran one native
+turn and nine real helper operations, retained the accepted diff-backed title
+and body, and completed with `ready: false`. The original caller end bounded all
+helpers. Original-root reentry, cold restart and generated read-only backup and
+restore preserved the same 18-run family, claim and native/helper observations.
+Only the read of an already-completed restored root received a new bounded
+caller context; the original execution end stayed unchanged.
+
+[`component-results.json`](../tests/fixtures/description/component-results.json)
+binds the two roots, exact source/CLI/controller receipts, package snapshots,
+retained failures and measured durations. The two initial fixture failures remain
+historical: a private-context scope comparison and an expired caller context on
+a completed-root observation. Their fixes add no execution allowance. These
+results use scripted provider/GitHub and a local helper/container boundary;
+released closure, live publication and stock-host acceptance remain pending.
+
 
 The four `repository-drafting-engine-{codex,claude}-{commit,issue}` component
 selectors now exercise generated hosts and the genuine original engine/native

@@ -319,6 +319,19 @@ def _completion_settled(result):
 
 
 def handle(operation, request, root=None, provider=None):
+    from prfix import issue_deadline
+    inputs = request.get('input')
+    invoked = inputs.get('operation') if operation == 'invoke' and isinstance(inputs, dict) else operation
+    issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',
+                        'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',
+                        'issue_alternatives_dispose', 'issue_alternatives_finalize'}
+    if issue and 'caller_deadline' in request:
+        with issue_deadline.scope(request):
+            return _handle(operation, request, root, provider)
+    return _handle(operation, request, root, provider)
+
+
+def _handle(operation, request, root=None, provider=None):
     root = Path(root or Path.cwd()).resolve(strict=True)
     if request.get("protocol") != "action-v1" or request.get("phase") not in {"bindings", "execute", "validate_checkpoint", "reconcile"}:
         raise ValueError("unsupported helper protocol/phase")
@@ -331,7 +344,7 @@ def handle(operation, request, root=None, provider=None):
         operation = text(envelope["operation"], "helper operation")
         request = {**request, "input": envelope["payload"]}
     phase = request["phase"]
-    if operation in {"snapshot_request", "entry_preset", "iter_route", "prepare", "approvers_collect",
+    if operation in {"snapshot_request", "entry_preset", "iter_identity", "iter_route", "prepare", "approvers_collect",
                      "approvers_check", "flakes_snapshot_request", "flakes_collect", "flakes_check",
                      "issue_alternatives_snapshot_request", "prepare_issue", "drafting_prepare"}:
         from prfix.preparation import handle as preparation

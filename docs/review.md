@@ -75,6 +75,40 @@ A renamed login keeps the route. Then exactly one job runs: `fix` calls
 inputs. Their own `prepare` and capture checks apply unchanged. A replayed
 `iter_route` returns its retained result without reading again.
 
+The public `run` routes for the original incoming-review preset and the
+`dk-pr-reviewers-run` and `dk-code-simplify` wrappers use their existing preflight
+procedures and retain one original attempt. Incoming review keeps its default
+feedback and reviewer stages. The reviewer wrappers keep their original stage,
+selection and scheduling options; simplification cannot substitute for ordinary
+review or report readiness. Existing incoming-review permissions still require
+their own explicit authorizations. The two read-only reviewer entries reject
+all publication authority.
+
+Their captured contracts and restored requests are checked before original-root
+lookup. A lost start acknowledgment remains uncertain; reentry does not prepare
+a replacement from current configuration. Source and scripted-port checks are
+separate from genuine helper/native and released-host acceptance. Custom review
+inputs requiring semantic acceptance remain held by this fixed runtime route;
+the original semantic-admission procedure remains responsible for those inputs.
+
+The private authored `iter-identity.yml` capture target performs exactly the
+original PR and authenticated-viewer reads before author routing. Its only input
+is the retained original request path. It requires the engine's original caller
+carrier, returns positive immutable numeric identities and grants no authority.
+GitHub commands and their descendants intersect their existing command cap with
+that original absolute end; no new duration is supplied by a request. The
+preparation receipt retains the first completed identity capture, including
+across a lost response and removal of the mutable staged request.
+
+`iter-original-identity-capture` (30 seconds) checks that finite helper, its
+retained result, source-removal recovery, scope refusals and actual descendant
+cleanup. Public capture-to-routing integration remains held: the engine needs a
+finite subsidiary helper result with original-parent deadline binding. The
+existing workflow port permits one enclosing root and its session result ports
+require native occurrences. This component creates no alternate request ID,
+user-supplied identity or replacement deadline to bypass that contract. The
+original `iter_route` recheck remains required before either routed workflow.
+
 ## Incoming review
 
 [`cf_workflows/dk_pr_review.py`](../cf_workflows/dk_pr_review.py) admits the

@@ -144,7 +144,15 @@ class ApprovalCurrentness(Case):
         self.assertIn("needs.question.status == 'succeeded'", graph['approved']['if'])
         self.assertNotIn('continue-on-error', graph['question'])
         self.assertEqual(set(graph['validate']['needs']), {'build', 'question', 'approved'})
-        self.assertEqual(set(graph['apply']['needs']), {'build', 'question', 'approved', 'validate'})
+        self.assertEqual(set(graph['validate_approved']['needs']), {'build', 'question', 'approved'})
+        self.assertEqual(set(graph['apply']['needs']), {'build', 'question', 'approved', 'validate', 'validate_approved'})
+        for job, source in (('validate', 'build'), ('validate_approved', 'approved')):
+            self.assertEqual(graph[job]['for-each']['items'], '${{ needs.' + source + '.outputs.result.items }}')
+            self.assertEqual(graph[job]['with']['payload']['operation'], '${{ needs.' + source + '.outputs.result.operation }}')
+            self.assertEqual(graph[job]['if'], '${{ needs.' + source + '.outputs.result.operation }}')
+        for status in ('failed', 'needs_attention', 'canceled'):
+            for job in ('validate', 'validate_approved'):
+                self.assertIn("needs." + job + ".status != '" + status + "'", graph['apply']['if'])
         for status in ('failed', 'needs_attention', 'canceled'):
             self.assertIn("needs.question.status != '" + status + "'", graph['apply']['if'])
         stage = yaml.safe_load((base / 'stage.yml').read_text())['jobs']['publication']

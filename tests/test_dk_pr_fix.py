@@ -115,10 +115,12 @@ class InstalledClosure(unittest.TestCase):
                                    'flakes.yml',
                                    'issue-alternatives.yml', 'pr-alternatives.yml', 'alternatives-review.yml',
                                    'pr-review-alternatives.yml'])
-        # Host procedures dispatch assessment and configuration mode roots directly, outside public presets.
-        reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
+        # Host procedures dispatch assessment, configuration and the fixed issue-only
+        # original root directly, outside public presets.
+        from cf_workflows import installed_issue_alternatives
+        reachable, pending = set(), [*entries, 'iter-identity.yml', *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
             validator_binding.VALIDATION, validator_binding.CLARIFICATION,
-            *configuration_binding.SESSION_WORKFLOWS.values()))]
+            *configuration_binding.SESSION_WORKFLOWS.values(), installed_issue_alternatives.WORKFLOW))]
         while pending:
             name = pending.pop()
             if name in reachable:
@@ -317,7 +319,7 @@ class PersistentState(unittest.TestCase):
                     self.assertEqual(step['env']['CF_WORKFLOWS_STATE'], dk_pr_fix.STATE_MOUNT, name)
             else:
                 self.assertNotIn('persistent-state', workflow, name)
-        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml'})
+        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml', 'issue-alternatives-repository.yml', 'iter-identity.yml'})
 
     def test_namespace_matches_engine_workspace_package_and_resource_contract(self):
         with tempfile.TemporaryDirectory(prefix='persistent state ') as temp:

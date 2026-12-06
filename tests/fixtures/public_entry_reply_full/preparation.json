@@ -1,0 +1,108 @@
+{
+  "catalog_pieces": [
+    {
+      "id": "public-reply-full-helper-source",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_entry_reply_full.FullReplyHelper",
+        "test_public_entry_reply_full.FullReplyServiceContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "public-reply-full-image-producer",
+      "requires_engine": true,
+      "selectors": [
+        "test_public_reply_image.ReplyFullImageProduction"
+      ],
+      "tier": "component",
+      "timeout_seconds": 150
+    },
+    {
+      "id": "public-feedback-terminal-source-preparation",
+      "requires_engine": false,
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparation"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "public-read-claude-terminal",
+      "requires_engine": true,
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_read_claude_terminal_and_original_lookup"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "public-reply-codex-terminal",
+      "requires_engine": true,
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_codex_terminal_exact_reply_and_original_lookup"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "public-reply-claude-terminal",
+      "requires_engine": true,
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_claude_terminal_exact_reply_and_original_lookup"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    }
+  ],
+  "completion_calls_per_case": {
+    "lost-ack": 233,
+    "success": 233
+  },
+  "engine_tuple_status": "awaiting-coordinator-freeze",
+  "historical_captures": 14,
+  "historical_read_calls": 98,
+  "hosts": {
+    "claude": "not_run",
+    "codex": "not_run"
+  },
+  "image_selector": "scripts/public_reply_image.py",
+  "image_status": "not_built",
+  "image_timeout_seconds": 120,
+  "kind": "full-original-comment-400-reply-preparation",
+  "original_limits": {
+    "cleanup_seconds": 15,
+    "dispatch_seconds": 30,
+    "work_seconds": 45
+  },
+  "original_obligations": [
+    "comment:400"
+  ],
+  "required_engine_caller_deadline_source": "7eeefefd14b00d1a21a448df55dc32e4e4d25493",
+  "runtime_qualified": false,
+  "selector": "tests.test_public_entry_reply_full",
+  "source_files": {
+    "scripts/public_reply_image.py": "470343856965e364889f5233efa4af874082c42f1f161a953e1018d99444de13",
+    "tests/fixtures/ci_grant/fake_gh.py": "8596bad00034a1bd4a4cd55ee6e4f8cb2d2b18f21b5e6f9a21d4d9cb580cae0f",
+    "tests/fixtures/public_entry_reply/contract.json": "c870a9c764be8650aa18490a8981f461debc0a3c21acd5d7a486cd686983b62d",
+    "tests/fixtures/public_entry_reply/expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
+    "tests/fixtures/public_entry_reply/terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8",
+    "tests/fixtures/public_entry_reply_full/README.md": "77ee92df1b90718dcad1db63a0f6ba86a4fd5572f1eec5313888575f2aa9a3f2",
+    "tests/fixtures/public_entry_reply_full/contract.json": "9d490f53ccf0ae282b8fd96ea67f14783bf81795006f80a296347d5df0652209",
+    "tests/fixtures/public_entry_reply_full/expected-gh-full.json": "a31c1d39924775a17619d8b50971e486f27974baf4c55c2356f4cb6b303368ea",
+    "tests/fixtures/public_entry_reply_full/fake_gh.py": "31f8863c041adac4f414a9b523b747579a4d3b952d3eaf656a8cd8fbf4da7c80",
+    "tests/fixtures/public_entry_reply_full/terminal-qualification.json": "14f972d0de65a8c5b929422951fae68955f58ec019389b4114e310d0b77ce701",
+    "tests/fixtures/public_entry_reply_full/terminal_codex.py": "837736b66aac9a6ec60dd627aa933c3b042319509b7dbd0efa352bc886bd87f7",
+    "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
+    "tests/public_entry_reply_component.py": "8073c7cc0a5ec061f244f608776b2c8d1555f818dd679ff60e75d7ef58c533b2",
+    "tests/public_entry_reply_fixture.py": "af3fd88367035bcca7ce0cce803b3564e6287fdced075b983da79f619b678a7c",
+    "tests/public_feedback_terminal_preparation.py": "d2a33653c5c7d188eec5f47900ead581ed2fa457efc775ef82d7ae11f2e96676",
+    "tests/test_public_entry_reply_full.py": "b7661e9b51cd749547411c1ad8537914b8ef212574229f4062f3331bbce5d3cf",
+    "tests/test_public_entry_reply_runtime.py": "b7ac695ebab9e280cdcfde11977be91f7df773b70a97fc2127a007c72421bdd0",
+    "tests/test_public_feedback_terminal_preparation.py": "554aa13931933d9b41c1404d1cfceef1c3456880a721ae86bc451fa207fd48c0",
+    "tests/test_public_reply_image.py": "2b5a72bf7cc8bf58ac780f2b0a3ac88db7fe600dec5788e76b889fda2693e8bc"
+  },
+  "timeout_seconds": 30,
+  "version": 1
+}

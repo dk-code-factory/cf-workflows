@@ -478,3 +478,187 @@ terminal recovery uses the unchanged recognized artifact namespace.
 This helper support preserves the original complete Walk, questions, bounds
 and four procedures. It does not qualify installed execution, custom semantic
 options, either native host, or the original public admission/cleanup bridge.
+
+
+The `issue-assessment-finalization` component uses the retained issue compiler,
+original-owner binding and canonical protocol gate as prerequisites. Its
+15-second catalog piece observes real SQLite connections: interrupted session
+adapter or Walk construction and failed terminal accounting close the opened
+assessment, retain uncertain operation records and preserve completed history.
+A permission failure while setting the database mode also closes its newly
+opened connection before the original error propagates.
+The complete manual-selection Walk also closes every assessment before the
+existing terminal disposition procedure removes its exact scratch directory.
+A separate process holds an active assessment writer under the canonical gate;
+a concurrent disposition waits, then proceeds after that writer closes its
+assessment connection.
+This component uses the scripted original-owner RPC from the existing fixture;
+it does not establish the still-required public owner producer or native host
+qualification.
+
+
+The private O2 root, `workflows/issue-alternatives-repository.yml`, now stops at
+original-owner binding. It snapshots the retained repository request, uses the
+existing issue compiler and joins the O1 journal retained before the first
+start to authenticated `get_current_run` evidence. The complete original
+request, nonce, logical run, projected YAML controls, structural capture,
+configured root identity, package and provenance must agree. Only the fixed
+root's all-false permission projection narrows to the compiler's empty map.
+Bindings, checkpoint validation and reconciliation remain read-only; execution
+serializes one ordinary owner artifact in the existing protocol Ledger and
+rechecks the journal/current root before commit. A missing, partial, changed,
+foreign or stale original stays held. Reentry never starts another workflow.
+
+The `issue-original-owner` catalog piece has a 15-second limit and requires O1,
+the original issue compiler and the authenticated current-run interface. Its
+local checks use real retained journals and protocol Ledgers with scripted
+engine metadata; they never insert a positive owner row manually. The public
+skill descriptors retain their existing routes. This component neither invokes
+the Walk nor enables native execution or disposal. Genuine root execution and
+lost-response/recovery qualification against the settled engine are required
+before activating the public issue-only workflow.
+
+
+The original `dk-alternatives-review` whole-problem route retains its own entry
+identity in the private root, journal, package, provenance and compiled
+occurrence; its delegate remains `dk-issue-alternatives`. The only added root
+selector names one of those two original entries and must equal the captured
+scope. An absent selector retains the canonical issue default; a retained
+compatibility attempt without its original identity stays held. The
+`issue-original-owner-compatibility` 15-second piece requires O2 and verifies
+both the explicit compatibility route and refusal of canonical substitution.
+The PR branch route and public descriptor bindings remain unchanged.
+
+
+Successful O2 binding retains the exact original journal as an immutable
+ordinary artifact. One completed source operation and the owner operation
+commit in the same existing protocol transaction. Reentry requires that exact
+original capture; even a changed preparation digest cannot relabel the retained
+owner evidence. Interrupted binding commits neither operation, while immutable
+partial artifacts remain historical.
+
+
+The issue-only public installed bridge now selects the fixed authored repository
+root for `dk-issue-alternatives` and the explicit `dk-alternatives-review`
+whole-problem route. The original PR descriptor routes remain available. Its
+`entry_inputs.requirements` uses the original sourced requirement array, with
+`route: whole-problem` required for compatibility. Scalar alternatives options
+retain the original bounds; custom prompts and PR/write requests stay refused
+before engine start. The root binds O2, then invokes the original 64-iteration
+`alternatives.yml` Walk with the original turns and retained allowances. Reentry
+reads the original attempted journal before preparation and only looks it up.
+
+The complete public-execution proof requires all nine explicit catalog pieces
+below, each with its original 20-second cap and O1, O2 and original Walk
+prerequisites. `issue-public-execution` now names only its first method; it is
+not an alias for the full proof.
+
+- `issue-public-execution`
+- `issue-public-execution-foreign-terminal-projection-cannot-complete-the-public-result`
+- `issue-public-execution-lost-response-preserves-one-original-and-completed-work-before-lookup`
+- `issue-public-execution-missing-requirements-custom-prompts-pr-and-write-requests-refuse-before-start`
+- `issue-public-execution-public-path-runs-original-full-walk-and-retains-disposal-hold`
+- `issue-public-execution-relocated-host-imports-original-procedure-from-the-shipped-closure`
+- `issue-public-execution-root-projects-the-genuine-terminal-object-through-the-original-child-output`
+- `issue-public-execution-branch-or-missing-route-is-not-inferred-as-whole-problem`
+- `issue-public-execution-own-entry-whole-problem-delegate-original-walk-and-reentry`
+
+Together they use the installed ingress, real Git, compiler, assessment and protocol Ledgers
+with scripted low-level engine/native ports. These tests observe five analysis stages,
+a terminal artifact, one original start, lost-response lookup and completed
+backup/restore. The complete retained-assessment proof requires all four explicit
+pieces below, each with its original 15-second cap. The old
+`issue-public-retained-assessment` ID now names only its first method.
+
+- `issue-public-retained-assessment`
+- `issue-public-retained-assessment-extra-assessment-table-and-nonprivate-directory-refuse-retention`
+- `issue-public-retained-assessment-original-owned-assessment-tables-classifier-and-purposes-are-complete`
+- `issue-public-retained-assessment-uncertain-original-owner-and-unowned-scratch-cannot-be-adopted`
+
+Together they admit scratch only through the exact compiler/owner/original-capture
+join and original alignment schema; foreign subjects, uncertain owners and unsafe
+files refuse.
+Recovery retains that scratch while disposal is held. These component results
+do not qualify the real controller/native boundary, provider conformance or
+runnable/parity claims. The public graph contains no disposal job: actual
+terminal evidence for every original native handle remains a prerequisite.
+
+
+Partial issue assessment restore now appends explicit `issue_assessment_restore`
+authority in the existing protocol journal while verified copied roots are still
+unpublished. The original owner, marker, journal, claims, deadlines, allowances
+and completed stage evidence remain unchanged. An immutable proof binds the
+verified backup manifest, both copied store digests, original marker and new
+physical directory identities. Repeated verified restores form one bounded
+predecessor chain. A copied/replaced directory, changed root, uncertain or
+foreign proof cannot authorize a writer. No public helper operation issues this
+authority. Restore failures before publication discard the staged authority.
+
+`issue-partial-restore-authority` (20 seconds; O1/O2/public Walk and typed scratch
+retention prerequisites) reproduces the original directory-identity failure,
+then proves actual helper writers resume partial work after one and repeated
+suite restores, reuse an open original claim, complete exactly five native
+stages, preserve original deadlines/budget rows and retain uncertainty. These
+checks still script the low-level authenticated engine/native boundary. Actual
+engine restore and terminal-handle closure remain required before disposal.
+
+
+The original public owner also enforces the disposal hold inside the helper,
+before writable Ledger access. A direct helper request cannot enable disposal
+using only submitted assessment/status fields. The restored-writer concurrency
+check observes a real writer hold the canonical protocol gate, proves a terminal
+status contender waits until its assessment connection closes, and proves public
+disposal refuses while that writer remains active. The earlier private disposition
+component retains the positive serialized writer/disposer proof; public disposal
+still requires authenticated engine terminal-handle evidence.
+
+
+The fixed issue derived package opts its original physical helper action into
+`caller-deadline: original-context-v1` and archives the original helper source.
+Installed shared YAML and other routes remain unchanged. The issue action uses
+the shared exact carrier decoder (models prerequisite a9aec5d2), intersects its
+existing finite helper/RPC/process/SQLite limits with that absolute end, and
+never reads an allowance from the payload. Git uses the existing bounded pipe
+reader and process-group cleanup. Expired work rolls back a pending protocol or
+assessment transaction; uncertainty already journaled stays retained.
+
+The complete original-caller deadline proof requires all seven explicit pieces
+below, each with its original 15-second cap and engine dbb2de17, shared decoder
+and issue public graph prerequisites. `issue-original-caller-deadline` now names
+only its first method.
+
+- `issue-original-caller-deadline`
+- `issue-original-caller-deadline-expired-or-foreign-carrier-rejects-before-issue-scratch-or-rpc`
+- `issue-original-caller-deadline-expiry-rolls-back-the-helper-result-and-retains-original-uncertainty`
+- `issue-original-caller-deadline-git-descendants-are-terminated-within-the-existing-original-caller-end`
+- `issue-original-caller-deadline-git-fixture-setup-delay-precedes-the-original-command-end`
+- `issue-original-caller-deadline-private-carrier-clips-every-authenticated-read-and-stays-out-of-payload`
+- `issue-original-caller-deadline-sqlite-wait-uses-original-end-and-cannot-renew-it`
+
+Together they check original-scope/type refusal, bounded RPC reads, a real Git
+descendant timeout, SQLite writer contention, no renewed window and historical
+absence behavior. Scripted engine-envelope tests establish the consumer contract;
+a genuine opt-in engine/helper run remains required.
+
+
+The original staged child continues to expose its status string and also forwards
+the complete terminal helper result object. The issue root's boolean completion
+and analysis artifact outputs select that object, preserving its actual types.
+
+Original alternatives native stages now select two finite authored definitions,
+`agents/alternatives-leaf.yaml` and `agents/alternatives-verifier.yaml`. Their
+instructions agree with the existing `{stage,result}` schema and stage prompt.
+They retain the existing role aliases, configured model inheritance, verifier
+high effort, read-only task/tool constraints and empty supplied skills. The
+five generic PR maintenance definitions remain unchanged. The compiler records
+both stage source digests on the alternatives occurrence; each helper Walk
+checks those exact fixed sources and puts the applicable digest in its native
+assignment. Changed or missing source bindings refuse before another dispatch.
+Historical recovery records retain their original definitions and evidence.
+
+`alternatives-native-stage-contract` (10 seconds; original issue compiler and
+helper package prerequisites) verifies both authored graph bindings, exact
+leaf/verifier assignment digests, stage output contract, unchanged model/effort
+selection, read-only constraints and source-binding drift refusal. Earlier real
+native results remain historical. The corrected definitions require a fresh
+native component run on the settled engine tuple before live qualification.

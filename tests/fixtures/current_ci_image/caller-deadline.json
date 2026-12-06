@@ -1,0 +1,23 @@
+{
+  "bounds": {
+    "cleanup_seconds": 15,
+    "dispatch_seconds": 30,
+    "work_seconds": 45
+  },
+  "derived_helper_sha256": "259f51741913a3671bfdaaa178e3d292120958eb4429d9a87d5c3190e459e18a",
+  "helper_marker": "original-context-v1",
+  "kind": "current-ci-original-caller-deadline-v1",
+  "original_helper_sha256": "505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3",
+  "requests": {
+    "configured-exception": "3cc2a0f1cb2f4401781f0a3973ea7dc59a4950bcefaf723c8b23b75258b162ba",
+    "failure": "2df3821d946c560817f7c650a795779d79dc5a373018ce76141ae347bf5c0886",
+    "success": "2df3821d946c560817f7c650a795779d79dc5a373018ce76141ae347bf5c0886"
+  },
+  "source_files": {
+    "cf_workflows/workflows/dk-pr-fix/workflows/helper.yml": "505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": "3216a9eb0c5f1968ee7c768fe693bf4b3faa0dbea99a65609a418eecd2f7a4a7",
+    "tests/fixtures/current_ci_image/caller_deadline_ingress.py": "db962cf2e1e87755485bc2b1648d9099031adc270d9a90ca2523efab6e632bfd",
+    "tests/fixtures/public_entry_ci/contract.json": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685"
+  },
+  "version": 1
+}

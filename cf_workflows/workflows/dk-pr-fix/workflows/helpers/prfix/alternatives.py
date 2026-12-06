@@ -162,6 +162,14 @@ def failure(error):
 # -- Pins and inputs --------------------------------------------------------------------------------
 
 def _git(repository, *args):
+    # Library admission keeps its historical path; installed issue execution
+    # has a private action context and shares the existing bounded runner.
+    import sys
+    deadline = sys.modules.get('prfix.issue_deadline')
+    if deadline is not None and deadline.end() is not None:
+        from prfix.capture import run
+        return run(repository, ['git', '-C', str(repository), *args],
+                   timeout=deadline.remaining(60)).decode('utf-8')
     return subprocess.run(['git', '-C', str(repository), *args], check=True, capture_output=True, text=True).stdout
 
 
@@ -1113,14 +1121,27 @@ def _handoff(root, ledger, plan):
         'commitments', 'exceptions', 'unresolved', 'questions', 'dependent_work')}}
 
 
+def stage_definitions():
+    """Exactly the two authored stage agents also selected by the fixed YAML."""
+    import hashlib
+    from .prepare import _definition
+    source = Path(__file__).resolve().parent.parent.parent
+    return {role: hashlib.sha256(_definition(source, 'agents/alternatives-' + role + '.yaml')).hexdigest()
+            for role in ('leaf', 'verifier')}
+
+
 def _walk(root, provider, ledger, plan, task, delivered=None):
     """The occurrence's walk at the current snapshot. Returns (walk, record, setting, outcome-or-step)."""
     from . import app
     from .core import state_directory
     setting = task['alternatives']
+    definitions = stage_definitions()
+    if task.get('stage_definitions') != definitions:
+        raise ValueError('alternatives stage definitions differ from the original compiled occurrence')
     issue = plan.get('kind') == 'issue-alternatives'
     if issue:
         from .issue_alternatives import walk_inputs
+        state = state_directory(root)
         record, pinned, guidance, namespace = walk_inputs(root, ledger, plan)
         handed = None
     else:
@@ -1132,35 +1153,35 @@ def _walk(root, provider, ledger, plan, task, delivered=None):
                           priority=['AGENTS.md'])
     except StageError as error:
         raise ValueError('alternatives inputs: ' + str(error)) from None
-    state = state_directory(root)
     if not issue:
+        state = state_directory(root)
         record = pr_ledger(state, setting['scope'], plan['pr'])
-    identity = {'entry': 'cf-workflows:' + (setting['entry'] or setting['delegate']),
-                'skill': 'cf-workflows:' + setting['delegate'], 'adapter': task['skill'], 'role': task['definition'],
-                'definition_sha256': task['definition_digest'],
-                'verifier_sha256': plan['definitions']['verifier'], 'assignment': task['assignment'],
-                'checklist': task['checklist'], 'role_prompt': ROLE_PROMPTS[setting['delegate']],
-                'prompts': task.get('prompts', []), 'agent': task['definition'], 'provider': 'engine'}
-    sessions = _Installed(record, delivered)
-    walk = Walk(ledger=record, scope=setting['scope'], pins_=pinned, requirements=setting['requirements'],
-                evidence=[], sessions=sessions, request=setting['direct'], identity=identity,
-                values=setting['values'], logical_run=plan['logical_run'],
-                namespace=namespace if issue else str(record.path.resolve()), persisted=not issue,
-                inputs={'instructions': plan['instructions'], 'guidance': guidance if issue else snapshot['instructions'],
-                        'prompts': task.get('prompts', [])},
-                decisions=handed, shared=None if issue else shared(state, setting['scope'], plan['pr']))
     try:
-        outcome = walk.run(setting['through'], handed)
-    except Dispatch as needed:
-        outcome = {'status': 'dispatch', 'task': needed.task}
-    except Ask as asked:
-        outcome = {'status': 'ask', 'request': asked.request}
+        identity = {'entry': 'cf-workflows:' + (setting['entry'] or setting['delegate']),
+                    'skill': 'cf-workflows:' + setting['delegate'], 'adapter': task['skill'], 'role': task['definition'],
+                    'definition_sha256': definitions['leaf'],
+                    'verifier_sha256': definitions['verifier'], 'assignment': task['assignment'],
+                    'checklist': task['checklist'], 'role_prompt': ROLE_PROMPTS[setting['delegate']],
+                    'prompts': task.get('prompts', []), 'agent': task['definition'], 'provider': 'engine'}
+        sessions = _Installed(record, delivered)
+        walk = Walk(ledger=record, scope=setting['scope'], pins_=pinned, requirements=setting['requirements'],
+                    evidence=[], sessions=sessions, request=setting['direct'], identity=identity,
+                    values=setting['values'], logical_run=plan['logical_run'],
+                    namespace=namespace if issue else str(record.path.resolve()), persisted=not issue,
+                    inputs={'instructions': plan['instructions'], 'guidance': guidance if issue else snapshot['instructions'],
+                            'prompts': task.get('prompts', [])},
+                    decisions=handed, shared=None if issue else shared(state, setting['scope'], plan['pr']))
+        try:
+            outcome = walk.run(setting['through'], handed)
+        except Dispatch as needed:
+            outcome = {'status': 'dispatch', 'task': needed.task}
+        except Ask as asked:
+            outcome = {'status': 'ask', 'request': asked.request}
+        if delivered is not None and not sessions.consumed:
+            raise ValueError('the native result belongs to a claim this procedure is not waiting for')
     except BaseException:
         record.close()
         raise
-    if delivered is not None and not sessions.consumed:
-        record.close()
-        raise ValueError('the native result belongs to a claim this procedure is not waiting for')
     return walk, record, outcome
 
 

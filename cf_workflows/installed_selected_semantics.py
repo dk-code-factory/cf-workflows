@@ -5,6 +5,7 @@ execution authority or a provider-wide skill/profile capability. Public
 factories deliberately do not select this transport.
 """
 import copy
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -115,6 +116,7 @@ class SelectedSemanticTransport(SemanticTransport):
         self._selected_record = None
         self._selected_refs = {}
         self._selected_gates = []
+        self._selected_pending_semantic = None
 
     def _selected_slots(self):
         self.check_enclosing_scope()
@@ -122,7 +124,7 @@ class SelectedSemanticTransport(SemanticTransport):
         if not path.exists():
             return []
         import sqlite3
-        with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as database:
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as database:
             self._validate_index_schema(database)
             self._check_index_scope(database)
             rows = database.execute('SELECT sequence, correlation, content FROM session_slots ORDER BY sequence').fetchall()
@@ -207,6 +209,7 @@ class SelectedSemanticTransport(SemanticTransport):
 
     def _selected_originals(self,arguments=None):
         self._selected_gates=[]
+        self._selected_pending_semantic=None
         slots=self._selected_slots()
         attempted=[slot for slot in slots if slot['attempted']]
         if not attempted:return None
@@ -227,7 +230,8 @@ class SelectedSemanticTransport(SemanticTransport):
                 self._check_original_task(task,session['intent']['inputs'])
                 configured,run=self._send(session,receipt['pure_report'],slot['application_request'])
                 result=self._validator_result(task,configured,receipt['pure_report'],run)
-                semantic.check_session(result,task,{answer['answer_id'] for answer in task['clarifications']})
+                _,_,verdict=semantic.check_session(result,task,{answer['answer_id'] for answer in task['clarifications']})
+                self._selected_pending_semantic=verdict['verdict']
             else:
                 mapped,_=self._read_slot(slot)
                 for gate in mapped:
@@ -238,6 +242,12 @@ class SelectedSemanticTransport(SemanticTransport):
                         'evidence_id':gate['evidence_id'],'answer_id':answer['answer_id'],'value':answer['value']}
                 self._selected_gates.extend(mapped)
         return self._selected_record
+
+    def _pending_original(self,failure):
+        result=semantic.pending(self._selected_structural,failure)
+        if failure.evidence.get('phase')=='question' and self._selected_pending_semantic=='needs_clarification':
+            result['semantic']='needs_clarification'
+        return result
 
     def _check_original_task(self,task,inputs):
         admitted=self._selected_structural
@@ -310,7 +320,7 @@ class SelectedSemanticTransport(SemanticTransport):
                 'closure_digest':self._selected_target['manifest']['source_closure_digest'],
                 'roles':copy.deepcopy(original['preparation_inputs']['roles']),'proposal_key':original['key']}
         except semantic.SessionPending as failure:
-            return semantic.pending(self._selected_structural,failure)
+            return self._pending_original(failure)
         except (admission.AdmissionError,BindingError,KeyError,TypeError,ValueError,OSError,RuntimeError):
             return {'preflight':'blocked','structural':'pending','semantic':None,
                 'error':{'path':'selected.original','message':'original selected preparation unavailable; restore retained state'}}
@@ -523,7 +533,7 @@ class SelectedSemanticTransport(SemanticTransport):
             self._selected_refs=refs
             return result
         except semantic.SessionPending as failure:
-            return semantic.pending(self._selected_structural,failure)
+            return self._pending_original(failure)
         except admission.AdmissionError as error:
             self._selected_proof = self._selected_config = None
             self._selected_prepared = self._selected_target = self._selected_structural = None

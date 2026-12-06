@@ -266,6 +266,34 @@ The helper edit checks and local commit procedure are unchanged. This adapter
 piece runs neither helper edits nor native sessions, and does not establish
 meaning preservation or released-host qualification.
 
+The separate source-bound components in
+[`test_installed_prose_engine.py`](../tests/test_installed_prose_engine.py)
+run both public entries from generated Codex and Claude packages in relocated
+read-only locations. Each native session edits one changed prose line in an
+actual target repository while preserving its requirement and exact command.
+The real helper checks the edit and report, then makes one controlled local
+commit containing only the guide. The source file stays unchanged, the worktree
+is clean, and no remote permission or publication effect appears. Suite host
+and mounted helper state are backed up, deleted and restored with the controller
+stopped. The original root, native claim, accepted report and local commit must
+remain after restart, without another native turn, helper execution or commit.
+ASD-STE100 runs without supplied references and reports `not_claimed` plus its
+reference-verification limit.
+
+The selectors `installed-plain-english-recorded-engine` and
+`installed-ste-recorded-engine` each have a 420-second E2E limit, with a
+120-second original-root bound per host and 30-second cold readiness bound.
+They use the same independently bound CLI/controller and explicit #393 source
+component tuple as the [decisions component](decisions.md), including its owned
+staged `0.2.19` engine metadata. Select the individual methods or
+`test_installed_prose_engine.InstalledProseEngine` directly with
+`PYTHONPATH=tests:. python3 -B -m unittest -v` and those explicit engine opt-ins;
+the unit/component runner refuses E2E selectors. The provider, GitHub and local
+helper/container boundary are scripted. These checks establish native
+lifecycle, deterministic edit validation, local commits and original recovery;
+they do not qualify a container image, released combination, live provider,
+meaning-preservation judgment or ASD-STE100 conformance.
+
 ## What remains
 
 - Agent Workflow [#129](https://github.com/dk-code-factory/agent-workflow/issues/129)
