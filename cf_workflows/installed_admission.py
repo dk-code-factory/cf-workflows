@@ -51,11 +51,14 @@ def dispatch(context, engine, *, retained_root=None):
     admission.resolve_deployment(inputs['deployment'])
     if inputs['configuration'] is not None:
         admission.check_configuration(inputs['configuration'])
+    approver_fields = ('head', 'override') if name == 'dk-pr-approvers' else ()
     split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
     flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()
-    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *flakes_fields))
+    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *flakes_fields, *approver_fields))
     admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),
         'entry_inputs', 'flakes selections belong to the execution procedure')
+    admission.require(phase == 'run' or not any(key in entry_inputs for key in approver_fields),
+        'entry_inputs', 'exact approver head and override belong to its execution procedure')
     admission.require(phase == 'run' or not any(key in entry_inputs for key in split_fields),
         'entry_inputs', 'local splitting parameters belong to the execution procedure')
     module_name, named = PROCEDURES[name]
@@ -68,6 +71,9 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     if phase == 'run':
+        if name == 'dk-pr-approvers':
+            from . import installed_approvers
+            return installed_approvers.dispatch(context, engine, retained_root=retained_root)
         if name == 'dk-pr-review-post':
             from . import installed_review_post
             return installed_review_post.dispatch(context, engine, retained_root=retained_root)
