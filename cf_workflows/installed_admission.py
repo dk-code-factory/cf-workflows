@@ -70,6 +70,9 @@ def dispatch(context, engine, *, retained_root=None):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
     if phase == 'run':
+        if name == 'dk-pr-review-post':
+            from . import installed_review_post
+            return installed_review_post.dispatch(context, engine, retained_root=retained_root)
         if name in ('dk-pr-review', 'dk-code-simplify', 'dk-pr-reviewers-run'):
             from . import installed_review
             return installed_review.dispatch(context, engine, retained_root=retained_root)

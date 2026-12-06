@@ -5679,6 +5679,15 @@
       "requires_engine": false
     },
     {
+      "id": "installed-review-post-public",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_review_post.PublicReviewPost"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [
