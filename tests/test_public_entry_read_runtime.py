@@ -359,7 +359,13 @@ class ReadRuntimeContract(unittest.TestCase):
             return real_open(path, *args, **kwargs)
         def original_failure(_component):
             raise AssertionError('original failure stays primary')
-        with patch('tests.public_entry_read_component.os.open', side_effect=refuse_destination):
+        original_capture = component.capture_provider_witness
+        def refused_witness(label):
+            # Refuse this diagnostic destination, while the independent private
+            # cleanup writer retains its actual directory/file operations.
+            with patch('tests.public_entry_read_component.os.open', side_effect=refuse_destination):
+                return original_capture(label)
+        with patch.object(component, 'capture_provider_witness', side_effect=refused_witness):
             result = self.witness_cleanup(original_failure)
         self.assertIn('original failure stays primary', result.failures[0][1])
         self.assertTrue(any(r.get('error_type') == 'PermissionError' for r in component.receipt['provider_witnesses']))

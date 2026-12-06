@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "feedback-private-cleanup-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_cleanup_receipt.CleanupReceipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}
