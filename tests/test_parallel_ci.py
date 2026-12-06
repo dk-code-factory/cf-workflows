@@ -29,7 +29,7 @@ class ParallelCI(unittest.TestCase):
                          'python3 -B scripts/test_piece_catalog.py --check')
         command = self.steps['Unit tests']['run']
         self.assertIn('scripts/run_test_pieces.py', command)
-        self.assertIn('--plan "$RUNNER_TEMP/unit-pieces.json" --jobs 4', command)
+        self.assertIn('--plan "$RUNNER_TEMP/unit-pieces.json" --jobs 2', command)
         self.assertIn('--run-id "$run_id"',
                       command)
         self.assertIn('--report "$RUNNER_TEMP/unit-piece-report.json"', command)
