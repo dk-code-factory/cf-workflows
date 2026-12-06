@@ -5378,6 +5378,52 @@
       "requires_engine": false
     },
     {
+      "id": "repository-drafting-engine-codex-commit",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_codex_commit_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-claude-commit",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_claude_commit_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-codex-issue",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_codex_issue_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-engine-claude-issue",
+      "tier": "component",
+      "selectors": [
+        "test_repository_drafting_engine.RepositoryDraftingEngine.test_claude_issue_original_root_reentry_restart_restore"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "repository-drafting-runtime-reports",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_drafting_runtime_reports.CommitRuntimeReport",
+        "test_repository_drafting_runtime_reports.IssueRuntimeReport"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "captured-host-core-codecs",
       "tier": "unit",
       "selectors": [
