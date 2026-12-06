@@ -317,7 +317,7 @@ class PersistentState(unittest.TestCase):
                     self.assertEqual(step['env']['CF_WORKFLOWS_STATE'], dk_pr_fix.STATE_MOUNT, name)
             else:
                 self.assertNotIn('persistent-state', workflow, name)
-        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml', 'issue-alternatives-repository.yml'})
+        self.assertEqual(declared, {'helper.yml', 'native.yml', 'ci-poll.yml', 'cycle.yml', 'publication.yml'})
 
     def test_namespace_matches_engine_workspace_package_and_resource_contract(self):
         with tempfile.TemporaryDirectory(prefix='persistent state ') as temp:
