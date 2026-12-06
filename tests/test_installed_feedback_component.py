@@ -1076,6 +1076,16 @@ class FeedbackBoundaryContract(unittest.TestCase):
                     component.command.assert_called_once()
                     component.owned_containers.assert_called()
                     self.assertEqual(len(result.errors), 0 if completed else 1, result.errors)
+                    # These actual cleanup results survive private-base disposal.
+                    # Separate scalar assertions retain useful sanitized CI locations
+                    # when the nested TestResult traceback is private.
+                    self.assertEqual(component.receipt.get('final_stable_capture', {}).get('status'), 'captured')
+                    self.assertEqual(component.receipt.get('cleanup', {}).get('leftover_pids'), [])
+                    self.assertIs(component.receipt.get('cleanup', {}).get('address_removed'), True)
+                    stable = component.receipt.get('stable_captures', [])
+                    self.assertTrue(stable)
+                    self.assertIn(late['reference'], stable[-1]['references'])
+                    self.assertTrue((Path(stable[-1]['directory']) / late['reference'].replace('/', '-')).exists())
                     self.assertEqual(result.failures, [])
                     if not completed: self.assertIn('original public boundary timeout', result.errors[0][1])
                     self.assertIsNotNone(process.returncode)
