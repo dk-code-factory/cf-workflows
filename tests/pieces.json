@@ -5555,6 +5555,58 @@
       "requires_engine": false
     },
     {
+      "id": "issue-public-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicIssue",
+        "test_issue_public_execution.PublicCompatibility"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-retained-assessment",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicRecoveryAdmission"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-partial-restore-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery.test_copied_directories_without_suite_restore_authority_cannot_resume",
+        "test_issue_public_execution.PublicPartialRecovery.test_lost_helper_uncertainty_is_retained_and_restore_operation_is_not_public",
+        "test_issue_public_execution.PublicPartialRecovery.test_partial_original_restore_resumes_writer_without_repeating_completed_stages",
+        "test_issue_public_execution.PublicPartialRecovery.test_repeated_verified_restore_appends_one_authority_chain_and_preserves_open_claim"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-partial-restore-authority-continued",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_failure_before_authority_publication_rolls_back_all_targets",
+        "test_issue_public_execution.PublicPartialRecovery.test_restore_proof_cannot_substitute_another_physical_directory_or_root",
+        "test_issue_public_execution.PublicPartialRecovery.test_restored_writer_holds_terminal_gate_while_public_disposal_is_held",
+        "test_issue_public_execution.PublicPartialRecovery.test_uncertain_restore_journal_cannot_authorize_a_writer"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-caller-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution.IssueCallerDeadline"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "dk-pr-fix-app-review-claims-continued",
       "tier": "unit",
       "selectors": [

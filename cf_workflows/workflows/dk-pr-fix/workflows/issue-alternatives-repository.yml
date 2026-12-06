@@ -1,6 +1,6 @@
-# Fixed O2 owner-binding prerequisite. Public descriptors remain on their original routes.
-# This graph deliberately ends before the full Walk and disposal qualification.
-name: Retain the original issue owner without executing analysis
+# Fixed repository-only original path. Retain the original owner before the full
+# alternatives Walk. Assessment disposal is held pending native handle closure.
+name: Compare the whole issue without a pull request
 'on':
   workflow_call:
     inputs:
@@ -80,13 +80,13 @@ name: Retain the original issue owner without executing analysis
         required: true
     outputs:
       complete:
-        value: ${{ false }}
+        value: ${{ jobs.analysis.outputs.result.complete }}
       ready:
         value: ${{ false }}
       provisional:
-        value: ${{ true }}
+        value: ${{ false }}
       analysis:
-        value: ${{ jobs.owner.outputs.result.owner }}
+        value: ${{ jobs.analysis.outputs.result.terminal }}
 jobs:
   request:
     uses: workflows/helper.yml
@@ -131,5 +131,16 @@ jobs:
       payload:
         plan: ${{ needs.prepare.outputs.result.plan }}
         owner_nonce: ${{ inputs.owner_nonce }}
+    secrets:
+      github_token: ${{ secrets.github_token }}
+  analysis:
+    needs:
+    - prepare
+    - owner
+    uses: workflows/alternatives.yml
+    with:
+      plan: ${{ needs.prepare.outputs.result.plan }}
+      task: ${{ needs.prepare.outputs.result.stages[0].groups[0].tasks[0].id }}
+      turns: ${{ inputs.turns }}
     secrets:
       github_token: ${{ secrets.github_token }}

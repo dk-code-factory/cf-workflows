@@ -11,6 +11,11 @@ from .core import (FORMAT, GENERATED, Ledger, artifact, auth, bounded_json,
 
 
 def git(root, *args, check=True):
+    from . import issue_deadline
+    if issue_deadline.end() is not None:
+        from .capture import run
+        return run(root, ["git", "-C", str(root), *args], timeout=issue_deadline.remaining(60),
+                   env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
                             timeout=60, check=False,
                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})

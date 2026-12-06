@@ -695,6 +695,14 @@
       "reason": "Fixed internal O2 issue root retaining before-send original journal ownership through authenticated current-run inspection; no public route or native execution activation (docs/alternatives.md)."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_restore.py",
+      "reason": "Closed explicit suite-restore authority chain for original issue assessment directories; immutable original markers and budgets remain historical, with no new public operation or disposal enablement."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py",
+      "reason": "Private original-context-v1 caller end for the fixed issue-only derived helper; bounds original RPC, Git descendants and SQLite waits without new time allowance."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source.py",
       "reason": "Original retained source inspection under the captured caller deadline and current owner; no upstream counterpart (docs/native-controlled-contract.md)."
     },

@@ -115,6 +115,12 @@ def _reference(row):
     return f"{row['key']}@{row['operation']}"
 
 
+def _issue_wait(limit):
+    import sys
+    deadline = sys.modules.get('prfix.issue_deadline')
+    return limit if deadline is None else deadline.remaining(limit)
+
+
 class Records:
     """Read access to one alignment record. The library's writing Ledger extends it."""
 
@@ -126,7 +132,7 @@ class Records:
         require(not path.is_symlink() and path.is_file(), 'alignment record is missing or not a regular file')
         records = cls.__new__(cls)
         records.path, records.scope = path, scope
-        records.db = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=30)
+        records.db = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=_issue_wait(30))
         records.db.row_factory = sqlite3.Row
         try:
             version = records.db.execute('PRAGMA user_version').fetchone()[0]
@@ -355,7 +361,7 @@ class Ledger(Records):
         self.path, self.scope, self.pr = Path(path), scope, pr
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         require(not self.path.is_symlink(), 'alignment ledger must not be a symlink')
-        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
+        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=_issue_wait(30))
         try:
             self.db.row_factory = sqlite3.Row
             os.chmod(self.path, 0o600)
@@ -384,6 +390,7 @@ class Ledger(Records):
             raise
 
     def transaction(self):
+        self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(30) * 1000))))
         db = self.db
 
         class Transaction:
@@ -391,6 +398,12 @@ class Ledger(Records):
                 db.execute('BEGIN IMMEDIATE')
 
             def __exit__(self, kind, value, trace):
+                if kind is None:
+                    try:
+                        _issue_wait(30)
+                    except BaseException:
+                        db.execute('ROLLBACK')
+                        raise
                 db.execute('COMMIT' if kind is None else 'ROLLBACK')
         return Transaction()
 

@@ -220,11 +220,11 @@ class OriginalOwner(OwnerFixture):
         self.assertEqual(self.invoke_owner()['result'], bound)
         self.assertEqual(read_artifact(self.repo, bound['output']['original_capture']), self.original)
 
-    def test_fixed_owner_root_stops_before_public_or_native_execution(self):
+    def test_fixed_owner_precedes_the_original_walk_without_disposal(self):
         import yaml
         root = package.ROOT / 'workflows/issue-alternatives-repository.yml'
         document = yaml.safe_load(root.read_bytes())
-        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner'})
+        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner', 'analysis'})
         self.assertEqual(document['jobs']['owner']['with']['operation'], OPERATION)
         self.assertEqual(document['jobs']['prepare']['with']['operation'], 'prepare_issue')
         self.assertEqual(document['jobs']['request']['with']['operation'], 'issue_alternatives_snapshot_request')
@@ -233,7 +233,9 @@ class OriginalOwner(OwnerFixture):
         for entry in descriptor['skills']:
             if entry['name'] in ('dk-issue-alternatives', 'dk-alternatives-review'):
                 self.assertNotEqual(entry['workflow'], 'workflows/issue-alternatives-repository.yml')
-        self.assertTrue(all(job['uses'] == 'workflows/helper.yml' for job in document['jobs'].values()))
+        self.assertEqual(document['jobs']['analysis']['uses'], 'workflows/alternatives.yml')
+        self.assertEqual(document['jobs']['analysis']['needs'], ['prepare', 'owner'])
+        self.assertNotIn('dispose', document['jobs'])
 
 
 class CompatibilityOwner(OwnerFixture):

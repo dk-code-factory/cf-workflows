@@ -536,3 +536,76 @@ commit in the same existing protocol transaction. Reentry requires that exact
 original capture; even a changed preparation digest cannot relabel the retained
 owner evidence. Interrupted binding commits neither operation, while immutable
 partial artifacts remain historical.
+
+
+The issue-only public installed bridge now selects the fixed authored repository
+root for `dk-issue-alternatives` and the explicit `dk-alternatives-review`
+whole-problem route. The original PR descriptor routes remain available. Its
+`entry_inputs.requirements` uses the original sourced requirement array, with
+`route: whole-problem` required for compatibility. Scalar alternatives options
+retain the original bounds; custom prompts and PR/write requests stay refused
+before engine start. The root binds O2, then invokes the original 64-iteration
+`alternatives.yml` Walk with the original turns and retained allowances. Reentry
+reads the original attempted journal before preparation and only looks it up.
+
+`issue-public-execution` (20 seconds; O1, O2 and original Walk prerequisites)
+uses the installed ingress, real Git, compiler, assessment and protocol Ledgers
+with scripted low-level engine/native ports. It observes five analysis stages,
+a terminal artifact, one original start, lost-response lookup and completed
+backup/restore. `issue-public-retained-assessment` (15 seconds) admits scratch
+only through the exact compiler/owner/original-capture join and original
+alignment schema; foreign subjects, uncertain owners and unsafe files refuse.
+Recovery retains that scratch while disposal is held. These component results
+do not qualify the real controller/native boundary, provider conformance or
+runnable/parity claims. The public graph contains no disposal job: actual
+terminal evidence for every original native handle remains a prerequisite.
+
+
+Partial issue assessment restore now appends explicit `issue_assessment_restore`
+authority in the existing protocol journal while verified copied roots are still
+unpublished. The original owner, marker, journal, claims, deadlines, allowances
+and completed stage evidence remain unchanged. An immutable proof binds the
+verified backup manifest, both copied store digests, original marker and new
+physical directory identities. Repeated verified restores form one bounded
+predecessor chain. A copied/replaced directory, changed root, uncertain or
+foreign proof cannot authorize a writer. No public helper operation issues this
+authority. Restore failures before publication discard the staged authority.
+
+`issue-partial-restore-authority` (20 seconds; O1/O2/public Walk and typed scratch
+retention prerequisites) reproduces the original directory-identity failure,
+then proves actual helper writers resume partial work after one and repeated
+suite restores, reuse an open original claim, complete exactly five native
+stages, preserve original deadlines/budget rows and retain uncertainty. These
+checks still script the low-level authenticated engine/native boundary. Actual
+engine restore and terminal-handle closure remain required before disposal.
+
+
+The original public owner also enforces the disposal hold inside the helper,
+before writable Ledger access. A direct helper request cannot enable disposal
+using only submitted assessment/status fields. The restored-writer concurrency
+check observes a real writer hold the canonical protocol gate, proves a terminal
+status contender waits until its assessment connection closes, and proves public
+disposal refuses while that writer remains active. The earlier private disposition
+component retains the positive serialized writer/disposer proof; public disposal
+still requires authenticated engine terminal-handle evidence.
+
+
+The fixed issue derived package opts its original physical helper action into
+`caller-deadline: original-context-v1` and archives the original helper source.
+Installed shared YAML and other routes remain unchanged. The issue action uses
+the shared exact carrier decoder (models prerequisite a9aec5d2), intersects its
+existing finite helper/RPC/process/SQLite limits with that absolute end, and
+never reads an allowance from the payload. Git uses the existing bounded pipe
+reader and process-group cleanup. Expired work rolls back a pending protocol or
+assessment transaction; uncertainty already journaled stays retained.
+
+`issue-original-caller-deadline` (15 seconds; engine dbb2de17, shared decoder and
+issue public graph prerequisites) proves original-scope/type refusal, bounded
+RPC reads, a real Git descendant timeout, SQLite writer contention, no renewed
+window and historical absence behavior. Scripted engine-envelope tests establish
+the consumer contract; a genuine opt-in engine/helper run remains required.
+
+
+The original staged child continues to expose its status string and also forwards
+the complete terminal helper result object. The issue root's boolean completion
+and analysis artifact outputs select that object, preserving its actual types.

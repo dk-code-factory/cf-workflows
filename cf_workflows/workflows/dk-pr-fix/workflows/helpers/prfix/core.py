@@ -266,6 +266,12 @@ def _migrate(db):
     db.execute("PRAGMA user_version=" + str(SCHEMA_VERSION))
 
 
+def _issue_wait(limit):
+    import sys
+    deadline = sys.modules.get('prfix.issue_deadline')
+    return limit if deadline is None else deadline.remaining(limit)
+
+
 class Ledger:
     def __init__(self, root, logical_run, pr=None, read_only=False, *, journal_mode="WAL"):
         if journal_mode not in ("WAL", "DELETE"):
@@ -282,11 +288,11 @@ class Ledger:
         self.root = root
         self.logical_run = logical_run
         self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
-                                  uri=True, isolation_level=None, timeout=15)
+                                  uri=True, isolation_level=None, timeout=_issue_wait(15))
         try:
             self.db.row_factory = sqlite3.Row
             self.db.execute("PRAGMA foreign_keys=ON")
-            self.db.execute("PRAGMA busy_timeout=15000")
+            self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
             if not read_only:
                 os.chmod(path, 0o600)
                 observed_mode = self.db.execute("PRAGMA journal_mode=" + journal_mode).fetchone()[0]
@@ -325,11 +331,13 @@ class Ledger:
 
     @contextmanager
     def transaction(self):
+        self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
         if self.read_only:
             raise ValueError("read-only hook cannot write application state")
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield self.db
+            _issue_wait(15)
         except BaseException:
             self.db.rollback()
             raise
