@@ -396,7 +396,7 @@ class PhaseRetention(unittest.TestCase):
     def test_original_canonical_body_is_durable_before_any_phase_unlink(self):
         # Only the file/lifecycle seam receives SCRIPTED canonical bytes here;
         # no engine/native/acceptance rows or237 helper calls are constructed.
-        value = self.component(); self.populate(value, scripted_files())
+        value = self.component(); files = scripted_files(); self.populate(value, files)
         record = value.capture_phase('stopped-canonical-body-control')
         proof = admission.canonical({'qualification': 'SCRIPTED lifecycle contract only', 'original_bytes': 'preserve exactly'})
         closure = {'bytes': 0, 'directory': str(value.base)}
@@ -409,10 +409,19 @@ class PhaseRetention(unittest.TestCase):
         first = path.stat(); value._record_certificate(proof, closure, record)
         self.assertEqual((path.stat().st_dev, path.stat().st_ino), (first.st_dev, first.st_ino))
         value._stopped_phase_record = record; value._stopped_phase_ready = True
+        # This lifecycle seam uses the already captured ten-second caller end.
+        # The runtime's quarter-second observation guard is tested separately;
+        # fsync scheduling must not turn its refusal into an ordering verdict.
         events = []; original_unlink = os.unlink
+        phase_directories = {(p.stat().st_dev, p.stat().st_ino)
+            for p in (value.phase_root, value.phase_root / 'cells')}
+        unrelated = self.storage / 'unrelated-cleanup'; unrelated.write_bytes(b'unrelated')
         def unlink(name, *args, **kwargs):
-            self.assertEqual(value._read_certificate(proof), proof)
-            events.append('phase-unlink')
+            directory = kwargs.get('dir_fd')
+            info = os.fstat(directory) if directory is not None else None
+            if info is not None and (info.st_dev, info.st_ino) in phase_directories:
+                self.assertEqual(value._read_certificate(proof), proof)
+                events.append('phase-unlink')
             return original_unlink(name, *args, **kwargs)
         def finalizer(component):
             self.assertFalse(component.phase_root.exists())
@@ -421,12 +430,32 @@ class PhaseRetention(unittest.TestCase):
             self.assertEqual(intent['certificate']['sha256'], cert.sha(proof))
             self.assertEqual(intent['certificate']['path'], str(path))
             events.append('original-GH-finalizer')
-        with patch('os.unlink', side_effect=unlink), patch.object(WitnessBoundary, 'finalize_witness', finalizer):
+            unrelated.unlink()
+        with patch.object(value, 'phase_end', return_value=value.deadline), \
+                patch('os.unlink', side_effect=unlink), patch.object(WitnessBoundary, 'finalize_witness', finalizer):
             value.finalize_witness()
-        self.assertIn('phase-unlink', events)
+        self.assertIsNone(value.preserve_reason, value.receipt)
+        self.assertEqual(events.count('phase-unlink'), len(files))
         self.assertEqual(events[-1], 'original-GH-finalizer')
+        self.assertFalse(unrelated.exists())
         self.assertEqual(path.read_bytes(), proof)
         self.assertTrue(value.base.exists(), 'portable parent callout cannot release the actual base')
+
+    def test_expired_disposition_preserves_certificate_and_phase_without_finalizing(self):
+        value = self.component(); files = scripted_files(); self.populate(value, files)
+        record = value.capture_phase('stopped-before-disposition-deadline')
+        proof = admission.canonical({'qualification': 'SCRIPTED expired lifecycle seam'})
+        value._record_certificate(proof, {'bytes': 0, 'directory': str(value.base)}, record)
+        value._stopped_phase_record = record; value._stopped_phase_ready = True
+        value.deadline = time.monotonic() - 1
+        with patch.object(WitnessBoundary, 'finalize_witness') as original, \
+                patch('os.unlink') as unlink:
+            value.finalize_witness()
+        original.assert_not_called(); unlink.assert_not_called()
+        self.assertEqual(value.preserve_reason, 'deadline-exhausted')
+        self.assertEqual(value._read_certificate(proof), proof)
+        self.assertTrue(value.phase_root.exists()); self.assertTrue(value.base.exists())
+        self.assertFalse(value.eligible)
 
     def test_certificate_body_mutations_and_storage_failure_preserve_base(self):
         proof = admission.canonical({'qualification': 'SCRIPTED file contract only'})
@@ -685,7 +714,10 @@ class PhaseRetention(unittest.TestCase):
         events = []
         def finalizer(component):
             self.assertFalse(component.phase_root.exists()); events.append('original-GH-finalizer')
-        with patch.object(WitnessBoundary, 'finalize_witness', finalizer): value.finalize_witness()
+        with patch.object(value, 'phase_end', return_value=value.deadline), \
+                patch.object(WitnessBoundary, 'finalize_witness', finalizer):
+            value.finalize_witness()
+        self.assertIsNone(value.preserve_reason, value.receipt)
         self.assertEqual(events, ['original-GH-finalizer']); self.assertTrue((value.evidence / 'phase-disposition.json').exists())
         self.assertTrue(value.base.exists(), 'portable callout never grants actual base deletion')
 
