@@ -5604,6 +5604,35 @@
       ],
       "timeout_seconds": 420,
       "requires_engine": true
+    },
+    {
+      "id": "installed-plain-english-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-ste-recorded-engine",
+      "tier": "e2e",
+      "selectors": [
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+      ],
+      "timeout_seconds": 420,
+      "requires_engine": true
+    },
+    {
+      "id": "installed-supporting-terminal-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decisions_engine.SupportingRootObservation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
