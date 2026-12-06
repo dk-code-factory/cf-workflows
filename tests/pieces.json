@@ -8725,6 +8725,42 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "installed-preferences-list-inspect-provenance",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_preferences_operations.InstalledPreferencesOperations.test_list_and_inspect_preserve_scoped_provenance_without_saving"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-preferences-update-remove-original-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_preferences_operations.InstalledPreferencesOperations.test_update_keeps_original_modes_and_remove_reentry_restores_exact_write"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-preferences-contradiction-original-gate-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_preferences_operations.InstalledPreferencesOperations.test_contradiction_wait_and_recorded_answer_survive_suite_restore"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-preferences-invented-answer-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_preferences_operations.InstalledPreferencesOperations.test_invented_answer_never_resolves_contradiction_or_saves"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
