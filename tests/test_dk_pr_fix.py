@@ -23,7 +23,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tests'))
-from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, configuration_binding, installed_issue_alternatives, validator_binding, writes  # noqa: E402
+from cf_workflows import acceptance, admission, dk_pr_fix, dk_pr_review, configuration_binding, installed_issue_journal, validator_binding, writes  # noqa: E402
 from test_acceptance import Interrupted, Store  # noqa: E402
 from test_semantic import Engine, verdict  # noqa: E402
 
@@ -118,7 +118,7 @@ class InstalledClosure(unittest.TestCase):
         # Host procedures dispatch assessment, configuration and repository issue roots outside public presets.
         reachable, pending = set(), [*entries, *(path.split('/', 1)[1] for path in (validator_binding.ASSESSMENT,
             validator_binding.VALIDATION, validator_binding.CLARIFICATION,
-            *configuration_binding.SESSION_WORKFLOWS.values(), installed_issue_alternatives.WORKFLOW))]
+            *configuration_binding.SESSION_WORKFLOWS.values(), installed_issue_journal._H.TARGET))]
         while pending:
             name = pending.pop()
             if name in reachable:
