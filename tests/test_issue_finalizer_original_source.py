@@ -281,4 +281,3 @@ class ActualArtifacts(unittest.TestCase):
         self.assertEqual((original.COMMIT,original.FINGERPRINT,original.FIXTURES),
             ('historical','historical',Path('/historical')))
         self.assertNotIn('identity',runtime.__dict__)
-

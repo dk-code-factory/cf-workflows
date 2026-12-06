@@ -298,4 +298,3 @@ class ActualArtifacts(unittest.TestCase):
         bad=copy.deepcopy(profile);bad['disposition_artifacts']=None;bad['status']='source-only-artifacts-missing'
         with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
             with self.assertRaisesRegex(ValueError,'separate F4 disposition controller is missing'):artifacts.require_disposition_artifacts()
-
