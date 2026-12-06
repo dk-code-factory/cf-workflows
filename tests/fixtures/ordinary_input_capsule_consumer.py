@@ -50,6 +50,13 @@ def execute(envelope,*,actions,socket,state,workspace,mode):
         checked._descriptor={**checked._descriptor,'socket':socket}
         if mode=='stale-owner':checked._owner={**checked._owner,'generation':checked._owner['generation']+1}
         if mode=='expired':checked._caller_end_ns=1
+        original_deadline=checked._inspection_deadline
+        def inspection_deadline(*args,**kwargs):
+            nonlocal started
+            end=original_deadline(*args,**kwargs)
+            started=rc.time.monotonic_ns()
+            return end
+        checked._inspection_deadline=inspection_deadline
         return checked
     rc.RuntimeComponentPort.from_engine_envelope=classmethod(factory)
     class Remote:
