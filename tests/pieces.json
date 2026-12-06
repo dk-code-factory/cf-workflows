@@ -5653,6 +5653,16 @@
       "requires_engine": true
     },
     {
+      "id": "supporting-public-runtime-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_supporting_public_fixture.SourceControls",
+        "test_supporting_public_fixture.ClosedWorld"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [
