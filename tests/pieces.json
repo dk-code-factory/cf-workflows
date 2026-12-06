@@ -5713,6 +5713,61 @@
       "timeout_seconds": 10
     },
     {
+      "id": "public-reply-full-helper-source",
+      "tier": "unit",
+      "selectors": [
+        "test_public_entry_reply_full.FullReplyHelper",
+        "test_public_entry_reply_full.FullReplyServiceContract"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-reply-full-image-producer",
+      "tier": "component",
+      "selectors": [
+        "test_public_reply_image.ReplyFullImageProduction"
+      ],
+      "timeout_seconds": 150,
+      "requires_engine": true
+    },
+    {
+      "id": "public-feedback-terminal-source-preparation",
+      "tier": "unit",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_read_claude_terminal_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-reply-codex-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_codex_terminal_exact_reply_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "public-reply-claude-terminal",
+      "tier": "component",
+      "selectors": [
+        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_claude_terminal_exact_reply_and_original_lookup"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
       "id": "issue-partial-restore-authority-continued",
       "tier": "unit",
       "selectors": [
