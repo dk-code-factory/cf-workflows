@@ -5613,6 +5613,15 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }
