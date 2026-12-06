@@ -5,6 +5,7 @@ the real installed helpers locally; container/image execution and GitHub are
 scripted boundaries. The Codex app-server provider is offline and scripted.
 """
 from collections import Counter
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ import sqlite3
 import subprocess
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from cf_workflows import admission, decisions, dk_pr_fix, installed_recovery, installed_workflow_state, recovery, runtime_package
 from tests import test_installed_main_engine as main
@@ -39,6 +40,24 @@ def report(assignment, workspace):
     output['deliverables'] = json.dumps(value)
     return output
 '''
+
+
+class SupportingRootObservation(unittest.TestCase):
+    def test_both_authenticated_observations_must_settle_before_reentry_comparison(self):
+        outputs = {'complete': True, 'ready': False, 'provisional': False}
+        first = {'status': 'complete', 'run_id': 'a' * 32, **outputs,
+            'workflow_result': {'outputs': outputs},
+            'engine_status': {'terminal': False, 'succeeded': False, 'workflow': {'status': 'running'}}}
+        final = {**first, 'engine_status': {'terminal': True, 'succeeded': True,
+                                         'workflow': {'status': 'succeeded'}}}
+        self.dispatch = Mock(side_effect=[first, final])
+        self.original_binding = Mock(return_value={'original': 'binding'})
+        with patch('tests.test_installed_decisions_engine.time.sleep'):
+            result = InstalledDecisionsEngine.completed(self, Path('/install'), Path('/workspace'),
+                'original', deadline=time.monotonic() + 10)
+        self.assertEqual(result, final)
+        self.assertEqual(self.dispatch.call_count, 2)
+        self.assertEqual(self.original_binding.call_count, 3)
 
 
 @unittest.skipUnless(os.environ.get('CF_MAIN_CONTROLLER') and os.environ.get('CF_PLAN_ENGINE'),
@@ -141,7 +160,11 @@ class InstalledDecisionsEngine(main.InstalledMainEngine):
                 self.assertFalse(result['provisional'], result)
                 self.assertEqual(result['workflow_result']['outputs'],
                                  {name: result[name] for name in ('complete', 'ready', 'provisional')})
-                return result
+                # Status and output are separate authenticated observations.
+                # A short root can finish between them; retain the same root
+                # and wait until both observations are terminal/succeeded.
+                if result['engine_status']['terminal'] and result['engine_status']['succeeded']:
+                    return result
             self.assertLess(time.monotonic(), deadline, result)
             time.sleep(.1)
 
@@ -162,7 +185,7 @@ class InstalledDecisionsEngine(main.InstalledMainEngine):
         namespace = Path(config['state'])
         ledgers = [path for path in (namespace / 'runs').glob('*.sqlite') if len(path.stem) == 64]
         self.assertEqual(len(ledgers), 1)
-        with sqlite3.connect(ledgers[0].as_uri() + '?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect(ledgers[0].as_uri() + '?mode=ro', uri=True)) as db:
             claims = list(db.execute('SELECT task,state,agent FROM claims'))
             self.assertEqual(len(claims), 1)
             self.assertEqual(claims[0][1], 'complete')
@@ -170,7 +193,7 @@ class InstalledDecisionsEngine(main.InstalledMainEngine):
             self.assertEqual(db.execute('SELECT count(*) FROM publication_effects').fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT count(*) FROM operations WHERE state!='complete'").fetchone()[0], 0)
         [reconciliation] = list((namespace / 'runs').glob('*.reconciliation.sqlite'))
-        with sqlite3.connect(reconciliation.as_uri() + '?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect(reconciliation.as_uri() + '?mode=ro', uri=True)) as db:
             [row] = db.execute('SELECT claim,report,value FROM results').fetchall()
         retained = json.loads(row[2])
         self.assertEqual(retained['decisions'], [DECISION])
