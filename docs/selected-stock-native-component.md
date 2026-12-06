@@ -6,8 +6,12 @@ coordinator's final engine freeze. Public selected execution remains held.
 The component freezes the original compiler plan, original assignment/call and
 selected call projection. A separate test-only native driver extracts the
 original selected, ordinary sibling and baseline verifier `agent/run` steps.
-It adds one continuation and a dependent handoff of the selected native finding
-into the original verifier assignment. It does not execute public CF claim or
+Four finite reusable wrappers keep the original native steps and expose the
+continuation worker reference and selected finding only as dependent call
+arguments. The existing envelope retains those two calls as pending until the
+actual arguments exist. Known selected and sibling occurrences must be admitted,
+and both dependent occurrences must have the exact pending-call reason. A full
+nested cold report and derived source request are retained before any refusal. It does not execute public CF claim or
 report acceptance, helper container mounting, scoped reuse, or live-provider
 conformance. Those remain separate required proofs.
 
@@ -38,7 +42,8 @@ they introduce no execution allowance.
 
 The four proposed catalog entries are supplied in
 `tests/selected_stock_native_pieces.json`. Each consumes the explicit reviewed
-`CF_SELECTED_NATIVE_TUPLE` and `CF_SELECTED_NATIVE_TUPLE_SHA256`; missing inputs
+`CF_PLAN_ENGINE` matching the tuple probe, `CF_SELECTED_NATIVE_TUPLE` and
+`CF_SELECTED_NATIVE_TUPLE_SHA256`; missing inputs
 or a skipped Go method are incomplete coverage. The tuple contains the truthful
 clean engine commit/fingerprint, immutable test binary SHA, asset manifest SHA,
 exact two Go test-source SHAs and the original bounds. No tuple is published in
@@ -51,3 +56,12 @@ It binds every private Codex installed file, both exact lock-SRI tarballs, the
 frozen offline SDK receipt and the Node executable. Frozen dependency inputs
 preceded retrieval. No installer scripts, login or native consumer ran during
 asset preparation. Existing missing offline Codex cache facts remain recorded.
+
+The first approved Codex run on overlay7793/CFcc5792 was refused before dispatch:
+the original fixture placed an expression-valued worker reference directly in a
+cold-inspected native step. It was correctly classified as an unresolved agent
+definition. That historical result remains incomplete native coverage. The
+source correction uses the existing finite reusable-call pending contract and
+retains the production parser, original45-second native deadline and all runtime
+admission/fence checks. It also supplies the original required synthetic secret
+through the declared workflow-call schema; there is no remote GitHub action.

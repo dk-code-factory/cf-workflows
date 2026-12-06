@@ -17,7 +17,7 @@ from scripts.build_selected_native_packet import freeze
 
 ENGINE_COMPONENT_FILES = {
     'pkg/clirunner/cf_selected_native_component_test.go':
-        '0404db44aa09f37322e439c628df109da0fc2480ccf88e169a847240110bc93a',
+        '5b1decc273dfd4d7f20bbe8d364af2f42814529fa35cf0d2762aaa2447f0be6b',
     'pkg/clirunner/cf_selected_native_gateway_test.go':
         'c96f35def8de6233831f12aa278ea1201bfb3cbc2cdeceaf5bf0787913f0cdc2',
 }
@@ -32,6 +32,14 @@ def digest(path):
 
 
 class SelectedStockNative(unittest.TestCase):
+    def setUp(self):
+        # Keep the catalog's explicit component opt-in visible in the lifecycle.
+        engine = os.environ.get('CF_PLAN_ENGINE')
+        if not engine:
+            self.skipTest('requires the exact frozen stock-native component probe')
+        self.engine = Path(engine).resolve()
+        self.assertTrue(self.engine.is_file() and os.access(self.engine, os.X_OK))
+
     def test_codex_original_invocation_continuation_sibling_verifier_and_recovery(self):
         self.qualify(False, False)
 
@@ -57,6 +65,9 @@ class SelectedStockNative(unittest.TestCase):
         self.assertIs(tuple_['engine']['dirty'], False)
         self.assertEqual(tuple_['bounds'], {'native_seconds': 45, 'parent_turns': 8,
             'child_turns': 2, 'child_calls': 1, 'reader_seconds': 2, 'caller_seconds': 15})
+        self.assertEqual(self.engine, Path(tuple_['probe']['path']).resolve(),
+            'the piece runner --engine must be the frozen native component probe')
+        self.assertEqual(digest(self.engine), tuple_['probe']['sha256'])
         for artifact in ('probe', 'assets'):
             self.assertEqual(digest(tuple_[artifact]['path']), tuple_[artifact]['sha256'])
         assets = json.loads(Path(tuple_['assets']['path']).read_bytes())
@@ -74,7 +85,7 @@ class SelectedStockNative(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='cf-native-packet-') as directory, \
                 tempfile.TemporaryDirectory(prefix='cf-nat-', dir='/tmp') as sockets:
             base = Path(directory)
-            with patch.dict(os.environ, CF_PLAN_ENGINE=tuple_['probe']['path']):
+            with patch.dict(os.environ, CF_PLAN_ENGINE=str(self.engine)):
                 packet = freeze(base / 'packet', child=child)
             evidence = base / 'evidence'
             env = {**os.environ, 'TMPDIR': sockets,
@@ -86,7 +97,7 @@ class SelectedStockNative(unittest.TestCase):
                 'AW_CF_NATIVE_ENGINE_COMMIT': tuple_['engine']['commit'],
                 'AW_CF_NATIVE_ENGINE_FINGERPRINT': tuple_['engine']['source_fingerprint'],
                 'AW_CF_NATIVE_EVIDENCE': str(evidence)}
-            observed = subprocess.run([tuple_['probe']['path'], '-test.run=^' + method + '$',
+            observed = subprocess.run([str(self.engine), '-test.run=^' + method + '$',
                 '-test.count=1', '-test.timeout=47s', '-test.v'], env=env,
                 capture_output=True, text=True, timeout=49)
             self.assertEqual(observed.returncode, 0, observed.stdout + observed.stderr)
