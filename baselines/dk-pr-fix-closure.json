@@ -745,6 +745,86 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/iter-identity.yml",
       "reason": "Original helper-only GitHub identity capture primitive; no upstream counterpart (docs/review.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_finalization_commit.py",
+      "reason": "Fixed original finalized-action receipt commit through authenticated captured output projection; no native mutation authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_prior_finalizer.py",
+      "reason": "Closed read-only decoder for the engine-authenticated earlier original finalizer; no close authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/checklist.py",
+      "reason": "Original checklist producer extracted without changing its body; shared by legacy and authenticated ordinary continuation source paths."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_source.py",
+      "reason": "Finite original checklist source and flat current-helper contract reader; no worker or prompt authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_resources.py",
+      "reason": "Typed complete ordinary descriptor resource wrapper; original descriptor/closure preserved and validated before inner source checks."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/ordinary_child.py",
+      "reason": "Fixed isolated ordinary-helper child process; original caller deadline and owned guardian lifetime are retained."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/native_accept_source.py",
+      "reason": "Typed original native acceptance source reader; no caller-selected operation or worker authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_action.py",
+      "reason": "Joins authenticated original ordinary claim and native acceptance to the original atomic helper checkpoint."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_applied.py",
+      "reason": "Binds original ordinary native dispatch and applied report evidence to the original owned claim."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_baseline.py",
+      "reason": "Retains original default native occurrence controls and claim source association."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_baseline_applied.py",
+      "reason": "Joins original baseline native evidence and original report acceptance without selected-control substitution."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_claim.py",
+      "reason": "Authenticated ordinary original claim delivery and immutable assignment evidence."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_fixer.py",
+      "reason": "Original empty finding-fix witness and writer ownership checks; no changed-file writer activation."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_guardian.json",
+      "reason": "Fixed checksums and modes for both supported engine-owned guardian architectures."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_inputs.py",
+      "reason": "Typed original ordinary input capsule and current source reconstruction; no dispatch authority from retained hashes."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_main_controls.py",
+      "reason": "Exact original full-main default control projection."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_prepare.py",
+      "reason": "Authenticated original preparation inputs and source-bound compiler projection."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_process.py",
+      "reason": "Fixed supervised ordinary helper process route before ledger open, using the existing caller end."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist.py",
+      "reason": "Bind the original incomplete native report and claim history before checklist preparation."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_continuation.py",
+      "reason": "Join authenticated current worker evidence to the original checklist predecessor without dispatch authority."
     }
   ],
   "corrections": [

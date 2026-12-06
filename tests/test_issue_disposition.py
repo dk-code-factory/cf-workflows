@@ -29,8 +29,27 @@ class FinalizedDisposition(IssueFinalization):
     def setUp(self):
         super().setUp();self.finalize()
 
-    def dispose(self):
+    def disposition_envelope(self):
         envelope=self.envelope()
+        envelope['context'].update(step_id='dispose',attempt_id='7'*32,operation_key='original-dispose')
+        envelope['input']['operation']='issue_alternatives_dispose_finalized'
+        envelope['caller_deadline']['scope']['context']={k:v for k,v in envelope['context'].items() if k!='execution_fingerprint'}
+        return envelope
+
+    def rpc(self,envelope):
+        original=super().rpc(envelope)
+        def read(descriptor,query,deadline):
+            if query!={'operation':'get_current_prior_finalizer_v1'}:return original(descriptor,query,deadline)
+            native=original(descriptor,{'operation':'get_current_native_handles_v1'},deadline)
+            current=copy.deepcopy(native['current_run'])
+            action=copy.deepcopy(current['original_action']);action.update(step_id='finalize',attempt_id='9'*32)
+            native['current_run']['original_action']=action
+            return {'version':1,'kind':'helper-prior-finalizer-v1','execution_authority':'none',
+                'current_run':current,'finalizer_action':action,'native_handles':native}
+        return read
+
+    def dispose(self):
+        envelope=self.disposition_envelope()
         with patch.object(runtime,'_rpc',side_effect=self.rpc(envelope)):
             return disposal.dispose_finalized(self.repo,self.plan,envelope['input']['payload'],envelope)
 
@@ -54,7 +73,7 @@ class FinalizedDisposition(IssueFinalization):
     def test_uncertain_terminal_or_lost_authenticated_read_never_prepares_or_unlinks(self):
         self.finalized=False
         with self.assertRaises(runtime.RuntimeUnavailable):self.dispose()
-        self.finalized=True;envelope=self.envelope()
+        self.finalized=True;envelope=self.disposition_envelope()
         with patch.object(runtime,'_rpc',side_effect=OSError('lost authenticated proof')),self.assertRaisesRegex(OSError,'lost authenticated'):
             disposal.dispose_finalized(self.repo,self.plan,envelope['input']['payload'],envelope)
         with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
@@ -62,11 +81,16 @@ class FinalizedDisposition(IssueFinalization):
         self.preserved();self.assertEqual(self.mutations,1)
 
     def test_pending_intent_restores_under_append_only_authority_then_disposes_without_reminting(self):
-        with patch.object(disposal.os,'unlink',side_effect=OSError('before first unlink')),self.assertRaisesRegex(OSError,'first unlink'):
+        original=disposal.os.unlink
+        def fail_owned(name,**kwargs):
+            if 'dir_fd' in kwargs:raise OSError('before first unlink')
+            return original(name,**kwargs)
+        with patch.object(disposal.os,'unlink',side_effect=fail_owned),self.assertRaisesRegex(OSError,'first unlink'):
             self.dispose()
         self.preserved()
         with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
             before=[tuple(row) for row in ledger.db.execute('SELECT * FROM operations ORDER BY rowid')]
+            self.assertTrue(any(row[1]=='issue_assessment_disposition' and row[3]=='uncertain' for row in before))
             [marker]=ledger.db.execute("SELECT result FROM operations WHERE kind='issue_assessment_owner'").fetchall()
         original_marker=read_artifact(self.repo,marker['result'])
         backup=self.base/'pending-disposition-backup'
@@ -100,7 +124,7 @@ class FinalizedDisposition(IssueFinalization):
         self.assertEqual(self.mutations,1)
 
     def test_owner_change_after_prepared_intent_preserves_all_remaining_original_files(self):
-        envelope=self.envelope();rpc=self.rpc(envelope);count=Counter()
+        envelope=self.disposition_envelope();rpc=self.rpc(envelope);count=Counter()
         def changed(descriptor,query,deadline):
             value=rpc(descriptor,query,deadline);count['reads']+=1
             if count['reads']>1:value['current_run']['native_plan_identity']='8'*64
@@ -110,6 +134,34 @@ class FinalizedDisposition(IssueFinalization):
         with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
             [row]=ledger.db.execute("SELECT state FROM operations WHERE kind='issue_assessment_disposition'").fetchall()
             self.assertEqual(row['state'],'uncertain')
+        self.preserved();self.assertEqual(self.mutations,1)
+
+    def test_prior_reader_never_closes_and_rechecks_before_each_unlink(self):
+        envelope=self.disposition_envelope();rpc=self.rpc(envelope);events=[]
+        unlink=disposal.os.unlink
+        def read(descriptor,query,deadline):
+            self.assertEqual(query,{'operation':'get_current_prior_finalizer_v1'})
+            events.append('audit')
+            return rpc(descriptor,query,deadline)
+        def remove(name,**kwargs):
+            if 'dir_fd' in kwargs:
+                self.assertEqual(events[-1],'audit')
+                events.append('unlink:'+name)
+            return unlink(name,**kwargs)
+        with patch.object(runtime,'_rpc',side_effect=read),patch.object(disposal.os,'unlink',side_effect=remove):
+            self.assertTrue(disposal.dispose_finalized(self.repo,self.plan,envelope['input']['payload'],envelope)['output']['disposed'])
+        self.assertGreaterEqual(events.count('audit'),4)
+        self.assertTrue(any(event.startswith('unlink:') for event in events))
+        self.assertEqual(self.mutations,1)
+
+    def test_unknown_ordinary_receipt_refuses_before_disposition_intent_or_unlink(self):
+        with Ledger(self.repo,self.plan['logical_run'],None) as ledger:
+            with ledger.transaction():
+                ledger.db.execute("UPDATE operations SET state='uncertain' WHERE kind='issue_assessment_finalization'")
+        with patch.object(disposal.os,'unlink',side_effect=AssertionError('no unlink')),self.assertRaises(runtime.RuntimeUnavailable):
+            self.dispose()
+        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
+            self.assertFalse(ledger.db.execute("SELECT 1 FROM operations WHERE kind='issue_assessment_disposition'").fetchone())
         self.preserved();self.assertEqual(self.mutations,1)
 
     def test_rejected_partial_result_remains_historical_after_safe_disposition(self):
@@ -129,11 +181,12 @@ class FinalizedDisposition(IssueFinalization):
             rpc=original_rpc(envelope)
             def read(*args):
                 value=rpc(*args)
-                if value.get('kind')=='helper-native-handles-v1':
-                    handle=copy.deepcopy(value['handles'][-1])
+                native=value['native_handles'] if value.get('kind')=='helper-prior-finalizer-v1' else value
+                if native.get('kind')=='helper-native-handles-v1':
+                    handle=copy.deepcopy(native['handles'][-1])
                     handle.update(run_id=format(206,'032x'),attempt_id=format(106,'032x'),
                         message_owner_attempt_id=format(106,'032x'),agent='agent_'+format(6,'032x'))
-                    handle['messages'][0]['message_id']=format(306,'032x');value['handles'].append(handle)
+                    handle['messages'][0]['message_id']=format(306,'032x');native['handles'].append(handle)
                 return value
             return read
         case.rpc=six_handles

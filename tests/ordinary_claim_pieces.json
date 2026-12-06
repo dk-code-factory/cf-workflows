@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-original-claim-delivery-join",
+      "tier": "unit",
+      "selectors": ["test_ordinary_claim.OrdinaryClaim"],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

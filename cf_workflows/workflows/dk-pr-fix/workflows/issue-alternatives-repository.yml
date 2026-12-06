@@ -180,3 +180,28 @@ jobs:
           terminal: ${{ needs.analysis.outputs.result.terminal }}
       env:
         CF_WORKFLOWS_STATE: /cf-workflows-state
+    - id: commit_finalization
+      argv: [python3, -B, /actions/helpers/action.py, invoke]
+      protocol: action-v1
+      effect: external_mutation
+      caller-deadline: original-context-v1
+      input-schema:
+        type: object
+        properties:
+          operation:
+            type: string
+          payload:
+            type: object
+        required: [operation, payload]
+        additionalProperties: false
+      output-schema:
+        type: object
+      input:
+        operation: issue_alternatives_commit_finalization
+        payload:
+          plan: ${{ needs.analysis.outputs.plan }}
+          task: ${{ needs.analysis.outputs.task }}
+          terminal: ${{ needs.analysis.outputs.result.terminal }}
+          closure: ${{ steps.finalize.outputs }}
+      env:
+        CF_WORKFLOWS_STATE: /cf-workflows-state

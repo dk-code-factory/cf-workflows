@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-descriptor-resource-closure",
+      "tier": "unit",
+      "selectors": ["test_ordinary_descriptor_resources.OrdinaryDescriptorResources"],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

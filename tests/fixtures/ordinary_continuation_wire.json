@@ -1,0 +1,606 @@
+{
+  "authority": "readonly current observation; never a lease, reopen, retry, reservation, prompt or dispatch grant",
+  "base": "9a3f89010288cf56d74e2b8ba2daa11f13f06c96",
+  "bindings_refused": true,
+  "bounds": {
+    "deadline": "existing original helper context; no new duration",
+    "frame_bytes": 67108864,
+    "frame_rows": 4096,
+    "response_bytes": 1048576
+  },
+  "digest_domains": {
+    "dispatch_input_digest": {
+      "payload": "json.Marshal(actual AgentTaskInput)",
+      "prefix": "helper-native-dependency-input-v1\u0000"
+    },
+    "input_sha256": {
+      "payload": "json.Marshal(actual dispatch Input)",
+      "prefix": "helper-native-dependency-task-input-v2\u0000"
+    },
+    "output_contract_sha256": "same existing v2 output_sha256, equal Original.OutputSHA256 and every message.OutputSHA256",
+    "output_sha256": {
+      "payload": "json.Marshal(actual typed AgentOutputContract)",
+      "prefix": "helper-native-dependency-output-contract-v2\u0000"
+    },
+    "prompt_sha256": {
+      "payload": "exact actual dispatch prompt bytes",
+      "prefix": "helper-native-dependency-prompt-v2\u0000"
+    },
+    "structured_sha256": {
+      "payload": "json.Marshal(actual validated structured value)",
+      "prefix": ""
+    }
+  },
+  "execution_authority": "none",
+  "go_struct_fields": {
+    "HelperActionCoordinate": [
+      {
+        "go_type": "string",
+        "json": "workflow",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "run_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "job_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "step_id",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "iteration",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "attempt_id",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "attempt",
+        "optional": false
+      },
+      {
+        "go_type": "int64",
+        "json": "generation",
+        "optional": false
+      }
+    ],
+    "HelperCurrentRun": [
+      {
+        "go_type": "int",
+        "json": "version",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "phase",
+        "optional": false
+      },
+      {
+        "go_type": "HelperActionCoordinate",
+        "json": "original_action",
+        "optional": false
+      },
+      {
+        "go_type": "HelperRuntimeOwner",
+        "json": "runtime_owner",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "root_run_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "native_plan_identity",
+        "optional": false
+      },
+      {
+        "go_type": "DispatchPackageIdentity",
+        "json": "package",
+        "optional": false
+      },
+      {
+        "go_type": "DispatchProvenance",
+        "json": "provenance",
+        "optional": false
+      }
+    ],
+    "HelperNativeContinuationCoordinate": [
+      {
+        "go_type": "string",
+        "json": "workflow",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "run_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "job_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "step_id",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "iteration",
+        "optional": false
+      }
+    ],
+    "HelperNativeContinuationEvidence": [
+      {
+        "go_type": "int",
+        "json": "version",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "kind",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "execution_authority",
+        "optional": false
+      },
+      {
+        "go_type": "*HelperCurrentRun",
+        "json": "current_run",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "capture_identity",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationParent",
+        "json": "parent",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationCoordinate",
+        "json": "producer",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationCoordinate",
+        "json": "continuation",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationMessage",
+        "json": "original",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationMessage",
+        "json": "latest",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "agent",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "role",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "session_fingerprint",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "definition_sha256",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "definition_identity",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeDelivery",
+        "json": "delivery",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "output_contract_sha256",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "native_effort_profile",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "native_policy_identity",
+        "optional": false
+      },
+      {
+        "go_type": "*NativeTaskEffortEvidence",
+        "json": "applied_effort",
+        "optional": true
+      },
+      {
+        "go_type": "*NativeTaskPolicyEvidence",
+        "json": "applied_policy",
+        "optional": true
+      },
+      {
+        "go_type": "HelperNativeDependencyWorker",
+        "json": "worker",
+        "optional": false
+      },
+      {
+        "go_type": "[]HelperNativeContinuationMessage",
+        "json": "messages",
+        "optional": false
+      },
+      {
+        "go_type": "UsageSummary",
+        "json": "usage",
+        "optional": false
+      },
+      {
+        "go_type": "HelperNativeContinuationUncertainty",
+        "json": "uncertainty",
+        "optional": false
+      }
+    ],
+    "HelperNativeContinuationMessage": [
+      {
+        "go_type": "string",
+        "json": "selected_attempt_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "message_owner_attempt_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "invocation_id",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "sequence",
+        "optional": false
+      },
+      {
+        "go_type": "int64",
+        "json": "generation",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "status",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "operation_digest",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "dispatch_input_digest",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "structured_sha256",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "prompt_sha256",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "input_sha256",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "output_sha256",
+        "optional": false
+      }
+    ],
+    "HelperNativeContinuationParent": [
+      {
+        "go_type": "string",
+        "json": "workflow",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "run_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "job_id",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "iteration",
+        "optional": false
+      }
+    ],
+    "HelperNativeContinuationUncertainty": [
+      {
+        "go_type": "bool",
+        "json": "active",
+        "optional": false
+      },
+      {
+        "go_type": "bool",
+        "json": "uncertain",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "failure_class",
+        "optional": false
+      }
+    ],
+    "HelperNativeDelivery": [
+      {
+        "go_type": "string",
+        "json": "model",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "effort",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "turns",
+        "optional": false
+      }
+    ],
+    "HelperNativeDependencyWorker": [
+      {
+        "go_type": "int",
+        "json": "task_turns",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "remaining_turns",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "status",
+        "optional": false
+      }
+    ],
+    "HelperRuntimeOwner": [
+      {
+        "go_type": "string",
+        "json": "run_id",
+        "optional": false
+      },
+      {
+        "go_type": "int64",
+        "json": "generation",
+        "optional": false
+      }
+    ],
+    "NativeTaskEffortEvidence": [
+      {
+        "go_type": "string",
+        "json": "profile",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "model",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "requested",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "applied",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "definition_identity",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "agent",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "invocation_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "task_attempt_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "session_fingerprint",
+        "optional": false
+      }
+    ],
+    "NativeTaskPolicy": [
+      {
+        "go_type": "string",
+        "json": "mode",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "provider",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "profile",
+        "optional": false
+      },
+      {
+        "go_type": "[]string",
+        "json": "native_tools",
+        "optional": false
+      }
+    ],
+    "NativeTaskPolicyEvidence": [
+      {
+        "go_type": "string",
+        "json": "native_role",
+        "optional": true
+      },
+      {
+        "go_type": "NativeTaskPolicy",
+        "json": "grant",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "agent",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "invocation_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "task_attempt_id",
+        "optional": false
+      },
+      {
+        "go_type": "string",
+        "json": "session_fingerprint",
+        "optional": false
+      },
+      {
+        "go_type": "bool",
+        "json": "formatting_tool",
+        "optional": false
+      }
+    ],
+    "UsageSummary": [
+      {
+        "go_type": "bool",
+        "json": "overflow",
+        "optional": true
+      },
+      {
+        "go_type": "*int64",
+        "json": "input_tokens",
+        "optional": false
+      },
+      {
+        "go_type": "*int64",
+        "json": "cached_input_tokens",
+        "optional": false
+      },
+      {
+        "go_type": "*int64",
+        "json": "output_tokens",
+        "optional": false
+      },
+      {
+        "go_type": "*float64",
+        "json": "cost_usd",
+        "optional": false
+      },
+      {
+        "go_type": "*float64",
+        "json": "known_cost_usd",
+        "optional": false
+      },
+      {
+        "go_type": "bool",
+        "json": "cost_complete",
+        "optional": false
+      },
+      {
+        "go_type": "bool",
+        "json": "complete",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "invocations",
+        "optional": false
+      },
+      {
+        "go_type": "int",
+        "json": "incomplete_invocations",
+        "optional": false
+      }
+    ]
+  },
+  "kind": "helper-native-continuation-v1",
+  "operation": "get_current_native_continuation_v1",
+  "phases": [
+    "execute",
+    "reconcile",
+    "validate_checkpoint"
+  ],
+  "recovery_semantics": "Original and latest selected/message-owner attempt IDs are separate. Historical message generation has no ordering inference against another run generation. Canonical closed-after-Resume remains refused. Positive alias test retains a live idle session through test-owned lifecycle only and is source fixture evidence, not public closed-worker recovery qualification.",
+  "request": {
+    "operation": "get_current_native_continuation_v1"
+  },
+  "request_extra_fields_allowed": false,
+  "response_version": 1,
+  "review_status": "final source qualification and fresh source review pending",
+  "source_head": "6d083e2721d653a47c3be04b6c7aca11ce83cded",
+  "type_source_sha256": {
+    "pkg/workflows/helper_identity.go": "3f5cd0a8951b935096350af94f14929ae4d99e5cb0b6e27545bbd6328a334a3e",
+    "pkg/workflows/helper_native_continuation.go": "41ca2de4371670be92c0367e0cf4258e56f4f7c147f0adb0028b45fbc4853d76",
+    "pkg/workflows/helper_native_dependency.go": "017a771ff1a5985646851070e717e79c6f4ae25e0800d8fbd394521ce8d4e01e",
+    "pkg/workflows/helper_native_dependency_v2.go": "173b20c5f4ee30639969cb08465ce7f7d65ba730324924788268fc9976c41629",
+    "pkg/workflows/native_task_effort.go": "4a76fa6e2d2a961230af06ff33ac771f1645bfef7fb0cc516b7f9e52eccb475a",
+    "pkg/workflows/native_task_policy.go": "d95b7f4e0d65474bddd5813ee1ddf200ca172861355c0e30d3f55f54ce49d944",
+    "pkg/workflows/usage.go": "6e775b67fcac93b102ede3050dd671ea20aee1b53457500b53c4a7acef5f8392"
+  },
+  "usage_semantics": "Current worker Remaining and succeeded durable messages establish known allowance independently of provider accounting. Missing counters/identities stay null/incomplete, never zero. Existing unfinished, foreign, corrupt or remapped usage is refused. No per-message before/after debit is inferred.",
+  "version": 1
+}

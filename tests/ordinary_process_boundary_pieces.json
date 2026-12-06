@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-capsule-owned-worker-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_process_boundary.OrdinaryProcessSource",
+        "test_ordinary_process_pin.OrdinaryGuardianPinSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-capsule-owned-worker-boundary",
+      "tier": "component",
+      "selectors": [
+        "test_ordinary_process_mechanism.OrdinaryGuardianMechanism"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": true
+    }
+  ]
+}

@@ -287,20 +287,49 @@ class Ledger:
         self.read_only = read_only
         self.root = root
         self.logical_run = logical_run
-        self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
-                                  uri=True, isolation_level=None, timeout=_issue_wait(15))
+        self._progress_end = None
+        from . import capture, issue_deadline
+        read_end = capture._READ_END.get()
+        if read_end is not None and issue_deadline.end() is not None:
+            read_end = min(read_end, issue_deadline.end())
+        if read_end is not None:
+            _writer_time_left(read_end)
+            self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"), uri=True,
+                                      isolation_level=None, timeout=0)
+        else:
+            self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
+                                      uri=True, isolation_level=None, timeout=_issue_wait(15))
         try:
             self.db.row_factory = sqlite3.Row
+            if read_end is not None:
+                self._set_progress_end(read_end)
+                _writer_before_statement(self.db, read_end)
             self.db.execute("PRAGMA foreign_keys=ON")
-            self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
+            if read_end is None:
+                self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
             if not read_only:
+                if read_end is not None:
+                    _writer_before_statement(self.db, read_end)
                 os.chmod(path, 0o600)
                 observed_mode = self.db.execute("PRAGMA journal_mode=" + journal_mode).fetchone()[0]
                 if observed_mode.upper() != journal_mode:
                     raise ValueError("canonical ledger journal mode was not accepted")
+                if read_end is not None:
+                    _writer_before_statement(self.db, read_end)
                 self.db.execute("PRAGMA synchronous=FULL")
+                if read_end is not None:
+                    _writer_before_statement(self.db, read_end)
                 _schema_version(self.db)
-                self.db.executescript(SCHEMA)
+                if read_end is None:
+                    self.db.executescript(SCHEMA)
+                else:
+                    # Only this source-owned fixed SCHEMA constant, not caller
+                    # SQL. Its statements contain no quoted semicolons. Like
+                    # executescript on this fresh autocommit connection, each
+                    # CREATE has its own implicit transaction; no new wrapping.
+                    for statement in SCHEMA.split(";"):
+                        if statement.strip():
+                            _writer_execute(self.db, read_end, statement)
                 with self.transaction():
                     _migrate(self.db)
                 if pr is not None:
@@ -311,11 +340,29 @@ class Ledger:
                         self.db.execute("INSERT OR IGNORE INTO groups VALUES(?,?,?)",
                                         (logical_run, pr, time.time()))
             else:
+                if read_end is not None:
+                    _writer_before_statement(self.db, read_end)
                 _schema_version(self.db)
+                if read_end is not None:
+                    _writer_time_left(read_end)
             if read_only and pr is not None:
+                if read_end is not None:
+                    _writer_before_statement(self.db, read_end)
                 row = self.db.execute("SELECT pr FROM groups WHERE id=?", (logical_run,)).fetchone()
                 if not row or row["pr"] != pr:
                     raise ValueError("logical run binding differs")
+            if read_end is not None:
+                _writer_time_left(read_end)
+                if read_only:
+                    # Subsequent direct readonly statements retain progress
+                    # cancellation and cannot restart a sampled busy wait.
+                    self.db.execute("PRAGMA busy_timeout=0")
+                else:
+                    # Later transactions sample their CURRENT original scope;
+                    # no constructor end remains on this writable connection.
+                    self._set_progress_end(None)
+                    self.db.execute("PRAGMA busy_timeout=15000")
+                _writer_time_left(read_end)
         except BaseException:
             self.db.close()
             raise
@@ -329,11 +376,54 @@ class Ledger:
     def __exit__(self, *unused):
         self.close()
 
+    def _set_progress_end(self, end):
+        self._progress_end = end
+        self.db.set_progress_handler(None if end is None else lambda: int(time.monotonic() >= end),
+                                     0 if end is None else 1)
+
+    @contextmanager
+    def _read_before_end(self):
+        """Finite original direct-read frame on the SAME owned connection.
+
+        No authority or reusable timeout is introduced. SQLite internal WAL
+        retries can still finish cancellation late; callers must not mistake
+        this expiry refusal for proof that every internal wait was bounded.
+        """
+        from . import capture
+        end = capture._READ_END.get()
+        if end is None:
+            yield self.db
+            return
+        _writer_time_left(end)
+        previous_busy = self.db.execute("PRAGMA busy_timeout").fetchone()[0]
+        previous_end = self._progress_end
+        if previous_end is not None:
+            end = min(end, previous_end)
+        self._set_progress_end(end)
+        try:
+            self.db.execute("PRAGMA busy_timeout=0")
+            _writer_time_left(end)
+            yield self.db
+            _writer_time_left(end)
+        finally:
+            self._set_progress_end(None)
+            self.db.execute("PRAGMA busy_timeout=" + str(previous_busy))
+            self._set_progress_end(previous_end)
+
     @contextmanager
     def transaction(self):
-        self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
+        from . import capture, issue_deadline
+        end = capture._READ_END.get()
+        if end is None:
+            self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
+        elif issue_deadline.end() is not None:
+            end = min(end, issue_deadline.end())
         if self.read_only:
             raise ValueError("read-only hook cannot write application state")
+        if end is not None:
+            with self._transaction_before_end(end) as db:
+                yield db
+            return
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield self.db
@@ -343,6 +433,54 @@ class Ledger:
             raise
         else:
             self.db.commit()
+
+    @contextmanager
+    def _transaction_before_end(self, end):
+        # PRAGMA busy_timeout reads only this connection's setting. Ledger
+        # owns its progress handler; historically writable Ledgers have none.
+        _writer_time_left(end)
+        if self.db.in_transaction:
+            # The historical nested BEGIN fails without rolling back its
+            # caller's transaction. Preserve that ownership on this branch.
+            raise sqlite3.OperationalError("cannot start a transaction within a transaction")
+        previous_busy = self.db.execute("PRAGMA busy_timeout").fetchone()[0]
+        previous_end = self._progress_end
+        if previous_end is not None:
+            end = min(end, previous_end)
+        self._set_progress_end(end)
+        started = False
+        try:
+            _writer_before_statement(self.db, end, ceiling=previous_busy)
+            mode = self.db.execute("PRAGMA journal_mode").fetchone()[0]
+            if mode != "wal":
+                raise ValueError("scoped original ledger requires its private WAL")
+            _writer_before_statement(self.db, end, ceiling=previous_busy)
+            databases = self.db.execute("PRAGMA database_list").fetchall()
+            if any(row[1] not in ("main", "temp") for row in databases):
+                raise ValueError("scoped original ledger has a foreign attached database")
+            _writer_before_statement(self.db, end, ceiling=previous_busy)
+            self.db.execute("BEGIN IMMEDIATE")
+            started = True
+            _writer_time_left(end)
+            # The private WAL writer lock is now ours; original body statements
+            # cannot wait for a second writer. Unexpected BUSY fails at once.
+            self.db.execute("PRAGMA busy_timeout=0")
+            _writer_time_left(end)
+            yield self.db
+            _writer_before_statement(self.db, end, ceiling=previous_busy)
+            self.db.commit()
+            _writer_time_left(end)
+        except BaseException:
+            self._set_progress_end(None)
+            if started:
+                self.db.rollback()
+            # COMMIT may already have become durable before cancellation;
+            # rollback is cleanup, never proof that effects are absent.
+            raise
+        finally:
+            self._set_progress_end(None)
+            self.db.execute("PRAGMA busy_timeout=" + str(previous_busy))
+            self._set_progress_end(previous_end)
 
     def granted(self, name):
         """Capacity added to one allowance by retained explicit continuations."""
@@ -460,6 +598,11 @@ def writer_lease(root, logical_run, claim, *, acquire=False, release=False):
     replacement. An abandoned writer remains fenced until its original claim
     has a retained completed or verified no-effect terminal disposition.
     """
+    from . import capture
+    end = capture._READ_END.get()
+    if end is not None:
+        return _writer_lease_before_end(root, logical_run, claim, acquire=acquire,
+                                        release=release, end=end)
     directory = state_directory(root)
     path = directory / "workspace-writer.sqlite"
     if path.is_symlink():
@@ -499,6 +642,10 @@ def writer_lease(root, logical_run, claim, *, acquire=False, release=False):
 
 
 def verify_writer_lease(root, logical_run, claim):
+    from . import capture
+    end = capture._READ_END.get()
+    if end is not None:
+        return _verify_writer_before_end(root, logical_run, claim, end)
     path = state_directory(root) / "workspace-writer.sqlite"
     if path.is_symlink() or not path.is_file():
         raise ValueError("original writer ownership is unavailable")
@@ -509,3 +656,91 @@ def verify_writer_lease(root, logical_run, claim):
             raise ValueError("original writer ownership changed")
     finally:
         database.close()
+
+
+def _writer_time_left(end):
+    left = end - time.monotonic()
+    # SQLite's busy timeout has millisecond resolution. Round down, never add
+    # a fresh minimum or renew the original absolute end across statements.
+    if left < .001:
+        raise TimeoutError("original writer deadline expired")
+    return int(min(15, left) * 1000)
+
+
+def _writer_connect(path, end, *, readonly):
+    _writer_time_left(end)
+    db = sqlite3.connect(path.as_uri() + ("?mode=ro" if readonly else "?mode=rwc"),
+                         uri=True, isolation_level=None, timeout=0)
+    try:
+        _writer_time_left(end)
+        # Abort an expired SQLite VM before another opcode. A commit whose
+        # filesystem completion crosses cancellation is uncertain, not absence.
+        db.set_progress_handler(lambda: int(time.monotonic() >= end), 1)
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+def _writer_before_statement(db, end, *, ceiling=15000):
+    milliseconds = min(ceiling, _writer_time_left(end))
+    db.execute("PRAGMA busy_timeout=" + str(milliseconds))
+    _writer_time_left(end)
+
+
+def _writer_execute(db, end, sql, parameters=()):
+    _writer_before_statement(db, end)
+    result = db.execute(sql, parameters)
+    _writer_time_left(end)
+    return result
+
+
+def _writer_lease_before_end(root, logical_run, claim, *, acquire, release, end):
+    _writer_time_left(end)
+    path = state_directory(root) / "workspace-writer.sqlite"
+    if path.is_symlink():
+        raise ValueError("workspace writer journal must not be a symlink")
+    if not acquire and not release and not path.exists():
+        return
+    db = _writer_connect(path, end, readonly=False)
+    try:
+        _writer_time_left(end)
+        os.chmod(path, 0o600)
+        _writer_execute(db, end, "PRAGMA synchronous=FULL")
+        _writer_execute(db, end, "CREATE TABLE IF NOT EXISTS writer(singleton INTEGER PRIMARY KEY CHECK(singleton=1),logical_run TEXT NOT NULL,claim_id TEXT NOT NULL)")
+        _writer_execute(db, end, "BEGIN IMMEDIATE")
+        old = _writer_execute(db, end, "SELECT logical_run,claim_id FROM writer WHERE singleton=1").fetchone()
+        if old and old != (logical_run, claim):
+            with Ledger(root, old[0], read_only=True) as original:
+                terminal = _writer_execute(original.db, end, "SELECT state FROM claims WHERE id=?", (old[1],)).fetchone()
+            if not terminal or terminal[0] not in {"complete", "optional_failed"}:
+                raise ValueError("unfinished original writer owns the workspace; resume its originating execution")
+            _writer_execute(db, end, "DELETE FROM writer WHERE singleton=1")
+            old = None
+        if release:
+            if old == (logical_run, claim):
+                _writer_execute(db, end, "DELETE FROM writer WHERE singleton=1")
+        elif acquire:
+            _writer_execute(db, end, "INSERT OR IGNORE INTO writer VALUES(1,?,?)", (logical_run, claim))
+        _writer_execute(db, end, "COMMIT")
+    except BaseException:
+        # Cancellation may never prevent rollback of an open transaction.
+        db.set_progress_handler(None, 0)
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def _verify_writer_before_end(root, logical_run, claim, end):
+    _writer_time_left(end)
+    path = state_directory(root) / "workspace-writer.sqlite"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("original writer ownership is unavailable")
+    db = _writer_connect(path, end, readonly=True)
+    try:
+        owner = _writer_execute(db, end, "SELECT logical_run,claim_id FROM writer WHERE singleton=1").fetchone()
+        if owner != (logical_run, claim):
+            raise ValueError("original writer ownership changed")
+    finally:
+        db.close()

@@ -6822,6 +6822,507 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-action-atomic-checkpoint-join",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-native-applied-report-join",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_applied.OrdinaryApplied"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-native-report-join",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline_applied.OrdinaryBaselineApplied"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-baseline-source-permit",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_baseline.OrdinaryBaseline"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-claim-delivery-join",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_claim.OrdinaryClaim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-initial-unqualified-continuation-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_continuation_hold.InitialContinuationHold"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-descriptor-resource-closure",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_descriptor_resources.OrdinaryDescriptorResources"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-native-effort-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_effort_component.OrdinaryEffortSource"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-native-effort-applied-controls",
+      "tier": "component",
+      "selectors": [
+        "test_ordinary_effort_native_component.OrdinaryEffortNative.test_actual_requested_high_low_model_sibling_verifier_continuation_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "ordinary-finding-fix-nochange",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix",
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-fixer-original-witness-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-component-source-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule_component_source.OrdinaryCapsuleProducer",
+        "test_ordinary_input_capsule_component_source.OrdinaryCapsuleWrapper"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-input-capsule-authenticated-prepare",
+      "tier": "component",
+      "selectors": [
+        "test_ordinary_input_capsule_authenticated_component.OrdinaryCapsuleAuthenticated"
+      ],
+      "timeout_seconds": 20,
+      "requires_engine": true
+    },
+    {
+      "id": "ordinary-input-capsule-source-owner-fences",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_input_capsule.OrdinaryInputCapsule"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-main-default-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_main_controls.OrdinaryMainControls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-reachable-original-main-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_original_workflow.OrdinaryOriginalWorkflow"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-prepared-initial-source-owner-controls",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_preparation.OrdinaryPreparation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-capsule-owned-worker-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_process_boundary.OrdinaryProcessSource",
+        "test_ordinary_process_pin.OrdinaryGuardianPinSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-capsule-owned-worker-boundary",
+      "tier": "component",
+      "selectors": [
+        "test_ordinary_process_mechanism.OrdinaryGuardianMechanism"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": true
+    },
+    {
+      "id": "ordinary-original-ledger-deadline-limited",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_sql_deadline.ScopedOriginalLedgerDeadline",
+        "test_ordinary_sql_deadline.ScopedOriginalGitDeadline"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-formatter-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_source.OriginalChecklistFormatter",
+        "test_ordinary_checklist_source.OrdinaryChecklistSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-stock-native-component-gates",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_stock_native_contract.StockNativeComponentGate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-stock-native-codex-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNative.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-claude-child-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNative.test_claude_required_child_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-codex-consumed-recovery",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNative.test_codex_consumed_attempt_preserves_original_uncertainty"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-claude-child-consumed-recovery",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNative.test_claude_consumed_child_preserves_original_uncertainty"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-single-slot-codex-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-single-slot-claude-child-lifecycle",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_claude_required_child_continuation_sibling_verifier_and_recovery"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-consumed-effect-gates",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_stock_native_uncertainty_contract.ConsumedEffectContract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-stock-native-codex-original-consumed-effect",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_uncertainty.SelectedStockNativeConsumedEffect.test_codex_consumed_attempt_preserves_original_uncertainty"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "selected-stock-native-claude-child-original-consumed-effect",
+      "tier": "component",
+      "selectors": [
+        "test_selected_stock_native_uncertainty.SelectedStockNativeConsumedEffect.test_claude_consumed_child_preserves_original_uncertainty"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "ordinary-original-command-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_read_deadline.OriginalReadDeadline"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-production-preparation-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_preparation_deadline.OrdinaryPreparationDeadline"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-stock-native-single-slot-gates",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_stock_native_contract.StockNativeSingleSlotComponentGate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalizer-response-loss-transport",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_transport.FinalizerTransport"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalization-receipt-continuation",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit.FinalizationCommit"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-prior-finalizer-decoder-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_prior_finalizer.PriorFinalizerDecoder"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-prior-audit",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition.FinalizedDisposition.test_prior_reader_never_closes_and_rechecks_before_each_unlink",
+        "test_issue_disposition.FinalizedDisposition.test_unknown_ordinary_receipt_refuses_before_disposition_intent_or_unlink"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-private-disposition-action-protocol",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_protocol.DispositionProtocol"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-derived-disposition-source-recipe",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_component_recipe.DispositionRecipe"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-derived-finalizer-source-recipe",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_component_recipe.FinalizerRecipe"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-f4-separate-disposition-producer-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_f4_disposition_producer.F4DispositionProducer"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-f4-original-runtime-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_f4_runtime_source.F4RuntimeSource"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-compatibility-codex-f4",
+      "tier": "component",
+      "selectors": [
+        "test_issue_f4_compatibility_engine.CompatibilityF4Engine.test_codex_original_whole_problem_compatibility_and_recovery"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-compatibility-claude-f4",
+      "tier": "component",
+      "selectors": [
+        "test_issue_f4_compatibility_engine.CompatibilityF4Engine.test_claude_original_whole_problem_compatibility_and_recovery"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-absence-restore-source-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_completed_restore_preserves_originals_and_rechecks_actual_authenticated_absence"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_pending_empty_restore_keeps_unknown_original_intent_without_resend"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_live_foreign_parent_and_unbound_empty_directory_cannot_be_backed_up"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_missing_committed_receipt_or_wrong_canonical_state_never_grants_restore_authority"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_closed_absence_chain_rejects_foreign_state_owner_geometry_and_forks"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_restore_failure_before_absence_row_commit_publishes_no_partial_authority"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-deadline",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_restored_proof_never_supplies_an_expired_original_caller_end"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-absence-restore-source-missing-parent",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore.AbsenceRestore.test_missing_completed_parent_refuses_backup_before_publication"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-predecessor-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_join.InitialChecklistPredecessor"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-original-checklist-current-worker-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_continuation_worker.CurrentChecklistWorker"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

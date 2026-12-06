@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "pieces": [
+    {
+      "id": "ordinary-initial-native-applied-report-join",
+      "tier": "unit",
+      "selectors": ["test_ordinary_applied.OrdinaryApplied"],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
+}

@@ -109,6 +109,12 @@ def _caller_deadline_end(envelope, *, required=False):
 def _read_deadline(end_ns, timeout, *, required=False):
     _require(type(timeout) in (int, float) and 0 < timeout <= 5)
     deadline = time.monotonic() + timeout
+    # A fixed supervised capsule worker carries one already-sampled end.
+    # Its nested readers must never create a later two-second window.
+    from . import capture
+    active_end = capture._READ_END.get()
+    if active_end is not None:
+        deadline = min(deadline, active_end)
     if end_ns is None:
         _require(not required)
     else:

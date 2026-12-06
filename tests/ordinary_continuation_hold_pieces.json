@@ -1,0 +1,1 @@
+{"schema_version":1,"pieces":[{"id":"ordinary-initial-unqualified-continuation-refusal","tier":"unit","selectors":["test_ordinary_continuation_hold.InitialContinuationHold"],"timeout_seconds":10,"requires_engine":false}]}
