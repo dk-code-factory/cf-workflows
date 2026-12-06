@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "required_runtime_acceptance_components",
+  "required": true,
+  "rows": [
+    {
+      "skill": "dk-pr-decisions",
+      "direct": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+      ],
+      "recovery": [
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+      ]
+    },
+    {
+      "skill": "dk-plain-english",
+      "direct": [
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+      ],
+      "recovery": [
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+      ]
+    },
+    {
+      "skill": "dk-asd-ste100",
+      "direct": [
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+      ],
+      "recovery": [
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+      ]
+    }
+  ]
+}
