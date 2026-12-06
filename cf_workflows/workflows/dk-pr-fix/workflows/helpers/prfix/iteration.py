@@ -109,3 +109,34 @@ def route_operation(provider, request, inputs):
             raise ValueError("the authenticated account never approves its own PR")
     return {"route": route, "ownership": "mine" if owned else "others",
             "identity": {"author": author, "actor": actor}}
+
+
+def capture_identity(root, provider, request, engine_envelope):
+    """Capture only the two original identity reads under the existing caller end.
+
+    No route, account, credential or deadline value is accepted from payload.
+    The later original iter_route helper still rechecks these identities.
+    """
+    import time
+    from . import runtime_controls
+    from .capture import GitHub
+    deadline = runtime_controls.caller_deadline(engine_envelope, timeout=5, required=True)
+    pr = identity(request['pr'])
+    provider = provider if provider is not None else GitHubIdentity(GitHub(root, original_end=deadline))
+    pull = provider.pull_request(pr['url'])
+    if time.monotonic() >= deadline:
+        raise TimeoutError('original identity capture deadline elapsed')
+    viewer = provider.viewer(pr['host'])
+    if time.monotonic() >= deadline:
+        raise TimeoutError('original identity capture deadline elapsed')
+    if (not isinstance(pull, dict) or pull.get('number') != pr['number'] or
+            identity(pull.get('html_url')) != pr):
+        raise ValueError('PR identity capture differs from the exact requested PR')
+    author, actor = pull.get('user'), viewer
+    for value, label in ((author, 'PR author'), (actor, 'authenticated actor')):
+        _account(value, label)
+        text(value.get('login'), label + ' login')
+    return {'version': 1, 'pr': pr['url'], 'number': pr['number'],
+            'author': {key: author[key] for key in ('id', 'login')},
+            'actor': {key: actor[key] for key in ('id', 'login')}, 'authority': 'none',
+            'reads': ['pull_request', 'viewer']}

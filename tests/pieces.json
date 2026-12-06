@@ -5626,6 +5626,15 @@
       "requires_engine": false
     },
     {
+      "id": "iter-original-identity-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_iter_identity.IterIdentity"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "installed-publication-original-presets-continued",
       "tier": "unit",
       "selectors": [

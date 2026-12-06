@@ -697,6 +697,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/controlled_runtime.py",
       "reason": "Original controlled native inspection and source ownership fences; no upstream counterpart (docs/native-controlled-contract.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/iter-identity.yml",
+      "reason": "Original helper-only GitHub identity capture primitive; no upstream counterpart (docs/review.md)."
     }
   ],
   "corrections": [
