@@ -65,6 +65,9 @@ def dispatch(context, engine, *, retained_root=None):
         if name == 'dk-pr-decisions':
             from . import installed_decisions
             return installed_decisions.dispatch(context, engine, retained_root=retained_root)
+        if name in ('dk-plain-english', 'dk-asd-ste100'):
+            from . import installed_prose
+            return installed_prose.dispatch(context, engine, retained_root=retained_root)
         admission.require(name in ('dk-pr-feedback-read', 'dk-pr-feedback-address', 'dk-pr-feedback-reply', 'dk-pr-fix', 'dk-ci', 'dk-commit-message'), 'target.procedure',
                           'installed workflow execution supports only dk-pr-feedback-read, dk-pr-feedback-address, dk-pr-feedback-reply, dk-pr-fix, dk-ci and repository dk-commit-message')
         from . import installed_workflows
