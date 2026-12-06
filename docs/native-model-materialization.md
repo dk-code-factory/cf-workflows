@@ -20,8 +20,9 @@ a literal model, guard, prompt, turns, result, dependency or unrelated job still
 refuses after superficial asset/manifest/closure hashes are recomputed. Frozen
 version 1 packages retain their original inspection-only reader and layout.
 
-This component grants no execution. `controlled_contract` remains null and the
-original early application HOLD stays in place. A supplied-skill occurrence
+This component grants no execution. The separately generated controlled source
+contract carries no authority and the original early application HOLD stays in
+place. A supplied-skill occurrence
 refuses this baseline materializer instead of losing its selection. Controlled
 contract parsing, authenticated inspection, model/effort observations, supplied
 skill composition, continuation, children, independent verification, recovery

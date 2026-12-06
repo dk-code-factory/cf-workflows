@@ -212,7 +212,11 @@ def _validate_v1(root=PACKAGE):
 
 
 def project(task, requested, root=PACKAGE, *, base_assignment=None):
-    manifest = validate_package(root)
+    return _project_task(task, requested, validate_package(root), base_assignment=base_assignment)
+
+
+def _project_task(task, requested, manifest, *, base_assignment=None):
+    """Project only an already reconstructed manifest; creates no authority."""
     requested = agent(requested)
     matches = [row for row in manifest['bindings'] if row['occurrence'] == task['id']]
     require(len(matches) == 1, 'native control occurrence differs')
@@ -242,8 +246,12 @@ def inspection_only(root=PACKAGE):
 
 
 def validate_task(task, root=PACKAGE):
+    return _validate_task_manifest(task, validate_package(root))
+
+
+def _validate_task_manifest(task, manifest):
     require('agent' in task and 'native_control' in task, 'native control marker is missing')
-    require(task['native_control'] == project(task, task['agent'], root), 'native control task marker differs')
+    require(task['native_control'] == _project_task(task, task['agent'], manifest), 'native control task marker differs')
     return task['native_control']
 
 
@@ -308,14 +316,19 @@ def project_call(plan, task, original_assignment, original_call, *, original_inp
     All original producer arguments remain necessary; this pure association is
     neither a current candidate inspector nor selected-skill admission.
     """
+    return _project_call_manifest(plan, task, original_assignment, original_call,
+                                  original_inputs, validate_package(root))
+
+
+def _project_call_manifest(plan, task, original_assignment, original_call, original_inputs, manifest):
+    """Same complete call association for an already reconstructed source map."""
     try:
-        control = validate_task(task, root)
+        control = _validate_task_manifest(task, manifest)
         require('supplied_skill' not in task, 'selected native control inspection remains HOLD')
         contract = _associate_call(plan, task, original_assignment, original_call, original_inputs)
         delivery = copy.deepcopy(original_call)
         delivery['definition'] = control['selector']
         model = control['requested'].get('model')
-        manifest = validate_package(root)
         if manifest['schema_version'] == 2:
             expected = {'occurrence': task['id'], 'workflow': 'workflows/native.yml',
                         'job': 'initial_' + digest(task['id'])[:20] if model is not None else 'initial',
@@ -344,12 +357,14 @@ def _validate_v2(files):
         'prepared_digest', 'source_closure_sha256', 'source_files', 'assets', 'draft', 'bindings',
         'components', 'controlled_contract', 'key'})
     require(type(manifest['schema_version']) is int and manifest['schema_version'] == 2 and
-            manifest['kind'] == 'native_control_specialization' and manifest['execution_authority'] is False and
-            manifest['controlled_contract'] is None)
+            manifest['kind'] == 'native_control_specialization' and manifest['execution_authority'] is False)
     require(manifest['key'] == digest({k: v for k, v in manifest.items() if k != 'key'}))
     for key in ('prepared_digest', 'source_closure_sha256'):
         require(type(manifest[key]) is str and re.fullmatch('[0-9a-f]{64}', manifest[key]))
-    source = {name: files[ORIGINALS + name] if name in ('closure.json', 'workflows/native.yml')
+    originals = {'closure.json', 'workflows/native.yml'}
+    if 'workflows/helper.yml' in manifest['assets']:
+        originals.add('workflows/helper.yml')
+    source = {name: files[ORIGINALS + name] if name in originals
               else files[name] for name in manifest['source_files']}
     require(not any(name == MANIFEST or name.startswith(ORIGINALS) for name in source))
     require(records(source) == manifest['source_files'])
@@ -362,7 +377,8 @@ def _validate_v2(files):
         require(set(graph[name]) == {'sha256', 'document'} and
                 graph[name]['sha256'] == hashlib.sha256(source[name][1]).hexdigest())
     recipe = graph['native-control-specialization.yaml']['document']
-    require(type(recipe) is dict and set(recipe) == {'schema_version', 'kind', 'effort_operations', 'model_operations'} and
+    require(type(recipe) is dict and set(recipe) in ({'schema_version', 'kind', 'effort_operations', 'model_operations'},
+            {'schema_version', 'kind', 'effort_operations', 'model_operations', 'deadline_operations'}) and
             type(recipe['schema_version']) is int and recipe['schema_version'] == 2 and
             recipe['kind'] == 'native_control_materialization')
     # The runtime reconstructs graph semantics below and never executes recipe
@@ -454,11 +470,33 @@ def _validate_v2(files):
         native['jobs']['accept']['if'] = ("${{ needs.initial.status != 'failed' and needs.initial.status != 'needs_attention' and "
             "needs.retry.status != 'failed' and needs.retry.status != 'needs_attention' and "
             "needs.checklist.status != 'failed' and needs.checklist.status != 'needs_attention'" + extra + ' }}')
+    deadline = 'deadline_operations' in recipe
+    if deadline:
+        helper = graph['workflows/helper.yml']
+        require(helper['sha256'] == hashlib.sha256(source['workflows/helper.yml'][1]).hexdigest())
+        helper_document = copy.deepcopy(helper['document'])
+        require(helper_document['jobs']['action']['steps'][0]['protocol'] == 'action-v1' and
+                native['step-definitions']['retained-helper']['step']['protocol'] == 'action-v1')
+        helper_document['jobs']['action']['steps'][0]['caller-deadline'] = 'original-context-v1'
+        native['step-definitions']['retained-helper']['step']['caller-deadline'] = 'original-context-v1'
+        expected_assets['workflows/helper.yml'] = (0o644, (json.dumps(helper_document, ensure_ascii=False, indent=2) + '\n').encode())
     if expected_assets or models:
         expected_assets['workflows/native.yml'] = (0o644, (json.dumps(native, ensure_ascii=False, indent=2) + '\n').encode())
+    descriptor = manifest['controlled_contract']
+    if descriptor is not None:
+        from . import native_control_contract as contract
+        require(type(descriptor) is dict and set(descriptor) == {'version', 'path', 'sha256'} and
+                type(descriptor['version']) is int and descriptor['version'] == 1 and descriptor['path'] == contract.PATH and
+                contract.PATH not in source, 'invalid controlled source contract descriptor')
+        native_raw = expected_assets.get('workflows/native.yml', source['workflows/native.yml'])[1]
+        contract_raw = contract.build(manifest, original, native_raw)
+        require(descriptor['sha256'] == hashlib.sha256(contract_raw).hexdigest())
+        expected_assets[contract.PATH] = (0o644, contract_raw)
     require(records(expected_assets) == manifest['assets'])
     for name, entry in expected_assets.items(): require(files[name] == entry, 'native control reconstructed graph differs')
     expected = set(source) | set(expected_assets) | {MANIFEST, ORIGINALS + 'closure.json', ORIGINALS + 'workflows/native.yml'}
+    if deadline:
+        expected.add(ORIGINALS + 'workflows/helper.yml')
     require(set(files) == expected, 'foreign native control package file')
     for name, value in source.items():
         if name != 'closure.json' and name not in expected_assets: require(files[name] == value)
@@ -516,3 +554,10 @@ def _check_recipe_v2(recipe, original):
              ' }}']}}}]
     require(canonical(recipe['effort_operations']) == canonical(effort) and
             canonical(recipe['model_operations']) == canonical(model), 'unsupported native control recipe')
+    if 'deadline_operations' in recipe:
+        deadline = [
+            {'action': 'set', 'document': 'workflows/helper.yml',
+             'path': ['jobs', 'action', 'steps', 0, 'caller-deadline'], 'value': 'original-context-v1'},
+            {'action': 'set', 'document': 'workflows/native.yml',
+             'path': ['step-definitions', 'retained-helper', 'step', 'caller-deadline'], 'value': 'original-context-v1'}]
+        require(canonical(recipe['deadline_operations']) == canonical(deadline), 'unsupported native deadline recipe')
