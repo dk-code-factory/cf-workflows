@@ -5631,7 +5631,15 @@
       "tier": "unit",
       "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_closed_private_authority_and_unregistered_public_operation",
-        "test_issue_disposition.FinalizedDisposition.test_owner_change_after_prepared_intent_preserves_all_remaining_original_files",
+        "test_issue_disposition.FinalizedDisposition.test_owner_change_after_prepared_intent_preserves_all_remaining_original_files"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalized-disposition-source-reentry",
+      "tier": "unit",
+      "selectors": [
         "test_issue_disposition.FinalizedDisposition.test_success_removes_only_owned_scratch_and_reentry_rechecks_terminal_evidence",
         "test_issue_disposition.FinalizedDisposition.test_uncertain_terminal_or_lost_authenticated_read_never_prepares_or_unlinks"
       ],
