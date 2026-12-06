@@ -11,8 +11,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/native_control_component_probe.go'
-ENGINE_COMMIT = 'c7cd33a5c073956dbc21c630813f3d836ed3c187'
-ENGINE_SOURCE_FINGERPRINT = 'b62ae17255a6aa501e55a148034f4346c665b382127a0e04843a8b6d3d962c59'
+ENGINE_COMMIT = '2adef81a57d550185b9daa20971c719c81b0b1fd'
+ENGINE_SOURCE_FINGERPRINT = '4be953d20110528792a159a400d8862bca25a4b7d7b7e7ea5c2611aac4d5f6e7'
 
 
 def recorded_source(engine_source):
