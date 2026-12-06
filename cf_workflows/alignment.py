@@ -28,6 +28,7 @@ too; this module re-exports them and adds partial COMMENT eligibility.
 """
 from pathlib import Path
 import types
+from . import helper_sources
 
 
 # The gate, record reads and writes are the installed helpers' prfix/alignment.py, so the
@@ -40,7 +41,7 @@ def _records():
     # Compiled in memory: loading it never adds bytecode to the installed closure.
     module = types.ModuleType('cf_workflows._alignment_records')
     module.__file__ = str(_SOURCE)
-    exec(compile(_SOURCE.read_bytes(), str(_SOURCE), 'exec'), module.__dict__)
+    exec(compile(helper_sources.read('alignment', _ROOT), str(_SOURCE), 'exec'), module.__dict__)
     return module
 
 

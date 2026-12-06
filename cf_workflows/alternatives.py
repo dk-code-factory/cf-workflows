@@ -45,7 +45,7 @@ import subprocess
 import tempfile
 import types
 
-from . import admission, alignment, configuration, dk_pr_fix, entries, semantic
+from . import admission, alignment, configuration, dk_pr_fix, entries, semantic, helper_sources
 from .admission import AdmissionError, fields, require
 from .configuration import Blocked, entry_options as configuration_entry_options
 
@@ -58,7 +58,7 @@ def _procedure():
     module = types.ModuleType('_cf_workflows_alternatives_procedure')
     module.__file__ = str(_SOURCE)
     module._RECORDS = alignment._R
-    exec(compile(_SOURCE.read_bytes(), str(_SOURCE), 'exec'), module.__dict__)
+    exec(compile(helper_sources.read('alternatives', _ROOT), str(_SOURCE), 'exec'), module.__dict__)
     return module
 
 
