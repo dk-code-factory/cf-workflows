@@ -23,9 +23,9 @@ The focused source catalog separates these checks:
 
 | Piece | Existing limit | Observable result |
 | --- | --- | --- |
-| `issue-finalization-receipt-continuation` | 10 s | Lost close response, read-only completion, fixed receipt commit, no second close; wrong original source and owner refuse. |
+| `issue-finalization-receipt-continuation` and its `-case-2` through `-case-5` pieces | 10 s each | Together: lost close response, read-only completion, fixed receipt commit, no second close; wrong original source and owner refuse. |
 | `issue-prior-finalizer-decoder-source` | 10 s | Current disposal and historical finalizer stay separately authenticated; unknown fields, stale owner and unjoined cleanup refuse. |
-| `issue-private-disposition-action-protocol` | 10 s | Four action phases preserve uncertainty, require committed absence for completion and never resend from read-only recovery. |
+| `issue-private-disposition-action-protocol` and its `-case-2` through `-case-4` pieces | 10 s each | Together: four action phases preserve uncertainty, require committed absence for completion and never resend from read-only recovery. |
 | `issue-finalized-disposition-prior-audit` | 10 s | Fresh prior audit precedes every unlink; missing ordinary receipt prevents an intent or unlink. |
 | `issue-derived-finalizer-source-recipe` | 10 s | Only the original literal hold changes before source capture/package closure; original public bytes remain held. |
 | `issue-derived-disposition-source-recipe` | 10 s | Two fixed host input gates and three static Docker actions preserve one physical finalize/commit/dispose job. |

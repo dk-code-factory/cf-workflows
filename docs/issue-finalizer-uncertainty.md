@@ -39,8 +39,9 @@ all physical handle/message snapshot shapes before committing the ordinary
 receipt under the canonical writer lock. The original intent artifact is never
 rewritten. Ordinary read-only hooks remain read-only.
 
-`issue-finalization-receipt-continuation` has four controls with a ten-second
-bound, after the existing O1/O2/analysis fixtures. These prove readonly completed
+`issue-finalization-receipt-continuation` and its `-case-2` through `-case-5`
+pieces each have a ten-second bound, after the existing O1/O2/analysis fixtures.
+Together these five controls prove readonly completed
 recovery with uncertain ordinary state, fixed-source/foreign-owner refusals,
 unknown/tampered/nonterminal refusals and lost local receipt response reentry.
 Its engine ports are scripted, so this is not genuine recovery qualification.
