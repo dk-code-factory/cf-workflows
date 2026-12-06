@@ -4,6 +4,7 @@ A captured input capsule, the original compiler/assignment readers and the
 configured component inspector share one original read end. No claim is reserved
 and no inspection result becomes applied execution or recovery authority.
 """
+import sqlite3
 import copy
 import hashlib
 from dataclasses import dataclass
@@ -69,7 +70,7 @@ def prepare_initial(port, root, request, controls, *, task, provider,
                         base_assignment=bound_controls['adapters'][occurrence['adapter']]['assignment']))
             before = rc.strict_json(context.before_json)
             association = rc.strict_json(context.source.association_json)
-            with core.Ledger(root, plan['logical_run'], plan['pr']['url']) as ledger:
+            with core.Ledger(root, plan['logical_run'], plan['pr']['url']) as ledger, ledger._read_before_end():
                 counts = tuple(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0]
                                for table in ('claims', 'accepted_reports'))
                 # Existing readers only: no reserve/accept/provider execution call.
@@ -103,5 +104,5 @@ def prepare_initial(port, root, request, controls, *, task, provider,
             return OrdinaryPreparedInitial({'kind': 'cf-ordinary-prepared-initial-v1', 'execution_authority': 'none',
                 'result': result, 'plan': plan, 'task': original, 'assignment': assignment, 'call': call,
                 'inputs': inputs, 'ordinary_inputs': context.receipt()}, initial, _seal=_VALIDATED)
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, rc.http.client.HTTPException):
+    except (sqlite3.Error,OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary mounted preparation unavailable') from None

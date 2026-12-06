@@ -11,6 +11,18 @@ from .core import (FORMAT, GENERATED, Ledger, artifact, auth, bounded_json,
 
 
 def git(root, *args, check=True):
+    from . import capture
+    if capture._READ_END.get() is not None:
+        try:
+            return capture.run(root, ["git", "-C", str(root), *args], timeout=60,
+                               limit=16 << 20,
+                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except capture.CommandFailed as error:
+            if check:
+                # The scoped transport retains bounded stdout but deliberately
+                # drops possibly credential-bearing stderr, as capture.run does.
+                raise ValueError("Git command failed: " + str(error)) from None
+            return error.stdout
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
                             timeout=60, check=False,
                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})

@@ -1,4 +1,5 @@
 """Finite unchanged baseline initial result join; no selected skill authority."""
+import sqlite3
 import copy
 from dataclasses import dataclass
 from pathlib import Path
@@ -111,7 +112,7 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
             ordinary_action._binding(_action_binding,root,ledger,'native_accept')
             rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=source.read(port,_actions_root=_actions_root,_timeout=_timeout)
-        with capture._read_deadline(context.deadline):
+        with capture._read_deadline(context.deadline), ledger._read_before_end():
             claim=app._active(app._claim(ledger,inputs['claim']))
             _independent(ledger,claim,inputs)
             row,record,assignment,receipt,association=_claim_record(context,root,ledger,plan,claim,inputs)
@@ -139,7 +140,7 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
             context.finish();saved=ledger.db.execute('SELECT result FROM operations WHERE id=?',(operation,)).fetchone()
             retained=core.read_artifact(root,saved['result']);rc._require(retained['result']==result)
             return applied.AppliedResult(result,retained,False,_seal=applied._VALIDATED)
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary baseline applied evidence unavailable') from None
 
 

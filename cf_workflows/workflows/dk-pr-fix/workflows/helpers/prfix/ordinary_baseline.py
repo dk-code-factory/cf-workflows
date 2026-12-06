@@ -4,6 +4,7 @@ No task flag grants this permit. Its source, full original compiler result,
 original call and configured controls must agree before the original SQL runs.
 Applied acceptance remains a separate prerequisite; public activation stays HOLD.
 """
+import sqlite3
 import copy
 from dataclasses import dataclass
 import hashlib
@@ -153,7 +154,7 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
             ordinary_action._binding(_action_binding,root,ledger,'claim')
             rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)
-        with capture._read_deadline(context.deadline):
+        with capture._read_deadline(context.deadline), ledger._read_before_end():
             task=app._task(plan,inputs['task']);_task(task)
             request,controls=context.compiler_inputs();capsule=rc.strict_json(context.capsule_json)
             rc._require(not any(row['occurrence']==task['id'] for row in capsule['occurrences']) and
@@ -239,7 +240,7 @@ def claim(port,root,request,controls,ledger,plan,inputs,*,provider,
             actual=app.prepare_claim(root,provider,ledger,plan,inputs,_ordinary_source=intent)
             rc._require(actual==result);context.finish()
             return BaselineClaim(record,False,_seal=_SEAL)
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary baseline source permit unavailable') from None
 
 

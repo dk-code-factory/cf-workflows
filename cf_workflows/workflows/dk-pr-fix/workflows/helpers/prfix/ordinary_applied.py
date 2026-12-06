@@ -1,4 +1,5 @@
 """Private initial native result/claim join; no public execution activation."""
+import sqlite3
 import copy
 from dataclasses import dataclass
 import hashlib
@@ -207,7 +208,7 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
             ordinary_action._binding(_action_binding,root,ledger,'native_accept')
             rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=source.read(port,_actions_root=_actions_root,_timeout=_timeout)
-        with capture._read_deadline(context.deadline):
+        with capture._read_deadline(context.deadline), ledger._read_before_end():
             claim=app._active(app._claim(ledger,inputs['claim']));task=app._task(plan,claim['task'])
             assignment=core.read_artifact(root,claim['assignment'])
             rc._require(task['kind']=='review' and task['writes'] is False and 'supplied_skill' not in task and
@@ -272,5 +273,5 @@ def accept(port,root,ledger,plan,inputs,*,provider,_actions_root=Path('/actions'
             retained=core.read_artifact(root,saved['result'])
             rc._require(retained['result']==result)
             return AppliedResult(result,retained,False,_seal=_VALIDATED)
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary applied native evidence unavailable') from None

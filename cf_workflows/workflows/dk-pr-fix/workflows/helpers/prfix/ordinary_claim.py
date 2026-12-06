@@ -3,6 +3,7 @@
 Only this module can seal the finite app hook. It creates no engine capability,
 accepts no caller call/assignment, and supplies no applied-result authority.
 """
+import sqlite3
 import copy
 from dataclasses import dataclass
 import hashlib
@@ -123,7 +124,7 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
             ordinary_action._binding(_action_binding,root,ledger,'claim')
             rc._require(_action_binding.normalized_json==rc.go_json(inputs))
         context=ordinary_inputs.claim(port,owned['request'],owned['controls'],_actions_root=_actions_root,_timeout=_timeout)
-        with capture._read_deadline(context.deadline):
+        with capture._read_deadline(context.deadline), ledger._read_before_end():
             occurrence=context.occurrence(inputs['task']);task=app._task(plan,inputs['task'])
             bound_request,bound_controls=context.compiler_inputs()
             rc._require(task['kind']=='review' and task['writes'] is False and 'supplied_skill' not in task and
@@ -223,5 +224,5 @@ def claim(port, root, request, controls, ledger, plan, inputs, *, provider,
             rc._require(result==expected_result)
             context.finish()
             return OrdinaryClaim(record,False,_seal=_VALIDATED)
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('ordinary original claim delivery unavailable') from None
