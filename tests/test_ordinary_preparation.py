@@ -34,7 +34,19 @@ class OrdinaryPreparation(unittest.TestCase):
                     'head':{'sha':test.head,'ref':'fixture-head','repo':{'full_name':repo}},
                     'base':{'sha':test.head,'ref':'fixture-base','repo':{'full_name':repo}}},
                     'viewer':{'id':1,'login':'fixture-owner'},'comments':[],'reviews':[],'inline':[],'threads':[]}
-        self.provider=Remote();self.calls=[]
+        remote=Remote()
+        self.provider=self.module.capture.GitHub(f.repo)
+        observed=remote.capture(self.module.capture.identity(f.request['pr']))
+        route='repos/'+self.module.capture.identity(f.request['pr'])['owner']+'/'+self.module.capture.identity(f.request['pr'])['name']+'/pulls/7'
+        def request(method,path,payload=None):
+            if path==route:return copy.deepcopy(observed['metadata'])
+            if path=='user':return copy.deepcopy(observed['viewer'])
+            if path=='graphql':return {'data':{'repository':{'pullRequest':{'reviewThreads':{
+                'nodes':[],'totalCount':0,'pageInfo':{'hasNextPage':False,'endCursor':None}}}}}}
+            return []
+        transport=patch.object(self.provider,'request',side_effect=request)
+        transport.start();self.addCleanup(transport.stop)
+        self.calls=[]
 
     def evidence(self,query):
         component=query['component'];inputs=component['inputs']
@@ -102,7 +114,7 @@ class OrdinaryPreparation(unittest.TestCase):
                 self.module.app.prepare_claim(self.f.repo,object(),None,candidate['plan'],{'task':task})
 
     def test_input_occurrence_deadline_and_source_refusals_precede_original_compiler(self):
-        for injury in ('request','controls','sibling','foreign-task','baseline-task','missing-deadline','wrong-operation','source'):
+        for injury in ('request','controls','sibling','foreign-task','baseline-task','missing-deadline','wrong-operation','source','unbounded-provider'):
             request,controls=copy.deepcopy((self.f.request,self.f.controls));task=self.tasks[1]
             port=self.f.port(carried=injury!='missing-deadline',operation='claim' if injury=='wrong-operation' else 'prepare')
             if injury=='request':request['instructions']+=' foreign'
@@ -111,6 +123,7 @@ class OrdinaryPreparation(unittest.TestCase):
             elif injury=='foreign-task':task='foreign'
             elif injury=='baseline-task':task='task_'+('0'*24)
             proof=copy.deepcopy(self.f.proof)
+            if injury=='unbounded-provider':self.provider=object()
             if injury=='source':proof['capture_identity']='0'*64;proof['sources'][0]['data']=''
             def rpc(descriptor,query,end):
                 if query['operation']=='get_current_source_closure_v1':return proof

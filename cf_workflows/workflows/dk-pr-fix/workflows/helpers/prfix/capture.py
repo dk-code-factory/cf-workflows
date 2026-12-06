@@ -7,6 +7,9 @@ The caller owns storage of ``GitHub.last_capture`` as immutable evidence.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
+import math
 
 import hashlib
 import os
@@ -166,6 +169,34 @@ def _included(raw):
     return int(status.group(1)), parts[1] if len(parts) == 2 else ""
 
 
+_READ_END = ContextVar('ordinary_original_read_end', default=None)
+
+
+@contextmanager
+def _read_deadline(end):
+    """Private original absolute end; nested reads cannot add time allowance."""
+    if type(end) not in (int, float) or not math.isfinite(end):
+        raise ValueError('invalid original read deadline')
+    previous = _READ_END.get()
+    clipped = min(end, previous) if previous is not None else end
+    if clipped <= time.monotonic():
+        raise TimeoutError('original read deadline expired')
+    token = _READ_END.set(clipped)
+    try:
+        yield
+        if time.monotonic() >= clipped:
+            raise TimeoutError('original read deadline expired')
+    finally:
+        _READ_END.reset(token)
+
+
+def _submit_read(pool, function, *args):
+    if _READ_END.get() is None:
+        return pool.submit(function, *args)
+    # One independent Context per branch; never enter one Context concurrently.
+    return pool.submit(copy_context().run, function, *args)
+
+
 def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export_deadline=False):
     """Bound both pipes while the process runs, including diagnostic output.
 
@@ -179,6 +210,11 @@ def run(root, argv, data=None, *, timeout=60, limit=MAX_OUTPUT, env=None, export
         raise ValueError("command input exceeds 1 MiB")
     # One existing command end, shared with a bounded child journal waiter.
     deadline = time.monotonic() + timeout
+    original_end = _READ_END.get()
+    if original_end is not None:
+        deadline = min(deadline, original_end)
+        if deadline <= time.monotonic():
+            raise TimeoutError('original read deadline expired before command: ' + argv[0])
     if export_deadline:
         env = dict(os.environ if env is None else env)
         env["CF_WORKFLOWS_COMMAND_DEADLINE_NS"] = str(int(deadline * 1000000000))
@@ -402,10 +438,10 @@ class GitHub:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = []
             try:
-                futures.append(pool.submit(self.pages, prefix + "/issues/" + str(pr["number"]) + "/comments"))
-                futures.append(pool.submit(self.pages, route + "/reviews"))
-                futures.append(pool.submit(self.pages, route + "/comments"))
-                futures.append(pool.submit(self._capture_threads, pr))
+                futures.append(_submit_read(pool, self.pages, prefix + "/issues/" + str(pr["number"]) + "/comments"))
+                futures.append(_submit_read(pool, self.pages, route + "/reviews"))
+                futures.append(_submit_read(pool, self.pages, route + "/comments"))
+                futures.append(_submit_read(pool, self._capture_threads, pr))
                 comments, reviews, inline, threads = [future.result() for future in futures]
             except BaseException:
                 for future in futures:
