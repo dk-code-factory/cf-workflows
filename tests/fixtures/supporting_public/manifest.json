@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "runtime_qualified": false,
+  "engine": {
+    "commit": "1f3c991604866064df7b1d4b0d818578b365bd68",
+    "source_fingerprint": "78e0f89f0515b92ce1817b7c31ffc909c9fbac1643f2fe801f5452c55e5103d9",
+    "version": "0.2.19"
+  },
+  "controller": {
+    "fixture_sources": {
+      "bridge.go": "4a5deaed25e84ecb2da08807e3214ccb4b920ab2747822145bccea57a1be1a6b",
+      "controller.go": "a837afb5f14a2f165cbcaa8ba60669199ba42660f41674650f1d60cced7a26de",
+      "controller_test.go": "38ced2f579690c0944838d0a56fbd81cae4a03fa8ccb7dcd01d2dba619d3ac21",
+      "helper.py": "44f4ff3619af7e3ee173609d6b4df7fefe40fa734952b96f12f6e40508e027fd",
+      "lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
+      "provider.py": "1405131aed36ba98a2565b5d91d24db125d7286d54a85db8f4e4514ef585c042",
+      "reports.py": "c94258bacd83c8c926319e76a5e1d3d1dfc7db70184ce66c8bd3c806ae754506",
+      "runtime_test.py": "e923efbd2a2cb9364d20849a1008c268a8933c9e899df45f7a336ca15ac8eaf4"
+    },
+    "binary_sha256": "fc55e53522cbaaa6ee18bb2fdac976983ba5e30494a12434181fab21e260cadf",
+    "cli_sha256": "29b2f9afc50844cce9223a0f302dfda3ce18eac031fa2cbd2cfcc6c280595107",
+    "receipt_sha256": "ba9f91a4fada446b27d4f80889cc88ebc242f92b97167da7b63ef7b2bf18ae82"
+  },
+  "sources": {
+    "tests/fixtures/main_workflow/github.py": "176162203aaa62f69160665a5bdb529640656379e16843155cae406bd9b76313",
+    "tests/fixtures/main_workflow/provider.py": "d96eaf02cf2a2f3e36324034b60d7160022caa68a958754a62e7f6f0be594441",
+    "tests/fixtures/main_workflow/reports.py": "7ddaf61d3233b7bc5694dcb4235fcb9e7ef0cef81a19d61d2b8e0d40b1563548",
+    "tests/fixtures/supporting_public/carrier.py": "823cb12a954efaf65bda258439fca2c28dd7149ebbf59dc5a1221d43591c6ee4",
+    "tests/fixtures/supporting_public/helper.py": "9b9ee49e465f369db3a4a9f4dbbabb33859c254c012b524205221ba9f02fe2e4",
+    "tests/fixtures/supporting_public/lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
+    "tests/fixtures/supporting_public/provider.py": "19f0605825e09e7a72b44e13f46fea694d0e29e1feddd1733309ee5a2298f940",
+    "tests/fixtures/supporting_public/reports.py": "eb19316d1ac83a7e3c7db5a0ff6ab14227af0908bfb7aceb959768a77340687c",
+    "tests/fixtures/supporting_public/world.py": "7a1e7f0b4f4b106ff55701341121d5e8a7a5118d611f7b59ad9a290de74a48de",
+    "tests/fixtures/splitting_remote/world.py": "565b976492a60437c7326091877a179aebdced9498d58fb7dae6ca6077bc527b",
+    "tests/test_supporting_entry_runtime.py": "21473414e887ef3486c1fe5b75fbda3fa6569b61074566059e33cf3aaea487d4"
+  },
+  "producer_commit": "b3420bd9ab288517cc0e9b1e063a2778d5399613",
+  "producer_fit": "original checked action.py primitive argv; production encoder, fence and task-state capability; finite owned driver"
+}
