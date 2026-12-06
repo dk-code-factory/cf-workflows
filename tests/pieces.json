@@ -8231,6 +8231,123 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-actual-original-formatter-claim-round-and-outer-checkpoint-same-sql-commit",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_actual_original_formatter_claim_round_and_outer_checkpoint_same_sql_commit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-final-fence-revocation-rolls-back-and-default-capsule-route-still-holds",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_final_fence_revocation_rolls_back_and_default_capsule_route_still_holds"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-fresh-readonly-reconcile-and-checkpoint-never-repair-missing-or-changed-proof",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_fresh_readonly_reconcile_and_checkpoint_never_repair_missing_or_changed_proof"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-initial-readonly-fresh-owner-retains-old-message-and-caller-end-without-reopening",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_initial_readonly_fresh_owner_retains_old_message_and_caller_end_without_reopening"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-lost-response-after-commit-reenters-original-without-reservation-or-report-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_lost_response_after_commit_reenters_original_without_reservation_or_report_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-real-insert-interruption-rolls-back-both-receipts-and-retains-original-uncertain-key",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_real_insert_interruption_rolls_back_both_receipts_and_retains_original_uncertain_key"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistcheckpoint-test-retained-native-header-cannot-be-changed-even-with-new-artifact-hashes",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_checkpoint.OriginalChecklistCheckpoint.test_retained_native_header_cannot_be_changed_even_with_new_artifact_hashes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-before-and-final-transaction-worker-owner-mount-claim-revocation-rolls-back",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_before_and_final_transaction_worker_owner_mount_claim_revocation_rolls_back"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-expired-seed-refuses-before-any-remote-query-or-sql-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_expired_seed_refuses_before_any_remote_query_or_sql_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-foreign-source-or-first-worker-frame-refuses-before-original-formatter",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_foreign_source_or_first_worker_frame_refuses_before_original_formatter"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-initial-four-and-readonly-three-authenticated-endpoints-share-original-end",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_initial_four_and_readonly_three_authenticated_endpoints_share_original_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-local-sql-checks-never-claim-remote-freshness-and-detect-in-transaction-change",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_local_sql_checks_never_claim_remote_freshness_and_detect_in_transaction_change"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "ordinary-checklist-originalchecklistboundedobservations-test-original-standalone-source-and-observer-apis-keep-their-own-remote-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_dedup.OriginalChecklistBoundedObservations.test_original_standalone_source_and_observer_apis_keep_their_own_remote_guards"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

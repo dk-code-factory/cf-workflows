@@ -825,6 +825,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_continuation.py",
       "reason": "Join authenticated current worker evidence to the original checklist predecessor without dispatch authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_checkpoint.py",
+      "reason": "Atomically retain the original checklist preparation and its authenticated current-session evidence, without dispatch authority."
     }
   ],
   "corrections": [

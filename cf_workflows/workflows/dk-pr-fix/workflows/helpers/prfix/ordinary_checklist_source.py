@@ -95,7 +95,12 @@ class CheckPrepareContext:
         rc._require(rc.time.monotonic()<self.deadline)
         after=rc._rpc(self.port._descriptor,{'operation':'get_current_run'},self.deadline)
         current(after,self.port)
-        rc._require(rc.go_json(after)==self.before_json and
+        rc._require(rc.go_json(after)==self.before_json)
+        self.recheck_local()
+
+    def recheck_local(self):
+        """Owned mounted bytes/end only; never remote owner freshness."""
+        rc._require(rc.time.monotonic()<self.deadline and
             native_controls._files(self.actions_root)=={p:(m,b) for p,m,b in self.mounted} and
             rc.time.monotonic()<self.deadline)
 
@@ -127,15 +132,37 @@ def read(port,*,_actions_root=Path('/actions'),_timeout=2.0):
     end=rc._read_deadline(port._caller_end_ns,_timeout,required=True)
     before=rc._rpc(port._descriptor,{'operation':'get_current_run'},end);prefix=current(before,port)
     proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
+    result=_source_context(proof,before,port,_actions_root,end,prefix)
+    result.finish();return result
+
+
+def _source_context(proof,before,port,actions_root,end,prefix):
+    """One unchanged closed source decoder for the two fixed call paths."""
     rc._keys(proof,('version','kind','execution_authority','current_run','capture_identity',
         'source_manifest','helper_capture','sources'))
     rc._require(type(proof['version']) is int and proof['version']==1 and
         proof['kind']=='helper-source-closure-v1' and proof['execution_authority']=='none' and
         rc.go_json(proof['current_run'])==rc.go_json(before))
-    rc._sha(proof['capture_identity']);mounted=native_controls._files(_actions_root)
+    rc._sha(proof['capture_identity']);mounted=native_controls._files(actions_root)
     files,association=retained_source._decode_inventory(proof,before,mounted,ordinary_inputs.PATH,prefix)
     base,capsule=ordinary_inputs.validate(files)
     rc._require(capsule['provenance']=={k:before['provenance'][k] for k in ordinary_inputs._PROVENANCE})
     _declarations(base)
-    result=CheckPrepareContext(base,mounted,capsule,association,before,port,_actions_root,end,_seal=_VALIDATED)
-    result.finish();return result
+    return CheckPrepareContext(base,mounted,capsule,association,before,port,actions_root,end,_seal=_VALIDATED)
+
+
+def read_for_checkpoint(port,*,_actions_root=Path('/actions')):
+    """Closed D1 seed; a subsequent authenticated worker read is mandatory.
+
+    The source endpoint already authenticates and fences its own current_run.
+    This method supplies no standalone remote freshness after reconstruction;
+    the typed checkpoint join must compare a fresh current-worker/capture frame
+    before the formatter and around its final SQL transaction.
+    """
+    rc._require(type(port) is CheckPreparePort)
+    end=rc._read_deadline(port._caller_end_ns,2.0,required=True)
+    proof=rc._rpc(port._descriptor,{'operation':'get_current_source_closure_v1'},end)
+    rc._require(type(proof) is dict)
+    before=proof.get('current_run');prefix=current(before,port)
+    result=_source_context(proof,before,port,_actions_root,end,prefix)
+    result.recheck_local();return result

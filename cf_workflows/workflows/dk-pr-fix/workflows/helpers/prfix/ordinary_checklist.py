@@ -81,12 +81,26 @@ class InitialPredecessor:
         actual=initial_predecessor(self.context,self.root,self.ledger,plan)
         rc._require(actual.facts_json==self.facts_json)
 
+    def recheck_sql(self,plan):
+        """SQL/local source guard only; never a remote owner observation."""
+        actual=local_predecessor(self.context,self.root,self.ledger,plan)
+        rc._require(actual.facts_json==self.facts_json)
+
 
 def initial_predecessor(context,root,ledger,plan):
     """Round1's original report/initial applied join; later rounds need D2."""
-    try:return _initial_predecessor(context,root,ledger,plan)
+    try:
+        value=_initial_predecessor(context,root,ledger,plan)
+        context.finish();return value
     except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('original checklist predecessor unavailable') from None
+
+
+def local_predecessor(context,root,ledger,plan):
+    """Fixed checkpoint SQL/local prerequisite; no owner or prompt grant."""
+    try:return _initial_predecessor(context,root,ledger,plan)
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+        raise rc.RuntimeUnavailable('original checklist SQL predecessor unavailable') from None
 
 
 def _initial_predecessor(context,root,ledger,plan):
@@ -133,7 +147,7 @@ def _initial_predecessor(context,root,ledger,plan):
         history=ledger.db.execute('SELECT round FROM submissions WHERE claim_id=? UNION ALL SELECT round FROM report_rejections WHERE claim_id=? LIMIT 5',
             (claim['id'],claim['id'])).fetchall()
         rc._require([tuple(r) for r in history]==[(0,)])
-        context.finish()
+        context.recheck_local()
         # Keep only immutable references and the existing compact native facts.
         # Full assignment/report documents remain in their original artifacts;
         # combining valid large bodies must not inflate a helper envelope.

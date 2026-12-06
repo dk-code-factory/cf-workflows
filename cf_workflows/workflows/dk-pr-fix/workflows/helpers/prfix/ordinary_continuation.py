@@ -150,6 +150,10 @@ class CurrentContinuation:
         fresh=observe(self.predecessor,plan)
         rc._require(fresh.evidence_json==self.evidence_json)
 
+    def recheck_checkpoint(self,plan):
+        fresh=observe_checkpoint(self.predecessor,plan)
+        rc._require(fresh.evidence_json==self.evidence_json)
+
 
 def observe(predecessor,plan):
     """Observe only the closed operation; no helper-supplied query selectors."""
@@ -164,3 +168,24 @@ def observe(predecessor,plan):
             return CurrentContinuation(predecessor,value,_seal=_SEAL)
     except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('original current checklist worker unavailable') from None
+
+
+def observe_checkpoint(predecessor,plan):
+    """One fresh engine frame plus original SQL and local-mount/end checks.
+
+    The closed engine operation independently verifies installed/current full
+    source and family at entry and before its final worker/message SQL fence.
+    Its exact current_run/capture must match the authenticated source seed.
+    No observation is cached between requests; this remains an observation.
+    """
+    try:
+        rc._require(type(predecessor) is checklist.InitialPredecessor)
+        context=predecessor.context
+        with capture._read_deadline(context.deadline),predecessor.ledger._read_before_end():
+            predecessor.recheck_sql(plan)
+            value=rc._rpc(context.port._descriptor,{'operation':'get_current_native_continuation_v1'},context.deadline)
+            _validate(value,predecessor)
+            predecessor.recheck_sql(plan)
+            return CurrentContinuation(predecessor,value,_seal=_SEAL)
+    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
+        raise rc.RuntimeUnavailable('original checkpoint worker unavailable') from None
