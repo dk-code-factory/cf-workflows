@@ -5,6 +5,7 @@ question leaves. The engine owns execution and question answers. This consumer
 retains immutable subordinate intents and never retries an uncertain start.
 """
 import copy
+from contextlib import closing
 import hashlib
 import re
 import sqlite3
@@ -227,7 +228,7 @@ class SemanticTransport(EngineTransport):
                 if header[:16] != b'SQLite format 3\x00' or header[18:20] != b'\x01\x01':
                     raise BindingError('original semantic index needs supported rollback-journal recovery')
                 try:
-                    with sqlite3.connect(index.as_uri() + '?mode=ro', uri=True) as database:
+                    with closing(sqlite3.connect(index.as_uri() + '?mode=ro', uri=True)) as database:
                         self._validate_index_schema(database)
                         self._check_index_scope(database)
                 except sqlite3.Error:
@@ -295,7 +296,7 @@ class SemanticTransport(EngineTransport):
 
     def _load_index(self, path):
         self._database_path(path)
-        with sqlite3.connect(path) as database:
+        with closing(sqlite3.connect(path)) as database, database:
             database.execute('PRAGMA synchronous=FULL')
             version = database.execute('PRAGMA user_version').fetchone()[0]
             if version == 0:
@@ -332,7 +333,7 @@ class SemanticTransport(EngineTransport):
         # Callers hold the request lock. SQLite retains separate immutable slots;
         # it is an application journal, never a scheduling or provider loop.
         self._database_path(path)
-        with sqlite3.connect(path) as database:
+        with closing(sqlite3.connect(path)) as database, database:
             database.execute('PRAGMA synchronous=FULL')
             self._validate_index_schema(database)
             self._check_index_scope(database)
