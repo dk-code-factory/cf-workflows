@@ -274,3 +274,10 @@ The `installed-session-expired-work-alarm` unit piece reproduces imminent and
 pending duplicate work-alarm reporting with registered cleanup. Its five-second
 bound checks that the original expired deadline consumes only its owned alarm;
 a replacement handler and timer remain untouched. No runtime deadline changes.
+
+`native-control-delivery-carrier`, `native-control-delivery-refusals` and
+`native-control-delivery-boundary` select the source-bound pure native-call
+projection, complete original call injuries and legacy/strict producer controls.
+They use real local preparation, Git, original compiler/assignment readers and
+SQLite with scripted remote capture only. They grant no controlled execution;
+the absolute preclaim HOLD and all B2b/B2s/B3 requirements remain.

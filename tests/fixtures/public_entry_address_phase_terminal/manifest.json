@@ -13,17 +13,17 @@
   "collector_page": 512,
   "collector_rows": 1024,
   "consumed_files": {
-    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": "98b5137fcc2fd933f4e10deaba2f0efcc5df6817307fd30c1f5f5186872b6ef9",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": "a08d3424cdf5cc50418f82ac9a94b86fd778ad06b2aace9ddf2b3ecde10a6db4",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/capture.py": "f887d24acd6c53214f2cb763aca7566c5c4b3a37571b97d8bd728347089a2806",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py": "0456ef081b44431ee0793efcdc33ee72001473759dd345d796576e26e28dc84a",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/decisions.py": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25",
-    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_candidate.py": "541cb521a4ab79d30cfb6a61bd795808b3eb5d03040bd31820b828eb5cf64718",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/initial_candidate.py": "7b8ef302fc3684ec67620262cfd533a02d45385bfd9c1a138b5e989ac3d0fcb0",
     "tests/address_phase_evidence_collector.py": "24300fd63f6d122a00e91a9e589a0470ef082ea1c20e1747452cdde5e5afc352",
-    "tests/ci_grant_witness.py": "1f24452dcbaeafb30ab01f893e5c870969aaa52c0739f84078dda82ba69c6230",
+    "tests/ci_grant_witness.py": "7e618d7363208c43b9ac2b3d5f12579f829b242c98d4c0e84afdd558bf7bd7b4",
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "76c0d787649e0ae1005d8636f3e7b3a70523ed36df679f9d4db6dbdf17daf600",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "19e1d413b06955cd894cead1121d14e9f86cbf05d022a5106ff494d968785a8b",
     "tests/installed_feedback_component.py": "7b87be52ff8e54c709fbdca322b174bbf78429f43ada3891acad507638174202",
     "tests/installed_feedback_evidence.py": "a6f719a645a82cb88198f5a8148cb968c842da7c46861145cdfcb490837b9c87",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "7069a959727fc66daf63e66a2c670ca72a339b0bc9f707d7b4623fcaad79179a",
+    "tests/public_entry_address_phase_component.py": "e0d339b99b96cdccda9f83430a61936093942aa996058098ce2f597bd5db0789",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "520d3e2235b41f41015ac322d3a4d0af05f088dbd9d186871dffa96f2defe75f",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 20555,
-      "closure_sha256": "57fef6a17d2afd6638f85898b2093d3964bcb40dabbc9815cdf9af8a39e5e8b0",
+      "closure_sha256": "d152c005cd8363165a2de90512858be60fa25ae7747007d59afdd72184d867ca",
       "descriptor_sha256": "484850e6f6445e91d9989b607189c0f6561f97725d32c4834d106518d0fe61e8",
       "files": {
         "LICENSE": {
@@ -492,7 +492,7 @@
         "host/cf_workflows/source-installation.json": {
           "bytes": 68106,
           "executable": false,
-          "sha256": "912e5bb47ecd572e7c1bc494108e8ba7f8017c733aa6ba95daee869d9d78a6c8"
+          "sha256": "4edf931a0d194482ad2b8fbcf2e00f06d81320c13f35a5bb25d5788e508482fa"
         },
         "host/cf_workflows/splitting.py": {
           "bytes": 83598,
@@ -895,9 +895,9 @@
           "sha256": "b85285fe2be53db66d7d2d114e9df36689d369adc8f4a9df503befb0c60ae4b9"
         },
         "workflows/helpers/prfix/app.py": {
-          "bytes": 87668,
+          "bytes": 87624,
           "executable": false,
-          "sha256": "98b5137fcc2fd933f4e10deaba2f0efcc5df6817307fd30c1f5f5186872b6ef9"
+          "sha256": "a08d3424cdf5cc50418f82ac9a94b86fd778ad06b2aace9ddf2b3ecde10a6db4"
         },
         "workflows/helpers/prfix/approvers.py": {
           "bytes": 27444,
@@ -955,9 +955,9 @@
           "sha256": "3d67380c7496c75f2c3c3db10a0a6ccce1599ad845b8b78a6694ecae5a04531f"
         },
         "workflows/helpers/prfix/initial_candidate.py": {
-          "bytes": 3920,
+          "bytes": 3982,
           "executable": false,
-          "sha256": "541cb521a4ab79d30cfb6a61bd795808b3eb5d03040bd31820b828eb5cf64718"
+          "sha256": "7b8ef302fc3684ec67620262cfd533a02d45385bfd9c1a138b5e989ac3d0fcb0"
         },
         "workflows/helpers/prfix/initial_reuse.py": {
           "bytes": 9030,
@@ -990,9 +990,9 @@
           "sha256": "bebe1535160ad7bc2236bb412085745894b69cb1846e4ab2d3f32405cda8c955"
         },
         "workflows/helpers/prfix/native_controls.py": {
-          "bytes": 14598,
+          "bytes": 20042,
           "executable": false,
-          "sha256": "8a6492618a4ed54ad78aa29e9ce61989808094b932c288aacee8c1a0213936b4"
+          "sha256": "246b00e31b3471127be2eb7e75233b436e18a84c1097a5ac8f0d0e3dc0c4a748"
         },
         "workflows/helpers/prfix/preferences.py": {
           "bytes": 5171,
