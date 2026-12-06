@@ -5313,6 +5313,51 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "repository-issue-drafting-compiler",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_drafting_prepare.RepositoryIssueCompiler"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-drafting-lifecycle",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_drafting_lifecycle.RepositoryIssueLifecycle"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-drafting-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_drafting_recovery.RepositoryIssueRecovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-drafting-public-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_drafting_public.PublicIssueExecution"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-drafting-public-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_drafting_public.PublicIssueRecovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

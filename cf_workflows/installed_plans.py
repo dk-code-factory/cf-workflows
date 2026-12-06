@@ -11,7 +11,7 @@ from . import admission, derived_package, dk_pr_feedback, dk_pr_fix, drafting, p
 from .installed_semantics import SemanticTransport
 from .validator_binding import BindingError
 
-PUBLIC_WORKFLOWS = {'dk-commit-message': 'workflows/commit-message.yml',
+PUBLIC_WORKFLOWS = {'dk-issue': 'workflows/issue.yml', 'dk-commit-message': 'workflows/commit-message.yml',
     'dk-pr-fix': 'workflows/main.yml', 'dk-pr-review': 'workflows/review.yml',
     'dk-ci': 'workflows/ci.yml', 'dk-plain-english': 'workflows/plain-english.yml',
     'dk-asd-ste100': 'workflows/asd-ste100.yml',
@@ -152,8 +152,8 @@ class ProspectiveTransport(SemanticTransport):
             snapshot = dk_pr_fix.prepared_snapshot(record)
             # The same local constraints run before semantic admission in the
             # executable preflight. A prospective report cannot bypass them.
-            if name == 'dk-commit-message':
-                drafting._repository_constraints(snapshot)
+            if name in ('dk-commit-message', 'dk-issue'):
+                drafting._repository_constraints(snapshot, name=name)
                 rejected = None
             else:
                 rejected = dk_pr_fix._constraints({'snapshot': snapshot},
@@ -166,15 +166,15 @@ class ProspectiveTransport(SemanticTransport):
                     raise admission.AdmissionError(*rejected)
             if callable(getattr(type(self), 'check_enclosing_scope', None)):
                 self.check_enclosing_scope(reserve=False)
-            if name == 'dk-commit-message':
+            if name in ('dk-commit-message', 'dk-issue'):
                 scope = self.context['scope']
                 original = self.engine.package_identity(root=scope['original_root'])
                 admission.require(original['digest'] == scope['original_digest'] and
                     original['host_digest'] == scope['host_digest'], 'prospective_plan',
                     'original installed package identity differs')
             projection = (drafting._repository_projection(snapshot,
-                self.context['request']['inputs'].get('entry_inputs', {}).get('options'))
-                if name == 'dk-commit-message' else dk_pr_fix.prepared_projection(record))
+                self.context['request']['inputs'].get('entry_inputs', {}).get('options'), name=name)
+                if name in ('dk-commit-message', 'dk-issue') else dk_pr_fix.prepared_projection(record))
             if name in dk_pr_feedback.ENTRIES:
                 options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
                 projection['inputs'] = dk_pr_feedback.workflow_projection(name, projection['inputs'],

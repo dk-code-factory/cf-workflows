@@ -313,11 +313,11 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
         admission.require(not record['semantic_required'] and not any(record['custom'].values()) and
                           not record['profiles'], 'custom',
                           'repository drafting custom inputs remain pending their separate admission')
-        drafting._repository_constraints(dk_pr_fix.prepared_snapshot(record))
+        drafting._repository_constraints(dk_pr_fix.prepared_snapshot(record), name=self.contract.entry)
 
     def _prepared_projection(self, record):
         options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')
-        return drafting._repository_projection(dk_pr_fix.prepared_snapshot(record), options)
+        return drafting._repository_projection(dk_pr_fix.prepared_snapshot(record), options, name=self.contract.entry)
 
     def resume(self):
         self.caller_end_ns()
@@ -344,6 +344,12 @@ class RepositoryDraftingTransport(_PublicWorkflowTransport):
                               'incomplete root cannot supply a completed draft proof')
             return {k:outputs[k] for k in ('complete','ready','provisional')}
         return installed_drafting.current_draft(self, outputs['repository_drafting'])
+
+
+class RepositoryIssueDraftingTransport(RepositoryDraftingTransport):
+    """Original repository issue draft, with no publication authority."""
+    _entry = 'dk-issue'
+    _scope_error = 'repository issue drafting scope required'
 
 
 class MainTransport(_PublicWorkflowTransport):
@@ -402,8 +408,8 @@ def dispatch(context, engine, *, retained_root=None):
     address = context.get('skill') == 'dk-pr-feedback-address'
     reply = context.get('skill') == 'dk-pr-feedback-reply'
     ci = context.get('skill') == 'dk-ci'
-    local = context.get('skill') == 'dk-commit-message'
-    entry = 'dk-commit-message' if local else 'dk-ci' if ci else 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
+    local = context.get('skill') in ('dk-commit-message', 'dk-issue')
+    entry = context['skill'] if local else 'dk-ci' if ci else 'dk-pr-fix' if main else 'dk-pr-feedback-address' if address else 'dk-pr-feedback-reply' if reply else ENTRY
     admission.require(type(context.get('version')) is int and context['version'] == 1 and context['skill'] == entry and
                       context['scope']['skill'] == entry, 'dispatcher.scope',
                       'main scope required' if main else 'feedback-address scope required' if address else
@@ -417,7 +423,8 @@ def dispatch(context, engine, *, retained_root=None):
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = (RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
+    transport_type = (RepositoryIssueDraftingTransport if local and entry == 'dk-issue' else
+                      RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
                       FeedbackReplyTransport if reply else FeedbackReadTransport)
     transport = transport_type(context, engine, install=install,
         roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)

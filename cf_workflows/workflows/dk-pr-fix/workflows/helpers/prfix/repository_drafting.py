@@ -1,4 +1,4 @@
-"""Closed repository commit-message preparation and retained read-only lifecycle."""
+"""Closed repository drafting preparation and retained commit-message lifecycle."""
 import copy
 import hashlib
 from pathlib import Path
@@ -9,6 +9,9 @@ from .core import FORMAT, canonical, digest, read_artifact, text
 
 KIND = 'repository_drafting'
 ENTRY = 'dk-commit-message'
+ISSUE_ENTRY = 'dk-issue'
+# The current bundled draft-issue adapter in the original issue.yml preset.
+ISSUE_ADAPTER = '8568b509c775e03611809cde0affc499d01d92a145547d5c0de8edfdf97c5d3c'
 
 
 def validate_request(request):
@@ -24,16 +27,18 @@ def validate_request(request):
     return request
 
 
-def target(request):
+def target(request, *, entry=ENTRY):
     validate_request(request)
-    return {'version': 1, 'kind': KIND, 'entry': ENTRY, 'repository': request['repository'],
+    if entry not in (ENTRY, ISSUE_ENTRY):
+        raise ValueError('unsupported repository drafting entry')
+    return {'version': 1, 'kind': KIND, 'entry': entry, 'repository': request['repository'],
             'request': copy.deepcopy(request), 'request_digest': digest(request)}
 
 
 def validate_target(value):
     if (not isinstance(value, dict) or set(value) != {'version', 'kind', 'entry', 'repository',
             'request', 'request_digest'} or type(value['version']) is not int or value['version'] != 1
-            or value != target(value['request'])):
+            or value != target(value['request'], entry=value['entry'])):
         raise ValueError('closed repository drafting target differs')
     return value
 
@@ -49,35 +54,52 @@ def capture(root, plan):
     """The original drafting context/readers, bracketed by complete local-change observations."""
     from .capture import resource_digests
     selected = validate_target(plan.get('target'))
-    before = drafting.local_changes(root)
-    ctx = drafting.context(root, None, plan, {'skill': 'draft-commit-message'}, {'paths': before['paths']})
+    issue = selected['entry'] == ISSUE_ENTRY
+    before = drafting.local_changes(root, retain_untracked=issue)
+    adapter = drafting.ENTRIES[selected['entry']]['adapter']
+    ctx = drafting.context(root, None, plan, {'skill': adapter}, {'paths': before['paths']})
     resources = resource_digests(root, plan.get('_resources', []))
     definitions = _definitions()
-    if before != drafting.local_changes(root) or before['content'] != ctx['evidence']['changes']['content']:
+    if (before != drafting.local_changes(root, retain_untracked=issue)
+            or not issue and before['content'] != ctx['evidence']['changes']['content']):
         raise ValueError('local drafting inputs changed during capture')
-    changes = ctx['evidence']['changes']
+    changes = before if issue else ctx['evidence']['changes']
     if not isinstance(changes['head'], str) or not re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', changes['head']):
         raise ValueError('repository drafting requires an existing local commit')
     return {'version': 1, 'kind': 'repository_drafting_snapshot', 'target': selected,
             'head': changes['head'], 'local_head': changes['head'], 'local_tree': changes['content'],
             'paths': changes['paths'], 'instructions': plan['instructions'], 'settings': plan.get('settings', {}),
-            'resource_digests': resources, 'definitions': definitions, 'drafting': ctx}
+            'resource_digests': resources, 'definitions': definitions, 'drafting': ctx,
+            **({'repository_changes': changes} if issue else {})}
 
 
-def subject(root, request, controls, execution_fingerprint):
-    selected = target(request)
+def subject(root, request, controls, execution_fingerprint, *, entry=ENTRY):
+    selected = target(request, entry=entry)
     execution = text(execution_fingerprint, 'admitted execution fingerprint')
-    if (not isinstance(controls, dict) or controls.get('entry') != ENTRY or controls.get('mode') != 'fix'
-            or controls.get('finalizers', []) or controls.get('reviewers', []) or controls.get('permissions', {})
+    permissions = controls.get('permissions', {}) if isinstance(controls, dict) else None
+    read_only = permissions == {} or (entry == ISSUE_ENTRY and isinstance(permissions, dict)
+        and set(permissions) <= {'create_issue', 'edit_issue'} and all(value is False for value in permissions.values()))
+    if (not isinstance(controls, dict) or controls.get('entry') != entry or controls.get('mode') != 'fix'
+            or controls.get('finalizers', []) or controls.get('reviewers', []) or not read_only
             or controls.get('prompts', []) or controls.get('policy', {}) or controls.get('supplied_bindings', {})
             or controls.get('validation_commands', []) or controls.get('assignment_contract', 'legacy') != 'legacy'
             or not isinstance(controls.get('settings', {}), dict)
             or set(controls.get('settings', {})) - {'drafting'}):
-        raise ValueError('drafting subject requires the fixed read-only commit-message preset and legacy contract')
+        raise ValueError('drafting subject requires the fixed read-only drafting preset and legacy contract')
     settings = controls.get('settings', {}).get('drafting', {})
-    if not isinstance(settings, dict) or set(settings) - {ENTRY}:
-        raise ValueError('repository drafting settings belong to commit-message only')
-    drafting.settings({'settings': controls.get('settings', {})}, ENTRY)
+    if not isinstance(settings, dict) or set(settings) - {entry}:
+        raise ValueError('repository drafting settings belong to the selected entry only')
+    options, requested = drafting.settings({'settings': controls.get('settings', {})}, entry)
+    if entry == ISSUE_ENTRY and (options['labels'] or options['assignees'] or requested['metadata']
+                               or requested['issue'] is not None):
+        raise ValueError('repository issue metadata and updates await provider-bound capture')
+    if entry == ISSUE_ENTRY and (controls.get('tasks') != ['draft-issue', {'stage': 'publication'}]
+            or controls.get('accounts', []) or not isinstance(controls.get('adapters'), dict)
+            or set(controls['adapters']) != {'draft-issue'} or digest({key: value for key, value in
+                controls['adapters']['draft-issue'].items() if key not in ('resources', 'history', 'head_sensitive', 'cacheable')}) != ISSUE_ADAPTER
+            or any(canonical(controls['adapters']['draft-issue'].get(key, default)) != canonical(default) for key, default in
+                   (('resources', []), ('history', False), ('head_sensitive', False), ('cacheable', True)))):
+        raise ValueError('repository issue drafting requires its original fixed adapter and preset')
     partial = {'pr': None, 'target': selected, 'instructions': request['instructions'],
                'settings': copy.deepcopy(controls.get('settings', {})), '_resources': controls.get('resources', [])}
     return {'target': selected, 'root': str(Path(root).resolve(strict=True)), 'controls': copy.deepcopy(controls),
@@ -85,7 +107,9 @@ def subject(root, request, controls, execution_fingerprint):
 
 
 def validate_subject(root, request, controls, execution, value):
-    if not isinstance(value, dict) or value != subject(root, request, controls, execution):
+    selected = value.get('target') if isinstance(value, dict) else None
+    entry = selected.get('entry') if isinstance(selected, dict) else None
+    if not isinstance(value, dict) or value != subject(root, request, controls, execution, entry=entry):
         raise ValueError('repository drafting subject association differs')
     return value
 
@@ -97,6 +121,7 @@ def _validate_immutable(root, plan, execution):
             or plan.get('execution_fingerprint') != execution or plan.get('runtime') != {'execution_fingerprint': execution}):
         raise ValueError('repository drafting plan identity differs')
     selected = validate_target(plan.get('target'))
+    issue = selected['entry'] == ISSUE_ENTRY
     tasks, stages = plan.get('tasks'), plan.get('stages')
     definitions = _definitions()
     source = Path(__file__).resolve().parent.parent
@@ -106,15 +131,20 @@ def _validate_immutable(root, plan, execution):
             or plan.get('assignment_contract', 'legacy') != 'legacy'
             or plan.get('definitions') != definitions or plan.get('helper_manifest') != _helper_manifest(source)
             or not isinstance(tasks, list) or len(tasks) != 1 or not isinstance(tasks[0], dict)
-            or tasks[0].get('skill') != 'draft-commit-message' or tasks[0].get('kind') != 'task'
+            or tasks[0].get('skill') != drafting.ENTRIES[selected['entry']]['adapter'] or tasks[0].get('kind') != 'task'
             or tasks[0].get('definition') != 'leaf' or tasks[0].get('definition_digest') != definitions['leaf']
             or tasks[0].get('writes') is not False or tasks[0].get('implementation') != digest(plan['helper_manifest'])
             or tasks[0].get('runtime_fingerprint') != execution
-            or not isinstance(stages, list) or len(stages) != 1 or stages[0].get('kind') != 'tasks'
+            or not isinstance(stages, list) or len(stages) != (2 if issue else 1) or stages[0].get('kind') != 'tasks'
             or stages[0].get('phase') != 'tasks' or stages[0].get('review') is not False
             or stages[0].get('groups') != [{'id': 'group_1', 'tasks': [{'id': tasks[0]['id']}], 'concurrency': 1}]
-            or plan.get('options', {}).get('permissions', {})):
+            or any(plan.get('options', {}).get('permissions', {}).values())
+            or not issue and plan.get('options', {}).get('permissions', {})):
         raise ValueError('repository drafting compiler binding differs')
+    if issue and (stages[1] != {'kind': 'publication', 'phase': 'tasks', 'id': 'stage_2'}
+            or set(plan['options'].get('permissions', {})) - {'create_issue', 'edit_issue'}
+            or any(value is not False for value in plan['options'].get('permissions', {}).values())):
+        raise ValueError('repository issue drafting preset differs')
     return plan
 
 
@@ -126,9 +156,9 @@ def validate_plan(root, plan, execution):
     return plan
 
 
-def prepare_drafting(root, request, controls, execution):
+def prepare_drafting(root, request, controls, execution, *, entry=ENTRY):
     from .prepare import prepare
-    value = subject(root, request, controls, execution)
+    value = subject(root, request, controls, execution, entry=entry)
     return prepare(root, request, controls, execution, drafting_subject=value)
 
 
@@ -173,7 +203,7 @@ OPERATIONS = frozenset({'claim', 'native_accept', 'check_prepare', 'task_status'
 
 def guard(plan, operation, inputs, *, native_delivery=False):
     """Finite internal route: JSON never chooses validators or internal acceptance."""
-    validate_target(plan.get('target'))
+    issue = validate_target(plan.get('target'))['entry'] == ISSUE_ENTRY
     common = {'plan', 'publication', '_operation'}
     allowed = {
         'claim': {'task', 'turns', 'cycle', 'payload'},
@@ -186,7 +216,11 @@ def guard(plan, operation, inputs, *, native_delivery=False):
         if inputs.get('publication'):
             raise ValueError('repository drafting cannot publish')
         return
-    if (operation not in OPERATIONS or not isinstance(inputs, dict)
+    if issue and operation == 'publication_list':
+        allowed[operation] = {'kind'}
+        if inputs.get('kind', 'ordinary') != 'ordinary':
+            raise ValueError('repository issue drafting permits only its empty ordinary publication barrier')
+    if (operation not in allowed or not isinstance(inputs, dict)
             or set(inputs) - common - allowed[operation] or inputs.get('publication')):
         raise ValueError('operation or controls outside closed repository drafting lifecycle')
     if operation == 'claim':
@@ -335,9 +369,19 @@ def alignment(plan, snapshot):
             'retained': False, 'gated': False, 'release': None, 'clean_review': False, 'ready': False}
 
 
+def publications(root, plan):
+    """The original issue stage is retained, with no authorized publication."""
+    validate_plan(root, plan, plan['execution_fingerprint'])
+    if plan['target']['entry'] != ISSUE_ENTRY or plan['authorizations'] or any(plan['options']['permissions'].values()):
+        raise ValueError('repository issue publication authority is unavailable')
+    return {'items': []}
+
+
 def checkpoint(operation, root, ledger, plan, inputs, output):
     """Every local checkpoint is a current proof; reconcile stays historical."""
     from . import app
+    if operation == 'publication_list':
+        return output == publications(root, plan)
     if operation in {'coverage', 'completion'}:
         expected = (covered(root, ledger, plan) if operation == 'coverage' else
                     completion(root, ledger, plan, plan_reference=inputs['plan'], operation=inputs['_operation']))

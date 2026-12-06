@@ -706,6 +706,11 @@ def _guidance(root, paths):
 
 
 def _repo(plan):
+    if plan['pr'] is None:
+        from .repository_drafting import validate_target
+        target = validate_target(plan.get('target'))
+        require(target['entry'] == 'dk-issue', 'target', 'repository issue target required')
+        return 'repos/' + target['repository'].split('/', 1)[1]
     return 'repos/' + plan['pr']['owner'] + '/' + plan['pr']['name']
 
 
@@ -720,7 +725,8 @@ def context(root, provider, plan, task, snapshot):
     if pr is None:
         from .repository_drafting import validate_target
         target = validate_target(plan.get('target'))
-        require(name == target['entry'] == 'dk-commit-message', 'target', 'repository target is commit-message only')
+        require(name == target['entry'] and name in ('dk-commit-message', 'dk-issue'),
+                'target', 'repository drafting entry differs')
     evidence = {'entry': name, 'current': None, 'templates': [], 'references': set() if pr is None else {pr['number']}, 'linked': set(),
                 'urls': set(), 'decisions': None, 'identity': None, 'changes': None, 'metadata': None,
                 'number': None, 'policy': False, 'notes': []}

@@ -152,6 +152,10 @@ def current_draft(transport, proof):
                       'repository_drafting', 'captured original reader is missing')
     request = workflow['intent']['inputs']['request']
     target = transport.context['request']['inputs']['request']
+    expected_target = {'version':1, 'kind':'repository_drafting', 'entry':transport.contract.entry,
+        'repository':target['repository'], 'request':target, 'request_digest':admission.digest(target)}
+    admission.require(proof['target_digest'] == admission.digest(expected_target),
+                      'repository_drafting', 'original draft proof belongs to another entry or request')
     namespace = dk_pr_fix.state_namespace(dk_pr_fix.state_home(), workspace,
                                          repository=target['repository'])
     admission.require(all(dk_pr_fix._disjoint(namespace, p) for p in (workspace, root)),
