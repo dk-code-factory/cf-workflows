@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,107 @@ COUNT = 4
 DIAGNOSTIC = 'test_public_entry_ci_runtime.CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition'
 ASSIGNMENT = 'cf-unit-ci-shard-v1'
 AGGREGATE = 'cf-unit-shard-outcomes-v1'
+PROC_TEST = 'test_main_fixture_reports.MainCleanup.test_unrelated_process_exits_after_proc_stat_open_without_aborting_normal_stop'
+PROC_FILE = 'main-proc-cleanup.json'
+PROC_SOURCE = 'tests/test_main_fixture_reports.py'
+PROC_FORMAT = 'cf-main-proc-cleanup-diagnostic-v1'
+PROC_ERRORS = {'identity', 'address_identity', 'peer_identity', 'stop_response',
+    'graceful_bound', 'survivors', 'stale_address', 'stale_socket', 'errno_2',
+    'errno_3', 'errno_13', 'errno_32', 'errno_104', 'other'}
+
+
+def proc_diagnostic(value, run_id, source_sha256):
+    """A diagnostic is evidence of a failure, never permission to pass it."""
+    require(type(value) is dict and set(value) == {'format', 'selector', 'run_id',
+        'source_sha256', 'ownership_before', 'procfd_observed', 'victim_reaped',
+        'stop_outcome', 'receipt_status', 'error_categories', 'stages', 'survivors',
+        'owner_receipt_match'}, 'closed proc cleanup diagnostic required')
+    require(value['format'] == PROC_FORMAT and value['selector'] == PROC_TEST and
+        value['run_id'] == run_id and type(run_id) is str and
+        re.fullmatch(r'[A-Za-z0-9_-]{1,120}', run_id) and
+        value['source_sha256'] == source_sha256 and type(source_sha256) is str and
+        re.fullmatch(r'[0-9a-f]{64}', source_sha256), 'proc diagnostic source/test/run differs')
+    require(value['ownership_before'] in ('exact', 'absent', 'changed', 'unavailable') and
+        value['stop_outcome'] in ('passed', 'failed', 'error') and
+        value['receipt_status'] in ('present', 'missing', 'invalid') and
+        value['survivors'] in ('none', 'present', 'unknown') and
+        all(type(value[k]) is bool for k in ('procfd_observed', 'victim_reaped', 'owner_receipt_match')),
+        'proc diagnostic finite observation differs')
+    for key, allowed in [('error_categories', PROC_ERRORS),
+                         ('stages', {'shutdown_ok', 'shutdown_failed', 'term', 'kill'})]:
+        values = value[key]
+        require(type(values) is list and len(values) <= len(allowed) and
+            all(type(x) is str and x in allowed for x in values) and
+            len(values) == len(set(values)), 'proc diagnostic finite category differs')
+    return value
+
+
+def _proc_bytes(path, *, published=False):
+    path = Path(path)
+    require(not any(parent.is_symlink() for parent in path.parents), 'proc diagnostic linked ancestry')
+    info = path.lstat()
+    lease = lambda value: (value.st_dev, value.st_ino, value.st_mode, value.st_uid,
+        value.st_gid, value.st_nlink, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and
+        info.st_nlink == 1 and stat.S_IMODE(info.st_mode) in ((0o600, 0o644) if published else (0o600,)) and
+        info.st_size <= 8192,
+        'private bounded regular proc diagnostic required')
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        require(lease(os.fstat(descriptor)) == lease(info), 'proc diagnostic changed at open')
+        raw = os.read(descriptor, 8193)
+        require(len(raw) <= 8192 and lease(os.fstat(descriptor)) == lease(info) and lease(path.lstat()) == lease(info),
+            'proc diagnostic changed during read')
+    finally:
+        os.close(descriptor)
+    return raw
+
+
+def read_proc_diagnostic(path, run_id):
+    raw = _proc_bytes(path)
+    value = proc_diagnostic(json.loads(raw), run_id,
+        hashlib.sha256((ROOT / PROC_SOURCE).read_bytes()).hexdigest())
+    return value, raw
+
+
+def retain_proc_diagnostic(path, pieces, public, run_id):
+    """Only the selected original test's actual observation may be published."""
+    require(any(PROC_TEST == selector or PROC_TEST.startswith(selector + '.')
+        for piece in pieces for selector in piece['selectors']), 'foreign proc diagnostic shard')
+    observed = [test for piece in public['pieces'] for test in piece['tests'] if test['id'] == PROC_TEST]
+    require(len(observed) == 1 and observed[0]['outcome'] in ('passed', 'failed', 'error'),
+        'proc diagnostic original test did not execute')
+    return read_proc_diagnostic(path, run_id)
+
+
+def publish_proc_diagnostic(path, destination, item, pieces, public):
+    if path is None or not os.path.lexists(path):
+        return
+    require(public.get('source') == item['source'] and public.get('run_id') == item['run_id'],
+        'proc diagnostic original observation context differs')
+    value, _ = retain_proc_diagnostic(path, pieces, public, item['run_id'])
+    write(destination, {'format': 'cf-unit-proc-cleanup-evidence-v1',
+        'context': {k: item[k] for k in ('source', 'run_id', 'shard', 'shard_plan_sha256')},
+        'observation': value})
+
+
+def verify_proc_diagnostic(path, item, pieces, public):
+    # The artifact service restores public files as0644; source capture and
+    # publication require0600. No other mode, link or byte rewrite is accepted.
+    value = json.loads(_proc_bytes(path, published=True))
+    require(type(value) is dict and set(value) == {'format', 'context', 'observation'} and
+        value['format'] == 'cf-unit-proc-cleanup-evidence-v1' and
+        value['context'] == {k: item[k] for k in ('source', 'run_id', 'shard', 'shard_plan_sha256')},
+        'proc diagnostic owning source/shard context differs')
+    require(public.get('source') == item['source'] and public.get('run_id') == item['run_id'],
+        'proc diagnostic owning original observation differs')
+    observed = [test for piece in public['pieces'] for test in piece['tests'] if test['id'] == PROC_TEST]
+    require(any(PROC_TEST == selector or PROC_TEST.startswith(selector + '.')
+        for piece in pieces for selector in piece['selectors']) and len(observed) == 1 and
+        observed[0]['outcome'] in ('passed', 'failed', 'error'),
+        'proc diagnostic belongs to another shard/test')
+    proc_diagnostic(value['observation'], item['run_id'],
+        hashlib.sha256((ROOT / PROC_SOURCE).read_bytes()).hexdigest())
 
 
 def require(test, message):
@@ -179,6 +281,7 @@ def publish(args):
             raw.get('duplicate_test_ids') == [] and digest(selected) == item['shard_plan_sha256'] and
             raw['source'] == runner.source_identity(ROOT), 'private original runner association changed')
         public = summary.summarize(raw)
+        publish_proc_diagnostic(getattr(args, 'proc_diagnostic', None), args.output.parent / PROC_FILE, item, selected, public)
         check_piece_results(public, selected, set(private['expected_tests']))
         envelope = {**item, 'configuration_sha256': public['configuration_sha256'],
                     'outcomes_sha256': digest(public), 'outcome': 'passed'}
@@ -211,11 +314,15 @@ def verify(args):
     for shard in range(COUNT):
         path = args.artifacts / ('unit-piece-shard-py-' + args.python + '-' + str(shard))
         require(path.is_dir() and not path.is_symlink(), 'exact current shard artifact missing')
-        require({p.name for p in path.iterdir()} <= {'assignment.json', 'outcomes.json', 'stopped-witness.json'},
+        require({p.name for p in path.iterdir()} <= {'assignment.json', 'outcomes.json', 'stopped-witness.json', PROC_FILE},
                 'unknown unit shard file')
         envelope = json.loads((path / 'assignment.json').read_text())
         public = json.loads((path / 'outcomes.json').read_text())
         receipts.append((envelope, public))
+        if os.path.lexists(path / PROC_FILE):
+            verify_proc_diagnostic(path / PROC_FILE,
+                assignment(pieces, shard, args.python, args.run, args.attempt, source, sha),
+                partition(pieces)[shard], public)
         # The existing original diagnostic is required only on its actual owner.
         if assignment(pieces, shard, args.python, args.run, args.attempt, source, sha)['diagnostic_required']:
             diagnostic = path / 'stopped-witness.json'
@@ -248,6 +355,7 @@ def main(argv=None):
     for name in ('private', 'plan', 'report', 'output', 'assignment'):
         sub.add_argument('--' + name, type=Path, required=True)
     sub.add_argument('--diagnostic', type=Path)
+    sub.add_argument('--proc-diagnostic', type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command == 'plan': plan(args)
