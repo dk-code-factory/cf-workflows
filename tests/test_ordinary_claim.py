@@ -227,3 +227,19 @@ class OrdinaryClaim(unittest.TestCase):
         replay=self.claim();self.assertTrue(replay.reentry)
         self.assertEqual(self.rc.strict_json(replay.record_json)['result'],committed[0])
         self.assertEqual(before,{t:self.rows(t) for t in before})
+
+    def test_owner_revoked_after_receipt_insert_rolls_back_original_claim_and_receipt(self):
+        saw_receipt=[]
+        def rpc(descriptor,query,end):
+            result=self.f.rpc(descriptor,query,end)
+            if query['operation']=='get_current_run' and self.ledger.db.in_transaction and self.rows('operations'):
+                saw_receipt.append(self.rows('claims')[0]['id'])
+                result['runtime_owner']['generation']+=1
+            return result
+        with self.assertRaises(self.rc.RuntimeUnavailable):self.claim(rpc=rpc)
+        self.assertEqual(len(saw_receipt),1)
+        self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('review_rounds'),[])
+        self.assertEqual(self.rows('operations'),[])
+        reservations=self.rows('reservations');self.assertEqual(len(reservations),1)
+        result=self.claim();self.assertEqual(self.rc.strict_json(result.record_json)['result']['claim'],saw_receipt[0])
+        self.assertEqual(self.rows('reservations'),reservations)
