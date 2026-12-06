@@ -19,14 +19,19 @@ class AuthenticatedSource(unittest.TestCase):
         if not selected:
             self.skipTest('requires the explicit authenticated source component test artifact')
         import tempfile
-        with tempfile.TemporaryDirectory(prefix='cf-retained-source-') as directory:
+        # The engine creates a Unix socket beneath TMPDIR; the catalog's full
+        # piece path can exceed its platform path bound. Keep only this child
+        # service's temporary state beneath a short, independently owned root.
+        with tempfile.TemporaryDirectory(prefix='cf-retained-source-') as directory, \
+                tempfile.TemporaryDirectory(prefix='cf-src-', dir='/tmp') as socket_directory:
             base = Path(directory)
             prepared = build(base / 'request')
             evidence = base / 'evidence'
             wrapper_sha = hashlib.sha256(WRAPPER.read_bytes()).hexdigest()
             env = {**os.environ, 'AW_CF_SOURCE_REQUEST': str(base / 'request/request.json'),
                 'AW_CF_SOURCE_REQUEST_SHA': prepared['request_sha256'], 'AW_CF_SOURCE_WRAPPER': str(WRAPPER),
-                'AW_CF_SOURCE_WRAPPER_SHA': wrapper_sha, 'AW_CF_SOURCE_EVIDENCE': str(evidence)}
+                'AW_CF_SOURCE_WRAPPER_SHA': wrapper_sha, 'AW_CF_SOURCE_EVIDENCE': str(evidence),
+                'TMPDIR': socket_directory}
             result = subprocess.run([selected, '-test.run=^TestAuthenticatedRetainedSourceCFConsumer$',
                 '-test.count=1', '-test.timeout=25s', '-test.v'], env=env,
                 capture_output=True, text=True, timeout=27)
