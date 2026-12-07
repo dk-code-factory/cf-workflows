@@ -534,8 +534,11 @@ def prepare_claim(root, provider, ledger, plan, inputs, *, runtime_port=None, _o
             raise ValueError('ordinary claim permits cannot be combined')
         baseline = ordinary_baseline._validate(_ordinary_source, root, ledger, plan, task, inputs)
     if _ordinary_claim is not None:
-        from . import ordinary_claim
-        ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
+        from . import ordinary_claim, selected_claim
+        if type(_ordinary_claim) is selected_claim._Intent:
+            ordinary = selected_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
+        else:
+            ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)
     elif baseline is None:
         mounted_controls = native_controls.inspection_only()
         if mounted_controls or 'agent' in task or 'native_control' in task:

@@ -562,7 +562,7 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
-        self.assertEqual(len(binding['staged_source']['files']), 255)
+        self.assertEqual(len(binding['staged_source']['files']), 256)
         self.assertIsNone(contract()['native_plan_identity']); self.assertIsNone(contract()['distribution_identity'])
         for value in (True, {}, {**binding, 'unknown': True}):
             with self.subTest(shape=value), self.assertRaises(ValueError): phase.runtime_contract(value)

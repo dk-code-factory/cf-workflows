@@ -164,3 +164,71 @@ def inspect_retained(port, plan, task, assignment, call, *, original_inputs,
         return _inspect_read(port,read,plan,task,assignment,call,original_inputs,_actions_root)
     except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('selected runtime component evidence unavailable') from None
+
+
+def _current_controls(value, definition, output_contract, inputs, projection, provenance):
+    rc._keys(value, ('status',), ('reason', 'definition_sha256', 'definition_digest', 'output_digest',
+        'selected_role', 'selected_runtime', 'effective_controls', 'scoped', 'selected_skill'))
+    copied = rc.strict_json(rc.go_json(value))
+    effective = copied.get('effective_controls', {})
+    rc._require('effort_profile' not in effective)
+    rc._common_controls(copied, definition, {'output_contract': {'format': 'json', 'schema': output_contract}},
+                        inputs, provenance)
+    scoped = value['scoped']
+    rc._require(scoped['skill_status'] == 'admitted'); rc._sha(scoped.get('skill_identity'))
+    skill = value['selected_skill']
+    rc._keys(skill, ('identity', 'binding_ref', 'profile', 'arguments_digest', 'children_digest', 'resources',
+                    'effective_parent_tools', 'resolved_effort', 'continuation_requires_evidence'))
+    rc._sha(skill['identity']); rc._sha(skill['binding_ref'])
+    selection = projection['selection']; children = bool(selection['children'])
+    runtime = value['selected_runtime']
+    if runtime == 'codex-app-server@0.173.0':
+        rc._require(not children and selection['arguments'] == '')
+        profile, tools, effort, continuation = 'codex-app-server@0.173.0/local-skill-no-delegation-v1', [], '', True
+    else:
+        rc._require(runtime == 'claude-sdk@0.3.334')
+        profile = 'claude-sdk@0.3.334/' + ('sonnet46-one-read-child-v1' if children else 'local-skill-v1')
+        tools, effort, continuation = (['Read'], 'high', True) if children else ([], '', False)
+    if children: permitted_tools = effective['native_tools'] == ['Read']
+    elif runtime == 'claude-sdk@0.3.334': permitted_tools = all(tool == 'Read' for tool in effective['native_tools'])
+    else: permitted_tools = effective['native_tools'] == []
+    rc._require(skill['profile'] == profile and skill['resources'] == selection['resources'] and
+        skill['effective_parent_tools'] == tools and skill['resolved_effort'] == effort and
+        type(skill['continuation_requires_evidence']) is bool and skill['continuation_requires_evidence'] == continuation and
+        skill['arguments_digest'] == rc._digest(_PLAN_DOMAIN, rc.go_json(selection['arguments'])) and
+        skill['children_digest'] == _children_digest(selection, projection['model']) and
+        effective['model'] == projection['model'] and effective['effort'] == '' and
+        effective['broker_grants'] == [] and permitted_tools)
+
+
+def inspect_mounted(port, context, plan, task, assignment, call, inputs):
+    """Current strict controls at the existing mounted-v2 context end only."""
+    from .selected_mounted_inputs import SelectedMountedInputContext
+    rc._require(type(context) is SelectedMountedInputContext and context.port is port and
+                type(port) is rc.RuntimeComponentPort and port._phase == "execute" and
+                port._operation == "claim" and port._caller_end_ns == context.caller_end_ns and
+                rc.time.monotonic() < context.deadline)
+    files = {p: (m, b) for p, m, b in context.files}
+    contract, selected = selected_source.validate(files)
+    association = rc.strict_json(context.association_json); before = association["current_run"]
+    projection = project(contract, selected, plan, task, assignment, call, inputs)
+    component = {**projection["component"], "workflow": association["package_prefix"] +
+                 projection["component"]["workflow"]}
+    delivery = projection["delivery_call"]
+    rc._require(not rc._credential_material(delivery))
+    evidence = rc._rpc(port._descriptor, {"operation": "inspect_selected_component_controls_v1",
+        "component": {**component, "inputs_classification": "nonsecret", "inputs": delivery}}, context.deadline)
+    rc._keys(evidence, ("version", "kind", "execution_authority", "task_payload", "current_run",
+        "coordinate", "component_file_sha256", "inputs_digest", "controls"))
+    rc._require(type(evidence["version"]) is int and evidence["version"] == 1 and
+        evidence["kind"] == _DOMAIN and evidence["execution_authority"] == "none" and
+        evidence["task_payload"] == "not_validated" and
+        rc.go_json(evidence["current_run"]) == rc.go_json(before) and
+        evidence["coordinate"] == component["workflow"] + "/jobs/" + component["job"] + "/steps/1" and
+        evidence["component_file_sha256"] == hashlib.sha256(files["workflows/native.yml"][1]).hexdigest() and
+        evidence["inputs_digest"] == rc._digest(_DOMAIN.encode() + b"\0", rc.go_json(delivery)))
+    native = rc.strict_json(files["workflows/native.yml"][1])
+    _current_controls(evidence["controls"], files[projection["definition_path"]][1],
+        native["schemas"]["task-report"], delivery, projection, before["provenance"])
+    context.finish()
+    return SelectedInitialEvidence(projection, association, evidence, _seal=_VALIDATED)
