@@ -14459,6 +14459,168 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-actual-canonical-claim-transaction-and-readonly-lost-ack",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_actual_canonical_claim_transaction_and_readonly_lost_ack"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-actual-receipt-insert-failure-rolls-back-claim-but-keeps-original-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_actual_receipt_insert_failure_rolls_back_claim_but_keeps_original_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-stale-owner-inside-original-claim-transaction-rolls-back-both-rows",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_stale_owner_inside_original_claim_transaction_rolls_back_both_rows"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-current-profile-refuses-old-runtime-and-selected-binding-injury-before-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_current_profile_refuses_old_runtime_and_selected_binding_injury_before_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-partial-receipt-loss-is-unknown-and-never-repaired",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_partial_receipt_loss_is_unknown_and_never_repaired"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-actual-competing-initial-claim-never-duplicates-reservation-or-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_actual_competing_initial_claim_never_duplicates_reservation_or_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-actual-postcommit-response-loss-recovers-without-second-application-call",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_actual_postcommit_response_loss_recovers_without_second_application_call"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-rehashed-full-plan-changes-fail-original-compiler-before-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_rehashed_full_plan_changes_fail_original_compiler_before_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-owned-sqlite-loss-restore-keeps-original-checkpoint-and-all-rows",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_owned_sqlite_loss_restore_keeps_original_checkpoint_and_all_rows"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-sibling-or-verifier-cannot-consume-selected-initial-capsule",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_sibling_or_verifier_cannot_consume_selected_initial_capsule"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-rehashed-receipt-cannot-replace-actual-original-assignment",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_rehashed_receipt_cannot_replace_actual_original_assignment"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-expired-original-caller-end-refuses-before-source-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_expired_original_caller_end_refuses_before_source_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-legitimate-owner-recovery-retains-original-receipt-and-budget",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_legitimate_owner_recovery_retains_original_receipt_and_budget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-only-exact-intent-can-enter-existing-app-slot",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_only_exact_intent_can_enter_existing_app_slot"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-same-run-foreign-database-and-relabelled-ledger-root-refuse-before-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_same_run_foreign_database_and_relabelled_ledger_root_refuse_before_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-original-transaction-rechecks-database-owner-after-preinsert-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_original_transaction_rechecks_database_owner_after_preinsert_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-exact-old-app-and-selected-inspector-inverse-and-ordinary-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SourceInverse.test_exact_old_app_and_selected_inspector_inverse_and_ordinary_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-scripted-clock-expiry-inside-original-transaction",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_scripted_clock_expiry_inside_original_transaction_rolls_back_without_new_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

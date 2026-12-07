@@ -432,5 +432,5 @@
   },
   "assignment_format": "cf-workflows-dk-pr-fix-v1",
   "report_contract": "Source evidence is {id,path,sha256}; path must name a current regular repository source file, relative to the workspace (for example AGENTS.md or the reviewed code). Never put .agent-workflow, .git, generated workflow files or absolute paths in evidence. Retained snapshot/artifact references are context, not source evidence; cite them in deliverables instead. Checklist evidence names only verified source evidence IDs. Return exactly the assigned checklist IDs, without extra items; put required test results and supplemental checks in deliverables. Do not publish, commit, coordinate stages or start provider processes. Keep original finding IDs in dispositions. Disposition sources must name only evidence IDs from this report; preserve original report/artifact references in deliverables. A fixed disposition without new changes requires verified_existing_fixes for that original finding: the earlier controlled fix commit must remain an ancestor and all its changed source bytes must remain intact. Do not make redundant edits.",
-  "implementation": "0d5077f832e461da6ef7e7315a3fcfe03f5b904b39e30b83a70df84464f26fd5"
+  "implementation": "56d42294743c493c4191cc94e006591be738e488f3bda4fe5181861f26eaaab8"
 }

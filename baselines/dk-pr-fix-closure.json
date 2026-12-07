@@ -853,6 +853,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_mounted_inputs.py",
       "reason": "Observe the original selected capsule through authenticated mounted source metadata with unchanged original values, owner and caller end; no claim or execution authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim.py",
+      "reason": "Join one authenticated initial selected review to its original application claim transaction and readonly historical checkpoint; no native acceptance or public route."
     }
   ],
   "corrections": [
