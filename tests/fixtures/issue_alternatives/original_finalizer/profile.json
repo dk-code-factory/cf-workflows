@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "kind": "issue-original-authored-finalizer-v1",
+  "engine_commit": "e6130f84ef893bff105eed467641ff18b46e50af",
+  "engine_source_fingerprint": "dd287d8f114b29f004fe0724ca7c51f67b7b697adfdbd83dd067345d05f82127",
+  "common_artifacts": {
+    "tuple": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/tuple.json",
+      "sha256": "36f2de9611eb7c45f341cb04962621409b6d37a4388911e3adda8e7f0be2faa8"
+    },
+    "cli": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/agent-workflow",
+      "sha256": "a0ab723a62f5994bfc6251d17cbd8ed63585e8a6bdcf7e829a330c94b0302d3e"
+    },
+    "controller": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/cf-issue-fixture",
+      "sha256": "3797be2fa04b320d17a8c0fc393fb4bf675d9dda0cb24d4523ffe31c70b301d6"
+    },
+    "controller_receipt": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/cf-issue-fixture.json",
+      "sha256": "a442ac6bddbfa1f2287dd3040b53f3b384c59938148317a3ce0695dd289d9aca"
+    },
+    "coordinator_verification": {
+      "path": "/tmp/cf-closeout-e613-six-output-root-verification-20261206.json",
+      "sha256": "622bfbe83a309059d62541bb954899105db2739b87e609f009587719eae30d64"
+    },
+    "six_tuple": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/six-artifact-tuple.json",
+      "sha256": "064694ec4908904e8e325421f0f42f5018698a64b489bd1571421bf2e95e6bc6"
+    }
+  },
+  "source_files": {
+    "cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml": "f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876",
+    "cf_workflows/workflows/dk-pr-fix/skill-graph.json": "b0a9bbcff3d3422009de33a988bf1da4406dfe24f2f107695e9b7f9b0409868e",
+    "cf_workflows/workflows/dk-pr-fix/closure.json": "a9d4739b5635ee802a3461ea781be89b0a4ad8dd7d2a53bcb4e981b639949481",
+    "tests/issue_finalizer_source.py": "9d74cfce9dc2f6aa0e258f4103199581167d2c5e9e44c6b553043fb6a9f9c2fb",
+    "tests/issue_finalizer_original_artifacts.py": "8b3fb210780d8f9840046204c067eb84d0a33e6f65f7f099919a694e69627cc9",
+    "tests/issue_finalizer_original_observer.py": "9a787c05476ef45b447d748d7b32da1d3feef80ad6566570ed13f14536474533",
+    "tests/issue_finalizer_original_runtime.py": "feb07c2af69001b6fd80c36eab2c6c0af217b2032571498751297e5eedff7d7e",
+    "tests/test_issue_finalizer_original_engine.py": "50181c33ef5b2a1fdb71ecba04bd694f6a149b95957cb6569bbbb43818ee4e8e",
+    "tests/issue_uncertain_absent_runtime.py": "96ca5e061c5fcac9fd99cb44e93d19733e0105981daa6bde38d6ffe0aebf6473",
+    "cf_workflows/issue_assessment_recovery.py": "2ce2c8f7f6226df9c0e412cb96a294f420eb225fe8aac034712a9b74e44f24f2",
+    "tests/issue_f4_runtime.py": "2bbd9baaacbb7dbca62103b87dbd0c7c38a76db40c5556bb62fc98e01b52fa76",
+    "tests/issue_uncertain_absent_artifacts.py": "e48c60326256925419de446e2d5ab499b4636893f622b2a1492a91701d918127",
+    "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1",
+    "tests/test_installed_dispatch_engine.py": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
+    "cf_workflows/runtime_package.py": "053e16835d37de3623e7bf700f08a60150ed3d40baa446ea6312abf36b1ecb7e",
+    "cf_workflows/dk_pr_fix.py": "39d81c8c8acbb4c15bdfea490b23ba5137b9fa87f27572c313b904e0617abf39",
+    "cf_workflows/package.py": "0a8b13c62866df5140666a0e5799708f40a93c7065b04b89a6a7cb8d01460b8c",
+    "cf_workflows/recovery.py": "18062d801c98a2febb95d0ebdcee561bfe01a0687e2a662c0e38f9b6ef6d9842"
+  },
+  "producer_sources": {
+    "bridge.go": "4a5deaed25e84ecb2da08807e3214ccb4b920ab2747822145bccea57a1be1a6b",
+    "controller.go": "a837afb5f14a2f165cbcaa8ba60669199ba42660f41674650f1d60cced7a26de",
+    "controller_test.go": "38ced2f579690c0944838d0a56fbd81cae4a03fa8ccb7dcd01d2dba619d3ac21",
+    "helper.py": "44f4ff3619af7e3ee173609d6b4df7fefe40fa734952b96f12f6e40508e027fd",
+    "lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
+    "provider.py": "1405131aed36ba98a2565b5d91d24db125d7286d54a85db8f4e4514ef585c042",
+    "reports.py": "c94258bacd83c8c926319e76a5e1d3d1dfc7db70184ce66c8bd3c806ae754506",
+    "runtime_test.py": "3db08c537e3acd2bb8f6611b32c0fadf9a73bf8150431e18b32e09585bd2e56d"
+  },
+  "bounds": {
+    "original_caller_seconds": 180,
+    "piece_seconds": 240,
+    "authenticated_read_seconds": 2,
+    "controller_ready_seconds": 30,
+    "dispatch_seconds": 45,
+    "plugin_build_seconds": 60
+  },
+  "runtime_execution_authorized": false,
+  "public_disposal": "held-unregistered",
+  "stock_image_consumed": false,
+  "declared_fixture_image": "ghcr.io/fixture/helper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

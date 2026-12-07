@@ -9670,6 +9670,402 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_post_body_rollback_twice_suite_restore_preserves_unknown_and_originals"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_expired_carrier_and_foreign_coordinate_or_control_refuse_before_effect"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_foreign_rmdir_frame_and_unscoped_wait_do_not_inject"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_prior_audit_failure_stays_primary_and_never_removes"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-5",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_actual_isolated_entry_loads_real_driver_and_observer_before_no_effect_handoff"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-6",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_runtime_hold_recipe_geometry_and_original_consumer_bounds_are_closed"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-7",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_private_observation_sees_committed_wal_and_never_opens_original_sqlite"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-8",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_post_rmdir_deadline_error_is_primary_not_labeled_intended_fault"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-original-uncertain-absent-restore-codex-233",
+      "requires_engine": true,
+      "selectors": [
+        "test_issue_uncertain_absent_engine.OriginalUncertainAbsent.test_codex_post_rmdir_rollback_twice_suite_restore_keeps_original_attempt_unknown_without_resend"
+      ],
+      "tier": "component",
+      "timeout_seconds": 240
+    },
+    {
+      "id": "issue-uncertain-absent-fixture-9",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_actual_isolated_action_entry_uses_runtime_control_for_real_rollback"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-absent-e613-artifact-binding",
+      "requires_engine": true,
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held"
+      ],
+      "tier": "component",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_real_committed_wal_exit_change_discards_all_first_rows"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_real_database_exit_change_discards_all_first_rows"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_actual_exit_injury_expired_original_end_never_requeries"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_foreign_or_non_cut_exit_refusals_are_never_retried"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-5",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_no_original_end_refuses_actual_cut_change_without_retry"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-observation-6",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_observation.UncertainObservation.test_stable_actual_query_and_context_exit_past_same_end_never_returns_rows"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-inventory-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_inventory.UncertainInventory.test_actual_scope_SQLite_BLOB_reaches_original_inventory_writer_losslessly"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-uncertain-inventory-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_issue_uncertain_inventory.UncertainInventory.test_non_BLOB_scope_record_refuses_without_losing_or_publishing_evidence"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "issue-finalizer-authored-two-step-wire",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization.IssueFinalization.test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalizer-activated-source",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_source.OriginalSource.test_true_direct_capture_equals_unchanged_historical_recipe_without_mutating_current"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-finalizer-historical-source-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_source.OriginalSource.test_unknown_root_refuses_before_copy_and_owned_context_restores_on_failure"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-original-exercise-ast-exact-after-only-two-counts-and-pre-recovery-observation-removed",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_original_exercise_AST_exact_after_only_two_counts_and_pre_recovery_observation_removed"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-actual-artifact-source-producer-join-and-no-stock-image-or-runtime-authority",
+      "tier": "component",
+      "selectors": [
+        "test_issue_finalizer_original_source.ActualArtifacts.test_actual_artifact_source_producer_join_and_no_stock_image_or_runtime_authority"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-original-finalizer-source-null-artifacts-refuse-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_null_artifacts_refuse_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-missing-artifact-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_missing_artifact_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-mutated-artifact-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_mutated_artifact_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-foreign-source-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_foreign_source_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-foreign-producer-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_foreign_producer_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-current-source-removal-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_current_source_removal_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-changed-original-end-or-permission-profile-refuses-before-original-fixture-import",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_changed_original_end_or_permission_profile_refuses_before_original_fixture_import"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-real-application-finalizer-pair-and-scripted-engine-shape-join-before-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_real_application_finalizer_pair_and_scripted_engine_shape_join_before_recovery"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-missing-or-uncertain-application-receipt-never-qualifies-closed-engine-labels",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_missing_or_uncertain_application_receipt_never_qualifies_closed_engine_labels"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-actual-open-worker-refuses-even-when-finalizer-output-claims-closed",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_actual_open_worker_refuses_even_when_finalizer_output_claims_closed"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-wrong-physical-action-order-refuses-before-recovery",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_wrong_physical_action_order_refuses_before_recovery"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-authored-codex",
+      "tier": "component",
+      "selectors": [
+        "test_issue_finalizer_original_engine.OriginalFinalizer.test_codex_original_two_step_finalization_receipt_and_recovery"
+      ],
+      "timeout_seconds": 240,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-original-finalizer-source-actual-private-sql-cuts-and-blob-inventory-leave-both-sources-unchanged",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_actual_private_SQL_cuts_and_blob_inventory_leave_both_sources_unchanged"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-successful-private-read-expiring-same-end-cannot-publish-inventory",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_successful_private_read_expiring_same_end_cannot_publish_inventory"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-actual-helper-end-bounded-by-persisted-root",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Observed.test_actual_helper_end_cannot_exceed_earlier_persisted_root_bound"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-original-finalizer-source-actual-perform-identity-environment",
+      "tier": "component",
+      "selectors": [
+        "test_issue_finalizer_original_source.ActualArtifacts.test_actual_perform_enters_real_exercise_with_joined_identity_and_restores_globals"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": true
+    },
+    {
+      "id": "issue-scripted-finalizer-artifact-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_SCRIPTED_actual_strict_artifact_reader_joins_temporary_bytes_and_receipt"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-scripted-finalizer-handoff",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalizer_original_source.Source.test_SCRIPTED_actual_perform_preserves_real_exercise_globals_without_component_effects"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-scripted-derivative-artifact-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_SCRIPTED_common_derivative_strict_reader_joins_temporary_actual_bytes"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-scripted-derivative-artifact-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_SCRIPTED_missing_mutated_foreign_derivative_refuses_real_reader"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
     }
   ]
 }

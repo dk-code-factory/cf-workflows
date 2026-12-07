@@ -121,7 +121,8 @@ class IssueFinalization(PublicFixture):
     def test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege(self):
         graph=yaml.safe_load((dk_pr_fix.INSTALL/'workflows/issue-alternatives-repository.yml').read_text())
         node=graph['jobs']['finalize_assessments']
-        self.assertEqual(node['if'],'${{ false }}');self.assertEqual(node['needs'],['analysis'])
+        # Keep this historical selector identity; I3 enables only the fixed two-step job.
+        self.assertEqual(node['if'],'${{ true }}');self.assertEqual(node['needs'],['analysis'])
         step,commit=node['steps']
         self.assertEqual(commit['id'],final.handles.COMMIT_STEP)
         self.assertNotIn('native-handles',commit)
@@ -133,6 +134,47 @@ class IssueFinalization(PublicFixture):
         self.assertEqual(step['input']['operation'],final.OPERATION)
         self.assertNotIn('native-handles',(dk_pr_fix.INSTALL/'workflows/helper.yml').read_text())
         self.assertNotIn('dispose',json.dumps(graph['jobs']))
+        self.preserved()
+
+    def test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt(self):
+        # Actual authored wire/dataflow, real application journals; RPC is SCRIPTED.
+        graph=yaml.safe_load((dk_pr_fix.INSTALL/final.handles.ROOT).read_bytes())
+        node=graph['jobs']['finalize_assessments']
+        self.assertEqual(node['if'],'${{ true }}')
+        self.assertEqual(node['container']['files'],['helpers/','agents/','native.yml'])
+        self.assertEqual([step['id'] for step in node['steps']],['finalize','commit_finalization'])
+        closure=None
+        for step in node['steps']:
+            self.assertEqual(step['argv'],['python3','-B','/actions/helpers/action.py','invoke'])
+            self.assertEqual((step['protocol'],step['effect'],step['caller-deadline']),
+                ('action-v1','external_mutation','original-context-v1'))
+            values={'${{ needs.analysis.outputs.plan }}':self.reference,
+                '${{ needs.analysis.outputs.task }}':self.task,
+                '${{ needs.analysis.outputs.result.terminal }}':self.terminal,
+                '${{ steps.finalize.outputs }}':closure}
+            payload={key:copy.deepcopy(values[value]) for key,value in step['input']['payload'].items()}
+            def call(phase,checkpoint=None):
+                envelope=self.envelope(phase,checkpoint)
+                envelope['context'].update(step_id=step['id'],operation_key='authored-'+step['id'])
+                envelope['input']={'operation':step['input']['operation'],'payload':copy.deepcopy(payload)}
+                envelope['caller_deadline']['scope']['context']={k:v for k,v in envelope['context'].items()
+                    if k!='execution_fingerprint'}
+                with patch.object(runtime,'_rpc',side_effect=self.rpc(envelope)),patch.object(action,'GitHub',side_effect=AssertionError('no provider')):
+                    return action.handle(step['argv'][-1],envelope,self.repo)
+            call('bindings')
+            result=call('execute')['result']
+            if step['id']=='finalize':closure=result['output']
+            before=self.sql_history()
+            self.assertEqual(call('reconcile')['result'],result)
+            self.assertTrue(call('validate_checkpoint',result)['valid'])
+            self.assertEqual(self.sql_history(),before)
+        self.assertEqual(self.mutations,1)
+        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger:
+            rows=[dict(row) for row in ledger.db.execute('SELECT * FROM operations')
+                if row['kind'] in (final.OPERATION,final.KIND)]
+            self.assertEqual(len(rows),2)
+            self.assertEqual({row['state'] for row in rows},{'complete'})
+        self.assertNotIn('dispose',json.dumps(node))
         self.preserved()
 
     def test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal(self):

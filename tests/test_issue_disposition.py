@@ -25,6 +25,7 @@ class FinalizedDisposition(IssueFinalization):
     test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc=None
     test_preadmission_bindings_needs_only_original_current_identity_and_stable_contract=None
     test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate=None
+    test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt=None
 
     def setUp(self):
         # This case constructs its own original request with six actual stages.
