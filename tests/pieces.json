@@ -14387,6 +14387,78 @@
       ],
       "tier": "unit",
       "timeout_seconds": 15
+    },
+    {
+      "id": "public-read-current-source-current-product-source-is-closed-and-artifacts-remain-null",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_current_product_source_is_closed_and_artifacts_remain_null"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-constructor-and-prepare-hold-before-inherited-allocation-with-optins",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_constructor_and_prepare_hold_before_inherited_allocation_with_optins"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-original-execute-cold-observer-collector-permissions-and-limits-are-inherited",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_original_execute_cold_observer_collector_permissions_and_limits_are_inherited"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-real-copied-source-mutation-missing-and-symlink-are-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_real_copied_source_mutation_missing_and_symlink_are_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-foreign-manifest-or-caller-tuple-never-lifts-runtime-hold",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_foreign_manifest_or_caller_tuple_never_lifts_runtime_hold"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-actual-provider-staging-changes-only-protocol-version-and-real-initialize",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_actual_provider_staging_changes_only_protocol_version_and_real_initialize"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-protocol-projection-refuses-foreign-bytes-and-keeps-complete-original-body",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_protocol_projection_refuses_foreign_bytes_and_keeps_complete_original_body"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-read-current-source-materials-one-literal-inverse-and-actual-assertion-refuses-old-runtime-and-scope",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_materials_one_literal_inverse_and_actual_assertion_refuses_old_runtime_and_scope"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
