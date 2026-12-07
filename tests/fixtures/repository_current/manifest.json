@@ -2430,8 +2430,8 @@
       "size": 9594
     },
     "tests/test_ci_grant_witness.py": {
-      "sha256": "d7cfd24eb0d178c467bee68cf058624bdb7a40ca0d7d0c2326a74de0f753b4a8",
-      "size": 38650
+      "sha256": "b2dc7839aeaa3e0c820242bb60c6ac7a5f91cb56dcd76153b9af6e3f6decc611",
+      "size": 40816
     },
     "tests/test_ci_public_policy.py": {
       "sha256": "4517efede7efb97c0d8a369247e91dda1dccbb44815cbb67f2303f142b397613",
@@ -3462,8 +3462,8 @@
       "size": 25943
     },
     "tests/test_selected_original_semantic_reuse.py": {
-      "sha256": "9b3e7b39fe7b3b737534321df56c314692db0c67a1ee6b512f8900d8f1104898",
-      "size": 28417
+      "sha256": "bfb17751ab005f010f2c3156b2629300597a9877d59c90ac28cdb43f52d1944d",
+      "size": 29010
     },
     "tests/test_selected_preparation.py": {
       "sha256": "41c8494ace0f7f675badae9b11fe5805f5eb6c6006d922251aedd442f8c540ea",

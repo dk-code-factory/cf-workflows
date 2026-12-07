@@ -12,6 +12,38 @@ from unittest.mock import patch
 
 from cf_workflows import derived_package, dk_pr_fix
 
+
+def restore_current_derived_profile(case, raw):
+    """Invert only the qualified current-profile factor before the older factors."""
+    import json
+    from test_selected_current_capsule import restore_current_q1_function
+    witness=json.loads((Path(__file__).parent/'fixtures/selected_current_inputs/inverses.json').read_bytes())
+    original=witness['functions']['derived_package:_selected_profile']
+    case.assertEqual(hashlib.sha256(original['source'].encode()).hexdigest(),original['sha256'])
+    expected=witness['current_q1_reader']
+    tree=ast.parse(raw);lines=raw.splitlines(keepends=True)
+    functions={node.name:node for node in tree.body if isinstance(node,ast.FunctionDef)}
+    names=('_selected_profile_shape','_selected_profile','_current_selected_plan','stage_current_selected')
+    for name in names:
+        case.assertEqual(sum(isinstance(node,ast.FunctionDef) and node.name==name for node in tree.body),1)
+    segments={name:''.join(lines[functions[name].lineno-1:functions[name].end_lineno]) for name in names}
+    case.assertEqual(segments['_selected_profile_shape'],expected['profile_shape']+'\n')
+    case.assertEqual(segments['_selected_profile'],expected['profile_wrapper']+'\n')
+    restored=restore_current_q1_function(case,'derived_package.py','_selected_profile',functions['_selected_profile'])
+    case.assertEqual(ast.dump(restored),ast.dump(ast.parse(original['source']).body[0]))
+    # These fixed hashes bind every statement removed from immutable d3402c9;
+    # a changed current guard cannot be discarded as an ignored extension.
+    added={'_current_selected_plan':'ece7b8979d98426e9907572cdc750c9dd419bc2b1b7200ce237366491465b783',
+           'stage_current_selected':'b7c1797b17b98223da47f2b66d5a049a484f31d3307025800e892d6cd82537be'}
+    for name,digest in added.items():
+        case.assertEqual(hashlib.sha256(segments[name].encode()).hexdigest(),digest,name)
+        block=segments[name]+'\n\n';case.assertEqual(raw.count(block),1)
+        raw=raw.replace(block,'')
+    block=segments['_selected_profile_shape']+'\n\n'+segments['_selected_profile']
+    case.assertEqual(raw.count(block),1)
+    return raw.replace(block,original['source']+'\n')
+
+
 # FROZEN_ORIGINALS is generated below from immutable325a before qualification.
 FROZEN_ORIGINALS = {'cf_workflows.dk_pr_fix': {'file_sha256': '56a357351a682b56a12c0f395694bdff141bd132b3e65c94f9449adaab5cbd8b', 'function': 'def _files(root):\n    """Every regular file below root; symlinks, special files and bytecode caches reject.\n\n    Python would load a cached .pyc instead of its verified source, so a cache is\n    never part of a verified installation.\n    """\n    import io\n\n    result = {}\n    for directory, names, files in os.walk(root):\n        directory_path = Path(directory)\n        relative_directory = directory_path.relative_to(root).as_posix()\n        prefix = "" if relative_directory == "." else relative_directory + "/"\n        native_directory = os.fspath(directory_path)\n        names.sort()\n        for name in names + sorted(files):\n            path = name if native_directory == "." else os.path.join(native_directory, name)\n            relative = prefix + name\n            if name == \'__pycache__\' or name.endswith((\'.pyc\', \'.pyo\')):\n                raise InstallationError(\'installed closure contains Python bytecode: \'\n                                        + relative)\n            mode = os.lstat(path).st_mode\n            if stat.S_ISLNK(mode):\n                raise InstallationError(\'installed closure contains a symlink: \' + relative)\n            if stat.S_ISDIR(mode):\n                continue\n            if not stat.S_ISREG(mode):\n                raise InstallationError(\'installed closure contains a special file: \' + relative)\n            with io.open(path, "rb", -1, None, None, None) as stream:\n                result[relative] = hashlib.sha256(stream.read()).hexdigest()\n    return result', 'function_sha256': '4a8a0563ef0f395af311f515016d7f09417e6f466ccbd627e153346c5243e856'}, 'cf_workflows.derived_package': {'file_sha256': 'a22613c66d993e6ccd00a58814955810c21bda88b3d2b177b82d2d4558b84790', 'function': 'def _files(root):\n    import io\n\n    def unreadable(error):\n        raise ValueError(\'cannot completely capture installed package: \' + str(error)) from error\n\n    root = Path(root)\n    if root.is_symlink() or not root.is_dir():\n        raise ValueError(\'installed package root must be an unlinked directory\')\n    files, directories, size = {}, {}, 0\n    for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):\n        directory_path = Path(directory)\n        relative_directory = directory_path.relative_to(root).as_posix()\n        prefix = "" if relative_directory == "." else relative_directory + "/"\n        native_directory = os.fspath(directory_path)\n        for name in sorted(names + leaves):\n            path = name if native_directory == "." else os.path.join(native_directory, name)\n            info = os.lstat(path)\n            relative = prefix + name\n            if stat.S_ISDIR(info.st_mode):\n                directories[relative] = stat.S_IMODE(info.st_mode)\n            elif stat.S_ISREG(info.st_mode):\n                size += info.st_size\n                if len(files) >= MAX_FILES or size > MAX_BYTES:\n                    raise ValueError(\'installed package exceeds staging bounds\')\n                with io.open(path, "rb", -1, None, None, None) as stream:\n                    content = stream.read()\n                if len(content) != info.st_size:\n                    raise ValueError(\'installed package changed during capture\')\n                files[relative] = (stat.S_IMODE(info.st_mode), content)\n            else:\n                raise ValueError(\'installed package contains a linked or special entry\')\n    return files, directories', 'function_sha256': '57d6dcc95c497214415aac18bdd7ef634c0fe2fc67f63c17a465c5698cb7c0d3'}}
 
@@ -241,15 +273,29 @@ class RelativePrefix(unittest.TestCase):
         for module in self.modules:
             entry = FROZEN_ORIGINALS[module.__name__]
             raw = Path(module.__file__).read_text()
+            profile_restored = restore_current_derived_profile(self, raw) if module is derived_package else raw
             # Compose the later entry-path factor's exact inverse before the
             # original relative-prefix inverse; the historical file stays exact.
             self.assertEqual(raw.count(ENTRY_INIT), 1)
             self.assertEqual(raw.count(ENTRY_NEW), 1)
-            entry_restored = raw.replace(ENTRY_INIT, '').replace(ENTRY_NEW, ENTRY_OLD)
+            entry_restored = profile_restored.replace(ENTRY_INIT, '').replace(ENTRY_NEW, ENTRY_OLD)
             restored = entry_restored.replace(INIT, '').replace(NEW_BLOCK, OLD_BLOCK)
             self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(), entry['file_sha256'])
             self.assertEqual(raw.count(INIT), 1)
             self.assertEqual(raw.count(NEW_BLOCK), 1)
+            if module is derived_package:
+                guard="if record['custom']['prompts']:"
+                current=next(node for node in ast.parse(raw).body
+                             if isinstance(node,ast.FunctionDef) and node.name=='_current_selected_plan')
+                current=ast.get_source_segment(raw,current)
+                self.assertEqual(raw.count(current),1);self.assertEqual(current.count(guard),1)
+                changed_guard=raw.replace(current,current.replace(guard,'if False:'))
+                for injury in (changed_guard,raw+'\nUNRELATED_SOURCE_STATEMENT = None\n'):
+                    with self.assertRaises(AssertionError):
+                        changed=restore_current_derived_profile(self,injury)
+                        changed=changed.replace(ENTRY_INIT,'').replace(ENTRY_NEW,ENTRY_OLD)
+                        changed=changed.replace(INIT,'').replace(NEW_BLOCK,OLD_BLOCK)
+                        self.assertEqual(hashlib.sha256(changed.encode()).hexdigest(),entry['file_sha256'])
 
 
 INIT = '    # Pure path spelling only; every original filesystem observation remains.\n    normalized_path = Path(root) if os.sep == "/" and type(root) in (str, type(Path())) else None\n    normalized_root = os.fspath(normalized_path) if normalized_path is not None else None\n    root_prefix = (normalized_root if normalized_root.endswith("/") else normalized_root + "/") if normalized_root is not None else None\n'
