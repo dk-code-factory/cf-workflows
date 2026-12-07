@@ -28,7 +28,7 @@ from tests.test_installed_dispatch_engine import snapshot
 
 ROOT = Path(__file__).parent / 'fixtures/public_read_codex_settled'
 MANIFEST = ROOT / 'manifest.json'
-MANIFEST_SHA256 = '8ab86d8e0010c5fe50f52fdc2f974d58690a326e2d7b021ee6b2a066d6927760'
+MANIFEST_SHA256 = '3aae51b471886f8d8f56089e4280321260f37caf7add3a44f939d4ad6a40fa65'
 INGRESS = Path(__file__).parent / 'fixtures/current_ci_image/caller_deadline_ingress.py'
 COUNTS = {'workflows/helper.yml': 1, 'workflows/native.yml': 1, 'workflows/publication.yml': 2}
 BOUNDS = {'work_seconds':45, 'foreground_seconds':30, 'cleanup_seconds':15, 'piece_seconds':60}
