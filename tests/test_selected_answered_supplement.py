@@ -124,9 +124,18 @@ class AnsweredSupplement(unittest.TestCase):
             self.assertEqual(self.f.preflight()['preflight'],'blocked')
         [path]=(self.f.transport.retained_root/'selected-answered-supplement').glob('*.json')
         original=admission.load_json(path.read_bytes());self.fresh()
-        self.assertEqual(self.f.transport.answered_supplement_preparation().document(),original)
-        self.assertEqual(self.f.preflight()['preflight'],'blocked')
-        self.assertEqual(self.f.transport.answered_supplement_preparation().document(),original)
+        with patch.object(revision,'observe',wraps=revision.observe) as observed:
+            self.assertEqual(self.f.transport.answered_supplement_preparation().document(),original)
+            self.assertEqual(observed.call_count,1)
+            self.assertEqual(self.f.preflight()['preflight'],'blocked')
+            # The actual warm prepare() already revalidated original history,
+            # compiler, source and publication and produced this sealed value.
+            # Preserve cold getter recovery above; avoid a duplicate full warm
+            # getter immediately after that genuine preflight observation.
+            produced=self.f.transport._selected_supplement_preparation
+            self.assertIs(type(produced),revision.SelectedSupplementPreparation)
+            self.assertEqual(produced.document(),original)
+            self.assertEqual(observed.call_count,1)
         self.no_new_session()
 
     def test_real_fresh_transport_and_reopened_ledger_keep_exact_gate_and_preparation(self):
