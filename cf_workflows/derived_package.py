@@ -214,6 +214,10 @@ def _records(files):
 
 
 def _selected_preparation(transport, prepared):
+    return _selected_plan(_selected_preparation_context(transport, prepared))
+
+
+def _selected_preparation_context(transport, prepared):
     from .installed_sessions import EngineTransport, _overlap
     if not isinstance(transport, EngineTransport):
         raise ValueError('selected target requires the installed engine transport')
@@ -228,26 +232,46 @@ def _selected_preparation(transport, prepared):
             any(_overlap(root, protected) for root in (transport.retained_root, transport.enclosing_root)
                 for protected in (transport.install, Path(context['scope']['workspace'])))):
         raise ValueError('selected target requires the original dk-pr-fix binding and owned state')
-    return _selected_plan(record)
+    return record
 
 
 def _selected_plan(record):
+    # Historical entry remains strict: only the sealed Q1 producer may use the
+    # data-only profile projection for an authenticated answered supplement.
+    if record['custom']['prompts']:
+        raise ValueError('selected target supports one read-only reviewer without extra custom inputs or writes')
+    return _selected_profile(record)
+
+
+def _selected_profile(record):
     plan = skills.prepared_session_plan(record)
     selected = [item for item in plan['occurrences'] if item['skills']]
     reviewers = {task for stage in record['stages'] if stage['kind'] == 'reviews'
                  for group in stage['groups'] for task in group}
     if (len(selected) != 1 or selected[0]['task'] not in reviewers or selected[0]['findings'] != 'independent_verification' or selected[0]['writes'] or
-            any(record['custom'][name] for name in ('prompts', 'policy_text', 'instructions', 'adapters')) or
+            any(record['custom'][name] for name in ('policy_text', 'instructions', 'adapters')) or
             any(value['effective'] for value in record['effective_permissions'].values())):
         raise ValueError('selected target supports one read-only reviewer without extra custom inputs or writes')
     binding = selected[0]
     skill = record['skills'][binding['skills'][0]['id']]
-    if not skill.get('model') or skill['children'] or skill['arguments']:
-        raise ValueError('selected target requires a pinned model without children or arguments')
+    if not skill.get('model'):
+        raise ValueError('selected target requires a pinned model')
     # Local preparation establishes the declared profile; only the engine can
     # qualify workspace agents.yml and the actual selected runtime later.
-    if any(profiles != {admission.CODEX_SKILL_PROFILE} for profiles in record['profiles'].values()):
-        raise ValueError('selected target requires the stock local Codex skill profile')
+    providers = record['runtime']['providers']
+    if len(providers) != 1 or set(record['profiles']) != set(providers):
+        raise ValueError('selected target requires one original deployment role')
+    [role] = providers
+    if providers[role] == admission.CODEX_PROVIDER:
+        profile = admission.CODEX_SKILL_PROFILE
+        if skill['children'] or skill['arguments']:
+            raise ValueError('selected Codex target requires no children or arguments')
+    elif providers[role] == admission.CLAUDE_PROVIDER:
+        profile = admission.CLAUDE_CHILD_PROFILE if skill['children'] else admission.CLAUDE_SKILL_PROFILE
+    else:
+        raise ValueError('selected target requires an original local skill provider')
+    if record['profiles'][role] != {profile}:
+        raise ValueError('selected target profile differs from its original deployment')
     return record, binding, skill
 
 
@@ -360,9 +384,7 @@ def _selected_read(receipt, destination, manifest, inputs, transport):
     return identity
 
 
-def stage_selected(transport, prepared, roots):
-    """Retain exact selected-skill inspection inputs; never inspect, admit or execute."""
-    record, binding, skill = _selected_preparation(transport, prepared)
+def _selected_material(transport, prepared, record, binding, skill):
     source = transport.install
     engine, scope = transport.engine, transport.context['scope']
     source_digest = transport.verify_installation()
@@ -402,36 +424,71 @@ def stage_selected(transport, prepared, roots):
     manifest['key'] = key
     if len(admission.canonical(manifest)) > 1 << 20:
         raise ValueError('selected target manifest exceeds retained record bound')
+    return {'source': source, 'before': before, 'files': files, 'directories': directories,
+        'assets': assets, 'asset_records': asset_records, 'inputs': inputs,
+        'captured': captured, 'skill_inputs': skill_inputs, 'binding': binding,
+        'selected': selected, 'manifest': manifest}
+
+
+def _publish_selected(transport, stage, captured):
+    # Closed byte material only; no caller reader/callback or admission decision.
+    files, directories = stage['files'], stage['directories']
+    assets, asset_records = stage['assets'], stage['asset_records']
+    manifest, inputs = stage['manifest'], stage['inputs']
+    destination = transport.retained_root / 'selected-targets' / manifest['key']
+    assets.update(captured)
+    files.pop('agents.yml', None)
+    files.update({name: (asset_records[name]['mode'], data) for name, data in assets.items()})
+    files[SELECTED_MANIFEST] = 0o644, admission.canonical(manifest)
+    with _tree(files, directories, destination.parent) as temporary:
+        if transport.engine.package_identity(root=str(stage['source'])) != stage['before']:
+            raise ValueError('original installed package changed during staging')
+        identity = transport.engine.package_identity(root=str(temporary))
+        if (identity['host_digest'] != transport.context['scope']['host_digest'] or
+                identity['workflow'] != 'workflows/main.yml' or
+                any(identity[name] != stage['before'][name] for name in ('name', 'version', 'engine_version', 'skill'))):
+            raise ValueError('selected target changed protected identity')
+        saved = {'manifest': manifest, 'inputs': inputs, 'identity': identity}
+        if len(admission.canonical(saved)) > 1 << 20:
+            raise ValueError('selected target receipt exceeds retained record bound')
+        write(destination.with_suffix('.json'), saved)
+        os.rename(temporary, destination)
+    return identity
+
+
+def _selected_stage_result(transport, stage, identity):
+    if transport.engine.package_identity(root=str(stage['source'])) != stage['before']:
+        raise ValueError('original installed package changed during staging')
+    manifest = stage['manifest']
+    destination = transport.retained_root / 'selected-targets' / manifest['key']
+    component = _selected_component(transport, destination, identity, stage['inputs'],
+                                    stage['binding'], stage['selected'])
+    return {'root': str(destination), 'identity': identity, 'manifest': manifest,
+            'inputs': stage['inputs'], 'component': component}
+
+
+def _selected_stage_location(transport, stage):
+    manifest = stage['manifest']
     parent = safe_directory(transport.retained_root / 'selected-targets')
-    destination, receipt = parent / key, parent / (key + '.json')
-    inputs[input_name] = {'directory': str(destination / skill_inputs[input_name])}
-    with lock(parent / (key + '.lock')):
+    destination = parent / manifest['key']
+    [input_name] = stage['skill_inputs']
+    stage['inputs'][input_name] = {'directory': str(destination / stage['skill_inputs'][input_name])}
+    return parent, destination, destination.with_suffix('.json')
+
+
+def stage_selected(transport, prepared, roots):
+    """Historical strict producer, including original deferred external capture."""
+    record, binding, skill = _selected_preparation(transport, prepared)
+    stage = _selected_material(transport, prepared, record, binding, skill)
+    parent, destination, receipt = _selected_stage_location(transport, stage)
+    with lock(parent / (stage['manifest']['key'] + '.lock')):
         if os.path.lexists(receipt):
-            identity = _selected_read(receipt, destination, manifest, inputs, transport)
+            identity = _selected_read(receipt, destination, stage['manifest'], stage['inputs'], transport)
         else:
             if os.path.lexists(destination):
                 raise ValueError('unowned selected target directory')
-            assets.update(skill_installation._capture(captured, roots))
-            files.pop('agents.yml', None)
-            files.update({name: (asset_records[name]['mode'], data) for name, data in assets.items()})
-            files[SELECTED_MANIFEST] = 0o644, admission.canonical(manifest)
-            with _tree(files, directories, parent) as temporary:
-                if engine.package_identity(root=str(source)) != before:
-                    raise ValueError('original installed package changed during staging')
-                identity = engine.package_identity(root=str(temporary))
-                if (identity['host_digest'] != scope['host_digest'] or identity['workflow'] != 'workflows/main.yml' or
-                        any(identity[name] != before[name] for name in ('name', 'version', 'engine_version', 'skill'))):
-                    raise ValueError('selected target changed protected identity')
-                saved = {'manifest': manifest, 'inputs': inputs, 'identity': identity}
-                if len(admission.canonical(saved)) > 1 << 20:
-                    raise ValueError('selected target receipt exceeds retained record bound')
-                write(receipt, saved)
-                os.rename(temporary, destination)
-        if engine.package_identity(root=str(source)) != before:
-            raise ValueError('original installed package changed during staging')
-        component = _selected_component(transport, destination, identity, inputs, binding, selected)
-        return {'root': str(destination), 'identity': identity, 'manifest': manifest,
-                'inputs': inputs, 'component': component}
+            identity = _publish_selected(transport, stage, skill_installation._capture(stage['captured'], roots))
+        return _selected_stage_result(transport, stage, identity)
 
 
 NATIVE_CONTROL_RECIPE = 'native-control-specialization.yaml'

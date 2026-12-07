@@ -37,7 +37,8 @@ def _empty(value, key):
     return key not in value or (type(value[key]) is str and value[key] == '')
 
 
-def selected_binding(report, *, target, config, selected_role, _config_sha256=None, _definition_sha256=None):
+def selected_binding(report, *, target, config, selected_role, _config_sha256=None, _definition_sha256=None,
+                     _prepared=None):
     """Check a trusted port response against independently retained source/intent.
 
     Full receipt identity binds the outer intent in the engine; the repeat query
@@ -83,12 +84,23 @@ def selected_binding(report, *, target, config, selected_role, _config_sha256=No
     definition_sha256=_definition_sha256
     if definition_sha256 is None:
         definition_sha256=hashlib.sha256(admission.read_file(Path(target['root']),selected['role'],'selected_definition')).hexdigest()
+    # Historical callers without a prepared record remain Codex-only. Claude
+    # routing comes exclusively from the independently restored original plan.
+    runtime, child = 'codex-app-server@0.172.0', False
+    if _prepared is not None:
+        record, _, skill = derived_package._selected_plan(_prepared)
+        _require(set(record['runtime']['providers']) == {selected_role}, 'selected original role differs')
+        if record['runtime']['providers'][selected_role] == admission.CLAUDE_PROVIDER:
+            runtime, child = 'claude-sdk@0.3.332', bool(skill['children'])
     _require(report['definition_sha256'] == definition_sha256 and
              report['selected_role'] == selected_role and
-             report['selected_runtime'] == 'codex-app-server@0.172.0', 'selected component runtime or definition differs')
+             report['selected_runtime'] == runtime, 'selected component runtime or definition differs')
     controls = _fields(report['effective_controls'], scoped_admission.CONTROL_FIELDS, ('effort_profile',))
+    tools = controls['native_tools']
+    permitted_tools = tools == [] if runtime == 'codex-app-server@0.172.0' else (
+        tools == ['Read'] if child else tools in ([], ['Read']))
     _require(controls['model'] == selected['model'] and controls['effort'] == '' and _empty(controls, 'effort_profile') and
-             controls['native_tools'] == [] and controls['broker_grants'] == [] and controls['formatting_tool'] is True and
+             permitted_tools and controls['broker_grants'] == [] and controls['formatting_tool'] is True and
              type(controls['turns']) is int and controls['turns'] == component['inputs']['turns'] and
              type(controls['turn_ceiling']) is int and 0 < controls['turns'] <= controls['turn_ceiling'],
              'selected component controls differ')
@@ -152,6 +164,9 @@ class SelectedSemanticTransport(SemanticTransport):
         value,record,target,bundle,refs = selected_state.load(self.retained_root,key,self.context['scope'],
                                                              selected_state.raw_inputs(self.context))
         proof,bindings,result=selected_state.structure(self.retained_root,value,record,target,bundle)
+        return self._install_selected_preparation(value,record,target,refs,proof,bindings,result)
+
+    def _install_selected_preparation(self,value,record,target,refs,proof,bindings,result):
         prepared={'preflight':'prepared','structural':'pending','semantic':None,
                   'prepared':record,'prepared_digest':value['prepared_digest']}
         self._selected_proof=proof
@@ -169,7 +184,7 @@ class SelectedSemanticTransport(SemanticTransport):
     def _selected_capabilities(self, record, target):
         selected_role=next(iter(record['runtime']['providers']))
         return {'engine':target['identity']['engine_version'],'engine_required':[],'required':[],
-            'bindings':{selected_role:{'provider':admission.CODEX_PROVIDER,'scoped_evidence':self._selected_proof},
+            'bindings':{selected_role:{'provider':record['runtime']['providers'][selected_role],'scoped_evidence':self._selected_proof},
                 VALIDATOR_ROLE:{'provider':admission.CLAUDE_PROVIDER,'scoped_evidence':{
                     'validator':self.capability(self._validator_binding),'question':self._question_binding}}},
             'purposes':{'validation':VALIDATOR_ROLE,'clarification':VALIDATOR_ROLE}}
@@ -342,6 +357,11 @@ class SelectedSemanticTransport(SemanticTransport):
                      ('snapshot', 'snapshot_digest', 'admission_input')),
                  'selected projection requires its exact semantically accepted proposal')
         expected = structural['admission']
+        expected_request = expected['request_id']
+        from .selected_claim_inputs import SelectedClaimTransport
+        if type(self) is SelectedClaimTransport and self._selected_supplement is not None:
+            from .selected_semantic_revised import projection_request
+            expected_request = projection_request(self)
         observed = admitted['admission']
         _require(set(observed) == set(expected) and observed['semantic'] == 'accepted' and
                  all(observed[key] == expected[key] for key in expected if key not in ('semantic', 'evidence_refs')) and
@@ -349,7 +369,7 @@ class SelectedSemanticTransport(SemanticTransport):
                  len(observed['evidence_refs']) > len(expected['evidence_refs']) and
                  all(isinstance(ref, str) and ref.startswith('native:') and len(ref) > len('native:')
                      for ref in observed['evidence_refs'][len(expected['evidence_refs']):]) and
-                 admitted['assessment']['request_id'] == expected['request_id'] and
+                 admitted['assessment']['request_id'] == expected_request and
                  admitted['assessment']['evidence_id'] == semantic.evidence_id(structural),
                  'selected projection lacks its original semantic evidence')
         assessment = _fields(admitted['assessment'], ('request_id', 'evidence_id', 'validator',
@@ -393,7 +413,7 @@ class SelectedSemanticTransport(SemanticTransport):
                  'selected projection names another retained target')
         identity = derived_package._selected_read(root.with_suffix('.json'), root,
             target['manifest'], target['inputs'], self)
-        selected_binding(self._selected_proof['evidence'], target=target, config=config, selected_role=selected_role)
+        self._bind_selected_preparation(self._selected_proof['evidence'], target, config, selected_role, prepared['prepared'])
         _require(identity == target['identity'] and
                  admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config and
                  self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
@@ -433,6 +453,68 @@ class SelectedSemanticTransport(SemanticTransport):
         _require(admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
                  'selected workspace configuration changed')
         return report, binding
+
+    def _stage_selected_preparation(self, prepared):
+        return derived_package.stage_selected(self, prepared, self.roots)
+
+    def _bind_selected_preparation(self, report, target, config, role, record):
+        return selected_binding(report, target=target, config=config, selected_role=role, _prepared=record)
+
+    def _complete_selected_preparation(self, arguments, defaults, captured, prepared, target, revision):
+        record = prepared['prepared']
+        config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
+        providers = record['runtime']['providers']
+        _require(len(providers) == 1 and VALIDATOR_ROLE not in providers,
+                 'selected target requires one distinct deployment role')
+        selected_role = next(iter(providers))
+        component = target['component']
+        first = self.engine.inspect_component_controls_v1(component=copy.deepcopy(component))
+        proof = self._bind_selected_preparation(first, target, config, selected_role, record)
+        repeated = self.engine.inspect_component_controls_v1(component={**copy.deepcopy(component),
+                                                                       'expected_identity': proof['identity']})
+        _require(repeated == proof, 'selected component repeat changed')
+        self._bind_selected_preparation(repeated, target, config, selected_role, record)
+        _require(self._stage_selected_preparation(prepared) == target and
+                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
+                 'selected target capture changed')
+        capture_result=selected_state.capture(self,arguments,defaults,prepared,captured['facts'],target,revision)
+        self._selected_config = config
+        self._selected_proof = {'kind': 'selected_target_structural_proof', 'version': 1,
+            'prepared_digest': prepared['prepared_digest'], 'manifest_key': target['manifest']['key'],
+            'manifest_sha256': admission.digest(target['manifest']), 'component': copy.deepcopy(component),
+            'evidence': proof}
+        # This is an expected selection constraint. The engine independently
+        # captures the existing role; absence refuses, with no role fallback.
+        self._providers = {VALIDATOR_ROLE: admission.CLAUDE_PROVIDER}
+        probe = {'domain': 'selected-target-semantic-probe-v1', 'prepared_digest': prepared['prepared_digest'],
+                 'target_key': target['manifest']['key'], 'proof_digest': admission.digest(self._selected_proof),
+                 'preparation_validation_digest':capture_result[2]['key']}
+        session, scope = self._semantic_session({'prompt': validator_binding.PROMPT, 'input': probe},
+                                               'semantic-structural-validator', 'validation')
+        validator_report, self._validator_binding = self._inspect_semantic(session, scope)
+        session, scope = self._semantic_session({'prompt': 'Resolve the exact proposal.', 'evidence_id': 'structural',
+            'payload': {'request_id': 'structural', 'assessment': probe}},
+            'semantic-structural-question', 'clarification')
+        question_report, self._question_binding = self._inspect_semantic(session, scope)
+        _require(self._stage_selected_preparation(prepared) == target and
+                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
+                 'selected target changed during semantic proof')
+        capabilities=self._selected_capabilities(record,target)
+        result = admission._finish(record, capabilities)
+        self.check_enclosing_scope()  # No target reservation is made here.
+        self._selected_prepared = copy.deepcopy(prepared)
+        self._selected_target = copy.deepcopy(target)
+        self._selected_structural = copy.deepcopy(result)
+        self._selected_proposal = copy.deepcopy({key: arguments[key] for key in ('configuration', 'invocation')})
+        structural={'config_sha256':hashlib.sha256(config).hexdigest(),'component':component,
+            'component_report':proof,'validator_probe_report':validator_report,'validator_binding':self._validator_binding,
+            'question_probe_report':question_report,'question_binding':self._question_binding,'capabilities':capabilities}
+        self._selected_record=selected_state.save_proposal(self,arguments,prepared,target,revision,capture_result,structural,result)
+        _,checked,_,_,refs=selected_state.load(self.retained_root,self._selected_record['key'],
+            self.context['scope'],selected_state.raw_inputs(self.context))
+        _require(checked==record,'fresh retained preparation differs')
+        self._selected_refs=refs
+        return result
 
     def structural_admission(self, *, defaults=None, **arguments):
         # Revised proposals must never inherit an earlier proof or purpose binding.
@@ -479,59 +561,7 @@ class SelectedSemanticTransport(SemanticTransport):
             record = prepared['prepared']
             self.check_enclosing_scope()
             target = derived_package.stage_selected(self, prepared, self.roots)
-            config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
-            providers = record['runtime']['providers']
-            _require(len(providers) == 1 and VALIDATOR_ROLE not in providers,
-                     'selected target requires one distinct deployment role')
-            selected_role = next(iter(providers))
-            component = target['component']
-            first = self.engine.inspect_component_controls_v1(component=copy.deepcopy(component))
-            proof = selected_binding(first, target=target, config=config, selected_role=selected_role)
-            repeated = self.engine.inspect_component_controls_v1(component={**copy.deepcopy(component),
-                                                                           'expected_identity': proof['identity']})
-            _require(repeated == proof, 'selected component repeat changed')
-            selected_binding(repeated, target=target, config=config, selected_role=selected_role)
-            _require(derived_package.stage_selected(self, prepared, self.roots) == target and
-                     admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
-                     'selected target capture changed')
-            capture_result=selected_state.capture(self,arguments,defaults,prepared,captured['facts'],target,revision)
-            self._selected_config = config
-            self._selected_proof = {'kind': 'selected_target_structural_proof', 'version': 1,
-                'prepared_digest': prepared['prepared_digest'], 'manifest_key': target['manifest']['key'],
-                'manifest_sha256': admission.digest(target['manifest']), 'component': copy.deepcopy(component),
-                'evidence': proof}
-            # This is an expected selection constraint. The engine independently
-            # captures the existing role; absence refuses, with no role fallback.
-            self._providers = {VALIDATOR_ROLE: admission.CLAUDE_PROVIDER}
-            probe = {'domain': 'selected-target-semantic-probe-v1', 'prepared_digest': prepared['prepared_digest'],
-                     'target_key': target['manifest']['key'], 'proof_digest': admission.digest(self._selected_proof),
-                     'preparation_validation_digest':capture_result[2]['key']}
-            session, scope = self._semantic_session({'prompt': validator_binding.PROMPT, 'input': probe},
-                                                   'semantic-structural-validator', 'validation')
-            validator_report, self._validator_binding = self._inspect_semantic(session, scope)
-            session, scope = self._semantic_session({'prompt': 'Resolve the exact proposal.', 'evidence_id': 'structural',
-                'payload': {'request_id': 'structural', 'assessment': probe}},
-                'semantic-structural-question', 'clarification')
-            question_report, self._question_binding = self._inspect_semantic(session, scope)
-            _require(derived_package.stage_selected(self, prepared, self.roots) == target and
-                     admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
-                     'selected target changed during semantic proof')
-            capabilities=self._selected_capabilities(record,target)
-            result = admission._finish(record, capabilities)
-            self.check_enclosing_scope()  # No target reservation is made here.
-            self._selected_prepared = copy.deepcopy(prepared)
-            self._selected_target = copy.deepcopy(target)
-            self._selected_structural = copy.deepcopy(result)
-            self._selected_proposal = copy.deepcopy({key: arguments[key] for key in ('configuration', 'invocation')})
-            structural={'config_sha256':hashlib.sha256(config).hexdigest(),'component':component,
-                'component_report':proof,'validator_probe_report':validator_report,'validator_binding':self._validator_binding,
-                'question_probe_report':question_report,'question_binding':self._question_binding,'capabilities':capabilities}
-            self._selected_record=selected_state.save_proposal(self,arguments,prepared,target,revision,capture_result,structural,result)
-            _,checked,_,_,refs=selected_state.load(self.retained_root,self._selected_record['key'],
-                self.context['scope'],selected_state.raw_inputs(self.context))
-            _require(checked==record,'fresh retained preparation differs')
-            self._selected_refs=refs
-            return result
+            return self._complete_selected_preparation(arguments, defaults, captured, prepared, target, revision)
         except semantic.SessionPending as failure:
             return self._pending_original(failure)
         except admission.AdmissionError as error:

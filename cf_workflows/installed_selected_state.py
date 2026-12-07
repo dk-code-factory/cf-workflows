@@ -388,11 +388,17 @@ def pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_i
 
 
 def structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
+    _,binding,_=derived_package._selected_plan(record)
+    return _structure(root,value,record,target,bundle,binding,record,
+                      archive=archive,_incomplete=_incomplete)
+
+
+def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=False,_incomplete=False):
     from .installed_selected_semantics import selected_binding
     structural=value['structural'];fields(structural,('config_sha256','component','component_report',
         'validator_probe_report','validator_binding','question_probe_report','question_binding','capabilities'))
     digest(structural['config_sha256'])
-    _,binding,_=derived_package._selected_plan(record);[selected]=target['manifest']['bindings'].values()
+    [selected]=target['manifest']['bindings'].values()
     original=target['manifest']['source_files']['workflows/native.yml']['sha256']
     derived=target['manifest']['assets']['workflows/native.yml']['sha256']
     if not _incomplete:
@@ -407,7 +413,7 @@ def structure(root,value,record,target,bundle,*,archive=False,_incomplete=False)
         target['inputs'],binding,selected,original,derived)
     admission.require(component==structural['component'],'selected.state','component intent differs')
     proof=selected_binding(structural['component_report'],target=target,config=None,
-        selected_role=next(iter(record['runtime']['providers'])),_config_sha256=structural['config_sha256'],
+        selected_role=next(iter(record['runtime']['providers'])),_prepared=profile_record,_config_sha256=structural['config_sha256'],
         _definition_sha256=target['manifest']['assets'][selected['role']]['sha256'] if _incomplete else None)
     proof={'kind':'selected_target_structural_proof','version':1,'prepared_digest':value['prepared_digest'],
         'manifest_key':target['manifest']['key'],'manifest_sha256':admission.digest(target['manifest']),
@@ -429,7 +435,7 @@ def structure(root,value,record,target,bundle,*,archive=False,_incomplete=False)
     capability={key:copy.deepcopy(bindings['validator'][key]) for key in
         ('kind','version','policy_revision','selected_role','selected_runtime','occurrence') if key in bindings['validator']}
     capabilities={'engine':target['identity']['engine_version'],'engine_required':[],'required':[],
-        'bindings':{role:{'provider':admission.CODEX_PROVIDER,'scoped_evidence':proof},
+        'bindings':{role:{'provider':record['runtime']['providers'][role],'scoped_evidence':proof},
             'configuration-validator':{'provider':admission.CLAUDE_PROVIDER,'scoped_evidence':{
                 'validator':capability,'question':bindings['question']}}},
         'purposes':{'validation':'configuration-validator','clarification':'configuration-validator'}}

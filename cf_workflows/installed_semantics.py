@@ -417,6 +417,14 @@ class SemanticTransport(EngineTransport):
             reader = getattr(type(self), '_selected_readable', None)
             inputs = validator_binding.validate_inputs(task, self.roots,
                 _reader=(lambda key, expected: reader(self, key, expected)) if reader else None)
+            from .selected_claim_inputs import SelectedClaimTransport
+            if type(self) is SelectedClaimTransport:
+                if self._selected_supplement is not None:
+                    from .selected_semantic_revised import assessment_inputs
+                    inputs = assessment_inputs(self, task, inputs)
+                else:
+                    from .selected_semantic_ledger import assessment_inputs
+                    inputs = assessment_inputs(self, task, inputs)
             session, scope = self._semantic_session(inputs, correlation, 'validation')
             report, binding = self._inspect_semantic(session, scope)
             if binding != self._validator_binding:

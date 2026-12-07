@@ -424,7 +424,8 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     hook=getattr(type(transport),'_selected_original_preflight',None)
     if hook is not None:
         original=hook(transport,request=request,configuration=configuration,invocation=invocation,deployment=deployment,
-            roots=roots,install=install,repository=repository,defaults=defaults,mode=mode,workflow=workflow,entry=entry)
+            roots=roots,install=install,repository=repository,defaults=defaults,mode=mode,workflow=workflow,entry=entry,
+            ledger=ledger)
         if original is not None and original.get('kind')!='installed_selected_original_preflight':
             return original
     try:
