@@ -153,19 +153,17 @@ class Lifecycle(Fixture):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('post-parent original work sentinel')
         inner = PrimaryCase(); c = self.make(inner); c.work_failed = True
-        # Complete the genuine stopped witness, disposition and parent receipt
-        # before injecting a post-parent fsync failure. Each earlier phase keeps
-        # its original deadline; a refusal cannot masquerade as this probe.
-        with self.no_runtime(), patch.object(c, 'dispose_verified_base') as disposal, \
-                patch('sys.stdout', new=io.StringIO()):
-            c.finish()
-        disposal.assert_called_once()
-        self.assertTrue(c.final_attempted); self.assertTrue(c.eligible)
-        self.assertIsNone(c.preserve_reason)
-        self.assertEqual(c.receipt['final_stable_capture'], {'status': 'captured'})
-        self.assertIs(c.receipt['short_tmp']['removed'], True)
-        self.assertTrue((c.evidence / 'receipt.json').is_file())
+        # This unit probes only the post-parent write. Seed its real receipt
+        # before sampling the existing stopped/cleanup ends; the parent port is
+        # SCRIPTED below. The success test covers the full genuine lifecycle.
+        with patch('sys.stdout', new=io.StringIO()):
+            FeedbackBoundary._write_receipt(c)
+        receipt = c.evidence / 'receipt.json'
+        parent_raw = c.public_fixture().canonical(c.receipt) + b'\n'
+        self.assertEqual(receipt.read_bytes(), parent_raw)
         self.assertFalse((c.evidence / 'fixture-gh-deletion-decision.json').exists())
+        self.stopped(c)
+        self.assertEqual(c.previous_alarm[0], 0)
         original_ends = (c.cleanup_end, c.stopped_end)
         real = c.immutable; visited = []
         def decision(name, raw):
@@ -176,9 +174,8 @@ class Lifecycle(Fixture):
             return real(name, raw)
         started = time.monotonic()
         result = unittest.TestResult()
-        # The same parent has already finished exactly once. Exercise the real
-        # post-parent branch without repeating its immutable evidence writes.
         with patch.object(FeedbackBoundary, 'finish') as parent, \
+                patch.object(c, 'eligible', True), \
                 patch.object(c, 'immutable', side_effect=decision), patch('sys.stdout', new=io.StringIO()):
             inner.run(result)
         parent.assert_called_once_with()
@@ -188,6 +185,7 @@ class Lifecycle(Fixture):
         self.assertEqual(visited, ['fixture-gh-deletion-decision.json'])
         self.assertLess(time.monotonic() - started, 1.5)
         self.assertTrue(c.base.exists()); self.assertFalse(c.temp.allowed)
+        self.assertEqual(receipt.read_bytes(), parent_raw)
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
 
     def test_parent_receipt_timeout_and_stop_failure_keep_primary_and_base(self):
