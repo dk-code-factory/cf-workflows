@@ -2418,8 +2418,8 @@
       "size": 9594
     },
     "tests/test_ci_grant_witness.py": {
-      "sha256": "d7cfd24eb0d178c467bee68cf058624bdb7a40ca0d7d0c2326a74de0f753b4a8",
-      "size": 38650
+      "sha256": "b2dc7839aeaa3e0c820242bb60c6ac7a5f91cb56dcd76153b9af6e3f6decc611",
+      "size": 40816
     },
     "tests/test_ci_public_policy.py": {
       "sha256": "4517efede7efb97c0d8a369247e91dda1dccbb44815cbb67f2303f142b397613",
