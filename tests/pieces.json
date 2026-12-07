@@ -13333,6 +13333,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "onboard-native-total-loss-source-controls",
+      "requires_engine": false,
+      "selectors": [
+        "test_onboard_native_loss_component.CompletedNativeLossControls"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "installed-onboard-native-total-engine-loss-codex",
+      "requires_engine": true,
+      "selectors": [
+        "test_installed_onboard_native_loss_engine.InstalledOnboardNativeLossEngine.test_codex_completed_native_report_unknown_usage_after_total_engine_loss"
+      ],
+      "tier": "e2e",
+      "timeout_seconds": 600
     }
   ]
 }
