@@ -845,6 +845,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim_inputs.py",
       "reason": "Validate the closed original selected input capsule against its authenticated original source inventory without granting claim or execution authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/retained_source_mount.py",
+      "reason": "Validate the exact authenticated fixed captured-source mount and complete owned bytes without changing the legacy source-complement reader."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_mounted_inputs.py",
+      "reason": "Observe the original selected capsule through authenticated mounted source metadata with unchanged original values, owner and caller end; no claim or execution authority."
     }
   ],
   "corrections": [

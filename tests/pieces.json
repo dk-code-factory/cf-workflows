@@ -12622,6 +12622,222 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-complete-disposable-tree-and-aliases-preserve-every-original-mode-and-byte",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_complete_disposable_tree_and_aliases_preserve_every_original_mode_and_byte"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-canonical-staged-host-descriptor-and-source-installation-bytes-are-not-omitted",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_canonical_staged_host_descriptor_and_source_installation_bytes_are_not_omitted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-strict-v2-missing-foreign-unmapped-and-noninteger-owner-evidence-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_strict_v2_missing_foreign_unmapped_and_noninteger_owner_evidence_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-real-effective-owner-mismatch-and-foreign-held-gid-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_real_effective_owner_mismatch_and_foreign_held_gid_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-missing-extra-wrongmode-symlink-hardlink-and-nonempty-directory-injuries-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_missing_extra_wrongmode_symlink_hardlink_and_nonempty_directory_injuries_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-held-file-and-directory-replacement-refuse-and-close-every-descriptor",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_held_file_and_directory_replacement_refuse_and_close_every_descriptor"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-alias-bytes-order-source-identity-and-complete-capture-omission-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_alias_bytes_order_source_identity_and_complete_capture_omission_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-scripted-capability-handoff-uses-same-end-and-fresh-source-twice-without-v1",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_scripted_capability_handoff_uses_same_end_and_fresh_source_twice_without_v1"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-scripted-final-owner-source-and-helper-mutation-never-return-sealed-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_scripted_final_owner_source_and_helper_mutation_never_return_sealed_evidence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-missing-original-end-refuses-before-rpc-or-physical-read",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_missing_original_end_refuses_before_rpc_or_physical_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-kernel-mountinfo-shape-limits-overmount-rw-and-changed-device-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_kernel_mountinfo_shape_limits_overmount_rw_and_changed_device_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-writable-filesystem-refuses-even-with-readonly-file-permissions",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_writable_filesystem_refuses_even_with_readonly_file_permissions"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-tree-expired-end-refuses-and-closes-all-owned-descriptors",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_tree_expired_end_refuses_and_closes_all_owned_descriptors"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-full-capsule-mount-replaces-oversized-wire-without-omitting-host-or-granting-claim",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_full_capsule_mount_replaces_oversized_wire_without_omitting_host_or_granting_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-request-values-refuse-with-actual-retained-original-journal-unchanged",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_request_values_refuse_with_actual_retained_original_journal_unchanged"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-authenticated-original-host-digest-refuses-without-resealing",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_authenticated_original_host_digest_refuses_without_resealing"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-non-alias-host-byte-injury-refuses-before-context-publication",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_non_alias_host_byte_injury_refuses_before_context_publication"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-alias-byte-injury-after-read-is-refused-by-same-end-finish",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_alias_byte_injury_after_read_is_refused_by_same_end_finish"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-owner-after-capture-refuses-at-final-original-fence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_owner_after_capture_refuses_at_final_original_fence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-capture-between-reentry-reads-refuses-without-repair-or-new-end",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_capture_between_reentry_reads_refuses_without_repair_or_new_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-missing-or-expired-original-carrier-refuses-before-any-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_missing_or_expired_original_carrier_refuses_before_any_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-expiry-after-real-held-bytes-before-sealing-refuses-without-new-allowance",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_expiry_after_real_held_bytes_before_sealing_refuses_without_new_allowance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-arbitrary-ports-operations-and-direct-context-constructor-cannot-grant-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_arbitrary_ports_operations_and_direct_context_constructor_cannot_grant_authority"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-legacy-selected-and-source-reader-blobs-are-exact-originals",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_legacy_selected_and_source_reader_blobs_are_exact_originals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
