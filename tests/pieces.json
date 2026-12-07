@@ -15098,6 +15098,204 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-current-codex-canonical-producer-compiler-and-original-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_current_codex_canonical_producer_compiler_and_original_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-current-claude-local-canonical-literal-arguments-and-original-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_current_claude_local_canonical_literal_arguments_and_original_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-current-declared-read-child-has-source-contract-without-execution-credit",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_current_declared_read_child_has_source_contract_without_execution_credit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-old-entry-and-parser-refuse-current-capsule-and-new-type-constructor-is-closed",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_old_entry_and_parser_refuse_current_capsule_and_new_type_constructor_is_closed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-current-role-provider-tuple-cannot-switch-to-other-self-consistent-current-profile",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_current_role_provider_tuple_cannot_switch_to_other_self_consistent_current_profile"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-changed-raw-request-or-current-source-owner-refuses-before-claim",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_changed_raw_request_or_current_source_owner_refuses_before_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-genuine-compiler-mismatch-refuses-before-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_genuine_compiler_mismatch_refuses_before_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-sibling-or-verifier-cannot-consume-selected-current-capsule",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_sibling_or_verifier_cannot_consume_selected_current_capsule"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-real-receipt-insert-failure-rolls-back-claim-and-round-preserving-original-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_real_receipt_insert_failure_rolls_back_claim_and_round_preserving_original_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-foreign-actual-database-and-relabelled-root-refuse-before-source",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_foreign_actual_database_and_relabelled_root_refuse_before_source"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-original-transaction-rechecks-target-after-preinsert-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_original_transaction_rechecks_target_after_preinsert_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-original-end-expiry-before-rpc-and-inside-transaction-cannot-renew",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_original_end_expiry_before_rpc_and_inside_transaction_cannot_renew"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-lost-committed-ack-replays-exact-current-receipt-without-second-app-or-reserve",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_lost_committed_ack_replays_exact_current_receipt_without_second_app_or_reserve"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-legitimate-owner-restore-retains-original-current-receipt-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_legitimate_owner_restore_retains_original_current_receipt_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-partial-or-legacy-receipt-namespace-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_partial_or_legacy_receipt_namespace_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-actual-captured-file-replacement-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_actual_captured_file_replacement_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-whole-original-modules-closed-factor-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_whole_original_modules_have_exact_closed_factor_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-owned-sqlite-loss-restore-all-rows-current-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_owned_sqlite_loss_restore_keeps_all_original_rows_and_current_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-current-source-observation-cannot-retarget-ledger-before-compiler-or-artifact-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_current_source_observation_cannot_retarget_ledger_before_compiler_or_artifact_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-context-constructor-and-inspector-reject-foreign-types-and-subclasses-before-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_context_constructor_and_inspector_reject_foreign_types_and_subclasses_before_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-checkpoint-keeps-validated-plan-when-source-observation-removes-plan-file",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_checkpoint_keeps_validated_plan_when_source_observation_removes_plan_file"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-checkpoint-keeps-validated-plan-when-source-observation-replaces-plan-file",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_checkpoint_keeps_validated_plan_when_source_observation_replaces_plan_file"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

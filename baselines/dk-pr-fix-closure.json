@@ -865,6 +865,14 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_data.py",
       "reason": "Validate selected native applied-result data without granting execution or acceptance authority."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim.py",
+      "reason": "Bind current selected capsule and runtime inspection to the original claim transaction and read-only recovery."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_mounted_inputs.py",
+      "reason": "Bind current selected capsule and runtime inspection to the original claim transaction and read-only recovery."
     }
   ],
   "corrections": [

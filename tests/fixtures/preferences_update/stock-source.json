@@ -656,8 +656,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "6164e90953ed22709373a83ae5b25d944bfb1d42692b7b2650be7a5c960e4ac2",
-      "size": 19534,
+      "sha256": "715c875fc90a51a718d24a2de5efe685d82cd36bd232f0053cdca9eed7be765c",
+      "size": 19793,
       "uid": 1000
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -1792,8 +1792,8 @@
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "d0ba0604fdb802c22b6f6b6fccb920be5efd513bd14ba75b44fb1ff54b8c1afa",
-      "size": 16157,
+      "sha256": "451e3753c9620d5b6244cc4f4220051c4f7312b2fe1a476849641fac09e05e32",
+      "size": 18124,
       "uid": 1000
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim_inputs.py": {
@@ -1816,8 +1816,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "aaf33b2b6bad9907eeb67efbab2d32654af9775a3eb6e8840ad9eb5b1c1182a2",
-      "size": 7824,
+      "sha256": "f79c854adbcd95f5b3a36b1ba5d72b9cc3481cc0dcf62c21f66df251ce7611a8",
+      "size": 8881,
       "uid": 1000
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_prepare.py": {
@@ -1832,8 +1832,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "79b15443d1ab1074fa6cb51d20406e39c57f57bf92add32a7eca715767cbcbc6",
-      "size": 15164,
+      "sha256": "f52e315d9764c1fc78346eedc708cda90edd1a8a832b04fb3cfd045574e2e19d",
+      "size": 16712,
       "uid": 1000
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_source.py": {
@@ -2072,7 +2072,7 @@
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "7a98a4c4b3feec00f0e0e6bc10414f83388544769011d109058e599c204d25ad",
+      "sha256": "9fdb14407fb46a4cb49e78dfc695fe61e7ab921536ee2e74d9a231c7702f46e4",
       "size": 3222,
       "uid": 1000
     },
@@ -2171,6 +2171,22 @@
       "sha256": "3263c4ae1aacf0b4a58945a771521614ee138aa2568be35a17741d0f537293d6",
       "size": 572,
       "uid": 1000
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_mounted_inputs.py": {
+      "sha256": "b16be63fe3f1f76c1a5b32f1999e7b744fda7e20152667236fc7c95302a2f1dc",
+      "size": 1719,
+      "mode": 420,
+      "uid": 1000,
+      "gid": 1000,
+      "nlink": 1
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim.py": {
+      "sha256": "1d1bd7232cb534473dd0a9accba0990d51d49fac6fbe9d8c8d6d01bee890420b",
+      "size": 1945,
+      "mode": 420,
+      "uid": 1000,
+      "gid": 1000,
+      "nlink": 1
     }
   },
   "format": "preferences-exact-id-update-stock-source-v1",
