@@ -850,6 +850,9 @@ def check_file(path, name, relative=None):
             raise RecoveryError('original ISSUE journal nonce differs')
     if name == 'ordinary_empty_fix':
         _ordinary_empty_fix(path)
+    if name in ('installed_selected_ledger_plan','installed_selected_ledger_reservation'):
+        from . import selected_ledger_recovery
+        selected_ledger_recovery.check_file(path,name)
     if name in ADDRESSED and _sha256(path) != Path(path).stem:
         raise RecoveryError('content-addressed file differs from its name: ' + str(relative or path))
     if name == 'marker' and Path(path).read_bytes() != admission.canonical({'format': dk_pr_fix.STATE_FORMAT}):
@@ -917,6 +920,12 @@ def audit(suite, *, prefix='', archive=False):
                     if not (installed_recovery.DIRECTORY.fullmatch(relative) or
                             installed_recovery.STAGING_DIRECTORY.fullmatch(relative)):
                         raise RecoveryError('unknown installed state directory: ' + relative)
+                    if re.fullmatch(installed_recovery.ROOT+r'/selected-ledger-plans',relative):
+                        from . import selected_ledger_recovery
+                        selected_ledger_recovery._directory(path.parent)
+                        selected_ledger_recovery._directory(path)
+                        found['directories'][relative.rsplit('/',1)[0]] = 0o700
+                        found['directories'][relative] = 0o700
                     if re.fullmatch('(?:'+installed_recovery.PACKAGE+'|'+installed_recovery.SELECTED+r')(?:/.*)?', relative):
                         bits = stat.S_IMODE(mode)
                         if bits > 0o777:
@@ -1182,7 +1191,8 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             order = ('marker', 'journal', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
-                     'installed_selected_preparation','installed_selected_semantic','installed_selected_blob','ordinary_empty_fix')
+                     'installed_selected_preparation','installed_selected_semantic','installed_selected_blob',
+                     'installed_selected_ledger_plan','installed_selected_ledger_reservation','ordinary_empty_fix')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

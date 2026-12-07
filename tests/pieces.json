@@ -13451,6 +13451,663 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-original332-actual-committed-result-is-readonly-without-live-admission",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_original332_actual_committed_result_is_readonly_without_live_admission"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-original332-backup-full-loss-restore-preserves-result-and-budget",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_original332_backup_full_loss_restore_preserves_result_and_budget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-lost-ack-native-result-without-application-stays-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_lost_ack_native_result_without_application_stays_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-missing-original-session-stays-unknown-without-new-start",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_missing_original_session_stays_unknown_without_new_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-pending-original-result-stays-unknown-without-new-start",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_pending_original_result_stays_unknown_without_new_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-foreign-build-lookup-refusal-is-unknown-and-never-bypassed",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_foreign_build_lookup_refusal_is_unknown_and_never_bypassed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-result-source-refusal-is-unknown-and-never-bypassed",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_result_source_refusal_is_unknown_and_never_bypassed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-mixed-original332-returned334-policy-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_mixed_original332_returned334_policy_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-actual-returned-attempt-injury-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_actual_returned_attempt_injury_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-actual-committed-components-injury-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_actual_committed_components_injury_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-actual-committed-assessment-membership-injury-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_actual_committed_assessment_membership_injury_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-actual-partial-committed-rows-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_actual_partial_committed_rows_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-changed-reference-never-becomes-committed-or-no-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_changed_reference_never_becomes_committed_or_no_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-changed-owned-source-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_changed_owned_source_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-original-configured-identity-injury-cannot-borrow-old-result",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_original_configured_identity_injury_cannot_borrow_old_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-unattempted-reservation-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_unattempted_reservation_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-rehashed-input-receipt-cannot-change-full-original-task",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_rehashed_input_receipt_cannot_change_full_original_task"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-expired-original-end-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_expired_original_end_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-expiry-during-result-cannot-seal-a-historical-success",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_expiry_during_result_cannot_seal_a_historical_success"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-current334-result-and-public-strict-policy-remain-current",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_current334_result_and_public_strict_policy_remain_current"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-seals-cannot-be-constructed-by-a-caller",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.PureFactors.test_seals_cannot_be_constructed_by_a_caller"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-complete-original-function-bodies-remain-in-the-pure-factors",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.PureFactors.test_complete_original_function_bodies_remain_in_the_pure_factors"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-changed-raw-request-refuses-before-original-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_changed_raw_request_refuses_before_original_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-expiry-during-final-source-read-cannot-seal",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_expiry_during_final_source_read_cannot_seal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-committed-rows-changed-after-first-read-refuse-final-seal",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_committed_rows_changed_after_first_read_refuse_final_seal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-actual-foreign-ledger-scope-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_actual_foreign_ledger_scope_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-unknown-extra-result-facts-change-reference-without-invented-acceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_unknown_extra_result_facts_change_reference_without_invented_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-selected-result-foreign-canonical-ledger-path-cannot-borrow-original-rows",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_selected_result.HistoricalResult.test_foreign_canonical_ledger_path_cannot_borrow_original_rows"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-current334-original-typed-u0-is-historical-only",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_current334_original_typed_u0_is_historical_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original332-original-typed-u0-is-historical-only",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original332_original_typed_u0_is_historical_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original332-real-prior-version-race-keeps-captured-invalidated",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original332_real_prior_version_race_keeps_captured_invalidated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original332-postcommit-lost-ack-keeps-captured-invalidated",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original332_postcommit_lost_ack_keeps_captured_invalidated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original332-start-ack-loss-is-unknown-without-slot-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original332_start_ack_loss_is_unknown_without_slot_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original332-full-suite-loss-restore-keeps-bytes-budgets-and-unknown",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original332_full_suite_loss_restore_keeps_bytes_budgets_and_unknown"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-actual-two-file-rehash-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_actual_two_file_rehash_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-stronger-actual-slot-receipt-input-rehash-cannot-borrow-result",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_stronger_actual_slot_receipt_input_rehash_cannot_borrow_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-missing-planning-half-is-never-recreated",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_missing_planning_half_is_never_recreated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-wrong-original-planning-task-or-units-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_wrong_original_planning_task_or_units_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-old-v1-and-typed-readers-remain-disjoint",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_old_v1_and_typed_readers_remain_disjoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-absent-original-typed-session-stays-unknown",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_absent_original_typed_session_stays_unknown"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-pending-original-typed-result-stays-unknown",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_pending_original_typed_result_stays_unknown"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-foreign-build-or-source-is-not-migrated",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_foreign_build_or_source_is_not_migrated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-changed-result-policy-or-attempt-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_changed_result_policy_or_attempt_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-corrupt-or-partial-committed-rows-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_corrupt_or_partial_committed_rows_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-changed-original-scope-source-or-request-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_changed_original_scope_source_or_request_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original-end-expiry-during-lookup-or-final-planning-cannot-seal",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original_end_expiry_during_lookup_or_final_planning_cannot_seal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-old-u0-v3-and-new-typed-seals-are-not-interchangeable",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_old_u0_v3_and_new_typed_seals_are_not_interchangeable"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-original-reader-factor-inverse-is-complete",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_original_reader_factor_inverse_is_complete"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-rehashed-float-marker-version-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_rehashed_float_marker_version_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-original-ledger-result-rehashed-extra-marker-field-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_original_ledger_result.TypedOriginalLedger.test_rehashed_extra_marker_field_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-original332-complete-pair-is-data-only",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_original332_complete_pair_is_data_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-current334-complete-pair-is-data-only",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_current334_complete_pair_is_data_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-actual-full-suite-loss-restore-keeps-bytes-sql-and-original-budget",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_actual_full_suite_loss_restore_keeps_bytes_sql_and_original_budget"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-start-ack-loss-keeps-original-attempt-none-without-engine-calls",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_start_ack_loss_keeps_original_attempt_none_without_engine_calls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-real-postcommit-lost-ack-prior-version-race-keeps-invalidated",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_real_postcommit_lost_ack_prior_version_race_keeps_invalidated"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-orphan-reservation-restores-uncertainty-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_orphan_reservation_restores_uncertainty_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-orphan-plan-restores-uncertainty-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_orphan_plan_restores_uncertainty_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-missing-source-is-retained-as-existing-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_missing_source_is_retained_as_existing_uncertainty"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-changed-pair-key-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_changed_pair_key_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-changed-stem-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_changed_stem_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-rehashed-scope-and-request-are-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_scope_and_request_are_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-rehashed-proposal-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_proposal_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-rehashed-prepared-digest-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_prepared_digest_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-rehashed-task-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_task_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-rehashed-units-are-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_units_are_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-closed-version-and-unknown-field-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_closed_version_and_unknown_field_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-actual-permissions-links-and-extra-leaf-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_actual_permissions_links_and_extra_leaf_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-container-mode-symlink-and-fifo-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_container_mode_symlink_and_fifo_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-existing-lock-contention-fails-without-wait-or-new-lock",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_existing_lock_contention_fails_without_wait_or_new_lock"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-typed-marker-cannot-lose-both-planning-files",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_typed_marker_cannot_lose_both_planning_files"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-exact-classifier-rejects-other-names-and-nested-paths",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_exact_classifier_rejects_other_names_and_nested_paths"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-actual-same-bytes-replacement-during-read-is-refused",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_actual_same_bytes_replacement_during_read_is_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-ledger-retention-actual-reservation-first-publication-failure-is-retained-without-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_ledger_recovery.PlanningRetention.test_actual_reservation_first_publication_failure_is_retained_without_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

@@ -1,0 +1,76 @@
+def context(admitted):
+    """Bindings shared by every unit of one admitted proposal."""
+    data, snapshot = admitted['admission_input'], admitted['snapshot']
+    return {
+        'request': digest(data['request']),
+        'policy': digest({
+            'requirements': sorted(item['text'] for item in data['requirements']),
+            'prohibitions': sorted(item['text'] for item in data['prohibitions']),
+            'permissions': {action: {key: value for key, value in entry.items() if key != 'source'}
+                            for action, entry in data['permissions'].items()}}),
+        'guidance': digest(snapshot['resources']['guidance']),
+        'capabilities': admitted['admission']['capability_digest'],
+        'validator': digest({'role': admission.VALIDATOR_ROLE, 'definition_sha256': admission.BOOTSTRAP_SHA256,
+                             'scheme': SCHEME, 'contract': 1}),
+    }
+
+
+def units(admitted):
+    """Acceptance units of a proposal with custom inputs, in a deterministic order."""
+    data, snapshot = admitted['admission_input'], admitted['snapshot']
+    configured = snapshot['resources']['configured']
+    roles = snapshot['resources']['roles']
+    shared = context(admitted)
+
+    def adapter(name):
+        definition = {key: value for key, value in snapshot['adapters'][name].items() if key != 'custom'}
+        return {'name': name, 'definition': definition, 'role': roles[definition['definition']]['sha256'],
+                'resources': closure(definition['resources'], configured)}
+
+    found = {}
+
+    def add(kind, identity, paths, **own):
+        components = {**shared, **{name: digest(value) for name, value in own.items()}}
+        key = digest({'kind': kind, 'components': components})
+        if key in found:  # Identical content in two places is one unit cited at both paths.
+            found[key]['paths'] = sorted(set(found[key]['paths']) | set(paths))
+            return
+        found[key] = {'key': key, 'kind': kind, 'identity': identity, 'paths': sorted(paths),
+                      'components': components}
+
+    # Untargeted text applies to every selected task, so it is bound to the selected adapters
+    # (definitions, roles, writes) as a set: reordering keeps it, a different selection does not.
+    selected = [adapter(name) for name in sorted({task['adapter'] for task in snapshot['plan']['tasks']})]
+    custom = data['custom']
+    for entry in custom['prompts']:
+        targeted = entry['target'] is not None
+        add('prompt', f"prompt:{entry['source']}:{entry['id']}", [entry['path']],
+            content={**{key: entry[key] for key in ('slot', 'target', 'text')},
+                     **({'scope': entry['scope']} if 'scope' in entry else {})},
+            resources=closure(entry['resources'], configured),
+            **({'adapter': adapter(entry['target'])} if targeted else {'plan': selected}))
+    for entry in custom['instructions']:
+        add('instruction', 'instruction:' + entry['path'], [entry['path']],
+            content={'adapter': entry['adapter'], 'text': entry['text']}, adapter=adapter(entry['adapter']))
+    for name, entry in custom['adapters'].items():
+        bound = adapter(name)
+        add('adapter', 'adapter:' + name, [entry['path']], content=bound['definition'], role=bound['role'],
+            resources=bound['resources'])
+    for key, skill in custom['skills'].items():
+        used = sorted({task['adapter'] for task in snapshot['plan']['tasks'] if task['skill'] == key})
+        add('skill', 'skill:' + key, [skill['record'], *skill['references']],
+            content={**{key: skill[key] for key in ('name', 'sha256', 'files', 'arguments', 'children')},
+                     **({'model': skill['model']} if 'model' in skill else {})},
+            adapter=[adapter(name) for name in used])
+    for entry in custom.get('native_controls', []):
+        add('native_control', 'native_control:' + entry['path'], [entry['path']],
+            content=entry['requested'], adapter=adapter(entry['adapter']),
+            definition={'name': entry['definition'], 'sha256': entry['definition_sha256']},
+            selected_skill=entry['selected_skill'])
+    free = [item for item in data['requirements'] + data['prohibitions'] if item['text'] not in admission.ACTIONS]
+    if free:
+        # Free-text policy is already part of every unit's shared binding; it is one unit of its own.
+        add('policy', 'policy', [item['path'] for item in free], content=None, plan=selected)
+    return list(found.values())
+
+

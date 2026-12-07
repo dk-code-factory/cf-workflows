@@ -1,0 +1,140 @@
+def readable(admitted):
+    """Files the validator may read, with the digests admission verified."""
+    resources = admitted['snapshot']['resources']
+    files = {key: item['sha256'] for key, item in resources['configured'].items()}
+    files.update({'repository:' + rel: value for rel, value in resources['guidance']['files'].items()})
+    for key, skill in admitted['admission_input']['custom']['skills'].items():
+        files.update({f'skill:{key}/{rel}': value for rel, value in skill['files'].items()})
+    return dict(sorted(files.items()))
+
+
+def locations(admitted):
+    """Every concrete path a verdict may cite, mapped to its kind.
+
+    Only custom-input paths are editable by a clarification answer; requirements,
+    prohibitions, permissions and the original request never are.
+    """
+    data = admitted['admission_input']
+    index = {'request.instructions': 'request'}
+    index.update({'request.authorizations.' + action: 'authorization' for action in data['request']['authorizations']})
+    index.update({'permissions.' + action: 'permission' for action in admission.ACTIONS})
+    index.update({item['path']: 'requirement' for item in data['requirements']})
+    index.update({item['path']: 'prohibition' for item in data['prohibitions']})
+    custom = data['custom']
+    text_prompts = {entry['path'] for entry in admitted['snapshot']['prompts'] + admitted['snapshot']['preferences']
+                    if entry['resource'] is None}
+    for entry in custom['prompts']:
+        index[entry['path']] = 'prompt'
+        if entry['path'] in text_prompts:
+            index[entry['path'] + '.text'] = 'prompt_text'
+    index.update({entry['path']: 'instruction' for entry in custom['instructions']})
+    # Removing an override restores the baseline adapter; a new adapter name has nothing to fall back to.
+    index.update({adapter['path']: 'adapter' if name in admission.BUNDLED_ADAPTERS else 'custom_adapter'
+                  for name, adapter in custom['adapters'].items()})
+    for skill in custom['skills'].values():
+        index[skill['record']] = 'skill'
+        index.update({ref: 'skill_reference' for ref in skill['references']})
+    index.update({entry['path']: 'native_control'
+                  for entry in custom.get('native_controls', [])})
+    index.update({key: 'resource' for key in readable(admitted)})
+    return dict(sorted(index.items()))
+
+
+def validator_agent(admitted, *, purpose='validation'):
+    purposes = admitted['snapshot']['capabilities'].get('purposes', {})
+    if purposes:
+        require(purpose in purposes, 'capabilities.' + purpose, 'missing admitted purpose role')
+        role = purposes[purpose]
+        bindings = admitted['snapshot']['capabilities']['bindings']
+        require(role in bindings, 'capabilities.' + purpose, 'purpose role lacks an admitted binding')
+        return role, bindings[role]['provider']
+    bindings = admitted['snapshot']['capabilities']['bindings']
+    agent = min(bindings)
+    return agent, bindings[agent]['provider']
+
+
+def assignment(admitted, request_id, clarifications, split):
+    """The exact typed assignment for one engine-managed validator session.
+
+    Only the subjects need a verdict; accepted units are current context with
+    their original native evidence, which a conflict may still cite.
+    """
+    identity = evidence_id(admitted)
+    agent, provider = validator_agent(admitted)
+    return {
+        'schema_version': 1, 'kind': 'configuration_assessment', 'suite': admission.SUITE,
+        'request_id': request_id, 'evidence_id': identity, 'claim': 'cfg-assess-' + identity[4:36],
+        'role': admission.VALIDATOR_ROLE, 'definition_sha256': admission.BOOTSTRAP_SHA256,
+        'agent': agent, 'provider': provider,
+        'skills': [], 'tools': 'read-only', 'publication': False,
+        'readable': readable(admitted), 'paths': sorted(locations(admitted)),
+        'input': admitted['admission_input'],
+        'subjects': sorted(path for unit in split['subjects'] for path in unit['paths']),
+        'accepted': {path: 'native:' + unit['record']['result_ref'] for unit in split['reused'] for path in unit['paths']},
+        # User answers are request context for the validator, never execution evidence.
+        'clarifications': copy.deepcopy(clarifications),
+        'output': {'verdicts': list(VERDICTS),
+                   'fields': ['verdict', 'summary', 'conflicts', 'uncertainties', 'resolved']},
+    }
+
+
+def check_tool_policy(policy, agent, task, *, at='validator.observation.tool_policy', subject='validator'):
+    """Check controller evidence of a tool-free validator, never a model's account of tool use.
+
+    The engine read-only profile alone permits arbitrary filesystem reads. Requiring
+    an empty native-tool intersection preserves the proposal-only boundary: the
+    validator consumes the exact files embedded in its typed input instead.
+    """
+    fields(policy, at, ('grant', 'agent', 'invocation_id', 'task_attempt_id',
+                        'session_fingerprint', 'formatting_tool'), ('native_role',))
+    if 'native_role' in policy:
+        require(policy['native_role'] == task['agent'], at + '.native_role',
+                'policy belongs to another configured role')
+    grant = fields(policy['grant'], at + '.grant', ('mode', 'provider', 'profile', 'native_tools'))
+    require(task['provider'] == admission.CLAUDE_PROVIDER and
+            grant == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
+                      'profile': VALIDATOR_POLICY_PROFILE, 'native_tools': []},
+            at + '.grant', subject + ' requires the pinned local Claude read-only policy with no native tools')
+    require(policy['agent'] == agent, at + '.agent', 'policy belongs to another agent')
+    for key in ('invocation_id', 'task_attempt_id'):
+        text(policy[key], at + '.' + key, 512)
+    require(isinstance(policy['session_fingerprint'], str) and
+            admission.SHA256.fullmatch(policy['session_fingerprint']),
+            at + '.session_fingerprint', 'must be the controller session fingerprint')
+    require(policy['formatting_tool'] is True, at + '.formatting_tool',
+            subject + ' result requires the admitted structured-output formatting tool')
+
+
+def check_session(session, task, answers):
+    """Check the engine-observed session, then its verdict. Any other operation discards the verdict."""
+    fields(session, 'validator', ('result_ref', 'output', 'observation'))
+    reference = text(session['result_ref'], 'validator.result_ref', 512)
+    observed = fields(session['observation'], 'validator.observation',
+                      ('session_id', 'agent', 'role', 'definition_sha256', 'skills_loaded', 'operations'),
+                      ('tool_policy',))
+    text(observed['session_id'], 'validator.observation.session_id', 512)
+    require(observed['role'] == admission.VALIDATOR_ROLE and observed['definition_sha256'] == admission.BOOTSTRAP_SHA256,
+            'validator.observation', 'session did not run the fixed bundled validator role')
+    require(observed['agent'] == task['agent'], 'validator.observation.agent', 'session ran on another agent')
+    require(observed['skills_loaded'] == [], 'validator.observation.skills_loaded', 'the validator loads no skills')
+    if observed.get('tool_policy') is not None:
+        check_tool_policy(observed['tool_policy'], observed['session_id'], task)
+        require(observed['operations'] is None or observed['operations'] == [],
+                'validator.observation.operations',
+                'operation evidence contradicts the validator tool-free grant')
+        verdict = check_verdict(session['output'], set(task['paths']), answers)
+        return reference, observed['session_id'], verdict
+    # A generic transport may supply an engine-observed operation log instead.
+    require(observed['operations'] is not None, 'validator.observation.operations',
+            'the engine recorded no operation receipt for the validator session, so its read-only boundary '
+            'is unverified')
+    require(isinstance(observed['operations'], list), 'validator.observation.operations', 'must be an array')
+    for number, operation in enumerate(observed['operations']):
+        at = f'validator.observation.operations[{number}]'
+        fields(operation, at, ('kind', 'target'))
+        require(operation['kind'] == 'read' and operation['target'] in task['readable'], at,
+                f"validator attempted {operation['kind']!s} {operation['target']!s}; it may only read the proposal")
+    verdict = check_verdict(session['output'], set(task['paths']), answers)
+    return reference, observed['session_id'], verdict
+
+

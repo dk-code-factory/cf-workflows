@@ -1,0 +1,119 @@
+def _finish(prepared, capability_record):
+    scopes = prepared['scopes']
+    original = prepared['original']
+    config = prepared['config']
+    runtime = prepared['runtime']
+    catalog = prepared['catalog']
+    resources = prepared['resources']
+    options = prepared['options']
+    effective_permissions = prepared['effective_permissions']
+    tasks = prepared['tasks']
+    stages = prepared['stages']
+    prompts = prepared['prompts']
+    preferences = prepared['preferences']
+    custom_adapters = prepared['custom_adapters']
+    adapters = prepared['adapters']
+    limits = prepared['limits']
+    custom = prepared['custom']
+    validator = prepared['validator']
+    invocation = prepared['invocation']
+    locations = prepared['locations']
+    guidance = prepared['guidance']
+    skills = prepared['skills']
+    semantic_required = prepared['semantic_required']
+    request_record = {'original_instructions': original['original_instructions'], 'logical_run': original['logical_run'],
+                      'pr': original['pr'], 'upstream': original['upstream'],
+                      'authorizations': original['authorizations']}
+    if 'continuations' in original:
+        request_record['continuations'] = original['continuations']
+    if 'assignment_contract' in original:
+        request_record['assignment_contract'] = original['assignment_contract']
+    if original['pr'] is None:
+        request_record['repository'] = original['repository']
+    resource_record = {'configured': resources, 'guidance': guidance, 'roles': catalog,
+                       'skills': {key: {k: v for k, v in skill.items() if k != 'path_ref'} for key, skill in skills.items()}}
+    snapshot = {
+        'schema_version': 1, 'kind': 'admission_snapshot', 'suite': SUITE,
+        'request': request_record,
+        'sources': {'configuration_revision': config['revision'], 'configuration_digest': config['digest'],
+                    'invocation_digest': digest(invocation) if invocation is not None else None,
+                    'deployment_digest': runtime['digest'], 'scopes': scopes},
+        'options': {key: value for key, value in options.items() if key != 'adapters'},
+        'limits': limits,
+        'adapters': {name: {**adapter, 'custom': name in custom_adapters} for name, adapter in sorted(adapters.items())},
+        'plan': {'tasks': tasks, 'stages': stages},
+        'prompts': prompts, 'preferences': preferences,
+        'permissions': effective_permissions,
+        'resources': resource_record,
+        'capabilities': capability_record,
+        'custom': custom,
+    }
+    request_id = 'req_' + digest({'request': request_record, 'revision': config['revision'],
+                                  'configuration': config['digest'], 'invocation': snapshot['sources']['invocation_digest']})[:32]
+    context_digest = digest({key: snapshot[key] for key in ('request', 'sources', 'options', 'limits', 'adapters',
+                                                            'plan', 'prompts', 'preferences', 'permissions')})
+    resource_digest = digest(resource_record)
+    capability_digest = digest(capability_record)
+    admission_input = {
+        'request_id': request_id,
+        'request': {'original_instructions': original['original_instructions'], 'authorizations': original['authorizations']},
+        'requirements': options['requirements']['value'],
+        'prohibitions': options['prohibitions']['value'],
+        'permissions': effective_permissions,
+        'capabilities': capability_record,
+        'custom': {
+            'prompts': [{**{key: entry[key] for key in ('id', 'slot', 'target', 'source', 'path', 'text', 'resources')},
+                         **({'scope': entry['scope']} if entry['scope'] is not None else {})}
+                        for entry in prompts + preferences if entry['applicable']],
+            'instructions': [{'task': entry['id'], 'adapter': entry['adapter'], 'text': entry['instructions'],
+                              'path': entry['path'] + '.instructions'}
+                             for entry in tasks if entry['instructions'] is not None],
+            'adapters': {name: {**adapters[name],
+                                'path': f"{locations[options['adapters']['source']]}.options.adapters.{name}"}
+                         for name in custom['adapters']},
+            'skills': {key: {**{k: skills[key][k] for k in ('name', 'root', 'path', 'entry', 'sha256', 'files',
+                                                            'resources', 'arguments', 'children', 'source')},
+                             **({'model': skills[key]['model']} if 'model' in skills[key] else {}),
+                             'record': skills[key]['path_ref'],
+                             'references': [entry['path'] + '.skill' for entry in tasks if entry['skill'] == key]}
+                       for key in custom['skills']},
+        },
+        'sources': {'configuration_revision': config['revision'], 'scopes': scopes,
+                    'context_digest': context_digest, 'resource_digest': resource_digest,
+                    'capability_digest': capability_digest},
+        'validator': validator,
+    }
+    if custom.get('native_controls'):
+        admission_input['custom']['native_controls'] = [
+            {'task': entry['id'], 'adapter': entry['adapter'], 'path': entry['path'] + '.agent',
+             'definition': entry['definition'], 'definition_sha256': entry['definition_sha256'],
+             'requested': entry['agent'],
+             'selected_skill': ({key: skills[entry['skill']][key]
+                                 for key in ('name', 'sha256', 'files', 'arguments', 'children')}
+                                | ({'model': skills[entry['skill']]['model']}
+                                   if 'model' in skills[entry['skill']] else {})
+                                if entry['skill'] is not None else None)}
+            for entry in tasks if 'agent' in entry]
+    require(len(canonical(admission_input)) <= MAX_ADMISSION_INPUT, 'admission_input', 'exceeds byte bound')
+    snapshot['admission_input_digest'] = digest(admission_input)
+    result = {
+        'structural': 'accepted',
+        'semantic': 'blocked' if semantic_required else None,
+        'admission': {'structural': 'accepted', 'semantic': 'blocked' if semantic_required else None,
+                      'request_id': request_id, 'context_digest': context_digest,
+                      'resource_digest': resource_digest, 'capability_digest': capability_digest,
+                      'evidence_refs': ['snapshot:' + digest(snapshot)]},
+        'snapshot': snapshot, 'snapshot_digest': digest(snapshot), 'admission_input': admission_input,
+    }
+    if custom['skills'] and not SUPPLIED_SKILL_EXECUTION:
+        result['preflight'] = 'rejected'
+        result['error'] = {'path': 'custom.skills', 'message': 'supplied skills need session-scoped execution: '
+                           'the installed graph and engine must admit occurrence-scoped skills'}
+    elif semantic_required:
+        # Structural success never substitutes for semantic acceptance of custom inputs.
+        result['preflight'] = 'semantic_required'
+    else:
+        result['preflight'] = 'admitted'
+    return result
+
+

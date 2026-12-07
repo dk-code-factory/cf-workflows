@@ -1,0 +1,62 @@
+{
+  "acceptance": {
+    "helpers": [
+      "_context_data",
+      "_units_data"
+    ],
+    "sha256": "ef88c71366d9fa841dd6092fe73a3e6febbc0724f1ebc57811e9f20d567ea3d9",
+    "source": "155fa48d1b8b52d50516cbfcd712a6c3576af277:cf_workflows/acceptance.py",
+    "source_sha256": "21c9dd98957880ecba1aaea6e87091e6aa403f2ac8ae264cb0bffe5de031a3af",
+    "wrappers": {
+      "context": "def context(admitted):\n    \"\"\"Bindings shared by every unit of one admitted proposal.\"\"\"\n    return _context_data(admitted['admission_input'], admitted['snapshot'], admitted['admission']['capability_digest'])",
+      "units": "def units(admitted):\n    \"\"\"Acceptance units of a proposal with custom inputs, in a deterministic order.\"\"\"\n    return _units_data(admitted['admission_input'], admitted['snapshot'], admitted['admission']['capability_digest'])"
+    }
+  },
+  "admission": {
+    "helpers": [
+      "_preparation_data"
+    ],
+    "sha256": "763a5d1a56b581a35d3cafff55662f09f67cf5c3475a2597a92b2be4c0ffde01",
+    "source": "155fa48d1b8b52d50516cbfcd712a6c3576af277:cf_workflows/admission.py",
+    "source_sha256": "e30f845ec9789369f720d1765ebf43d2d59a4d1ebfa51f4ef0f0730c300aeafc",
+    "wrappers": {
+      "_finish": "def _finish(prepared, capability_record):\n    snapshot, admission_input, request_id, context_digest, resource_digest, capability_digest = _preparation_data(prepared, capability_record)\n    custom = prepared['custom']\n    semantic_required = prepared['semantic_required']\n    result = {'structural': 'accepted', 'semantic': 'blocked' if semantic_required else None, 'admission': {'structural': 'accepted', 'semantic': 'blocked' if semantic_required else None, 'request_id': request_id, 'context_digest': context_digest, 'resource_digest': resource_digest, 'capability_digest': capability_digest, 'evidence_refs': ['snapshot:' + digest(snapshot)]}, 'snapshot': snapshot, 'snapshot_digest': digest(snapshot), 'admission_input': admission_input}\n    if custom['skills'] and (not SUPPLIED_SKILL_EXECUTION):\n        result['preflight'] = 'rejected'\n        result['error'] = {'path': 'custom.skills', 'message': 'supplied skills need session-scoped execution: the installed graph and engine must admit occurrence-scoped skills'}\n    elif semantic_required:\n        result['preflight'] = 'semantic_required'\n    else:\n        result['preflight'] = 'admitted'\n    return result"
+    }
+  },
+  "installed_semantics": {
+    "helpers": [
+      "_validator_result_header",
+      "_validator_result_observation",
+      "_validator_result_attempt"
+    ],
+    "sha256": "91dd7e404b1c96a51074020ad674666398b14d9c8afe30e954c0445a652f0f06",
+    "source": "155fa48d1b8b52d50516cbfcd712a6c3576af277:cf_workflows/installed_semantics.py",
+    "source_sha256": "c47c11570870317c4aa2041ec7194ca2b042b370a5f8be0845ba6bca044cb663",
+    "wrappers": {
+      "_validator_result": "def _validator_result(self, task, session, report, run):\n    result = self._session_result(session, run['run_id'])\n    policy = _validator_result_header(session, report, run, result)\n    semantic.check_tool_policy(policy, result.get('agent'), task)\n    _validator_result_attempt(result, policy)\n    return _validator_result_observation(task, result, self._result_reference(session, result), policy)"
+    }
+  },
+  "semantic": {
+    "helpers": [
+      "_readable_data",
+      "_locations_data",
+      "_validator_agent_data",
+      "_assignment_data",
+      "_tool_policy_prefix",
+      "_tool_policy_tail",
+      "_session_observation",
+      "_policy_verdict"
+    ],
+    "sha256": "0f41618ba8dcbb53ad98a0c20088fd12f5d0c3af6a53569f4c84faf11f13f1c0",
+    "source": "155fa48d1b8b52d50516cbfcd712a6c3576af277:cf_workflows/semantic.py",
+    "source_sha256": "603e49e09adfdf387903e188f01b246cef24854debe3eb4adb99febef689d9ab",
+    "wrappers": {
+      "assignment": "def assignment(admitted, request_id, clarifications, split):\n    \"\"\"The exact typed assignment for one engine-managed validator session.\n\n    Only the subjects need a verdict; accepted units are current context with\n    their original native evidence, which a conflict may still cite.\n    \"\"\"\n    return _assignment_data(admitted['snapshot'], admitted['admission_input'], request_id, clarifications, split)",
+      "check_session": "def check_session(session, task, answers):\n    \"\"\"Check the engine-observed session, then its verdict. Any other operation discards the verdict.\"\"\"\n    reference, observed = _session_observation(session, task)\n    if observed.get('tool_policy') is not None:\n        check_tool_policy(observed['tool_policy'], observed['session_id'], task)\n        return _policy_verdict(session, task, answers, reference, observed)\n    require(observed['operations'] is not None, 'validator.observation.operations', 'the engine recorded no operation receipt for the validator session, so its read-only boundary is unverified')\n    require(isinstance(observed['operations'], list), 'validator.observation.operations', 'must be an array')\n    for number, operation in enumerate(observed['operations']):\n        at = f'validator.observation.operations[{number}]'\n        fields(operation, at, ('kind', 'target'))\n        require(operation['kind'] == 'read' and operation['target'] in task['readable'], at, f\"validator attempted {operation['kind']!s} {operation['target']!s}; it may only read the proposal\")\n    verdict = check_verdict(session['output'], set(task['paths']), answers)\n    return (reference, observed['session_id'], verdict)",
+      "check_tool_policy": "def check_tool_policy(policy, agent, task, *, at='validator.observation.tool_policy', subject='validator'):\n    \"\"\"Check controller evidence of a tool-free validator, never a model's account of tool use.\n\n    The engine read-only profile alone permits arbitrary filesystem reads. Requiring\n    an empty native-tool intersection preserves the proposal-only boundary: the\n    validator consumes the exact files embedded in its typed input instead.\n    \"\"\"\n    grant = _tool_policy_prefix(policy, task, at)\n    require(task['provider'] == admission.CLAUDE_PROVIDER and grant == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER, 'profile': VALIDATOR_POLICY_PROFILE, 'native_tools': []}, at + '.grant', subject + ' requires the pinned local Claude read-only policy with no native tools')\n    _tool_policy_tail(policy, agent, at, subject)",
+      "locations": "def locations(admitted):\n    \"\"\"Every concrete path a verdict may cite, mapped to its kind.\n\n    Only custom-input paths are editable by a clarification answer; requirements,\n    prohibitions, permissions and the original request never are.\n    \"\"\"\n    return _locations_data(admitted['snapshot'], admitted['admission_input'])",
+      "readable": "def readable(admitted):\n    \"\"\"Files the validator may read, with the digests admission verified.\"\"\"\n    return _readable_data(admitted['snapshot'], admitted['admission_input'])",
+      "validator_agent": "def validator_agent(admitted, *, purpose='validation'):\n    return _validator_agent_data(admitted['snapshot'], purpose=purpose)"
+    }
+  }
+}

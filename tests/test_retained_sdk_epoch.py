@@ -252,4 +252,5 @@ class ClosedDecoders(unittest.TestCase):
         self.assertEqual(ast.dump(pure),ast.dump(original_pure))
         original = (FIXTURE / 'semantic_332.py').read_text().replace('claude-sdk@0.3.332/native-task-read-only-v1',
             'claude-sdk@0.3.334/native-task-read-only-v1')
-        self.assertEqual(ast.dump(ast.parse(original)), ast.dump(ast.parse(Path(semantic.__file__).read_bytes())))
+        from test_retained_selected_result import assert_inverse
+        assert_inverse(self, original_semantic=original)
