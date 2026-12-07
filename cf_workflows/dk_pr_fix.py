@@ -102,20 +102,23 @@ def _files(root):
     """
     result = {}
     for directory, names, files in os.walk(root):
+        relative_directory = Path(directory).relative_to(root).as_posix()
+        prefix = "" if relative_directory == "." else relative_directory + "/"
         names.sort()
         for name in names + sorted(files):
             path = Path(directory) / name
+            relative = prefix + name
             if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
                 raise InstallationError('installed closure contains Python bytecode: '
-                                        + path.relative_to(root).as_posix())
+                                        + relative)
             mode = os.lstat(path).st_mode
             if stat.S_ISLNK(mode):
-                raise InstallationError('installed closure contains a symlink: ' + path.relative_to(root).as_posix())
+                raise InstallationError('installed closure contains a symlink: ' + relative)
             if stat.S_ISDIR(mode):
                 continue
             if not stat.S_ISREG(mode):
-                raise InstallationError('installed closure contains a special file: ' + path.relative_to(root).as_posix())
-            result[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+                raise InstallationError('installed closure contains a special file: ' + relative)
+            result[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
     return result
 
 

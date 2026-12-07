@@ -73,10 +73,12 @@ def _files(root):
         raise ValueError('installed package root must be an unlinked directory')
     files, directories, size = {}, {}, 0
     for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):
+        relative_directory = Path(directory).relative_to(root).as_posix()
+        prefix = "" if relative_directory == "." else relative_directory + "/"
         for name in sorted(names + leaves):
             path = Path(directory) / name
             info = path.lstat()
-            relative = path.relative_to(root).as_posix()
+            relative = prefix + name
             if stat.S_ISDIR(info.st_mode):
                 directories[relative] = stat.S_IMODE(info.st_mode)
             elif stat.S_ISREG(info.st_mode):

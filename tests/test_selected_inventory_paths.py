@@ -1,0 +1,140 @@
+"""Real-filesystem differential against exact89 inventory functions; no cache."""
+import ast
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cf_workflows import derived_package, dk_pr_fix
+
+BASE = '89bfa693c0fcfa626b6afffba3083b883947056a'
+ROOT = Path(__file__).parents[1]
+
+
+def original(module):
+    name = Path(module.__file__).relative_to(ROOT).as_posix()
+    raw = subprocess.check_output(['git', 'show', BASE + ':' + name], cwd=ROOT)
+    function = next(n for n in ast.parse(raw).body if isinstance(n, ast.FunctionDef) and n.name == '_files')
+    scope = dict(vars(module))
+    exec(compile(ast.Module(body=[function], type_ignores=[]), name + ':original89', 'exec'), scope)
+    return scope['_files']
+
+
+class InventoryPaths(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='inventory-prefix-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.pairs = [(module, original(module)) for module in (dk_pr_fix, derived_package)]
+
+    def outcome(self, function, root):
+        try:
+            return ('value', function(root))
+        except (ValueError, OSError) as error:
+            return ('error', type(error), str(error))
+
+    def same(self, root=None):
+        for module, old in self.pairs:
+            with self.subTest(module=module.__name__, root=str(root or self.root)):
+                self.assertEqual(self.outcome(old, root or self.root), self.outcome(module._files, root or self.root))
+
+    def tree(self):
+        for name, raw, mode in [('a/deep/é space/.hidden', b'actual\x00bytes', 0o400),
+                                ('a/file', b'', 0o755), ('日本語/one', b'one', 0o640),
+                                ('root file', b'two', 0o600)]:
+            path = self.root / name; path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw); path.chmod(mode)
+        (self.root / 'empty directory').mkdir(mode=0o700)
+
+    def test_nested_unicode_spaces_dotfiles_modes_and_normalized_root_forms_match(self):
+        self.tree(); self.same(); self.same(str(self.root)); self.same(self.root / 'a' / '..')
+        relative = Path(os.path.relpath(self.root, ROOT)); self.same(relative)
+        old = Path.cwd()
+        try:
+            os.chdir(self.root); self.same(Path('.')); self.same(Path('./a/..'))
+        finally:
+            os.chdir(old)
+        files, directories = derived_package._files(self.root)
+        self.assertEqual(files['a/file'], (0o755, b''))
+        self.assertIn('empty directory', directories)
+        self.assertEqual(dk_pr_fix._files(self.root)['a/deep/é space/.hidden'], hashlib.sha256(b'actual\x00bytes').hexdigest())
+
+    def test_linked_leaf_directory_and_dangling_entries_keep_exact_refusals(self):
+        self.tree()
+        for target in [self.root / 'root file', self.root / 'a', self.root / 'absent']:
+            path = self.root / 'linked'; path.symlink_to(target)
+            try:
+                self.same()
+                self.assertEqual(self.outcome(derived_package._files, self.root)[0], 'error')
+            finally:
+                path.unlink()
+
+    def test_fifo_special_entry_and_missing_roots_match_without_opening_fifo(self):
+        os.mkfifo(self.root / 'pipe', 0o600); self.same()
+        self.assertEqual(self.outcome(dk_pr_fix._files, self.root)[0], 'error')
+        self.same(self.root / 'absent')
+
+    def test_bytecode_entries_keep_original_error_or_capture_behavior(self):
+        for name, directory in [('__pycache__', True), ('nested/one.pyc', False), ('nested/one.pyo', False)]:
+            path = self.root / name
+            if directory: path.mkdir()
+            else: path.parent.mkdir(exist_ok=True); path.write_bytes(b'actual bytecode marker')
+            self.same()
+            self.assertEqual(self.outcome(dk_pr_fix._files, self.root)[0], 'error')
+            if directory: path.rmdir()
+            else: path.unlink()
+
+    def test_count_limit_is_original8192_and_each_call_recaptures_all_entries(self):
+        self.assertEqual(derived_package.MAX_FILES, 8192)
+        for i in range(8192): (self.root / str(i)).touch()
+        self.same()
+        (self.root / 'overflow').touch(); self.same()
+        self.assertEqual(self.outcome(derived_package._files, self.root),
+                         ('error', ValueError, 'installed package exceeds staging bounds'))
+
+    def test_size_limit_and_changed_capture_keep_exact_original_refusals(self):
+        # Exercise the unchanged aggregate-byte predicate with finite real bytes;
+        # the production constant itself remains exactly64MiB.
+        self.assertEqual(derived_package.MAX_BYTES, 64 << 20)
+        (self.root / 'one').write_bytes(b'1234')
+        with patch.object(derived_package, 'MAX_BYTES', 4), patch.dict(self.pairs[1][1].__globals__, MAX_BYTES=4):
+            self.same()
+        (self.root / 'two').write_bytes(b'5')
+        with patch.object(derived_package, 'MAX_BYTES', 4), patch.dict(self.pairs[1][1].__globals__, MAX_BYTES=4):
+            self.same()
+        real = Path.read_bytes
+        for module, old in self.pairs:
+            def truncated(path):
+                return real(path)[:-1]
+            with patch.object(Path, 'read_bytes', truncated):
+                self.assertEqual(self.outcome(old, self.root), self.outcome(module._files, self.root))
+            if module is derived_package:
+                with patch.object(Path, 'read_bytes', truncated):
+                    self.assertEqual(self.outcome(module._files, self.root),
+                                     ('error', ValueError, 'installed package changed during capture'))
+
+    def test_every_actual_read_is_repeated_and_new_bytes_names_modes_are_observed(self):
+        self.tree(); real = Path.read_bytes
+        for module, old in self.pairs:
+            observed = []
+            def read(path): observed.append(path.relative_to(self.root).as_posix()); return real(path)
+            with patch.object(Path, 'read_bytes', read): old_value = old(self.root)
+            old_reads = observed[:]; observed.clear()
+            with patch.object(Path, 'read_bytes', read): new_value = module._files(self.root)
+            self.assertEqual(new_value, old_value); self.assertEqual(observed, old_reads)
+            self.assertEqual(len(observed), 4)
+        (self.root / 'a/file').write_bytes(b'fresh actual mutation')
+        (self.root / 'a/file').chmod(0o600); (self.root / 'new').write_bytes(b'new')
+        self.same()
+        self.assertEqual(derived_package._files(self.root)[0]['a/file'], (0o600, b'fresh actual mutation'))
+
+    def test_actual_permission_and_read_errors_keep_same_exception(self):
+        path = self.root / 'private'; path.write_bytes(b'real'); path.chmod(0)
+        try: self.same()
+        finally: path.chmod(0o600)
+        for module, old in self.pairs:
+            with patch.object(Path, 'read_bytes', side_effect=OSError('actual read seam')):
+                self.assertEqual(self.outcome(old, self.root), self.outcome(module._files, self.root))
