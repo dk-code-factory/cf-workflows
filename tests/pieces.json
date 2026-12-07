@@ -13352,6 +13352,15 @@
       ],
       "tier": "e2e",
       "timeout_seconds": 600
+    },
+    {
+      "id": "installed-decisions-question-answer-restore",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decisions_question_restore.QuestionRestore.test_pending_question_and_lost_answer_ack_keep_original_authority_after_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
