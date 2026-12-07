@@ -68,7 +68,7 @@ jobs:
         run: |
           run_id=ci-${{ github.run_id }}-${{ github.run_attempt }}-py311-shard${{ matrix.shard }}
           python3 -B scripts/unit_ci_shards.py plan --python 3.11 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json" > "$RUNNER_TEMP/unit-run-id.txt"
-          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 2 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
+          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 1 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
       - name: Prepare public unit receipts
         if: ${{ always() }}
         run: |
@@ -174,7 +174,7 @@ jobs:
         run: |
           run_id=ci-${{ github.run_id }}-${{ github.run_attempt }}-py313-shard${{ matrix.shard }}
           python3 -B scripts/unit_ci_shards.py plan --python 3.13 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json" > "$RUNNER_TEMP/unit-run-id.txt"
-          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 2 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
+          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/unit-pieces.json" --jobs 1 --run-id "$run_id" --report "$RUNNER_TEMP/unit-piece-report.json"
       - name: Prepare public unit receipts
         if: ${{ always() }}
         run: |
