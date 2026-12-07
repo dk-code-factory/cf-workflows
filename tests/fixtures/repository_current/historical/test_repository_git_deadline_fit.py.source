@@ -1,0 +1,145 @@
+"""Actual original public reader/Git; engine and native delivery remain SCRIPTED."""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+from cf_workflows import installed_drafting
+from tests.fixtures.repository_git_deadline import owned
+from tests.test_repository_drafting_public_execution import PublicCase
+
+
+def retain(name, value):
+    root = os.environ.get('CF_REPOSITORY_GIT_FIT_ARTIFACTS')
+    if root:
+        root = Path(root)
+        if not root.is_absolute() or not root.is_dir() or root.is_symlink() or root.stat().st_uid != os.getuid():
+            raise ValueError('owned Git fit artifact directory required')
+        with (root / name).open('x') as stream:
+            json.dump(value, stream, indent=2); stream.write('\n')
+
+
+def git_repository(root):
+    for args in [('init', '-q'), ('config', 'user.name', 'Fixture'),
+                 ('config', 'user.email', 'fixture@example.invalid')]:
+        subprocess.run([str(owned.GIT), '-C', str(root), *args], check=True, capture_output=True, timeout=3)
+    (root / 'value').write_text('original\n')
+    subprocess.run([str(owned.GIT), '-C', str(root), 'add', '.'], check=True, capture_output=True, timeout=3)
+
+
+class GitIndexFIFO(unittest.TestCase):
+    def test_real_git_blocks_on_owned_index_and_original_reader_owner_reaps_before_two_second_end(self):
+        with tempfile.TemporaryDirectory(prefix='git-fifo-source-fit-') as temporary, owned.subreaper():
+            root = Path(temporary); git_repository(root)
+            with owned.index_fifo(root) as index:
+                end = owned.now() + 2_000_000_000
+                with owned.Observation(root, end) as observation:
+                    with self.assertRaises(TimeoutError):
+                        installed_drafting._reader_process(observation.root_argv, b'{}', workspace=root,
+                            environment={'PATH': os.defpath, 'GIT_CONFIG_GLOBAL': os.devnull,
+                                'GIT_CONFIG_NOSYSTEM': '1', 'GIT_OPTIONAL_LOCKS': '0'}, end_ns=end)
+                    facts = observation.finish()
+                self.assertFalse(observation.backstop_used)
+            self.assertLessEqual(facts['observed_before_end_ns'], end)
+            self.assertEqual(facts['root_identity'], facts['git_identity'])
+            retain('real-git-index-fifo.json', {'scope': 'actual Git/process owner only; no engine',
+                'index': index, 'observation': facts})
+
+
+class PublicReaderFIFO(PublicCase):
+    def setUp(self):
+        super().setUp()
+        # One original allowance before the first attempted public root.
+        self.renew(180)
+
+    def test_completed_original_lookup_reaches_unmodified_landlock_reader_and_real_git_before_shorter_end(self):
+        complete = self.dispatch()
+        self.assertEqual(complete['status'], 'complete', complete)
+        original_deadline = copy.deepcopy(self.context['caller_deadline'])
+        original_workflow = copy.deepcopy(self.engine.started)
+        native = self.native.copy(); state = self.pins()
+        reader = Path(original_workflow[0]['intent']['derived_root']) / 'workflows/helpers/repository_drafting_read.py'
+        protected = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])
+        protected_fd = owned.pidfd(protected.pid)
+        try:
+            with owned.subreaper(), owned.index_fifo(self.root) as index:
+                short = min(original_deadline['end_ns'], owned.now() + 2_000_000_000)
+                self.context['caller_deadline']['end_ns'] = short
+                with owned.Observation(self.root, short, reader=reader) as observation:
+                    refused = self.dispatch()
+                    self.assertEqual(refused, {'status': 'blocked', 'error': {
+                        'path': 'installed_workflow', 'message': 'original caller end reached while reading original draft'}})
+                    facts = observation.finish()
+                self.assertFalse(observation.backstop_used)
+                self.assertIsNone(protected.poll())
+                self.assertFalse(owned.exited(protected_fd))
+                self.assertNotEqual(facts['root_identity'][0], protected.pid)
+                self.assertNotEqual(facts['git_identity'][0], protected.pid)
+                self.assertNotEqual(facts['root_identity'], facts['git_identity'])
+                self.assertEqual(facts['git_identity'][1], facts['root_identity'][0])
+            self.context['caller_deadline'] = original_deadline
+            self.assertEqual(self.dispatch(), complete)
+            self.assertEqual(self.engine.started, original_workflow)
+            self.assertEqual(self.engine.calls['start'], 1)
+            self.assertEqual(self.native, native)
+            self.assertEqual(self.pins(), state)
+            self.assertEqual(self.context['caller_deadline'], original_deadline)
+            retain('public-reader-index-fifo.json', {'scope': 'SCRIPTED engine/native ports; actual public reader/Landlock/Git',
+                'original_end_ns': original_deadline['end_ns'], 'shorter_end_ns': short,
+                'index': index, 'observation': facts, 'original_attempt_preserved': True,
+                'native_replay': False, 'production_source_or_helper_override': False})
+        finally:
+            os.close(protected_fd)
+            if protected.poll() is None:
+                protected.terminate()
+            protected.wait(timeout=1)
+
+    def test_expired_completed_observation_refuses_before_lookup_and_never_renews_original_end(self):
+        complete = self.dispatch(); self.assertEqual(complete['status'], 'complete')
+        first = copy.deepcopy(self.context['caller_deadline']); calls = self.engine.calls.copy()
+        self.context['caller_deadline']['end_ns'] = owned.now()
+        self.refused(self.dispatch())
+        self.assertEqual(self.engine.calls, calls)
+        self.assertLessEqual(self.context['caller_deadline']['end_ns'], first['end_ns'])
+        self.assertEqual(self.engine.calls['start'], 1)
+
+
+class OwnedGitControls(unittest.TestCase):
+    def test_closed_source_and_original_helper_inputs_match_the_frozen_manifest(self):
+        import hashlib
+        value = json.loads((owned.ROOT / 'tests/fixtures/repository_git_deadline/manifest.json').read_bytes())
+        self.assertEqual(value['caller_seconds'], {'original': 180, 'reentry': 2})
+        self.assertFalse(value['engine_or_provider_executed'])
+        for path, expected in value['sources'].items():
+            self.assertEqual(hashlib.sha256((owned.ROOT / path).read_bytes()).hexdigest(), expected, path)
+
+    def test_birth_parent_session_group_uid_and_types_are_all_required(self):
+        parent = (10, 2, 10, 10, 20, 1000); leader = (30, 10, 30, 30, 40, 1000)
+        child = (31, 30, 30, 30, 41, 1000)
+        self.assertTrue(owned.belongs(child, leader, leader))
+        self.assertTrue(owned.belongs(leader, parent, leader))
+        for index, value in [(0, -1), (1, 99), (2, 99), (3, 99), (4, 39), (5, 99), (0, True)]:
+            changed = list(child); changed[index] = value
+            with self.subTest(index=index, value=value):
+                self.assertFalse(owned.belongs(tuple(changed), leader, leader))
+        for invalid in (None, (), list(child), 'foreign'):
+            self.assertFalse(owned.belongs(invalid, leader, leader))
+
+    def test_index_and_reader_identity_injuries_refuse_without_starting_any_process(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); (root / '.git').mkdir(); index = root / '.git/index'
+            index.write_bytes(b'original')
+            linked = root / 'linked'; os.link(index, linked)
+            with self.assertRaises(ValueError), owned.index_fifo(root):
+                self.fail('hardlinked index accepted')
+            linked.unlink(); index.unlink(); index.symlink_to(root / 'foreign')
+            with self.assertRaises(ValueError), owned.index_fifo(root):
+                self.fail('linked index accepted')
+            bad = root / 'repository_drafting_read.py'; bad.write_bytes(b'foreign reader')
+            with self.assertRaises(ValueError):
+                owned.Observation(root, owned.now() + 2_000_000_000, reader=bad)

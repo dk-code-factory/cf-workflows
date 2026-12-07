@@ -1,0 +1,81 @@
+{
+  "engine_sources": {
+    "pkg/plugins/dispatcher_runner.py": "9d0155df229ced9054bb1017603007d93c94088581a75fd8f24ebcb8118b246f",
+    "pkg/plugins/dispatcher_runtime.go": "97e0eff53fb849c5ba23b175c9bcf4996c7f5961e74fb6882a7f787f49539c4b",
+    "pkg/process/supervise_unix.go": "3e1f6f2b658ae8bc528ad31b31d9c402897efa24232539913e7333e54de1d422"
+  },
+  "engine_tuple": null,
+  "git": {
+    "path": "/usr/bin/git",
+    "sha256": "d568b97d259381d6dc350a67339e62f1043b8136a08783e1a956e0b80907aac7"
+  },
+  "historical_failures": [
+    {
+      "outcome": "FAILED local2deadline; no reader/Git observed; no perRPC attribution",
+      "root": "1697cccf607ebcb70194bed4e6dfa304",
+      "source": "56fe0f0286ba88830c6ed81fc0627bd8dd47d9aa",
+      "summary": "/extra/dkropachev/tmp/cf-repository-git-fresh-codex-first-20261206/summary.json",
+      "summary_sha256": "a296182ccac760d6cc7a328075cf7789845604c4b3c68dff6faaec60000cb38a"
+    },
+    {
+      "outcome": "FAILED local2deadline; no reader/Git observed; no perRPC attribution",
+      "root": "5f4a437113f3a15c893840902419963b",
+      "source": "071a41dca6d1eb163801c58afeea1b0e278a7570",
+      "summary": "/extra/dkropachev/tmp/cf-repository-git-0e716-codex-first-20261206/summary.json",
+      "summary_sha256": "71fc1b591e1abb6078c1bb56d61c5207dfc8e196f61d2475b0552b11cb126c88"
+    }
+  ],
+  "limits": {
+    "build": 60,
+    "dispatch": 45,
+    "original_root": 180,
+    "piece": 240,
+    "ready": 30,
+    "shorter_reentry": 2
+  },
+  "observable": {
+    "durable_original_end_unchanged": true,
+    "entry": "dk-commit-message",
+    "fabricated_pr": false,
+    "helper_exec": 8,
+    "host": "codex",
+    "native": 1,
+    "observer_signals": 0,
+    "real_repository": true,
+    "same_original_root": true,
+    "simultaneous_full_chain": true
+  },
+  "performance_tuple": null,
+  "prerequisites": [
+    "repository-commit-current-producer-fit",
+    "repository-git-chain-source-controls",
+    "repository-git-owned-observation-controls",
+    "repository-public-reader-git-fifo-source-fit",
+    "frozen-qualified-F4-production-tuple",
+    "coordinator-reviewed-fresh-original-chain-freeze"
+  ],
+  "profile": "codex-original-reader-git-f4-v1",
+  "runtime_approved": false,
+  "runtime_qualified": false,
+  "sources": {
+    "cf_workflows/installed_drafting.py": "0d8af4d59a4f0d3abb5dd77c994223e5a448b0ca93c90ab92ee070ba5a9fa8b5",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_drafting_read.py": "cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be",
+    "docs/repository-git-exit-observation.md": "751dbaca9c6d65891d260b406b4add79a379e4b7a0f9db9b589942f2c5d5be06",
+    "docs/repository-git-fresh-component.md": "886005582cf8ada2144fa011ce70555823c218fdaafbb27736ec3eb7493a09c6",
+    "tests/fixtures/repository_commit/binding.py": "a99b94310eee6f7b8ad4d4cc4930a3c02a7f52a61be1736515b93f22ef6fbeb2",
+    "tests/fixtures/repository_commit/manifest.json": "c06e255692f0b274ca9194210759f500a4f8ba28955cde4f2f2bc570dad0b4d1",
+    "tests/fixtures/repository_current/historical/test_repository_git_exit_observation.py.source": "6d8e4e5e66ba04541e6f63e623131f4beeb7ab295ee661e4987a9a6a114a9fa7",
+    "tests/fixtures/repository_current/historical/test_repository_git_fresh_fit.py.source": "c332bf25d123ae8085de693a5374d4a8edcd61f08a2a6e30e7bb997d0f5c983e",
+    "tests/fixtures/repository_git_chain/binding.py": "7c1800b9dab18154ad7700502259004da65eff26a8eb16c91ecdac09d9901e66",
+    "tests/fixtures/repository_git_chain/chain.py": "f7259882f36e584773993d9d833cc32fb60a5a478e4bcc03acdede6726cbba97",
+    "tests/fixtures/repository_git_chain/fresh.py": "06cb192135a393cae1de20a0a9e27d867cea1d1e77938a3535398a2eaef01675",
+    "tests/fixtures/repository_git_chain/whole.py": "c608bd49bf894f7549092de493d4a232132c82068d485eccb0d82955e8be6513",
+    "tests/fixtures/repository_git_current/manifest.json": "51fc74a6d6376e11412bd74c49637b34a38c797c5935c139ad6216d031be7f6f",
+    "tests/fixtures/repository_git_deadline/owned.py": "5462d3e6df8fa6d72c08b4ad6f7911a7ce097b5e3a3adcf2b4a6d237f2d50067",
+    "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
+    "tests/original_repository_git_fresh_engine.py": "2d62485a79d0d65a97810dcd694e0f32d71bc2d5e6f51a0263e7b97cf0813d86",
+    "tests/pieces.json": "e668c86309929c76aa964b740d547e4d9fb56e01721617d1acd48ad2e4b02741",
+    "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
+  },
+  "version": 1
+}

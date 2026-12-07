@@ -1,0 +1,170 @@
+"""Separate physical seams only; no composed workflow or complete-chain credit."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cf_workflows import admission
+from tests.fixtures.repository_git_chain import binding, chain
+from tests.fixtures.repository_git_deadline import owned
+from tests import test_repository_commit_engine as repository
+from tests.test_installed_dispatch_engine import snapshot
+
+
+class ChainControls(unittest.TestCase):
+    def test_complete_chain_requires_every_current_birth_parent_and_session_edge(self):
+        rows = {'owner': (10, 2, 10, 10, 20, 1000), 'cli': (30, 10, 30, 30, 40, 1000),
+            'guardian': (50, 30, 50, 50, 60, 1000), 'dispatcher': (70, 50, 70, 50, 80, 1000),
+            'reader': (90, 70, 90, 90, 100, 1000), 'git': (110, 90, 90, 90, 120, 1000)}
+        check = lambda value: chain.verify_full_chain(value, original_owner=rows['owner'], original_cli=rows['cli'])
+        check(rows)
+        for kind in rows:
+            changed = copy.deepcopy(rows); changed.pop(kind)
+            with self.subTest(missing=kind), self.assertRaises(ValueError): check(changed)
+        for kind in ('cli', 'guardian', 'dispatcher', 'reader', 'git'):
+            for field, value in [(1, 999), (2, 999), (3, 999), (4, 1), (5, 999), (0, True)]:
+                changed = copy.deepcopy(rows); row = list(changed[kind]); row[field] = value; changed[kind] = tuple(row)
+                with self.subTest(kind=kind, field=field), self.assertRaises(ValueError): check(changed)
+        # Separately observed real seams cannot be joined across unrelated calls.
+        foreign = copy.deepcopy(rows); foreign['reader'] = (90, 777, 90, 90, 100, 1000)
+        with self.assertRaises(ValueError): check(foreign)
+        stale = copy.deepcopy(rows); stale['cli'] = (30, 10, 30, 30, 39, 1000)
+        with self.assertRaises(ValueError): check(stale)
+
+    def test_guardian_and_isolated_python_vectors_are_the_exact_closed_a039_shape(self):
+        python, cli, runner = '/exact/python', '/exact/cli', 'closed source\n'
+        dispatcher = [python, '-I', '-S', '-B', '-c', runner, '123']
+        guardian = [cli, '__agent_workflow_guardian_v1', '3', '--', *dispatcher]
+        self.assertTrue(chain.dispatcher_argv(dispatcher, python, runner))
+        self.assertTrue(chain.guardian_argv(guardian, cli, python, runner))
+        for index, value in [(0, '/foreign'), (1, '--other'), (2, '4'), (3, '--cleanup'),
+                             (4, '/foreign-python'), (9, 'foreign source'), (10, '0')]:
+            changed = guardian.copy(); changed[index] = value
+            with self.subTest(index=index): self.assertFalse(chain.guardian_argv(changed, cli, python, runner))
+        self.assertFalse(chain.guardian_argv(guardian + ['unexpected'], cli, python, runner))
+
+    def test_source_drift_refuses_and_frozen_launch_sources_preserve_actual_guardian_edge(self):
+        value = binding.manifest()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); (root / 'source.py').write_bytes(b'original')
+            expected = {'source.py': hashlib.sha256(b'original').hexdigest()}
+            self.assertEqual(binding.source_bytes(root, expected), {'source.py': b'original'})
+            (root / 'source.py').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'launch source changed'):
+                binding.source_bytes(root, expected)
+        self.assertEqual(value['engine_tuple']['sha256'], '63106c4c9e2f2aa74490f487ef658c95055bd74080d2e32cf749fc333a062dcb')
+        self.assertEqual(value['whole_chain_runtime_qualified'], False)
+
+    def test_full_retained_tuple_and_actual_generated_host_close_without_running_a_builder(self):
+        value = binding.manifest()
+        with tempfile.TemporaryDirectory() as temporary:
+            exact = value['engine_tuple']
+            environment = {'CF_REPOSITORY_CHAIN_ARTIFACTS': temporary,
+                'CF_PLAN_ENGINE': exact['cli'], 'CF_MAIN_CONTROLLER': exact['controller'],
+                'CF_MAIN_CONTROLLER_RECEIPT_SHA256': exact['controller_receipt_sha256']}
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('source fit cannot execute')):
+                result = binding.inputs(environment)
+                self.assertEqual(result[0], value)
+                self.assertTrue((result[3] / '.codex-plugin/plugin.json').is_file())
+                self.assertFalse((result[3] / '.claude-plugin').exists())
+                self.assertEqual(hashlib.sha256(result[4].encode()).hexdigest(),
+                    value['engine_sources']['pkg/plugins/dispatcher_runner.py'])
+                with self.assertRaisesRegex(ValueError, 'executable differs'):
+                    binding.inputs({**environment, 'CF_PLAN_ENGINE': sys.executable})
+
+
+@unittest.skipUnless(os.environ.get('CF_REPOSITORY_CHAIN_COMPONENT') == binding.PROFILE and
+                     os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_MAIN_CONTROLLER'),
+                     'separate exact-a039 finite inspection prefix approval required')
+class ActualCLIPrefix(unittest.TestCase):
+    workspace = repository.RepositoryCommitEngine.workspace
+
+    def setUp(self):
+        self.chain_binding, expected, artifacts, self.installed_package, self.runner = binding.inputs(os.environ)
+        with patch.dict(os.environ, {'CF_REPOSITORY_COMMIT_ARTIFACTS': str(artifacts)}):
+            repository.RepositoryCommitEngine.setUp(self)
+
+    def test_exact_cli_guardian_isolated_dispatcher_prefix_without_workflow_start(self):
+        installed = self.installed_package; before_package = snapshot(installed)
+        workspace, _ = self.workspace('codex', installed); before_repo = snapshot(workspace)
+        request = {'inputs': {'schema_version': 1, 'kind': 'cf-workflows-admission', 'phase': 'inspect',
+            'request': {'repository': 'github.com/fixture/repository', 'logical_run': 'physical_prefix_inspection',
+                'instructions': 'Describe only my local changes.'},
+            'deployment': {'controller': {'run-timeout': '3m'}, 'execution': {'mode': 'container',
+                'image': 'ghcr.io/fixture/helper@sha256:' + 'a' * 64},
+                'agents': {'selected': {'provider': admission.CODEX_PROVIDER, 'sandbox': 'read-only'}}},
+            'configuration': None}}
+        request_file = self.base / 'fixed inspect request.json'; request_file.write_text(json.dumps(request))
+        request_before = request_file.read_bytes()
+        original_end = owned.now() + 180_000_000_000
+        shorter_end = min(original_end, owned.now() + 2_000_000_000)
+        argv = [self.cli, 'plugin', 'dispatch', '--plugin-root', str(installed), '--workspace', str(workspace),
+            '--request-id', 'repository-physical-prefix-inspection', '--request-file', str(request_file),
+            '--caller-end-monotonic-ns', str(shorter_end), 'dk-commit-message']
+        protected = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])
+        protected_fd = owned.pidfd(protected.pid)
+        process = None; observer = None; own_fd = None
+        try:
+            # The same binary cannot be substituted by an unrelated Python task.
+            with self.assertRaises(ValueError):
+                chain.Prefix(protected, argv, cli=self.cli, python=sys.executable, runner=self.runner, end_ns=shorter_end)
+            process = subprocess.Popen(argv, cwd=workspace, env=self.environment, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, start_new_session=True)
+            own_fd = owned.pidfd(process.pid)
+            observer = chain.Prefix(process, argv, cli=self.cli, python=sys.executable, runner=self.runner, end_ns=shorter_end)
+            observer.start()
+            try:
+                stdout, stderr = process.communicate(timeout=max(0, (shorter_end - owned.now()) / 1e9))
+            except subprocess.TimeoutExpired as error:
+                (self.base / 'actual-prefix-command.json').write_text(json.dumps({'argv': argv,
+                    'returncode': process.poll(), 'timeout': True,
+                    'stdout': (error.stdout or b'').decode(errors='replace'),
+                    'stderr': (error.stderr or b'').decode(errors='replace'),
+                    'original_end_ns': original_end, 'shorter_end_ns': shorter_end,
+                    'observed_rows': observer.rows, 'observer_errors': observer.errors}, indent=2))
+                raise
+            (self.base / 'actual-prefix-command.json').write_text(json.dumps({'argv': argv,
+                'returncode': process.returncode, 'stdout': stdout.decode(), 'stderr': stderr.decode(),
+                'original_end_ns': original_end, 'shorter_end_ns': shorter_end}, indent=2))
+            self.assertEqual(process.returncode, 0, stdout + stderr)
+            result = json.loads(stdout)
+            self.assertEqual(result['target_execution'], 'not_requested', result)
+            self.assertNotIn('run_id', result)
+            facts = observer.finish()
+            self.assertFalse(owned.exited(protected_fd)); self.assertIsNone(protected.poll())
+            self.assertEqual(snapshot(installed), before_package)
+            self.assertEqual(snapshot(workspace), before_repo)
+            self.assertEqual(request_file.read_bytes(), request_before)
+            self.assertFalse((workspace / '.agent-workflow').exists())
+            self.assertFalse((workspace / '.git/cf-fixture/native.jsonl').exists())
+            self.assertFalse(self.forbidden.exists())
+            value = {'version': 1, 'scope': 'actual a039 CLI/guardian/isolatedPython inspection prefix only',
+                'original_end_ns': original_end, 'shorter_end_ns': shorter_end, 'observation': facts,
+                'request_sha256': hashlib.sha256(request_before).hexdigest(), 'result': result,
+                'package_unchanged': True, 'workspace_unchanged': True, 'controller_or_provider_started': False,
+                'reader_or_whole_chain_observed': False, 'generated_workflow_qualified': False}
+            (self.base / 'prefix-qualification.json').write_text(json.dumps(value, indent=2) + '\n')
+            binding.inputs(os.environ)
+        finally:
+            if observer is not None:
+                (self.base / 'actual-prefix-observation.json').write_text(json.dumps({
+                    'rows': observer.rows, 'errors': observer.errors,
+                    'pidfds_exited': {kind: owned.exited(fd) for kind, fd in observer.handles.items()},
+                    'observed_end_ns': owned.now(), 'shorter_end_ns': shorter_end,
+                    'observer_sent_signals': False, 'whole_chain_qualified': False}, indent=2))
+            if process is not None and process.poll() is None:
+                if own_fd is not None and not owned.exited(own_fd):
+                    owned._syscall(424, __import__('ctypes').c_int(own_fd), __import__('ctypes').c_int(9),
+                        __import__('ctypes').c_void_p(), __import__('ctypes').c_uint(0))
+                process.wait(timeout=1)
+            if observer is not None: observer.close()
+            if own_fd is not None: os.close(own_fd)
+            os.close(protected_fd)
+            if protected.poll() is None: protected.terminate()
+            protected.wait(timeout=1)
