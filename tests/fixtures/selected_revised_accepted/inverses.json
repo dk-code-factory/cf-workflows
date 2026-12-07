@@ -20,6 +20,6 @@
     "cf_workflows/admission.py": "e30f845ec9789369f720d1765ebf43d2d59a4d1ebfa51f4ef0f0730c300aeafc",
     "cf_workflows/skill_installation.py": "b4cd2dd4fdfd60c8fb7a74e0ca74b6d7411c920994a48fdff8cbe8b479db027f",
     "cf_workflows/installed_selected_state.py": "a1629d50e8ce4fc00ad1d95a020742e06d83ca64de53e38fccca85176e5cb7fc",
-    "cf_workflows/derived_package.py": "a22613c66d993e6ccd00a58814955810c21bda88b3d2b177b82d2d4558b84790"
+    "cf_workflows/derived_package.py": "512a67f911aaa684202ddbe9d61bb34e964023ef4e1a05d120d4ec5cd6d6656e"
   }
 }
