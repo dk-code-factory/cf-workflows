@@ -1,0 +1,115 @@
+{
+  "engine": {
+    "arch": "amd64",
+    "commit": "4e162b2b2f6954e79e616fda516a5dc030827089",
+    "dirty": "false",
+    "go": "go1.27.3",
+    "os": "linux",
+    "source_fingerprint": "b5b25ca5b757a83a3d1fa0db2297e51917f4d41d02a83de38b31e36b291c57fa",
+    "version": "0.2.20"
+  },
+  "format": "cf-preferences-update-stock-binding-v1",
+  "inputs": {
+    "cli": {
+      "gid": 1000,
+      "mode": 365,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/build/bin/agent-workflow",
+      "sha256": "5f8547d10c0a8dd9def3cfe48443b2609d8e66b51016a728dd02ba5db229c6aa",
+      "size": 35257308,
+      "uid": 1000
+    },
+    "common_returncode": {
+      "gid": 1000,
+      "mode": 420,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/execution/common/return-code.json",
+      "sha256": "960cf15bdcb3c83f837472a63c13acd71f4e3b6d09fde33df607ac1e9db564c8",
+      "size": 443,
+      "uid": 1000
+    },
+    "completed": {
+      "gid": 1000,
+      "mode": 420,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/completed.json",
+      "sha256": "cf0fe73f3cc583246c983ca69c2e17c4a8423e1fb80a9d757b977a2925a7e54f",
+      "size": 293,
+      "uid": 1000
+    },
+    "independent_review": {
+      "gid": 1000,
+      "mode": 384,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-support-current-common-six-output-review-20261207/review.json",
+      "sha256": "30bb6b17fd04ee49f1239ab293074406b2043e46f32f82140bb3f59278613e67",
+      "size": 3003,
+      "uid": 1000
+    },
+    "output_packet": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-output-audit-20261207/packet.json",
+      "sha256": "c24cce7b48a12366c1c1795c3cd36aea15bd75d697cccf9659d1f09455a0498b",
+      "size": 6279,
+      "uid": 1000
+    },
+    "output_verification": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-output-audit-20261207/verification.json",
+      "sha256": "f8c5827bec953ec0411464e3fb078e7e4abc53961c62636c47b15f0d468d180c",
+      "size": 16557,
+      "uid": 1000
+    },
+    "receipt": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/build/bin/agent-workflow.json",
+      "sha256": "ff52f68de40ca8d45eb0d66b5ca219f94e960512774bab22f2f85dc376c7587d",
+      "size": 1337,
+      "uid": 1000
+    },
+    "source_archive": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/inputs/engine-source.tar",
+      "sha256": "bb3172b44d9f0f51bf6b0669186a59e0a3d82b957d8447f60ac0bc3ddfe46cc5",
+      "size": 16680960,
+      "uid": 1000
+    },
+    "source_inventory": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/inputs/engine-source-files.json",
+      "sha256": "29afcbc6f4dd3fe5063404a9331edf5c90c3ad9f1b76572962b0657c8730b9aa",
+      "size": 561377,
+      "uid": 1000
+    },
+    "tuple": {
+      "gid": 1000,
+      "mode": 292,
+      "nlink": 1,
+      "path": "/extra/dkropachev/tmp/cf-engine-current-common-six-bound-proposal-20261207/six-artifact-tuple.json",
+      "sha256": "647472ba66eb173880ad2ffd7640e004cb873c18a2c3f8a81dc772c1fd47ffbe",
+      "size": 6226,
+      "uid": 1000
+    }
+  },
+  "release_qualified": false,
+  "runtime_approved": false,
+  "runtime_qualified": false,
+  "source": {
+    "archive_sha256": "bb3172b44d9f0f51bf6b0669186a59e0a3d82b957d8447f60ac0bc3ddfe46cc5",
+    "commit": "4e162b2b2f6954e79e616fda516a5dc030827089",
+    "files": 1650,
+    "fingerprint": "b5b25ca5b757a83a3d1fa0db2297e51917f4d41d02a83de38b31e36b291c57fa",
+    "inventory_sha256": "29afcbc6f4dd3fe5063404a9331edf5c90c3ad9f1b76572962b0657c8730b9aa",
+    "tree": "49e6bad1b9e0c641f65ce7e1442940d9a2b2c589"
+  }
+}
