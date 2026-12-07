@@ -307,6 +307,14 @@ def validate(catalog, tests):
             'unsupported catalog schema_version')
     pieces = catalog['pieces']
     require(isinstance(pieces, list) and bool(pieces), 'catalog needs at least one piece')
+    # A selector names one concrete method or its immediate class, never a
+    # module prefix. Preserve source order for overlap and tier diagnostics.
+    by_selector = {}
+    for test in tests:
+        by_selector.setdefault(test, []).append(test)
+        parent = test.rsplit('.', 1)[0]
+        if parent != test:
+            by_selector.setdefault(parent, []).append(test)
     ids, covered, selectors = set(), {}, set()
     for piece in pieces:
         require(isinstance(piece, dict) and set(piece) == FIELDS, 'invalid piece fields')
@@ -326,7 +334,7 @@ def validate(catalog, tests):
             selector = _canonical(selector)
             require(selector not in selectors, f'duplicate selector: {selector}')
             selectors.add(selector)
-            matches = [test for test in tests if test == selector or test.rsplit('.', 1)[0] == selector]
+            matches = by_selector.get(selector, [])
             require(matches, f'{name}: missing selector: {selector}')
             for test in matches:
                 require(test not in covered, f'test covered twice: {test}')
