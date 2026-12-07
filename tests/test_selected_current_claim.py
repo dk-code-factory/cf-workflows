@@ -319,7 +319,7 @@ class CurrentClaim(unittest.TestCase):
         self.assertTrue(result.reentry); self.assertEqual(self.rc.strict_json(result.record_json)['result'], committed[0])
         self.assertEqual(before, {t: self.rows(t) for t in before})
 
-    def checkpoint_plan_observation(self, injury):
+    def checkpoint_plan_observation(self, injury, *, old_extra=False):
         self.setup_current(); value = self.claim()
         path = self.core.state_directory(self.f.repo) / self.inputs['plan']
         raw = path.read_bytes(); kernel = self.original._checkpoint_context
@@ -340,16 +340,16 @@ class CurrentClaim(unittest.TestCase):
             return kernel(context, port, root, plan, inputs)
         try:
             rpc, changed = observe(injury)
-            with patch.object(self.original, '_checkpoint_context', side_effect=old_extra_read):
-                with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint(rpc)
+            if old_extra:
+                with patch.object(self.original, '_checkpoint_context', side_effect=old_extra_read):
+                    with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint(rpc)
+            else:
+                with patch.object(self.original.app, 'prepare_claim', side_effect=AssertionError('checkpoint app')), \
+                        patch.object(self.core.Ledger, 'reserve', side_effect=AssertionError('checkpoint reserve')):
+                    result = self.checkpoint(rpc)
+                self.assertTrue(result.reentry)
+                self.assertEqual(result.record_json, value.record_json)
             self.assertTrue(changed)
-            path.write_bytes(raw)
-            rpc, changed = observe(injury)
-            with patch.object(self.original.app, 'prepare_claim', side_effect=AssertionError('checkpoint app')), \
-                    patch.object(self.core.Ledger, 'reserve', side_effect=AssertionError('checkpoint reserve')):
-                result = self.checkpoint(rpc)
-            self.assertTrue(changed); self.assertTrue(result.reentry)
-            self.assertEqual(result.record_json, value.record_json)
             self.assertEqual(before, {t: self.rows(t) for t in before})
         finally: path.write_bytes(raw)
 
@@ -358,6 +358,12 @@ class CurrentClaim(unittest.TestCase):
 
     def test_checkpoint_keeps_validated_plan_when_source_observation_replaces_plan_file(self):
         self.checkpoint_plan_observation('replace')
+
+    def test_old_extra_plan_read_refuses_when_source_observation_removes_plan_file(self):
+        self.checkpoint_plan_observation('remove', old_extra=True)
+
+    def test_old_extra_plan_read_refuses_when_source_observation_replaces_plan_file(self):
+        self.checkpoint_plan_observation('replace', old_extra=True)
 
     def test_legitimate_owner_restore_retains_original_current_receipt_bytes(self):
         self.setup_current(); value = self.claim()
@@ -384,9 +390,19 @@ class CurrentClaim(unittest.TestCase):
     def test_partial_or_legacy_receipt_namespace_refuses_without_repair(self):
         self.setup_current(); self.claim(); before = self.rows('reservations')
         self.ledger.db.execute("UPDATE operations SET kind='selected-claim-source-v1'")
+        original = self.rows('operations')
         with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint()
+        self.assertEqual(self.rows('operations'), original); self.assertEqual(self.rows('reservations'), before)
+
+    def test_missing_current_receipt_checkpoint_refuses_without_repair(self):
+        self.setup_current(); self.claim(); before = self.rows('reservations')
         self.ledger.db.execute('DELETE FROM operations')
         with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint()
+        self.assertEqual(self.rows('operations'), []); self.assertEqual(self.rows('reservations'), before)
+
+    def test_missing_current_receipt_claim_refuses_without_repair(self):
+        self.setup_current(); self.claim(); before = self.rows('reservations')
+        self.ledger.db.execute('DELETE FROM operations')
         with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
         self.assertEqual(self.rows('operations'), []); self.assertEqual(self.rows('reservations'), before)
 

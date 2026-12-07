@@ -15296,6 +15296,42 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-old-extra-plan-read-refuses-when-source-observation-removes-plan-file",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_old_extra_plan_read_refuses_when_source_observation_removes_plan_file"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-old-extra-plan-read-refuses-when-source-observation-replaces-plan-file",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_old_extra_plan_read_refuses_when_source_observation_replaces_plan_file"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-missing-current-receipt-checkpoint-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_missing_current_receipt_checkpoint_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-claim-missing-current-receipt-claim-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_claim.CurrentClaim.test_missing_current_receipt_claim_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
