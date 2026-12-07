@@ -2066,7 +2066,7 @@ def _admit(request, configuration, invocation, deployment, roles, roots, transpo
     return _finish(prepared, capability_record)
 
 
-def _finish(prepared, capability_record):
+def _preparation_data(prepared, capability_record):
     scopes = prepared['scopes']
     original = prepared['original']
     config = prepared['config']
@@ -2164,6 +2164,13 @@ def _finish(prepared, capability_record):
             for entry in tasks if 'agent' in entry]
     require(len(canonical(admission_input)) <= MAX_ADMISSION_INPUT, 'admission_input', 'exceeds byte bound')
     snapshot['admission_input_digest'] = digest(admission_input)
+    return snapshot, admission_input, request_id, context_digest, resource_digest, capability_digest
+
+
+def _finish(prepared, capability_record):
+    snapshot, admission_input, request_id, context_digest, resource_digest, capability_digest = _preparation_data(prepared, capability_record)
+    custom = prepared['custom']
+    semantic_required = prepared['semantic_required']
     result = {
         'structural': 'accepted',
         'semantic': 'blocked' if semantic_required else None,

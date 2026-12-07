@@ -438,27 +438,10 @@ class SemanticTransport(EngineTransport):
 
     def _validator_result(self, task, session, report, run):
         result = self._session_result(session, run['run_id'])
-        if (not isinstance(result, dict) or result.get('version') != 1 or
-                result.get('plan_identity') != session['expected_identity'] or
-                result.get('session', {}).get('run_id') != run['run_id']):
-            raise BindingError('validator result belongs to another original session')
-        if result.get('ready') is not True:
-            status = result['session'].get('status')
-            if status not in ('queued', 'running', 'waiting'):
-                raise BindingError('original validator is ' + str(status))
-            raise semantic.SessionPending('waiting', {'phase': 'validator', 'run_id': run['run_id']})
-        occurrence = report['occurrences'][0]
-        if result.get('definition_sha256') != occurrence['definition_sha256'] or result.get('model') != occurrence['effective_controls']['model']:
-            raise BindingError('validator definition or model differs from the admitted occurrence')
-        policy = result.get('policy')
+        policy = _validator_result_header(session, report, run, result)
         semantic.check_tool_policy(policy, result.get('agent'), task)
-        if result.get('task_attempt_id') != policy['task_attempt_id'] or result.get('invocation_id') != policy['invocation_id']:
-            raise BindingError('validator result and policy attempt identities differ')
-        return {'result_ref': self._result_reference(session, result),
-                'output': result.get('structured'), 'observation': {
-                    'session_id': result['agent'], 'agent': task['agent'], 'role': admission.VALIDATOR_ROLE,
-                    'definition_sha256': admission.BOOTSTRAP_SHA256, 'skills_loaded': [],
-                    'operations': None, 'tool_policy': policy}}
+        _validator_result_attempt(result, policy)
+        return _validator_result_observation(task, result, self._result_reference(session, result), policy)
 
     def _read_slot(self, slot):
         session = slot['session']
@@ -558,3 +541,33 @@ class SemanticTransport(EngineTransport):
         if len(waiting) != 1:
             raise BindingError('question did not open exactly one pending gate')
         return {'gate_id': waiting[0]['gate_id']}
+
+
+def _validator_result_header(session, report, run, result):
+    if (not isinstance(result, dict) or result.get('version') != 1 or
+            result.get('plan_identity') != session['expected_identity'] or
+            result.get('session', {}).get('run_id') != run['run_id']):
+        raise BindingError('validator result belongs to another original session')
+    if result.get('ready') is not True:
+        status = result['session'].get('status')
+        if status not in ('queued', 'running', 'waiting'):
+            raise BindingError('original validator is ' + str(status))
+        raise semantic.SessionPending('waiting', {'phase': 'validator', 'run_id': run['run_id']})
+    occurrence = report['occurrences'][0]
+    if result.get('definition_sha256') != occurrence['definition_sha256'] or result.get('model') != occurrence['effective_controls']['model']:
+        raise BindingError('validator definition or model differs from the admitted occurrence')
+    policy = result.get('policy')
+    return policy
+
+
+def _validator_result_attempt(result, policy):
+    if result.get('task_attempt_id') != policy['task_attempt_id'] or result.get('invocation_id') != policy['invocation_id']:
+        raise BindingError('validator result and policy attempt identities differ')
+
+
+def _validator_result_observation(task, result, reference, policy):
+    return {'result_ref': reference,
+            'output': result.get('structured'), 'observation': {
+                'session_id': result['agent'], 'agent': task['agent'], 'role': admission.VALIDATOR_ROLE,
+                'definition_sha256': admission.BOOTSTRAP_SHA256, 'skills_loaded': [],
+                'operations': None, 'tool_policy': policy}}

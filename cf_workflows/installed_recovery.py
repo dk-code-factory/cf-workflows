@@ -28,15 +28,17 @@ FILES = {'installed_outer': ROOT + r'/outer-request\.json',
          'installed_selected_proposal':ROOT+r'/selected-proposals/[0-9a-f]{64}\.json',
          'installed_selected_preparation':ROOT+r'/selected-preparations/[0-9a-f]{64}\.json',
          'installed_selected_semantic':ROOT+r'/selected-semantic/[0-9a-f]{64}\.json',
-         'installed_selected_blob':ROOT+r'/selected-preparation-blobs/[0-9a-f]{64}'}
+         'installed_selected_blob':ROOT+r'/selected-preparation-blobs/[0-9a-f]{64}',
+         'installed_selected_ledger_plan':ROOT+r'/selected-ledger-plans/[0-9a-f]{64}\.json',
+         'installed_selected_ledger_reservation':ROOT+r'/selected-ledger-plans/[0-9a-f]{64}\.reserved'}
 LOCK = re.compile(ROOT + r'/(?:outer-request\.lock|semantic/index\.lock|'
-                  r'(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic)/[0-9a-f]{64}\.lock|'
+                  r'(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-ledger-plans)/[0-9a-f]{64}\.lock|'
                   r'selected-preparation-blobs/pool\.lock)')
-STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs)/\.pending-[^/]+|'
+STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans)/\.pending-[^/]+|'
                      r'(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?)')
 STAGING_DIRECTORY = re.compile(ROOT + r'/(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?')
 SIDECAR = re.compile(STORE + r'-(?:journal|wal|shm)')
-DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs)|'
+DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans)|'
                        + PACKAGE + r'(?:/.*)?|' + SELECTED + r'(?:/.*)?')
 
 
@@ -203,7 +205,7 @@ def audit(root, *, archive=False, issue_namespaces=None):
             identity = record['binding']['identity']
         references.append((key, identity['digest'], owned))
         workflow_identities[key] = identity
-    original_scope,selected,has_selected=installed_selected_state.audit(root,original_scope,archive=archive)
+    original_scope,selected_receipts,has_selected=installed_selected_state.audit(root,original_scope,archive=archive)
     path = root / 'semantic/sessions.sqlite3'
     if path.exists():
         # Foreign WAL state is not this rollback-journal v1 contract.
@@ -212,7 +214,7 @@ def audit(root, *, archive=False, issue_namespaces=None):
         if header[:16] != b'SQLite format 3\0' or header[18:20] != b'\x01\x01':
             raise ValueError('semantic index needs supported rollback-journal recovery')
         with contextlib.closing(sqlite3.connect(path.absolute().as_uri() + '?mode=ro', uri=True)) as database:
-            original_scope, more = index(database, root, original_scope, selected if has_selected else None)
+            original_scope, more = index(database, root, original_scope, selected_receipts if has_selected else None)
             references.extend(more)
     if original_scope is not None and request_key(original_scope) != root.name:
         raise ValueError('request namespace differs from original scope')
@@ -286,6 +288,9 @@ def audit(root, *, archive=False, issue_namespaces=None):
                     (('name', 'name'), ('version', 'version'), ('engine-version', 'engine_version')))):
             raise ValueError('original package workflow differs from receipt')
 
+    from . import selected_ledger_recovery
+    selected_ledger_recovery.audit(root, original_scope, selected_receipts, archive=archive)
+
 
 @contextlib.contextmanager
 def locks(home):
@@ -302,7 +307,7 @@ def locks(home):
                 continue  # The state audit will reject an unknown request path.
             candidates.extend((root / 'outer-request.lock', root / 'semantic/index.lock'))
             for name in ('semantic', 'sessions', 'packages', 'workflows','selected-targets','selected-proposals',
-                         'selected-preparations','selected-semantic','selected-preparation-blobs'):
+                         'selected-preparations','selected-semantic','selected-preparation-blobs','selected-ledger-plans'):
                 container = root / name
                 dk_pr_fix._state_directory_chain(container)
                 if name != 'semantic':
@@ -319,6 +324,9 @@ def locks(home):
             info = os.fstat(descriptor)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size:
                 raise ValueError('installed lock must be an empty regular file without hard links')
+            if path.parent.name == 'selected-ledger-plans' and (info.st_uid != os.getuid() or
+                    stat.S_IMODE(info.st_mode) != 0o600):
+                raise ValueError('original planning lock must remain private and owned')
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:

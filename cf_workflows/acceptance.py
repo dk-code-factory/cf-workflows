@@ -70,7 +70,10 @@ def closure(keys, configured):
 
 def context(admitted):
     """Bindings shared by every unit of one admitted proposal."""
-    data, snapshot = admitted['admission_input'], admitted['snapshot']
+    return _context_data(admitted['admission_input'], admitted['snapshot'], admitted['admission']['capability_digest'])
+
+
+def _context_data(data, snapshot, capability_digest):
     return {
         'request': digest(data['request']),
         'policy': digest({
@@ -79,7 +82,7 @@ def context(admitted):
             'permissions': {action: {key: value for key, value in entry.items() if key != 'source'}
                             for action, entry in data['permissions'].items()}}),
         'guidance': digest(snapshot['resources']['guidance']),
-        'capabilities': admitted['admission']['capability_digest'],
+        'capabilities': capability_digest,
         'validator': digest({'role': admission.VALIDATOR_ROLE, 'definition_sha256': admission.BOOTSTRAP_SHA256,
                              'scheme': SCHEME, 'contract': 1}),
     }
@@ -87,10 +90,13 @@ def context(admitted):
 
 def units(admitted):
     """Acceptance units of a proposal with custom inputs, in a deterministic order."""
-    data, snapshot = admitted['admission_input'], admitted['snapshot']
+    return _units_data(admitted['admission_input'], admitted['snapshot'], admitted['admission']['capability_digest'])
+
+
+def _units_data(data, snapshot, capability_digest):
     configured = snapshot['resources']['configured']
     roles = snapshot['resources']['roles']
-    shared = context(admitted)
+    shared = _context_data(data, snapshot, capability_digest)
 
     def adapter(name):
         definition = {key: value for key, value in snapshot['adapters'][name].items() if key != 'custom'}

@@ -16,6 +16,10 @@ def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def fixture(module,*,derivative=False):
     original_parent=module.PROFILE.parent
     profile=copy.deepcopy(json.loads(module.PROFILE.read_bytes()))
+    if not derivative:
+        # Only the temporary UNIT profile follows current source bytes. Keep
+        # its original membership so the unchanged reader still rejects gaps.
+        profile['source_files']={name:sha(module.SOURCE/name)for name in profile['source_files']}
     # Deny all original retained artifact paths independently of replacement.
     # A later descriptor accidentally escaping the temp fixture must fail here,
     # even on the developer machine where the genuine binary actually exists.

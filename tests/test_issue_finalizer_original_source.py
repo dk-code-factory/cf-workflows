@@ -64,6 +64,14 @@ class Source(unittest.TestCase):
                 'binary_sha256','compiler','flags','environment_sha256'})
             self.assertFalse(profile['runtime_execution_authorized'])
             self.assertEqual(profile['public_disposal'],'held-unregistered')
+            self.assertEqual(set(profile['source_files']),set(retained['source_files']))
+            self.assertEqual(set(profile['source_files']),set(artifacts.SOURCES))
+            self.assertEqual(profile['source_files'],
+                {name:scripted.sha(artifacts.SOURCE/name)for name in artifacts.SOURCES})
+            stale=copy.deepcopy(expected);stale['source_files']['cf_workflows/recovery.py']='0'*64
+            with patch.object(artifacts,'PROFILE',SimpleNamespace(read_bytes=lambda:json.dumps(stale).encode())),\
+                 self.assertRaisesRegex(ValueError,'^original I3 current source differs$'):
+                artifacts.require_artifacts()
             # Exercise both an escaped descriptor through the real reader and
             # direct metadata inspection of the genuine retained controller.
             bad=copy.deepcopy(expected);bad['common_artifacts']['cli']=retained['common_artifacts']['cli']
