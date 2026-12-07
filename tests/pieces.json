@@ -9216,7 +9216,7 @@
       "id": "audience-operation-current-snapshot-once",
       "tier": "unit",
       "selectors": [
-        "test_audience_operation_current.AudienceOperationCurrent"
+        "test_audience_operation_current.AudienceOperationCurrent.test_actual_audience_claim_captures_once_and_source_and_assignment_share_same_snapshot"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -12835,6 +12835,78 @@
       "tier": "unit",
       "selectors": [
         "test_selected_mounted_inputs.SelectedMountedInputs.test_legacy_selected_and_source_reader_blobs_are_exact_originals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-actual-audience-native-accept-captures-once-and-next-callback-captures-again",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_actual_audience_native_accept_captures_once_and_next_callback_captures_again"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-changed-local-source-before-next-callback-refuses-original-native-report",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_changed_local_source_before_next_callback_refuses_original_native_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-foreign-source-and-original-intent-identity-are-still-checked",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_foreign_source_and_original_intent_identity_are_still_checked"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-next-native-callback-observes-changed-source-and-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_next_native_callback_observes_changed_source_and_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-non-audience-and-default-direct-audience-calls-remain-fresh",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_non_audience_and_default_direct_audience_calls_remain_fresh"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-plain-task-cannot-consume-internal-audience-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_plain_task_cannot_consume_internal_audience_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-task-dependent-snapshot-context-keeps-separate-fresh-captures",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_task_dependent_snapshot_context_keeps_separate_fresh_captures"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-wrong-native-agent-and-forged-report-never-gain-coverage",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_wrong_native_agent_and_forged_report_never_gain_coverage"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
