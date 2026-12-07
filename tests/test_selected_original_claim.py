@@ -9,6 +9,7 @@ import importlib
 import os
 from pathlib import Path
 import sqlite3
+import time
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,22 @@ from test_selected_mounted_inputs import SelectedMountedInputs
 from test_dk_pr_fix import git
 from test_native_control_projection import ProjectionSource
 from test_controlled_runtime import ControlledReader
+import test_controlled_runtime
+
+
+class ScriptedClaimClock:
+    """Only UNIT logical time; outer piece and command supervision stay real."""
+    def __init__(self):
+        self.now_ns = time.monotonic_ns()
+
+    def monotonic(self):
+        return self.now_ns / 1_000_000_000
+
+    def monotonic_ns(self):
+        return self.now_ns
+
+    def __getattr__(self, name):
+        return getattr(time, name)
 
 
 class SelectedOriginalClaim(unittest.TestCase):
@@ -33,6 +50,16 @@ class SelectedOriginalClaim(unittest.TestCase):
         f.rc = f.module.rc
         f.consumer = importlib.import_module(controls.__package__ + '.selected_mounted_inputs')
         f.reader = f.consumer.mount
+        # These controls script RPC and mount acquisition. Give their data/SQL
+        # observations one paired clock, preserving the existing 5s carrier
+        # and 2s derived end. CI scheduling time is not native runtime evidence.
+        self.clock = ScriptedClaimClock()
+        for module in (f.rc, test_controlled_runtime,
+                       importlib.import_module(controls.__package__ + '.capture'),
+                       importlib.import_module(controls.__package__ + '.core'),
+                       importlib.import_module(controls.__package__ + '.issue_deadline')):
+            clock_patch = patch.object(module, 'time', self.clock)
+            clock_patch.start(); self.addCleanup(clock_patch.stop)
         self.port = ControlledReader.port(f)
         self.module = importlib.import_module(controls.__package__ + '.selected_claim')
         self.rc = self.module.rc; self.core = self.module.core
@@ -145,6 +172,21 @@ class SelectedOriginalClaim(unittest.TestCase):
         self.assertEqual(len(saved), 1); self.assertEqual(saved[0]['amount'], 1)
         self.ledger.db.execute('DROP TRIGGER fail_selected')
         self.claim(); self.assertEqual(self.rows('reservations'), saved)
+
+    def test_scripted_clock_expiry_inside_original_transaction_rolls_back_without_new_end(self):
+        original_end = self.port._caller_end_ns
+        ends = []
+        def expire(d, q, e):
+            value = self.rpc(d, q, e); ends.append(e)
+            if q['operation'] == 'get_current_run' and self.ledger.db.in_transaction and self.rows('operations'):
+                self.clock.now_ns = int(e * 1_000_000_000) + 1
+            return value
+        with self.assertRaises(self.rc.RuntimeUnavailable): self.claim(expire)
+        self.assertEqual(self.port._caller_end_ns, original_end)
+        self.assertEqual(len(set(ends)), 1)
+        self.assertLessEqual(ends[0], original_end / 1_000_000_000)
+        self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('review_rounds'), [])
+        self.assertEqual(self.rows('operations'), []); self.assertEqual(len(self.rows('reservations')), 1)
 
     def test_stale_owner_inside_original_claim_transaction_rolls_back_both_rows(self):
         def stale(d, q, e):

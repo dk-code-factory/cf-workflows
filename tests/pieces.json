@@ -14612,6 +14612,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-original-claim-scripted-clock-expiry-inside-original-transaction",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_original_claim.SelectedOriginalClaim.test_scripted_clock_expiry_inside_original_transaction_rolls_back_without_new_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
