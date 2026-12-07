@@ -14108,6 +14108,285 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "preferences-exact-id-update-source-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_actor_exact_saved_id_update_and_validator_original_review_subject"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_actor_refuses_foreign_record_scope_entry_and_validator_mode"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_actual_typed_update_and_CAS_keep_saved_modes_and_refuse_changed_revision"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_actual_artifact_chain_and_foreign_cli_receipt_refusal"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-5",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_constructor_source_hold_precedes_all_effects"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-6",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_owned_retention_namespace_is_private_and_never_discarded"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-7",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_retention_refuses_foreign_shape_and_nonprivate_parent"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-source-8",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.PreferencesUpdateSource.test_original_lifecycle_bounds_and_current_product_sources_are_preserved"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "installed-preferences-exact-id-update-codex",
+      "requires_engine": true,
+      "selectors": [
+        "test_preferences_update_engine.PreferencesUpdateEngine.test_codex_exact_saved_id_update_readback_and_cold_suite_restore"
+      ],
+      "tier": "e2e",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "preferences-exact-id-update-raw-command-receipt",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_source.RecordedCommandReceipt.test_real_nonzero_child_raw_return_is_retained_before_validation"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-actual-artifacts",
+      "requires_engine": true,
+      "selectors": [
+        "test_preferences_update_engine.PreferencesUpdateArtifacts.test_actual_E613_artifact_chain_is_required_without_execution"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_scripted_closed_binding_returns_actual_complete_version_shape_without_process"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_missing_foreign_optin_and_cli_refuse_without_discovery"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_actual_file_bytes_mode_links_symlink_and_foreign_expected_owner_refuse"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_receipt_and_full_version_shape_are_strict_after_rebinding_scripted_hashes"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-5",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_source_tuple_build_result_and_review_crossjoins_refuse_foreign_data"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-6",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_malformed_duplicate_and_missing_artifact_never_become_runtime_authority"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-stockbinding-7",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.StockBinding.test_actual_replacement_after_held_read_refuses_before_binding_returns"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_actual_current_qualified_dictionary_is_not_substituted"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_missing_foreign_component_or_cli_refuses_before_setup_effects"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_real_setup_checks_actual_version_then_retains_and_restores_alarm"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_setup_and_installation_inverse_and_original_exercise_identity"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-5",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_real_workspace_changes_only_strict_sdk_pair_and_package"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-6",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_actual_node_update_and_independent_review_require_current334"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-7",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_source_byte_replacement_and_original_hold_remain_refusals"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-adaptercontrols-8",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_stock_component.AdapterControls.test_actual_runner_environment_and_catalog_component_agree"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-stock-genuine-artifacts",
+      "requires_engine": true,
+      "selectors": [
+        "test_preferences_update_stock_artifacts.GenuineStockArtifact.test_actual_stock_tuple_receipt_source_and_full_version_join_without_execution"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "preferences-exact-id-update-stock-647472",
+      "requires_engine": true,
+      "selectors": [
+        "test_preferences_update_stock_engine.StockPreferencesUpdateEngine.test_codex_exact_saved_id_update_readback_and_cold_suite_restore"
+      ],
+      "tier": "component",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "preferences-update-readback-authority-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_readback.ReadbackAuthority.test_actual_CAS_readback_requires_scope_owner_and_keeps_persisted_shape"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-readback-authority-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_readback.ReadbackAuthority.test_actual_runtime_assertion_refuses_missing_foreign_or_extra_authority"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "preferences-update-readback-authority-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_preferences_update_readback.ReadbackAuthority.test_only_public_saved_assertion_changes_original_exercise"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
     }
   ]
 }
