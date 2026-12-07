@@ -15,6 +15,25 @@ from cf_workflows import derived_package, dk_pr_fix
 ROOT = Path(__file__).parents[1]
 ORIGINAL = ROOT / 'tests/fixtures/selected_inventory_original.json'
 ORIGINAL_SHA256 = 'fa15b6cc2c0e080579ec91d16f29820049817313b2a9236d0e103421a78edba5'
+PREJOIN = ROOT / 'tests/fixtures/selected_inventory_prejoin.json'
+PREJOIN_SHA256 = '5d684bda9730580a4d845f5e992783b3ac7305ba901c8f5412da044ecec64b17'
+
+
+def prejoin(module):
+    raw = PREJOIN.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != PREJOIN_SHA256:
+        raise AssertionError('exact pre-join inventory fixture differs')
+    value = json.loads(raw)
+    if (set(value) != {'version', 'source_commit', 'functions'} or value['version'] != 1 or
+            value['source_commit'] != '11e77005c76a569ea6619813f29729e5049260da'):
+        raise AssertionError('closed pre-join inventory fixture required')
+    name = Path(module.__file__).relative_to(ROOT).as_posix()
+    entry = value['functions'][name]
+    if hashlib.sha256(entry['function'].encode()).hexdigest() != entry['sha256']:
+        raise AssertionError('pre-join inventory function differs')
+    scope = dict(vars(module))
+    exec(compile(entry['function'], name + ':prejoin11e770', 'exec'), scope)
+    return scope['_files']
 
 
 def original(module):
@@ -52,6 +71,36 @@ class InventoryPaths(unittest.TestCase):
             with self.subTest(module=module.__name__, root=str(root or self.root)):
                 self.assertEqual(self.outcome(old, root or self.root), self.outcome(module._files, root or self.root))
 
+    def trace(self, function, root):
+        events = []
+        walk, lstat, opened, sha256 = os.walk, os.lstat, io.open, hashlib.sha256
+        def walking(*args, **kwargs):
+            for directory, names, leaves in walk(*args, **kwargs):
+                events.append(('walk', os.fspath(directory), tuple(names), tuple(leaves)))
+                yield directory, names, leaves
+        def stating(path, *args, **kwargs):
+            value = lstat(path, *args, **kwargs)
+            events.append(('lstat', os.fspath(path), value.st_mode, value.st_size))
+            return value
+        def hashing(raw, *args, **kwargs):
+            value = sha256(raw, *args, **kwargs)
+            events.append(('sha256', len(raw), value.hexdigest()))
+            return value
+        @contextmanager
+        def reading(path, *args, **kwargs):
+            events.append(('open', os.fspath(path), args, kwargs))
+            with opened(path, *args, **kwargs) as stream:
+                class Read:
+                    def read(inner):
+                        raw = stream.read()
+                        events.append(('read', os.fspath(path), len(raw), sha256(raw).hexdigest()))
+                        return raw
+                yield Read()
+        with patch.object(os, 'walk', walking), patch.object(os, 'lstat', stating), \
+             patch.object(io, 'open', reading), patch.object(hashlib, 'sha256', hashing):
+            value = self.outcome(function, root)
+        return value, events
+
     def tree(self):
         for name, raw, mode in [('a/deep/é space/.hidden', b'actual\x00bytes', 0o400),
                                 ('a/file', b'', 0o755), ('日本語/one', b'one', 0o640),
@@ -66,8 +115,17 @@ class InventoryPaths(unittest.TestCase):
         old = Path.cwd()
         try:
             os.chdir(self.root); self.same(Path('.')); self.same(Path('./a/..'))
+            for root in (Path('.'), './', './a/..'):
+                for module, _ in self.pairs:
+                    self.assertEqual(self.trace(prejoin(module), root), self.trace(module._files, root))
         finally:
             os.chdir(old)
+        # Exact native path strings and ordered observations must also match
+        # the immediate predecessor, including noncanonical string roots.
+        for root in (self.root, str(self.root) + '/', str(self.root) + '/./',
+                     str(self.root).replace('/tmp/', '//tmp/'), self.root / 'a' / '..'):
+            for module, _ in self.pairs:
+                self.assertEqual(self.trace(prejoin(module), root), self.trace(module._files, root))
         files, directories = derived_package._files(self.root)
         self.assertEqual(files['a/file'], (0o755, b''))
         self.assertIn('empty directory', directories)
@@ -152,6 +210,16 @@ class InventoryPaths(unittest.TestCase):
         (self.root / 'a/file').chmod(0o600); (self.root / 'new').write_bytes(b'new')
         self.same()
         self.assertEqual(derived_package._files(self.root)[0]['a/file'], (0o600, b'fresh actual mutation'))
+        for module, _ in self.pairs:
+            self.assertEqual(self.trace(prejoin(module), self.root), self.trace(module._files, self.root))
+            old, old_events = self.trace(prejoin(module), self.root)
+            (self.root / 'a/file').write_bytes(b'changed again without any shared-call cache')
+            new, new_events = self.trace(module._files, self.root)
+            self.assertNotEqual(new, old)
+            self.assertNotEqual(new_events, old_events)
+            self.assertEqual(self.trace(prejoin(module), self.root), self.trace(module._files, self.root))
+            # Leave a different starting byte sequence for the next module.
+            (self.root / 'a/file').write_bytes(b'next actual source capture')
 
     def test_actual_permission_and_read_errors_keep_same_exception(self):
         path = self.root / 'private'; path.write_bytes(b'real'); path.chmod(0)
