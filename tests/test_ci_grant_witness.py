@@ -408,7 +408,7 @@ class Capture(Fixture):
                         delegated_ends.append(end)
                         c.cleanup_end = c.stopped_end = end
                     return captured
-                entered, parent_timers = [], []
+                entered, parent_timers, delegated_times = [], [], []
                 bounded = c.bounded
                 @contextmanager
                 def observe_parent(end, **options):
@@ -417,8 +417,12 @@ class Capture(Fixture):
                 def original_io(kind):
                     if phase == kind:
                         entered.append((kind, signal.getitimer(signal.ITIMER_REAL)[0]))
-                        signal.pause()
-                result = unittest.TestResult(); before = time.monotonic()
+                        before = time.monotonic()
+                        try:
+                            signal.pause()
+                        finally:
+                            delegated_times.append(time.monotonic() - before)
+                result = unittest.TestResult()
                 with patch.object(Leaf, 'leftovers', return_value=[]), \
                         patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: original_io('failure')), \
                         patch.object(FeedbackBoundary, 'capture_stable', side_effect=lambda *_: original_io('stable')), \
@@ -431,7 +435,8 @@ class Capture(Fixture):
                 self.assertIn('bounded delegation original sentinel', result.failures[0][1])
                 self.assertEqual([item[0] for item in entered], [phase])
                 self.assertTrue(any(remaining > 1 for remaining in parent_timers), parent_timers)
-                self.assertLess(time.monotonic() - before, .5, 'original delegation outlived retained cleanup end')
+                self.assertEqual(len(delegated_times), 1)
+                self.assertLess(delegated_times[0], .5, 'original delegation outlived retained cleanup end')
                 self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
                 self.assertFalse(c.temp.allowed)
                 remaining, interval = signal.getitimer(signal.ITIMER_REAL)
