@@ -13099,6 +13099,78 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "installed-plans-current-runtime-literal-current-runtime-keeps-pending-evidence-and-copy-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_installed_plans_current_runtime.CurrentRuntime.test_literal_current_runtime_keeps_pending_evidence_and_copy_contract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "installed-plans-current-runtime-literal-historical-and-other-runtimes-refuse-strictly",
+      "requires_engine": false,
+      "selectors": [
+        "test_installed_plans_current_runtime.CurrentRuntime.test_literal_historical_and_other_runtimes_refuse_strictly"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "installed-plans-current-runtime-current-runtime-does-not-bypass-scope-or-authority-guards",
+      "requires_engine": false,
+      "selectors": [
+        "test_installed_plans_current_runtime.CurrentRuntime.test_current_runtime_does_not_bypass_scope_or_authority_guards"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "installed-plans-current-runtime-original-product-bytes-differ-only-in-current-epoch-literal",
+      "requires_engine": false,
+      "selectors": [
+        "test_installed_plans_current_runtime.CurrentRuntime.test_original_product_bytes_differ_only_in_current_epoch_literal"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "onboard-stock-sdk334-admission-1",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_sdk334_admission.OnboardSDK334Admission.test_current_334_pair_is_admitted_without_mutating_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "onboard-stock-sdk334-admission-2",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_sdk334_admission.OnboardSDK334Admission.test_old_332_runtime_is_refused_even_with_current_policy"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "onboard-stock-sdk334-admission-3",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_sdk334_admission.OnboardSDK334Admission.test_old_332_policy_is_refused_even_with_current_runtime"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "onboard-stock-sdk334-admission-4",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_sdk334_admission.OnboardSDK334Admission.test_old_332_pair_and_foreign_policy_fields_remain_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

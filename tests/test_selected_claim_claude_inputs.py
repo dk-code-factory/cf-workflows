@@ -304,7 +304,7 @@ class ClaudeInputs(Fixture):
             'cf_workflows/selected_input_capsule.py':'6df528952f0b4011f872bc45d5bc92932a65b8b2ec770223443f1bfcb22a8c24',
             'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim_inputs.py':'0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375',
             'cf_workflows/installed_semantics.py':'c47c11570870317c4aa2041ec7194ca2b042b370a5f8be0845ba6bca044cb663',
-            'cf_workflows/semantic.py':'6643150508db9068231a8128e6faa99c3bcb7039b1ef2e2f67ebd00d02d3b8c6',
+            'cf_workflows/semantic.py':'603e49e09adfdf387903e188f01b246cef24854debe3eb4adb99febef689d9ab',
             'cf_workflows/validator_binding.py':'f0238ff3fb370bccfb8960ddc3d46221d686065410c1ec66086777d64f9ee47a',
         }
         for relative, expected in sources.items():

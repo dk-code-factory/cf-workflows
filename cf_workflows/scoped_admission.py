@@ -23,7 +23,7 @@ OCCURRENCE_OPTIONAL = ('reason', 'definition_sha256', 'definition_digest', 'cont
                        'effective_controls', 'runtime_policy', 'output_digest')
 CONTROL_FIELDS = ('model', 'effort', 'native_tools', 'broker_grants', 'turns', 'turn_ceiling',
                   'formatting_tool')
-RUNTIME = 'claude-sdk@0.3.332'
+RUNTIME = 'claude-sdk@0.3.334'
 POLICY_REVISION = 'native-plan-structural-v2'
 
 
