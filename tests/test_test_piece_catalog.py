@@ -491,6 +491,32 @@ class Interrupted(BaseException): pass
         self.assertEqual(bad.returncode, 2)
         self.assertIn('unknown piece', bad.stderr)
 
+    def test_indexed_load_rechecks_sources_and_preserves_coverage_failures(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tests = root / 'tests'; tests.mkdir()
+            source = tests / 'test_sample.py'
+            source.write_text('import os, unittest\nclass Case(unittest.TestCase):\n'
+                              ' def test_one(self): pass\n')
+            target = root / 'pieces.json'
+            target.write_text(json.dumps(document(piece())))
+            checked, index = catalog.load_with_index(target, root=root)
+            self.assertEqual(checked, document(piece()))
+            self.assertEqual(set(index), {'test_sample.Case.test_one'})
+            self.assertEqual(catalog.load(target, root=root), checked)
+            # A later call must inspect changed requirements and new methods.
+            source.write_text(source.read_text().replace('pass', "os.getenv('CF_PLAN_ENGINE')"))
+            with self.assertRaisesRegex(catalog.CatalogError, 'belongs to component'):
+                catalog.load_with_index(target, root=root)
+            target.write_text(json.dumps(document(piece(tier='component', requires_engine=True))))
+            self.assertEqual(catalog.load_with_index(target, root=root)[1]
+                             ['test_sample.Case.test_one']['tier'], 'component')
+            source.write_text(source.read_text() + ' def test_added(self): pass\n')
+            target.write_text(json.dumps(document(piece(tier='component', requires_engine=True,
+                                                       selectors=['test_sample.Case.test_one']))))
+            with self.assertRaisesRegex(catalog.CatalogError, 'unassigned tests'):
+                catalog.load_with_index(target, root=root)
+
     def test_bad_json_and_missing_catalog_are_catalog_errors(self):
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / 'catalog.json'
