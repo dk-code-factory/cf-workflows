@@ -1,23 +1,32 @@
 """Real-filesystem differential against exact89 inventory functions; no cache."""
 import ast
 import hashlib
+import json
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from cf_workflows import derived_package, dk_pr_fix
 
-BASE = '89bfa693c0fcfa626b6afffba3083b883947056a'
 ROOT = Path(__file__).parents[1]
+ORIGINAL = ROOT / 'tests/fixtures/selected_inventory_original.json'
+ORIGINAL_SHA256 = 'fa15b6cc2c0e080579ec91d16f29820049817313b2a9236d0e103421a78edba5'
 
 
 def original(module):
+    raw = ORIGINAL.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != ORIGINAL_SHA256:
+        raise AssertionError('exact original inventory fixture differs')
+    value = json.loads(raw)
+    if set(value) != {'version', 'source_commit', 'functions'} or value['version'] != 1:
+        raise AssertionError('closed original inventory fixture required')
     name = Path(module.__file__).relative_to(ROOT).as_posix()
-    raw = subprocess.check_output(['git', 'show', BASE + ':' + name], cwd=ROOT)
-    function = next(n for n in ast.parse(raw).body if isinstance(n, ast.FunctionDef) and n.name == '_files')
+    entry = value['functions'][name]
+    if hashlib.sha256(entry['function'].encode()).hexdigest() != entry['function_sha256']:
+        raise AssertionError('original inventory function differs')
+    function = ast.parse(entry['function']).body[0]
     scope = dict(vars(module))
     exec(compile(ast.Module(body=[function], type_ignores=[]), name + ':original89', 'exec'), scope)
     return scope['_files']

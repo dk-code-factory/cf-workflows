@@ -12550,6 +12550,78 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-nested-unicode-spaces-dotfiles-modes-and-normalized-root-forms-match",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_nested_unicode_spaces_dotfiles_modes_and_normalized_root_forms_match"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-linked-leaf-directory-and-dangling-entries-keep-exact-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_linked_leaf_directory_and_dangling_entries_keep_exact_refusals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-fifo-special-entry-and-missing-roots-match-without-opening-fifo",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_fifo_special_entry_and_missing_roots_match_without_opening_fifo"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-bytecode-entries-keep-original-error-or-capture-behavior",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_bytecode_entries_keep_original_error_or_capture_behavior"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-count-limit-is-original8192-and-each-call-recaptures-all-entries",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_count_limit_is_original8192_and_each_call_recaptures_all_entries"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-size-limit-and-changed-capture-keep-exact-original-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_size_limit_and_changed_capture_keep_exact_original_refusals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-every-actual-read-is-repeated-and-new-bytes-names-modes-are-observed",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_every_actual_read_is_repeated_and_new_bytes_names_modes_are_observed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "source-inventory-prefix-actual-permission-and-read-errors-keep-same-exception",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_inventory_paths.InventoryPaths.test_actual_permission_and_read_errors_keep_same_exception"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
