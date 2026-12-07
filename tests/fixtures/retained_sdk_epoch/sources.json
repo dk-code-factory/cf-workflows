@@ -1,0 +1,19 @@
+{
+  "source_commit": "b8c2f99b3ed2938558f943d7a85c9b3ada75966a",
+  "scoped_admission": {
+    "upstream": "cf_workflows/scoped_admission.py",
+    "sha256": "fbfd9372cff806a2cc5fe23e98e1a5128d374767a8c4ac35042627d8c153401b",
+    "bytes": 11132
+  },
+  "semantic": {
+    "upstream": "cf_workflows/semantic.py",
+    "sha256": "6643150508db9068231a8128e6faa99c3bcb7039b1ef2e2f67ebd00d02d3b8c6",
+    "bytes": 35984
+  },
+  "pure_binding": {
+    "source_commit": "278943108a239a8c57ef9cb586d9e8a636b8bf19",
+    "upstream": "cf_workflows/installed_selected_state.py:pure_binding",
+    "sha256": "5cf4fd3d1fd5c1d6555cfe886cb875b73a5fad111cd667e771412dd2d898ca9c",
+    "bytes": 2368
+  }
+}

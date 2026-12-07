@@ -13243,6 +13243,87 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-actual-original332-completed-backup-loss-restore-is-offline-and-byte-exact",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_actual_original332_completed_backup_loss_restore_is_offline_and_byte_exact"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-actual-original332-lost-ack-retains-unknown-and-original-slot-without-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_actual_original332_lost_ack_retains_unknown_and_original_slot_without_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-original332-audit-does-not-widen-live-structure-or-result-policy",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_original332_audit_does_not_widen_live_structure_or_result_policy"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-missing-or-changed-original-source-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_missing_or_changed_original_source_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-current334-audit-stays-equal-to-original-live-readables",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_current334_audit_stays_equal_to_original_live_readables"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-both-exact-pairs-detach-original-values-and-fresh-admission-stays334",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.ClosedDecoders.test_both_exact_pairs_detach_original_values_and_fresh_admission_stays334"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-unsupported-or-mixed-runtime-policy-and-controls-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.ClosedDecoders.test_unsupported_or_mixed_runtime_policy_and_controls_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-missing-runtime-wrong-scope-provider-and-definition-keep-typed-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.ClosedDecoders.test_missing_runtime_wrong_scope_provider_and_definition_keep_typed_refusals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-sdk-epoch-original-shape-bodies-and-result-policy-stay-exact",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_epoch.ClosedDecoders.test_original_shape_bodies_and_result_policy_stay_exact"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
