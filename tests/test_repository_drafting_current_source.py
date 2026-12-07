@@ -132,5 +132,8 @@ class CurrentRepositorySource(unittest.TestCase):
                 self.assertIsNone(value['engine_tuple'])
                 self.assertIs(value['runtime_approved'], False)
         from tests.fixtures.repository_git_current import binding as inherited
-        with self.assertRaisesRegex(ValueError, 'tuple is not frozen'):
+        binding.check_source()
+        with self.assertRaisesRegex(ValueError, '^CURRENT repository runtime HOLD: matching common artifacts are NULL$'):
+            binding.require_runtime()
+        with self.assertRaisesRegex(ValueError, r'^repository commit consumed source differs: cf_workflows/recovery\.py$'):
             inherited.closed_inputs({})

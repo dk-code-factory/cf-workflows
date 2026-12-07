@@ -3302,8 +3302,8 @@
       "size": 1199
     },
     "tests/test_repository_drafting_current_source.py": {
-      "sha256": "0ba9d463718b9ec9303c992276d29049be7f9d49e5b4c0e768c802860dc1189e",
-      "size": 7976
+      "sha256": "b93ffb1b21b2cd221ab5c531bcd71ac0157f2a53221163ca091978169ed11f3c",
+      "size": 8219
     },
     "tests/test_repository_drafting_engine.py": {
       "sha256": "d01126746bb3d4ba35992c5d2d5f63a3af321b448d46cccbdf638e27c43212a1",
