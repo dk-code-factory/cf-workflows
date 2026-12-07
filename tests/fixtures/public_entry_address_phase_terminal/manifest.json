@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "9c3f4edb43d1bbcb68f189c90efab44f7915589cd2439a7ffffc54fd02896086",
+    "tests/public_entry_address_phase_component.py": "67227dc1f437e67e44e6e4b6510483c56f03926db97524de4a3ffe947c28f25e",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 28009,
-      "closure_sha256": "47211f305f862ad8af9bdc7bbedebacacdc58884eb6c865cbef9088a63040628",
+      "closure_sha256": "71265a0efff2c4a52f191f6b304c7fb3c37ad1c5b12346dd7fa4bc4275c7aad2",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -402,7 +402,7 @@
         "host/cf_workflows/installed_plans.py": {
           "bytes": 16215,
           "executable": false,
-          "sha256": "3678e15f45cc2e05db1c8ea28b01930947ee7e6eb56dc281e33043f9f1fa65f8"
+          "sha256": "dcac6b6a1814eaba1b55d3ff1336953e4f6b6c415d91bfbad44fe66b8660637e"
         },
         "host/cf_workflows/installed_pr_alternatives.py": {
           "bytes": 8066,
@@ -537,7 +537,7 @@
         "host/cf_workflows/scoped_admission.py": {
           "bytes": 11132,
           "executable": false,
-          "sha256": "fbfd9372cff806a2cc5fe23e98e1a5128d374767a8c4ac35042627d8c153401b"
+          "sha256": "c5d747b326b1c939bd2ebdcf91f863b4830a95340a8e571ae87f4ef3e1f29ece"
         },
         "host/cf_workflows/selected_claim_inputs.py": {
           "bytes": 16554,
@@ -577,7 +577,7 @@
         "host/cf_workflows/semantic.py": {
           "bytes": 35984,
           "executable": false,
-          "sha256": "6643150508db9068231a8128e6faa99c3bcb7039b1ef2e2f67ebd00d02d3b8c6"
+          "sha256": "603e49e09adfdf387903e188f01b246cef24854debe3eb4adb99febef689d9ab"
         },
         "host/cf_workflows/skill_installation.py": {
           "bytes": 14620,

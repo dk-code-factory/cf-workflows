@@ -16,7 +16,7 @@ PUBLIC_WORKFLOWS = {'dk-issue': 'workflows/issue.yml', 'dk-commit-message': 'wor
     'dk-ci': 'workflows/ci.yml', 'dk-plain-english': 'workflows/plain-english.yml',
     'dk-asd-ste100': 'workflows/asd-ste100.yml',
     **{name: entry['entry'] for name, entry in dk_pr_feedback.ENTRIES.items()}}
-CODEX_RUNTIME = 'codex-app-server@0.172.0'
+CODEX_RUNTIME = 'codex-app-server@0.173.0'
 SECRET_REFERENCE = 'CF_WORKFLOWS_GITHUB_TOKEN'
 
 
