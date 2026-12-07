@@ -14954,6 +14954,150 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-three-upstream-producer-shaped-profiles-return-detached-data-only",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_three_upstream_producer_shaped_profiles_return_detached_data_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-raw-report-tokens-and-each-delivery-digest-are-not-normalized",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_raw_report_tokens_and_each_delivery_digest_are_not_normalized"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-exact-envelope-nested-v2-and-expected-field-sets-refuse-extensions",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_exact_envelope_nested_v2_and_expected_field_sets_refuse_extensions"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-current-source-capture-coordinate-and-dispatch-identities-are-exact",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_current_source_capture_coordinate_and_dispatch_identities_are_exact"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-self-consistent-expected-data-does-not-authenticate-a-claim-or-owner",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_self_consistent_expected_data_does_not_authenticate_a_claim_or_owner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-attempt-aliases-preserve-original-owner-without-generation-order-guess",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_attempt_aliases_preserve_original_owner_without_generation_order_guess"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-worker-remaining-is-observed-not-inferred-from-sequence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_worker_remaining_is_observed_not_inferred_from_sequence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-all-current-skill-source-digests-profiles-and-skill-identity-are-bound",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_all_current_skill_source_digests_profiles_and_skill_identity_are_bound"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-actual-consumption-or-original-invocation-result-pair-is-required",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_actual_consumption_or_original_invocation_result_pair_is_required"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-evidence-count-session-raw-hash-completion-and-128-bound-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_evidence_count_session_raw_hash_completion_and_128_bound_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-local-profiles-refuse-child-rows-and-child-metadata",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_local_profiles_refuse_child_rows_and_child_metadata"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-required-child-complete-shape-contract-parent-message-and-lifecycle-counts",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_required_child_complete_shape_contract_parent_message_and_lifecycle_counts"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-required-child-model-and-effort-remain-fixed",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_required_child_model_and_effort_remain_fixed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-uncertainty-and-native-policy-never-become-selected-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_uncertainty_and_native_policy_never_become_selected_authority"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-usage-unknowns-are-preserved-and-false-completeness-negative-or-overflow-injuries-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_usage_unknowns_are_preserved_and_false_completeness_negative_or_overflow_injuries_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-applied-data-optional-current-provider-scopes-are-bound-without-serving-attestation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_applied_data.SelectedAppliedData.test_optional_current_provider_scopes_are_bound_without_serving_attestation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

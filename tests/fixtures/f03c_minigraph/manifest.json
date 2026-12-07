@@ -94,6 +94,7 @@
     "helpers/prfix/retained_source.py": "051916f07a0d2500e17cf04c0688e12401957d20566db08be79cd53e74865eac",
     "helpers/prfix/retained_source_mount.py": "f6e9fae1986bfd0ee58a50d9f2b8f7450150f5096f9be4ad6dfdbcbe7bd79691",
     "helpers/prfix/runtime_controls.py": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717",
+    "helpers/prfix/selected_applied_data.py": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
     "helpers/prfix/selected_claim.py": "d0ba0604fdb802c22b6f6b6fccb920be5efd513bd14ba75b44fb1ff54b8c1afa",
     "helpers/prfix/selected_claim_inputs.py": "0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375",
     "helpers/prfix/selected_current_claim_inputs.py": "a6c8104aa17fd2618cdaab2d972273c27ac9be4348eebcc88eb841512256979c",
