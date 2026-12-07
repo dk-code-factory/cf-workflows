@@ -841,6 +841,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_history.py",
       "reason": "Observe genuine original round-two correction history and current worker without granting a prompt, acceptance or new execution allowance."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim_inputs.py",
+      "reason": "Validate the closed original selected input capsule against its authenticated original source inventory without granting claim or execution authority."
     }
   ],
   "corrections": [
