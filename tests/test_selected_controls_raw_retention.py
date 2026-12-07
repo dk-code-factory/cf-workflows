@@ -37,6 +37,13 @@ def finite_cli(mode, args):
     workspace = Path(args[args.index('--workspace') + 1])
     install = Path(args[args.index('--plugin-root') + 1])
     document = json.loads(Path(args[args.index('--request-file') + 1]).read_bytes())
+    # Inspect the actual authored configuration emitted by _case, not a copied dictionary.
+    auth = [line.strip() for line in (workspace / 'agents.yml').read_text().splitlines()
+            if line.strip().startswith('authentication:')]
+    assert auth == ['authentication: {mode: native, credential-file: absent-cold-native-auth-reference}',
+                    'authentication: {mode: native, credential-file: absent-auth.json}'], auth
+    assert not (workspace / 'absent-cold-native-auth-reference').exists()
+    assert not (workspace / 'absent-auth.json').exists()
     namespace = {'__name__': 'scripted_actual_A_HOST'}
     exec(compile(cold.HOST, 'actual-A-HOST', 'exec'), namespace)
     class Port:
