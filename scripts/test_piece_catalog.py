@@ -37,13 +37,23 @@ def _canonical(name):
     return name.removeprefix('tests.')
 
 
+def _dotted_name(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        parent = _dotted_name(node.value)
+        if parent is not None:
+            return parent + '.' + node.attr
+    return None
+
+
 def _engine_names(nodes):
     names = set()
     for node in nodes:
         for item in ast.walk(node):
-            if isinstance(item, ast.Call) and ast.unparse(item.func) in ('os.environ.get', 'os.getenv'):
+            if isinstance(item, ast.Call) and _dotted_name(item.func) in ('os.environ.get', 'os.getenv'):
                 arg = item.args[0] if item.args else next((keyword.value for keyword in item.keywords if keyword.arg == 'key'), None)
-            elif isinstance(item, ast.Subscript) and ast.unparse(item.value) == 'os.environ':
+            elif isinstance(item, ast.Subscript) and _dotted_name(item.value) == 'os.environ':
                 arg = item.slice
             else:
                 continue
@@ -80,6 +90,19 @@ def index_tests(tests_root):
     Test modules are never imported: environment-sensitive decorators and module
     initialization cannot execute while selecting a piece.
     """
+    # Nodes are immutable for one indexing call. Inherited hooks and tests can
+    # appear in many concrete classes; inspect each node once, without retaining
+    # parsed sources or environment results across calls.
+    environment_by_node = {}
+
+    def engine_names(nodes):
+        result = set()
+        for node in nodes:
+            if node not in environment_by_node:
+                environment_by_node[node] = _engine_names([node])
+            result.update(environment_by_node[node])
+        return result
+
     classes, module_environment = {}, {}
     for path in sorted(Path(tests_root).rglob('test*.py')):
         relative = path.relative_to(tests_root)
@@ -116,7 +139,7 @@ def index_tests(tests_root):
                     names = {part.id for target in targets for part in ast.walk(target) if isinstance(part, ast.Name)}
                     require(not names.intersection(MODULE_HOOKS), f'unsupported module fixture binding: {path}:{item.lineno}')
                 reject_nested_declarations(item)
-        module_environment[module] = _engine_names(hooks)
+        module_environment[module] = engine_names(hooks)
 
         def module_bindings(item):
             if isinstance(item, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -257,7 +280,7 @@ def index_tests(tests_root):
             if base in classes:
                 node, _, own, _ = classes[base]
                 attributes.update(own)
-                environment.update(_engine_names(node.decorator_list))
+                environment.update(engine_names(node.decorator_list))
         unknown = [base for base in order if base not in classes and base not in known_external]
         require(not unknown, f'unresolved test ancestry for {name}: {unknown}')
         if not is_case:
@@ -273,7 +296,7 @@ def index_tests(tests_root):
                 hook_node = attribute(base, hook)
                 require(hook_node is not UNKNOWN_BINDING, f'unresolved lifecycle binding: {base}.{hook}')
                 if hook_node is not None:
-                    environment.update(_engine_names([hook_node]))
+                    environment.update(engine_names([hook_node]))
         full = any(base.rsplit('.', 1)[-1] in ('InstalledSessionEngine', 'InstalledSemanticEngine',
                    'InstalledConfigurationEngine', 'InstalledMainEngine', 'EngineIntegration') for base in order)
         test_methods = []
@@ -290,7 +313,7 @@ def index_tests(tests_root):
             require(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)), f'unsupported runTest binding: {name}')
             test_methods.append(('runTest', node))
         for method, node in test_methods:
-            names = environment | _engine_names([node])
+            names = environment | engine_names([node])
             source_only = name in SOURCE_ONLY or name + '.' + method in SOURCE_ONLY
             engine = any(n.endswith('_ENGINE') for n in names) or ('CF_AGENT_WORKFLOW' in names and not source_only)
             tier = 'e2e' if full or 'CF_AGENT_WORKFLOW' in names or names & BROAD_FIXTURE_OPT_INS else 'component' if engine else 'unit'

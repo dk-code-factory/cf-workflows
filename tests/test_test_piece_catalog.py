@@ -216,7 +216,7 @@ class Child(Parent):
                     catalog.index_tests(temp)
 
     def test_keyword_engine_lookups_include_tests_decorators_and_lifecycle_hooks(self):
-        for getter in ('os.getenv', 'os.environ.get'):
+        for getter in ('os.getenv', 'os.environ.get', '(os).getenv', '(os.environ).get'):
             with self.subTest(getter=getter), tempfile.TemporaryDirectory() as temp:
                 (Path(temp) / 'test_fixture.py').write_text(f'''import os, unittest
 class Method(unittest.TestCase):
@@ -236,6 +236,16 @@ class Hook(unittest.TestCase):
                 self.assertEqual(found['test_fixture.Decorated.test_one']['tier'], 'e2e')
                 self.assertEqual(found['test_fixture.Hook.test_one']['tier'], 'component')
                 self.assertEqual(found['test_module.ModuleCase.test_one']['tier'], 'component')
+
+        for lookup in ("other.getenv('CF_PLAN_ENGINE')",
+                       "wrapper.os.environ.get('CF_PLAN_ENGINE')",
+                       "factory().environ['CF_PLAN_ENGINE']",
+                       "os.environ.other('CF_PLAN_ENGINE')"):
+            with self.subTest(lookup=lookup), tempfile.TemporaryDirectory() as temp:
+                (Path(temp) / 'test_fixture.py').write_text(
+                    'import unittest\nclass Case(unittest.TestCase):\n'
+                    f' def test_one(self): {lookup}\n')
+                self.assertEqual(catalog.index_tests(temp)['test_fixture.Case.test_one']['tier'], 'unit')
 
     def test_imported_module_and_class_lifecycle_bindings_reject(self):
         imports = ('from support import setUpModule', 'from support import helper as tearDownModule',
