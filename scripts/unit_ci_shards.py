@@ -18,6 +18,7 @@ from scripts import test_piece_catalog as catalog
 from scripts import test_piece_summary as summary
 
 COUNT = 4
+WORKERS = 1
 DIAGNOSTIC = 'test_public_entry_ci_runtime.CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition'
 ASSIGNMENT = 'cf-unit-ci-shard-v1'
 AGGREGATE = 'cf-unit-shard-outcomes-v1'
@@ -143,7 +144,7 @@ def write(path, value):
 
 def partition(pieces):
     require(type(pieces) is list and len(pieces) >= COUNT, 'four nonempty unit shards required')
-    runner._validate(pieces, 2, None)
+    runner._validate(pieces, WORKERS, None)
     require(all(piece['tier'] == 'unit' and piece['requires_engine'] is False for piece in pieces),
             'only the complete engine-free unit selection may be partitioned')
     return [pieces[index::COUNT] for index in range(COUNT)]
@@ -264,7 +265,7 @@ def plan(args):
     require(sys.version_info[:2] == tuple(map(int, args.python.split('.'))), 'actual Python minor differs')
     selected = partition(pieces)[args.shard]
     item = assignment(pieces, args.shard, args.python, args.run, args.attempt, source, sha)
-    context = runner.receipt_context(selected, 2, root=ROOT, run_id=item['run_id'])
+    context = runner.receipt_context(selected, WORKERS, root=ROOT, run_id=item['run_id'])
     write(args.plan, {'schema_version': 1, 'pieces': selected})
     write(args.private, {'assignment': item, 'context': context,
         'expected_tests': sorted(expected_tests(selected, index))})

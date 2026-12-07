@@ -13324,6 +13324,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "recovery-actual-released-source-upgrade",
+      "tier": "unit",
+      "selectors": [
+        "test_recovery_released_source.ReleasedSourceUpgrade"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
