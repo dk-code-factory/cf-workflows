@@ -13442,6 +13442,15 @@
       ],
       "tier": "component",
       "timeout_seconds": 240
+    },
+    {
+      "id": "feedback-explicit-scratch-placement",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_explicit_tmp.ExplicitScratch.test_explicit_tmp_keeps_socket_sqlite_and_owned_cleanup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

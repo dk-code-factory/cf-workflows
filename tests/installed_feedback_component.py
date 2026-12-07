@@ -85,7 +85,7 @@ class FeedbackBoundary(Leaf):
     def configure_short_tmp(self):
         # The pinned engine uses TMPDIR/aw-task-state-<uint32>/rpc.sock. Keep this
         # component's allocation independent of the piece runner's long path.
-        self.short_tmp = Path(tempfile.mkdtemp(prefix='f3-', dir='/tmp'))
+        self.short_tmp = Path(tempfile.mkdtemp(prefix='f3-', dir=os.environ.get('TMPDIR', '/tmp')))
         try:
             self.short_tmp_fd = os.open(self.short_tmp, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         except Exception:

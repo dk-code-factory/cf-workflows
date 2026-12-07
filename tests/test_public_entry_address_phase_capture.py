@@ -79,7 +79,7 @@ class Authentication:
                 try: self.wfile.write(admission.canonical(owner.current))
                 except BrokenPipeError: pass
         self.root = Path(root)
-        self.socket_storage = tempfile.TemporaryDirectory(prefix='cf-phase-auth-', dir='/tmp')
+        self.socket_storage = tempfile.TemporaryDirectory(prefix='cf-phase-auth-', dir=os.environ.get('TMPDIR', '/tmp'))
         self.path = Path(self.socket_storage.name) / 'auth.sock'; self.server = Server(str(self.path), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
         self.thread.start()
@@ -111,8 +111,10 @@ class PhaseCapture(unittest.TestCase):
         else:
             # A private external ancestor makes the deliberate sibling-change
             # controls independent of unrelated agents creating/removing /tmp dirs.
-            outer = Path(tempfile.mkdtemp(prefix='cf-address-phase-external-', dir='/tmp'))
+            outer = Path(tempfile.mkdtemp(prefix='cf-phase-', dir=Path(__file__).resolve().parents[2]))
             parent = outer / 'retained-raw'; parent.mkdir(mode=0o700)
+            environment = patch.dict(os.environ, {'TMPDIR': str(parent)})
+            environment.start(); self.addCleanup(environment.stop)
         print('PHASE_CAPTURE_RAW_PARENT', parent, 'caller_owned' if configured else 'unit_owned', flush=True)
         self.assertEqual(parent, parent.resolve(strict=True))
         self.assertEqual((parent.stat().st_uid, parent.stat().st_mode & 0o777), (os.getuid(), 0o700))

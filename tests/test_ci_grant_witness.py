@@ -49,11 +49,12 @@ class Fixture(unittest.TestCase):
     def setUp(self):
         self.saved_handler, self.saved_timer = signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)
         self.entered = time.monotonic()
-        self.storage = tempfile.TemporaryDirectory(prefix='witness-evidence-')
+        tempfile.gettempdir()  # Preserve the caller's default before the scoped per-test TMPDIR.
+        self.storage = tempfile.TemporaryDirectory(prefix='witness-', dir=Path(__file__).resolve().parents[2])
         self.addCleanup(self.restore)
         self.components = []
         self.environment = patch.dict(os.environ, {'CF_PLAN_ENGINE': sys.executable,
-            'CF_F03F_RECEIPTS': self.storage.name})
+            'CF_F03F_RECEIPTS': self.storage.name, 'TMPDIR': self.storage.name})
         self.environment.start(); self.addCleanup(self.environment.stop)
 
     def restore(self):

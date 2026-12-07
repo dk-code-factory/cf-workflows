@@ -23,7 +23,7 @@ from tests.public_entry_read_component import ReadCodexTerminal
 
 ROOT = Path(__file__).parents[1]
 MANIFEST = ROOT / 'tests/fixtures/public_entry_address_image_claude_terminal/manifest.json'
-MANIFEST_SHA256 = 'ac5d0be084840e70d3b12cdf8494143e646643f643ad3d13a0082e716086fd3c'
+MANIFEST_SHA256 = '0e6ae48e8400fd1d7937cefd75e1fea0bfaad10b8954e25f09c488ced7a8c671'
 SOURCES = (
     'tests/public_entry_address_image_claude_terminal_component.py',
     'tests/public_entry_address_image_component.py',
@@ -99,7 +99,7 @@ class AddressImageClaudeTerminalBinding(unittest.TestCase):
         hosts = []
         # SCRIPTED low-level constructor port: no CLI, timer, cleanup lifecycle or engine starts.
         # The actual Witness/Feedback constructors still propagate the selected host to Leaf.
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             root = Path(directory)
             def leaf(component, case, host):
                 hosts.append(host)
@@ -109,7 +109,7 @@ class AddressImageClaudeTerminalBinding(unittest.TestCase):
                 component.receipt = {'host_target': host}
                 component.environment = {'INSTALLED_FIXTURE_TOKEN': 'SCRIPTED-not-a-credential',
                     'XDG_STATE_HOME': str(component.base / 'state')}
-            with patch.dict(os.environ, {'CF_F03F_RECEIPTS': str(root)}), patch.object(Leaf, '__init__', leaf):
+            with patch.dict(os.environ, {'CF_F03F_RECEIPTS': str(root), 'TMPDIR': str(root)}), patch.object(Leaf, '__init__', leaf):
                 for cls, host in ((AddressImageClaudeTerminal, 'claude'), (AddressImageCodexTerminal, 'codex')):
                     component = cls(self)
                     try:

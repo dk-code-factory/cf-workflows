@@ -571,7 +571,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
             with self.assertRaises(ValueError): component.command('cancel', 'c' * 32)
 
     def test_owned_get_obeys_cancel_setup_absolute_deadline_and_joins_watchdog(self):
-        with tempfile.TemporaryDirectory(prefix='f3c-', dir='/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='f3c-', dir=Path(__file__).resolve().parents[2]) as directory:
             component = self.component(directory)
             state = component.workspace / '.agent-workflow'; state.mkdir()
             address = Path(directory) / 's'
@@ -643,7 +643,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
 
     def test_owned_socket_health_and_root_fail_closed_without_other_endpoints(self):
         # A local Unix test peer exercises real framing/peercred; no engine runs.
-        with tempfile.TemporaryDirectory(prefix='f3g-', dir='/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='f3g-', dir=Path(__file__).resolve().parents[2]) as directory:
             component = self.component(directory)
             state = component.workspace / '.agent-workflow'; state.mkdir()
             address = Path(directory) / 's'
@@ -678,7 +678,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 listener.close()
 
     def test_expired_preconnect_without_client_joins_peer_preserving_original_timeout(self):
-        with tempfile.TemporaryDirectory(prefix='f3x-', dir='/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='f3x-', dir=Path(__file__).resolve().parents[2]) as directory:
             component = self.component(directory); component.deadline = time.monotonic() - 1
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             address = Path(directory) / 's'; listener.bind(str(address)); listener.listen()
@@ -696,7 +696,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 listener.close()
 
     def test_peer_exception_is_retained_without_replacing_client_failure(self):
-        with tempfile.TemporaryDirectory(prefix='f3p-', dir='/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='f3p-', dir=Path(__file__).resolve().parents[2]) as directory:
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             address = Path(directory) / 's'; listener.bind(str(address)); listener.listen()
             def invalid(_channel):
@@ -716,11 +716,12 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 listener.close()
 
     def test_private_scratch_socket_bound_and_shutdown_before_removal(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-private-scratch-') as directory:
+        with tempfile.TemporaryDirectory(prefix='f3-test-', dir=Path(__file__).resolve().parents[2]) as directory, \
+                patch.dict(os.environ, {'TMPDIR': directory}):
             component = self.component(directory); component.environment = {}
             component.configure_short_tmp()
             first = component.short_tmp
-            other = Path(tempfile.mkdtemp(prefix='f3-', dir='/tmp'))
+            other = Path(tempfile.mkdtemp(prefix='f3-', dir=directory))
             try:
                 self.assertNotEqual(first, other)
                 path = first / 'aw-task-state-4294967295/rpc.sock'; path.parent.mkdir()
