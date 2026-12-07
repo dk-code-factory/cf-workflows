@@ -147,7 +147,16 @@ def partition(pieces):
     runner._validate(pieces, WORKERS, None)
     require(all(piece['tier'] == 'unit' and piece['requires_engine'] is False for piece in pieces),
             'only the complete engine-free unit selection may be partitioned')
-    return [pieces[index::COUNT] for index in range(COUNT)]
+    # Place the largest declared budgets first. Catalog order and shard index
+    # break ties, so every planner/verifier computes the same complete partition
+    # without downloaded timings or machine-dependent state.
+    parts = [[] for _ in range(COUNT)]
+    budgets = [0] * COUNT
+    for piece in sorted(pieces, key=lambda piece: -piece['timeout_seconds']):
+        shard = min(range(COUNT), key=lambda index: (budgets[index], index))
+        parts[shard].append(piece)
+        budgets[shard] += piece['timeout_seconds']
+    return parts
 
 
 def owns_diagnostic(pieces):

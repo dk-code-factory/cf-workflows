@@ -9,7 +9,7 @@ library; a few tests also need PyYAML from
 
 | Job | What it runs |
 | --- | --- |
-| `unit_shards_311` / `unit_shards_313`, then `unit_311` / `unit_313` | Four runner shards per Python, each with four local workers, execute the complete unit selection. Shard zero runs package and static acceptance validation once per Python. Independent required aggregators verify all four sanitized receipts and exact coverage. |
+| `unit_shards_311` / `unit_shards_313`, then `unit_311` / `unit_313` | Four runner shards per Python, each with one local worker, execute the complete unit selection, balanced by declared timeout budgets. Shard zero runs package and static acceptance validation once per Python. Independent required aggregators verify all four sanitized receipts and exact coverage. |
 | `acceptance` | `scripts/check_acceptance.py --run`: every test the acceptance matrix references, on its own |
 | `baselines` | `scripts/check_baselines.py` against fresh clones of dk-workflows and Agent Workflow |
 | `engine` | `scripts/check_package_build.py` and the `CF_AGENT_WORKFLOW` tests against the pinned, unreleased Agent Workflow `TOOLCHAIN_COMMIT` |

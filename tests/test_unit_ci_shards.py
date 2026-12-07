@@ -194,6 +194,26 @@ class UnitCIShards(unittest.TestCase):
             else: pieces[0]['tier'] = 'component'
             with self.subTest(injury=injury), self.assertRaises(ValueError): unit.partition(pieces)
 
+    def test_budget_partition_is_deterministic_complete_and_balances_large_pieces(self):
+        from scripts import unit_ci_shards as unit
+        pieces = self.pieces(12)
+        for index, piece in enumerate(pieces):
+            piece['timeout_seconds'] = 300 if index % 4 == 0 else 30
+        before = copy.deepcopy(pieces)
+        parts = unit.partition(pieces)
+        self.assertEqual(parts, unit.partition(copy.deepcopy(pieces)))
+        self.assertEqual(pieces, before)
+        self.assertTrue(all(parts))
+        self.assertEqual(sorted(piece['id'] for part in parts for piece in part),
+                         sorted(piece['id'] for piece in pieces))
+        old_max = max(sum(piece['timeout_seconds'] for piece in pieces[index::unit.COUNT])
+                      for index in range(unit.COUNT))
+        new_max = max(sum(piece['timeout_seconds'] for piece in part) for part in parts)
+        self.assertLess(new_max, old_max)
+        for part in parts:
+            for piece in part:
+                self.assertEqual(piece, before[int(piece['id'][1:])])
+
     def test_real_runner_failure_and_public_sanitizer_remain_truthful(self):
         from scripts import run_test_pieces as runner
         from scripts import test_piece_summary as summary
