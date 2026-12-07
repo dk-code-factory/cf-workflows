@@ -153,6 +153,18 @@ class Lifecycle(Fixture):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('post-parent original work sentinel')
         inner = PrimaryCase(); c = self.make(inner); c.work_failed = True
+        # This unit probes only the post-parent write. Seed its real receipt
+        # before sampling the existing stopped/cleanup ends; the parent port is
+        # SCRIPTED below. The success test covers the full genuine lifecycle.
+        with patch('sys.stdout', new=io.StringIO()):
+            FeedbackBoundary._write_receipt(c)
+        receipt = c.evidence / 'receipt.json'
+        parent_raw = c.public_fixture().canonical(c.receipt) + b'\n'
+        self.assertEqual(receipt.read_bytes(), parent_raw)
+        self.assertFalse((c.evidence / 'fixture-gh-deletion-decision.json').exists())
+        self.stopped(c)
+        self.assertEqual(c.previous_alarm[0], 0)
+        original_ends = (c.cleanup_end, c.stopped_end)
         real = c.immutable; visited = []
         def decision(name, raw):
             if name == 'fixture-gh-deletion-decision.json':
@@ -162,12 +174,18 @@ class Lifecycle(Fixture):
             return real(name, raw)
         started = time.monotonic()
         result = unittest.TestResult()
-        with self.no_runtime(), patch.object(c, 'immutable', side_effect=decision), patch('sys.stdout', new=io.StringIO()): inner.run(result)
+        with patch.object(FeedbackBoundary, 'finish') as parent, \
+                patch.object(c, 'eligible', True), \
+                patch.object(c, 'immutable', side_effect=decision), patch('sys.stdout', new=io.StringIO()):
+            inner.run(result)
+        parent.assert_called_once_with()
+        self.assertEqual((c.cleanup_end, c.stopped_end), original_ends)
         self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
         self.assertIn('post-parent original work sentinel', result.failures[0][1])
         self.assertEqual(visited, ['fixture-gh-deletion-decision.json'])
         self.assertLess(time.monotonic() - started, 1.5)
         self.assertTrue(c.base.exists()); self.assertFalse(c.temp.allowed)
+        self.assertEqual(receipt.read_bytes(), parent_raw)
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
 
     def test_parent_receipt_timeout_and_stop_failure_keep_primary_and_base(self):
@@ -390,7 +408,7 @@ class Capture(Fixture):
                         delegated_ends.append(end)
                         c.cleanup_end = c.stopped_end = end
                     return captured
-                entered, parent_timers = [], []
+                entered, parent_timers, delegated_times = [], [], []
                 bounded = c.bounded
                 @contextmanager
                 def observe_parent(end, **options):
@@ -399,8 +417,12 @@ class Capture(Fixture):
                 def original_io(kind):
                     if phase == kind:
                         entered.append((kind, signal.getitimer(signal.ITIMER_REAL)[0]))
-                        signal.pause()
-                result = unittest.TestResult(); before = time.monotonic()
+                        before = time.monotonic()
+                        try:
+                            signal.pause()
+                        finally:
+                            delegated_times.append(time.monotonic() - before)
+                result = unittest.TestResult()
                 with patch.object(Leaf, 'leftovers', return_value=[]), \
                         patch.object(FeedbackBoundary, 'capture_failure_evidence', side_effect=lambda: original_io('failure')), \
                         patch.object(FeedbackBoundary, 'capture_stable', side_effect=lambda *_: original_io('stable')), \
@@ -413,7 +435,8 @@ class Capture(Fixture):
                 self.assertIn('bounded delegation original sentinel', result.failures[0][1])
                 self.assertEqual([item[0] for item in entered], [phase])
                 self.assertTrue(any(remaining > 1 for remaining in parent_timers), parent_timers)
-                self.assertLess(time.monotonic() - before, .5, 'original delegation outlived retained cleanup end')
+                self.assertEqual(len(delegated_times), 1)
+                self.assertLess(delegated_times[0], .5, 'original delegation outlived retained cleanup end')
                 self.assertTrue(c.base.exists()); self.assertTrue(c.reservation['log'].is_file())
                 self.assertFalse(c.temp.allowed)
                 remaining, interval = signal.getitimer(signal.ITIMER_REAL)

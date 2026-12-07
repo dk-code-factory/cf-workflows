@@ -480,13 +480,24 @@ class RevisedAccepted(unittest.TestCase):
             if lost:
                 with self.assertRaisesRegex(OSError,'after original clarified'):self.f.preflight()
             else:self.assertEqual(self.f.preflight()['preflight'],'admitted')
-        self.fresh();changes=self.f.ledger.db.total_changes
-        proof=self.f.transport.original_revised_inputs().document()
+        # Successful preflight already ran the full observer after the writer.
+        # Lost ACK interrupts before that observer, so preserve its actual
+        # reopened recovery. The dedicated fresh-reader positive also remains.
+        if lost:
+            self.fresh()
+            changes=self.f.ledger.db.total_changes
+            produced=self.f.transport.original_revised_inputs()
+        else:
+            changes=self.f.ledger.db.total_changes
+            produced=self.f.transport._selected_revised_inputs
+        self.assertIs(type(produced),revised.SelectedRevisedInputs)
+        proof=produced.document()
         self.assertEqual(proof['planning']['split'],captured['original'])
         self.assertNotEqual(proof['planning']['split']['invalidated'],captured['later']['invalidated'])
         self.assertEqual(self.f.ledger.db.total_changes,changes)
         self.assertEqual(len(self.f.transport.engine.started),3)
         self.assertEqual(len(writer.engine.started),1)
+        return produced
 
     def test_legitimate_concurrent_prior_acceptance_preserves_actual_revised_original_split(self):
         self.prior_race()
@@ -524,6 +535,9 @@ class RevisedAccepted(unittest.TestCase):
         for file,name in (('semantic.py','assess'),('installed_semantics.py','validator_session')):
             same(OriginalInputChoice().visit(current(file,name)),file+':'+name)
         projection=current('installed_selected_semantics.py','_selected_specialization')
+        start=current('installed_selected_semantics.py','_selected_projection_start')
+        finish=current('installed_selected_semantics.py','_selected_projection_finish')
+        projection.body=[projection.body[0],*start.body[:-1],*projection.body[2:-1],*finish.body]
         projection.body=[node for node in projection.body if not (
             isinstance(node,ast.Assign) and ast.unparse(node.targets[0])=='expected_request' or
             isinstance(node,ast.ImportFrom) and node.module=='selected_claim_inputs' or

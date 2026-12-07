@@ -9216,7 +9216,7 @@
       "id": "audience-operation-current-snapshot-once",
       "tier": "unit",
       "selectors": [
-        "test_audience_operation_current.AudienceOperationCurrent"
+        "test_audience_operation_current.AudienceOperationCurrent.test_actual_audience_claim_captures_once_and_source_and_assignment_share_same_snapshot"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -12619,6 +12619,483 @@
       "tier": "unit",
       "selectors": [
         "test_selected_inventory_paths.InventoryPaths.test_actual_permission_and_read_errors_keep_same_exception"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-complete-disposable-tree-and-aliases-preserve-every-original-mode-and-byte",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_complete_disposable_tree_and_aliases_preserve_every_original_mode_and_byte"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-canonical-staged-host-descriptor-and-source-installation-bytes-are-not-omitted",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_canonical_staged_host_descriptor_and_source_installation_bytes_are_not_omitted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-strict-v2-missing-foreign-unmapped-and-noninteger-owner-evidence-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_strict_v2_missing_foreign_unmapped_and_noninteger_owner_evidence_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-real-effective-owner-mismatch-and-foreign-held-gid-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_real_effective_owner_mismatch_and_foreign_held_gid_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-missing-extra-wrongmode-symlink-hardlink-and-nonempty-directory-injuries-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_missing_extra_wrongmode_symlink_hardlink_and_nonempty_directory_injuries_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-held-file-and-directory-replacement-refuse-and-close-every-descriptor",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_held_file_and_directory_replacement_refuse_and_close_every_descriptor"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-alias-bytes-order-source-identity-and-complete-capture-omission-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_alias_bytes_order_source_identity_and_complete_capture_omission_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-scripted-capability-handoff-uses-same-end-and-fresh-source-twice-without-v1",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_scripted_capability_handoff_uses_same_end_and_fresh_source_twice_without_v1"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-scripted-final-owner-source-and-helper-mutation-never-return-sealed-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_scripted_final_owner_source_and_helper_mutation_never_return_sealed_evidence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-missing-original-end-refuses-before-rpc-or-physical-read",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_missing_original_end_refuses_before_rpc_or_physical_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-kernel-mountinfo-shape-limits-overmount-rw-and-changed-device-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_kernel_mountinfo_shape_limits_overmount_rw_and_changed_device_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-actual-writable-filesystem-refuses-even-with-readonly-file-permissions",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_actual_writable_filesystem_refuses_even_with_readonly_file_permissions"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "captured-source-mount-v2-real-tree-expired-end-refuses-and-closes-all-owned-descriptors",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_source_mount.MountedReader.test_real_tree_expired_end_refuses_and_closes_all_owned_descriptors"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-full-capsule-mount-replaces-oversized-wire-without-omitting-host-or-granting-claim",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_full_capsule_mount_replaces_oversized_wire_without_omitting_host_or_granting_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-request-values-refuse-with-actual-retained-original-journal-unchanged",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_request_values_refuse_with_actual_retained_original_journal_unchanged"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-authenticated-original-host-digest-refuses-without-resealing",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_authenticated_original_host_digest_refuses_without_resealing"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-non-alias-host-byte-injury-refuses-before-context-publication",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_non_alias_host_byte_injury_refuses_before_context_publication"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-actual-alias-byte-injury-after-read-is-refused-by-same-end-finish",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_actual_alias_byte_injury_after_read_is_refused_by_same_end_finish"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-owner-after-capture-refuses-at-final-original-fence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_owner_after_capture_refuses_at_final_original_fence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-changed-capture-between-reentry-reads-refuses-without-repair-or-new-end",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_changed_capture_between_reentry_reads_refuses_without_repair_or_new_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-missing-or-expired-original-carrier-refuses-before-any-rpc",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_missing_or_expired_original_carrier_refuses_before_any_rpc"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-expiry-after-real-held-bytes-before-sealing-refuses-without-new-allowance",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_expiry_after_real_held_bytes_before_sealing_refuses_without_new_allowance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-arbitrary-ports-operations-and-direct-context-constructor-cannot-grant-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_arbitrary_ports_operations_and_direct_context_constructor_cannot_grant_authority"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-mounted-input-legacy-selected-and-source-reader-blobs-are-exact-originals",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_mounted_inputs.SelectedMountedInputs.test_legacy_selected_and_source_reader_blobs_are_exact_originals"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-actual-audience-native-accept-captures-once-and-next-callback-captures-again",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_actual_audience_native_accept_captures_once_and_next_callback_captures_again"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-changed-local-source-before-next-callback-refuses-original-native-report",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_changed_local_source_before_next_callback_refuses_original_native_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-foreign-source-and-original-intent-identity-are-still-checked",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_foreign_source_and_original_intent_identity_are_still_checked"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-next-native-callback-observes-changed-source-and-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_next_native_callback_observes_changed_source_and_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-non-audience-and-default-direct-audience-calls-remain-fresh",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_non_audience_and_default_direct_audience_calls_remain_fresh"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-plain-task-cannot-consume-internal-audience-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_plain_task_cannot_consume_internal_audience_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-task-dependent-snapshot-context-keeps-separate-fresh-captures",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_task_dependent_snapshot_context_keeps_separate_fresh_captures"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "audience-operation-current-wrong-native-agent-and-forged-report-never-gain-coverage",
+      "tier": "unit",
+      "selectors": [
+        "test_audience_operation_current.AudienceOperationCurrent.test_wrong_native_agent_and_forged_report_never_gain_coverage"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "q2-projection-full-projection-statement-order-and-original-transport-are-exact",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionFactor.test_full_projection_statement_order_and_original_transport_are_exact"
+      ]
+    },
+    {
+      "id": "q2-projection-original-initial-projection-and-both-real-observers-keep-all-full-projection-checks",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_original_initial_projection_and_both_real_observers_keep_all_full_projection_checks"
+      ]
+    },
+    {
+      "id": "q2-projection-genuine-set-values-are-copied-without-serialization-or-aliasing",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_genuine_set_values_are_copied_without_serialization_or_aliasing"
+      ]
+    },
+    {
+      "id": "q2-projection-foreign-actual-transport-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_foreign_actual_transport_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-outcome-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_outcome_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-current-record-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_current_record_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-configuration-still-hits-original-projection-guard",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_configuration_still_hits_original_projection_guard"
+      ]
+    },
+    {
+      "id": "q2-projection-original-end-expired-before-projection-refuses-without-consuming",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_original_end_expired_before_projection_refuses_without_consuming"
+      ]
+    },
+    {
+      "id": "q2-projection-actual-consumed-stack-association-cannot-be-reused",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_actual_consumed_stack_association_cannot_be_reused"
+      ]
+    },
+    {
+      "id": "q2-projection-handwritten-association-has-no-original-seal",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_handwritten_association_has_no_original_seal"
+      ]
+    },
+    {
+      "id": "selected-relative-prefix-real-root-forms-preserve-every-ordered-observation-and-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_real_root_forms_preserve_every_ordered_observation_and_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-custom-fspath-and-path-subclasses-keep-original-calls",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_custom_fspath_and_path_subclasses_keep_original_calls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-same-anchor-delimiters-and-other-anchors-keep-original-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_same_anchor_delimiters_and_other_anchors_keep_original_refusal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-missing-invalid-and-bytes-roots-keep-original-outcomes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_missing_invalid_and_bytes_roots_keep_original_outcomes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-real-entry-replacement-before-lstat-reads-new-inode-full-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_real_entry_replacement_before_lstat_reads_new_inode_full_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-directory-replacement-before-member-stat-keeps-link-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_directory_replacement_before_member_stat_keeps_link_refusal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-directory-replacement-after-member-stat-keeps-fresh-descent-check",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_directory_replacement_after_member_stat_keeps_fresh_descent_check"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-each-scan-observes-actual-add-remove-mode-and-content-changes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_each_scan_observes_actual_add_remove_mode_and_content_changes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-exact-source-inverse-preserves-all-other-statements",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_exact_source_inverse_preserves_all_other_statements"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "cf325-fixture-rounded-scripted-audit-keeps-original-end-and-real-rollback",
+      "tier": "unit",
+      "selectors": [
+        "test_cf325_fixture_boundaries.FixtureBoundaries.test_rounded_scripted_audit_end_keeps_original_guard_and_real_rollback"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "cf325-fixture-concurrent-race-exact-real-preflight-proof-no-reobservation",
+      "tier": "unit",
+      "selectors": [
+        "test_cf325_fixture_boundaries.FixtureBoundaries.test_concurrent_race_consumes_exact_actual_preflight_proof_without_reobserving"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

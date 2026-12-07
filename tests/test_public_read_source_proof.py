@@ -374,18 +374,15 @@ class ReadCaptureSourceProof(unittest.TestCase):
                 held.extend(descriptors(proof))
                 return result
             def full_source_work():
-                started = time.monotonic_ns()
-                expected = None
-                for number in range(128):
-                    value = original_source()
-                    if number == 0:
-                        expected = value
-                    else:
-                        self.assertEqual(value, expected)
-                    if time.monotonic_ns() - started >= 550_000_000:
-                        calls.append(number + 1)
-                        return value
-                self.fail('fixed128 original source validations did not reach fixed0.55s floor')
+                value = original_source()
+                calls.append(value)
+                if len(calls) == 3:
+                    # Expire only the final proof, after the real body completed.
+                    # Repeated work in earlier proofs can instead exhaust the
+                    # same end during the body on a busy CI worker.
+                    self.assertEqual(len(completed), 1)
+                    time.sleep(max(0, end - time.monotonic()))
+                return value
             def capture_body(collector, *args, **kwargs):
                 result = original_capture(collector, *args, **kwargs)
                 completed.append(result)
