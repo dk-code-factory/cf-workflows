@@ -74,11 +74,21 @@ def _files(root):
     if root.is_symlink() or not root.is_dir():
         raise ValueError('installed package root must be an unlinked directory')
     files, directories, size = {}, {}, 0
+    # Pure path spelling only; every original filesystem observation remains.
+    normalized_path = Path(root) if os.sep == "/" and type(root) in (str, type(Path())) else None
+    normalized_root = os.fspath(normalized_path) if normalized_path is not None else None
+    root_prefix = (normalized_root if normalized_root.endswith("/") else normalized_root + "/") if normalized_root is not None else None
     for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):
         directory_path = Path(directory)
-        relative_directory = directory_path.relative_to(root).as_posix()
-        prefix = "" if relative_directory == "." else relative_directory + "/"
         native_directory = os.fspath(directory_path)
+        if normalized_root is not None and native_directory == normalized_root:
+            prefix = ""
+        elif (root_prefix is not None and directory_path.anchor == normalized_path.anchor
+              and native_directory.startswith(root_prefix)):
+            prefix = native_directory[len(root_prefix):] + "/"
+        else:
+            relative_directory = directory_path.relative_to(root).as_posix()
+            prefix = "" if relative_directory == "." else relative_directory + "/"
         for name in sorted(names + leaves):
             path = name if native_directory == "." else os.path.join(native_directory, name)
             info = os.lstat(path)
