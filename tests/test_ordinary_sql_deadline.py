@@ -143,8 +143,8 @@ class ScopedOriginalLedgerDeadline(unittest.TestCase):
         # This positive isolates response loss AFTER a successful real COMMIT.
         # Its private clock is scripted; the other tests retain real expiry.
         # Do not mutate the shared time module or the real piece deadline.
-        with patch.object(core,'time',SimpleNamespace(monotonic=lambda:observed)), \
-                capture._read_deadline(end),self.assertRaisesRegex(RuntimeError,'after actual commit'):
+        with self.assertRaisesRegex(RuntimeError,'after actual commit'), \
+                patch.object(core,'time',SimpleNamespace(monotonic=lambda:observed)),capture._read_deadline(end):
             with ledger.transaction() as db:db.execute("INSERT INTO reservations VALUES('name','durable',1,8)")
         self.assertEqual(committed,[True])
         self.assertFalse(ledger.db.in_transaction);self.assertIsNone(ledger._progress_end)
