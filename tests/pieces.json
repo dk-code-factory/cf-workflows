@@ -12541,6 +12541,15 @@
       ],
       "tier": "unit",
       "timeout_seconds": 15
+    },
+    {
+      "id": "selected-revised-accepted-original-single-preflight-observation-and-independent-injured-getter",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_revised_accepted.RevisedAccepted.test_actual_preflight_observer_runs_once_and_injured_getter_is_independent"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

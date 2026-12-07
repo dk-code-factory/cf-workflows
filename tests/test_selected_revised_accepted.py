@@ -64,7 +64,14 @@ class RevisedAccepted(unittest.TestCase):
     def accepted(self):
         self.answered();value=self.f.preflight()
         self.assertEqual(value['preflight'],'admitted',value)
-        proof=self.f.transport.original_revised_inputs().document()
+        # preflight already executes the actual canonical observe() and stores
+        # its sealed proof after three real journal-associated SCRIPTED runs and
+        # the original Ledger commit. Do not repeat that complete uninjured
+        # observation as setup for every separate injury. Dedicated reopened
+        # getter positives and every post-injury refuses() still use the API.
+        produced=self.f.transport._selected_revised_inputs
+        self.assertIs(type(produced),revised.SelectedRevisedInputs)
+        proof=produced.document()
         self.assertEqual(proof['original_outcome']['assessment'],value['assessment'])
         self.assertEqual(len(self.f.transport.engine.started),3)
         self.assertEqual([item['purpose'] for item in self.f.transport.engine.started],
@@ -371,6 +378,21 @@ class RevisedAccepted(unittest.TestCase):
         with self.assertRaises(BindingError):revised._CapturedRevisedAssessment({'accepted':True},2_000_000_000)
         with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.original_revised_inputs()
         self.assertEqual(self.f.transport.engine.started,[])
+
+    def test_actual_preflight_observer_runs_once_and_injured_getter_is_independent(self):
+        with patch.object(revised,'observe',wraps=revised.observe) as observed:
+            proof=self.accepted()
+            self.assertEqual(observed.call_count,1)
+            self.assertEqual(len(self.f.transport.engine.started),3)
+            self.assertEqual(self.f.ledger.db.execute('SELECT count(*) FROM assessments').fetchone()[0],1)
+            retained=self.f.transport._selected_revised_inputs
+            proof['claim_authority']='injured detached copy'
+            self.assertEqual(retained.document()['claim_authority'],'not_granted')
+            [gate]=self.f.transport.engine.gates.values()
+            gate['answer']['value']['text']+=' actual changed answer'
+            self.refuses()
+            self.assertEqual(observed.call_count,2)
+            self.assertIsNone(self.f.transport._selected_revised_inputs)
 
     def test_boolean_marker_version_is_not_integer_version(self):
         proof=self.accepted();inputs=copy.deepcopy(proof['semantic']['slot']['session']['intent']['inputs'])
