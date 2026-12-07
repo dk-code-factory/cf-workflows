@@ -485,11 +485,12 @@ class RevisedAccepted(unittest.TestCase):
         # reopened recovery. The dedicated fresh-reader positive also remains.
         if lost:
             self.fresh()
+            changes=self.f.ledger.db.total_changes
             produced=self.f.transport.original_revised_inputs()
         else:
+            changes=self.f.ledger.db.total_changes
             produced=self.f.transport._selected_revised_inputs
         self.assertIs(type(produced),revised.SelectedRevisedInputs)
-        changes=self.f.ledger.db.total_changes
         proof=produced.document()
         self.assertEqual(proof['planning']['split'],captured['original'])
         self.assertNotEqual(proof['planning']['split']['invalidated'],captured['later']['invalidated'])
