@@ -26,7 +26,7 @@ def identity(info):
     return (info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode, info.st_nlink)
 
 
-RUNTIME_BINDING_SHA256 = '7b317feabb9dbdab41a1a8c8b00fbde524a3b2a7c07e66de27d0c98b75201da2'
+RUNTIME_BINDING_SHA256 = '7cf2cd21f15ca5b79da304f2609e0a9dae5b17a013e2d253e2b1c3d513c3c09f'
 
 
 def runtime_contract(value=None):

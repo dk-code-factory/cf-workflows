@@ -13131,7 +13131,7 @@
       "id": "installed-plans-current-runtime-original-product-bytes-differ-only-in-current-epoch-literal",
       "requires_engine": false,
       "selectors": [
-        "test_installed_plans_current_runtime.CurrentRuntime.test_original_product_bytes_differ_only_in_current_epoch_literal"
+        "test_installed_plans_current_runtime.CurrentRuntime.test_original_validation_body_is_preserved_by_retained_epoch_factor"
       ],
       "tier": "unit",
       "timeout_seconds": 15
@@ -13168,6 +13168,78 @@
       "tier": "unit",
       "selectors": [
         "test_onboard_sdk334_admission.OnboardSDK334Admission.test_old_332_pair_and_foreign_policy_fields_remain_refused"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-original172-pending-lost-ack-restores-uncertain-then-lookup-without-new-start",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_original172_pending_lost_ack_restores_uncertain_then_lookup_without_new_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-original172-completed-record-restores-and-reads-same-completed-result",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_original172_completed_record_restores_and_reads_same_completed_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-original172-retained-reader-does-not-override-current-engine-foreign-proof-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_original172_retained_reader_does_not_override_current_engine_foreign_proof_refusal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-unsupported-retained-epochs-and-changed-scope-or-configured-epoch-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_unsupported_retained_epochs_and_changed_scope_or_configured_epoch_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-current-admission-still-refuses172-before-configured-inspection-or-start",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_current_admission_still_refuses172_before_configured_inspection_or_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-retained-decoder-keeps-original172-or173-values-and-detached-copy",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEvidence.test_retained_decoder_keeps_original172_or173_values_and_detached_copy"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-original172-unattempted-reservation-never-becomes-a-new173-execution",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEpoch.test_original172_unattempted_reservation_never_becomes_a_new173_execution"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "retained-workflow-epoch-both-wrappers-keep-typed-missing-runtime-and-provider-refusals",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_workflow_epoch.RetainedEvidence.test_both_wrappers_keep_typed_missing_runtime_and_provider_refusals"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

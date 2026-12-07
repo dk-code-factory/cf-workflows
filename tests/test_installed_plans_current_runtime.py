@@ -1,4 +1,5 @@
 """SCRIPTED report controls for the current engine epoch, not engine observations."""
+import ast
 import copy
 import hashlib
 from pathlib import Path
@@ -45,10 +46,23 @@ class CurrentRuntime(unittest.TestCase):
                     validate(original)
                 self.assertEqual(original, before)
 
-    def test_original_product_bytes_differ_only_in_current_epoch_literal(self):
-        raw = Path(installed_plans.__file__).read_bytes()
-        old = b"CODEX_RUNTIME = 'codex-app-server@0.172.0'"
-        new = b"CODEX_RUNTIME = 'codex-app-server@0.173.0'"
-        self.assertEqual(raw.count(new), 1)
-        self.assertEqual(hashlib.sha256(raw.replace(new, old)).hexdigest(),
+    def test_original_validation_body_is_preserved_by_retained_epoch_factor(self):
+        source = ast.parse(Path(installed_plans.__file__).read_bytes())
+        body = next(node for node in source.body if isinstance(node, ast.FunctionDef)
+                    and node.name == '_shape_evidence')
+        body.name = '_evidence'
+        # Reconstruct only the deliberately factored exact runtime predicate.
+        statement = next(node for node in body.body if isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
+            and node.value.func.attr == 'require' and
+            ast.unparse(node.value.args[0]) == "providers.get(selected) == admission.CODEX_PROVIDER")
+        statement.value.args[0] = ast.parse(
+            "providers.get(selected) == admission.CODEX_PROVIDER and "
+            "report['selected_runtime'] == CODEX_RUNTIME", mode='eval').body
+        original = (Path(__file__).parent / 'fixtures/retained_workflow_epoch/installed_plans_172.py').read_bytes()
+        self.assertEqual(hashlib.sha256(original).hexdigest(),
             '3678e15f45cc2e05db1c8ea28b01930947ee7e6eb56dc281e33043f9f1fa65f8')
+        expected = next(node for node in ast.parse(original).body
+                        if isinstance(node, ast.FunctionDef) and node.name == '_evidence')
+        self.assertEqual(ast.dump(body, include_attributes=False), ast.dump(expected, include_attributes=False))
+        self.assertEqual(installed_plans.CODEX_RUNTIME, 'codex-app-server@0.173.0')

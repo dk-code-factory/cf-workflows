@@ -35,6 +35,28 @@ def evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow
 
 
 def _evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow, cross_entry):
+    value = _shape_evidence(report, scope=scope, config_sha256=config_sha256,
+        inputs_sha256=inputs_sha256, providers=providers, workflow=workflow, cross_entry=cross_entry)
+    admission.require(value['selected_runtime'] == CODEX_RUNTIME, 'prospective_plan.selected_runtime',
+        'the prospective PR graph requires the actual selected pinned Codex runtime')
+    return value
+
+
+def _retained_evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow):
+    """Read only the two original durable epochs; never admit a new execution.
+
+    The original report and configured binding keep their exact runtime. Engine
+    package/source/Build checks and lookup still decide whether it is observable.
+    """
+    value = _shape_evidence(report, scope=scope, config_sha256=config_sha256,
+        inputs_sha256=inputs_sha256, providers=providers, workflow=workflow, cross_entry=False)
+    admission.require(value['selected_runtime'] in
+        ('codex-app-server@0.172.0', 'codex-app-server@0.173.0'), 'workflow_reservation.selected_runtime',
+        'unsupported retained workflow runtime')
+    return value
+
+
+def _shape_evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflow, cross_entry):
     """Validate the complete pure projection without promoting pending work."""
     at = 'prospective_plan'
     admission.fields(report, at, scoped_admission.REPORT_FIELDS, scoped_admission.REPORT_OPTIONAL)
@@ -54,8 +76,7 @@ def _evidence(report, *, scope, config_sha256, inputs_sha256, providers, workflo
         admission.require(report[name] == expected, at + '.' + name, 'capture differs from the prepared inputs')
     scoped_admission._sha(report.get('sources_digest'), at + '.sources_digest')
     selected = admission.text(report['selected_role'], at + '.selected_role', 128)
-    admission.require(providers.get(selected) == admission.CODEX_PROVIDER and
-        report['selected_runtime'] == CODEX_RUNTIME, at + '.selected_runtime',
+    admission.require(providers.get(selected) == admission.CODEX_PROVIDER, at + '.selected_runtime',
         'the prospective PR graph requires the actual selected pinned Codex runtime')
     diagnostics = report.get('diagnostics', [])
     admission.require(isinstance(diagnostics, list) and all(isinstance(item, str) and item for item in diagnostics),
