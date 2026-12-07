@@ -4133,6 +4133,7 @@
         "test_test_piece_catalog.Catalog.test_dynamic_module_fixtures_reject",
         "test_test_piece_catalog.Catalog.test_imported_module_and_class_lifecycle_bindings_reject",
         "test_test_piece_catalog.Catalog.test_inconsistent_c3_inheritance_rejects",
+        "test_test_piece_catalog.Catalog.test_indexed_load_rechecks_sources_and_preserves_coverage_failures",
         "test_test_piece_catalog.Catalog.test_keyword_engine_lookups_include_tests_decorators_and_lifecycle_hooks",
         "test_test_piece_catalog.Catalog.test_known_class_selector_covers_new_methods_without_reducing_coverage",
         "test_test_piece_catalog.Catalog.test_missing_new_or_overlapping_tests_reject",

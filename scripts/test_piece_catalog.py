@@ -370,12 +370,18 @@ def validate(catalog, tests):
     return catalog
 
 
-def load(path=CATALOG, *, root=ROOT):
+def load_with_index(path=CATALOG, *, root=ROOT):
+    """Validate against one fresh source index and return both observations."""
     try:
         catalog = json.loads(Path(path).read_text())
     except (OSError, ValueError) as error:
         raise CatalogError(f'cannot read catalog: {error}') from error
-    return validate(catalog, index_tests(Path(root) / 'tests'))
+    tests = index_tests(Path(root) / 'tests')
+    return validate(catalog, tests), tests
+
+
+def load(path=CATALOG, *, root=ROOT):
+    return load_with_index(path, root=root)[0]
 
 
 def select(catalog, *, ids=None, tier=None):
@@ -406,9 +412,9 @@ def main(argv=None):
     parser.add_argument('--check', action='store_true', help='validate complete catalog coverage only')
     args = parser.parse_args(argv)
     try:
-        catalog = load(args.catalog)
+        catalog, tests = load_with_index(args.catalog)
         if args.check:
-            print(f'catalog covers {len(index_tests(ROOT / "tests"))} test IDs in {len(catalog["pieces"])} pieces')
+            print(f'catalog covers {len(tests)} test IDs in {len(catalog["pieces"])} pieces')
             return 0
         plan = select(catalog, ids=args.piece, tier=args.tier)
         if args.json:

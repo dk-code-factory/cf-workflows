@@ -254,10 +254,10 @@ def verify_union(receipts, pieces, tests, minor, run, attempt, source, catalog_s
 
 
 def current():
-    checked = catalog.load()
+    checked, index = catalog.load_with_index()
     pieces = catalog.select(checked)['pieces']
     partition(pieces)
-    return pieces, catalog.index_tests(ROOT / 'tests'), runner.source_identity(ROOT), hashlib.sha256(catalog.CATALOG.read_bytes()).hexdigest()
+    return pieces, index, runner.source_identity(ROOT), hashlib.sha256(catalog.CATALOG.read_bytes()).hexdigest()
 
 
 def plan(args):
