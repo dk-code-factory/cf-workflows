@@ -33,6 +33,31 @@ def _sha(value, path):
 
 
 def binding(report, *, scope=None, definition_sha256=None, model=None, providers=None, purpose='configuration'):
+    value = _binding_shape(report, scope=scope, definition_sha256=definition_sha256,
+        model=model, providers=providers, purpose=purpose)
+    require(value['selected_runtime'] == RUNTIME, 'scoped_evidence.selected_runtime',
+            'explanation requires the pinned local Claude runtime')
+    require(value['occurrence']['runtime_policy'] == {'mode': 'read-only',
+        'provider': admission.CLAUDE_PROVIDER, 'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
+        'scoped_evidence.runtime_policy', 'explanation requires the pinned tool-free read-only policy')
+    return value
+
+
+def _retained_binding(report, *, scope, definition_sha256, providers):
+    """Decode saved audit data only; never finish a live admitted preparation."""
+    value = _binding_shape(report, scope=scope, definition_sha256=definition_sha256,
+        providers=providers, purpose='validation')
+    pair = (value['selected_runtime'], value['occurrence']['runtime_policy'].get('profile'))
+    require(pair in (('claude-sdk@0.3.332', 'claude-sdk@0.3.332/native-task-read-only-v1'),
+                    ('claude-sdk@0.3.334', 'claude-sdk@0.3.334/native-task-read-only-v1')),
+        'retained_scoped_evidence', 'unsupported or mixed retained validator runtime and policy')
+    require(value['occurrence']['runtime_policy'] == {'mode': 'read-only',
+        'provider': admission.CLAUDE_PROVIDER, 'profile': pair[1], 'native_tools': []},
+        'retained_scoped_evidence.runtime_policy', 'retained validator policy differs')
+    return value
+
+
+def _binding_shape(report, *, scope=None, definition_sha256=None, model=None, providers=None, purpose='configuration'):
     """Validate an engine-owned pure report and return its nonrecursive binding.
 
     Full plan, input, controls and role identities include assignment provenance;
@@ -63,8 +88,6 @@ def binding(report, *, scope=None, definition_sha256=None, model=None, providers
             _sha(scope[name], 'scoped_context.' + name)
             require(report[name] == scope[name], at + '.' + name, 'evidence belongs to another request or package')
     role = text(report['selected_role'], at + '.selected_role', 128)
-    require(report['selected_runtime'] == RUNTIME, at + '.selected_runtime',
-            'explanation requires the pinned local Claude runtime')
     if providers is not None:
         require(isinstance(providers, dict) and providers.get(role) == admission.CLAUDE_PROVIDER,
                 at + '.selected_role', 'selected runtime role differs from the requested deployment')
@@ -94,9 +117,6 @@ def binding(report, *, scope=None, definition_sha256=None, model=None, providers
         require(controls['model'] == model, at + '.effective_controls.model', 'chosen model differs from the request')
     policy = fields(occurrence.get('runtime_policy'), at + '.runtime_policy',
                     ('mode', 'provider', 'profile', 'native_tools'))
-    require(policy == {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
-                       'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
-            at + '.runtime_policy', 'explanation requires the pinned tool-free read-only policy')
     return copy.deepcopy({
         'kind': report['kind'], 'version': report['version'], 'policy_revision': report['policy_revision'],
         **{name: report[name] for name in SCOPE_FIELDS},
@@ -132,6 +152,20 @@ def admit(prepared, report, *, scope, definition_sha256, engine, model=None):
 
 
 def question_binding(report, *, scope, providers):
+    value = _question_shape(report, scope=scope, providers=providers)
+    require(value['selected_runtime'] == RUNTIME, 'question_evidence',
+            'question role must match the admitted validator deployment')
+    return value
+
+
+def _retained_question_binding(report, *, scope, providers):
+    value = _question_shape(report, scope=scope, providers=providers)
+    require(value['selected_runtime'] in ('claude-sdk@0.3.332', 'claude-sdk@0.3.334'),
+        'retained_question_evidence', 'unsupported retained question runtime')
+    return value
+
+
+def _question_shape(report, *, scope, providers):
     """Admit only the unchanged static question declaration, never a native task."""
     at = 'question_evidence'
     fields(report, at, REPORT_FIELDS, REPORT_OPTIONAL)
@@ -149,8 +183,7 @@ def question_binding(report, *, scope, providers):
         _sha(report.get(name), at + '.' + name)
     for name in SCOPE_FIELDS:
         require(report[name] == scope[name], at + '.' + name, 'question belongs to another scope')
-    require(report['selected_runtime'] == RUNTIME and
-            providers.get(report['selected_role']) == admission.CLAUDE_PROVIDER, at,
+    require(providers.get(report['selected_role']) == admission.CLAUDE_PROVIDER, at,
             'question role must match the admitted validator deployment')
     boundaries = report.get('boundaries')
     require(isinstance(boundaries, list) and len(boundaries) == 1, at, 'one question boundary required')

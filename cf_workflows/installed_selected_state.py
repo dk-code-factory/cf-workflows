@@ -358,6 +358,38 @@ def session(root,scope,inputs,correlation,purpose,*,original_root=None):
 
 
 def pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_incomplete=False):
+    report_scope,providers,definition_sha=_pure_geometry(root,scope,target,config_sha256,value,report,
+        archive=archive,_incomplete=_incomplete)
+    if value['purpose']=='validation':
+        binding=scoped_admission.binding(report,scope=report_scope,
+            definition_sha256=definition_sha,providers=providers,purpose='validation')
+    else:
+        binding=scoped_admission.question_binding(report,scope=report_scope,providers=providers)
+    return _binding_coordinate(value,binding)
+
+
+def _audit_pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_incomplete=False):
+    report_scope,providers,definition_sha=_pure_geometry(root,scope,target,config_sha256,value,report,
+        archive=archive,_incomplete=_incomplete)
+    if value['purpose']=='validation':
+        binding=scoped_admission._retained_binding(report,scope=report_scope,
+            definition_sha256=definition_sha,providers=providers)
+    else:
+        binding=scoped_admission._retained_question_binding(report,scope=report_scope,providers=providers)
+    return _binding_coordinate(value,binding)
+
+
+def _binding_coordinate(value,binding):
+    if value['purpose']=='validation':
+        admission.require(binding['occurrence']['coordinate']=='workflows/assess-validate.yml/jobs/validate/steps/1' and
+            binding['occurrence']['effective_controls']['turn_ceiling']<=8,'selected.session','validator coordinates differ')
+    else:
+        admission.require(binding['boundary']['coordinate']=='workflows/assess-clarify.yml/jobs/clarify/steps/1',
+                          'selected.session','question coordinates differ')
+    return binding
+
+
+def _pure_geometry(root,scope,target,config_sha256,value,report,*,archive=False,_incomplete=False):
     original=Path(value['intent']['derived_root'])
     suffix=Path('installed-sessions')/root.name/'packages'/original.name
     admission.require(original.is_absolute() and original.parts[-len(suffix.parts):]==suffix.parts and
@@ -371,20 +403,14 @@ def pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_i
         report['config_sha256']==config_sha256 and report['selected_role']=='configuration-validator',
         'selected.session','original pure input differs')
     providers={'configuration-validator':admission.CLAUDE_PROVIDER}
+    definition_sha=None
     if value['purpose']=='validation':
         definition_sha=target['manifest']['source_files'][validator_binding.DEFINITION]['sha256']
         if not _incomplete:
             definition=admission.read_file(Path(target['root']),validator_binding.DEFINITION,'selected.validator')
             admission.require(hashlib.sha256(definition).hexdigest()==definition_sha,'selected.session','definition differs')
-        binding=scoped_admission.binding(report,scope=report_scope,
-            definition_sha256=definition_sha,providers=providers,purpose='validation')
-        admission.require(binding['occurrence']['coordinate']=='workflows/assess-validate.yml/jobs/validate/steps/1' and
-            binding['occurrence']['effective_controls']['turn_ceiling']<=8,'selected.session','validator coordinates differ')
-    else:
-        binding=scoped_admission.question_binding(report,scope=report_scope,providers=providers)
-        admission.require(binding['boundary']['coordinate']=='workflows/assess-clarify.yml/jobs/clarify/steps/1',
-                          'selected.session','question coordinates differ')
-    return binding
+    return report_scope,providers,definition_sha
+
 
 
 def structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
@@ -394,6 +420,50 @@ def structure(root,value,record,target,bundle,*,archive=False,_incomplete=False)
 
 
 def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=False,_incomplete=False):
+    structural,proof,probe,original_root=_structure_geometry(root,value,record,target,bundle,binding,profile_record,
+        archive=archive,_incomplete=_incomplete)
+    bindings={}
+    for purpose,inputs,correlation,label in (
+        ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
+        ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
+            'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
+        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        checked=pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
+                             structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
+        admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
+        bindings[label]=checked
+    capabilities=_structure_capabilities(record,target,structural,proof,bindings)
+    return proof,bindings,None if _incomplete else admission._finish(record,capabilities)
+
+
+def _audit_structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
+    _,binding,_=derived_package._selected_plan(record)
+    structural,proof,probe,original_root=_structure_geometry(root,value,record,target,bundle,binding,record,
+        archive=archive,_incomplete=_incomplete)
+    bindings={}
+    for purpose,inputs,correlation,label in (
+        ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
+        ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
+            'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
+        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        checked=_audit_pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
+                             structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
+        admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
+        bindings[label]=checked
+    # A question has no native grant. Its original runtime must nevertheless be
+    # the same epoch as the independently checked retained validator report.
+    admission.require(bindings['validator']['selected_runtime']==bindings['question']['selected_runtime'],
+        'selected.state','retained validator/question epochs differ')
+    _structure_capabilities(record,target,structural,proof,bindings)
+    # Audit returns only immutable source readables, never admission._finish.
+    files={key:item['sha256'] for key,item in record['resources'].items()}
+    files.update({'repository:'+rel:sha for rel,sha in record['guidance']['files'].items()})
+    for key in record['custom']['skills']:
+        files.update({f'skill:{key}/{rel}':sha for rel,sha in record['skills'][key]['files'].items()})
+    return dict(sorted(files.items()))
+
+
+def _structure_geometry(root,value,record,target,bundle,binding,profile_record,*,archive=False,_incomplete=False):
     from .installed_selected_semantics import selected_binding
     structural=value['structural'];fields(structural,('config_sha256','component','component_report',
         'validator_probe_report','validator_binding','question_probe_report','question_binding','capabilities'))
@@ -421,16 +491,10 @@ def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=
     probe={'domain':'selected-target-semantic-probe-v1','prepared_digest':value['prepared_digest'],
         'target_key':target['manifest']['key'],'proof_digest':admission.digest(proof),
         'preparation_validation_digest':bundle['key']}
-    bindings={}
-    for purpose,inputs,correlation,label in (
-        ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
-        ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
-            'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
-        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
-        checked=pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
-                             structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
-        admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
-        bindings[label]=checked
+    return structural,proof,probe,original_root
+
+
+def _structure_capabilities(record,target,structural,proof,bindings):
     role=next(iter(record['runtime']['providers']))
     capability={key:copy.deepcopy(bindings['validator'][key]) for key in
         ('kind','version','policy_revision','selected_role','selected_runtime','occurrence') if key in bindings['validator']}
@@ -440,7 +504,8 @@ def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=
                 'validator':capability,'question':bindings['question']}}},
         'purposes':{'validation':'configuration-validator','clarification':'configuration-validator'}}
     admission.require(capabilities==structural['capabilities'],'selected.state','capabilities differ from reports')
-    return proof,bindings,None if _incomplete else admission._finish(record,capabilities)
+    return capabilities
+
 
 
 def audit(root,scope=None,*,archive=False,holds=None):
@@ -450,13 +515,13 @@ def audit(root,scope=None,*,archive=False,holds=None):
         if scope is None:scope=raw['scope']
         missing=set()
         value,record,target,bundle,refs=load(root,path.stem,scope,archive=archive,_missing=missing)
-        _,_,result=structure(root,value,record,target,bundle,archive=archive,_incomplete=bool(missing))
+        retained_readables=_audit_structure(root,value,record,target,bundle,archive=archive,_incomplete=bool(missing))
         if missing:
             missing_by_key[path.stem]=missing
             if holds is not None:holds[path.stem]=sorted(missing)
-        admission.require(result is None or set(value['readables'])==set(semantic.readable(result)),
+        admission.require(bool(missing) or set(value['readables'])==set(retained_readables),
                           'selected.state','readable set differs')
-        expected=semantic.readable(result) if result is not None else {name:ref['sha256'] for name,ref in value['readables'].items()}
+        expected=retained_readables if not missing else {name:ref['sha256'] for name,ref in value['readables'].items()}
         for name,sha in expected.items():
             try:readable(root,value,target,refs,name,sha)
             except derived_package.SelectedCaptureMissing:
@@ -477,8 +542,10 @@ def audit(root,scope=None,*,archive=False,holds=None):
         admission.require(checked==value and path.stem==admission.digest({'proposal_key':value['proposal_key'],
             'correlation_key':value['correlation_key']}),'selected.state','semantic receipt name differs')
         proposal,_,target,_=proposals[value['proposal_key']]
-        binding=pure_binding(root,scope,target,proposal['structural']['config_sha256'],value['session'],
+        binding=_audit_pure_binding(root,scope,target,proposal['structural']['config_sha256'],value['session'],
                              value['pure_report'],archive=archive,_incomplete=value['proposal_key'] in missing_by_key)
+        admission.require(binding['selected_runtime']==proposal['structural']['validator_binding']['selected_runtime'],
+            'selected.state','retained receipt runtime differs from original structure')
         admission.require(binding==value['binding'] and value['inputs_digest']==
             component_controls.digest(value['session']['intent']['inputs'],'dispatcher-pure-v1') and
             value['correlation_key'] not in receipts,'selected.state','semantic receipt binding differs')

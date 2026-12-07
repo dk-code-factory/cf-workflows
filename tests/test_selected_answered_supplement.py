@@ -401,6 +401,17 @@ class AnsweredSupplement(unittest.TestCase):
         block.body[-1:]=OriginalCalls().visit(current('installed_selected_semantics.py','_complete_selected_preparation')).body[1:]
         same(structural,old('installed_selected_semantics.py','structural_admission'))
         restored=current('installed_selected_state.py','_structure');original=old('installed_selected_state.py','structure')
+        geometry=current('installed_selected_state.py','_structure_geometry')
+        capabilities=current('installed_selected_state.py','_structure_capabilities')
+        self.assertEqual(ast.unparse(restored.body[0]),
+            'structural, proof, probe, original_root = _structure_geometry(root, value, record, target, bundle, binding, profile_record, archive=archive, _incomplete=_incomplete)')
+        final=next(i for i,node in enumerate(restored.body) if isinstance(node,ast.Assign) and
+            ast.unparse(node.targets[0])=='capabilities')
+        self.assertEqual(ast.unparse(restored.body[final]),
+            'capabilities = _structure_capabilities(record, target, structural, proof, bindings)')
+        self.assertEqual(ast.unparse(geometry.body[-1]),'return (structural, proof, probe, original_root)')
+        self.assertEqual(ast.unparse(capabilities.body[-1]),'return capabilities')
+        restored.body=geometry.body[:-1]+restored.body[1:final]+capabilities.body[:-1]+restored.body[final+1:]
         restored.name='structure';restored.args=copy.deepcopy(original.args)
         restored.body.insert(4,ast.parse('_, binding, _ = derived_package._selected_plan(record)').body[0])
         for node in ast.walk(restored):
