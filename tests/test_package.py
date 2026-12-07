@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unicodedata
 import unittest
 from unittest.mock import patch
@@ -1322,6 +1323,103 @@ class MainGate(unittest.TestCase):
             for _, environment in calls[1:]:
                 self.assertEqual(environment['CF_MAIN_CONTROLLER'], str(controller))
                 self.assertEqual(environment['CF_MAIN_CONTROLLER_RECEIPT_SHA256'], expected)
+
+    def test_parallel_hosts_overlap_and_each_failure_still_refuses(self):
+        from tests import test_installed_main_engine as fixture
+        for target in ('codex', 'claude'):
+            for fault in ('success', 'failure', 'timeout', 'skipped', 'missing'):
+                together = threading.Barrier(2, timeout=3)
+                completed = []
+                def run(argv, **kwargs):
+                    method = argv[-1]
+                    if 'InstalledMainEngine.' not in method:
+                        self.assertEqual(kwargs['timeout'], 60)
+                        return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
+                    self.assertEqual(kwargs['timeout'], 3780)
+                    together.wait()  # A serial implementation fails instead of hanging.
+                    completed.append(method)
+                    if target + '_full_default' in method and fault != 'success':
+                        if fault == 'timeout': raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        message = {'failure': b'failed', 'skipped': b'Ran 1 test in 0s\nOK (skipped=1)\n',
+                                   'missing': b'Ran 0 tests in 0s\nOK\n'}[fault]
+                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', message)
+                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
+                with tempfile.TemporaryDirectory() as directory, \
+                     patch.object(build_check.subprocess, 'run', side_effect=run), \
+                     patch.object(fixture, 'build_controller', return_value=('/cli', Path(directory) / 'controller')), \
+                     self.subTest(target=target, fault=fault):
+                    (Path(directory) / 'controller.json').write_bytes(b'fresh trusted build receipt')
+                    if fault == 'success':
+                        summary = build_check.installed_main_gate({'CF_MAIN_HOST_JOBS': '2'}, Path('/engine'), Path(directory), '/cli')
+                        self.assertEqual(summary['installed_main_host_jobs'], 2)
+                        self.assertEqual(summary['installed_main_tests'], 2)
+                    else:
+                        error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                        with self.assertRaises(error):
+                            build_check.installed_main_gate({'CF_MAIN_HOST_JOBS': '2'}, Path('/engine'), Path(directory), '/cli')
+                    self.assertEqual(len(completed), 2)  # Both workers are joined, including after failure.
+
+    def test_parallel_gate_overlaps_real_child_processes(self):
+        # Exercise OS process startup and the gate's waits without building an
+        # engine. Both children must be alive before either can report success.
+        from tests import test_installed_main_engine as fixture
+        child = """import os, sys, time
+from pathlib import Path
+root, host = Path(sys.argv[1]), sys.argv[2]
+(root / (host + '.ready')).write_text(str(os.getpid()))
+deadline = time.monotonic() + 3
+while len(list(root.glob('*.ready'))) != 2:
+    if time.monotonic() >= deadline: raise SystemExit('peer never started')
+    time.sleep(.01)
+(root / (host + '.done')).write_text('complete')
+print('Ran 1 test in 0s\\nOK', file=sys.stderr)
+"""
+        real_run = subprocess.run
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); controller = root / 'controller'
+            controller.with_suffix('.json').write_bytes(b'fresh trusted build receipt')
+            def run(argv, **kwargs):
+                method = argv[-1]
+                if 'InstalledMainEngine.' not in method:
+                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
+                host = 'codex' if 'codex_full_default' in method else 'claude'
+                return real_run([sys.executable, '-c', child, str(root), host], **kwargs)
+            with patch.object(build_check.subprocess, 'run', side_effect=run), \
+                 patch.object(fixture, 'build_controller', return_value=('/cli', controller)):
+                result = build_check.installed_main_gate({'CF_MAIN_HOST_JOBS': '2'}, Path('/engine'), root, '/cli')
+            self.assertEqual(result['installed_main_tests'], 2)
+            pids = {int(path.read_text()) for path in root.glob('*.ready')}
+            self.assertEqual(len(pids), 2); self.assertNotIn(os.getpid(), pids)
+            self.assertEqual({path.stem for path in root.glob('*.done')}, {'codex', 'claude'})
+
+    def test_invalid_host_jobs_refuse_before_build_or_any_process(self):
+        from tests import test_installed_main_engine as fixture
+        for value in ('', '0', '3', '02', 'two', None, 2):
+            with patch.object(build_check.subprocess, 'run') as run, \
+                 patch.object(fixture, 'build_controller') as build, \
+                 self.subTest(value=value), self.assertRaisesRegex(build_check.BuildCheckError, 'CF_MAIN_HOST_JOBS'):
+                try:
+                    build_check.installed_main_gate({'CF_MAIN_HOST_JOBS': value}, Path('/engine'), Path('/work'), '/cli')
+                finally:
+                    run.assert_not_called(); build.assert_not_called()
+        with patch.dict(os.environ, {'CF_MAIN_HOST_JOBS': '3'}), patch.object(build_check, 'build_cli') as build:
+            with self.assertRaisesRegex(build_check.BuildCheckError, 'CF_MAIN_HOST_JOBS'):
+                build_check.main(Path('/engine'))
+            build.assert_not_called()
+
+    def test_package_entry_forwards_parallel_jobs_to_the_full_gate(self):
+        def existing_gates(argv, **kwargs):
+            count = 4 if argv[-1].startswith('test_installed_dispatch_engine.') else 2 if argv[-1].startswith('test_installed_plans_engine.') else 1
+            report = ('Ran ' + str(count) + ' test' + ('s' if count > 1 else '') + ' in 0s\nOK\n').encode()
+            return subprocess.CompletedProcess(argv, 0, b'', report)
+        with patch.dict(os.environ, {'CF_MAIN_HOST_JOBS': '2'}), \
+             patch.object(build_check, 'build_cli', return_value='/cli'), \
+             patch.object(build_check, 'verify', return_value={}), \
+             patch.object(build_check.subprocess, 'run', side_effect=existing_gates), \
+             patch.object(build_check, 'installed_main_gate', return_value={'installed_main_host_jobs': 2}) as gate:
+            summary = build_check.main(Path('/engine'))
+        self.assertEqual(gate.call_args.args[0]['CF_MAIN_HOST_JOBS'], '2')
+        self.assertEqual(summary['installed_main_host_jobs'], 2)
 
     def test_gate_and_controller_failure_prevent_output_retention(self):
         from tests import test_installed_main_engine as fixture
