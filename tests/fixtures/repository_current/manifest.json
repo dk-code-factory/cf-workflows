@@ -1086,8 +1086,8 @@
       "size": 9846
     },
     "scripts/check_package_build.py": {
-      "sha256": "2e9516d8c3dcc93fc03e9f291f8062ceb0107aa35ee7183d03e5d8de49b177dc",
-      "size": 40909
+      "sha256": "25f9ab8a9dbe836a846df8e9a9fa7120bd39cb1488c89542a53831319070c9be",
+      "size": 41867
     },
     "scripts/check_runtime_component_contract.py": {
       "sha256": "43dd5230ca6214aeec8fc66a0f278e18a5f39283dcf60514047e113eb7d8213b",
@@ -3166,8 +3166,8 @@
       "size": 16908
     },
     "tests/test_package.py": {
-      "sha256": "bd3e8b7ece6dee3c88507a84c9aa5532aa10b6fa692556452f8ed5f3fdf0068e",
-      "size": 82521
+      "sha256": "ab442a57130ad53e39ad4fa120c9f5a7f054877c2f8bf2cf3b14363479885aea",
+      "size": 89195
     },
     "tests/test_parallel_capture.py": {
       "sha256": "c5f7b5e08d09e379e55131d06476321eda49277fa00dc731c9668697e5175b8a",
