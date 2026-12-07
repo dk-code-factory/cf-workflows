@@ -241,7 +241,12 @@ class RelativePrefix(unittest.TestCase):
         for module in self.modules:
             entry = FROZEN_ORIGINALS[module.__name__]
             raw = Path(module.__file__).read_text()
-            restored = raw.replace(INIT, '').replace(NEW_BLOCK, OLD_BLOCK)
+            # Compose the later entry-path factor's exact inverse before the
+            # original relative-prefix inverse; the historical file stays exact.
+            self.assertEqual(raw.count(ENTRY_INIT), 1)
+            self.assertEqual(raw.count(ENTRY_NEW), 1)
+            entry_restored = raw.replace(ENTRY_INIT, '').replace(ENTRY_NEW, ENTRY_OLD)
+            restored = entry_restored.replace(INIT, '').replace(NEW_BLOCK, OLD_BLOCK)
             self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(), entry['file_sha256'])
             self.assertEqual(raw.count(INIT), 1)
             self.assertEqual(raw.count(NEW_BLOCK), 1)
@@ -250,4 +255,7 @@ class RelativePrefix(unittest.TestCase):
 INIT = '    # Pure path spelling only; every original filesystem observation remains.\n    normalized_path = Path(root) if os.sep == "/" and type(root) in (str, type(Path())) else None\n    normalized_root = os.fspath(normalized_path) if normalized_path is not None else None\n    root_prefix = (normalized_root if normalized_root.endswith("/") else normalized_root + "/") if normalized_root is not None else None\n'
 OLD_BLOCK = '        directory_path = Path(directory)\n        relative_directory = directory_path.relative_to(root).as_posix()\n        prefix = "" if relative_directory == "." else relative_directory + "/"\n        native_directory = os.fspath(directory_path)\n'
 NEW_BLOCK = '        directory_path = Path(directory)\n        native_directory = os.fspath(directory_path)\n        if normalized_root is not None and native_directory == normalized_root:\n            prefix = ""\n        elif (root_prefix is not None and directory_path.anchor == normalized_path.anchor\n              and native_directory.startswith(root_prefix)):\n            prefix = native_directory[len(root_prefix):] + "/"\n        else:\n            relative_directory = directory_path.relative_to(root).as_posix()\n            prefix = "" if relative_directory == "." else relative_directory + "/"\n'
+ENTRY_INIT = '        entry_prefix = ("" if native_directory == "." else native_directory +\n                        ("" if native_directory.endswith(os.sep) else os.sep))\n'
+ENTRY_NEW = '            path = entry_prefix + name\n'
+ENTRY_OLD = '            path = name if native_directory == "." else os.path.join(native_directory, name)\n'
 

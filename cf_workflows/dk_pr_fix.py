@@ -119,8 +119,10 @@ def _files(root):
             relative_directory = directory_path.relative_to(root).as_posix()
             prefix = "" if relative_directory == "." else relative_directory + "/"
         names.sort()
+        entry_prefix = ("" if native_directory == "." else native_directory +
+                        ("" if native_directory.endswith(os.sep) else os.sep))
         for name in names + sorted(files):
-            path = name if native_directory == "." else os.path.join(native_directory, name)
+            path = entry_prefix + name
             relative = prefix + name
             if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
                 raise InstallationError('installed closure contains Python bytecode: '

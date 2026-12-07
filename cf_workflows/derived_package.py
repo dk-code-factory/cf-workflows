@@ -89,8 +89,10 @@ def _files(root):
         else:
             relative_directory = directory_path.relative_to(root).as_posix()
             prefix = "" if relative_directory == "." else relative_directory + "/"
+        entry_prefix = ("" if native_directory == "." else native_directory +
+                        ("" if native_directory.endswith(os.sep) else os.sep))
         for name in sorted(names + leaves):
-            path = name if native_directory == "." else os.path.join(native_directory, name)
+            path = entry_prefix + name
             info = os.lstat(path)
             relative = prefix + name
             if stat.S_ISDIR(info.st_mode):
