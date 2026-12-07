@@ -70,6 +70,10 @@ For failed or errored tests, it can also include validated test-file paths and
 line numbers from structured worker frames. Only the test's own source file
 is allowed; exception messages, source lines and traceback text remain private.
 
+The aggregators and baseline verifier use only the Python standard library, so
+those jobs omit pip caching and dependency installation. Jobs that execute tests
+still install the pinned test requirements.
+
 The Python 3.12 acceptance job validates the matrix, then plans the catalog groups
 that own its exact test references. It executes those groups once with four
 workers and their existing timeouts. The per-row checker consumes the resulting
