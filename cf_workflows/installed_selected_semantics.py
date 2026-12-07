@@ -424,11 +424,11 @@ class SelectedSemanticTransport(SemanticTransport):
                  'selected semantic role or inputs differ')
         if session['purpose'] == 'validation':
             occurrence = binding['occurrence']
-            _require(occurrence['coordinate'] == 'workflows/assess-validate.yml/jobs/validate/steps/0' and
+            _require(occurrence['coordinate'] == 'workflows/assess-validate.yml/jobs/validate/steps/1' and
                      occurrence['effective_controls']['turn_ceiling'] <= 8,
                      'selected validator occurrence or ceiling unsupported')
         else:
-            _require(binding['boundary']['coordinate'] == 'workflows/assess-clarify.yml/jobs/clarify/steps/0',
+            _require(binding['boundary']['coordinate'] == 'workflows/assess-clarify.yml/jobs/clarify/steps/1',
                      'selected question occurrence differs')
         _require(admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config,
                  'selected workspace configuration changed')
