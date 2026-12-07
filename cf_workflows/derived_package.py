@@ -65,6 +65,8 @@ def read(path):
 
 
 def _files(root):
+    import io
+
     def unreadable(error):
         raise ValueError('cannot completely capture installed package: ' + str(error)) from error
 
@@ -76,9 +78,10 @@ def _files(root):
         directory_path = Path(directory)
         relative_directory = directory_path.relative_to(root).as_posix()
         prefix = "" if relative_directory == "." else relative_directory + "/"
+        native_directory = os.fspath(directory_path)
         for name in sorted(names + leaves):
-            path = directory_path / name
-            info = path.lstat()
+            path = name if native_directory == "." else os.path.join(native_directory, name)
+            info = os.lstat(path)
             relative = prefix + name
             if stat.S_ISDIR(info.st_mode):
                 directories[relative] = stat.S_IMODE(info.st_mode)
@@ -86,7 +89,8 @@ def _files(root):
                 size += info.st_size
                 if len(files) >= MAX_FILES or size > MAX_BYTES:
                     raise ValueError('installed package exceeds staging bounds')
-                content = path.read_bytes()
+                with io.open(path, "rb", -1, None, None, None) as stream:
+                    content = stream.read()
                 if len(content) != info.st_size:
                     raise ValueError('installed package changed during capture')
                 files[relative] = (stat.S_IMODE(info.st_mode), content)

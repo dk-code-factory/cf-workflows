@@ -100,14 +100,17 @@ def _files(root):
     Python would load a cached .pyc instead of its verified source, so a cache is
     never part of a verified installation.
     """
+    import io
+
     result = {}
     for directory, names, files in os.walk(root):
         directory_path = Path(directory)
         relative_directory = directory_path.relative_to(root).as_posix()
         prefix = "" if relative_directory == "." else relative_directory + "/"
+        native_directory = os.fspath(directory_path)
         names.sort()
         for name in names + sorted(files):
-            path = directory_path / name
+            path = name if native_directory == "." else os.path.join(native_directory, name)
             relative = prefix + name
             if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
                 raise InstallationError('installed closure contains Python bytecode: '
@@ -119,7 +122,8 @@ def _files(root):
                 continue
             if not stat.S_ISREG(mode):
                 raise InstallationError('installed closure contains a special file: ' + relative)
-            result[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+            with io.open(path, "rb", -1, None, None, None) as stream:
+                result[relative] = hashlib.sha256(stream.read()).hexdigest()
     return result
 
 

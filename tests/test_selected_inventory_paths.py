@@ -1,7 +1,9 @@
 """Real-filesystem differential against exact89 inventory functions; no cache."""
 import ast
+from contextlib import contextmanager
 import hashlib
 import json
+import io
 import os
 from pathlib import Path
 import tempfile
@@ -114,25 +116,36 @@ class InventoryPaths(unittest.TestCase):
         (self.root / 'two').write_bytes(b'5')
         with patch.object(derived_package, 'MAX_BYTES', 4), patch.dict(self.pairs[1][1].__globals__, MAX_BYTES=4):
             self.same()
-        real = Path.read_bytes
+        real = io.open
+        @contextmanager
+        def truncated(path, *args, **kwargs):
+            with real(path, *args, **kwargs) as stream:
+                class TruncatedRead:
+                    def read(self): return stream.read()[:-1]
+                yield TruncatedRead()
         for module, old in self.pairs:
-            def truncated(path):
-                return real(path)[:-1]
-            with patch.object(Path, 'read_bytes', truncated):
+            with patch.object(io, 'open', truncated):
                 self.assertEqual(self.outcome(old, self.root), self.outcome(module._files, self.root))
             if module is derived_package:
-                with patch.object(Path, 'read_bytes', truncated):
+                with patch.object(io, 'open', truncated):
                     self.assertEqual(self.outcome(module._files, self.root),
                                      ('error', ValueError, 'installed package changed during capture'))
 
     def test_every_actual_read_is_repeated_and_new_bytes_names_modes_are_observed(self):
-        self.tree(); real = Path.read_bytes
+        self.tree(); real = io.open
         for module, old in self.pairs:
             observed = []
-            def read(path): observed.append(path.relative_to(self.root).as_posix()); return real(path)
-            with patch.object(Path, 'read_bytes', read): old_value = old(self.root)
+            @contextmanager
+            def read(path, *args, **kwargs):
+                with real(path, *args, **kwargs) as stream:
+                    class ObservedRead:
+                        def read(inner):
+                            observed.append(Path(path).relative_to(self.root).as_posix())
+                            return stream.read()
+                    yield ObservedRead()
+            with patch.object(io, 'open', read): old_value = old(self.root)
             old_reads = observed[:]; observed.clear()
-            with patch.object(Path, 'read_bytes', read): new_value = module._files(self.root)
+            with patch.object(io, 'open', read): new_value = module._files(self.root)
             self.assertEqual(new_value, old_value); self.assertEqual(observed, old_reads)
             self.assertEqual(len(observed), 4)
         (self.root / 'a/file').write_bytes(b'fresh actual mutation')
@@ -145,5 +158,5 @@ class InventoryPaths(unittest.TestCase):
         try: self.same()
         finally: path.chmod(0o600)
         for module, old in self.pairs:
-            with patch.object(Path, 'read_bytes', side_effect=OSError('actual read seam')):
+            with patch.object(io, 'open', side_effect=OSError('actual read seam')):
                 self.assertEqual(self.outcome(old, self.root), self.outcome(module._files, self.root))
