@@ -102,11 +102,12 @@ def _files(root):
     """
     result = {}
     for directory, names, files in os.walk(root):
-        relative_directory = Path(directory).relative_to(root).as_posix()
+        directory_path = Path(directory)
+        relative_directory = directory_path.relative_to(root).as_posix()
         prefix = "" if relative_directory == "." else relative_directory + "/"
         names.sort()
         for name in names + sorted(files):
-            path = Path(directory) / name
+            path = directory_path / name
             relative = prefix + name
             if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
                 raise InstallationError('installed closure contains Python bytecode: '
