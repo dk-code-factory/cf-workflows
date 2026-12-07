@@ -230,7 +230,7 @@ def retain_controls(base, roots):
             return raw, stat.S_IMODE(first.st_mode)
     journal = base / 'selected-cold-operations.jsonl'
     raw_journal, _ = read(journal, 16 << 20, private=True)
-    files, total, locations = {}, 0, {}
+    files, total, unique, locations, content = {}, 0, 0, {}, {}
     selected = dict(roots)
     for path in sorted(base.glob('command-*.stdout')) + sorted(base.glob('command-*.stderr')):
         selected['raw-' + path.name] = path
@@ -248,16 +248,30 @@ def retain_controls(base, roots):
             if (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and info.st_gid == os.getgid()):
                 files[relative] = {'kind': 'directory', 'mode': stat.S_IMODE(info.st_mode)}
             elif stat.S_ISREG(info.st_mode):
-                raw, mode = read(path, (8 << 20) - total)
+                if info.st_size > (16 << 20) - total:
+                    raise ValueError('cold capture exceeds logical byte bound')
+                raw, mode = read(path, min(8 << 20, (16 << 20) - total))
                 total += len(raw)
-                files[relative] = {'kind': 'file', 'mode': mode, 'sha256': digest(raw),
-                                   'bytes': len(raw), 'base64': base64.b64encode(raw).decode('ascii')}
+                key = digest(raw)
+                row = {'kind': 'file', 'mode': mode, 'sha256': key, 'bytes': len(raw)}
+                if key in content:
+                    first, original = content[key]
+                    if raw != original:
+                        raise ValueError('cold capture content identity differs')
+                    row['same_as'] = first
+                else:
+                    if len(raw) > (8 << 20) - unique:
+                        raise ValueError('cold capture exceeds unique byte bound')
+                    unique += len(raw)
+                    content[key] = (relative, raw)
+                    row['base64'] = base64.b64encode(raw).decode('ascii')
+                files[relative] = row
             else:
                 raise ValueError('cold capture requires original owned regular files')
     return {'operation_journal': {'relative': journal.name, 'sha256': digest(raw_journal),
                 'bytes': len(raw_journal), 'base64': base64.b64encode(raw_journal).decode('ascii')},
             'retained_source_roots': locations, 'retained_source_bytes': files,
-            'retained_source_total_bytes': total}
+            'retained_source_total_bytes': total, 'retained_source_unique_bytes': unique}
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'requires an explicitly approved current engine artifact')
