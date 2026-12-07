@@ -13000,6 +13000,87 @@
       "selectors": [
         "test_selected_projection_association.ProjectionAssociation.test_handwritten_association_has_no_original_seal"
       ]
+    },
+    {
+      "id": "selected-relative-prefix-real-root-forms-preserve-every-ordered-observation-and-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_real_root_forms_preserve_every_ordered_observation_and_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-custom-fspath-and-path-subclasses-keep-original-calls",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_custom_fspath_and_path_subclasses_keep_original_calls"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-same-anchor-delimiters-and-other-anchors-keep-original-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_same_anchor_delimiters_and_other_anchors_keep_original_refusal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-missing-invalid-and-bytes-roots-keep-original-outcomes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_missing_invalid_and_bytes_roots_keep_original_outcomes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-real-entry-replacement-before-lstat-reads-new-inode-full-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_real_entry_replacement_before_lstat_reads_new_inode_full_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-directory-replacement-before-member-stat-keeps-link-refusal",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_directory_replacement_before_member_stat_keeps_link_refusal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-directory-replacement-after-member-stat-keeps-fresh-descent-check",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_directory_replacement_after_member_stat_keeps_fresh_descent_check"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-each-scan-observes-actual-add-remove-mode-and-content-changes",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_each_scan_observes_actual_add_remove_mode_and_content_changes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-relative-prefix-exact-source-inverse-preserves-all-other-statements",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_relative_prefix.RelativePrefix.test_exact_source_inverse_preserves_all_other_statements"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
