@@ -46,7 +46,7 @@ class CITestTiers(unittest.TestCase):
             self.assertEqual(self.jobs[job]['if'], '${{ always() }}')
         unit_steps = self.jobs['unit_shards_311']['steps']
         commands = {step.get('name'): step.get('run') for step in unit_steps}
-        self.assertIn('scripts/test_piece_catalog.py --check', commands['Plan unit pieces'])
+        self.assertIn('scripts/unit_ci_shards.py plan', commands['Unit tests'])
         self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
@@ -62,7 +62,6 @@ class CITestTiers(unittest.TestCase):
                 position = names.index('Fast fixture contracts')
                 self.assertLess(names.index('Install test dependencies'), position)
                 self.assertLess(names.index('Git identity for disposable test repositories'), position)
-                self.assertLess(position, names.index('Plan unit pieces'))
                 self.assertLess(position, names.index('Unit tests'))
                 step = steps[position]
                 self.assertEqual(step['timeout-minutes'], 1)
