@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "commit": "a039ab9ab3115ba18822ecfed3f155339a53afff",
+  "source_fingerprint": "a8d93dba9c7ed43ab06de6f76a73608aae822c4cdbb02a669fdd7b23a52f7fd3",
+  "source_repository": "/tmp/cf-closeout-native-step-guard-final",
+  "archive": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/agent-workflow source",
+  "proposal": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/proposal.json",
+  "proposal_sha256": "a7f8740a734d5fdf4be0c6454b112cc4cf5926faf0e7f05bf950309f39c70525",
+  "build_script_sha256": "85dd3a1947a2fd409fa3c1d55a4e2b52094ecd30401d27b5d48bb92987afb12f",
+  "authenticated_script_sha256": "b5ce92c4a26291d348cf44233689049ebc80b677abd2b1c0b8ea3d43ce67e125",
+  "cli": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/agent-workflow",
+  "authenticated_controller": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/cf-issue-fixture",
+  "sha256": {
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/agent-workflow": "b339e25320c31f0a5fe52188b9a9b1c2014e7836e2efb19aa4c651848d78de59",
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/agent-workflow.json": "5bab4aa71d98cec6031f94b908cb1df75d4e5fc0df5c23c9147a3aa4e2db4151",
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/cf-issue-fixture": "cc0547c52b1017a240a04c6eac55240f4c59ae3fadd4af18633a1bc8f16b69e5",
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/bin/cf-issue-fixture.json": "5c29b4eb7bf2345a5aab893d76ce0d92a7fb9a2d551619ed17c8cc8223050d5b"
+  },
+  "compiler": {
+    "settings": {
+      "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+      "GOVERSION": "go1.27.3"
+    },
+    "tools": {
+      "go": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b",
+      "compile": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283",
+      "link": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+    }
+  },
+  "version_output": {
+    "arch": "amd64",
+    "commit": "a039ab9ab3115ba18822ecfed3f155339a53afff",
+    "dirty": "false",
+    "go": "go1.27.3",
+    "os": "linux",
+    "source_fingerprint": "a8d93dba9c7ed43ab06de6f76a73608aae822c4cdbb02a669fdd7b23a52f7fd3",
+    "version": "0.2.20"
+  },
+  "actual_command_receipts": [
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/commands.json",
+    "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/build/authenticated-commands.json"
+  ],
+  "producer_source_unchanged": true,
+  "owned_overlays_removed": true,
+  "archive_verified_before_after": true,
+  "consumer_execution_authorized": false,
+  "no_private_diagnostic_overlay": true,
+  "no_selected_test_overlay": true,
+  "qualification": false
+}

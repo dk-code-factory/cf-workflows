@@ -13361,6 +13361,87 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "repository-current-source-real-current-source-is-closed-and-artifacts-remain-null",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_real_current_source_is_closed_and_artifacts_remain_null"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-intrinsic-constructor-hold-precedes-parent-even-with-environment-optins",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_inert_construction_and_setup_hold_precedes_parent_even_with_environment_optins"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-manifest-mutation-and-foreign-runtime-tuple-cannot-lift-hold",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_manifest_mutation_and_foreign_runtime_tuple_cannot_lift_hold"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-actual-copied-product-drift-refuses-before-any-runtime",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_actual_copied_product_drift_refuses_before_any_runtime"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-missing-and-actual-symlink-source-are-refused",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_missing_and_actual_symlink_source_are_refused"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-original-runtime-and-owned-observer-files-are-exact",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_original_runtime_and_owned_observer_files_are_exact"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-current-original-graph-and-unchanged-deadline-optin-projection",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_current_original_graph_and_unchanged_deadline_optin_projection"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-current-source-all-copied-runtime-tuple-entrypoints-remain-held-and-original-limits-exact",
+      "requires_engine": false,
+      "selectors": [
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_all_copied_runtime_tuple_entrypoints_remain_held_and_original_limits_exact"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "repository-drafting-current-codex-original-recovery",
+      "requires_engine": true,
+      "selectors": [
+        "test_repository_drafting_current_engine.CurrentRepositoryDraft.test_codex_current_original_root_reentry_restart_restore_and_git_end"
+      ],
+      "tier": "component",
+      "timeout_seconds": 240
     }
   ]
 }

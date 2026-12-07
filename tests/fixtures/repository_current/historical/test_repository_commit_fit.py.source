@@ -1,0 +1,180 @@
+"""Closed fixture/installed setup checks without controller or native execution."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import signal
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cf_workflows import package
+from tests.fixtures.repository_commit import binding, helper, evidence
+from cf_workflows import admission
+from tests import test_repository_commit_engine as runtime
+from tests.test_installed_dispatch_engine import snapshot
+
+
+class RepositoryCommitFit(unittest.TestCase):
+    def test_original_graph_deadline_projection_and_closure_reproduce_without_build(self):
+        value=binding.manifest()
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            projected={**value,'engine_tuple':{'version':'0.2.20','sha256':'a'*64}}
+            with patch.object(binding,'manifest',return_value=projected):
+                a,ra=binding.stage(root/'a',root/'original a')
+                b,rb=binding.stage(root/'b',root/'original b')
+            self.assertEqual(snapshot(a),snapshot(b));self.assertEqual(ra,rb)
+            package.check(a)
+            for name in ('main.yml','commit-message.yml','cycle.yml','stage.yml','task.yml'):
+                self.assertEqual((a/'workflows'/name).read_bytes(),
+                    (binding.ROOT/'cf_workflows/workflows/dk-pr-fix/workflows'/name).read_bytes())
+            for name in ('helper.yml','native.yml'):
+                self.assertEqual((a/'workflows'/name).read_bytes().count(b'caller-deadline: original-context-v1'),1)
+            raw=(binding.ROOT/'cf_workflows/installed_drafting.py').read_bytes()
+            self.assertEqual((a/'host/cf_workflows/installed_drafting.py').read_bytes(),raw)
+
+    def test_pending_production_tuple_cannot_activate_or_stage(self):
+        value={**binding.manifest(),'engine_tuple':None}
+        with patch.object(binding,'manifest',return_value=value):
+            with self.assertRaisesRegex(ValueError,'tuple is not frozen'):binding.closed_inputs({})
+            with self.assertRaisesRegex(ValueError,'tuple is not frozen'):binding.stage('/never/staged','/never/evidence')
+
+    def test_authentic_helper_carrier_refuses_foreign_owner_scope_and_primitive(self):
+        context={'run_id':'child','job_id':'action','step_id':'action','iteration':1,
+            'attempt_id':'attempt','attempt':1,'generation':1,'operation_key':'operation','execution_fingerprint':'original'}
+        owner={'run_id':'original','generation':1}
+        request={'phase':'execute','context':context,'runtime_owner':owner,
+            'task_state':{'socket':'/engine-task-state/rpc.sock'},'caller_deadline':{
+                'version':1,'clock':'linux-clock-monotonic-v1','end_ns':10,
+                'scope':{'phase':'execute','context':{k:v for k,v in context.items() if k!='execution_fingerprint'},'runtime_owner':owner}}}
+        helper.validate(request,'invoke');helper.validate(request,'native_accept')
+        for injury in ('owner','scope','deadline','socket','primitive'):
+            v=copy.deepcopy(request);operation='invoke'
+            if injury=='owner':v['runtime_owner']={'run_id':'foreign','generation':2}
+            elif injury=='scope':v['caller_deadline']['scope']['context']['attempt']=2
+            elif injury=='deadline':v['caller_deadline']['end_ns']=None
+            elif injury=='socket':v['task_state']['socket']='foreign'
+            else:operation='publication_execute'
+            with self.subTest(injury=injury),self.assertRaises((AssertionError,ValueError)):
+                helper.validate(v,operation)
+
+    def frozen(self,root):
+        """Synthetic identity only for validation injuries; never executable code."""
+        fixture=root/'fixture';fixture.mkdir();artifacts=root/'artifacts';artifacts.mkdir()
+        tools={name:'f'*64 for name in ('go','compile','link')}
+        compiler={'tools':tools}
+        cli=root/'cli';controller=root/'controller'
+        for path in (cli,controller):path.write_bytes(b'not executable content\n');path.chmod(0o500)
+        producer=binding.manifest()['producer_sources']
+        exact={'path':str(root/'tuple.json'),'commit':'a039'+'0'*36,'source_fingerprint':'b'*64,
+            'version':'0.2.20','cli':str(cli),'cli_sha256':binding.digest(cli),
+            'controller':str(controller),'controller_sha256':binding.digest(controller)}
+        receipt={'commit':exact['commit'],'source_fingerprint':exact['source_fingerprint'],
+            'fixture_sources':producer,'cli_sha256':exact['cli_sha256'],'binary_sha256':exact['controller_sha256'],
+            'compiler':compiler,'flags':['original'],'environment_sha256':'e'*64}
+        receipt_raw=json.dumps(receipt).encode();(fixture/'controller-receipt.json').write_bytes(receipt_raw)
+        controller.with_suffix('.json').write_bytes(receipt_raw);exact['controller_receipt_sha256']=binding.digest(fixture/'controller-receipt.json')
+        cli_receipt={'commit':exact['commit'],'source_fingerprint':exact['source_fingerprint'],
+            'binary_sha256':exact['cli_sha256'],'compiler':compiler}
+        cli.with_suffix('.json').write_text(json.dumps(cli_receipt))
+        record={'commit':exact['commit'],'source_fingerprint':exact['source_fingerprint'],'version_output':{
+            'version':'0.2.20','commit':exact['commit'],'source_fingerprint':exact['source_fingerprint'],'dirty':'false'},
+            'cli':str(cli),'authenticated_controller':str(controller),
+            'sha256':{str(cli):exact['cli_sha256'],str(controller):exact['controller_sha256'],
+                str(cli.with_suffix('.json')):binding.digest(cli.with_suffix('.json')),
+                str(controller.with_suffix('.json')):exact['controller_receipt_sha256']},
+            'compiler':compiler,'archive_verified_before_after':True,'producer_source_unchanged':True,
+            'owned_overlays_removed':True,'no_private_diagnostic_overlay':True}
+        raw=json.dumps(record).encode();(fixture/'engine-tuple.json').write_bytes(raw);Path(exact['path']).write_bytes(raw)
+        exact['sha256']=hashlib.sha256(raw).hexdigest()
+        value={**binding.manifest(),'engine_tuple':exact}
+        env={'CF_PLAN_ENGINE':str(cli),'CF_MAIN_CONTROLLER':str(controller),
+            'CF_MAIN_CONTROLLER_RECEIPT_SHA256':exact['controller_receipt_sha256'],'CF_REPOSITORY_COMMIT_ARTIFACTS':str(artifacts)}
+        return fixture,value,env
+
+    def test_complete_inherited_installed_setup_checks_all_identity_layers_without_controller(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);fixture,value,env=self.frozen(root)
+            case=runtime.RepositoryCommitEngine('test_codex_commit_original_root_reentry_restart_restore')
+            version={**value['engine_tuple'],'dirty':'false'}
+            with patch.object(binding,'FIXTURE',fixture),patch.object(binding,'manifest',return_value=value), \
+                    patch.dict(os.environ,env,clear=False), \
+                    patch.object(os,'pidfd_open',side_effect=AssertionError('pure setup must never open pidfd'),create=True), \
+                    patch.object(signal,'pidfd_send_signal',side_effect=AssertionError('pure setup must never signal'),create=True), \
+                    patch.object(subprocess,'run',return_value=subprocess.CompletedProcess(
+                        [env['CF_PLAN_ENGINE'],'version'],0,stdout=json.dumps(version))) as run:
+                try:
+                    case.setUp()
+                    self.assertTrue(case.tools.is_dir() and case.socket_root.is_dir())
+                    self.assertEqual(case.binding,value)
+                    run.assert_called_once()
+                    self.assertEqual(run.call_args.args[0],[env['CF_PLAN_ENGINE'],'version'])
+                    retained=json.loads((case.base/'actual retained environment.json').read_bytes())
+                    self.assertEqual(retained['CF_REPOSITORY_COMMIT_ARTIFACTS'],env['CF_REPOSITORY_COMMIT_ARTIFACTS'])
+                finally:case.doCleanups()
+
+    def test_closed_inputs_reject_all_nested_source_producer_and_path_injuries_before_setup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture,value,env=self.frozen(Path(temporary))
+            with patch.object(binding,'FIXTURE',fixture),patch.object(binding,'manifest',return_value=value):
+                binding.closed_inputs(env)
+                for field in ('CF_PLAN_ENGINE','CF_MAIN_CONTROLLER','CF_MAIN_CONTROLLER_RECEIPT_SHA256','CF_REPOSITORY_COMMIT_ARTIFACTS'):
+                    with self.subTest(field=field),self.assertRaises((ValueError,FileNotFoundError)):
+                        binding.closed_inputs({**env,field:'/foreign'})
+                for field in ('commit','source_fingerprint','fixture_sources','compiler','cli_sha256','binary_sha256'):
+                    original=(fixture/'controller-receipt.json').read_bytes();receipt=json.loads(original)
+                    receipt[field]='foreign';raw=json.dumps(receipt).encode()
+                    (fixture/'controller-receipt.json').write_bytes(raw);Path(env['CF_MAIN_CONTROLLER']).with_suffix('.json').write_bytes(raw)
+                    digest=hashlib.sha256(raw).hexdigest()
+                    v=copy.deepcopy(value);v['engine_tuple']['controller_receipt_sha256']=digest
+                    tuple_original=(fixture/'engine-tuple.json').read_bytes();record=json.loads(tuple_original)
+                    record['sha256'][str(Path(env['CF_MAIN_CONTROLLER']).with_suffix('.json'))]=digest
+                    tuple_raw=json.dumps(record).encode();(fixture/'engine-tuple.json').write_bytes(tuple_raw)
+                    Path(v['engine_tuple']['path']).write_bytes(tuple_raw);v['engine_tuple']['sha256']=hashlib.sha256(tuple_raw).hexdigest()
+                    with patch.object(binding,'manifest',return_value=v),self.subTest(field=field),self.assertRaises(ValueError):
+                        binding.closed_inputs({**env,'CF_MAIN_CONTROLLER_RECEIPT_SHA256':digest})
+                    (fixture/'controller-receipt.json').write_bytes(original);Path(env['CF_MAIN_CONTROLLER']).with_suffix('.json').write_bytes(original)
+                    (fixture/'engine-tuple.json').write_bytes(tuple_original);Path(v['engine_tuple']['path']).write_bytes(tuple_original)
+
+    def test_original_workspace_is_real_dirty_git_without_pr_metadata_or_provider_effects(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);case=runtime.RepositoryCommitEngine('test_codex_commit_original_root_reentry_restart_restore')
+            case.base=root;case.environment={'PATH':os.environ['PATH'],'HOME':str(root/'home'),
+                'GIT_CONFIG_GLOBAL':os.devnull,'GIT_CONFIG_NOSYSTEM':'1','XDG_STATE_HOME':str(root/'state')}
+            workspace,spec=case.workspace('codex',root/'not-installed')
+            self.assertEqual(subprocess.check_output(['git','rev-parse','--is-inside-work-tree'],cwd=workspace,text=True).strip(),'true')
+            config=json.loads(spec.read_bytes());self.assertNotIn('pr',config)
+            status=subprocess.check_output(['git','status','--porcelain'],cwd=workspace,text=True)
+            self.assertIn(' M code.py',status);self.assertIn('?? new.txt',status)
+            self.assertFalse((workspace/'.git/cf-fixture/native.jsonl').exists())
+            self.assertNotIn('github.com/fixture/repository/pull/',(workspace/'agents.yml').read_text())
+
+    def test_actual_runtime_missing_pidfd_refuses_before_any_spawn(self):
+        from tests import test_installed_main_engine as main
+        with patch.object(os,'pidfd_open',None,create=True),patch.object(subprocess,'Popen') as spawn:
+            with self.assertRaisesRegex(RuntimeError,'pidfd APIs before spawning'):
+                main.require_pidfd()
+            spawn.assert_not_called()
+
+    def test_sqlite_blob_and_row_types_have_lossless_distinct_stable_report_digests(self):
+        import sqlite3
+        from tests.iter_completed_observation import database_rows
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);path=root/'state.db'
+            with sqlite3.connect(path) as db:
+                db.execute('CREATE TABLE original(blob, text, number, real_value, absent)')
+                db.execute('INSERT INTO original VALUES(?,?,?,?,?)',(b"\x00\xfforiginal",'00fforiginal',1,1.0,None))
+            raw,_=database_rows(path);wire=evidence.family(raw)
+            report=evidence.write_report(root/'qualification.json',{'original':True},family_before=raw,family_after=raw)
+            self.assertEqual(report['family_before_sha256'],report['family_after_sha256'])
+            self.assertEqual(json.loads((root/'qualification.json').read_bytes()),report)
+            self.assertEqual(wire['tables']['original'][0]['blob'],['blob','00ff6f726967696e616c'])
+            changed=copy.deepcopy(raw);changed['original'][0]['blob']=b"\x00\xfeoriginal"
+            self.assertNotEqual(admission.digest(evidence.family(changed)),report['family_before_sha256'])
+            typed=[None,b'', '',0,0.0,b'abc',"b'abc'",'616263',1,1.0]
+            self.assertEqual(len({admission.digest(evidence.cell(x)) for x in typed}),len(typed))
+            with self.assertRaises(TypeError):evidence.cell({'blob':'616263'})
+            with self.assertRaises(TypeError):evidence.cell(True)

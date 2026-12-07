@@ -1,0 +1,184 @@
+"""Source-only injuries for the finite fresh generated-host Git fault case."""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tests.fixtures.repository_git_chain import fresh, whole
+
+
+class FreshGitFit(unittest.TestCase):
+    def test_same_original_deadline_is_retained_while_only_observation_is_clipped(self):
+        first = {'version': 1, 'clock': 'linux-clock-monotonic-v1', 'end_ns': 180_000_000_000,
+                 'boot_id': 'original'}
+        self.assertEqual(fresh.observation_end(first, now_ns=10), 2_000_000_010)
+        self.assertEqual(fresh.observation_end(first, now_ns=179_000_000_000), first['end_ns'])
+        fresh.durable_unchanged(first, first.copy(), original_end_ns=180_000_000_001)
+        for now in (first['end_ns'], first['end_ns'] + 1, True, '10'):
+            with self.subTest(now=now), self.assertRaises(ValueError): fresh.observation_end(first, now_ns=now)
+        for field, value in [('end_ns', 2_000_000_010), ('end_ns', 181_000_000_000),
+                             ('boot_id', 'foreign'), ('version', 2)]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                fresh.durable_unchanged(first, {**first, field: value}, original_end_ns=180_000_000_001)
+        self.assertEqual(first['end_ns'], 180_000_000_000)
+
+    def test_full_simultaneous_chain_refuses_dead_foreign_and_cross_session_coordinates(self):
+        rows = {'owner': (10, 2, 10, 10, 20, 1000), 'cli': (30, 10, 30, 30, 40, 1000),
+            'guardian': (50, 30, 50, 50, 60, 1000), 'dispatcher': (70, 50, 70, 50, 80, 1000),
+            'reader': (90, 70, 90, 90, 100, 1000), 'git': (110, 90, 90, 90, 120, 1000)}
+        active = {key: True for key in rows if key != 'owner'}
+        check = lambda current, live=active: whole.simultaneous(rows, owner=rows['owner'],
+            cli=rows['cli'], current=current, active=live)
+        check(rows)
+        for key in rows:
+            changed = copy.deepcopy(rows); changed[key] = None
+            with self.subTest(key=key), self.assertRaises(ValueError): check(changed)
+        for key in active:
+            for state in (False, 1):
+                with self.subTest(key=key, state=state), self.assertRaises(ValueError):
+                    check(rows, {**active, key: state})
+        collapsed = copy.deepcopy(rows); collapsed['reader'] = (90, 70, 30, 30, 100, 1000)
+        with self.assertRaises(ValueError):
+            whole.simultaneous(collapsed, owner=rows['owner'], cli=rows['cli'], current=collapsed, active=active)
+
+    def test_original_completed_family_guard_refuses_incomplete_foreign_active_or_changed_budget(self):
+        first = {'end_ns': 100, 'boot_id': 'original'}
+        tables = {'runs': [{'id': 'root', 'record': json.dumps({'id': 'root', 'origin_run_id': 'root',
+                    'status': 'succeeded'}), 'snapshot': json.dumps({'caller_deadline': first})}],
+            'executions': [{'run_id': 'root', 'status': 'succeeded'}],
+            'workers': [{'id': 'original-worker', 'run_id': 'root', 'status': 'closed'}],
+            'messages': [{'worker_id': 'original-worker', 'status': 'succeeded'}],
+            'invocations': [{'run_id': 'root', 'state': 'cleaned'}], 'task_groups': []}
+        fresh.completed_family(tables, root='root', first_deadline=first)
+        for table, field, value in [('executions', 'status', 'running'), ('workers', 'status', 'busy'),
+                                   ('messages', 'status', 'pending'), ('invocations', 'state', 'active')]:
+            changed = copy.deepcopy(tables); changed[table][0][field] = value
+            with self.subTest(table=table), self.assertRaises(ValueError):
+                fresh.completed_family(changed, root='root', first_deadline=first)
+        for field, value in [('origin_run_id', 'foreign'), ('status', 'running')]:
+            changed = copy.deepcopy(tables); record = json.loads(changed['runs'][0]['record']); record[field] = value
+            changed['runs'][0]['record'] = json.dumps(record)
+            with self.assertRaises(ValueError): fresh.completed_family(changed, root='root', first_deadline=first)
+        with self.assertRaises(ValueError): fresh.completed_family(tables, root='foreign', first_deadline=first)
+        with self.assertRaises(ValueError): fresh.completed_family(tables, root='root', first_deadline={**first, 'end_ns': 101})
+
+    def test_closed_current_tuple_and_source_fit_without_controller_provider_or_package_build(self):
+        value = fresh.manifest(); exact = value['engine_tuple']
+        with tempfile.TemporaryDirectory() as temporary:
+            env = {'CF_REPOSITORY_GIT_ARTIFACTS': temporary, 'CF_PLAN_ENGINE': exact['cli'],
+                'CF_MAIN_CONTROLLER': exact['controller'],
+                'CF_MAIN_CONTROLLER_RECEIPT_SHA256': exact['controller_receipt_sha256']}
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('source-only fit cannot execute')):
+                result = fresh.inputs(env)
+                self.assertEqual(result[0], value)
+                self.assertTrue(result[3])
+                with self.assertRaises(ValueError): fresh.inputs({**env, 'CF_PLAN_ENGINE': __import__('sys').executable})
+        self.assertEqual(value['limits'], fresh.LIMITS)
+        self.assertIs(value['runtime_qualified'], False)
+
+    def test_changed_original_reader_refuses_before_process_observation_or_launch(self):
+        from tests.fixtures.repository_git_deadline import owned
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / owned.READER.name
+            path.write_bytes(owned.READER.read_bytes() + b'\n# changed\n')
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('no launch')):
+                with self.assertRaisesRegex(ValueError, 'fixed reader source differs'):
+                    whole.Whole(None, [], reader=path, repository=temporary, cli='/unused',
+                                python='/unused', runner='', end_ns=1)
+
+    def test_original_lifecycle_is_reused_and_fault_runs_only_after_authentic_terminal_result(self):
+        from tests import test_repository_git_fresh_engine as runtime
+        from tests import test_repository_commit_engine as original
+        case = runtime.FreshRepositoryGit('test_codex_original_completed_reader_git_same_call_then_original_recovery')
+        case.fault_attempted = False
+        values = [{'status': 'waiting'}, {'status': 'complete', 'engine_status': {'terminal': False}},
+                  {'status': 'complete', 'engine_status': {'terminal': True, 'succeeded': True}, 'run_id': 'actual'}]
+        with patch.object(original.RepositoryCommitEngine, 'dispatch', side_effect=values + [values[-1]]), \
+                patch.object(case, 'completed_git_fault') as fault:
+            for result in values:
+                self.assertEqual(case.dispatch('installed', 'workspace', 'original', 'dk-commit-message', 180), result)
+            self.assertEqual(case.dispatch('installed', 'workspace', 'original', 'dk-commit-message', 180), values[-1])
+            fault.assert_called_once_with('installed', 'workspace', 'original', 'dk-commit-message', 180, values[-1])
+        for method in ('workspace', 'start_controller', 'stop_controller'):
+            self.assertIs(getattr(runtime.FreshRepositoryGit, method), getattr(original.RepositoryCommitEngine, method))
+        # The derivative never adds a second lifecycle or replaces its checks.
+        case.fault_attempted = True; case.git_fault = {'same_original_attempt': True, 'root': 'actual'}
+        with tempfile.TemporaryDirectory() as temporary:
+            case.base = Path(temporary)
+            (case.base / 'qualification dk-commit-message codex.json').write_text(json.dumps({'root': 'actual'}))
+            (case.base / 'same original Git fault qualification.json').write_text('{}')
+            with patch.object(original.RepositoryCommitEngine,
+                    'test_codex_commit_original_root_reentry_restart_restore') as lifecycle:
+                case.test_codex_original_completed_reader_git_same_call_then_original_recovery()
+                lifecycle.assert_called_once_with(case)
+
+    def test_exact_current_binding_derivative_changes_only_closed_metadata_and_preserves_stage(self):
+        from tests.fixtures.repository_commit import binding as historical
+        from tests.fixtures.repository_git_current import binding as current
+        from tests import test_repository_git_fresh_engine as runtime
+        value = current.manifest(); derivative = value['binding_derivative']
+        source = (fresh.ROOT / derivative['original']).read_text()
+        self.assertEqual(historical.digest(fresh.ROOT / derivative['original']), derivative['original_sha256'])
+        for before, after in derivative['changes']:
+            self.assertIn(before, source); source = source.replace(before, after)
+        self.assertEqual(source, (current.FIXTURE / 'binding.py').read_text())
+        self.assertEqual(current.digest(current.FIXTURE / 'binding.py'), derivative['actual_sha256'])
+        self.assertEqual(value['engine_tuple']['commit'], '9a3f89010288cf56d74e2b8ba2daa11f13f06c96')
+        self.assertEqual(value['producer_sources'], historical.manifest()['producer_sources'])
+        case = runtime.FreshRepositoryGit('test_codex_original_completed_reader_git_same_call_then_original_recovery')
+        with patch.object(runtime.original.RepositoryCommitEngine, 'installed', return_value='original-result') as install:
+            self.assertEqual(case.installed('codex'), 'original-result')
+            install.assert_called_once_with(case, 'codex')
+        self.assertIs(runtime.original.binding, historical, 'shared source binding must be restored')
+
+    def test_child_milestones_are_finite_monotonic_facts_without_rpc_inference(self):
+        observation = object.__new__(whole.Whole); observation.milestones = []
+        identity = (30, 10, 30, 30, 40, 1000)
+        with patch.object(whole.owned, 'now', side_effect=[100, 200, 300]):
+            observation.milestone('captured', 'cli', identity)
+            observation.milestone('captured', 'reader', identity)
+            observation.milestone('observation-stopped', 'chain', None)
+        self.assertEqual([v['monotonic_ns'] for v in observation.milestones], [100, 200, 300])
+        self.assertEqual(observation.milestones[1]['identity'], identity)
+        with self.assertRaises(ValueError): observation.milestone('rpc-result', 'chain', None)
+        observation.milestones = [{}] * 8
+        with self.assertRaises(ValueError): observation.milestone('captured', 'git', identity)
+
+    def test_whole_inherited_setup_uses_current_tuple_and_candidate_keeps_original_helper_bytes(self):
+        import signal
+        from tests.fixtures.repository_commit import binding as historical
+        from tests.fixtures.repository_git_current import binding as current
+        from tests import test_repository_git_fresh_engine as runtime
+        from tests.test_installed_dispatch_engine import snapshot
+        exact = fresh.manifest()['engine_tuple']
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); artifacts = root / 'artifacts'; artifacts.mkdir()
+            env = {'CF_REPOSITORY_GIT_ARTIFACTS': str(artifacts), 'CF_PLAN_ENGINE': exact['cli'],
+                'CF_MAIN_CONTROLLER': exact['controller'],
+                'CF_MAIN_CONTROLLER_RECEIPT_SHA256': exact['controller_receipt_sha256']}
+            version = json.loads(Path(exact['path']).read_bytes())['version_output']
+            case = runtime.FreshRepositoryGit('test_codex_original_completed_reader_git_same_call_then_original_recovery')
+            with patch.dict(os.environ, env), \
+                    patch.object(os, 'pidfd_open', side_effect=AssertionError('pure setup only'), create=True), \
+                    patch.object(signal, 'pidfd_send_signal', side_effect=AssertionError('pure setup only'), create=True), \
+                    patch.object(subprocess, 'Popen', side_effect=AssertionError('no controller or provider')), \
+                    patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess(
+                        [exact['cli'], 'version'], 0, stdout=json.dumps(version))) as command:
+                try:
+                    case.setUp()
+                    self.assertEqual(case.binding['engine_tuple'], exact)
+                    self.assertEqual(case.fresh_binding['engine_tuple'], exact)
+                    self.assertTrue(case.base.is_relative_to(artifacts))
+                    command.assert_called_once()
+                finally: case.doCleanups()
+            self.assertIs(runtime.original.binding, historical)
+            new, receipt = current.stage(root / 'current', root / 'current-originals')
+            old, original_receipt = historical.stage(root / 'historical', root / 'historical-originals')
+            self.assertEqual(snapshot(new), snapshot(old))
+            self.assertEqual(receipt['closure_sha256'], original_receipt['closure_sha256'])
+            self.assertEqual(receipt['closure_sha256'],
+                '44d36cbe15070604750b8ffbea6367ef8a264866e24b2f187bfd5381fb939c99')

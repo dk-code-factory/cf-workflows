@@ -1,0 +1,121 @@
+"""Finish-only observer controls; actual owned children, no workflow/chain credit."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from tests.fixtures.repository_git_chain import whole
+from tests.fixtures.repository_git_deadline import owned
+
+
+class ExitObservation(unittest.TestCase):
+    def child(self):
+        child = subprocess.Popen([sys.executable, '-I', '-S', '-B', '-c',
+            'import sys; sys.stdin.buffer.read(1)'], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(self.dispose, child)
+        descriptor = owned.pidfd(child.pid)
+        self.addCleanup(os.close, descriptor)
+        row = owned.identity(child.pid)
+        self.assertIsNotNone(row)
+        return child, descriptor, row
+
+    @staticmethod
+    def dispose(child):
+        # Only this test's directly owned Popen, never an arbitrary PID.
+        if child.poll() is None:
+            child.kill()
+        child.communicate(timeout=1)
+
+    def observer(self, temporary, children, end):
+        observer = object.__new__(whole.Whole)
+        observer.stop = threading.Event()
+        observer.thread = threading.Thread(target=lambda: None)
+        observer.thread.start(); observer.thread.join(1)
+        self.assertFalse(observer.thread.is_alive())
+        observer.end_ns, observer.errors = end, []
+        observer.rows = {'owner': owned.identity(os.getpid())}
+        observer.handles = {}
+        for kind, (child, descriptor, row) in children.items():
+            observer.rows[kind] = row
+            observer.handles[kind] = descriptor
+        # This deliberately supplies no full-chain ancestry authority. It tests
+        # only finish's kernel/source sequencing after a SCRIPTED live witness.
+        observer.simultaneous = {'scripted_finish_only_unit_witness': True}
+        observer.milestones, observer.runner = [], 'scripted source-only fixture'
+        for name in ('cli', 'python', 'reader'):
+            path = Path(temporary) / name; path.write_bytes(name.encode())
+            setattr(observer, name, path)
+        observer.source_leases = {name: observer.lease(getattr(observer, name)) for name in ('cli', 'python')}
+        observer.reader_lease = observer.lease(observer.reader)
+        observer.git_lease = observer.lease(owned.GIT)
+        return observer
+
+    def test_actual_owned_child_exit_is_observed_under_unchanged_two_second_end(self):
+        actual = self.child(); child, _, _ = actual
+        end = owned.now() + 2_000_000_000
+        child.communicate(b'x', timeout=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            observer = self.observer(temporary, {'cli': actual}, end)
+            result = observer.finish()
+        self.assertTrue(all(result['pidfds_exited'].values()))
+        self.assertTrue(all(result['original_coordinates_reaped'].values()))
+        self.assertLessEqual(result['observed_end_ns'], end)
+        self.assertGreaterEqual(result['source_validation_finished_ns'], result['observed_end_ns'])
+        self.assertEqual(observer.end_ns, end)
+        self.assertIs(result['observer_sent_signals'], False)
+
+    def test_after_exit_hash_only_clock_advance_cannot_retime_all_kernel_checks(self):
+        first, second = self.child(), self.child()
+        for child, _, _ in (first, second): child.communicate(b'x', timeout=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            observer = self.observer(temporary, {'cli': first, 'reader': second}, 200)
+            clock = {'now': 100}; checked = []
+            original_exited, original_identity, original_lease = owned.exited, owned.identity, observer.lease
+            def exited(descriptor):
+                checked.append(('pidfd', descriptor)); return original_exited(descriptor)
+            def identity(pid):
+                checked.append(('birth', pid)); return original_identity(pid)
+            def later_hash(path):
+                self.assertEqual(set(checked), {('pidfd', first[1]), ('pidfd', second[1]),
+                    ('birth', first[0].pid), ('birth', second[0].pid)})
+                # Deterministic source-only clock probe AFTER actual child exit.
+                # No production process or child runs under this substituted clock.
+                clock['now'] += 1_000
+                return original_lease(path)
+            with patch.object(whole.owned, 'now', side_effect=lambda: clock['now']), \
+                    patch.object(whole.owned, 'exited', side_effect=exited), \
+                    patch.object(whole.owned, 'identity', side_effect=identity), \
+                    patch.object(observer, 'lease', side_effect=later_hash):
+                result = observer.finish()
+        self.assertEqual(result['observed_end_ns'], 100)
+        self.assertEqual(result['source_validation_finished_ns'], 4_100)
+        self.assertEqual(result['caller_end_ns'], 200)
+        self.assertTrue(all(result['pidfds_exited'].values()))
+        self.assertTrue(all(result['original_coordinates_reaped'].values()))
+
+    def test_actual_last_child_exit_after_original_end_refuses_before_source_hashing(self):
+        first, second = self.child(), self.child()
+        first[0].communicate(b'x', timeout=1)
+        self.assertIsNone(second[0].poll())
+        end = owned.now()  # Already elapsed BEFORE releasing the second real child.
+        second[0].communicate(b'x', timeout=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            observer = self.observer(temporary, {'cli': first, 'reader': second}, end)
+            with patch.object(observer, 'lease', side_effect=AssertionError('late kernel exit reached source hashes')) as lease:
+                with self.assertRaisesRegex(ValueError, 'full chain observation exceeded same caller end'):
+                    observer.finish()
+                lease.assert_not_called()
+        self.assertEqual(observer.end_ns, end)
+
+    def test_final_source_mutation_still_refuses_after_timely_actual_exit(self):
+        actual = self.child(); actual[0].communicate(b'x', timeout=1)
+        with tempfile.TemporaryDirectory() as temporary:
+            observer = self.observer(temporary, {'cli': actual}, owned.now()+2_000_000_000)
+            observer.reader.write_bytes(b'changed after capture')
+            with self.assertRaisesRegex(ValueError, 'original executable or reader source changed'):
+                observer.finish()

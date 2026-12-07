@@ -1,0 +1,80 @@
+{
+  "engine_tuple": null,
+  "helper_deadline_projections": {
+    "helper.yml": "439909c7c0c9f0e7ecf2be995152c6de98d61e2612ae58db3ec1a4a294f3bf8e",
+    "native.yml": "31c6483b95e9ace3bc7987633650298b32c5e3945346a9f6be72430551aa589d"
+  },
+  "kind": "repository-commit-current-component",
+  "limits": {
+    "build": 60,
+    "dispatch": 45,
+    "piece": 240,
+    "ready": 30,
+    "root": 180
+  },
+  "observable": {
+    "engine_total_loss_qualified": false,
+    "entry": "dk-commit-message",
+    "git_descendant_fault_qualified": false,
+    "helper_exec": 8,
+    "host": "codex",
+    "native": 1,
+    "no_publication": true,
+    "original_attempt_reentry_restart_generated_readonly_suite_restore": true,
+    "target": "real repository without PR identity"
+  },
+  "prerequisites": [
+    "repository-drafting-compiler",
+    "repository-drafting-main-route",
+    "repository-drafting-public-admission",
+    "repository-drafting-original-proof",
+    "repository-drafting-original-readonly",
+    "repository-drafting-staged-request",
+    "repository-drafting-public-execution",
+    "repository-drafting-public-recovery",
+    "repository-drafting-canonical-journal",
+    "repository-drafting-fixed-reader-ownership",
+    "repository-drafting-git-deadline",
+    "repository-commit-current-producer-fit",
+    "frozen-qualified-a039-production-tuple",
+    "unchanged-authenticated-controller-83cc-producer"
+  ],
+  "producer_sources": {
+    "bridge.go": "4a5deaed25e84ecb2da08807e3214ccb4b920ab2747822145bccea57a1be1a6b",
+    "controller.go": "a837afb5f14a2f165cbcaa8ba60669199ba42660f41674650f1d60cced7a26de",
+    "controller_test.go": "38ced2f579690c0944838d0a56fbd81cae4a03fa8ccb7dcd01d2dba619d3ac21",
+    "helper.py": "44f4ff3619af7e3ee173609d6b4df7fefe40fa734952b96f12f6e40508e027fd",
+    "lost_ack.py": "25ed708d100d25b337ed8084a8d3d3dfa1f686e82e1d8d8232e9d843fe7a66e7",
+    "provider.py": "1405131aed36ba98a2565b5d91d24db125d7286d54a85db8f4e4514ef585c042",
+    "reports.py": "c94258bacd83c8c926319e76a5e1d3d1dfc7db70184ce66c8bd3c806ae754506",
+    "runtime_test.py": "3db08c537e3acd2bb8f6611b32c0fadf9a73bf8150431e18b32e09585bd2e56d"
+  },
+  "profile": "codex-commit-a039-v1",
+  "runtime_approved": false,
+  "runtime_qualified": false,
+  "sources": {
+    "cf_workflows/installed_drafting.py": "0d8af4d59a4f0d3abb5dd77c994223e5a448b0ca93c90ab92ee070ba5a9fa8b5",
+    "cf_workflows/installed_workflows.py": "45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641",
+    "cf_workflows/recovery.py": "18062d801c98a2febb95d0ebdcee561bfe01a0687e2a662c0e38f9b6ef6d9842",
+    "cf_workflows/workflows/dk-pr-fix/workflows/commit-message.yml": "1c36f5c06623c4caa27d06d6624485c869bc61c5b698e03658848524578d0e6e",
+    "cf_workflows/workflows/dk-pr-fix/workflows/cycle.yml": "ae883c457f78aff8f660c651b499b95acd26ee9df42d957f8a179f3d15afefdd",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helper.yml": "505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_drafting_read.py": "cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be",
+    "cf_workflows/workflows/dk-pr-fix/workflows/main.yml": "532f0f8302c0c1a22f6da662095581476f73936ba6485bdf88a32c55fcbe9948",
+    "cf_workflows/workflows/dk-pr-fix/workflows/native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976",
+    "cf_workflows/workflows/dk-pr-fix/workflows/stage.yml": "fc5d94dd9cf3aeb4798f0c4e099f14b81285d7d279810c2caf5f7e0714cafb3b",
+    "cf_workflows/workflows/dk-pr-fix/workflows/task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac",
+    "tests/fixtures/iter/projection.py": "59c6c28be8f9dcaff1a7b09895546998b82b54fba37bf89f7984fa438245fd9b",
+    "tests/fixtures/main_workflow/provider.py": "d96eaf02cf2a2f3e36324034b60d7160022caa68a958754a62e7f6f0be594441",
+    "tests/fixtures/repository_commit/binding.py": "a99b94310eee6f7b8ad4d4cc4930a3c02a7f52a61be1736515b93f22ef6fbeb2",
+    "tests/fixtures/repository_commit/evidence.py": "62f5d964826e9c04212d65f48204aa9aaa1297db86640ce8ba90dcae3d62da8d",
+    "tests/fixtures/repository_commit/helper.py": "62d794558ae5ac8d742cf99712d112f10fa1c1b2a18d688b3e3444ba02604bf2",
+    "tests/fixtures/repository_commit/reports.py": "f8f7350bae73ec0457c341ca7ac3a9c27e96e3106b72688b7d7d34a48702873a",
+    "tests/fixtures/repository_current/historical/test_repository_commit_fit.py.source": "da785a14e6c41d75de798c79df6f80e30e03bf7f92a896a3ec8aeb2ad3306354",
+    "tests/iter_completed_observation.py": "d73e489befbc1f1aa89abc1adb9fb8aec124fe1d4d1460a6d1ef181bc2daaed5",
+    "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
+    "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
+  },
+  "status": "CURRENT45-source-only-NULL-HOLD",
+  "version": 1
+}
