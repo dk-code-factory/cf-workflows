@@ -524,6 +524,9 @@ class RevisedAccepted(unittest.TestCase):
         for file,name in (('semantic.py','assess'),('installed_semantics.py','validator_session')):
             same(OriginalInputChoice().visit(current(file,name)),file+':'+name)
         projection=current('installed_selected_semantics.py','_selected_specialization')
+        start=current('installed_selected_semantics.py','_selected_projection_start')
+        finish=current('installed_selected_semantics.py','_selected_projection_finish')
+        projection.body=[projection.body[0],*start.body[:-1],*projection.body[2:-1],*finish.body]
         projection.body=[node for node in projection.body if not (
             isinstance(node,ast.Assign) and ast.unparse(node.targets[0])=='expected_request' or
             isinstance(node,ast.ImportFrom) and node.module=='selected_claim_inputs' or

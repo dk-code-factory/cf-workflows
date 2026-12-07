@@ -14,7 +14,7 @@ from . import acceptance, admission, derived_package, dk_pr_fix, semantic, skill
 from . import installed_selected_state as state
 from . import selected_semantic_ledger as original
 from . import selected_semantic_revision as revision
-from .installed_selected_semantics import SelectedSemanticTransport
+from .installed_selected_semantics import _selected_revised_projection
 from .installed_semantics import SemanticTransport
 
 _SEAL = object()
@@ -22,6 +22,43 @@ _require = revision._require
 _PLAN_FIELDS = ('version','kind','scope','raw_request','q1_receipt_key','q1_original_proposal_key',
     'proposal_key','proposal','revision','prepared_digest','ledger','application_request','structural_request','correlation',
     'clarifications','split','assignment','key')
+
+
+@dataclass(frozen=True, init=False)
+class _ProjectionAssociation:
+    """Stack-local identity from this observer's actual predecessor and rows."""
+    transport: object
+    content: dict
+    application_request: str
+    end_ns: int
+    used: bool
+
+    def __init__(self,transport,outcome,application_request,end,*,_seal=None):
+        _require(_seal is _SEAL,'projection association requires the actual Q2 observation')
+        object.__setattr__(self,'transport',transport)
+        object.__setattr__(self,'content',_projection_values(transport,outcome))
+        object.__setattr__(self,'application_request',application_request)
+        object.__setattr__(self,'end_ns',end)
+        object.__setattr__(self,'used',False)
+
+
+def _projection_values(transport,outcome):
+    return copy.deepcopy({'outcome':outcome,'context':transport.context,
+        'proposal':transport._selected_proposal,'prepared':transport._selected_prepared,
+        'structural':transport._selected_structural,'target':transport._selected_target,
+        'proof':transport._selected_proof,'record':transport._selected_record})
+
+
+def _consume_projection_association(transport,outcome,association):
+    revision._transport(transport)
+    _require(type(association) is _ProjectionAssociation and association.transport is transport and
+        not association.used,'projection association is absent, foreign or already consumed')
+    revision._end(transport,association.end_ns)
+    _require(association.content==_projection_values(transport,outcome) and
+        association.application_request==outcome['assessment']['request_id'],
+        'projection association changed after the actual Q2 checks')
+    object.__setattr__(association,'used',True)
+    return association.application_request
 
 
 @dataclass(frozen=True, init=False)
@@ -312,7 +349,8 @@ def observe(transport,admitted=None,projection=None):
     outcome=semantic.outcome(structural,plan['proposal'],task['request_id'],verdict,plan['clarifications'],validator,split=split)
     _require(admitted is None or admitted==outcome,'revised original outcome differs')
     rows=_committed(transport,plan,validator)
-    actual=SelectedSemanticTransport._selected_specialization(transport,outcome,
+    association_frame=_ProjectionAssociation(transport,outcome,application_request,end,_seal=_SEAL)
+    actual=_selected_revised_projection(transport,outcome,association_frame,
         inputs=dk_pr_fix.prepared_projection(transport._selected_prepared['prepared'])['inputs'],entry='workflows/main.yml')
     _require(projection is None or projection==actual,'revised original projection differs')
     _require(_planning(transport)==plan and observe_revised_predecessor(transport)==(q1,association) and

@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "dc605775de570f067d9498aeb5b711999ccc32942bd070f6feac4f8accbc910a",
+    "tests/public_entry_address_phase_component.py": "a1d475832175549ee7a9da45eaed375502ed4d2ba5b16a891cdd43ec37d962a8",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 28009,
-      "closure_sha256": "f5f4fb7f294ba6f709b3bd82ce96c557615613b88b1fe933875588813600f37c",
+      "closure_sha256": "7241f625ab0405066573aa4d39fb8014e63cd4cf5bb46fc7201344ee854b2a40",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -435,9 +435,9 @@
           "sha256": "68e39233086075e3efa456801ec41282e676f22b84b21431769ed2aa2a6a5d62"
         },
         "host/cf_workflows/installed_selected_semantics.py": {
-          "bytes": 40638,
+          "bytes": 41510,
           "executable": false,
-          "sha256": "1a6bf5828ead9ee921d5cb125a9a7079e32acd393f4a66dc9ba1622cb7526fb8"
+          "sha256": "12ce9d283282f233fca5f8994ff5531c7d21549897146f84cc83b40a28527322"
         },
         "host/cf_workflows/installed_selected_state.py": {
           "bytes": 38197,
@@ -565,9 +565,9 @@
           "sha256": "96f9b6c0a97aaf0d6c13013200c887d443b3933f09e42ea11be6142eff64cb9f"
         },
         "host/cf_workflows/selected_semantic_revised.py": {
-          "bytes": 20956,
+          "bytes": 22817,
           "executable": false,
-          "sha256": "70909dc7fe0a975495f7962eecaa171d70f02f590950c8c3623f0d1c13a04606"
+          "sha256": "983a318ab40872486723610f7eb814b99b4125a05cc7839fc600a23cd059f435"
         },
         "host/cf_workflows/selected_semantic_revision.py": {
           "bytes": 17571,

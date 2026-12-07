@@ -12910,6 +12910,96 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "q2-projection-full-projection-statement-order-and-original-transport-are-exact",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionFactor.test_full_projection_statement_order_and_original_transport_are_exact"
+      ]
+    },
+    {
+      "id": "q2-projection-original-initial-projection-and-both-real-observers-keep-all-full-projection-checks",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_original_initial_projection_and_both_real_observers_keep_all_full_projection_checks"
+      ]
+    },
+    {
+      "id": "q2-projection-genuine-set-values-are-copied-without-serialization-or-aliasing",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_genuine_set_values_are_copied_without_serialization_or_aliasing"
+      ]
+    },
+    {
+      "id": "q2-projection-foreign-actual-transport-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_foreign_actual_transport_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-outcome-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_outcome_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-current-record-refuses-stack-association",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_current_record_refuses_stack_association"
+      ]
+    },
+    {
+      "id": "q2-projection-changed-actual-configuration-still-hits-original-projection-guard",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_changed_actual_configuration_still_hits_original_projection_guard"
+      ]
+    },
+    {
+      "id": "q2-projection-original-end-expired-before-projection-refuses-without-consuming",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_original_end_expired_before_projection_refuses_without_consuming"
+      ]
+    },
+    {
+      "id": "q2-projection-actual-consumed-stack-association-cannot-be-reused",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_actual_consumed_stack_association_cannot_be_reused"
+      ]
+    },
+    {
+      "id": "q2-projection-handwritten-association-has-no-original-seal",
+      "tier": "unit",
+      "timeout_seconds": 15,
+      "requires_engine": false,
+      "selectors": [
+        "test_selected_projection_association.ProjectionAssociation.test_handwritten_association_has_no_original_seal"
+      ]
     }
   ]
 }

@@ -37,6 +37,91 @@ def _empty(value, key):
     return key not in value or (type(value[key]) is str and value[key] == '')
 
 
+def _selected_projection_start(self, admitted, *, entry):
+    prepared, target, structural = self._selected_prepared, self._selected_target, self._selected_structural
+    _require(prepared is not None and target is not None and structural is not None and
+             self._selected_proof is not None and entry == 'workflows/main.yml',
+             'selected projection has no current original preparation')
+    _require(admitted.get('preflight') == 'admitted' and admitted.get('structural') == 'accepted' and
+             admitted.get('semantic') == 'accepted' and 'error' not in admitted and
+             admitted.get('proposal') == self._selected_proposal and
+             all(admitted.get(key) == structural[key] for key in
+                 ('snapshot', 'snapshot_digest', 'admission_input')),
+             'selected projection requires its exact semantically accepted proposal')
+    expected = structural['admission']
+    return prepared, target, structural, expected
+
+
+def _selected_projection_finish(self, admitted, *, inputs, prepared, target, structural, expected, expected_request):
+    observed = admitted['admission']
+    _require(set(observed) == set(expected) and observed['semantic'] == 'accepted' and
+             all(observed[key] == expected[key] for key in expected if key not in ('semantic', 'evidence_refs')) and
+             observed['evidence_refs'][:len(expected['evidence_refs'])] == expected['evidence_refs'] and
+             len(observed['evidence_refs']) > len(expected['evidence_refs']) and
+             all(isinstance(ref, str) and ref.startswith('native:') and len(ref) > len('native:')
+                 for ref in observed['evidence_refs'][len(expected['evidence_refs']):]) and
+             admitted['assessment']['request_id'] == expected_request and
+             admitted['assessment']['evidence_id'] == semantic.evidence_id(structural),
+             'selected projection lacks its original semantic evidence')
+    assessment = _fields(admitted['assessment'], ('request_id', 'evidence_id', 'validator',
+        'summary', 'conflicts', 'uncertainties', 'resolved'))
+    semantic.check_verdict({'verdict': 'accepted', **{key: assessment[key] for key in
+        ('summary', 'conflicts', 'uncertainties', 'resolved')}}, set(semantic.locations(structural)),
+        {answer['answer_id'] for answer in admitted['clarifications']})
+    reuse = _fields(admitted['reuse'], ('reused', 'subjects', 'invalidated'))
+    references = expected['evidence_refs'] + sorted({'native:' + reference for reference in reuse['reused'].values()})
+    if assessment['validator'] is not None:
+        validator = semantic.check_validator(assessment['validator'], 'selected.validator')
+        _require(validator['agent'] == semantic.validator_agent(structural)[0] and
+                 validator['claim'] == 'cfg-assess-' + semantic.evidence_id(structural)[4:36],
+                 'selected projection validator differs from its exact assignment')
+        references.append('native:' + validator['result_ref'])
+    else:
+        _require(bool(reuse['reused']) and reuse['subjects'] == [],
+                 'selected projection has no original validator or reused acceptance')
+    _require(observed['evidence_refs'] == references, 'selected projection semantic references differ')
+    record = prepared['prepared']
+    selected_role = next(iter(record['runtime']['providers']))
+    _require(admission.preparation_digest(record) == prepared['prepared_digest'] ==
+             target['manifest']['prepared_digest'] == self._selected_proof['prepared_digest'] and
+             self._selected_proof['manifest_key'] == target['manifest']['key'] and
+             self._selected_proof['manifest_sha256'] == admission.digest(target['manifest']) and
+             self._selected_proof['component'] == target['component'] and
+             structural['snapshot']['capabilities']['bindings'][selected_role]['scoped_evidence'] ==
+                 self._selected_proof and
+             skills.session_plan(admitted) == skills.prepared_session_plan(record) and
+             dk_pr_fix.workflow_projection(admitted['snapshot']) == dk_pr_fix.prepared_projection(record) and
+             inputs == dk_pr_fix.prepared_projection(record)['inputs'],
+             'selected projection differs from its original task or inputs')
+    self.check_enclosing_scope()
+    config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
+    _require((config == self._selected_config or self._selected_record is not None and
+             hashlib.sha256(config).hexdigest()==self._selected_record['structural']['config_sha256']) and
+             self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
+             'selected projection source or configuration changed')
+    root = Path(target['root'])
+    _require(root == self.retained_root / 'selected-targets' / target['manifest']['key'],
+             'selected projection names another retained target')
+    identity = derived_package._selected_read(root.with_suffix('.json'), root,
+        target['manifest'], target['inputs'], self)
+    self._bind_selected_preparation(self._selected_proof['evidence'], target, config, selected_role, prepared['prepared'])
+    _require(identity == target['identity'] and
+             admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config and
+             self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
+             'selected projection capture changed')
+    return copy.deepcopy({'kind': 'installed_selected_skill_projection', 'root': target['root'],
+        'manifest': target['manifest'], 'inputs': target['inputs'], 'identity': identity})
+
+
+def _selected_revised_projection(transport, admitted, association, *, inputs, entry):
+    """One already authenticated Q2 observation; no request override or cache."""
+    from .selected_semantic_revised import _consume_projection_association
+    prepared, target, structural, expected = _selected_projection_start(transport, admitted, entry=entry)
+    request = _consume_projection_association(transport, admitted, association)
+    return _selected_projection_finish(transport, admitted, inputs=inputs, prepared=prepared, target=target,
+        structural=structural, expected=expected, expected_request=request)
+
+
 def selected_binding(report, *, target, config, selected_role, _config_sha256=None, _definition_sha256=None,
                      _prepared=None):
     """Check a trusted port response against independently retained source/intent.
@@ -346,80 +431,14 @@ class SelectedSemanticTransport(SemanticTransport):
         Called by the original preflight after semantic.admit, never by public
         ingress. No acceptance, capture, engine admission or target start occurs.
         """
-        prepared, target, structural = self._selected_prepared, self._selected_target, self._selected_structural
-        _require(prepared is not None and target is not None and structural is not None and
-                 self._selected_proof is not None and entry == 'workflows/main.yml',
-                 'selected projection has no current original preparation')
-        _require(admitted.get('preflight') == 'admitted' and admitted.get('structural') == 'accepted' and
-                 admitted.get('semantic') == 'accepted' and 'error' not in admitted and
-                 admitted.get('proposal') == self._selected_proposal and
-                 all(admitted.get(key) == structural[key] for key in
-                     ('snapshot', 'snapshot_digest', 'admission_input')),
-                 'selected projection requires its exact semantically accepted proposal')
-        expected = structural['admission']
+        prepared, target, structural, expected = _selected_projection_start(self, admitted, entry=entry)
         expected_request = expected['request_id']
         from .selected_claim_inputs import SelectedClaimTransport
         if type(self) is SelectedClaimTransport and self._selected_supplement is not None:
             from .selected_semantic_revised import projection_request
             expected_request = projection_request(self)
-        observed = admitted['admission']
-        _require(set(observed) == set(expected) and observed['semantic'] == 'accepted' and
-                 all(observed[key] == expected[key] for key in expected if key not in ('semantic', 'evidence_refs')) and
-                 observed['evidence_refs'][:len(expected['evidence_refs'])] == expected['evidence_refs'] and
-                 len(observed['evidence_refs']) > len(expected['evidence_refs']) and
-                 all(isinstance(ref, str) and ref.startswith('native:') and len(ref) > len('native:')
-                     for ref in observed['evidence_refs'][len(expected['evidence_refs']):]) and
-                 admitted['assessment']['request_id'] == expected_request and
-                 admitted['assessment']['evidence_id'] == semantic.evidence_id(structural),
-                 'selected projection lacks its original semantic evidence')
-        assessment = _fields(admitted['assessment'], ('request_id', 'evidence_id', 'validator',
-            'summary', 'conflicts', 'uncertainties', 'resolved'))
-        semantic.check_verdict({'verdict': 'accepted', **{key: assessment[key] for key in
-            ('summary', 'conflicts', 'uncertainties', 'resolved')}}, set(semantic.locations(structural)),
-            {answer['answer_id'] for answer in admitted['clarifications']})
-        reuse = _fields(admitted['reuse'], ('reused', 'subjects', 'invalidated'))
-        references = expected['evidence_refs'] + sorted({'native:' + reference for reference in reuse['reused'].values()})
-        if assessment['validator'] is not None:
-            validator = semantic.check_validator(assessment['validator'], 'selected.validator')
-            _require(validator['agent'] == semantic.validator_agent(structural)[0] and
-                     validator['claim'] == 'cfg-assess-' + semantic.evidence_id(structural)[4:36],
-                     'selected projection validator differs from its exact assignment')
-            references.append('native:' + validator['result_ref'])
-        else:
-            _require(bool(reuse['reused']) and reuse['subjects'] == [],
-                     'selected projection has no original validator or reused acceptance')
-        _require(observed['evidence_refs'] == references, 'selected projection semantic references differ')
-        record = prepared['prepared']
-        selected_role = next(iter(record['runtime']['providers']))
-        _require(admission.preparation_digest(record) == prepared['prepared_digest'] ==
-                 target['manifest']['prepared_digest'] == self._selected_proof['prepared_digest'] and
-                 self._selected_proof['manifest_key'] == target['manifest']['key'] and
-                 self._selected_proof['manifest_sha256'] == admission.digest(target['manifest']) and
-                 self._selected_proof['component'] == target['component'] and
-                 structural['snapshot']['capabilities']['bindings'][selected_role]['scoped_evidence'] ==
-                     self._selected_proof and
-                 skills.session_plan(admitted) == skills.prepared_session_plan(record) and
-                 dk_pr_fix.workflow_projection(admitted['snapshot']) == dk_pr_fix.prepared_projection(record) and
-                 inputs == dk_pr_fix.prepared_projection(record)['inputs'],
-                 'selected projection differs from its original task or inputs')
-        self.check_enclosing_scope()
-        config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
-        _require((config == self._selected_config or self._selected_record is not None and
-                 hashlib.sha256(config).hexdigest()==self._selected_record['structural']['config_sha256']) and
-                 self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
-                 'selected projection source or configuration changed')
-        root = Path(target['root'])
-        _require(root == self.retained_root / 'selected-targets' / target['manifest']['key'],
-                 'selected projection names another retained target')
-        identity = derived_package._selected_read(root.with_suffix('.json'), root,
-            target['manifest'], target['inputs'], self)
-        self._bind_selected_preparation(self._selected_proof['evidence'], target, config, selected_role, prepared['prepared'])
-        _require(identity == target['identity'] and
-                 admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration') == config and
-                 self.engine.package_identity(root=str(self.install)) == target['manifest']['source_package_identity'],
-                 'selected projection capture changed')
-        return copy.deepcopy({'kind': 'installed_selected_skill_projection', 'root': target['root'],
-            'manifest': target['manifest'], 'inputs': target['inputs'], 'identity': identity})
+        return _selected_projection_finish(self, admitted, inputs=inputs, prepared=prepared, target=target,
+            structural=structural, expected=expected, expected_request=expected_request)
 
     def native_session(self, task):
         raise BindingError('selected target execution requires its separate reservation and admission')
