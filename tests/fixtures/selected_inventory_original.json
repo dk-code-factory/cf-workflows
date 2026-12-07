@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source_commit": "89bfa693c0fcfa626b6afffba3083b883947056a",
+  "functions": {
+    "cf_workflows/dk_pr_fix.py": {
+      "blob_sha256": "b29a1be94940c5a08fd8b3c8a6c80f669dc06390d82b326502641eb93893b231",
+      "function": "def _files(root):\n    \"\"\"Every regular file below root; symlinks, special files and bytecode caches reject.\n\n    Python would load a cached .pyc instead of its verified source, so a cache is\n    never part of a verified installation.\n    \"\"\"\n    result = {}\n    for directory, names, files in os.walk(root):\n        names.sort()\n        for name in names + sorted(files):\n            path = Path(directory) / name\n            if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):\n                raise InstallationError('installed closure contains Python bytecode: '\n                                        + path.relative_to(root).as_posix())\n            mode = os.lstat(path).st_mode\n            if stat.S_ISLNK(mode):\n                raise InstallationError('installed closure contains a symlink: ' + path.relative_to(root).as_posix())\n            if stat.S_ISDIR(mode):\n                continue\n            if not stat.S_ISREG(mode):\n                raise InstallationError('installed closure contains a special file: ' + path.relative_to(root).as_posix())\n            result[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()\n    return result",
+      "function_sha256": "200ddd63a8dda486509a8c3d6f28ed9abbcca76f5d121502b784e82658bf1de7"
+    },
+    "cf_workflows/derived_package.py": {
+      "blob_sha256": "643eccb2f061d58142dc2d32c9bf53530003ae5079091476a38513c593c6ea5e",
+      "function": "def _files(root):\n    def unreadable(error):\n        raise ValueError('cannot completely capture installed package: ' + str(error)) from error\n\n    root = Path(root)\n    if root.is_symlink() or not root.is_dir():\n        raise ValueError('installed package root must be an unlinked directory')\n    files, directories, size = {}, {}, 0\n    for directory, names, leaves in os.walk(root, followlinks=False, onerror=unreadable):\n        for name in sorted(names + leaves):\n            path = Path(directory) / name\n            info = path.lstat()\n            relative = path.relative_to(root).as_posix()\n            if stat.S_ISDIR(info.st_mode):\n                directories[relative] = stat.S_IMODE(info.st_mode)\n            elif stat.S_ISREG(info.st_mode):\n                size += info.st_size\n                if len(files) >= MAX_FILES or size > MAX_BYTES:\n                    raise ValueError('installed package exceeds staging bounds')\n                content = path.read_bytes()\n                if len(content) != info.st_size:\n                    raise ValueError('installed package changed during capture')\n                files[relative] = (stat.S_IMODE(info.st_mode), content)\n            else:\n                raise ValueError('installed package contains a linked or special entry')\n    return files, directories",
+      "function_sha256": "7a35d8633b45f8b5873872e8159f76000f4ed1e3f591580bf34f4fd460f11f3b"
+    }
+  }
+}

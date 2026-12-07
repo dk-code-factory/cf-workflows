@@ -32,7 +32,7 @@
   "source_files": {
     "cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml": "f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876",
     "cf_workflows/workflows/dk-pr-fix/skill-graph.json": "b0a9bbcff3d3422009de33a988bf1da4406dfe24f2f107695e9b7f9b0409868e",
-    "cf_workflows/workflows/dk-pr-fix/closure.json": "a9d4739b5635ee802a3461ea781be89b0a4ad8dd7d2a53bcb4e981b639949481",
+    "cf_workflows/workflows/dk-pr-fix/closure.json": "c4b42315050378502aa3c046dc1c3c3c3913c113d7869be66b62a2804c733ca3",
     "tests/issue_finalizer_source.py": "9d74cfce9dc2f6aa0e258f4103199581167d2c5e9e44c6b553043fb6a9f9c2fb",
     "tests/issue_finalizer_original_artifacts.py": "8b3fb210780d8f9840046204c067eb84d0a33e6f65f7f099919a694e69627cc9",
     "tests/issue_finalizer_original_observer.py": "9a787c05476ef45b447d748d7b32da1d3feef80ad6566570ed13f14536474533",
@@ -45,7 +45,7 @@
     "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1",
     "tests/test_installed_dispatch_engine.py": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
     "cf_workflows/runtime_package.py": "053e16835d37de3623e7bf700f08a60150ed3d40baa446ea6312abf36b1ecb7e",
-    "cf_workflows/dk_pr_fix.py": "39d81c8c8acbb4c15bdfea490b23ba5137b9fa87f27572c313b904e0617abf39",
+    "cf_workflows/dk_pr_fix.py": "56a357351a682b56a12c0f395694bdff141bd132b3e65c94f9449adaab5cbd8b",
     "cf_workflows/package.py": "0a8b13c62866df5140666a0e5799708f40a93c7065b04b89a6a7cb8d01460b8c",
     "cf_workflows/recovery.py": "18062d801c98a2febb95d0ebdcee561bfe01a0687e2a662c0e38f9b6ef6d9842"
   },

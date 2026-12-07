@@ -1,0 +1,10 @@
+{
+  "base": "fb608ae511ebdef865e81d29801d6e770a1ee9c4",
+  "unchanged": {
+    "cf_workflows/acceptance.py": "21c9dd98957880ecba1aaea6e87091e6aa403f2ac8ae264cb0bffe5de031a3af",
+    "cf_workflows/installed_selected_semantics.py": "1a6bf5828ead9ee921d5cb125a9a7079e32acd393f4a66dc9ba1622cb7526fb8",
+    "cf_workflows/installed_semantics.py": "c47c11570870317c4aa2041ec7194ca2b042b370a5f8be0845ba6bca044cb663",
+    "cf_workflows/selected_semantic_ledger.py": "c744ce0d156e3581e33c09542aed85dd4bebc4fe3fb719799fa9573450cd2556",
+    "cf_workflows/validator_binding.py": "f0238ff3fb370bccfb8960ddc3d46221d686065410c1ec66086777d64f9ee47a"
+  }
+}

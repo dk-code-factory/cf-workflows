@@ -424,6 +424,17 @@ def assess(admitted, proposal, request_id, clarifications, transport, ledger=Non
     asked without a new session, and an acceptance is retained per subject unit.
     """
     split = acceptance.plan(admitted, ledger)
+    if ledger is not None:
+        from .selected_claim_inputs import SelectedClaimTransport
+        if type(transport) is SelectedClaimTransport:
+            if transport._selected_supplement is not None:
+                from .selected_semantic_revised import capture_original_split
+                capture_original_split(transport, ledger, admitted, proposal,
+                                       request_id, clarifications, split)
+            else:
+                from .selected_semantic_ledger import _capture_assessment_split
+                _capture_assessment_split(transport, ledger, admitted, proposal,
+                                         request_id, clarifications, split)
     if not split['subjects']:
         return outcome(admitted, proposal, request_id, REUSED, clarifications, split=split)
     answers = {item['answer_id'] for item in clarifications}
@@ -529,6 +540,10 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
     if ledger is not None:
         split = acceptance.plan(admitted, ledger)
         if not split['subjects']:
+            from .selected_claim_inputs import SelectedClaimTransport
+            if type(transport) is SelectedClaimTransport:
+                from .selected_semantic_reuse import _capture_reused_split
+                _capture_reused_split(transport, ledger, admitted, proposal, request_id, split)
             return outcome(admitted, proposal, request_id, REUSED, [], split=split)
     gate_pending = None
     try:

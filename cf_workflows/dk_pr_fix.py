@@ -100,22 +100,30 @@ def _files(root):
     Python would load a cached .pyc instead of its verified source, so a cache is
     never part of a verified installation.
     """
+    import io
+
     result = {}
     for directory, names, files in os.walk(root):
+        directory_path = Path(directory)
+        relative_directory = directory_path.relative_to(root).as_posix()
+        prefix = "" if relative_directory == "." else relative_directory + "/"
+        native_directory = os.fspath(directory_path)
         names.sort()
         for name in names + sorted(files):
-            path = Path(directory) / name
+            path = name if native_directory == "." else os.path.join(native_directory, name)
+            relative = prefix + name
             if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
                 raise InstallationError('installed closure contains Python bytecode: '
-                                        + path.relative_to(root).as_posix())
+                                        + relative)
             mode = os.lstat(path).st_mode
             if stat.S_ISLNK(mode):
-                raise InstallationError('installed closure contains a symlink: ' + path.relative_to(root).as_posix())
+                raise InstallationError('installed closure contains a symlink: ' + relative)
             if stat.S_ISDIR(mode):
                 continue
             if not stat.S_ISREG(mode):
-                raise InstallationError('installed closure contains a special file: ' + path.relative_to(root).as_posix())
-            result[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+                raise InstallationError('installed closure contains a special file: ' + relative)
+            with io.open(path, "rb", -1, None, None, None) as stream:
+                result[relative] = hashlib.sha256(stream.read()).hexdigest()
     return result
 
 
@@ -424,7 +432,8 @@ def preflight(*, request, configuration, invocation, deployment, repository, tra
     hook=getattr(type(transport),'_selected_original_preflight',None)
     if hook is not None:
         original=hook(transport,request=request,configuration=configuration,invocation=invocation,deployment=deployment,
-            roots=roots,install=install,repository=repository,defaults=defaults,mode=mode,workflow=workflow,entry=entry)
+            roots=roots,install=install,repository=repository,defaults=defaults,mode=mode,workflow=workflow,entry=entry,
+            ledger=ledger)
         if original is not None and original.get('kind')!='installed_selected_original_preflight':
             return original
     try:
