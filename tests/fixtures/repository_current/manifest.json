@@ -2086,8 +2086,8 @@
       "size": 2517
     },
     "tests/issue_scripted_artifacts.py": {
-      "sha256": "132a2e844623825720899fa700468ef00c1b799e4bca2616a5a3d5cacf1f614c",
-      "size": 5532
+      "sha256": "820052d64d1f1d03a75e76b60854dd201e3158aba99097b969c5f933e1256300",
+      "size": 5808
     },
     "tests/issue_uncertain_absent_artifacts.py": {
       "sha256": "e48c60326256925419de446e2d5ab499b4636893f622b2a1492a91701d918127",
@@ -2934,8 +2934,8 @@
       "size": 504
     },
     "tests/test_issue_finalizer_original_source.py": {
-      "sha256": "035000d404044cb9a1e4e20629165c7e9dcd030f7eacd3ceb20caad56798d28d",
-      "size": 18717
+      "sha256": "065dd49eaeae973a38c31cb79cb3b21627caf649f9e1acc5c3a8967548f7890f",
+      "size": 19383
     },
     "tests/test_issue_finalizer_source.py": {
       "sha256": "6792ef3bb0067671a45ce823220f1a3f9d404a59b57fe4ca2ef95f543f23421d",
