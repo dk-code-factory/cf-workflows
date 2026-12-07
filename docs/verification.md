@@ -518,6 +518,13 @@ flags and environment hash; the core source/CLI/binary identity checks remain.
 These checks bind the trusted producer's provenance, without independently
 proving that a compiler with merely well-formed metadata was trustworthy.
 
+Each ordinary CI unit shard first runs `Fast fixture contracts`: the report
+acceptance/output-declaration check and the current repository source controls,
+under a one-minute step limit. Stale output expectations and source records fail
+before catalog planning and the full shard. These same pieces remain in the
+complete unit suite; this early check does not replace their coverage receipts
+or select a reduced suite. It requires no engine build or provider access.
+
 Pure report, observation, cleanup and package-gate contracts are separate catalog
 pieces. The exact Codex and Claude full-main selectors each retain3780-second
 outer bounds,3600-second root work and5-second polling; those catalog selectors
