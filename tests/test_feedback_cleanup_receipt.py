@@ -53,7 +53,8 @@ class CleanupReceipt(unittest.TestCase):
                 raise BrokenPipeError('deliberately interrupted receipt stdout')
             def flush(self):
                 pass
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(prefix='f3-rcpt-', dir=Path(__file__).resolve().parents[2]) as directory, \
+                patch.dict(os.environ, {'TMPDIR': directory}):
             component = self.feedback(directory, {'runtime_snapshots': [{'original': 'native-body'}]})
             component.case = self
             component.temp = tempfile.TemporaryDirectory(dir=directory, prefix='actual-disposable-')
