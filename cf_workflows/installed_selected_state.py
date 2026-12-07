@@ -378,11 +378,11 @@ def pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_i
             admission.require(hashlib.sha256(definition).hexdigest()==definition_sha,'selected.session','definition differs')
         binding=scoped_admission.binding(report,scope=report_scope,
             definition_sha256=definition_sha,providers=providers,purpose='validation')
-        admission.require(binding['occurrence']['coordinate']=='workflows/assess-validate.yml/jobs/validate/steps/0' and
+        admission.require(binding['occurrence']['coordinate']=='workflows/assess-validate.yml/jobs/validate/steps/1' and
             binding['occurrence']['effective_controls']['turn_ceiling']<=8,'selected.session','validator coordinates differ')
     else:
         binding=scoped_admission.question_binding(report,scope=report_scope,providers=providers)
-        admission.require(binding['boundary']['coordinate']=='workflows/assess-clarify.yml/jobs/clarify/steps/0',
+        admission.require(binding['boundary']['coordinate']=='workflows/assess-clarify.yml/jobs/clarify/steps/1',
                           'selected.session','question coordinates differ')
     return binding
 

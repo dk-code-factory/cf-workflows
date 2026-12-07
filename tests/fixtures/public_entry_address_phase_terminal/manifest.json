@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "d344c3752fbe51935c3ef01c3bfd616d41b2b91812dc11ca815594266d4a8a66",
+    "tests/public_entry_address_phase_component.py": "9674d685fa9542f7ee0056feacd8f277826959824628b0cf8959771c81874699",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 26912,
-      "closure_sha256": "f13ef8f142ca90e08389971f3f34348e2c80c9de6babea333e4c9105baaecc82",
+      "closure_sha256": "93345466b0a93ae10db63e285f35abf882b137d00b51162d4afcc4741f5b1aa5",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -437,12 +437,12 @@
         "host/cf_workflows/installed_selected_semantics.py": {
           "bytes": 39003,
           "executable": false,
-          "sha256": "5294ada8170b03972d6238355c98013c289bc22ab4c89f6ca75ae2ed9085fe44"
+          "sha256": "d20bf27e6afb8627a20538782b02ee8b30aecb58016c6c34cb92815c8aca402a"
         },
         "host/cf_workflows/installed_selected_state.py": {
           "bytes": 37915,
           "executable": false,
-          "sha256": "593f7fb2aab22caefc137f93d3ecc1e2cc2bd192b99f71064a61ba6eae9794c2"
+          "sha256": "5ce265a2ff13945bd95b8784174e0fd57b08d6f919b2ae90417e0e0e0b1853a7"
         },
         "host/cf_workflows/installed_semantics.py": {
           "bytes": 34409,

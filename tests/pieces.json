@@ -10066,6 +10066,15 @@
       ],
       "timeout_seconds": 10,
       "requires_engine": false
+    },
+    {
+      "id": "selected-semantic-canonical-coordinate",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_selected_semantics.CanonicalCoordinates.test_canonical_first_step_coordinates_bind_and_replay"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
