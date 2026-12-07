@@ -126,7 +126,7 @@ class UncertainAbsentFixture(unittest.TestCase):
         record={'helpers':str(Path(core.__file__).parents[1]),'workspace':str(helper.repo),
             'state':__import__('os').environ['CF_WORKFLOWS_STATE'],'log':str(log),
             'scripted_audits':{name:helper.rpc(envelope)(envelope['task_state'],{'operation':name},
-                envelope['caller_deadline']['end_ns']/1e9) for name in queries}}
+                runtime._read_deadline(envelope['caller_deadline']['end_ns'],2,required=True)) for name in queries}}
         path.write_text(json.dumps(record))
         original=folder/'original_helper.py';source=original.read_text()
         seam='request = json.load(sys.stdin)'

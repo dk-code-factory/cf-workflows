@@ -13081,6 +13081,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "cf325-fixture-rounded-scripted-audit-keeps-original-end-and-real-rollback",
+      "tier": "unit",
+      "selectors": [
+        "test_cf325_fixture_boundaries.FixtureBoundaries.test_rounded_scripted_audit_end_keeps_original_guard_and_real_rollback"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "cf325-fixture-concurrent-race-exact-real-preflight-proof-no-reobservation",
+      "tier": "unit",
+      "selectors": [
+        "test_cf325_fixture_boundaries.FixtureBoundaries.test_concurrent_race_consumes_exact_actual_preflight_proof_without_reobserving"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

@@ -480,13 +480,23 @@ class RevisedAccepted(unittest.TestCase):
             if lost:
                 with self.assertRaisesRegex(OSError,'after original clarified'):self.f.preflight()
             else:self.assertEqual(self.f.preflight()['preflight'],'admitted')
-        self.fresh();changes=self.f.ledger.db.total_changes
-        proof=self.f.transport.original_revised_inputs().document()
+        # Successful preflight already ran the full observer after the writer.
+        # Lost ACK interrupts before that observer, so preserve its actual
+        # reopened recovery. The dedicated fresh-reader positive also remains.
+        if lost:
+            self.fresh()
+            produced=self.f.transport.original_revised_inputs()
+        else:
+            produced=self.f.transport._selected_revised_inputs
+        self.assertIs(type(produced),revised.SelectedRevisedInputs)
+        changes=self.f.ledger.db.total_changes
+        proof=produced.document()
         self.assertEqual(proof['planning']['split'],captured['original'])
         self.assertNotEqual(proof['planning']['split']['invalidated'],captured['later']['invalidated'])
         self.assertEqual(self.f.ledger.db.total_changes,changes)
         self.assertEqual(len(self.f.transport.engine.started),3)
         self.assertEqual(len(writer.engine.started),1)
+        return produced
 
     def test_legitimate_concurrent_prior_acceptance_preserves_actual_revised_original_split(self):
         self.prior_race()
