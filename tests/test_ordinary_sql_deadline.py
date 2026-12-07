@@ -126,17 +126,27 @@ class ScopedOriginalLedgerDeadline(unittest.TestCase):
         ledger.db.execute('DETACH DATABASE foreign_db')
 
     def test_after_commit_error_preserves_durable_row_and_uncertainty(self):
+        from types import SimpleNamespace
+        committed=[]
         class CommittedThenFailed(sqlite3.Connection):
             fail_after_commit=False
             def commit(self):
                 super().commit()
-                if self.fail_after_commit:raise RuntimeError('response lost after actual commit')
+                if self.fail_after_commit:
+                    committed.append(True)
+                    raise RuntimeError('response lost after actual commit')
         connect=sqlite3.connect
         with patch.object(core.sqlite3,'connect',side_effect=lambda *a,**kw:connect(*a,**kw,factory=CommittedThenFailed)):
             ledger=self.ledger()
         ledger.db.execute('PRAGMA busy_timeout=619');ledger.db.fail_after_commit=True
-        with capture._read_deadline(time.monotonic()+.3),self.assertRaisesRegex(RuntimeError,'after actual commit'):
+        observed=time.monotonic();end=observed+.3
+        # This positive isolates response loss AFTER a successful real COMMIT.
+        # Its private clock is scripted; the other tests retain real expiry.
+        # Do not mutate the shared time module or the real piece deadline.
+        with patch.object(core,'time',SimpleNamespace(monotonic=lambda:observed)), \
+                capture._read_deadline(end),self.assertRaisesRegex(RuntimeError,'after actual commit'):
             with ledger.transaction() as db:db.execute("INSERT INTO reservations VALUES('name','durable',1,8)")
+        self.assertEqual(committed,[True])
         self.assertFalse(ledger.db.in_transaction);self.assertIsNone(ledger._progress_end)
         self.assertEqual(ledger.db.execute('PRAGMA busy_timeout').fetchone()[0],619)
         with sqlite3.connect(self.path()) as fresh:
