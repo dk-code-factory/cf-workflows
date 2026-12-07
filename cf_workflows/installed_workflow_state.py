@@ -261,7 +261,7 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         'workflow request must retain its original content reference')
     pure = binding['pure']
     admission.require(isinstance(pure, dict), at, 'original pure evidence is missing')
-    installed_plans.evidence(pure, scope={'original_package_digest': scope['original_digest'],
+    installed_plans._retained_evidence(pure, scope={'original_package_digest': scope['original_digest'],
         'derived_package_digest': identity['digest'], 'host_digest': scope['host_digest'],
         'request_digest': scope['request_digest'],
         'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest()},

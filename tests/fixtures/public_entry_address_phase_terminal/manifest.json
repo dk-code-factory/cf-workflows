@@ -33,7 +33,7 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "67227dc1f437e67e44e6e4b6510483c56f03926db97524de4a3ffe947c28f25e",
+    "tests/public_entry_address_phase_component.py": "753e7139bcc3ab7e75c7bcd49f2565c3373cd1e7dc9ba0841277bed06c147516",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 28009,
-      "closure_sha256": "71265a0efff2c4a52f191f6b304c7fb3c37ad1c5b12346dd7fa4bc4275c7aad2",
+      "closure_sha256": "e9d5411c888c54889cc62edc8713e293e602a3aabb6ddc11fdae620677365ada",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -400,9 +400,9 @@
           "sha256": "062b4cf16425a4bfe406967c6893e9fe3986b1127b9090547720cbe504f03744"
         },
         "host/cf_workflows/installed_plans.py": {
-          "bytes": 16215,
+          "bytes": 17393,
           "executable": false,
-          "sha256": "dcac6b6a1814eaba1b55d3ff1336953e4f6b6c415d91bfbad44fe66b8660637e"
+          "sha256": "073dccc7c260e99f118b79f4a944eef6a11f98469184a78de6650c916a0ecd28"
         },
         "host/cf_workflows/installed_pr_alternatives.py": {
           "bytes": 8066,
@@ -460,9 +460,9 @@
           "sha256": "bd354f144bfda269703073912020239dcec10214bf463c75cb3728d86d1b2ea5"
         },
         "host/cf_workflows/installed_workflow_state.py": {
-          "bytes": 21006,
+          "bytes": 21016,
           "executable": false,
-          "sha256": "2253f1f726b0fe8851ea7c9f69341d6f72cc69c193f08311a7361842defb2652"
+          "sha256": "cb96c1a23ac894fc554910d6a1cc8ae50379f9dde4727c651b0380cc6ddeadf5"
         },
         "host/cf_workflows/installed_workflows.py": {
           "bytes": 31927,
