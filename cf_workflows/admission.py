@@ -977,7 +977,7 @@ def skill_children(declared, resources, path):
     return result
 
 
-def skill_profiles(agent, selected, path):
+def _skill_profile_shape(agent, selected, path):
     """The Agent Workflow #139 capability profiles a runtime needs to run the selected skills.
 
     Only the Claude SDK and Codex app-server runtimes admit supplied skills,
@@ -1000,8 +1000,41 @@ def skill_profiles(agent, selected, path):
         for skill in selected:
             require(not skill['children'], path + '.provider', f'Codex native children are not supported (skill {skill["id"]})')
             require(skill['arguments'] == '', path + '.provider', f'Codex skill arguments must be empty (skill {skill["id"]})')
+    return provider
+
+
+def skill_profiles(agent, selected, path):
+    provider = _skill_profile_shape(agent, selected, path)
+    if provider == CODEX_PROVIDER:
         return {CODEX_SKILL_PROFILE}
     return {CLAUDE_CHILD_PROFILE if skill['children'] else CLAUDE_SKILL_PROFILE for skill in selected}
+
+
+def _current_selected_skill_profiles(agent, selected, path):
+    provider = _skill_profile_shape(agent, selected, path)
+    if provider == CODEX_PROVIDER:
+        return {'codex-app-server@0.173.0/local-skill-no-delegation-v1'}
+    return {'claude-sdk@0.3.334/' + ('sonnet46-one-read-child-v1' if skill['children'] else 'local-skill-v1')
+            for skill in selected}
+
+
+def _selected_profile_epoch(record):
+    profiles = record['profiles']
+    require(type(profiles) is dict, 'prepared.profiles', 'expected original profile map')
+    values = set()
+    for items in profiles.values():
+        require(type(items) in (set, list) and all(type(item) is str for item in items),
+                'prepared.profiles', 'invalid original profile values')
+        if type(items) is list:
+            require(items == sorted(set(items)), 'prepared.profiles', 'noncanonical original profiles')
+        values.update(items)
+    legacy = {CODEX_SKILL_PROFILE, CLAUDE_SKILL_PROFILE, CLAUDE_CHILD_PROFILE}
+    current = {'codex-app-server@0.173.0/local-skill-no-delegation-v1',
+               'claude-sdk@0.3.334/local-skill-v1', 'claude-sdk@0.3.334/sonnet46-one-read-child-v1'}
+    if values <= legacy:
+        return 'legacy'
+    require(bool(values) and values <= current, 'prepared.profiles', 'mixed or unsupported original profile epoch')
+    return 'current-initial'
 
 
 def skill_digest(files):
@@ -1800,6 +1833,38 @@ def prepare(*, request, configuration, invocation, deployment, roles, roots, def
 
 
 def _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults):
+    checks = _prepare_data_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    try:
+        demand = next(checks)
+        while True:
+            if demand[0] == 'profiles':
+                _, agents, selected = demand
+                result = {name: skill_profiles(agent, selected, f'deployment.agents.{name}')
+                          for name, agent in sorted(agents.items())}
+            else:
+                result = yield demand
+            demand = checks.send(result)
+    except StopIteration as result:
+        return result.value
+
+
+def _prepare_current_selected_checks(request, configuration, invocation, deployment, roles, roots, defaults):
+    checks = _prepare_data_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    try:
+        demand = next(checks)
+        while True:
+            if demand[0] == 'profiles':
+                _, agents, selected = demand
+                result = {name: _current_selected_skill_profiles(agent, selected, f'deployment.agents.{name}')
+                          for name, agent in sorted(agents.items())}
+            else:
+                result = yield demand
+            demand = checks.send(result)
+    except StopIteration as result:
+        return result.value
+
+
+def _prepare_data_checks(request, configuration, invocation, deployment, roles, roots, defaults):
     original = resolve_request(request)
     config = check_configuration(configuration)
     runtime = resolve_deployment(deployment)
@@ -1864,8 +1929,7 @@ def _prepare_checks(request, configuration, invocation, deployment, roles, roots
     if effective_permissions['merge']['effective']:
         required.add(MERGE_CAPABILITY)
     # Any deployed runtime may run a selected occurrence, so each must admit every selected skill.
-    profiles = {name: skill_profiles(agent, [skills[key] for key in custom['skills']], f'deployment.agents.{name}')
-                for name, agent in sorted(deployment['agents'].items())} if custom['skills'] else {}
+    profiles = (yield ('profiles', deployment['agents'], [skills[key] for key in custom['skills']])) if custom['skills'] else {}
     semantic_required = any(custom.values())
     engine_required = {INPUT_CAPABILITY} if semantic_required else set()
     # The bundled validator check is local and structural, so it also precedes the engine query.
@@ -1938,6 +2002,23 @@ def _prepare_with_facts(request, configuration, invocation, deployment, roles, r
     facts = {'roots': [{'name': name, 'path': str(path), 'kind': 'directory'} for name,path in roots.items()],
              'roles': None, 'resources': None, 'skills': [], 'guidance': None, 'bootstrap': None}
     checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    return _capture_preparation(checks, roots, facts, read_asset)
+
+
+def _prepare_current_selected_with_facts(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
+    require(isinstance(roots, dict) and 'repository' in roots, 'roots', 'repository root required')
+    for name, path in roots.items():
+        require(isinstance(name, str) and Path(path).is_dir(), 'roots.' + str(name), 'must be an existing directory')
+        require(name and ':' not in name and name != 'skill', 'roots.' + name,
+                "root names are nonempty, without ':' and not the reserved name skill")
+    roots = {name: Path(path).resolve() for name, path in roots.items()}
+    facts = {'roots': [{'name': name, 'path': str(path), 'kind': 'directory'} for name,path in roots.items()],
+             'roles': None, 'resources': None, 'skills': [], 'guidance': None, 'bootstrap': None}
+    checks = _prepare_current_selected_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    return _capture_preparation(checks, roots, facts, read_asset)
+
+
+def _capture_preparation(checks, roots, facts, read_asset):
     try:
         demand = next(checks)
         while True:
@@ -1987,6 +2068,19 @@ def _prepare_from_facts(request, configuration, invocation, deployment, roles, r
             'preparation.facts', 'preparation root or skill facts differ')
     roots = _root_names(root_facts)
     checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    return _replay_preparation(checks, roots, facts)
+
+
+def _prepare_current_selected_from_facts(request, configuration, invocation, deployment, roles, root_facts, defaults=None, *, facts):
+    fields(facts, 'preparation.facts', ('roots', 'roles', 'resources', 'skills', 'guidance', 'bootstrap'))
+    require(facts['roots'] == root_facts and isinstance(facts['skills'], list),
+            'preparation.facts', 'preparation root or skill facts differ')
+    roots = _root_names(root_facts)
+    checks = _prepare_current_selected_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    return _replay_preparation(checks, roots, facts)
+
+
+def _replay_preparation(checks, roots, facts):
     position, bootstrap = 0, False
     try:
         demand = next(checks)

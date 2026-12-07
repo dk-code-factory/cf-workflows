@@ -456,6 +456,9 @@ def assess(admitted, proposal, request_id, clarifications, transport, ledger=Non
     With a ledger, current acceptances are reused, a retained unasked question is
     asked without a new session, and an acceptance is retained per subject unit.
     """
+    from .selected_current_inputs import CurrentInitialSelectedTransport
+    if type(transport) is CurrentInitialSelectedTransport and ledger is not None:
+        raise AdmissionError('selected.current_initial.ledger', 'current initial selected producer requires no acceptance Ledger')
     split = acceptance.plan(admitted, ledger)
     if ledger is not None:
         from .selected_claim_inputs import SelectedClaimTransport
@@ -551,6 +554,9 @@ def admit(*, request, configuration, invocation, deployment, roles, roots, trans
     admitted proposal cannot run where it is headed (such as the installed
     workflow); it applies before any gate read or session, and to every revision.
     """
+    from .selected_current_inputs import CurrentInitialSelectedTransport
+    if type(transport) is CurrentInitialSelectedTransport and ledger is not None:
+        raise AdmissionError('selected.current_initial.ledger', 'current initial selected producer requires no acceptance Ledger')
     if structural_admission is None and callable(getattr(type(transport), 'structural_admission', None)):
         structural_admission = transport.structural_admission
     fixed = {'request': request, 'deployment': deployment, 'roles': roles, 'roots': roots}

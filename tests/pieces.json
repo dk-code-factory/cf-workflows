@@ -14711,6 +14711,249 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-codex-current-profile-is-compiled-captured-assessed-and-published",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_codex_current_profile_is_compiled_captured_assessed_and_published"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-claude-current-local-profile-keeps-literal-arguments-and-resources",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_claude_current_local_profile_keeps_literal_arguments_and_resources"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-claude-current-declared-read-child-is-captured-without-execution-claim",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_claude_current_declared_read_child_is_captured_without_execution_claim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-legacy-canonical-producer-and-capsule-still-compile-original-profiles",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_legacy_canonical_producer_and_capsule_still_compile_original_profiles"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-legacy-component-report-cannot-admit-current-compiler",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_legacy_component_report_cannot_admit_current_compiler"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-current-component-wrong-model-refuses-before-validator",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_current_component_wrong_model_refuses_before_validator"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-declared-child-high-effort-is-not-substituted-for-dispatcher-empty-effort",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_declared_child_high_effort_is_not_substituted_for_dispatcher_empty_effort"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-required-child-missing-read-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_required_child_missing_read_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-ledger-refuses-before-both-original-plan-boundaries",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_ledger_refuses_before_both_original_plan_boundaries"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-fresh-current-transport-replays-actual-original-facts-and-session",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_fresh_current_transport_replays_actual_original_facts_and_session"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-lost-validator-start-ack-reconciles-same-original-current-session",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_lost_validator_start_ack_reconciles_same_original_current_session"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-rehashed-profile-record-refuses-against-original-target-and-slot",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_rehashed_profile_record_refuses_against_original_target_and_slot"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-mixed-or-unsupported-profile-markers-cannot-select-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_mixed_or_unsupported_profile_markers_cannot_select_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-missing-original-semantic-receipt-never-repairs-or-restarts",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_missing_original_semantic_receipt_never_repairs_or_restarts"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-missing-slot-never-recreates-current-validator",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_missing_slot_never_recreates_current_validator"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-original-validator-policy-injury-refuses-current-proof",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_original_validator_policy_injury_refuses_current_proof"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-changed-source-config-refuses-without-reassessment",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_changed_source_config_refuses_without_reassessment"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-partial-publication-refuses-before-mutable-producer-and-exact-restore-reenters",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_partial_publication_refuses_before_mutable_producer_and_exact_restore_reenters"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-retained-resource-damage-refuses-after-external-root-loss",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_retained_resource_damage_refuses_after_external_root_loss"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-foreign-subclass-and-handwritten-seal-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_foreign_subclass_and_handwritten_seal_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-changed-or-revised-original-values-cannot-enter-initial-current-producer",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_inputs.CurrentInputs.test_changed_or_revised_original_values_cannot_enter_initial_current_producer"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-original-compiler-guards-demand-order-and-fact-drivers-have-exact-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_original_compiler_guards_demand_order_and_fact_drivers_have_exact_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-original-shared-profile-claim-and-state-guards-have-exact-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_original_shared_profile_claim_and_state_guards_have_exact_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-original-canonical-structural-and-replay-statements-have-exact-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_original_canonical_structural_and_replay_statements_have_exact_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-original-semantic-plan-boundaries-have-exact-two-statement-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_original_semantic_plan_boundaries_have_exact_two_statement_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-historical-capsule-parser-source-and-all-u0-u1-q1-q2-bytes-are-exact",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_historical_capsule_parser_source_and_all_u0_u1_q1_q2_bytes_are_exact"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-initial-historical-inverse-refuses-changed-guard-and-unrelated-statement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_capsule.Inverses.test_historical_inverse_refuses_changed_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

@@ -857,6 +857,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim.py",
       "reason": "Join one authenticated initial selected review to its original application claim transaction and readonly historical checkpoint; no native acceptance or public route."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim_inputs.py",
+      "reason": "Decode only the separate fixed-current canonical initial selected capsule without widening historical parsers or granting execution."
     }
   ],
   "corrections": [

@@ -262,7 +262,7 @@ def _selected_plan(record):
     return _selected_profile(record)
 
 
-def _selected_profile(record):
+def _selected_profile_shape(record):
     plan = skills.prepared_session_plan(record)
     selected = [item for item in plan['occurrences'] if item['skills']]
     reviewers = {task for stage in record['stages'] if stage['kind'] == 'reviews'
@@ -289,8 +289,26 @@ def _selected_profile(record):
         profile = admission.CLAUDE_CHILD_PROFILE if skill['children'] else admission.CLAUDE_SKILL_PROFILE
     else:
         raise ValueError('selected target requires an original local skill provider')
+    return record, binding, skill, role, profile
+
+
+def _selected_profile(record):
+    record, binding, skill, role, profile = _selected_profile_shape(record)
     if record['profiles'][role] != {profile}:
         raise ValueError('selected target profile differs from its original deployment')
+    return record, binding, skill
+
+
+def _current_selected_plan(record):
+    if record['custom']['prompts']:
+        raise ValueError('current initial target does not admit answered or custom prompts')
+    record, binding, skill, role, _ = _selected_profile_shape(record)
+    if record['runtime']['providers'][role] == admission.CODEX_PROVIDER:
+        profile = 'codex-app-server@0.173.0/local-skill-no-delegation-v1'
+    else:
+        profile = 'claude-sdk@0.3.334/' + ('sonnet46-one-read-child-v1' if skill['children'] else 'local-skill-v1')
+    if record['profiles'][role] != {profile}:
+        raise ValueError('current selected target profile differs from original deployment')
     return record, binding, skill
 
 
@@ -498,6 +516,21 @@ def _selected_stage_location(transport, stage):
 def stage_selected(transport, prepared, roots):
     """Historical strict producer, including original deferred external capture."""
     record, binding, skill = _selected_preparation(transport, prepared)
+    stage = _selected_material(transport, prepared, record, binding, skill)
+    parent, destination, receipt = _selected_stage_location(transport, stage)
+    with lock(parent / (stage['manifest']['key'] + '.lock')):
+        if os.path.lexists(receipt):
+            identity = _selected_read(receipt, destination, stage['manifest'], stage['inputs'], transport)
+        else:
+            if os.path.lexists(destination):
+                raise ValueError('unowned selected target directory')
+            identity = _publish_selected(transport, stage, skill_installation._capture(stage['captured'], roots))
+        return _selected_stage_result(transport, stage, identity)
+
+
+def stage_current_selected(transport, prepared, roots):
+    """Fixed current initial producer; original source capture and guards."""
+    record, binding, skill = _current_selected_plan(_selected_preparation_context(transport, prepared))
     stage = _selected_material(transport, prepared, record, binding, skill)
     parent, destination, receipt = _selected_stage_location(transport, stage)
     with lock(parent / (stage['manifest']['key'] + '.lock')):

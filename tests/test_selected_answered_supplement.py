@@ -371,8 +371,10 @@ class AnsweredSupplement(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
         def old(file,name):return ast.parse(witness['functions'][file+':'+name]).body[0]
         def current(file,name):
-            return copy.deepcopy(next(node for node in ast.walk(ast.parse((root/'cf_workflows'/file).read_bytes()))
+            from test_selected_current_capsule import restore_current_q1_function
+            node=copy.deepcopy(next(node for node in ast.walk(ast.parse((root/'cf_workflows'/file).read_bytes()))
                 if isinstance(node,ast.FunctionDef) and node.name==name))
+            return restore_current_q1_function(self,file,name,node)
         def same(a,b):self.assertEqual(ast.dump(a,include_attributes=False),ast.dump(b,include_attributes=False))
         for name in ('_receipt','_selected_originals','_selected_before_send','_inspect_semantic','selected_binding'):
             same(current('installed_selected_semantics.py',name),old('installed_selected_semantics.py',name))

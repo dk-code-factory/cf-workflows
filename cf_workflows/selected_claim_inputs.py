@@ -34,6 +34,10 @@ def _original_acceptance(transport, admitted, projection):
     """Reobserve the original committed validator slot; never start/reserve one."""
     _require(type(transport) is SelectedClaimTransport and not transport.inspect_only,
              'selected claim producer requires its exact original transport')
+    return SelectedClaimInputs(_original_acceptance_data(transport, admitted, projection), _seal=_VALIDATED)
+
+
+def _original_acceptance_data(transport, admitted, projection):
     transport.check_enclosing_scope()
     record = transport._selected_record
     key = record['key']
@@ -119,7 +123,7 @@ def _original_acceptance(transport, admitted, projection):
         'applied_evidence': 'required-before-acceptance'}
     value['key'] = admission.digest(value)
     _require(len(admission.canonical(value)) <= 1 << 20, 'selected original proof exceeds its fixed bound')
-    return SelectedClaimInputs(value, _seal=_VALIDATED)
+    return value
 
 
 class SelectedClaimTransport(SelectedSemanticTransport):
