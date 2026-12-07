@@ -1,0 +1,204 @@
+"""SCRIPTED allowed ports/finite Python CLI only; no actual cold qualification."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cf_workflows import package
+from tests import test_installed_selected_controls_engine as cold
+from tests.selected_cold_fixture import cold_fixture
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def finite_cli(mode, args):
+    """Finite source copy, never a canonical CLI/generator or accepted report."""
+    if args == ['version']:
+        print(json.dumps({'commit': cold.ENGINE_COMMIT, 'source_fingerprint': 'a' * 64, 'dirty': 'false'}))
+        return
+    if args[:2] == ['plugin', 'build']:
+        source = Path(args[-1]); output = Path(args[args.index('--output') + 1])
+        install = output / 'cf-workflows/plugins/cf-workflows'
+        shutil.copytree(source, install)
+        descriptor = package.parse_descriptor((source / 'plugin.yaml').read_bytes())
+        binding = next(item for item in descriptor['skills'] if item['name'] == 'dk-pr-fix')
+        (install / 'dispatchers').mkdir(exist_ok=True)
+        (install / 'dispatchers/dk-pr-fix.json').write_text(json.dumps(package.dispatcher_manifest(source, binding, build_modes=True)))
+        return
+    if args[:2] != ['plugin', 'dispatch']:
+        raise AssertionError('unknown SCRIPTED finite CLI call')
+    workspace = Path(args[args.index('--workspace') + 1])
+    install = Path(args[args.index('--plugin-root') + 1])
+    document = json.loads(Path(args[args.index('--request-file') + 1]).read_bytes())
+    namespace = {'__name__': 'scripted_actual_A_HOST'}
+    exec(compile(cold.HOST, 'actual-A-HOST', 'exec'), namespace)
+    class Port:
+        def read_asset(self, name):
+            return b'complete SCRIPTED original asset\x00'
+        def package_identity(self, **kw):
+            return {'SCRIPTED_NONAUTHORITY': {'original': True, 'input': kw}}
+        def inspect_component_controls_v1(self, **kw):
+            if mode == 'port-error':
+                raise RuntimeError('SCRIPTED original A port failure')
+            if mode == 'pending':
+                os.write(2, b'SCRIPTED original A pending port\n')
+                os._exit(7)
+            return {'SCRIPTED_NONAUTHORITY': 'full component response', 'input': kw}
+        def inspect_plan_pure_v1(self, **kw):
+            return {'SCRIPTED_NONAUTHORITY': 'full pure response', 'input': kw}
+    class Transport:
+        def __init__(self, context, port, **kw):
+            self.port = port
+        def structural_admission(self, **kw):
+            self.port.read_asset('host/cf_workflows/source-installation.json')
+            self.port.package_identity(original='SCRIPTED original package')
+            self.port.inspect_component_controls_v1(component={'original': 'SCRIPTED component'})
+            self.port.inspect_plan_pure_v1(session={'purpose': 'validation', 'native_role': 'configuration-validator'})
+            raise AssertionError('SCRIPTED original A HOST primary')
+    # Keep the complete actual HOST and its original port caller. Only the
+    # underlying transport/ports are finite data; no accepted graph is returned.
+    namespace['SelectedSemanticTransport'] = Transport
+    namespace['dispatch']({'scope': {'original_root': str(install), 'workspace': str(workspace)},
+                           'request': document}, Port())
+
+
+def run_inner():
+    parent = Path(os.environ['CF_A_RAW_CASE_ROOT']); mode = os.environ['CF_A_RAW_MODE']
+    source = Path(cold.__file__).resolve().parents[1]
+    destination = parent / 'receipt.json'
+    binding = {'engine_commit': cold.ENGINE_COMMIT, 'source_fingerprint': 'a' * 64,
+        'engine_sha256': hashlib.sha256(Path(sys.executable).resolve().read_bytes()).hexdigest(),
+        'consumer_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=source).decode().strip(),
+        'test_source_sha256': hashlib.sha256(Path(cold.__file__).read_bytes()).hexdigest()}
+    (parent / 'binding.json').write_text(json.dumps(binding))
+    original = subprocess.Popen
+    def launch(argv, **kw):
+        if argv[0] != str(Path(sys.executable).resolve()):
+            return original(argv, **kw)
+        base = Path(kw['cwd'])
+        if argv[1:] == ['version']:
+            info = base.stat()
+            (parent / 'owned-base.json').write_text(json.dumps({'path': str(base), 'device': info.st_dev, 'inode': info.st_ino}))
+        program = 'import sys;sys.path[:0]=' + repr([str(ROOT / 'tests'), str(ROOT)]) + ';import test_selected_controls_raw_retention as w;w.finite_cli(' + repr(mode) + ',sys.argv[1:])'
+        return original([sys.executable, '-B', '-c', program, *argv[1:]], **kw)
+    with patch.dict(os.environ, CF_PLAN_ENGINE=str(Path(sys.executable).resolve()),
+            CF_SELECTED_CONTROLS_BINDING=str(parent / 'binding.json'),
+            CF_SELECTED_CONTROLS_RECEIPT=str(destination)), patch.object(cold.subprocess, 'Popen', side_effect=launch):
+        cold.SelectedControlsEngine()._case('codex')
+
+
+def inner_case():
+    return unittest.FunctionTestCase(run_inner)
+
+
+class RawRetention(unittest.TestCase):
+    def setUp(self):
+        self.witness_root = os.environ.get('CF_A_RAW_WITNESS_ROOT')
+        if self.witness_root is None:
+            owned = tempfile.TemporaryDirectory(prefix='A-raw-witness-', dir='/tmp')
+            self.addCleanup(owned.cleanup)
+            self.witness_root = owned.name
+
+    def test_real_outer_cleanup_keeps_actual_HOST_raw_and_original_failure(self):
+        for mode in ('primary', 'port-error', 'pending'):
+            with self.subTest(mode=mode):
+                parent = Path(tempfile.mkdtemp(prefix='A-raw-outer-', dir=self.witness_root))
+                plan = {'schema_version': 1, 'pieces': [{'id': 'scripted-A-original-case', 'tier': 'unit',
+                    'selectors': ['test_selected_controls_raw_retention.inner_case'], 'timeout_seconds': 8, 'requires_engine': False}]}
+                (parent / 'plan.json').write_text(json.dumps(plan))
+                environment = dict(os.environ, CF_A_RAW_CASE_ROOT=str(parent), CF_A_RAW_MODE=mode)
+                result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/run_test_pieces.py'), '--plan',
+                    str(parent / 'plan.json'), '--jobs', '1', '--report', str(parent / 'report.json')],
+                    cwd=ROOT, env=environment, capture_output=True, timeout=10)
+                (parent / 'outer.stdout').write_bytes(result.stdout); (parent / 'outer.stderr').write_bytes(result.stderr)
+                self.assertEqual(result.returncode, 1)
+                report = json.loads((parent / 'report.json').read_bytes())
+                self.assertEqual(report['outcome'], 'failed')
+                error = report['pieces'][0]['tests'][0]['error']
+                expected = {'primary': 'AssertionError: SCRIPTED original A HOST primary',
+                    'port-error': 'RuntimeError: SCRIPTED original A port failure',
+                    'pending': 'SCRIPTED original A pending port'}[mode]
+                self.assertIn(expected, error)
+                self.assertNotIn('AttributeError', error)
+                identity = json.loads((parent / 'owned-base.json').read_bytes()); base = Path(identity['path'])
+                self.assertTrue(base.is_dir(), 'real outer runner removed original A failure base')
+                self.assertEqual((base.stat().st_dev, base.stat().st_ino), (identity['device'], identity['inode']))
+                self.assertEqual(base.parent, parent)
+                self.assertFalse(Path(report['pieces'][0]['argv'][0]).is_relative_to(base)) if 'argv' in report['pieces'][0] else None
+                journal = base / 'selected-cold-operations.jsonl'; raw = journal.read_bytes()
+                self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+                events = [json.loads(line) for line in raw.splitlines()]
+                requests = [x for x in events if x['phase'] == 'request']
+                responses = [x for x in events if x['phase'] == 'response']
+                self.assertEqual([x['operation'] for x in requests], ['read_asset', 'package_identity',
+                    'inspect_component_controls_v1'] + (['inspect_plan_pure_v1'] if mode == 'primary' else []))
+                self.assertEqual(len(responses), 4 if mode == 'primary' else 2)
+                self.assertEqual(base64.b64decode(responses[0]['response']['base64']), b'complete SCRIPTED original asset\x00')
+                if mode == 'pending':
+                    self.assertEqual(events[-1]['phase'], 'request')
+                else:
+                    self.assertEqual(events[-1]['phase'], 'host_error')
+                    self.assertIn('SCRIPTED original A', events[-1]['error']['message'])
+                receipt = json.loads((parent / 'receipt.json').read_bytes())
+                self.assertFalse(receipt['success']); self.assertEqual(receipt['base_disposal'], 'preserved')
+                self.assertEqual(len(receipt['commands']), 3)
+                self.assertEqual(receipt['commands'][-1]['returncode'], 7 if mode == 'pending' else 1)
+                for command in receipt['commands']:
+                    self.assertTrue(command['stopped']); self.assertTrue(command['capture_complete'])
+                    self.assertEqual((base / command['stdout_path']).read_bytes().decode(errors='replace'), command['stdout'])
+                    self.assertEqual((base / command['stderr_path']).read_bytes().decode(errors='replace'), command['stderr'])
+                self.assertFalse(Path(os.environ.get('TMPDIR', tempfile.gettempdir())).is_relative_to(base))
+
+    def test_success_disposal_and_capture_refusals_keep_original_bytes(self):
+        for mode in ('success', 'receipt-failure', 'source-bound', 'journal-bound', 'symlink'):
+            with self.subTest(mode=mode):
+                parent = Path(tempfile.mkdtemp(prefix='A-raw-control-', dir=self.witness_root))
+                destination = parent / 'receipt.json'
+                receipt = {'commands': []}; primary = RuntimeError('SCRIPTED original receipt control primary')
+                original_open = Path.open
+                def opened(path, *args, **kw):
+                    if path == destination and mode == 'receipt-failure':
+                        raise OSError('SCRIPTED receipt write refused')
+                    return original_open(path, *args, **kw)
+                try:
+                    with patch.object(Path, 'open', opened), cold_fixture(self, prefix='A-finite-control-',
+                            receipt=receipt, directory=parent) as owned:
+                        base = owned['base']; owned['destination'] = destination
+                        owned['environment'] = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_CTYPE': 'C.UTF-8'}
+                        owned['command']([sys.executable, '-c', "print('SCRIPTED full successful child')"], base, 1)
+                        source = base / 'source'; source.mkdir(); (source / 'original').write_bytes(b'complete original source\x00')
+                        if mode == 'source-bound':
+                            (source / 'original').write_bytes(b'x' * ((8 << 20) + 1))
+                        if mode == 'symlink':
+                            (source / 'link').symlink_to(source / 'original')
+                        journal = base / 'selected-cold-operations.jsonl'
+                        journal.write_bytes(b'{"phase":"response","SCRIPTED_NONAUTHORITY":true}\n'); journal.chmod(0o600)
+                        if mode == 'journal-bound':
+                            journal.write_bytes(b'x' * ((16 << 20) + 1))
+                        receipt.update(cold.retain_controls(base, {'source': source}))
+                        if mode == 'receipt-failure':
+                            raise primary
+                        receipt['success'] = True
+                except BaseException as error:
+                    if mode == 'success': raise
+                    if mode == 'receipt-failure': self.assertIs(error, primary)
+                    else: self.assertIsInstance(error, ValueError)
+                    self.assertTrue(base.is_dir()); self.assertTrue((base / 'command-0.stdout').is_file())
+                    self.assertTrue(journal.is_file())
+                    if mode != 'receipt-failure': self.assertIn('exceed' if mode.endswith('bound') else 'regular', str(error))
+                else:
+                    self.assertFalse(base.exists(), 'success may dispose only after durable full receipt')
+                    saved = json.loads(destination.read_bytes())
+                    data = saved['retained_source_bytes']['source/original']
+                    self.assertEqual(base64.b64decode(data['base64']), b'complete original source\x00')
+                    self.assertEqual(saved['retained_source_total_bytes'], sum(len(base64.b64decode(row['base64']))
+                        for row in saved['retained_source_bytes'].values() if row['kind'] == 'file'))
+                    self.assertEqual(saved['operation_journal']['sha256'], hashlib.sha256(base64.b64decode(saved['operation_journal']['base64'])).hexdigest())
+                    self.assertEqual(saved['base_disposal'], 'eligible')

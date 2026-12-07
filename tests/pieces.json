@@ -10075,6 +10075,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "selected-controls-raw-retention",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_controls_raw_retention.RawRetention"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

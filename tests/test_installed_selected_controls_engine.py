@@ -5,6 +5,7 @@ receipt comes from the actual engine API. Both host targets use the existing
 Codex no-child subset; this does not qualify Claude skills, children, native
 consumption, configured semantic execution or the complete issue12/16 scope.
 """
+import base64
 import hashlib
 import json
 import os
@@ -23,29 +24,72 @@ from scripts import run_test_pieces as runner
 from tests.selected_cold_fixture import cold_fixture, digest, snapshot, finish_fixture
 
 ENGINE_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
-HOST = r'''import copy
+HOST = r'''import base64
+import copy
 import hashlib
+import json
+import os
 from pathlib import Path
 from cf_workflows import admission, dk_pr_fix, skills, installed_selected_state
 from cf_workflows.installed_selected_semantics import SelectedSemanticTransport, selected_binding
 from cf_workflows.validator_binding import BindingError
 
 def dispatch(context, engine):
+    base = Path(context['scope']['original_root']).parent
+    path = base / 'selected-cold-operations.jsonl'
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, 'wb') as stream:
+        directory = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try: os.fsync(directory)
+        finally: os.close(directory)
+        def encode(value):
+            if isinstance(value, bytes):
+                return {'kind': 'bytes', 'base64': base64.b64encode(value).decode('ascii')}
+            raise TypeError('unsupported cold raw response type')
+        def capture(value):
+            raw = (json.dumps(value, ensure_ascii=False, allow_nan=False, default=encode) + '\n').encode()
+            if len(raw) > 1048576 or stream.tell() + len(raw) > 16 << 20:
+                raise ValueError('cold raw observation exceeds bound')
+            stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+        try:
+            return _dispatch(context, engine, capture)
+        except BaseException as error:
+            try: capture({'phase': 'host_error', 'error': {'type': type(error).__name__, 'message': str(error)}})
+            except BaseException: pass
+            raise
+
+
+def _dispatch(context, engine, capture):
     calls, components, pures = [], [], []
+    sequence = 0
+    def observe(operation, *args, **kw):
+        nonlocal sequence
+        number = sequence; sequence += 1
+        capture({'sequence': number, 'phase': 'request', 'operation': operation,
+                 'arguments': copy.deepcopy(kw), 'positional': copy.deepcopy(list(args))})
+        try:
+            value = getattr(engine, operation)(*args, **kw)
+        except BaseException as error:
+            try: capture({'sequence': number, 'phase': 'error', 'operation': operation,
+                          'error': {'type': type(error).__name__, 'message': str(error)}})
+            except BaseException: pass
+            raise
+        capture({'sequence': number, 'phase': 'response', 'operation': operation, 'response': value})
+        return value
     class ColdOnly:
         def read_asset(self, name):
             assert name in ('host/cf_workflows/source-installation.json',
                             'host/cf_workflows/bootstrap/configuration-validator.toml'), name
             calls.append({'operation': 'read_asset', 'name': name})
-            return engine.read_asset(name)
+            return observe('read_asset', name)
         def package_identity(self, **kw):
             calls.append({'operation': 'package_identity', 'request': copy.deepcopy(kw)})
-            return engine.package_identity(**kw)
+            return observe('package_identity', **kw)
         def inspect_component_controls_v1(self, *, component):
             call = {'operation': 'inspect_component_controls_v1', 'request': copy.deepcopy(component)}
             calls.append(call)
             try:
-                result = engine.inspect_component_controls_v1(component=component)
+                result = observe('inspect_component_controls_v1', component=component)
             except Exception as error:
                 call['error'] = str(error)
                 raise
@@ -55,7 +99,7 @@ def dispatch(context, engine):
             assert session['purpose'] in ('validation', 'clarification')
             assert session['native_role'] == 'configuration-validator'
             calls.append({'operation': 'inspect_plan_pure_v1', 'request': copy.deepcopy(session)})
-            result = engine.inspect_plan_pure_v1(session=session)
+            result = observe('inspect_plan_pure_v1', session=session)
             pures.append({'request': copy.deepcopy(session), 'response': copy.deepcopy(result)})
             return result
         def __getattr__(self, name):
@@ -163,12 +207,70 @@ def dispatch(context, engine):
 '''
 
 
+def retain_controls(base, roots):
+    """Capture only this A case's original bytes before its existing disposal."""
+    base = Path(base)
+    def read(path, maximum, *, private=False):
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(descriptor, 'rb') as stream:
+            first = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(first.st_mode) or first.st_nlink != 1 or
+                    first.st_uid != os.getuid() or first.st_gid != os.getgid() or
+                    (private and stat.S_IMODE(first.st_mode) != 0o600)):
+                raise ValueError('cold capture requires original owned regular files')
+            if first.st_size > maximum:
+                raise ValueError('cold capture exceeds byte bound')
+            raw = stream.read(maximum + 1)
+            def identity(value):
+                return (value.st_dev, value.st_ino, value.st_mode, value.st_uid, value.st_gid,
+                        value.st_nlink, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+            if (len(raw) > maximum or identity(first) != identity(os.fstat(stream.fileno())) or
+                    identity(first) != identity(path.lstat())):
+                raise ValueError('cold capture original file changed or exceeds bound')
+            return raw, stat.S_IMODE(first.st_mode)
+    journal = base / 'selected-cold-operations.jsonl'
+    raw_journal, _ = read(journal, 16 << 20, private=True)
+    files, total, locations = {}, 0, {}
+    selected = dict(roots)
+    for path in sorted(base.glob('command-*.stdout')) + sorted(base.glob('command-*.stderr')):
+        selected['raw-' + path.name] = path
+    for name, root in selected.items():
+        root = Path(root)
+        if root != root.resolve(strict=True) or not root.is_relative_to(base):
+            raise ValueError('cold capture requires regular owned source roots')
+        locations[name] = root.relative_to(base).as_posix()
+        for path in [root, *sorted(root.rglob('*'))] if root.is_dir() else [root]:
+            relative = path.relative_to(base).as_posix()
+            if relative in files: continue
+            if len(files) >= 4096:
+                raise ValueError('cold source capture exceeds file bound')
+            info = path.lstat()
+            if (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and info.st_gid == os.getgid()):
+                files[relative] = {'kind': 'directory', 'mode': stat.S_IMODE(info.st_mode)}
+            elif stat.S_ISREG(info.st_mode):
+                raw, mode = read(path, (8 << 20) - total)
+                total += len(raw)
+                files[relative] = {'kind': 'file', 'mode': mode, 'sha256': digest(raw),
+                                   'bytes': len(raw), 'base64': base64.b64encode(raw).decode('ascii')}
+            else:
+                raise ValueError('cold capture requires original owned regular files')
+    return {'operation_journal': {'relative': journal.name, 'sha256': digest(raw_journal),
+                'bytes': len(raw_journal), 'base64': base64.b64encode(raw_journal).decode('ascii')},
+            'retained_source_roots': locations, 'retained_source_bytes': files,
+            'retained_source_total_bytes': total}
+
+
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'requires an explicitly approved current engine artifact')
 class SelectedControlsEngine(unittest.TestCase):
     def _case(self, host):
+        requested_receipt = Path(os.environ['CF_SELECTED_CONTROLS_RECEIPT'])
+        self.assertTrue(requested_receipt.is_absolute() and not requested_receipt.exists())
+        self.assertFalse(requested_receipt.resolve().is_relative_to(Path(__file__).resolve().parents[1]))
         with cold_fixture(self, prefix='selected-cold-' + host + '-',
                 receipt={'host': host, 'commands': [], 'qualification': 'cold-controls-only',
-                         'configured_semantic_execution': None, 'native_consumption': None}) as owned:
+                         'configured_semantic_execution': None, 'native_consumption': None},
+                directory=requested_receipt.parent) as owned:
+            owned['destination'] = requested_receipt
             base, receipt, command = owned['base'], owned['receipt'], owned['command']
             work_end, prior_end = owned['work_end'], owned['prior_end']
             # Mandatory external exact-artifact binding. No source build,
@@ -184,11 +286,6 @@ class SelectedControlsEngine(unittest.TestCase):
             self.assertEqual(binding['test_source_sha256'], digest(Path(__file__).read_bytes()))
             cli = str(Path(os.environ['CF_PLAN_ENGINE']).resolve(strict=True))
             self.assertEqual(digest(Path(cli).read_bytes()), binding['engine_sha256'])
-            requested_receipt = Path(os.environ['CF_SELECTED_CONTROLS_RECEIPT'])
-            self.assertTrue(requested_receipt.is_absolute() and not requested_receipt.exists())
-            self.assertFalse(requested_receipt.resolve().is_relative_to(Path(__file__).resolve().parents[1]))
-            destination = requested_receipt
-            owned['destination'] = requested_receipt
             tools = base / 'forbidden processes'
             tools.mkdir()
             marker = base / 'unexpected effect'
@@ -305,6 +402,8 @@ class SelectedControlsEngine(unittest.TestCase):
             self.assertTrue(retained.is_relative_to(base / 'owned state/cf-workflows/installed-sessions'))
             self.assertEqual({at.name for at in retained.iterdir()}, {'selected-targets', 'packages',
                 'selected-preparations', 'selected-preparation-blobs', 'selected-proposals'})
+            receipt.update(retain_controls(base, {'installed': install, 'derived': Path(actual['target']['root']),
+                'workspace': repository, 'retained': retained}))
             receipt.update(binding=binding, engine_metadata=metadata, request=request, actual=actual,
                 staged_source=staged, generated_manifest=expected_manifest, before=before,
                 retained=snapshot(retained), source_workspace_unchanged=True,
