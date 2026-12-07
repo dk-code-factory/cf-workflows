@@ -151,7 +151,7 @@ class ReplyCapture(ReplyCase):
         saved = derived_package.read(self.saved_path())
         self.assertTrue(saved['attempted'])
         self.assertEqual(saved['workflow'], workflow)
-        self.assertEqual(saved['configured']['selected_runtime'], 'codex-app-server@0.172.0')
+        self.assertEqual(saved['configured']['selected_runtime'], 'codex-app-server@0.173.0')
         self.assertEqual(saved['binding']['request_inputs_digest'], admission.digest(self.context['request']['inputs']))
         self.assertEqual(saved['binding']['pure']['inputs_digest'], read_fixture.installed_plans.inputs_digest(inputs))
         self.assertEqual(derived_package._files(self.install)[0], before)

@@ -112,7 +112,7 @@ class AddressAdmission(AddressCase):
         record = derived_package.read(self.saved_path())
         self.assertTrue(record['attempted'])
         self.assertEqual(record['workflow'], workflow)
-        self.assertEqual(record['configured']['selected_runtime'], 'codex-app-server@0.172.0')
+        self.assertEqual(record['configured']['selected_runtime'], 'codex-app-server@0.173.0')
         self.assertEqual(record['binding']['pure']['inputs_digest'],
                          read_fixture.installed_plans.inputs_digest(inputs))
         self.assertEqual(derived_package._files(self.install)[0], before)
