@@ -17,7 +17,7 @@
     "cf_workflows/writes.py": "ba634141b5c1fd43bd3533dde68bcf1b76e28585c352c73aff2ec334189d5669",
     "cf_workflows/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
     "cf_workflows/installed_semantics.py": "b7c50a4cdde5831cb9ccf7cba8074d8554ad63a3b9c6b05a0c77bc513f9f3e24",
-    "cf_workflows/workflows/dk-pr-fix/closure.json": "aeb3b29e7323cd4672eda1caf9e8aff38d3ce30621b5f183f626ac84f195418a"
+    "cf_workflows/workflows/dk-pr-fix/closure.json": "64ecbbb89114db375ed3b01f488fb6a0e3ddd7217e3735e7a84034eed52ab743"
   },
   "artifacts": {
     "six_tuple": {
