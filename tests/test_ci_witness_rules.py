@@ -74,6 +74,20 @@ class SignalPort:
         self.changes.append(self.timer)
 
 
+class AdvancingSignalPort:
+    """Acquired clock/alarm port whose remaining timer decreases with time."""
+    SIGALRM, ITIMER_REAL = 14, 0
+    def __init__(self, now):
+        self.now=now;self.handler=object();self.due=None;self.interval=0;self.armed=[]
+    def getsignal(self, which):return self.handler
+    def getitimer(self, which):
+        return (max(0,self.due-self.now[0]) if self.due is not None else 0,self.interval)
+    def signal(self, which, handler):self.handler=handler
+    def setitimer(self, which, seconds, interval=0):
+        self.due=self.now[0]+seconds if seconds else None;self.interval=interval
+        if seconds:self.armed.append((self.now[0],self.due))
+
+
 class WitnessRules(unittest.TestCase):
     def setUp(self):
         for target in ('subprocess.run', 'subprocess.Popen', 'sqlite3.connect',
@@ -192,3 +206,52 @@ class WitnessRules(unittest.TestCase):
         self.assertFalse(value.eligible)
         self.assertEqual(value.receipt['witness_preservation'],
                          {'reason': 'original-work-failure', 'base': '/unit/witness'})
+
+    def test_target_fsync_bound_excludes_two_genuine_earlier_copy_delays(self):
+        value=component();value.witnesses=[];value.evidence=Path('/unit/evidence')
+        value.cleanup_end=103;value.stopped_end=102
+        descriptor=b'{"case":"ci-success-v1","schema_version":1}\n'
+        value.reservation.update(descriptor=Path('/unit/descriptor.json'),
+            descriptor_sha256=witness.sha(descriptor),descriptor_stat=(len(descriptor),1),
+            descriptor_coordinate='acquired descriptor',log=Path('/unit/gh.jsonl'),coordinate='acquired log')
+        now=[100.0];signal=AdvancingSignalPort(now);original_handler=signal.handler
+        def read(path,limit,coordinate):
+            raw=descriptor if path==value.reservation['descriptor'] else SUCCESS_ROW
+            return raw,None,SimpleNamespace(st_size=len(raw),st_mtime_ns=1)
+        copies=[]
+        def immutable(name,raw):
+            entered=now[0];due=signal.due;retained=value.stopped_end
+            if name in ('fixture-gh-stopped-01.jsonl','fixture-gh-stopped-02.jsonl'):
+                now[0]+=.22  # Logical earlier copy delay, independent of host fsync speed.
+            if name=='fixture-gh-stopped-03.jsonl':
+                # Model the blocked fsync boundary by delivering the currently
+                # armed alarm at its exact end. The real bounded handler runs.
+                now[0]=due
+                signal.handler(signal.SIGALRM,None)
+                self.fail('expired target copy returned')
+            now[0]+=.001
+            self.assertLess(now[0],due)
+            copies.append((name,entered,now[0],due,retained,value.stopped_end))
+            return str(value.evidence/name)
+        with patch.object(witness,'time',SimpleNamespace(monotonic=lambda:now[0])), \
+             patch.object(witness,'signal',signal),patch.object(value,'read',side_effect=read), \
+             patch.object(value,'immutable',side_effect=immutable):
+            first=value.snapshot_witness('stopped');second=value.snapshot_witness('stopped')
+            before_target=now[0];original_end=value.stopped_end
+            value.stopped_end=min(original_end,before_target+.08)
+            target=value.snapshot_witness('stopped')
+        self.assertEqual([r['status'] for r in (first,second,target)],['captured','captured','error'])
+        self.assertEqual(target['error_type'],'TimeoutError')
+        self.assertEqual([row[0] for row in copies],['fixture-gh-stopped-01.jsonl','fixture-gh-stopped-01.json',
+                                                   'fixture-gh-stopped-02.jsonl','fixture-gh-stopped-02.json'])
+        for name,entered,finished,due,before_end,after_end in copies:
+            self.assertLessEqual(finished,due);self.assertLessEqual(due,before_end)
+            self.assertEqual(before_end,after_end)
+            if name.endswith('.jsonl'):
+                self.assertAlmostEqual(due-entered,.25);self.assertGreaterEqual(finished-entered,.22)
+        self.assertAlmostEqual(now[0]-before_target,.08)
+        self.assertGreater(now[0]-100,.5)
+        self.assertLessEqual(value.stopped_end,original_end)
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL),(0,0))
+        self.assertIs(signal.handler,original_handler)
+        self.assertEqual(value.preserve_reason,'deadline-exhausted');self.assertFalse(value.eligible)

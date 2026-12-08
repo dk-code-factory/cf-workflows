@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import test_issue_unknown_absent_restore as retained
+import test_issue_uncertain_absent_rules as rule_values
 from cf_workflows import recovery
 from tests import issue_scripted_artifacts as scripted
 from prfix import capture,core,issue_deadline,issue_disposition as disposal,runtime_controls as runtime
@@ -67,29 +68,29 @@ class UncertainAbsentFixture(unittest.TestCase):
         self.assertEqual(helper.mutations,1)
 
     def test_expired_carrier_and_foreign_coordinate_or_control_refuse_before_effect(self):
-        helper,control=self.helper();before=helper.rows();envelope=helper.disposition_envelope()
-        for field,value in (('phase','unknown'),('job_id','foreign'),('step_id','foreign'),('operation','foreign'),('end_ns',1)):
-            bad=copy.deepcopy(envelope)
-            if field=='phase':bad['phase']=value
-            elif field in ('job_id','step_id'):bad['context'][field]=value
-            elif field=='operation':bad['input']['operation']=value
-            else:bad['caller_deadline'][field]=value
-            with self.subTest(field=field),self.assertRaises(ValueError):
-                with observer.observe(runtime,disposal,core,capture,issue_deadline,control,bad):self.fail('foreign observation entered')
-        link=helper.base/'control-link';link.symlink_to(control,target_is_directory=True)
-        with self.assertRaises(OSError):
-            with observer.observe(runtime,disposal,core,capture,issue_deadline,link,envelope):self.fail('symlink entered')
-        self.assertEqual(helper.rows(),before);helper.preserved()
+        # Keep one actual O_NOFOLLOW boundary; carrier/coordinate permutations
+        # use literal memory ports in test_issue_uncertain_absent_rules.
+        envelope=rule_values.observation_envelope()
+        envelope['caller_deadline']['end_ns']=runtime.time.monotonic_ns()+1_000_000_000
+        with tempfile.TemporaryDirectory() as temporary:
+            control=Path(temporary)/'control';control.mkdir(mode=0o700)
+            link=Path(temporary)/'control-link';link.symlink_to(control,target_is_directory=True)
+            with self.assertRaises(OSError):
+                with observer.observe(runtime,disposal,core,capture,issue_deadline,link,envelope):self.fail('symlink entered')
 
     def test_foreign_rmdir_frame_and_unscoped_wait_do_not_inject(self):
-        helper,control=self.helper();envelope=helper.disposition_envelope();empty=helper.base/'unrelated-empty';empty.mkdir(mode=0o700)
-        fd=__import__('os').open(empty.parent,__import__('os').O_RDONLY|__import__('os').O_DIRECTORY)
-        try:
-            with observer.observe(runtime,disposal,core,capture,issue_deadline,control,envelope):
-                self.assertGreater(core._issue_wait(15),0)
-                with self.assertRaisesRegex(ValueError,'foreign rmdir frame'):disposal.os.rmdir(empty.name,dir_fd=fd)
-            self.assertTrue(empty.exists());self.assertFalse((control/'post-rmdir-fault.json').exists());helper.preserved()
-        finally:__import__('os').close(fd)
+        envelope=rule_values.observation_envelope()
+        envelope['caller_deadline']['end_ns']=runtime.time.monotonic_ns()+1_000_000_000
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary);control=folder/'control';control.mkdir(mode=0o700)
+            empty=folder/'unrelated-empty';empty.mkdir(mode=0o700)
+            fd=os.open(empty.parent,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                with observer.observe(runtime,disposal,core,capture,issue_deadline,control,envelope):
+                    self.assertGreater(core._issue_wait(15),0)
+                    with self.assertRaisesRegex(ValueError,'foreign rmdir frame'):disposal.os.rmdir(empty.name,dir_fd=fd)
+                self.assertTrue(empty.exists());self.assertFalse((control/'post-rmdir-fault.json').exists())
+            finally:os.close(fd)
 
     def test_real_prior_audit_failure_stays_primary_and_never_removes(self):
         helper,control=self.helper();before=helper.rows();envelope=helper.disposition_envelope()
@@ -166,10 +167,6 @@ runtime_controls._rpc = scripted_audit
             from tests import issue_uncertain_absent_artifacts as artifacts,issue_uncertain_absent_runtime as fixed
             profile=artifacts.contract();self.assertIsNotNone(profile['common_artifacts']);self.assertIsNotNone(profile['disposition_artifacts'])
             self.assertFalse(profile['runtime_execution_authorized']);self.assertEqual(profile['public_disposal'],'held-unregistered')
-            missing=copy.deepcopy(profile);missing['disposition_artifacts']=None;missing['status']='source-only-artifacts-missing'
-            with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(missing).encode())), \
-                 patch.object(fixed.retained,'original_source',side_effect=AssertionError('no runtime fixture load')), \
-                 self.assertRaisesRegex(ValueError,'separate F4 disposition controller is missing'):fixed.perform(self)
             with tempfile.TemporaryDirectory() as temporary:
                 destination=Path(temporary)/'derived';recipe=fixed.recipe(destination)
                 self.assertEqual(recipe['extra_native_tasks'],0);self.assertEqual(recipe['steps'],['finalize','commit_finalization','dispose'])
@@ -207,21 +204,6 @@ runtime_controls._rpc = scripted_audit
                 artifacts.require_disposition_artifacts()
             with self.assertRaisesRegex(AssertionError,'retained machine artifact'):
                 Path(retained['disposition_artifacts']['controller_receipt']['path']).lstat()
-
-    def test_SCRIPTED_missing_mutated_foreign_derivative_refuses_real_reader(self):
-        from tests import issue_uncertain_absent_artifacts as artifacts
-        from types import SimpleNamespace
-        with scripted.fixture(artifacts,derivative=True)as profile:
-            for field in ('tuple','controller','controller_receipt','coordinator_verification'):
-                bad=copy.deepcopy(profile);bad['disposition_artifacts'][field]['sha256']='0'*64
-                with patch.object(artifacts,'PROFILE',SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())),self.assertRaisesRegex(ValueError,'artifact bytes'):
-                    artifacts.require_disposition_artifacts()
-            bad=copy.deepcopy(profile);bad['disposition_artifacts']['controller']=copy.deepcopy(profile['common_artifacts']['controller'])
-            with patch.object(artifacts,'PROFILE',SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())),self.assertRaisesRegex(ValueError,'tuple bytes'):
-                artifacts.require_disposition_artifacts()
-            bad=copy.deepcopy(profile);bad['disposition_artifacts']=None;bad['status']='source-only-artifacts-missing'
-            with patch.object(artifacts,'PROFILE',SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())),self.assertRaisesRegex(ValueError,'separate F4 disposition controller is missing'):
-                artifacts.require_disposition_artifacts()
 
     def test_private_observation_sees_committed_wal_and_never_opens_original_sqlite(self):
         import sqlite3
@@ -278,23 +260,3 @@ class ActualArtifacts(unittest.TestCase):
             for name in ('helper.py','provider.py','reports.py','lost_ack.py')})
         actual['runtime_test.py']=hashlib.sha256((artifacts.ROOT/'original_engine.py').read_bytes()).hexdigest()
         self.assertEqual(receipt['fixture_sources'],actual)
-        for field in ('engine_commit','engine_source_fingerprint'):
-            bad=copy.deepcopy(profile);bad[field]='0'*len(bad[field])
-            with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-                with self.assertRaisesRegex(ValueError,'source hold differs'):artifacts.contract()
-        for field in ('tuple','controller','controller_receipt','coordinator_verification'):
-            bad=copy.deepcopy(profile);bad['disposition_artifacts'][field]['sha256']='0'*64
-            with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-                with self.assertRaisesRegex(ValueError,'artifact bytes differ'):artifacts.require_disposition_artifacts()
-        bad=copy.deepcopy(profile);bad['disposition_artifacts']['arbitrary-selector']={'path':'/foreign','sha256':'0'*64}
-        with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-            with self.assertRaisesRegex(ValueError,'artifact closure differs'):artifacts.require_disposition_artifacts()
-        bad=copy.deepcopy(profile);bad['disposition_artifacts']['controller']=copy.deepcopy(common['controller'])
-        with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-            with self.assertRaisesRegex(ValueError,'tuple bytes differ'):artifacts.require_disposition_artifacts()
-        bad=copy.deepcopy(profile);bad['disposition_artifacts']['controller_receipt']=copy.deepcopy(common['controller_receipt'])
-        with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-            with self.assertRaisesRegex(ValueError,'tuple bytes differ'):artifacts.require_disposition_artifacts()
-        bad=copy.deepcopy(profile);bad['disposition_artifacts']=None;bad['status']='source-only-artifacts-missing'
-        with patch.object(artifacts,'PROFILE',__import__('types').SimpleNamespace(parent=artifacts.PROFILE.parent,read_bytes=lambda:json.dumps(bad).encode())):
-            with self.assertRaisesRegex(ValueError,'separate F4 disposition controller is missing'):artifacts.require_disposition_artifacts()

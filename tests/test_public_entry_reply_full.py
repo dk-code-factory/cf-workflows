@@ -148,18 +148,6 @@ class FullReplyHelper(ReplyHelper):
         self.assertEqual(json.loads(self.service_state.read_bytes())['posts'],0)
         self.assertFalse(any(row[0][1:]==service.POST for row in self.calls))
 
-    def test_disabled_permission_never_posts(self):
-        self.denied('permission','configured permission no longer allows')
-
-    def test_withdrawn_grant_never_posts(self):
-        self.denied('grant','retained user authority was withdrawn')
-
-    def test_producer_cannot_be_the_independent_audience(self):
-        self.denied('producer','independent native agent')
-
-    def test_changed_audience_fingerprint_never_posts(self):
-        self.denied('fingerprint','verdict does not accept this exact')
-
     def test_independent_audience_protocol_emits_exact_source_backed_complete_report(self):
         self.held();report=self.audience_result();endpoint=self.full_model.Endpoint(self.root)
         endpoint.state='thread'
@@ -217,22 +205,6 @@ class FullReplyServiceContract(unittest.TestCase):
         self.assertEqual((CONTRACT['historical_read_calls'],CONTRACT['historical_captures']),(98,14))
         self.assertEqual(len(historical.expected_commands()),98)
         self.assertEqual(self.manifest['get'][service.COMMENTS[5]][0]['id'],400)
-
-    def test_finite_post_unknown_mutations_changed_body_and_duplicate_dispatch_refuse(self):
-        for argv,raw in ((service.POST,b'{}'),(service.POST+['other'],stub.canonical(CONTRACT['payload'])),
-                (['api','--hostname','github.com','--method','DELETE',service.POST[5]],b''),
-                (['api','--hostname','github.com','--method','POST','graphql','--include','--input','-'],
-                 stub.canonical({'query':'mutation{resolveReviewThread}'}))):
-            with self.subTest(argv=argv),self.assertRaises(ValueError):
-                service.transition(argv,raw,self.manifest,self.empty,'success',CONTRACT)
-        output,state,lost=service.transition(service.POST,stub.canonical(CONTRACT['payload']),self.manifest,
-            self.empty,'success',CONTRACT)
-        self.assertFalse(lost);self.assertIn(b'201 Created',output)
-        with self.assertRaises(ValueError):service.transition(service.POST,stub.canonical(CONTRACT['payload']),
-            self.manifest,state,'success',CONTRACT)
-        observed,after,lost=service.transition(service.COMMENTS,b'',self.manifest,state,'lost-ack',CONTRACT)
-        self.assertEqual([v['id'] for v in json.loads(observed)],[400,401])
-        self.assertEqual(after,state);self.assertFalse(lost)
 
     def test_preparation_manifest_is_source_bound_and_runtime_unqualified(self):
         from hashlib import sha256

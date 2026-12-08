@@ -214,10 +214,6 @@ class Direct(Fixture):
         accepted = self.accept(claim, self.report(claim))
         self.assertTrue(accepted["complete"], accepted)
         self.assertEqual(self.commits(), commits)
-        missing = self.accept(self.claim_again_after_change(), self.report(claim, prose_report=lambda body: {
-            key: value for key, value in body.items() if key != "no_op"}))
-        self.assertFalse(missing["complete"])
-        self.assertIn("sourced no-op", missing["feedback"]["contract_error"])
 
     def claim_again_after_change(self):
         self.edit("docs/guide.md", "it takes 5 minutes.", "it takes 5 minutes to finish.")
@@ -229,29 +225,17 @@ class Direct(Fixture):
         return claim
 
     def test_out_of_bounds_edits_and_mismatched_reports_get_a_bounded_correction(self):
+        # Keep one real workspace-scope/acceptance refusal; edit syntax and
+        # report permutations run directly in test_prose_finalizer_rules.
         cases = [
-            ("unchanged prose", lambda: self.edit("docs/guide.md", "Intro paragraph that", "The intro paragraph"),
-             [("docs/guide.md", "The intro")], None, "outside the changed prose"),
-            ("code block", lambda: self.edit("docs/guide.md", "make setup --fast", "make setup"),
-             [("docs/guide.md", "make setup")], None, "outside the changed prose"),
-            ("link target", lambda: self.edit("docs/guide.md", "[install](install.md)", "[install](setup.md)"),
-             [("docs/guide.md", "setup.md")], None, "changed: install.md, setup.md"),
-            ("number", lambda: self.edit("docs/guide.md", "5 minutes", "five minutes"),
-             [("docs/guide.md", "five minutes")], None, "changed: 5"),
             ("unlisted file", lambda: self.edit("code.py", "value = 2", "value = 3"),
              [], None, "outside its prose candidates"),
-            ("unreported edit", lambda: self.edit("docs/guide.md", LONG, SHORT),
-             [], None, "every edited file must be reported"),
         ]
         for label, mutate, edits, prose_report, message in cases:
             with self.subTest(label):
                 claim = self.fresh()
                 mutate()
                 report = self.report(claim, edits, prose_report)
-                if label == "unreported edit":
-                    report["deliverables"] = json.dumps({"prose": {
-                        "changed_locations": [], "validation": ["Checked."], "unresolved_ambiguities": [],
-                        "reference_verification_limits": [], "no_op": {"reason": "None.", "sources": []}}})
                 commits = self.commits()
                 result = self.accept(claim, report)
                 self.assertFalse(result["complete"])
@@ -335,20 +319,10 @@ class SimplifiedTechnicalEnglish(Fixture):
         self.assertIn('compliance: "not_claimed"', claim["task_input"]["prose_contract"])
         self.assertTrue(any("rule and dictionary checks were not performed" in item
                             for item in record["reference_limits"]))
+        # One actual task-report refusal keeps the installed acceptance wire;
+        # the full free-text/compliance matrix is a direct validator unit.
         cases = [
             ("claim", lambda body: {**body, "validation": ["The text is now STE compliant."]}, None, "compliance"),
-            ("negation elsewhere", lambda body: {**body, "validation": ["Not reviewed; it is certified."]}, None,
-             "compliance"),
-            ("compliance field", lambda body: {**body, "compliance": "claimed"}, None, "never claimed"),
-            ("rule number", lambda body: {**body, "validation": ["Applied rule 1.2."]}, None, "rule number"),
-            ("unsupplied reference", lambda body: {**body, "reference_checks": [{"reference": "spec", "subject": "x"}]},
-             None, "not supplied"),
-            ("commit message", None, {"commit_message": "Make the guide ASD-STE100 conformant"}, "compliance"),
-            ("finding text", None, {"findings": [{"id": "F1", "text": "The guide is certified STE text.",
-                                                  "sources": ["guide"], "location": None}]}, "compliance"),
-            ("other deliverable", None, {"summary": "Rule 2.1 applied."}, "only its prose report"),
-            ("disclaimed finding", None, {"findings": [{"id": "F1", "text": "Compliance is not claimed.",
-                                                        "sources": ["guide"], "location": None}]}, None),
         ]
         for label, change, values, message in cases:
             with self.subTest(label):

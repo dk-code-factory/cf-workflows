@@ -180,14 +180,6 @@ class CIEntryContract(Fixture):
         self.assertEqual(port.dispatch(), first)
         self.assertEqual((port.engine.calls['start'], port.engine.calls['lookup']), (1,1))
 
-    def test_grants_permissions_custom_tasks_and_entry_options_refuse(self):
-        request = fixture.Case('success').public_request()['inputs']['request']
-        changes = [{'invocation':{'tasks':[]}}, {'invocation':{'permissions':{'merge':True}}},
-            {'invocation':{'skills':['read-feedback']}}, {'options':{'arbitrary':1}},
-            {'request':{**request, 'authorizations':{'merge':{'request_id':'forbidden','instruction':'Do not merge','source':'fixture'}}}}]
-        for change in changes:
-            with self.subTest(change=change): self.assertEqual(admitted(self, 'success', **change)['preflight'], 'rejected')
-        self.assertEqual(self.calls, [])
 
     def test_finite_image_hook_checks_original_evidence_without_passed_or_runtime_claim(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -231,35 +223,6 @@ class CIEntryEvidence(Fixture):
         with patch.object(FeedbackBoundary, 'prepare', return_value=None): c.prepare()
         owner.stopped(c); return c
 
-    def test_shared_actual_engine_associations_refuse_foreign_attempt_run_and_native_ports(self):
-        proof = compose(self, 'success')
-        # Explicit SCRIPTED engine read dictionaries wrap genuine helper output;
-        # these are never inserted as accepted engine/native SQLite records.
-        root = {'id':'a'*32, 'workflow_ref':fixture.WORKFLOW}
-        attempts, actions = [], []
-        for i, actual in enumerate(proof['actions']):
-            attempt = {'id':'SCRIPTED-attempt-' + str(i), 'run_id':root['id'], 'job_id':'helper',
-                'step_id':'execute', 'iteration':i, 'number':1, 'started_at':str(i).zfill(3)}
-            context = {**actual['context'], **{k:attempt[k] for k in ('run_id','job_id','step_id','iteration')},
-                'attempt_id':attempt['id'], 'attempt':1}
-            attempts.append(attempt); actions.append({**actual, 'attempt':attempt, 'context':context})
-        encode = lambda rows:[{'record':fixture.canonical(r)} for r in rows]
-        engine = {'runs':encode([root]), 'attempts':encode(attempts), 'action_attempts':encode(actions),
-            'workers':[], 'messages':[]}
-        self.assertEqual(len(verify_engine_records(self, engine)), 8)
-        for injury in ('attempt','run','worker','native','duplicate'):
-            changed = copy.deepcopy(engine)
-            if injury == 'attempt':
-                action_record = json.loads(changed['action_attempts'][0]['record'])
-                action_record['context']['attempt_id'] = 'foreign'
-                changed['action_attempts'][0]['record'] = fixture.canonical(action_record)
-            if injury == 'run': changed['runs'] = []
-            if injury == 'worker': changed['workers'] = [{'record':b'{}'}]
-            if injury == 'native':
-                attempt = {**attempts[0], 'agent_task':{'input':{}}}; changed['attempts'][0]['record'] = fixture.canonical(attempt)
-            if injury == 'duplicate': changed['action_attempts'].append(changed['action_attempts'][0])
-            with self.subTest(injury=injury), self.assertRaises((AssertionError,KeyError)):
-                verify_engine_records(self, changed)
 
     def test_real_helper_evidence_is_unchanged_by_SCRIPTED_same_request_public_lookup(self):
         value = compose(self, 'success')
@@ -286,7 +249,7 @@ class CIEntryEvidence(Fixture):
         self.assertEqual(after, before)
 
     def test_same_inherited_verdict_refuses_partial_extra_refused_wrong_case_and_reordered_raw(self):
-        compose(self, 'success'); raw = self.log.read_bytes(); lines = raw.splitlines(keepends=True)
+        compose(self, 'success'); raw = self.log.read_bytes()
         c = self.ci_witness()
         self.assertEqual(c.reservation['schedule'], c.witness_schedule())
         self.assertEqual(c.receipt['fixture_witness_reservation']['schedule_sha256'],
@@ -294,53 +257,9 @@ class CIEntryEvidence(Fixture):
         path = self.base / 'actual-gh-copy.jsonl'; path.write_bytes(raw)
         def record(): return {'status':'captured','complete':True,'path':str(path),'sha256':fixture.digest(path.read_bytes())}
         self.assertEqual(c.verdict(record()), raw)
-        changed = json.loads(lines[0]); changed['accepted'] = False
-        foreign = json.loads(lines[0]); foreign['case'] = 'ci-failure-v1'
-        for injury in (b''.join(lines[:-1]), raw + lines[0], fixture.canonical(changed) + b'\n' + b''.join(lines[1:]),
-                       fixture.canonical(foreign) + b'\n' + b''.join(lines[1:]), b''.join([lines[1],lines[0],*lines[2:]])):
-            path.write_bytes(injury)
-            with self.assertRaises(ValueError): c.verdict(record())
         path.write_bytes(raw); saved = record(); path.write_bytes(raw[:-1])
         with self.assertRaisesRegex(ValueError, 'framing'): c.verdict(saved)
 
-    def test_shared_helper_joins_reject_foreign_keys_head_registry_grants_and_missing_cycles(self):
-        value = compose(self, 'success')
-        for injury in ('key','head','grant','worker','registry','missing','artifact'):
-            changed = copy.deepcopy(value)
-            if injury == 'key': changed['actions'][3]['context']['operation_key'] = 'foreign'
-            if injury == 'head': changed['actions'][4]['result']['output']['head'] = 'b'*40
-            if injury == 'grant': changed['plan']['authorizations'] = {'merge':{}}
-            if injury == 'worker': changed['ledger']['claims'] = [{'id':'foreign-worker-claim'}]
-            if injury == 'registry': changed['registry']['counts']['observations'] = 1
-            if injury == 'missing': changed['actions'].pop(3)
-            if injury == 'artifact': changed['artifacts'][next(iter(changed['artifacts']))] += b' '
-            with self.subTest(injury=injury), self.assertRaises((AssertionError,KeyError)):
-                verify_helper_state(self, 'success', changed['plan'], changed['ledger'], changed['registry'],
-                    changed['actions'], changed['artifacts'], changed['preparations'])
-        # A genuine recursively retained plan is not a direct action-result artifact.
-        # Its bytes must still be checked, independently of content-hash ordering.
-        reference = next(a['result']['output']['plan'] for a in value['actions']
-                         if a['input']['operation'] == 'prepare')
-        changed = copy.deepcopy(value['artifacts']); changed[reference] += b' '
-        with self.assertRaises(AssertionError):
-            verify_helper_state(self, 'success', value['plan'], value['ledger'], value['registry'],
-                value['actions'], changed, value['preparations'])
-
-    def test_actual_result_consumer_distinguishes_readiness_attention_and_terminal_failure(self):
-        for name, attention in (('success',False),('configured-exception',False),('failure',True),('failure',False)):
-            value = scripted_result(name, attention=attention)
-            verify_result(self, name, value, 'a'*32, 'SCRIPTED-plan')
-            for injury in ('root','readability','outputs','terminal','type'):
-                changed = copy.deepcopy(value)
-                if injury == 'root': changed['workflow_result']['workflow']['run_id'] = 'b'*32
-                if injury == 'readability': changed['workflow_result']['ready'] = name == 'failure'
-                if injury == 'outputs': changed['workflow_result'].setdefault('outputs', {})['foreign'] = True
-                if injury == 'terminal': changed['workflow_result']['terminal'] = not value['workflow_result']['terminal']
-                if injury == 'type':
-                    if name == 'failure': changed['complete'] = False
-                    else: changed['complete'] = 1
-                with self.subTest(name=name,attention=attention,injury=injury), self.assertRaises(AssertionError):
-                    verify_result(self, name, changed, 'a'*32, 'SCRIPTED-plan')
 
     def test_actual_execute_failure_latches_before_inherited_D2_preserves_closure_and_log(self):
         compose(self, 'success'); raw = self.log.read_bytes()

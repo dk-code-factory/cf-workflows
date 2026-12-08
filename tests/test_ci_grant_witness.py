@@ -344,37 +344,6 @@ class Capture(Fixture):
         self.assertEqual(len(delayed), 1)
         self.assertGreaterEqual(delayed[0], .105)
 
-    def test_target_fsync_bound_excludes_two_genuine_earlier_copy_delays(self):
-        original = WitnessBoundary.immutable; copies = []
-        names = ('fixture-gh-stopped-01.jsonl', 'fixture-gh-stopped-02.jsonl')
-        def earlier_copy(component, name, raw):
-            if name not in names:
-                return original(component, name, raw)
-            entered, end = time.monotonic(), component.stopped_end
-            phase_end = entered + signal.getitimer(signal.ITIMER_REAL)[0]
-            time.sleep(.22)  # Each remains inside its unchanged .25s copy phase.
-            after_delay = time.monotonic()
-            result = original(component, name, raw)
-            copies.append((name, entered, after_delay, time.monotonic(),
-                           phase_end, end, component.stopped_end))
-            return result
-        original_case = type(self)('test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries')
-        result = unittest.TestResult()
-        with patch.object(WitnessBoundary, 'immutable', earlier_copy):
-            original_case.run(result)
-        self.assertEqual(result.errors, [], '\n'.join(error for _, error in result.errors))
-        self.assertEqual(result.failures, [], '\n'.join(error for _, error in result.failures))
-        self.assertEqual([row[0] for row in copies], list(names))
-        for _, entered, after_delay, finished, phase_end, before_end, after_end in copies:
-            self.assertGreaterEqual(after_delay - entered, .22)
-            self.assertLessEqual(finished, phase_end)
-            self.assertLessEqual(phase_end, before_end)
-            self.assertEqual(after_end, before_end)
-        self.assertGreater(time.monotonic() - copies[0][1], .5)
-        [component] = original_case.components
-        self.assertEqual([row['status'] for row in component.witnesses[:2]], ['captured', 'captured'])
-        self.assertEqual(component.witnesses[2]['status'], 'error')
-        self.assertEqual(component.witnesses[2]['error_type'], 'TimeoutError')
 
     def test_expired_retained_end_never_delegates_original_evidence_io(self):
         class PrimaryCase(unittest.TestCase):

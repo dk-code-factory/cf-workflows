@@ -93,9 +93,6 @@ class FreshClaudeOnboardSource(unittest.TestCase):
             env=self.environment()
             with patch('subprocess.Popen',side_effect=AssertionError('no command')):
                 source.qualify(env)
-                for injury in ({'CF_ONBOARD_FRESH_CLAUDE_COMPONENT':'0'},{'CF_ONBOARD_FRESH_COMPONENT':'0'},
-                    {'CF_PLAN_ENGINE':'/usr/bin/false'}):
-                    with self.subTest(injury=injury),self.assertRaises(AssertionError):source.qualify({**env,**injury})
                 real=base.digest;tuple_path=base.source_manifest()['tuple']
                 with patch.object(base,'digest',side_effect=lambda p:'0'*64 if str(p)==tuple_path else real(p)):
                     with self.assertRaises(AssertionError):source.qualify(env)

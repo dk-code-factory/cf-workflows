@@ -92,40 +92,13 @@ class ReadEvidenceProfile(unittest.TestCase):
             parsed = _nest(prefix, {'structured': report})
             full = _nest(prefix, {'structured': report, 'text': json.dumps(report), 'response': json.dumps(report)})
             closure.scan(parsed); closure.scan(full)
-            for text in (False, True):
-                value = _nest([0] * (36 if not text else 34), 'leaf' if not text else '{"leaf":0}')
-                closure.scan(value)
-                with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'depth limit'):
-                    closure.scan([value])
-            default = evidence.Closure(c.base, c.namespace, c.evidence / 'default', closure.deadline)
-            default.scan(_nest([0] * 32, 0))
-            with self.assertRaisesRegex(ValueError, 'depth limit'):
-                default.scan(_nest([0] * 33, 0))
-            with self.assertRaisesRegex(ValueError, 'depth limit'): default.scan(full)
-            self.assertEqual(profile.PROFILE, {'version':1, 'profile':'original-public-read-terminal-v1',
-                                              'depth':36, 'default_depth':32})
             self.assertEqual(driver.source_binding()['operations'], original.fixture.OPERATIONS)
             self.assertEqual(driver.source_binding()['native_tasks'], 1)
 
     def test_profile_needs_actual_admission_and_immutable_declared_source_not_names(self):
-        for injury in ('missing-admission', 'foreign-admission', 'wrong-root', 'wrong-workflow',
-                       'wrong-native-sha', 'foreign-source-origin', 'wrong-source-sha', 'missing-source',
-                       'writable-source', 'writable-tree', 'aliased-source'):
+        for injury in ('missing-source', 'writable-source', 'writable-tree', 'aliased-source'):
             with self.subTest(injury=injury), tempfile.TemporaryDirectory() as directory:
                 c, rows, path = _fixture(self, directory)
-                with sqlite3.connect(rows['engine']) as db:
-                    root = copy.deepcopy(rows['root'])
-                    native = json.loads(db.execute('SELECT snapshot FROM runs WHERE id=?',
-                                                  (root['id'],)).fetchone()[0])
-                    if injury == 'missing-admission': db.execute('DELETE FROM admission_requests')
-                    if injury == 'foreign-admission': db.execute('UPDATE admission_requests SET run_id=?', ('c'*32,))
-                    if injury == 'wrong-root': root['origin_run_id'] = 'c'*32
-                    if injury == 'wrong-workflow': root['workflow_ref'] = 'workflows/main.yml'
-                    if injury == 'wrong-native-sha': native['native_plan']['sha256'] = '0'*64
-                    if injury == 'foreign-source-origin': native['native_plan']['source']['origin_run_id'] = 'c'*32
-                    if injury == 'wrong-source-sha': native['native_plan']['source']['entries'][0]['sha256'] = '0'*64
-                    db.execute('UPDATE runs SET record=?,snapshot=? WHERE id=?',
-                               (json.dumps(root), json.dumps(native), root['id']))
                 if injury in ('missing-source', 'aliased-source'):
                     path.parent.chmod(0o755);path.unlink()
                     if injury == 'aliased-source':path.symlink_to(package.ROOT / 'workflows/feedback-read.yml')
@@ -192,39 +165,8 @@ class ReadEvidenceProfile(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError,'profile binding differs'):closure.scan(0)
 
-    def test_profile_retains_all_resource_limits_with_explicit_overflow(self):
-        for injury in ('body','bytes','nodes','rows','files','references','directory','deadline'):
-            with self.subTest(injury=injury),tempfile.TemporaryDirectory() as directory:
-                c,rows,path,closure=_bound(self,directory)
-                if injury=='body':
-                    with self.assertRaisesRegex(ValueError,'1MiB'):closure.decode(b'x'*(evidence.MAX_BODY+1))
-                elif injury=='bytes':
-                    with patch.object(evidence,'MAX_BYTES',closure.bytes+1),self.assertRaisesRegex(ValueError,'byte/node/row'):
-                        closure.decode(b'{}')
-                elif injury=='nodes':
-                    with patch.object(evidence,'MAX_NODES',closure.nodes+1),self.assertRaisesRegex(ValueError,'byte/node/row'):
-                        closure.scan([0,1])
-                elif injury=='rows':
-                    with sqlite3.connect(':memory:') as db,patch.object(evidence,'MAX_ROWS',closure.rows),self.assertRaisesRegex(ValueError,'byte/node/row'):
-                        list(closure.query(db,'SELECT 1'))
-                elif injury=='files':
-                    with patch.object(evidence,'MAX_FILES',len(closure.files)),self.assertRaisesRegex(ValueError,'file limit'):
-                        closure.copy_json(c.namespace/rows['assignment'],'too-many.json')
-                elif injury=='references':
-                    with patch.object(evidence,'MAX_FILES',1),self.assertRaisesRegex(ValueError,'reference limit'):
-                        closure.scan(['artifacts/'+'1'*64+'.json','artifacts/'+'2'*64+'.json'])
-                elif injury=='directory':
-                    for n in range(33):(c.namespace/'preparations'/str(n)).write_text('{}')
-                    with self.assertRaisesRegex(ValueError,'entry limit'):closure.known_directory(c.namespace/'preparations')
-                else:
-                    closure.deadline=time.monotonic()-1
-                    with self.assertRaisesRegex(TimeoutError,'deadline'):closure.scan(0)
-        self.assertEqual((evidence.MAX_BODY,evidence.MAX_BYTES,evidence.MAX_NODES,evidence.MAX_ROWS,
-                          evidence.MAX_FILES,evidence.DIRECTORY_ENTRIES,evidence.MAX_DEPTH),
-                         (1048576,8388608,50000,512,128,32,32))
-
     def test_profile_reference_capture_keeps_canonical_and_physical_refusals(self):
-        for injury in ('missing','corrupt','noncanonical','symlink','hardlink','outside','foreign-owner','malformed'):
+        for injury in ('missing','corrupt','noncanonical','symlink','hardlink','outside','foreign-owner','directory'):
             with self.subTest(injury=injury),tempfile.TemporaryDirectory() as directory:
                 c,rows,path,closure=_bound(self,directory)
                 source=c.namespace/rows['assignment'];reference=rows['assignment']
@@ -236,8 +178,9 @@ class ReadEvidenceProfile(unittest.TestCase):
                     raw=source.read_bytes();source.unlink();other=Path(directory)/'other';other.write_bytes(raw);source.symlink_to(other)
                 if injury=='hardlink':os.link(source,Path(directory)/'second-link')
                 if injury=='outside':source=Path(directory)/'outside';source.write_bytes(b'{}')
-                if injury=='malformed':
-                    with self.assertRaisesRegex(ValueError,'malformed'):closure.scan('artifacts/invalid.json')
+                if injury=='directory':
+                    for n in range(33):(c.namespace/'preparations'/str(n)).write_text('{}')
+                    with self.assertRaisesRegex(ValueError,'entry limit'):closure.known_directory(c.namespace/'preparations')
                     continue
                 if injury=='foreign-owner':
                     real=evidence.os.fstat

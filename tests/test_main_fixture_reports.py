@@ -111,36 +111,7 @@ class ControllerConfiguration(unittest.TestCase):
 
 
 class GitHubBoundary(unittest.TestCase):
-    def test_linked_issue_identity_is_the_actual_fixture_repository(self):
-        from prfix.decisions import ISSUE_QUERY
-        head = 'b' * 40
-        url = 'https://github.com/fixture/repository/pull/9'
-        port = GitHub({'head': head, 'pr': url, 'evidence': {'metadata': {
-            'head': {'sha': head}, 'base': {'repo': {'full_name': 'fixture/repository'}}, 'number': 9}}})
-        value = port.request('POST', 'graphql', {'query': ISSUE_QUERY,
-            'variables': {'owner': 'fixture', 'name': 'repository', 'number': 9}})
-        repository = value['data']['repository']
-        self.assertEqual(repository['nameWithOwner'], 'fixture/repository')
-        self.assertEqual(repository['pullRequest']['url'], url)
-        self.assertEqual(repository['pullRequest']['number'], 9)
-        self.assertEqual(repository['pullRequest']['headRefOid'], head)
-        for variables in ({'owner': 'owner', 'name': 'repo', 'number': 9},
-                          {'owner': 'fixture', 'name': 'repository', 'number': 7}):
-            with self.assertRaises(AssertionError):
-                port.request('POST', 'graphql', {'query': ISSUE_QUERY, 'variables': variables})
-
-    def test_unconfigured_queries_variables_and_effects_reject(self):
-        port = GitHub({'head': 'a' * 40, 'pr': continuation.PR_URL, 'evidence': {'metadata': {
-            'base': {'repo': {'full_name': 'owner/repo'}}, 'number': 7}}})
-        for method, path, body in [('POST', 'graphql', {'query': 'mutation{mergePullRequest}', 'variables': {}}),
-                                   ('POST', 'graphql', {'query': 'query{viewer{login}}', 'variables': {}}),
-                                   ('POST', 'graphql', {'query': MERGE_REQUIREMENTS_QUERY, 'variables': {
-                                       'owner': 'owner', 'name': 'repo', 'number': 8, 'cursor': None}}),
-                                   ('PUT', 'repos/owner/repo/pulls/7/merge', {})]:
-            with self.subTest(method=method, path=path, body=body), self.assertRaises(AssertionError):
-                port.request(method, path, body)
-        with self.assertRaisesRegex(AssertionError, 'unconfigured GitHub effect'):
-            port.publish()
+    """Compatibility name; policy cases now live in test_main_fixture_rules."""
 
 
 class RootObservation(unittest.TestCase):
@@ -173,67 +144,8 @@ class RootObservation(unittest.TestCase):
             result['outputs']['repository_drafting'] = None
         return value
 
-    def test_first_dispatch_may_already_be_complete_without_another_poll(self):
-        value = self.frame()
-        self.dispatch = Mock(return_value=value)
-        with patch('tests.test_installed_main_engine.time.monotonic', return_value=10), \
-             patch('tests.test_installed_main_engine.time.sleep') as sleep:
-            self.assertEqual(self.observe_root(Path('/install'), Path('/workspace'), 'original', 20), value)
-        self.dispatch.assert_called_once_with(Path('/install'), Path('/workspace'), 'original', deadline=20)
-        sleep.assert_not_called()
-
-    def test_first_terminal_observation_after_deadline_still_fails(self):
-        self.dispatch = Mock(return_value=self.frame())
-        with patch('tests.test_installed_main_engine.time.monotonic', return_value=21):
-            with self.assertRaisesRegex(AssertionError, '3600 seconds'):
-                self.observe_root(Path('/install'), Path('/workspace'), 'original', 20)
-
-    def test_status_result_transition_keeps_original_root_without_restarting_deadline(self):
-        complete = self.frame()
-        self.dispatch = Mock(side_effect=[self.frame(running=True), self.frame(status_running=True), complete])
-        with patch('tests.test_installed_main_engine.time.monotonic', return_value=10), \
-             patch('tests.test_installed_main_engine.time.sleep') as sleep:
-            self.assertEqual(self.observe_root(Path('/install'), Path('/workspace'), 'original', 20), complete)
-        self.assertEqual(self.dispatch.call_count, 3)
-        self.assertEqual(sleep.call_count, 2)
-        self.assertTrue(all(c.kwargs['deadline'] == 20 for c in self.dispatch.call_args_list))
-
-    def test_foreign_root_plan_package_and_provenance_refuse(self):
-        for field in ('run', 'plan', 'package', 'provenance'):
-            value = self.frame(); item = value['workflow_result']
-            if field == 'run': item['workflow']['run_id'] = 'f' * 32
-            if field == 'plan': item['plan_identity'] = 'f' * 64
-            if field == 'package': item['workflow']['package'] = {'skill': 'foreign'}
-            if field == 'provenance': item['workflow']['provenance']['request_digest'] = 'f' * 64
-            with self.subTest(field=field), self.assertRaises(AssertionError):
-                main_harness.observe_value(self, value, self.binding, 'c' * 32)
-
-    def test_unreadable_failed_unready_or_malformed_outputs_do_not_qualify(self):
-        for fault in ('unreadable', 'failed', 'app-unready', 'missing', 'extra', 'nonbool',
-                      'drafting-proof', 'drafting-leak', 'missing-drafting'):
-            value = self.frame(); result = value['workflow_result']
-            if fault == 'unreadable': result['ready'] = False; result.pop('outputs'); value['status'] = 'blocked'
-            if fault == 'failed': result.update(succeeded=False); result['workflow']['status'] = 'failed'
-            if fault == 'app-unready': result['outputs']['ready'] = value['ready'] = False
-            if fault == 'missing': result['outputs'].pop('clean_review')
-            if fault == 'extra': result['outputs']['invented'] = True
-            if fault == 'nonbool': result['outputs']['ready'] = 1
-            if fault == 'drafting-proof': result['outputs']['repository_drafting'] = {'proof': 'foreign'}
-            if fault == 'drafting-leak': value['repository_drafting'] = None
-            if fault == 'missing-drafting': result['outputs'].pop('repository_drafting')
-            with self.subTest(fault=fault), self.assertRaises(AssertionError):
-                main_harness.observe_value(self, value, self.binding, 'c' * 32)
-
 
 class FixtureBindings(unittest.TestCase):
-    def test_report_does_not_require_claim_or_invocation_routing(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); (root / 'AGENTS.md').write_text('real evidence')
-            assignment = {'claim': 'claim', 'invocation': 1,
-                'task': {'kind': 'scope', 'checklist': [{'id': 'scope'}]}}
-            expected = report(assignment, root)
-            del assignment['claim'], assignment['invocation']
-            self.assertEqual(report(assignment, root), expected)
 
     def test_complete_default_plan_keeps_legacy_and_rejects_strict_full_stages(self):
         from prfix import initial_candidate
@@ -328,9 +240,6 @@ class FixtureBindings(unittest.TestCase):
             # the independently retained application's provisional result differs.
             complete['provisional']['provisional'] = True; retain_completion()
             with self.assertRaises(AssertionError): qualify(self, 'codex', workspace, spec, 'c' * 32, public)
-            complete['provisional']['provisional'] = False; retain_completion()
-            public['provisional'] = True
-            with self.assertRaises(AssertionError): qualify(self, 'codex', workspace, spec, 'c' * 32, public)
 
     def test_short_socket_cache_does_not_inherit_long_TMPDIR(self):
         # Exercise setup's real short-root allocation without running a CLI/controller.
@@ -340,17 +249,6 @@ class FixtureBindings(unittest.TestCase):
             self.addCleanup(short.cleanup)
             path = Path(short.name) / ('cache/agent-workflow/sockets/' + 'a' * 24 + '.sock')
             self.assertLess(len(str(path).encode()), 100)
-
-    def test_missing_pidfd_capability_refuses_before_any_fixture_spawn(self):
-        with patch.object(main_harness.os, 'pidfd_open', None, create=True), \
-             patch.object(main_harness.subprocess, 'Popen') as spawn:
-            fixture = main_harness.InstalledMainEngine('test_codex_full_default_main_original_root')
-            with self.assertRaisesRegex(RuntimeError, 'before spawning'): fixture.setUp()
-            # No base is supplied: removing spawn's capability precondition
-            # would proceed into setup instead of producing this exact refusal.
-            cleanup = MainCleanup('test_same_receipt_with_foreign_socket_peer_is_protected')
-            with self.assertRaisesRegex(RuntimeError, 'before spawning'): cleanup.spawn('not-started')
-            spawn.assert_not_called()
 
 
 class ControllerBuild(unittest.TestCase):
@@ -399,7 +297,7 @@ class ControllerBuild(unittest.TestCase):
             cli, binary, receipt = self.controller_files(Path(directory))
             path = binary.with_suffix('.json'); original = path.read_bytes()
             pin = main_harness.hashlib.sha256(original).hexdigest()
-            for field in ('settings', 'tools', 'flags', 'environment_sha256', 'binary_sha256', 'raw-whitespace'):
+            for field in ('settings', 'raw-whitespace'):
                 value = copy.deepcopy(receipt)
                 if field == 'settings': value['compiler']['settings']['GOVERSION'] = 'go-other'
                 elif field == 'tools': value['compiler']['tools']['compile'] = 'c' * 64
@@ -409,22 +307,7 @@ class ControllerBuild(unittest.TestCase):
                     path.write_bytes(json.dumps(value).encode() + (b'\n' if field == 'raw-whitespace' else b''))
                     self.refuse_setup(cli, binary, pin, 'differs from trusted build receipt')
             path.write_bytes(original)
-            for value in ('', 'not-a-hash', pin.upper(), 'd' * 64):
-                with self.subTest(pin=value):
-                    self.refuse_setup(cli, binary, value,
-                        'differs from trusted build receipt' if value == 'd' * 64 else 'independently supplied')
 
-    def test_missing_or_wrong_fresh_archive_refuses_before_Go(self):
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            with patch.object(main_harness.build_check, 'source_fingerprint', side_effect=ValueError('missing fresh archive')), \
-                 patch.object(main_harness.subprocess, 'run') as run:
-                with self.assertRaisesRegex(ValueError, 'missing fresh'): main_harness.build_controller(Path('/engine'), work, cli='/unused')
-                run.assert_not_called()
-            with patch.object(main_harness.build_check, 'source_fingerprint', return_value='wrong'), \
-                 patch.object(main_harness.subprocess, 'run') as run:
-                with self.assertRaisesRegex(ValueError, 'fingerprint'): main_harness.build_controller(Path('/engine'), work, cli='/unused')
-                run.assert_not_called()
 
     def test_failed_compilation_removes_only_owned_overlay_and_rechecks_source(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -439,16 +322,6 @@ class ControllerBuild(unittest.TestCase):
             self.assertEqual(fingerprint.call_count, 2)
             self.assertFalse((work / 'agent-workflow source/cmd/cf-main-fixture').exists())
             self.assertEqual((protected / 'source').read_text(), 'protected')
-
-    def test_controller_identity_binds_both_overlay_sources_cli_and_binary(self):
-        with tempfile.TemporaryDirectory() as directory:
-            cli = Path(directory) / 'cli'; cli.write_bytes(b'cli')
-            binary = Path(directory) / 'controller'; binary.write_bytes(b'controller')
-            before = main_harness.controller_identity(cli, binary)
-            self.assertEqual(set(before['fixture_sources']), {'controller.go', 'controller_test.go'})
-            cli.write_bytes(b'other cli'); self.assertNotEqual(main_harness.controller_identity(cli, binary), before)
-            cli.write_bytes(b'cli'); binary.write_bytes(b'other controller')
-            self.assertNotEqual(main_harness.controller_identity(cli, binary), before)
 
 
 class MainCleanup(unittest.TestCase):
@@ -735,15 +608,6 @@ sock.close()
         self.assertIn(owner, members)
         self.assertFalse(any(member[0] == victim.pid for member in members))
 
-    def test_proc_identity_permission_failure_still_surfaces(self):
-        target = Path('/proc') / str(os.getpid()) / 'stat'
-        original = Path.open
-        def denied(path, *args, **kwargs):
-            if path == target:
-                raise PermissionError(13, 'controlled permission failure')
-            return original(path, *args, **kwargs)
-        with patch.object(Path, 'open', denied), self.assertRaises(PermissionError):
-            main_harness.process_identity(os.getpid())
 
     def test_graceful_timeout_kills_owned_descendant_and_retains_stale_address(self):
         workspace, process = self.spawn('blocked', hang=True, child=True)
