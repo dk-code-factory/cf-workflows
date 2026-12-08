@@ -2238,8 +2238,8 @@
       "size": 13797
     },
     "tests/pieces.json": {
-      "sha256": "69eb1c1ab1b4d14bfb146734d8b2c8ca73a9e5fcfec749637d75a2e390f554af",
-      "size": 508159
+      "sha256": "69e620c28b37c0b61d8d178b58b3844d794d473107e085538feffeaceb5b14e6",
+      "size": 507490
     },
     "tests/public_entry_address_component.py": {
       "sha256": "b9d5b0ff119fbe8a90286701e71f8d3fd5b400e959cc70e5a6a2026e05a63147",

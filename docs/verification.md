@@ -525,6 +525,13 @@ before catalog planning and the full shard. These same pieces remain in the
 complete unit suite; this early check does not replace their coverage receipts
 or select a reduced suite. It requires no engine build or provider access.
 
+The 25 qualification matrix, admission, defect and evidence-validation unit
+checks share one 30-second catalog piece. Their existing read-only test-source
+index cache is then reused within that worker instead of rebuilt by five
+workers. Every original selector remains explicit. The fresh-index cache test,
+engine-blocker checks and per-test outcome checks keep their separate pieces;
+engine and full-workflow tests keep their existing isolation and limits.
+
 Unit CI also selects the piece runner's `--fail-fast` option. After a failed,
 skipped, timed-out or unlaunchable piece, the runner stops launching more pieces
 and lets active pieces finish within their existing bounds and cleanup rules.
