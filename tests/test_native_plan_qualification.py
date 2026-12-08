@@ -1,12 +1,17 @@
 """Exact projection/source refusal controls; no provider or runtime execution."""
 import copy
 import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts import native_plan_qualification as qualification
 
@@ -94,6 +99,7 @@ class ConsumerIdentity(unittest.TestCase):
         self.base = self.command('rev-parse', 'HEAD').strip()
         self.tree = self.command('rev-parse', 'HEAD^{tree}').strip()
         (self.repo / 'runner').write_text('qualification tooling\n')
+        (self.repo / 'runner').chmod(0o755)
         self.commit('tooling')
         self.head = self.command('rev-parse', 'HEAD').strip()
         self.spec = {'consumer_base': self.base, 'consumer_base_tree': self.tree, 'added_paths': ['runner']}
@@ -135,6 +141,24 @@ class ConsumerIdentity(unittest.TestCase):
         result = qualification.archive(self.repo, self.head, output)
         self.assertEqual(result, qualification.inventory(output))
         self.assertEqual(result['product']['sha256'], hashlib.sha256(b'original\n').hexdigest())
+        self.assertEqual(result['runner']['mode'], '100755')
+        original_git = qualification.git
+        damaged = io.BytesIO()
+        raw = original_git(self.repo, 'archive', '--format=tar', self.head)
+        with tarfile.open(fileobj=io.BytesIO(raw)) as original, \
+                tarfile.open(fileobj=damaged, mode='w') as modified:
+            for member in original:
+                contents = original.extractfile(member) if member.isfile() else None
+                if member.name == 'runner':
+                    member.mode = 0o644
+                modified.addfile(member, contents)
+        def corrupt_archive(repo, *args):
+            return damaged.getvalue() if args[0] == 'archive' else original_git(repo, *args)
+        refused = self.repo.parent / (self.repo.name + '-bad-mode')
+        self.addCleanup(shutil.rmtree, refused, True)
+        with patch.object(qualification, 'git', side_effect=corrupt_archive):
+            with self.assertRaisesRegex(qualification.QualificationError, 'archive bytes or modes differ'):
+                qualification.archive(self.repo, self.head, refused)
         # Engine input uses a selected Git archive, never another checkout HEAD
         # or its dirty bytes. Preserve the exact earlier commit under both changes.
         (self.repo / 'product').write_text('another HEAD\n')
@@ -148,6 +172,52 @@ class ConsumerIdentity(unittest.TestCase):
             qualification.evidence_destination(self.repo, engine, engine / 'evidence')
         with self.assertRaisesRegex(qualification.QualificationError, 'outside consumer checkout'):
             qualification.evidence_destination(self.repo, engine, self.repo / 'evidence')
+
+
+class RepeatRecording(unittest.TestCase):
+    def test_real_package_module_forwards_results_and_preserves_gate_and_assertion_failures(self):
+        # Load the same real module and selected test as REPEAT, replacing only
+        # the expensive gate/test bodies with deterministic contract sentinels.
+        driver = '''import json, os
+from pathlib import Path
+from tests import test_package
+summary = {'sentinel': ['unchanged', 7]}
+engine = Path('/sentinel-engine')
+mode = os.environ['CF_REPEAT_TEST_MODE']
+def original(*args, **kwargs):
+    assert args == (engine,) and kwargs == {'marker': 'forwarded'}
+    Path(os.environ['CF_REPEAT_TEST_CALL']).write_text('called')
+    if mode == 'gate-failure':
+        raise RuntimeError('sentinel gate failure')
+    return summary
+test_package.build_check.main = original
+def selected(self):
+    self.assertIs(test_package.build_check.main(engine, marker='forwarded'), summary)
+    if mode == 'assertion-failure':
+        self.fail('sentinel assertion failure')
+test_package.PackageBuild.test_pinned_unreleased_toolchain_builds_identical_packages = selected
+exec(REPEAT)
+'''
+        with tempfile.TemporaryDirectory(prefix='cf480-repeat-') as directory:
+            root = Path(directory)
+            for mode in ('success', 'gate-failure', 'assertion-failure'):
+                with self.subTest(mode=mode):
+                    output, called = root / (mode + '.json'), root / (mode + '.called')
+                    environment = {**os.environ, 'CF_AGENT_WORKFLOW': '/sentinel-engine',
+                        'CF_REPEAT_TEST_MODE': mode, 'CF_REPEAT_TEST_CALL': str(called),
+                        'CF_QUALIFICATION_SUMMARY': str(output)}
+                    command = 'REPEAT = ' + repr(qualification.REPEAT) + '\n' + driver
+                    result = subprocess.run([sys.executable, '-B', '-c', command],
+                        cwd=qualification.ROOT, env=environment, capture_output=True, timeout=15)
+                    self.assertTrue(called.exists(), result.stderr.decode())
+                    self.assertEqual(result.returncode, int(mode != 'success'), result.stderr.decode())
+                    if mode == 'gate-failure':
+                        self.assertFalse(output.exists())
+                        self.assertIn(b'sentinel gate failure', result.stderr)
+                    else:
+                        self.assertEqual(json.loads(output.read_bytes()), {'sentinel': ['unchanged', 7]})
+                    if mode == 'assertion-failure':
+                        self.assertIn(b'sentinel assertion failure', result.stderr)
 
 
 class EngineIdentity(unittest.TestCase):

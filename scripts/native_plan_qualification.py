@@ -22,10 +22,11 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = 'tests/fixtures/native_plan_qualification/'
-MANIFEST_SHA256 = '364a08f30c528f74276966f68212e37af554bc1374fefe1aeee0e406fa14b1a1'
+MANIFEST_SHA256 = 'b4c33055eab3d44a602946501b6db0827566abe5e5bebb3f8f7427b6888395a1'
 REPEAT = '''import json, os, unittest
 from pathlib import Path
-from scripts import check_package_build as gate
+from tests import test_package
+gate = test_package.build_check
 original = gate.main
 def recorded(*args, **kwargs):
     result = original(*args, **kwargs)

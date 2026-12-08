@@ -76,7 +76,7 @@
   "schema_version": 1,
   "tooling_files": {
     "tests/pieces.json": {
-      "after_sha256": "736d4dc57bf317e870f772cd66a87a445b589551e7779e18423e61bc89403cc9",
+      "after_sha256": "9c5519f78cc39fafefea0719b275eb36ab1bf33c794ae32671622318098b2840",
       "before_sha256": "0662196dba205e4993d13230ef2dd97f2e9c5cbfddc87859b92a32b03952e39e"
     }
   }
