@@ -1,0 +1,162 @@
+diff --git a/cf_workflows/qualification.py b/cf_workflows/qualification.py
+index b0ccec1a..ba22ee2f 100644
+--- a/cf_workflows/qualification.py
++++ b/cf_workflows/qualification.py
+@@ -96 +96 @@ RELEASE_URL = re.compile(r'https://github\.com/dk-code-factory/agent-workflow/re
+-DEVELOPMENT_ENGINE_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
++DEVELOPMENT_ENGINE_COMMIT = '4a743e8143761ed683509c52527d52a9b6c97221'
+diff --git a/cf_workflows/workflows/dk-pr-fix/closure.json b/cf_workflows/workflows/dk-pr-fix/closure.json
+index 102a815e..93a8b4b6 100644
+--- a/cf_workflows/workflows/dk-pr-fix/closure.json
++++ b/cf_workflows/workflows/dk-pr-fix/closure.json
+@@ -12 +12 @@
+-    "plugin.yaml": "a85fddeb9c2ea12c6e044bd5ebeb58306818242f0e8de622e6d4ea6c5c06e86e",
++    "plugin.yaml": "f6425eb16c85394cea5b1bf99e2d7fa9ea0f8882b9500de1ae90b60ba981b9cd",
+diff --git a/cf_workflows/workflows/dk-pr-fix/plugin.yaml b/cf_workflows/workflows/dk-pr-fix/plugin.yaml
+index b7712f51..903bed0f 100644
+--- a/cf_workflows/workflows/dk-pr-fix/plugin.yaml
++++ b/cf_workflows/workflows/dk-pr-fix/plugin.yaml
+@@ -7 +7 @@ version: 0.1.1
+-engine-version: 0.2.15
++engine-version: 0.2.20
+diff --git a/scripts/check_package_build.py b/scripts/check_package_build.py
+index a7ae70c5..cdcbc764 100644
+--- a/scripts/check_package_build.py
++++ b/scripts/check_package_build.py
+@@ -46 +46 @@ from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
+-TOOLCHAIN_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
++TOOLCHAIN_COMMIT = '4a743e8143761ed683509c52527d52a9b6c97221'
+@@ -639 +639 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
+-            summary['installed_prospective_fixture_cases'] = 38
++            summary['installed_prospective_fixture_cases'] = 42
+diff --git a/tests/fixtures/main_workflow/provider.py b/tests/fixtures/main_workflow/provider.py
+index 0220859b..28222c68 100644
+--- a/tests/fixtures/main_workflow/provider.py
++++ b/tests/fixtures/main_workflow/provider.py
+@@ -10 +10 @@ if sys.argv[1:] == ['--version']:
+-    print('codex-cli 0.172.0')
++    print('codex-cli 0.173.0')
+@@ -35 +35 @@ for line in sys.stdin:
+-        result = {'userAgent': 'codex_cli_rs/0.172.0 (deterministic-main-fixture)'}
++        result = {'userAgent': 'codex_cli_rs/0.173.0 (deterministic-main-fixture)'}
+diff --git a/tests/test_installed_configuration_engine.py b/tests/test_installed_configuration_engine.py
+index 3f16b46f..e9adb66d 100644
+--- a/tests/test_installed_configuration_engine.py
++++ b/tests/test_installed_configuration_engine.py
+@@ -32 +32 @@ const send = value => console.log(JSON.stringify({version: 2, ...value}));
+-send({type: 'hello', provider_version: 'claude-agent-sdk@0.3.332'});
++send({type: 'hello', provider_version: 'claude-agent-sdk@0.3.334'});
+@@ -39 +39 @@ lines.once('line', async line => {
+-      request.task_policy.profile !== 'claude-sdk@0.3.332/native-task-read-only-v1' ||
++      request.task_policy.profile !== 'claude-sdk@0.3.334/native-task-read-only-v1' ||
+@@ -332 +332 @@ class ConfigurationBridgeOracle(unittest.TestCase):
+-                'profile': 'claude-sdk@0.3.332/native-task-read-only-v1'},
++                'profile': 'claude-sdk@0.3.334/native-task-read-only-v1'},
+diff --git a/tests/test_installed_dispatch_engine.py b/tests/test_installed_dispatch_engine.py
+index efe0133b..7473fe92 100644
+--- a/tests/test_installed_dispatch_engine.py
++++ b/tests/test_installed_dispatch_engine.py
+@@ -133 +133 @@ class InstalledDispatcherEngine(unittest.TestCase):
+-        sdk.write_text('{"version":"0.3.332"}\n')
++        sdk.write_text('{"version":"0.3.334"}\n')
+@@ -196 +196 @@ class InstalledDispatcherEngine(unittest.TestCase):
+-                self.assertEqual((plan['selected_role'], plan['selected_runtime']), ('native', 'claude-sdk@0.3.332'))
++                self.assertEqual((plan['selected_role'], plan['selected_runtime']), ('native', 'claude-sdk@0.3.334'))
+diff --git a/tests/test_installed_plans_engine.py b/tests/test_installed_plans_engine.py
+index 445f68e6..ac24506b 100644
+--- a/tests/test_installed_plans_engine.py
++++ b/tests/test_installed_plans_engine.py
+@@ -52,0 +53,5 @@ class InstalledProspectivePlans(unittest.TestCase):
++                    if skill in ('dk-issue', 'dk-commit-message'):
++                        request['inputs']['request'] = {
++                            'repository': 'github.com/fixture/repository',
++                            'instructions': request['inputs']['request']['instructions'],
++                            'logical_run': 'prospective-' + host + '-' + skill}
+@@ -69 +74 @@ class InstalledProspectivePlans(unittest.TestCase):
+-                                     ('selected', 'codex-app-server@0.172.0'))
++                                     ('selected', 'codex-app-server@0.173.0'))
+@@ -101 +106 @@ class InstalledProspectivePlans(unittest.TestCase):
+-        self.assertEqual(self.dispatch_count, 20)
++        self.assertEqual(self.dispatch_count, 24)
+diff --git a/tests/test_installed_semantic_engine.py b/tests/test_installed_semantic_engine.py
+index 2ffc7984..5466e958 100644
+--- a/tests/test_installed_semantic_engine.py
++++ b/tests/test_installed_semantic_engine.py
+@@ -228 +228 @@ class SemanticBridgeOracle(unittest.TestCase):
+-                                   'profile': 'claude-sdk@0.3.332/native-task-read-only-v1'},
++                                   'profile': 'claude-sdk@0.3.334/native-task-read-only-v1'},
+@@ -249 +249 @@ class SemanticBridgeOracle(unittest.TestCase):
+-                                           'provider_version': 'claude-agent-sdk@0.3.332'})
++                                           'provider_version': 'claude-agent-sdk@0.3.334'})
+diff --git a/tests/test_installed_session_engine.py b/tests/test_installed_session_engine.py
+index ef04d841..8af58da7 100644
+--- a/tests/test_installed_session_engine.py
++++ b/tests/test_installed_session_engine.py
+@@ -31 +31 @@ const send = value => console.log(JSON.stringify({version: 2, ...value}));
+-send({type: 'hello', provider_version: 'claude-agent-sdk@0.3.332'});
++send({type: 'hello', provider_version: 'claude-agent-sdk@0.3.334'});
+@@ -37 +37 @@ lines.once('line', line => {
+-      request.task_policy.profile !== 'claude-sdk@0.3.332/native-task-read-only-v1' ||
++      request.task_policy.profile !== 'claude-sdk@0.3.334/native-task-read-only-v1' ||
+@@ -129 +129 @@ class InstalledSessionEngine(unittest.TestCase):
+-        metadata.write_text('{"version":"0.3.332"}\n')
++        metadata.write_text('{"version":"0.3.334"}\n')
+diff --git a/tests/test_package.py b/tests/test_package.py
+index d6cc1b9a..34fdc2ac 100644
+--- a/tests/test_package.py
++++ b/tests/test_package.py
+@@ -721 +721 @@ class PackageBuild(unittest.TestCase):
+-            self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
++            self.assertEqual(summary['installed_prospective_fixture_cases'], 42)
+@@ -1003 +1003 @@ class PackageBuild(unittest.TestCase):
+-        self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
++        self.assertEqual(summary['installed_prospective_fixture_cases'], 42)
+diff --git a/tests/test_plan_admission_engine.py b/tests/test_plan_admission_engine.py
+index 69d48c6c..9c205553 100644
+--- a/tests/test_plan_admission_engine.py
++++ b/tests/test_plan_admission_engine.py
+@@ -18 +18 @@ from scripts import check_package_build as build_check
+-SOURCE_FINGERPRINT = 'b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697'
++SOURCE_FINGERPRINT = 'd41a780d51a51d3b1ff39b0685db5a8c8288e59fabce3abd032278608adcf037'
+@@ -41 +41 @@ def request(workspace, workflow='workflows/main.yml', extra=None, inputs=None):
+-        'bridge/node_modules/@anthropic-ai/claude-agent-sdk/package.json': b'{"version":"0.3.332"}'}
++        'bridge/node_modules/@anthropic-ai/claude-agent-sdk/package.json': b'{"version":"0.3.334"}'}
+@@ -143 +143 @@ class EngineFixtures(unittest.TestCase):
+-                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
++                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.20', 'dirty': 'false',
+@@ -193 +193 @@ class EngineFixtures(unittest.TestCase):
+-                                     ('reader', 'claude-sdk@0.3.332'))
++                                     ('reader', 'claude-sdk@0.3.334'))
+diff --git a/tests/test_review_skill_installation.py b/tests/test_review_skill_installation.py
+index d41b0edf..2c7e4419 100644
+--- a/tests/test_review_skill_installation.py
++++ b/tests/test_review_skill_installation.py
+@@ -52 +52 @@ class ReviewFixtures(Fixture):
+-                          for number in range(1, 191))
++                          for number in range(1, 170))
+@@ -54 +54 @@ class ReviewFixtures(Fixture):
+-                          for number in range(1, 163))
++                          for number in range(1, 142))
+@@ -110 +110 @@ class ReviewFixtures(Fixture):
+-                    'execute': 4, 'bindings': 31, 'validate_checkpoint': 23}[item['phase']])]
++                    'execute': 4, 'bindings': 27, 'validate_checkpoint': 19}[item['phase']])]
+diff --git a/tests/test_skill_installation.py b/tests/test_skill_installation.py
+index b86dcfb2..e9708889 100644
+--- a/tests/test_skill_installation.py
++++ b/tests/test_skill_installation.py
+@@ -335 +335 @@ class Specialization(Fixture):
+-                            'execute': 4, 'bindings': 31, 'validate_checkpoint': 23}[item['phase']])]
++                            'execute': 4, 'bindings': 27, 'validate_checkpoint': 19}[item['phase']])]
+@@ -340 +340 @@ class Specialization(Fixture):
+-                              expect={'error': 'Claude SDK native tasks do not support definition reasoning-effort',
++                              expect={'error': 'Claude reasoning-effort requires the pinned local Sonnet 4.6 high profile',
+@@ -409 +409,2 @@ class Specialization(Fixture):
+-        # scheduling and again on reopen/resume. Exact counts forbid replay.
++        # scheduling and again on reopen/resume. Keep exact read-phase counts for
++        # the pinned engine; execution/session counts independently forbid replay.
+@@ -411 +412 @@ class Specialization(Fixture):
+-                          for number in range(1, 126))
++                          for number in range(1, 115))
+@@ -413 +414 @@ class Specialization(Fixture):
+-                          for number in range(1, 104))
++                          for number in range(1, 93))

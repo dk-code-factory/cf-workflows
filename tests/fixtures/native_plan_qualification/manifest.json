@@ -1,0 +1,83 @@
+{
+  "added_paths": [
+    "docs/native-plan-qualification.md",
+    "scripts/native_plan_qualification.py",
+    "tests/fixtures/native_plan_qualification/compatibility.patch",
+    "tests/fixtures/native_plan_qualification/manifest.json",
+    "tests/test_native_plan_qualification.py"
+  ],
+  "consumer_base": "8e4fd87a887b703d373ef7407dfc68dbed62ba43",
+  "consumer_base_tree": "1fbb13f39c4f9ba7822db9f30bd8712040b50496",
+  "engine": {
+    "commit": "4a743e8143761ed683509c52527d52a9b6c97221",
+    "source_fingerprint": "d41a780d51a51d3b1ff39b0685db5a8c8288e59fabce3abd032278608adcf037",
+    "tree": "8cabb93287b572c20e25f0f10ffee39007b1b44d",
+    "version": "0.2.20"
+  },
+  "files": {
+    "cf_workflows/qualification.py": {
+      "after_sha256": "e165485e38f3d4446c62b0483b23256b793fa4d3349fc11a1f4fbf8a869e3ead",
+      "before_sha256": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48"
+    },
+    "cf_workflows/workflows/dk-pr-fix/closure.json": {
+      "after_sha256": "5dec1f1b82dc90a8b6096c5819b17a2859e9e0c4334166b799c715e48fe3aed0",
+      "before_sha256": "29003533c93009e405e8ddb525fb5d1d51d5e332654d7213bf994f8e02ca22f6"
+    },
+    "cf_workflows/workflows/dk-pr-fix/plugin.yaml": {
+      "after_sha256": "f6425eb16c85394cea5b1bf99e2d7fa9ea0f8882b9500de1ae90b60ba981b9cd",
+      "before_sha256": "a85fddeb9c2ea12c6e044bd5ebeb58306818242f0e8de622e6d4ea6c5c06e86e"
+    },
+    "scripts/check_package_build.py": {
+      "after_sha256": "8877c38a7830f773800972f6fbc08cf14e96472c0ba1fb6cbf86678a864c750e",
+      "before_sha256": "25f9ab8a9dbe836a846df8e9a9fa7120bd39cb1488c89542a53831319070c9be"
+    },
+    "tests/fixtures/main_workflow/provider.py": {
+      "after_sha256": "1ed3ba10f3e8c535bfd75731fb2e40a15146d10db911f05da488d78fb0362a11",
+      "before_sha256": "d96eaf02cf2a2f3e36324034b60d7160022caa68a958754a62e7f6f0be594441"
+    },
+    "tests/test_installed_configuration_engine.py": {
+      "after_sha256": "dd0651daa13157cfd228b32ad22f9054fb542adc3d783c529a1cbdcb15aea088",
+      "before_sha256": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1"
+    },
+    "tests/test_installed_dispatch_engine.py": {
+      "after_sha256": "779057405a1824302bbf88b6f7b7e1c2a61a311a0047e371c2ff604a1f28cb07",
+      "before_sha256": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320"
+    },
+    "tests/test_installed_plans_engine.py": {
+      "after_sha256": "645d18ca3f36fdd8cfdcd3d9b39642e47a6603ad267372db7cc1fdc52a2835b8",
+      "before_sha256": "021d351e7225e34f4bf2c9711686be55c2e8e040e6b42a6ad225a2ca2f1c7c4c"
+    },
+    "tests/test_installed_semantic_engine.py": {
+      "after_sha256": "56d009bfea25122cbbecdabf618a92e2e05774d30964719959a765c19b4b9c1d",
+      "before_sha256": "4fbc66592aeec6f717fa6a6c88f124216350de9b37be89f6470e4b07861ae495"
+    },
+    "tests/test_installed_session_engine.py": {
+      "after_sha256": "5e41e0c2e5d45e0849b19376e0fbc83418a4045fffe29ca138c9c7c1ab367607",
+      "before_sha256": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a"
+    },
+    "tests/test_package.py": {
+      "after_sha256": "3e7d0934650c11b8eb830ed0d9087449990b1a1d743cab33c7e279946f1c1f67",
+      "before_sha256": "96de7fcfa244b850857caed5cc7c3d612e191e63279fc08dd7ec133ac490cd4e"
+    },
+    "tests/test_plan_admission_engine.py": {
+      "after_sha256": "9423d958dae94150fa498b923830aaded301d6bf5aa4b7c37e2f44d4f3eec376",
+      "before_sha256": "ab0ac0c630b9abbf755e22fbe96a5f0f287c6bb8d6d03a45cb00f3f88e9a9baa"
+    },
+    "tests/test_review_skill_installation.py": {
+      "after_sha256": "5f5e677bd354731f7a15b47cd0a846a402af975d55ab456b625bc376c6a70274",
+      "before_sha256": "8de912d32fd823770e64877a7205df553a3fac640f6f9616eb97b5cd645445f1"
+    },
+    "tests/test_skill_installation.py": {
+      "after_sha256": "9575a28c52cd1552c8df64c796718b131a25f217312febd67dd2ba95f948e2f2",
+      "before_sha256": "70b5a823df4ce0a757ef7df71ed93ef81c1a5804f30026fdb128bbb846ebde70"
+    }
+  },
+  "patch_sha256": "b4b73ac7f1d25f91e76b2c3d63e61c20e2b748528611427c22374138709fe1dc",
+  "schema_version": 1,
+  "tooling_files": {
+    "tests/pieces.json": {
+      "after_sha256": "9c5519f78cc39fafefea0719b275eb36ab1bf33c794ae32671622318098b2840",
+      "before_sha256": "0662196dba205e4993d13230ef2dd97f2e9c5cbfddc87859b92a32b03952e39e"
+    }
+  }
+}
