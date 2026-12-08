@@ -525,6 +525,14 @@ before catalog planning and the full shard. These same pieces remain in the
 complete unit suite; this early check does not replace their coverage receipts
 or select a reduced suite. It requires no engine build or provider access.
 
+Unit CI also selects the piece runner's `--fail-fast` option. After a failed,
+skipped, timed-out or unlaunchable piece, the runner stops launching more pieces
+and lets active pieces finish within their existing bounds and cleanup rules.
+The partial report remains failed and cannot satisfy complete-coverage checks.
+Successful runs still require every planned test. The selected failure policy
+is bound into the receipt configuration; local runs keep collecting results by
+default when the option is omitted.
+
 Pure report, observation, cleanup and package-gate contracts are separate catalog
 pieces. The exact Codex and Claude full-main selectors each retain3780-second
 outer bounds,3600-second root work and5-second polling; those catalog selectors
