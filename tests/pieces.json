@@ -15805,6 +15805,15 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "manual-approved-build-backup-restore-before-apply",
+      "tier": "unit",
+      "selectors": [
+        "test_manual_approved_restore.ApprovedBeforeApply.test_approved_build_restores_original_evidence_and_validation_barriers"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
