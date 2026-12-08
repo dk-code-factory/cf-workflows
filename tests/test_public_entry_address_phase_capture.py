@@ -350,11 +350,20 @@ class PhaseCapture(unittest.TestCase):
         report, _ = helper.emit(claim); accepted = helper.accept(claim, report, 0)
         self.assertTrue(accepted['complete']); self.assertFalse(accepted['retry']); self.assertFalse(accepted['checklist'])
         self.assertEqual(delegate.call_count, 7)
+        # A semantic identity mismatch crosses the same real RPC and private journal.
+        operation, current, _ = saved[-1]
+        auth.current = identity(current, operation)
+        auth.current['package']['skill'] = 'dk-pr-feedback-reply'
+        with self.assertRaises(observer.Refused):
+            observer.observed(delegate)(operation, current, helper.workspace, helper.provider)
+        self.assertEqual(delegate.call_count, 7)
         with sqlite3.connect(helper.ledger) as db:
             self.assertEqual(db.execute('SELECT state FROM claims').fetchall(), [('complete',)])
             self.assertEqual(db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0], 1)
         self.log = helper.namespace / 'fixture-observations/phase'
         rows = self.rows(); cells = self.cells()
+        self.assertEqual(sum(r['kind'] == 'pending' for r in rows), 8)
+        self.assertEqual(sum(r['kind'] == 'failed' for r in rows), 1)
         self.assertEqual(sum(r['kind'] == 'returned' for r in rows), 7)
         self.assertEqual(sum(r['kind'] == 'authenticated' for r in rows), 7)
         requests = [json.loads(cells[r['data']['request']]) for r in rows if r['kind'] == 'authenticated']
@@ -366,34 +375,6 @@ class PhaseCapture(unittest.TestCase):
         query_bodies = [json.loads(cells[r['data']['request']])['stdin'] for r in gh]
         self.assertTrue(any(body and 'closingIssuesReferences' in body for body in query_bodies))
         self.assertTrue(all(r['authenticated'] and r['body'] == {'operation': 'get_current_run'} for r in auth.requests))
-        self.assert_private()
-
-    def test_identity_refusals_precede_delegate_and_preserve_pending(self):
-        value = envelope(); original = Mock(return_value={'valid': True})
-        injuries = [lambda x: x.update(phase='execute-foreign'),
-            lambda x: x['original_action'].update(workflow='workflows/native.yml'),
-            lambda x: x['original_action'].update(run_id='9' * 32),
-            lambda x: x['original_action'].update(job_id='foreign'),
-            lambda x: x['original_action'].update(step_id='foreign'),
-            lambda x: x['original_action'].update(iteration=2),
-            lambda x: x['original_action'].update(attempt_id='9' * 32),
-            lambda x: x['original_action'].update(attempt=2),
-            lambda x: x['original_action'].update(generation=2),
-            lambda x: x['runtime_owner'].update(generation=2),
-            lambda x: x['package'].update(skill='dk-pr-feedback-reply'),
-            lambda x: x['provenance'].update(host_digest='9' * 64)]
-        for injury in injuries:
-            self.auth.current = identity(value, 'invoke'); injury(self.auth.current)
-            with self.subTest(injury=injuries.index(injury)), self.assertRaises(self.observer.Refused):
-                self.observer.observed(original)('invoke', value, self.workspace, None)
-        for operation in ('invoke', 'native_accept'):
-            result = {'same': 'object'}; delegate = Mock(return_value=result)
-            with self.subTest(valid_coordinate=operation):
-                self.assertIs(self.invoke(delegate, operation=operation), result)
-                delegate.assert_called_once()
-        original.assert_not_called()
-        self.assertEqual(sum(r['kind'] == 'pending' for r in self.rows()), 14)
-        self.assertEqual(sum(r['kind'] == 'failed' for r in self.rows()), 12)
         self.assert_private()
 
     def test_original_run_result_and_primary_error_retained_before_consumer(self):
@@ -497,7 +478,7 @@ class PhaseCapture(unittest.TestCase):
                 fixture.derive(self.root / 'refused-source')
         self.assertFalse((self.root / 'refused-source').exists())
         delegate = Mock(return_value={'ok': True})
-        for injury in ('mode', 'linked', 'budget', 'overflow', 'cell-cap', 'row-cap', 'partial', 'auth-status', 'expired', 'lock'):
+        for injury in ('mode', 'linked', 'budget', 'partial', 'auth-status', 'expired', 'lock'):
             with self.subTest(injury=injury):
                 if injury == 'mode':
                     (self.log / 'journal.jsonl').chmod(0o644)
@@ -511,13 +492,6 @@ class PhaseCapture(unittest.TestCase):
                     target = self.log / 'budget.json'; old = target.read_bytes(); target.write_bytes(b'{}')
                     with self.assertRaises(self.observer.Refused): self.invoke(delegate)
                     target.write_bytes(old)
-                elif injury == 'overflow':
-                    with patch.object(self.observer, 'PHASE_BYTES', 100):
-                        with self.assertRaises(self.observer.Refused): self.invoke(delegate)
-                elif injury in ('cell-cap', 'row-cap'):
-                    bound = 'CELLS' if injury == 'cell-cap' else 'ROWS'
-                    with patch.object(self.observer, bound, 0):
-                        with self.assertRaises(self.observer.Refused): self.invoke(delegate)
                 elif injury == 'partial':
                     target = self.log / 'journal.jsonl'; old = target.read_bytes(); target.write_bytes(old + b'{')
                     with self.assertRaises(self.observer.Refused): self.invoke(delegate)

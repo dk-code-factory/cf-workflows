@@ -11169,6 +11169,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-address-phase-capture-rules-addressphasecapturerules",
+      "tier": "unit",
+      "selectors": [
+        "test_address_phase_capture_rules.AddressPhaseCaptureRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-address-terminal-rules-addressterminalrules",
       "tier": "unit",
       "selectors": [
@@ -11803,6 +11812,15 @@
       "tier": "unit",
       "selectors": [
         "test_current_applied_rules.CurrentAppliedRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-current-ci-image-rules-currentciimagerules",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_image_rules.CurrentCIImageRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13493,6 +13511,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-minigraph-rules-minigraphrules",
+      "tier": "unit",
+      "selectors": [
+        "test_minigraph_rules.MinigraphRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-mounted-input-rules-mountedinputrules",
       "tier": "unit",
       "selectors": [
@@ -13674,6 +13701,42 @@
       "requires_engine": false
     },
     {
+      "id": "test-ordinary-effort-rules-frozenpacketrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_effort_rules.FrozenPacketRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-effort-rules-holdrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_effort_rules.HoldRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-effort-rules-packetrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_effort_rules.PacketRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-effort-rules-runtimerules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_effort_rules.RuntimeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-ordinary-finding-fix-nochange-ordinaryfindingfix",
       "tier": "integration",
       "selectors": [
@@ -13687,6 +13750,15 @@
       "tier": "integration",
       "selectors": [
         "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_corrupt_witness_refuses_at_the_physical_bounded_reader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-main-control-rules-ordinarymaincontrolrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_main_control_rules.OrdinaryMainControlRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14480,6 +14552,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-repository-issue-public-rules-repositoryissuepublicrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_public_rules.RepositoryIssuePublicRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-issue-recovery-rules-repositoryissuerecoveryrules",
       "tier": "unit",
       "selectors": [
@@ -14520,6 +14601,15 @@
       "tier": "unit",
       "selectors": [
         "test_repository_projection_rules.RepositoryProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-repository-public-execution-rules-repositorypublicexecutionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_public_execution_rules.RepositoryPublicExecutionRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

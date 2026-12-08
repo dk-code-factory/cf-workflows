@@ -255,7 +255,7 @@
     {
       "module": "test_current_ci_image",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_decisions",
@@ -531,7 +531,7 @@
     {
       "module": "test_installed_minigraph_component",
       "original_integration_tests": 34,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_onboard",
@@ -541,7 +541,8 @@
     {
       "module": "test_installed_onboard_engine",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The sole ordinary integration executes the actual Node SDK bridge framing and process exit/output behavior. Real dispatcher/controller/source/restore lifecycles are separate engine opt-ins; no Python policy matrix uses their setup."
     },
     {
       "module": "test_installed_plans",
@@ -551,12 +552,14 @@
     {
       "module": "test_installed_plans_current_runtime",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The three literal runtime and authority-policy tests already run as units. The sole integration verifies the actual current production function AST against an immutable historical file hash and exact restored predicate."
     },
     {
       "module": "test_installed_preferences_engine",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both ordinary integrations execute the actual Node SDK bridge to verify typed protocol frames, exact selected entry and schema refusals. Their body is JavaScript in a process; Python unit copies would duplicate that implementation. Real controller/CAS/restore lifecycles remain opt-in."
     },
     {
       "module": "test_installed_preferences_operations",
@@ -636,7 +639,8 @@
     {
       "module": "test_installed_session_component",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All three ordinary integrations verify real Unix process/socket ownership or actual pending/imminent POSIX signal delivery and handler ownership. They contain no engine workflow, schema or value matrix; the two native leaves remain separate opt-in components."
     },
     {
       "module": "test_installed_sessions",
@@ -943,7 +947,7 @@
     {
       "module": "test_ordinary_effort_component",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_finding_fix_nochange",
@@ -968,7 +972,7 @@
     {
       "module": "test_ordinary_main_controls",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_original_workflow",
@@ -1101,7 +1105,7 @@
     {
       "module": "test_public_entry_address_phase_capture",
       "original_integration_tests": 10,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_phase_terminal",
@@ -1245,7 +1249,7 @@
     {
       "module": "test_repository_drafting_public_execution",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_recovery",
@@ -1276,7 +1280,7 @@
     {
       "module": "test_repository_issue_drafting_public",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_issue_drafting_recovery",
