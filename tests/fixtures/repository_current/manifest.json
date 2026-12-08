@@ -1118,8 +1118,8 @@
       "size": 7666
     },
     "scripts/plan_acceptance_pieces.py": {
-      "sha256": "789c937cc0ec570b5113cea48541e4f472c69c43001736e568dc9ad33dd4c844",
-      "size": 4811
+      "size": 5076,
+      "sha256": "5dd31d83d6cf829ca676ed03c6764f4eeecf2103f0322e13e7d57fbc69961841"
     },
     "scripts/public_reply_image.py": {
       "sha256": "470343856965e364889f5233efa4af874082c42f1f161a953e1018d99444de13",
@@ -2330,8 +2330,8 @@
       "size": 9356
     },
     "tests/test_acceptance_piece_plan.py": {
-      "sha256": "a4b45cda0d87db923947fdc14478dfdfe0bdfa3dc05bc7c50a217547429cebf8",
-      "size": 10647
+      "size": 11291,
+      "sha256": "36a8cb925d62b6cdb2f8b8903d24e7b1eb95d476e97dd32b1ec384c7713b7568"
     },
     "tests/test_acceptance_receipt_reuse.py": {
       "sha256": "c4bff8770b7a0a3e48b90ed0e8041d5ff434fe1b8185e77d73fe6661f1039369",
