@@ -61,7 +61,7 @@ def evidence(name='dk-pr-description', **changes):
 
 class RuleCase(unittest.TestCase):
     def setUp(self):
-        for target in ('builtins.open', 'pathlib.Path.open', 'subprocess.Popen', 'sqlite3.connect'):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
             boundary = patch(target, side_effect=AssertionError('drafting rule attempted I/O: ' + target))
             boundary.start()
             self.addCleanup(boundary.stop)

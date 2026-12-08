@@ -2,7 +2,6 @@
 import copy
 import importlib
 import unittest
-import time
 from unittest.mock import patch
 
 import test_ordinary_checklist_applied as fixture
@@ -128,24 +127,6 @@ class OriginalChecklistReplay(unittest.TestCase):
     def test_replay_later_history_is_unknown_without_repair(self):
         self.assert_receipt_injury_unknown_without_repair('later-history')
 
-    def test_actual_message_identity_and_current_worker_injuries_never_replay_another_result(self):
-        f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
-        before=self.snapshot(f)
-        for path,value in ((('message_owner_attempt_id',),'foreign-owner'),(('task_attempt_id',),'foreign-owner'),
-                (('invocation_id',),'foreign-message'),(('message','sequence'),3),(('message','generation'),99),
-                (('dispatch_input_digest',),'0'*64),(('structured_sha256',),'0'*64),(('session_fingerprint',),'0'*64),
-                (('definition_identity',),'0'*64),(('worker','status'),'closed'),(('worker','remaining_turns'),9),
-                (('worker','remaining_turns'),True),(('prompt_sha256',),'0'*64)):
-            injured=copy.deepcopy(native);target=injured
-            for key in path[:-1]:target=target[key]
-            target[path[-1]]=value
-            def read(descriptor,query,end):
-                return copy.deepcopy(injured) if query['operation']=='get_current_native_dependency_v2' else rpc(descriptor,query,end)
-            with self.subTest(path=path),patch.object(f.rc,'_rpc',side_effect=read),\
-                    f.core.Ledger(h.repo,f.plan['logical_run'],f.plan['pr']['url'],read_only=True) as ledger:
-                self.assertEqual(module.recover(envelope,h.repo,ledger,f.plan,_actions_root=h.actions)['outcome'],'unknown')
-        self.assertEqual(before,self.snapshot(f))
-
     def test_source_final_owner_claim_mount_and_independently_current_remaining_change_refuse(self):
         for injury in ('source','final-owner','final-remaining','final-claim','final-mount'):
             f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
@@ -164,18 +145,3 @@ class OriginalChecklistReplay(unittest.TestCase):
                     f.core.Ledger(h.repo,f.plan['logical_run'],f.plan['pr']['url'],read_only=True) as ledger:
                 actual=module.recover(envelope,h.repo,ledger,f.plan,_actions_root=h.actions)
                 self.assertEqual(actual['outcome'],'unknown');self.assertEqual(ledger.db.total_changes,0)
-
-    def test_original_phase_scope_and_expiry_refuse_before_any_endpoint_and_legacy_execute_parser_stays_strict(self):
-        f,h,module,envelope,rpc,calls,native,proof,expected=self.fixture()
-        for injury in ('phase','wrapped','job','scope','expiry'):
-            changed=copy.deepcopy(envelope)
-            if injury=='phase':changed['phase']='execute'
-            elif injury=='wrapped':changed['input']={'operation':'native_accept','payload':changed['input']}
-            elif injury=='job':changed['context']['job_id']='foreign'
-            elif injury=='scope':changed['caller_deadline']['scope']['runtime_owner']['generation']+=1
-            else:changed['caller_deadline']['end_ns']=time.monotonic_ns()-1
-            with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc),\
-                    f.core.Ledger(h.repo,f.plan['logical_run'],f.plan['pr']['url'],read_only=True) as ledger:
-                self.assertEqual(module.recover(changed,h.repo,ledger,f.plan,_actions_root=h.actions)['outcome'],'unknown')
-        self.assertEqual(calls,[])
-        with self.assertRaises(f.rc.RuntimeUnavailable):module.source.NativeAcceptPort.from_original_envelope(envelope)

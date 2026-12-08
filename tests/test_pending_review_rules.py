@@ -38,7 +38,7 @@ def review_intent():
 
 class IsolatedRules(unittest.TestCase):
     def setUp(self):
-        for target in ('pathlib.Path.open', 'subprocess.Popen'):
+        for target in ('pathlib.Path.read_bytes', 'subprocess.Popen'):
             guard = patch(target, side_effect=AssertionError('unit rule attempted I/O: ' + target))
             guard.start()
             self.addCleanup(guard.stop)

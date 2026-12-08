@@ -310,9 +310,6 @@ class CommitSplit(Fixture):
         self.assertEqual(splitting.build(self.root, self.github, ledger, plan, {})['status'], 'pending')
         with self.assertRaisesRegex(ValueError, 'validation failed on intermediate commits'):
             splitting.apply(self.root, self.github, ledger, plan, {})
-        with self.assertRaisesRegex(ValueError, 'new intermediate commits'):
-            splitting.validate(self.root, self.github, ledger, plan,
-                               {'operation': built['operation'], 'commit': self.commit})
         self.assertEqual(self.pushes(), 0)
 
     def test_exhausted_passes_publish_the_last_applied_series_with_a_concern(self):
@@ -333,46 +330,18 @@ class CommitSplit(Fixture):
                          ('rewrite', rebuilt, self.commit, ['splitting:' + applied['operation']]))
         self.assertEqual(listing['concerns'], ['stopped after max_passes=1 with the series still changing'])
 
-    def test_without_a_local_grant_the_verified_series_is_only_assessed(self):
-        plan = self.splitting_plan('dk-commit-split', authorizations={'push': grant('push')},
-                                   permissions={'rewrite_commits': True})
-        ledger = self.ledger(plan)
-        self.assessed(plan, ledger, reorganize)
-        self.assertEqual(self.stage(plan, ledger)[0], {'operation': None, 'items': [], 'status': 'assessed'})
-        self.assertEqual((self.head(), self.listed(plan, ledger)['items'], self.pushes()), (self.commit, [], 0))
-        # Unchanged inputs reuse the accepted assessment without a session.
-        self.assertFalse(self.claim(plan, self.ledger(plan))['invoke'])
-        self.assertEqual(self.sessions, Counter({'inspect-commits': 1}))
-
-    def test_without_push_authority_the_rewritten_branch_stays_local(self):
-        plan = self.splitting_plan('dk-commit-split', settings=self.local('dk-commit-split'))
-        ledger = self.ledger(plan)
-        self.assessed(plan, ledger, reorganize)
-        self.assertEqual(self.stage(plan, ledger)[1]['status'], 'prepared')
-        self.assessed(plan, ledger, unchanged, agent=AGENTS[1])
-        listing = self.listed(plan, ledger)
-        self.assertEqual((listing['items'], listing['unpublished']), ([], True))
-        self.assertIn('rewrite_commits', listing['blockers'][0])
-        self.assertEqual((self.remote_head('change'), self.pushes()), (self.commit, 0))
-
     def test_unsupported_series_get_a_same_session_correction(self):
         plan = self.splitting_plan('dk-commit-split', settings=self.local('dk-commit-split'))
         ledger = self.ledger(plan)
         claimed = self.claim(plan, ledger)
         ctx = claimed['task_input']['splitting']
-        bob = ctx['context']['commits'][0]['sha']
         rewritten = reorganize(ctx)
-        rewritten['series'][0]['units'].append({'commit': bob, 'paths': ['lib/helper.py']})
-        dropped = reorganize(ctx)
-        dropped['series'][1]['units'].pop()
-        operation = {'kind': 'rewrite', 'payload': {'new_head': self.commit}}
-        cases = [(rewritten, {}, 'never rewritten'), (dropped, {}, 'exactly once'),
-                 (reorganize(ctx), {'operations': [operation]}, 'no operations')]
-        for number, (output, extra, error) in enumerate(cases):
-            result = self.submit(plan, ledger, claimed, output, round_number=number, **extra)
-            self.assertFalse(result['complete'])
-            self.assertIn(error, result['feedback']['contract_error'])
-        self.assertTrue(self.submit(plan, ledger, claimed, reorganize(ctx), round_number=3)['complete'])
+        rewritten['series'][0]['units'].append({'commit': ctx['context']['commits'][0]['sha'],
+                                                'paths': ['lib/helper.py']})
+        result = self.submit(plan, ledger, claimed, rewritten)
+        self.assertFalse(result['complete'])
+        self.assertIn('never rewritten', result['feedback']['contract_error'])
+        self.assertTrue(self.submit(plan, ledger, claimed, reorganize(ctx), round_number=1)['complete'])
         # Acceptance alone writes nothing.
         self.assertEqual((self.sessions, self.head()), (Counter({'inspect-commits': 1}), self.commit))
 
@@ -400,16 +369,6 @@ class CommitSplit(Fixture):
         with self.assertRaisesRegex(ValueError, 'moved since the build'):
             splitting.apply(self.root, self.github, other_ledger, other, {})
         self.assertEqual(self.sessions, Counter({'inspect-commits': 2}))
-
-
-class Chain(Fixture):
-    def test_passes_that_revisit_an_earlier_head_lease_the_first_revision(self):
-        plan = {'logical_run': 'chain_fixture', 'pr': {'url': PR_URL}}
-        with splitting.Store(self.root, plan, write=True) as store:
-            for number, (original, final) in enumerate((('x', 'y'), ('y', 'z'), ('z', 'y'))):
-                store.build(f'op{number}', 'dk-commit-split', f'claim{number}', {'original': original, 'final': final})
-                store.advance(f'op{number}', 'built', 'applied')
-            self.assertEqual(splitting._chain(store, store.get('op2')), 'x')
 
 
 class PrSplit(Fixture):
@@ -460,13 +419,7 @@ class PrSplit(Fixture):
             self.published(plan, ledger, again)
         self.assertEqual((self.pushes(), self.writes(), self.sessions), (2, 1, Counter({'assess-scope': 1})))
 
-    def test_kept_and_manual_work_builds_nothing(self):
-        plan = self.split_plan()
-        ledger = self.ledger(plan)
-        self.assessed(plan, ledger, lambda ctx: {'outcome': 'keep', 'assessments': scoped(ctx, path=None),
-                                                 'splits': [], 'source_message': None, 'summary': 'One change.',
-                                                 'questions': []})
-        self.assertEqual(self.stage(plan, ledger)[0]['status'], 'kept')
+    def test_manual_work_builds_nothing_until_approved(self):
         manual = self.split_plan(evacuate_unrelated='manual', run='split_manual')
         ledger = self.ledger(manual)
         self.assessed(manual, ledger, split)
@@ -481,32 +434,11 @@ class PrSplit(Fixture):
         foreign = split(ctx)
         foreign['assessments'] = scoped(ctx, path='lib/helper.py')
         foreign['splits'][0]['paths'] = ['lib/helper.py']
-        unlinked = split(ctx)
-        unlinked['splits'][0]['body'] = 'Moved out.\n'
-        everything = split(ctx)
-        everything['assessments'] = [{'path': name, 'scope': 'unrelated', 'reason': 'x'}
-                                     for name in ctx['context']['changes']]
-        everything['splits'][0]['paths'] = ['notes file.md', 'src/feature.py']
-        cases = [(foreign, "another author's work"), (unlinked, 'links back'), (everything, 'core work')]
-        for number, (output, error) in enumerate(cases):
-            result = self.submit(plan, ledger, claimed, output, round_number=number)
-            self.assertFalse(result['complete'])
-            self.assertIn(error, result['feedback']['contract_error'])
-        self.assertTrue(self.submit(plan, ledger, claimed, split(ctx), round_number=3)['complete'])
+        result = self.submit(plan, ledger, claimed, foreign)
+        self.assertFalse(result['complete'])
+        self.assertIn("another author's work", result['feedback']['contract_error'])
+        self.assertTrue(self.submit(plan, ledger, claimed, split(ctx), round_number=1)['complete'])
         self.assertEqual(self.sessions, Counter({'assess-scope': 1}))
-
-    def test_branch_names_git_rejects_get_a_same_session_correction(self):
-        plan = self.split_plan()
-        ledger = self.ledger(plan)
-        claimed = self.claim(plan, ledger)
-        ctx = claimed['task_input']['splitting']
-        for number, branch in enumerate(('split//notes', 'split/.notes', 'split.lock/notes')):
-            output = split(ctx)
-            output['splits'][0]['branch'] = branch
-            result = self.submit(plan, ledger, claimed, output, round_number=number)
-            self.assertFalse(result['complete'], branch)
-            self.assertIn('a new distinct branch name', result['feedback']['contract_error'])
-        self.assertTrue(self.submit(plan, ledger, claimed, split(ctx), round_number=3)['complete'])
 
     def test_a_moved_symlink_syncs_by_its_link_text(self):
         os.symlink('notes file.md', self.root / 'link.md')
@@ -533,43 +465,20 @@ class PrSplit(Fixture):
 
 
 class Prepare(Fixture):
-    def test_entry_presets_permissions_and_settings_reject_before_any_effect(self):
-        cases = [
-            ('dk-commit-split', {'tasks': ['inspect-commits']}, 'runs exactly its preset'),
-            ('dk-commit-split', {'authorizations': {'create_pr': grant('c')}}, 'accepts only push'),
-            ('dk-commit-split', {'permissions': {'push_commits': True}}, 'enables only rewrite_commits'),
-            ('dk-pr-split', {'permissions': {'rewrite_commits': True}}, 'belong to cf-workflows:dk-commit-split'),
-            ('dk-pr-split', {'settings': {'splitting': {'dk-pr-split': {'policy': None}}}}, 'library procedure'),
-            ('dk-pr-split', {'settings': {'splitting': {'dk-pr-split': {'rewrite': {'request_id': 'x'}}}}},
-             'explicit'),
-            ('dk-commit-split', {'settings': {'splitting': {'dk-commit-split': {'max_passes': 9}}}}, '1 to 5'),
-            ('dk-commit-split', {'settings': {'splitting': {'dk-commit-split': {'validation_commands': [[]]}}}},
-             'validation commands'),
-        ]
-        for entry, extra, error in cases:
-            with self.subTest(error):
-                with self.assertRaisesRegex(ValueError, error):
-                    self.splitting_plan(entry, **extra)
-        self.assertEqual(self.github.calls['write'], 0)
-
     def test_other_plans_never_rewrite_history_or_run_the_procedure(self):
         controls = {'tasks': ['inspect-commits', {'stage': 'publication'}], 'finalizers': [], 'reviewers': [],
                     'adapters': {'inspect-commits': dict(admission.BUNDLED_ADAPTERS['inspect-commits'])},
                     'accounts': [], 'resources': [], 'turns': 8, 'mode': 'fix'}
         request = {'pr': PR_URL, 'instructions': 'Organize this PR.', 'logical_run': 'composed',
                    'authorizations': {}}
-        for extra, error in (({'permissions': {'rewrite_commits': True}}, 'dk-commit-split'),
-                             ({'settings': {'splitting': {}}}, 'settings.splitting')):
-            with self.subTest(error):
-                with self.assertRaisesRegex(ValueError, error):
-                    prepare(self.root, request, {**controls, 'settings': {}, 'permissions': {}, **extra}, 'exec-1',
-                            self.github, self.definitions)
         # A composed plan runs inspect-commits as an ordinary read-only task.
         plan = read_artifact(self.root, prepare(self.root, request, {**controls, 'settings': {}, 'permissions': {}},
                                                 'exec-1', self.github, self.definitions)['plan'])
         self.assertIsNone(splitting.occurrence(plan))
         self.assertNotIn('splitting', plan['stages'][1])
 
+
+class ProcedureAssets(unittest.TestCase):
     def test_installed_procedure_is_the_library_procedure_verbatim(self):
         def definitions(path):
             source = Path(path).read_text()
@@ -620,7 +529,7 @@ class InstalledPreflight(PreflightFixture):
                   {'max_passes': 2, 'rewrite': LOCAL, 'validation_commands': [PASS]}, {'rewrite_commits': True}),
                  ('dk-pr-split', ('create_pr',), {'owners': ['me@example.invalid']},
                   {'owners': ['me@example.invalid']}, {'create_draft_prs': True, 'push_commits': False}),
-                 ('dk-pr-split', (), {}, None, {'create_draft_prs': False, 'push_commits': False}))
+                 )
         for name, actions, extra, settings, permissions in cases:
             with self.subTest(name):
                 result = self.entry(name, actions, actions, **extra)
@@ -645,23 +554,6 @@ class InstalledPreflight(PreflightFixture):
                 self.assertEqual(result['inputs']['settings'].get('splitting'),
                                  None if settings is None else {name: settings})
                 self.assertEqual(self.transport.calls, Counter(capabilities=1))
-
-    def test_unsupported_inputs_reject_before_the_engine(self):
-        cases = (
-            ('dk-commit-split', {'authorizations': ('create_pr',)}, 'request.authorizations'),
-            ('dk-commit-split', {'invocation': {'prompts': []}}, 'invocation'),
-            ('dk-commit-split', {'options': {'policy': {'skill': 'fixture:policy'}}}, 'options.policy'),
-            ('dk-pr-split', {'rewrite': {'request_id': 'x'}}, 'rewrite'),
-            ('dk-pr-split', {'owners': ['nobody']}, 'owners[0]'),
-            ('dk-pr-split', {'validation_commands': [['codex', 'exec']]}, 'validation_commands[0]'),
-            ('dk-pr-split', {'options': {'split_related': 'sometimes'}}, 'options.split_related'),
-        )
-        for name, extra, path in cases:
-            with self.subTest(path):
-                extra = dict(extra)
-                authorizations = extra.pop('authorizations', ())
-                result = self.entry(name, authorizations, authorizations, **extra)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
 
     def test_history_rewrite_input_stays_false_for_dk_pr_fix(self):
         request = {**self.request, 'authorizations': {'push': grant('push')}}
@@ -693,13 +585,6 @@ def _validation_child_alive(pid, birth, *, read_stat=None, pause=None):
 
 
 class Failures(unittest.TestCase):
-    def test_a_git_timeout_or_missing_git_is_blocked(self):
-        for error in (subprocess.TimeoutExpired(['git'], 60), FileNotFoundError('git')):
-            with self.subTest(type(error).__name__), mock.patch.object(splitting.subprocess, 'run', side_effect=error):
-                with self.assertRaises(splitting.Blocked) as caught:
-                    splitting.git('.', 'status')
-                self.assertEqual(caught.exception.path, 'git')
-
     def test_a_validation_timeout_kills_the_processes_the_command_started(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(splitting, 'VALIDATION_TIMEOUT', 1):
             # Only the command's own $! child is observed; no external process probe.

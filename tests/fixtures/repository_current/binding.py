@@ -6,7 +6,7 @@ import stat
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = Path(__file__).with_name('manifest.json')
-MANIFEST_SHA256 = '06a299eba8e0853f03ec0a543ccefd746d9063e2c31c3076360d62d2dcd33a9d'
+MANIFEST_SHA256 = '85a06b317321fcb0cd65004b39fec0e1908d24b251cc8caee5a91d44bc36d807'
 PROFILE = 'codex-repository-current-original-v1'
 BASE = '1098cc43a49d4fe56e8b1d1c4789f09fccf6953a'
 LIMITS = {'original_root': 180, 'shorter_reentry': 2, 'piece': 240,

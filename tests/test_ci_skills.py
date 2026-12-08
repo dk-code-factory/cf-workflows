@@ -1,13 +1,9 @@
 """CI entries: cf-workflows:dk-ci, dk-ci-flakes and dk-ci-approve (#35).
 
-Preflight cases use the fail-closed fake engine transport of the dk-pr-fix
-tests (only the capability query is configured). Helper cases run the installed
-helpers against the real SQLite ledger in a fresh state namespace and
-disposable repositories, with fail-closed fake GitHub transports: each answers
-only the routes a case configures and raises on anything else, with no live
-fallback. GitHub reads, writes, native and audience sessions are counted.
-Nothing here starts an engine, provider or host, and nothing certifies GitHub
-behavior or provider adherence.
+Integration cases connect entry presets, persisted observation windows,
+cross-PR registry state and fork approval/reconciliation. Policy, classification,
+issue trust, history validation and report permutations live in
+test_ci_skill_rules without a checkout, ledger, or workflow/session simulation.
 """
 import ast
 from collections import Counter
@@ -24,6 +20,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import unquote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 import git_fixture
 from prfix import capture, ci, publishing
@@ -41,6 +38,7 @@ from cf_workflows import admission, ci_flakes, dk_ci, dk_pr_publish, dk_pr_revie
 from cf_workflows import dk_pr_fix as fix_preflight  # noqa: E402
 from test_dk_pr_fix import CAPABILITIES, FakeTransport, PreflightFixture  # noqa: E402
 from test_configuration_skills import Engine, Transport as EngineTransport, session  # noqa: E402
+from test_ci_skill_rules import CIGitHub, FlakeGitHub, declaration  # Preserve shared fixture APIs.
 
 INVENTORY = {row['name']: row for row in json.loads((ROOT / 'baselines/inventory.json').read_text())['skills']}
 PR = identity('https://github.com/owner/repo/pull/17')
@@ -118,58 +116,6 @@ class Entries(PreflightFixture):
                          composed['state']['request_document']['logical_run'])
         self.assertEqual(composed['inputs']['ci'], {'timeout_seconds': 1800}, 'composed default has no extension')
 
-    def test_configured_controls_stay_and_invocation_sets_only_its_own(self):
-        document = self.configuration({'ci': {'timeout_seconds': 600}, 'limits': {'ci_reruns_per_head': 1}})
-        result = self.observe(configuration=document, options={'max_pending_extensions': 0})
-        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertEqual(result['inputs']['ci'], {'timeout_seconds': 600, 'poll_interval_seconds': 30,
-                                                  'classification_timeout_seconds': 60, 'no_checks_grace_seconds': 60,
-                                                  'pending_extension_seconds': 1800, 'max_pending_extensions': 0})
-        self.assertEqual((result['inputs']['limits']['ci_reruns_per_head'],
-                          result['inputs']['limits']['ci_repairs_per_cycle']), (1, 0))
-        self.assertEqual(result['entry']['options']['max_pending_extensions'], {'value': 0, 'source': 'invocation'})
-        result = self.observe(configuration=document, options={'timeout_seconds': 900})
-        self.assertEqual(result['inputs']['ci']['timeout_seconds'], 900)
-        # Configured observation windows stay; an invocation option sets only its own.
-        document = self.configuration({'ci': {'poll_interval_seconds': 5, 'no_checks_grace_seconds': 0}})
-        result = self.observe(configuration=document, options={'classification_timeout_seconds': 120})
-        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertEqual({key: result['inputs']['ci'][key] for key in admission.CI_WINDOWS},
-                         {'poll_interval_seconds': 5, 'classification_timeout_seconds': 120,
-                          'no_checks_grace_seconds': 0})
-        self.assertEqual(result['entry']['options']['poll_interval_seconds'], {'value': 30, 'source': 'default'})
-        # Composed dk-pr-fix carries only the windows it is configured with.
-        composed = fix_preflight.preflight(request=self.request, configuration=document, invocation=None,
-                                           deployment=self.deployment, repository=self.repo, home=self.home,
-                                           transport=FakeTransport(), install=self.clean)
-        self.assertEqual(composed['preflight'], 'admitted', composed.get('error'))
-        self.assertEqual(composed['inputs']['ci'], {'timeout_seconds': 1800, 'poll_interval_seconds': 5,
-                                                    'no_checks_grace_seconds': 0})
-        for key, value in (('poll_interval_seconds', 0), ('classification_timeout_seconds', 3601),
-                           ('no_checks_grace_seconds', -1), ('poll_interval_seconds', True)):
-            with self.subTest(key=key, value=value):
-                result = self.observe(configuration=self.configuration({'ci': {key: value}}))
-                self.assertEqual(result['preflight'], 'rejected')
-
-    def test_dk_ci_rejects_authority_overrides_and_unsupported_options(self):
-        cases = [
-            ({'request': {**self.request, 'authorizations': {'rerun_ci': grant('r')}}}, 'request.authorizations',
-             'dk-pr-publish'),
-            ({'invocation': {'options': {'tasks': ['read-feedback']}}}, 'invocation', 'preset'),
-            ({'invocation': {'permissions': {'rerun_ci': True}}}, 'invocation', 'preset'),
-            ({'options': {'poll_interval_seconds': 0}}, 'options.poll_interval_seconds', '1..3600'),
-            ({'options': {'classification_timeout_seconds': 0}}, 'options.classification_timeout_seconds', '1..3600'),
-            ({'options': {'no_checks_grace_seconds': -1}}, 'options.no_checks_grace_seconds', '0..86400'),
-            ({'options': {'max_pending_extensions': 2}}, 'options.max_pending_extensions', '0..1'),
-            ({'options': {'timeout_seconds': 0}}, 'options.timeout_seconds', '1..86400'),
-            ({'options': {'lookback_days': 3}}, 'options.lookback_days', 'unsupported option'),
-        ]
-        for changes, path, message in cases:
-            with self.subTest(path=path, changes=changes):
-                result = self.observe(**changes)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertIn(message, result['error']['message'])
-                self.assertEqual(self.transport.calls, Counter(), 'rejected before the engine is contacted')
 
     def test_fork_approval_has_its_own_entry_grant_and_permission(self):
         self.assertEqual(dk_pr_publish.CAPABILITIES['approve_fork_ci'],
@@ -185,11 +131,6 @@ class Entries(PreflightFixture):
         cases = [
             ({}, None, 'request.authorizations', 'explicit authorization'),
             ({'approve_fork_ci': grant('fork')}, None, 'request.authorizations.approve_fork_ci', 'not enabled'),
-            ({'post_findings': grant('post')}, None, 'request.authorizations.post_findings', 'dk-pr-review-post'),
-            ({'approve_pr': grant('approve')}, None, 'request.authorizations.approve_pr', 'dk-pr-review-post'),
-            ({'merge': grant('merge')}, None, 'request.authorizations.merge', 'dk-pr-publish'),
-            ({'approve_fork_ci': grant('fork'), 'approve_pr': grant('approve')}, None,
-             'request.authorizations.approve_pr', 'dk-pr-review-post'),
         ]
         for authorizations, invocation, path, message in cases:
             with self.subTest(authorizations=sorted(authorizations)):
@@ -215,11 +156,7 @@ class Entries(PreflightFixture):
         self.assertEqual(result['entry']['capabilities']['approve_fork_ci']['entry'], 'dk-ci-approve')
         # The bridge needs both grants and both permissions; merge never implies the approval.
         cases = [
-            ({'approve_fork_ci': grant('fork')}, {'approve_fork_ci': True}, 'request.authorizations.approve_fork_ci',
-             'dk-ci-approve'),
             (both, {'merge': True}, 'request.authorizations.approve_fork_ci', 'not enabled'),
-            ({**both, 'push': grant('push')}, {'merge': True, 'approve_fork_ci': True, 'push': True},
-             'request.authorizations', 'separate invocations'),
         ]
         for authorizations, permissions, path, message in cases:
             with self.subTest(authorizations=sorted(authorizations), permissions=sorted(permissions)):
@@ -293,115 +230,8 @@ class Entries(PreflightFixture):
         self.assertEqual(review['preflight'], 'admitted', review.get('error'))
         self.assertTrue(review['inputs']['permissions']['approve_fork_ci'])
 
-    def test_flake_entry_options_and_adapter_stay_in_their_entry(self):
-        checked = entries.check_options('dk-ci-flakes', {'max_runs': 5})
-        self.assertEqual((checked['max_runs'], checked['lookback_days']),
-                         ({'value': 5, 'source': 'invocation'}, {'value': 30, 'source': 'default'}))
-        for options in ({'max_runs': 0}, {'lookback_days': True}, {'max_issues': '5'}, {'days': 3}):
-            with self.subTest(options=options), self.assertRaises(admission.AdmissionError):
-                entries.check_options('dk-ci-flakes', options)
-        adapter = admission.ENTRY_ADAPTERS['inspect-flakes']
-        self.assertEqual((adapter['kind'], adapter['writes'], adapter['definition']), ('inspection', False, 'leaf'))
-        result = self.preflight(invocation={'options': {'tasks': ['inspect-flakes'], 'finalizers': []}})
-        self.assertEqual((result['preflight'], result['error']['path']), ('rejected', 'options.tasks'))
-
 
 # -- Exact-head observation, deadlines and issue-backed flakes ---------------------------------------
-
-def declaration(test='TestFlaky', signature='intermittent gateway timeout', job='Test', workflow=WORKFLOW):
-    body = {'workflow': workflow, 'job': job, 'test': test, 'signature': signature, 'flaky': True}
-    return 'Known flake.\n```dk-flaky\n' + json.dumps(body) + '\n```\n'
-
-
-class CIGitHub:
-    """Capture, CI, Actions runs, jobs, failed-step logs, issues and issue search; nothing else."""
-
-    def __init__(self):
-        self.head = HEAD
-        self.calls = Counter()
-        self.checks, self.runs, self.jobs, self.logs, self.issues = [], {}, {}, {}, {}
-        self.attempts, self.full_logs = {}, {}
-        self.unavailable = set()
-
-    def _attempt(self, check_id, run_id, job_id, attempt, head, conclusion, completed):
-        self.checks.append({'id': str(check_id), 'name': 'Test', 'status': 'completed', 'conclusion': conclusion,
-                            'run_id': str(run_id), 'job_id': str(job_id), 'attempt': attempt})
-        # GET actions/runs/{id} is the run's latest attempt; .../attempts/{n} is that exact attempt.
-        self.runs[run_id] = self.attempts[(run_id, attempt)] = {
-            'id': run_id, 'head_sha': head, 'run_attempt': attempt, 'path': WORKFLOW + '@refs/pull/17/merge',
-            'created_at': '2026-11-26T12:00:00Z'}
-        self.jobs[job_id] = {'id': job_id, 'head_sha': head, 'run_id': run_id, 'run_attempt': attempt, 'name': 'Test',
-                             'status': 'completed', 'conclusion': conclusion, 'completed_at': completed,
-                             'check_run_url': f'https://api.github.com/repos/owner/repo/check-runs/{check_id}',
-                             'steps': [{'name': 'Tests', 'number': 2, 'status': 'completed', 'conclusion': conclusion}]}
-
-    def failed(self, check_id, run_id, job_id, attempt=1, lines=None, head=None, completed='2026-11-26T12:05:00Z'):
-        """A failed Actions check of the exact attempt with its run, job and failed-step logs."""
-        self._attempt(check_id, run_id, job_id, attempt, head or self.head, 'failure', completed)
-        lines = lines or ['=== RUN   TestFlaky', '    client.go:17: intermittent gateway timeout',
-                          '--- FAIL: TestFlaky (0.10s)', 'FAIL', 'exit status 1']
-        self.logs[(str(run_id), str(job_id), attempt)] = '\n'.join('Test\tTests\t' + line for line in lines)
-        self.full_logs[(str(run_id), str(job_id), attempt)] = self.logs[(str(run_id), str(job_id), attempt)]
-
-    def passed(self, check_id, run_id, job_id, attempt=2, lines=None, head=None, completed='2026-11-26T12:20:00Z'):
-        """A successful Actions check of the exact attempt with its complete job logs."""
-        self._attempt(check_id, run_id, job_id, attempt, head or self.head, 'success', completed)
-        lines = lines or ['=== RUN   TestFlaky', '--- PASS: TestFlaky (0.08s)', 'PASS', 'ok  example 0.1s']
-        self.full_logs[(str(run_id), str(job_id), attempt)] = '\n'.join('Test\tTests\t' + line for line in lines)
-
-    def issue(self, number, body, state='open', repository='owner/repo', user=None, association='MEMBER',
-              created='2026-01-01T00:00:00Z'):
-        self.issues[number] = {'number': number, 'state': state, 'title': 'Flaky test', 'body': body,
-                               'html_url': f'https://github.com/{repository}/issues/{number}',
-                               'user': dict(user or MAINTAINER), 'author_association': association,
-                               'created_at': created}
-
-    def capture(self, pr):
-        self.calls['capture'] += 1
-        return {'metadata': {'head': {'sha': self.head}}}
-
-    def observe_ci(self, pr, head):
-        self.calls['observe_ci'] += 1
-        if 'observe_ci' in self.unavailable:
-            raise ConnectionError('observation interrupted')
-        return {'head': head, 'checks': copy.deepcopy(self.checks), 'evidence': 'fixture-ci'}
-
-    def request(self, method, path, payload=None):
-        self.calls['request'] += 1
-        exact = re.fullmatch(r'repos/owner/repo/actions/runs/(\d+)/attempts/(\d+)', path)
-        if method == 'GET' and exact:
-            self.calls['actions/attempts'] += 1
-            return copy.deepcopy(self.attempts[(int(exact[1]), int(exact[2]))])
-        match = re.fullmatch(r'repos/owner/repo/(actions/runs|actions/jobs|issues)/(\d+)', path)
-        if method != 'GET' or not match:
-            raise AssertionError(f'unconfigured fixture route: {method} {path}')
-        table = {'actions/runs': self.runs, 'actions/jobs': self.jobs, 'issues': self.issues}[match[1]]
-        self.calls[match[1]] += 1
-        return copy.deepcopy(table[int(match[2])])
-
-    def failure_logs(self, pr, run, job, attempt):
-        self.calls['logs'] += 1
-        if (run, job, attempt) not in self.logs or 'logs' in self.unavailable:
-            raise OSError('failed-step logs expired')
-        return self.logs[(run, job, attempt)]
-
-    def job_logs(self, pr, run, job, attempt):
-        self.calls['job_logs'] += 1
-        if (run, job, attempt) not in self.full_logs or 'job_logs' in self.unavailable:
-            raise OSError('job logs expired')
-        return self.full_logs[(run, job, attempt)]
-
-    def pages(self, path, key=None):
-        self.calls['search'] += 1
-        if 'search' in self.unavailable:
-            raise RuntimeError('search unavailable')
-        match = re.fullmatch(r'search/issues\?q=(.+)', path)
-        if not match or key != 'items':
-            raise AssertionError('unconfigured fixture route: pages ' + path)
-        query = unquote(match[1])
-        test = re.search(r'"([^"]+)"', query)[1]
-        self.assertion = query
-        return [copy.deepcopy(issue) for issue in self.issues.values() if test in issue['body']]
 
 
 class Observation(unittest.TestCase):
@@ -680,144 +510,6 @@ class Observation(unittest.TestCase):
 
     # -- issue-backed flakes ---------------------------------------------------------------------
 
-    def test_issue_backed_flake_accepts_only_its_exact_attempt(self):
-        self.github.failed(9, 2, 3)
-        self.github.issue(8, declaration())
-        result = ci.classify_current(self.github, self.plan(),
-                                     {'head': HEAD, 'checks': copy.deepcopy(self.github.checks), 'evidence': 'e'})
-        self.assertEqual((result['status'], result['outcome'], result['rejected']), ('success', 'known_flakes', []))
-        [proof] = result['classifications']
-        self.assertEqual((proof['run_id'], proof['job_id'], proof['attempt'], proof['head']), ('2', '3', 1, HEAD))
-        self.assertEqual(proof['classifications'][0]['issue'], 'https://github.com/owner/repo/issues/8')
-        # Learning reads the attempt once; verification rereads it and the issue.
-        self.assertEqual((self.github.calls['actions/runs'], self.github.calls['actions/jobs'],
-                          self.github.calls['logs'], self.github.calls['search'], self.github.calls['issues']),
-                         (2, 2, 2, 1, 1))
-        # A rerun attempt of the same run is a different exact attempt: the earlier proof never covers it.
-        self.github.checks[0]['attempt'] = 2
-        self.assertEqual(ci.classify({'head': HEAD, 'checks': self.github.checks}, [proof])['status'], 'failed')
-
-    def test_rerun_attempt_and_changed_head_need_their_own_evidence(self):
-        self.github.failed(9, 2, 3, attempt=2)
-        self.github.issue(8, declaration())
-        observation = {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)}
-        self.assertEqual(ci.classify_current(self.github, self.plan(), observation)['status'], 'success')
-        # The run reports another head than the observed one.
-        self.github.runs[2]['head_sha'] = 'c' * 40
-        result = ci.classify_current(self.github, self.plan(), observation)
-        self.assertEqual(result['status'], 'failed')
-        self.assertRegex(result['rejected'][0]['reason'], 'does not bind exact')
-
-    def test_mismatched_issue_evidence_never_waives_the_failure(self):
-        cases = {
-            'closed issue': lambda g: g.issue(8, declaration(), state='closed'),
-            'other job': lambda g: g.issue(8, declaration(job='Lint')),
-            'other workflow': lambda g: g.issue(8, declaration(workflow='.github/workflows/other.yml')),
-            'absent signature': lambda g: g.issue(8, declaration(signature='connection reset')),
-            'other test': lambda g: g.issue(8, declaration(test='TestOther') + ' TestFlaky'),
-            'prose only': lambda g: g.issue(8, 'TestFlaky might be flaky?'),
-            'other repository': lambda g: g.issue(8, declaration(), repository='someone/fork'),
-        }
-        for label, arrange in cases.items():
-            with self.subTest(label=label):
-                self.github = CIGitHub()
-                self.github.failed(9, 2, 3)
-                arrange(self.github)
-                observation = {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)}
-                result = ci.classify_current(self.github, self.plan(), observation)
-                self.assertEqual((result['status'], result['outcome'], result['classifications']),
-                                 ('failed', 'failure', []))
-                if label == 'other repository':
-                    self.assertRegex(result['rejected'][0]['reason'], 'canonical issue in the PR repository')
-
-    def test_only_a_trusted_earlier_declaration_is_learned(self):
-        # The PR adds TestNewFeature and it really fails; a declaration must not waive it.
-        lines = ['=== RUN   TestNewFeature', '    feature_test.go:9: got 1 want 2', '--- FAIL: TestNewFeature (0.01s)',
-                 'FAIL', 'exit status 1']
-        body = declaration(test='TestNewFeature', signature='got 1 want 2')
-        cases = {
-            'PR author, even as a member': ({'user': {'id': AUTHOR, 'login': 'contributor'}}, None, 'failed'),
-            'outsider': ({'user': {'id': 77, 'login': 'outsider'}, 'association': 'NONE'}, None, 'failed'),
-            'contributor association': ({'user': {'id': 77, 'login': 'outsider'}, 'association': 'CONTRIBUTOR'},
-                                        None, 'failed'),
-            'opened after the run': ({'created': '2026-11-26T12:30:00Z'}, None, 'failed'),
-            'no creation time': ({'created': None}, None, 'failed'),
-            'maintainer before the run': ({}, None, 'success'),
-            'configured personal account': ({'user': {'id': 77, 'login': 'personal'}, 'association': 'NONE'},
-                                            [{'host': 'github.com', 'id': 77}], 'success'),
-        }
-        for label, (issue, accounts, status) in cases.items():
-            with self.subTest(label=label):
-                self.github = CIGitHub()
-                self.github.failed(9, 2, 3, lines=lines)
-                self.github.issue(77, body, **issue)
-                plan = self.plan(**({'accounts': accounts} if accounts else {}))
-                result = ci.classify_current(self.github, plan, {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)})
-                self.assertEqual(result['status'], status)
-                self.assertEqual(self.github.calls['issues'], 1 if status == 'success' else 0,
-                                 'an untrusted declaration is never even verified')
-        # Without the PR author's identity nothing is learned, and the check stays failed.
-        self.github = CIGitHub()
-        self.github.failed(9, 2, 3, lines=lines)
-        self.github.issue(77, body)
-        plan = dict(self.plan(), snapshot={})
-        result = ci.classify_current(self.github, plan, {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)})
-        self.assertEqual((result['status'], result['rejected'][0]['reason']),
-                         ('failed', 'PR author identity unavailable for flake learning'))
-        self.assertEqual(self.github.calls['search'], 0)
-
-    def test_one_declared_flake_never_covers_another_failure_in_the_same_step(self):
-        for label, extra in (('undeclared test', ['--- FAIL: TestBroken (0.20s)']),
-                             ('unknown diagnostic', ['panic: nil pointer dereference'])):
-            with self.subTest(label=label):
-                self.github = CIGitHub()
-                self.github.failed(9, 2, 3, lines=['=== RUN   TestFlaky', '    client.go:17: intermittent gateway timeout',
-                                                   '--- FAIL: TestFlaky (0.10s)', *extra, 'FAIL', 'exit status 1'])
-                self.github.issue(8, declaration())
-                result = ci.classify_current(self.github, self.plan(), {'head': HEAD,
-                                                                        'checks': copy.deepcopy(self.github.checks)})
-                self.assertEqual(result['status'], 'failed')
-                self.assertEqual([item['check_id'] for item in result['rejected']], ['9'])
-
-    def test_unavailable_evidence_fails_only_its_own_check(self):
-        for missing in ('logs', 'search'):
-            with self.subTest(missing=missing):
-                self.github = CIGitHub()
-                self.github.failed(9, 2, 3)
-                self.github.issue(8, declaration())
-                self.github.unavailable.add(missing)
-                result = ci.classify_current(self.github, self.plan(), {'head': HEAD,
-                                                                        'checks': copy.deepcopy(self.github.checks)})
-                self.assertEqual((result['status'], [r['check_id'] for r in result['rejected']]), ('failed', ['9']))
-        # Two failed checks: one with verified evidence, one whose logs expired.
-        self.github = CIGitHub()
-        self.github.failed(9, 2, 3)
-        self.github.failed(10, 4, 5)
-        del self.github.logs[('4', '5', 1)]
-        self.github.issue(8, declaration())
-        result = ci.classify_current(self.github, self.plan(), {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)})
-        self.assertEqual(result['status'], 'failed')
-        self.assertEqual([proof['check_id'] for proof in result['classifications']], ['9'])
-        self.assertEqual([item['check_id'] for item in result['rejected']], ['10'])
-        self.assertRegex(result['rejected'][0]['reason'], 'expired')
-
-    def test_configured_candidates_for_other_checks_are_reported_not_trusted(self):
-        self.github.failed(9, 2, 3)
-        stale = {'check_id': '99', 'run_id': '7', 'job_id': '8', 'attempt': 1, 'kind': 'flake', 'workflow': WORKFLOW,
-                 'job': 'Test', 'test': 'TestFlaky', 'signature': 'x', 'issue': 'https://github.com/owner/repo/issues/8'}
-        result = ci.classify_current(self.github, self.plan({'classifications': [stale]}),
-                                     {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)})
-        self.assertEqual(result['status'], 'failed')
-        self.assertEqual(result['rejected'][0], {'check_id': '99',
-                                                 'reason': 'classification names no failed check of this observation'})
-
-    def test_unconfigured_fixture_routes_fail_loudly(self):
-        self.github.failed(9, 2, 3)
-        def unconfigured(path, key=None):
-            raise AssertionError('unconfigured fixture route: pages ' + path)
-        self.github.pages = unconfigured  # Never swallowed as unavailable evidence, and no live fallback.
-        with self.assertRaisesRegex(AssertionError, 'unconfigured fixture route'):
-            ci.classify_current(self.github, self.plan(), {'head': HEAD, 'checks': copy.deepcopy(self.github.checks)})
 
     def test_observation_records_the_outcome_for_readiness(self):
         self.github.failed(9, 2, 3)
@@ -879,67 +571,7 @@ class Observation(unittest.TestCase):
         self.assertEqual(readiness['status'], 'success')
         self.assertEqual(self.registry().page(PR['repository'])['total'], before)
 
-    def test_history_never_stands_in_for_missing_or_mismatched_evidence(self):
-        cases = {
-            'no issue': lambda: None,
-            'prose only': lambda: self.github.issue(8, 'TestFlaky `intermittent gateway timeout` happens'),
-            'denied': lambda: self.github.issue(8, '```dk-flaky\n' + json.dumps(
-                {'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky',
-                 'signature': 'intermittent gateway timeout', 'flaky': False}) + '\n```\n'),
-            'other signature': lambda: self.unaffirmed(signature='connection reset'),
-            'untrusted author': lambda: (self.unaffirmed(), self.github.issues[8].update(
-                author_association='NONE', user={'id': 77, 'login': 'outsider'})),
-            'declared after the run': lambda: (self.unaffirmed(), self.github.issues[8].update(
-                created_at='2026-11-27T00:00:00Z')),
-        }
-        for label, arrange in cases.items():
-            with self.subTest(label=label):
-                self.setUp()
-                arrange()
-                self.history()
-                result = self.observe(self.plan(self.direct(), run='pr_other', pr=OTHER_PR), 'poll-3', 1002.0,
-                                      self.ledger_for(OTHER_PR, 'pr_other'))
-                self.assertEqual((result['status'], result['classifications']), ('failed', []))
 
-    def test_unavailable_or_changed_history_leaves_the_failure(self):
-        cases = {
-            'pass logs expired': lambda g: g.unavailable.add('job_logs'),
-            'pass attempt changed': lambda g: g.attempts[(2, 2)].update(head_sha='c' * 40),
-            'failure logs expired': lambda g: g.logs.pop(('2', '3', 1)),
-        }
-        for label, arrange in cases.items():
-            with self.subTest(label=label):
-                self.setUp()
-                self.unaffirmed()
-                self.history()
-                arrange(self.github)
-                result = self.observe(self.plan(self.direct(), run='pr_other', pr=OTHER_PR), 'poll-3', 1002.0,
-                                      self.ledger_for(OTHER_PR, 'pr_other'))
-                self.assertEqual((result['status'], result['classifications']), ('failed', []))
-                self.assertEqual([item['check_id'] for item in result['rejected']], ['29'])
-        # Without the shared registry (an older caller) history is unavailable, never assumed.
-        with self.assertRaisesRegex(ValueError, 'without the shared registry'):
-            ci._verify_history(self.github, PR, {'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky',
-                                                 'signature': 'x', 'history': {}}, None)
-
-    def test_history_needs_a_later_pass_at_the_same_commit(self):
-        self.unaffirmed()
-        self.github.failed(9, 2, 3)
-        self.observe(self.plan(self.direct()), 'poll-1', 1000.0)
-        # A pass at another head, and a pass completed before the failure, are no history.
-        self.github.checks = []
-        self.github.passed(19, 2, 4, attempt=2, head='c' * 40)
-        self.github.passed(20, 7, 8, attempt=1, completed='2026-11-26T11:00:00Z')
-        result = self.observe(self.plan(self.direct()), 'poll-2', 1001.0)
-        self.assertEqual(result['registry'], {'recorded': 1, 'gaps': [{'check_id': '19', 'reason':
-                                              'successful job does not bind the exact head and attempt'}]})
-        self.assertIsNone(self.registry().history(PR['repository'], {'workflow': WORKFLOW, 'job': 'Test',
-                                                                     'test': 'TestFlaky'},
-                                                  'intermittent gateway timeout'))
-        # Recorded passes are read once per exact attempt.
-        reads = self.github.calls['job_logs']
-        self.observe(self.plan(self.direct()), 'poll-3', 1002.0)
-        self.assertEqual(self.github.calls['job_logs'], reads)
 
     def test_a_successful_attempt_that_names_no_saved_failure_is_read_once(self):
         self.github.failed(9, 2, 3)
@@ -1287,71 +919,11 @@ class InstalledRouting(Helpers):
                     self.entry('dk-ci-approve', *arguments)
         self.assertEqual((self.writes(), self.native), (0, Counter()))
 
-    def test_the_merge_bridge_routes_inside_the_package(self):
-        both = {'merge': grant('m'), 'approve_fork_ci': grant('f')}
-        self.assertEqual(entry_preset('dk-pr-publish', both), 'merge')
-        self.assertEqual(entry_preset('dk-ci-approve', {'approve_fork_ci': grant('f')}), 'fork-ci')
-        for entry, authorizations, message in (
-                ('dk-pr-publish', {'approve_fork_ci': grant('f')}, 'belongs to cf-workflows:dk-ci-approve'),
-                ('dk-pr-publish', {**both, 'push': grant('p')}, 'separate invocations'),
-                ('dk-pr-review-post', {'approve_fork_ci': grant('f'), 'post_findings': grant('p')},
-                 'belongs to cf-workflows:dk-ci-approve')):
-            with self.subTest(entry=entry, actions=sorted(authorizations)):
-                with self.assertRaisesRegex(ValueError, re.escape(message)):
-                    entry_preset(entry, authorizations)
-
 
 # -- Flaky-test discovery -------------------------------------------------------------------------------
 
 def git(repo, *args):
     return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, text=True).stdout
-
-
-class FlakeGitHub:
-    """Failed run listing, attempt jobs, failed-step logs and open issues; anything else fails and is counted."""
-
-    def __init__(self):
-        self.calls = Counter()
-        self.runs, self.jobs, self.logs, self.issues = [], {}, {}, []
-        self.broken = set()
-
-    def run(self, ident, jobs, attempt=1):
-        self.runs.append({'id': ident, 'run_attempt': attempt, 'head_sha': 'f' * 40, 'path': WORKFLOW + '@refs/heads/main'})
-        self.jobs[(ident, attempt)] = [{'id': job, 'name': 'Test', 'conclusion': 'failure'} for job, _ in jobs]
-        for job, lines in jobs:
-            if lines is not None:
-                self.logs[(str(ident), str(job), attempt)] = '\n'.join('Test\tTests\t' + line for line in lines)
-
-    def request(self, method, path, payload=None):
-        self.calls['request'] += 1
-        # Every route must also pass the installed gh transport's route check (no percent-encoding).
-        with patch('prfix.capture.run', return_value=b'{}'):
-            capture.GitHub(Path.cwd())._request(method, path)
-        if 'listing' in self.broken:
-            raise ConnectionError('listing failed')
-        match = re.fullmatch(r'repos/owner/repo/actions/runs\?status=failure&created=>=\d{4}-\d\d-\d\d'
-                             r'&per_page=100&page=(\d+)', path)
-        if method == 'GET' and match:
-            self.calls['runs'] += 1
-            page = int(match[1])
-            return {'total_count': len(self.runs), 'workflow_runs': copy.deepcopy(self.runs[(page - 1) * 100:page * 100])}
-        match = re.fullmatch(r'repos/owner/repo/actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100', path)
-        if method == 'GET' and match:
-            self.calls['jobs'] += 1
-            jobs = self.jobs[(int(match[1]), int(match[2]))]
-            return {'total_count': len(jobs), 'jobs': copy.deepcopy(jobs)}
-        match = re.fullmatch(r'repos/owner/repo/issues\?state=open&per_page=100&page=(\d+)', path)
-        if method == 'GET' and match:
-            self.calls['issues'] += 1
-            page = int(match[1])
-            return copy.deepcopy(self.issues[(page - 1) * 100:page * 100])
-        raise AssertionError(f'unconfigured fixture route: {method} {path}')
-
-    def failure_logs(self, target, run, job, attempt):
-        self.calls['logs'] += 1
-        if target['repository'] != 'github.com/owner/repo' or (run, job, attempt) not in self.logs:
-            raise OSError('failed-step logs expired')
-        return self.logs[(run, job, attempt)]
 
 
 FLAKY = ['=== RUN   TestFlaky', '    client.go:17: intermittent gateway timeout', '--- FAIL: TestFlaky (0.10s)']
@@ -1374,7 +946,7 @@ def report(**overrides):
     return session(write)
 
 
-class FlakeDiscovery(unittest.TestCase):
+class FlakeFixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='cfw ci flakes ')
         self.addCleanup(temp.cleanup)
@@ -1403,6 +975,8 @@ class FlakeDiscovery(unittest.TestCase):
         self.assertEqual(git(self.repo, 'status', '--porcelain'), '?? AGENTS.md\n', 'nothing written')
         return result
 
+
+class FlakeDiscovery(FlakeFixture):
     def test_linked_and_candidate_contexts_come_only_from_verified_evidence(self):
         result = self.inspect(report())
         self.assertEqual((result['status'], result['covered'], result['waives'], result['authority']),
@@ -1420,44 +994,6 @@ class FlakeDiscovery(unittest.TestCase):
         self.assertEqual(observed['TestFlaky'], ['31:1:301:TestFlaky', '32:2:303:TestFlaky'])
         self.assertEqual(self.engine.sessions['inspect'], 1)
 
-    def test_the_session_cannot_link_drop_or_invent_evidence(self):
-        cases = {
-            'links a candidate': {'tests': lambda tests: [dict(t, status='linked', issue='https://github.com/owner/repo/issues/8')
-                                                          for t in tests]},
-            'unlinks a flake': {'tests': lambda tests: [{**{k: v for k, v in t.items() if k != 'issue'},
-                                                         'status': 'candidate'} for t in tests]},
-            'drops a context': {'tests': lambda tests: tests[:1]},
-            'invents a test': {'tests': lambda tests: tests + [dict(tests[0], test='TestInvented')]},
-            'cites another observation': {'tests': lambda tests: [dict(t, observations=['99:1:1:' + t['test']])
-                                                                  for t in tests]},
-            'test as an object': {'tests': lambda tests: [dict(t, test={'name': t['test']}) for t in tests]},
-            'observation as an array': {'tests': lambda tests: [dict(t, observations=[t['observations']])
-                                                                for t in tests]},
-            'issue as an object': {'tests': lambda tests: [dict(t, issue={'url': t['issue']}) if t.get('issue') else t
-                                                           for t in tests]},
-        }
-        for label, overrides in cases.items():
-            with self.subTest(label=label):
-                self.engine = Engine()
-                result = self.inspect(report(**overrides))
-                self.assertEqual((result['status'], result['tests']), ('incomplete', []))
-                self.assertTrue(result['blockers'])
-
-    def test_limits_targets_and_gaps_are_reported_never_coverage(self):
-        self.github.issues.append({'number': 10, 'state': 'open', 'title': 'Docs', 'body': 'Unrelated.',
-                                   'html_url': 'https://github.com/owner/repo/issues/10'})
-        result = self.inspect(report(), options={'max_runs': 1, 'max_issues': 1})
-        self.assertEqual((result['complete'], result['covered'], result['limits_reached']),
-                         (True, False, ['max_runs', 'max_issues']))
-        self.assertEqual(result['evidence']['runs'], 1)
-        self.engine = Engine()
-        self.github.run(33, [(304, None), (305, ['Error: compiler failed'])])
-        result = self.inspect(report(), targets=[{'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky',
-                                                  'signature': 'intermittent gateway timeout'}])
-        self.assertEqual([item['test'] for item in result['tests']], ['TestFlaky'])
-        self.assertFalse(result['covered'])
-        self.assertTrue(any('logs unavailable' in gap for gap in result['gaps']))
-        self.assertTrue(any('no named failed test' in gap for gap in result['gaps']))
 
     def test_failed_reads_block_and_quiet_history_needs_no_session(self):
         self.github.broken.add('listing')
@@ -1469,26 +1005,6 @@ class FlakeDiscovery(unittest.TestCase):
         self.assertEqual((result['status'], result['tests'], result['covered']), ('complete', [], True))
         self.assertEqual(self.transport.calls['native_session'], 0)
 
-    def test_an_unobserved_signature_stays_reported_beside_a_linked_sibling(self):
-        from prfix import flakes as installed
-        self.github.issues[0]['body'] += declaration(signature='never logged')
-        target = {'owner': 'owner', 'name': 'repo', 'repository': 'github.com/owner/repo'}
-        options = {key: {'value': value} for key, value in installed.OPTIONS.items()}
-        for module in (ci_flakes, installed):
-            with self.subTest(module=module.__name__):
-                found = module.collect(self.github, target, options, 1_700_000_000.0)
-                [flaky] = [item for item in found['tests'] if item['test'] == 'TestFlaky']
-                self.assertEqual([link['signature'] for link in flaky['links']], ['intermittent gateway timeout'])
-                self.assertIn(('TestFlaky', 'never logged'),
-                              [(item['test'], item['signature']) for item in found['declared_unobserved']])
-
-    def test_deeply_nested_declaration_is_ignored_as_malformed(self):
-        from prfix import flakes as installed
-        nested = '```dk-flaky\n' + '[' * 100000 + ']' * 100000 + '\n```\n'
-        issue = {'number': 8, 'title': 'Flaky', 'body': nested + declaration()}
-        for module in (ci_flakes, installed):
-            with self.subTest(module=module.__name__):
-                self.assertEqual([item['test'] for item in module.declarations(issue)], ['TestFlaky'])
 
     def test_the_entry_has_no_authority(self):
         result = self.inspect(request={'repository': 'github.com/owner/repo', 'instructions': 'Scan.',
@@ -1499,7 +1015,7 @@ class FlakeDiscovery(unittest.TestCase):
         self.assertEqual((self.github.calls, self.transport.calls), (Counter(), Counter()))
 
 
-class InstalledFlakes(FlakeDiscovery):
+class InstalledFlakes(FlakeFixture):
     """helpers/prfix/flakes.py through the action-v1 entry point, the way workflows/flakes.yml calls it."""
 
     NAMES = ('PAGE', 'MAX_PAGES', 'NAMED_FAILURE', 'TIMESTAMP', 'DECLARATION', 'CONTEXT', 'MAX_CONTEXTS', 'Incomplete',
@@ -1587,17 +1103,11 @@ class InstalledFlakes(FlakeDiscovery):
         self.assertEqual(self.native, 1)
 
     def test_installed_report_cannot_link_drop_or_invent_evidence(self):
-        cases = {
-            'links a candidate': lambda tests: [dict(t, status='linked', issue='https://github.com/owner/repo/issues/8')
-                                                for t in tests],
-            'drops a context': lambda tests: tests[:1],
-            'invents a test': lambda tests: tests + [dict(tests[0], test='TestInvented')],
-        }
-        for label, change in cases.items():
-            with self.subTest(label=label):
-                _, result = self.run_workflow(self.written(tests=change))
-                self.assertEqual((result['status'], result['tests']), ('incomplete', []))
-                self.assertTrue(result['blockers'])
+        # One actual action-boundary failure proves rule errors propagate. The
+        # library and installed rule share all field permutations in unit tests.
+        _, result = self.run_workflow(self.written(tests=lambda tests: tests[:1]))
+        self.assertEqual((result['status'], result['tests']), ('incomplete', []))
+        self.assertTrue(result['blockers'])
 
     def test_installed_failed_reads_block_and_quiet_history_runs_no_session(self):
         self.github.broken.add('listing')

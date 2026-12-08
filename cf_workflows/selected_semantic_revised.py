@@ -119,12 +119,17 @@ def _request_ids(transport,association):
     [validator,question]=association['previous_semantic']['slots']
     gate=association['answered_gate']['value']
     request=initial['admission']['request_id']
+    _check_original_request(request,validator,question,gate)
+    revision._profile(transport,transport._selected_prepared['prepared'])
+    return request,transport._selected_structural['admission']['request_id']
+
+
+def _check_original_request(request,validator,question,gate):
+    """Join compiler, validator and question identities after their readers authenticate them."""
     _require(validator['application_request']==request and question['application_request']==request and
         validator['session']['intent']['inputs']['input']['assignment']['request_id']==request and
         gate['request_id']==request and gate['request']['request_id']==request,
         'original semantic request differs from original compiler/validator/question')
-    revision._profile(transport,transport._selected_prepared['prepared'])
-    return request,transport._selected_structural['admission']['request_id']
 
 
 def observe_revised_predecessor(transport):
@@ -150,15 +155,20 @@ def observe_revised_predecessor(transport):
     _require(revision._document(transport,association)==value,'original Q1 preparation changed')
     if len(slots)==3:
         plan=_planning(transport);slot=slots[2];session=slot['session']
-        _require(slot['attempted'] and bool(slot['run_id']) and session['purpose']=='validation' and
-            slot['application_request']==plan['application_request'] and
-            session['correlation_key']==plan['correlation'] and value['key']==plan['q1_receipt_key'],
-            'third slot is not the original revised validator')
+        _check_third_slot(slot,plan,value)
         check_inputs(transport,plan['assignment'],session['intent']['inputs'])
     previous,_,_,_,_=revision._previous(transport,association)
     revision._current(transport,previous,end)
     revision._end(transport,end)
     return value,association
+
+
+def _check_third_slot(slot,plan,q1):
+    session=slot['session']
+    _require(slot['attempted'] and bool(slot['run_id']) and session['purpose']=='validation' and
+        slot['application_request']==plan['application_request'] and
+        session['correlation_key']==plan['correlation'] and q1['key']==plan['q1_receipt_key'],
+        'third slot is not the original revised validator')
 
 
 def capture_original_split(transport,ledger,admitted,proposal,request_id,clarifications,split):
@@ -291,6 +301,13 @@ def _committed(transport,plan,validator):
             dict(current.execute('SELECT key,value FROM meta').fetchall())==
             {'suite':admission.SUITE,'kind':acceptance.KIND} and original._rows(current,association)==rows,
             'revised original Ledger/current file differs')
+    _check_committed_rows(rows,plan,validator)
+    _require(original._ledger(transport)[2]==identity,'revised judged units or Ledger changed')
+    return rows
+
+
+def _check_committed_rows(rows,plan,validator):
+    """Check row content separately from the live connection/file agreement."""
     expected={unit['key']:unit for unit in plan['split']['subjects']}
     requires=acceptance.dumps(sorted(expected))
     answers=acceptance.dumps([{name:answer[name] for name in ('gate_id','answer_id','value')}
@@ -308,8 +325,39 @@ def _committed(transport,plan,validator):
     row=rows['assessments'][0]
     admission.fields(row,'revised assessment',('seq','evidence_id','result_ref','units','requires'))
     _require(not expected and row['units']==acceptance.dumps(sorted(unit['key'] for unit in plan['split']['units'])) and
-        row['requires']==requires and original._ledger(transport)[2]==identity,'revised judged units or Ledger changed')
-    return rows
+        row['requires']==requires,'revised judged units or Ledger changed')
+
+
+def _check_plan_record(plan,q1,record):
+    _require(plan['q1_receipt_key']==q1['key'] and plan['proposal_key']==record['key'] and
+        plan['proposal']==record['proposal'] and plan['revision']==record['revision'] and
+        plan['prepared_digest']==record['prepared_digest'],
+        'revised original plan differs from Q1 compiler/source')
+
+
+def _check_plan_assignment(plan,structural,application_request,structural_request,association):
+    """Compare the plan with independently compiled values, without opening its Ledger."""
+    split=plan['split']
+    _require(plan['application_request']==application_request and plan['structural_request']==structural_request and
+        plan['clarifications']==_clarifications(association) and split['units']==acceptance.units(structural) and
+        split['subjects']==split['units'] and split['units'] and split['reused']==[] and
+        set(split['invalidated'])=={unit['identity'] for unit in split['units']} and
+        plan['assignment']==semantic.assignment(structural,application_request,plan['clarifications'],split),
+        'revised original plan differs from Q1 compiler/source')
+
+
+def _check_correlation(plan,task):
+    lifecycle=[{name:answer[name] for name in ('gate_id','evidence_id','answer_id','value')}
+               for answer in plan['clarifications']]
+    _require(plan['application_request']==task['request_id'] and plan['correlation']==
+        'cfg-validation-'+admission.digest({'claim':task['claim'],'answers':lifecycle})[:40],
+        'revised assignment correlation differs')
+
+
+def _check_revised_result(result,task,answers):
+    reference,session_id,verdict=semantic.check_session(result,task,answers)
+    _require(verdict['verdict']=='accepted','revised original validator did not accept')
+    return reference,session_id,verdict
 
 
 def observe(transport,admitted=None,projection=None):
@@ -323,27 +371,16 @@ def observe(transport,admitted=None,projection=None):
     record=copy.deepcopy(transport._selected_record);structural=copy.deepcopy(transport._selected_structural)
     application_request,structural_request=_request_ids(transport,association)
     split=plan['split'];admission.fields(split,'revised captured split',('units','reused','subjects','invalidated'))
-    _require(plan['q1_receipt_key']==q1['key'] and plan['proposal_key']==record['key'] and
-        plan['proposal']==record['proposal'] and plan['revision']==record['revision'] and
-        plan['prepared_digest']==record['prepared_digest'] and plan['ledger']==str(original._ledger(transport)[1]) and
-        plan['application_request']==application_request and plan['structural_request']==structural_request and
-        plan['clarifications']==_clarifications(association) and split['units']==acceptance.units(structural) and
-        split['subjects']==split['units'] and split['units'] and split['reused']==[] and
-        set(split['invalidated'])=={unit['identity'] for unit in split['units']} and
-        plan['assignment']==semantic.assignment(structural,application_request,plan['clarifications'],split),
-        'revised original plan differs from Q1 compiler/source')
+    _check_plan_record(plan,q1,record)
+    _require(plan['ledger']==str(original._ledger(transport)[1]),'revised original plan differs from Q1 compiler/source')
+    _check_plan_assignment(plan,structural,application_request,structural_request,association)
     task=plan['assignment'];slot=slots[2]
-    lifecycle=[{name:answer[name] for name in ('gate_id','evidence_id','answer_id','value')}
-               for answer in plan['clarifications']]
-    _require(plan['application_request']==task['request_id'] and plan['correlation']==
-        'cfg-validation-'+admission.digest({'claim':task['claim'],'answers':lifecycle})[:40],
-        'revised assignment correlation differs')
+    _check_correlation(plan,task)
     receipt=transport._receipt(slot)
     _require(receipt['proposal_key']==record['key'],'third validator belongs to another proposal')
     check_inputs(transport,task,slot['session']['intent']['inputs'])
     result=SemanticTransport._validator_result(transport,task,slot['session'],receipt['pure_report'],{'run_id':slot['run_id']})
-    reference,session_id,verdict=semantic.check_session(result,task,{answer['answer_id'] for answer in plan['clarifications']})
-    _require(verdict['verdict']=='accepted','revised original validator did not accept')
+    reference,session_id,verdict=_check_revised_result(result,task,{answer['answer_id'] for answer in plan['clarifications']})
     validator={'role':task['role'],'definition_sha256':task['definition_sha256'],'agent':task['agent'],
         'session_id':session_id,'result_ref':reference,'claim':task['claim']}
     outcome=semantic.outcome(structural,plan['proposal'],task['request_id'],verdict,plan['clarifications'],validator,split=split)

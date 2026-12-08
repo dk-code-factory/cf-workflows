@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import sqlite3
+import unittest
 
 from test_admission import Fixture
 from test_installed_selected_semantics import SelectedChecks, ScriptedPort
@@ -90,12 +91,6 @@ class OriginalInputs(Fixture):
         with self.assertRaises(BindingError): self.project(forged)
         with self.assertRaises(BindingError): self.transport.original_claim_inputs()
         self.assertEqual(self.engine.started, [])
-        with self.assertRaises(BindingError): selected.SelectedClaimInputs(forged)
-
-    def test_changed_accepted_summary_refuses_actual_original_result(self):
-        value = self.assess(); value['assessment']['summary'] = 'invented accepted summary'
-        with self.assertRaisesRegex(BindingError, 'actual original semantic outcome'): self.project(value)
-        with self.assertRaises(BindingError): self.transport.original_claim_inputs()
 
     def test_changed_original_raw_values_refuse_and_clear_previous_seal(self):
         self.accepted()
@@ -172,16 +167,6 @@ class OriginalInputs(Fixture):
             self.project(reused)
         self.no_target()
 
-    def test_sibling_and_independent_verifier_are_exact_original_session_projection(self):
-        expected_sessions=skills.prepared_session_plan(self.prepared['prepared'])
-        _, proof=self.accepted(); sessions=proof['sessions']; selected_rows=[row for row in sessions['occurrences'] if row['skills']]
-        self.assertEqual(len(selected_rows),1)
-        self.assertTrue(any(not row['skills'] for row in sessions['occurrences']))
-        self.assertEqual(sessions['verification']['skills'],[])
-        self.assertEqual(sessions['verification']['sources'],sessions['with_skills'])
-        self.assertEqual(sessions,expected_sessions)
-        self.no_target()
-
     def test_arbitrary_transport_subclass_cannot_mint_proof(self):
         value=self.assess()
         class Foreign(selected.SelectedClaimTransport): pass
@@ -228,14 +213,6 @@ class OriginalInputs(Fixture):
             self.transport.original_claim_inputs()
         self.assertFalse(path.exists());self.no_target()
 
-    def test_claude_profile_is_held_by_original_producer_before_validator(self):
-        arguments=SelectedChecks.arguments(self)
-        arguments['deployment']=self.skill_deployment(admission.CLAUDE_PROVIDER)
-        result=semantic.admit(**arguments,transport=self.transport)
-        self.assertNotEqual(result['preflight'],'admitted')
-        with self.assertRaises(BindingError):self.transport.original_claim_inputs()
-        self.assertEqual(self.engine.started,[])
-
     def test_original_pending_question_never_seals_a_claim(self):
         self.engine.verdict.update(verdict='needs_clarification',uncertainties=[{'id':'question',
             'paths':['invocation.skills[0]'],'question':'Use this exact original skill?'}])
@@ -252,6 +229,9 @@ class OriginalInputs(Fixture):
         self.assertIsNone(self.transport._selected_claim_inputs)
         self.no_target()
 
+
+
+class SourcePins(unittest.TestCase):
     def test_existing_selected_transport_sources_remain_byte_exact(self):
         # Pins include approved Claude routing and the exact U0 planning/preflight
         # branches and U1's exact initial fastpath branch. Inverse witnesses

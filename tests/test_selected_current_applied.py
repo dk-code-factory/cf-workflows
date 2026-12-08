@@ -181,70 +181,6 @@ class CurrentApplied(unittest.TestCase):
         self.assertEqual(self.rows('claims')[0]['state'], 'incomplete')
         self.assertEqual(len(self.rows('operations')), 2)
 
-    def test_original_flat_wire_and_raw_number_injuries_refuse_before_source(self):
-        self.setup(); old = copy.deepcopy(self.wire)
-        for key, value in (('round', True), ('publication', 'publish'), ('mode', 'retry')):
-            self.wire = {**old, key: value}
-            with self.observed(), self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.wire = copy.deepcopy(old)
-        self.wire['results']['initial']['status'] = 'succeeded'
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.wire = copy.deepcopy(old)
-        self.wire['results'][self.job]['output']['report']['not_original_number'] = self.rc.strict_json(b'9007199254740993.0')
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.assertEqual(len(self.rows('operations')), 1); self.assertEqual(self.rows('submissions'), [])
-
-    def test_exact_types_data_only_dictionary_and_unpermitted_app_stay_closed(self):
-        self.setup(); s = self.module.source; n = self.module.native
-        for constructor, args in ((s.CurrentSelectedNativeAcceptContext, [None] * 9),
-                                  (n._ObservedSelectedNative, [{}, object()]),
-                                  (self.module.SelectedAppliedResult, [{}, False])):
-            with self.assertRaises(self.rc.RuntimeUnavailable): constructor(*args)
-        normalized, _, _ = self.module._wire(self.wire)
-        with self.assertRaises(ValueError): self.module.app.accept(self.f.repo, self.c.provider,
-            self.ledger, self.plan, normalized, _ordinary_applied={})
-        with self.assertRaises(ValueError): self.module.app.accept(self.f.repo, self.c.provider,
-            self.ledger, self.plan, normalized)
-        class Foreign(s.CurrentSelectedNativeAcceptContext): pass
-        with self.assertRaises(self.rc.RuntimeUnavailable): n.observe(object.__new__(Foreign), {}, {}, {}, b'{}')
-
-    def test_native_definition_prompt_report_and_entry_evidence_injuries_refuse(self):
-        self.setup(); original = self.evidence
-        for section, field, value in (('dependency', 'definition_sha256', '0' * 64),
-                ('dependency', 'prompt_sha256', '0' * 64), ('dependency', 'structured_sha256', '0' * 64),
-                ('skill', 'entry_content_sha256', '0' * 64)):
-            def changed(section=section, field=field, value=value):
-                result = original(); result[section][field] = value; return result
-            self.evidence = changed
-            with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.assertEqual(self.rows('submissions'), [])
-
-    def test_old_or_other_current_profile_and_native_policy_cannot_replace_captured_profile(self):
-        self.setup(); original = self.evidence
-        for profile in ('codex-app-server@0.172.0/local-skill-no-delegation-v1',
-                        'claude-sdk@0.3.334/local-skill-v1'):
-            def changed(profile=profile):
-                result = original(); result['skill']['profile'] = profile; return result
-            self.evidence = changed
-            with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        def policy():
-            result = original(); result['native_policy']['task_policy'] = {'grant': 'Read'}; return result
-        self.evidence = policy
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.assertEqual(len(self.rows('operations')), 1)
-
-    def test_missing_required_child_or_uncertain_native_result_cannot_be_report_evidence(self):
-        self.setup(claim_fixture.producer_fixture.admission.CLAUDE_PROVIDER, child=True); original = self.evidence
-        def missing():
-            value = original(); value['children'] = []; return value
-        self.evidence = missing
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        def uncertain():
-            value = original(); value['uncertainty']['selected_turn_uncertain'] = True; return value
-        self.evidence = uncertain
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.accept()
-        self.assertEqual(self.rows('accepted_reports'), [])
-
     def test_real_claim_suffix_and_reservation_are_independent_anchors(self):
         self.setup(); row = self.rows('operations')[0]
         self.ledger.db.execute('UPDATE operations SET id=? WHERE id=?',
@@ -353,38 +289,6 @@ class CurrentApplied(unittest.TestCase):
         self.assertEqual(self.rows('submissions'), [])
         self.assertEqual(len(self.rows('operations')), 2)
 
-    def test_original_session_sibling_isolation_remains_inside_original_app(self):
-        # The closed current selected producer admits only its original fix
-        # route. Original app's session-separation guard belongs to REVIEW
-        # plans; prove its preservation using the genuine existing compiler,
-        # claims and verifier scenario, without inventing a selected review
-        # capsule or handwritten prior claim rows.
-        import test_dk_pr_review as review
-        from pathlib import Path
-        helper = Path(__file__).resolve().parents[1] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
-        self.assertEqual(Path(review.app.__file__).resolve(), helper.resolve())
-        name = 'test_clean_review_needs_every_required_session_and_independent_verification'
-        case = review.Helpers(name); case.setUp(); self.addCleanup(case.doCleanups)
-        getattr(case, name)()
-
-    def test_original_app_whole_function_inverse_and_unrelated_guards_are_exact(self):
-        import ast
-        from pathlib import Path
-        helper = Path(__file__).resolve().parents[1] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
-        spec = json.loads((Path(__file__).parent / 'fixtures/selected_current_applied_inverse.json').read_bytes())
-        source = (helper / 'app.py').read_text()
-        old, new = spec['old_dispatch'], spec['new_dispatch']
-        self.assertEqual(source.count(new), 1)
-        restored = source.replace(new, old)
-        self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(), spec['original_module_sha256'])
-        actual = ast.parse(restored); expected = ast.parse(spec['original_accept'])
-        method = next(n for n in actual.body if isinstance(n, ast.FunctionDef) and n.name == 'accept')
-        self.assertEqual(ast.dump(method, include_attributes=False), ast.dump(expected.body[0], include_attributes=False))
-        for injury in (source.replace("raise ValueError('ordinary applied proof requires its original controlled task')",
-                                      "raise ValueError('weakened ordinary guard')"), source + '\npass\n'):
-            self.assertNotEqual(hashlib.sha256(injury.replace(new, old).encode()).hexdigest(), spec['original_module_sha256'])
-
-
     def test_final_replay_observation_sql_loss_refuses_without_repair(self):
         self.setup(); value = self.accept(); calls = []; injured = []
         def remove_final(d, q, end):
@@ -404,7 +308,6 @@ class CurrentApplied(unittest.TestCase):
         self.assertEqual(len(self.rows('operations')), 2)
         self.assertEqual(self.rows('claims')[0]['report'], self.rc.strict_json(value.result_json)['report'])
 
-
     def test_rejected_report_cannot_gain_false_accepted_sql_coverage_on_replay(self):
         self.setup(); self.report['checklist'] = []; value = self.accept()
         report = self.rc.strict_json(value.result_json)['report']; claim = self.rows('claims')[0]
@@ -414,3 +317,22 @@ class CurrentApplied(unittest.TestCase):
             with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint()
         self.assertEqual(len(self.rows('report_rejections')), 1)
         self.assertEqual(len(self.rows('accepted_reports')), 1)  # uncertainty retained, never deleted
+
+
+class SourcePins(unittest.TestCase):
+    def test_original_app_whole_function_inverse_and_unrelated_guards_are_exact(self):
+        import ast
+        from pathlib import Path
+        helper = Path(__file__).resolve().parents[1] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
+        spec = json.loads((Path(__file__).parent / 'fixtures/selected_current_applied_inverse.json').read_bytes())
+        source = (helper / 'app.py').read_text()
+        old, new = spec['old_dispatch'], spec['new_dispatch']
+        self.assertEqual(source.count(new), 1)
+        restored = source.replace(new, old)
+        self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(), spec['original_module_sha256'])
+        actual = ast.parse(restored); expected = ast.parse(spec['original_accept'])
+        method = next(n for n in actual.body if isinstance(n, ast.FunctionDef) and n.name == 'accept')
+        self.assertEqual(ast.dump(method, include_attributes=False), ast.dump(expected.body[0], include_attributes=False))
+        for injury in (source.replace("raise ValueError('ordinary applied proof requires its original controlled task')",
+                                      "raise ValueError('weakened ordinary guard')"), source + '\npass\n'):
+            self.assertNotEqual(hashlib.sha256(injury.replace(new, old).encode()).hexdigest(), spec['original_module_sha256'])

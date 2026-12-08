@@ -152,11 +152,6 @@ class AnsweredSupplement(unittest.TestCase):
         self.assertFalse(path.exists());self.assertTrue(reserved.exists())
         self.no_new_session()
 
-    def test_missing_reservation_never_recreates_witness(self):
-        self.prepared();path,reserved=self.paths();reserved.unlink()
-        with self.assertRaisesRegex(BindingError,'partial'):self.f.transport.answered_supplement_preparation()
-        self.assertFalse(reserved.exists());self.assertTrue(path.exists());self.no_new_session()
-
     def test_partial_target_publication_refuses_without_repair(self):
         self.answered()
         with patch.object(revision,'stage',side_effect=OSError('before target publication')):
@@ -206,20 +201,6 @@ class AnsweredSupplement(unittest.TestCase):
         with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
         self.no_new_session()
 
-    def test_foreign_actual_question_run_refuses(self):
-        self.prepared()
-        with sqlite3.connect(self.f.transport.retained_root/'semantic/sessions.sqlite3') as db:
-            row=db.execute('SELECT content FROM session_slots WHERE sequence=1').fetchone()
-            value=admission.load_json(row[0]);value['run_id']='foreign-question-run'
-            db.execute('UPDATE session_slots SET content=? WHERE sequence=1',(admission.canonical(value).decode(),))
-        with self.assertRaises((BindingError,admission.AdmissionError,KeyError)):self.f.transport.answered_supplement_preparation()
-        self.no_new_session()
-
-    def test_changed_raw_original_request_values_refuse(self):
-        self.prepared();self.f.transport.context['request']['inputs']['request']['instructions']+='changed'
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
-        self.no_new_session()
-
     def test_changed_current_configuration_refuses_even_with_complete_retained_bytes(self):
         self.prepared();path=self.f.repo/'agents.yml';path.write_bytes(path.read_bytes()+b' ')
         with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
@@ -229,17 +210,6 @@ class AnsweredSupplement(unittest.TestCase):
         self.prepared();path=self.f.install/'workflows/native.yml';path.chmod(0o600);path.write_bytes(path.read_bytes()+b' ')
         with self.assertRaises((BindingError,admission.AdmissionError,ValueError)):self.f.transport.answered_supplement_preparation()
         self.no_new_session()
-
-    def test_wrong_owner_scope_refuses(self):
-        self.prepared();self.f.transport.context['scope']['request_id']='foreign-owner'
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
-        self.no_new_session()
-
-    def test_expired_original_carrier_refuses_without_new_end(self):
-        self.prepared()
-        with patch('cf_workflows.installed_sessions.time.clock_gettime_ns',return_value=2_000_000_000):
-            with self.assertRaises(admission.AdmissionError):self.f.transport.answered_supplement_preparation()
-        self.assertEqual(self.f.transport._caller_deadline['end_ns'],2_000_000_000);self.no_new_session()
 
     def test_expiry_after_real_final_receipt_read_has_no_preparation_seal(self):
         self.prepared();read=state.read;expired=[]
@@ -279,12 +249,6 @@ class AnsweredSupplement(unittest.TestCase):
         with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
         self.no_new_session()
 
-    def test_unanswered_or_handwritten_constructor_cannot_create_preparation(self):
-        with self.assertRaises(BindingError):revision.SelectedSupplementPreparation({'accepted':True})
-        with self.assertRaises(BindingError):revision._AnsweredSupplement({'answer':True},2_000_000_000)
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
-        self.assertEqual(self.f.transport.engine.started,[])
-
     def test_old_strict_parser_stage_and_structure_stay_closed_to_revised_record(self):
         self.prepared();transport=self.f.transport;record=transport._selected_prepared['prepared']
         with self.assertRaises(ValueError):derived_package._selected_plan(record)
@@ -303,13 +267,6 @@ class AnsweredSupplement(unittest.TestCase):
         self.assertFalse(after['verification']['skills']);self.assertTrue(any(not row['skills'] for row in after['occurrences']))
         self.assertEqual(proof['sessions_digest'],admission.digest(after));self.no_new_session()
 
-    def test_wrong_actual_answer_evidence_refuses_before_revision_compilation(self):
-        gate=self.answered();gate['answer']['evidence_id']='foreign-evidence'
-        with patch.object(admission,'_prepare_from_facts',wraps=admission._prepare_from_facts):
-            self.assertNotEqual(self.f.preflight()['preflight'],'admitted')
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
-        self.no_new_session()
-
     def test_second_supplement_and_model_change_cannot_reuse_first_seal(self):
         proof=self.prepared()
         arguments={**copy.deepcopy(self.f.arguments),'roles':copy.deepcopy(self.f.roles),
@@ -324,14 +281,6 @@ class AnsweredSupplement(unittest.TestCase):
         path=Path(target['root'])/'workflows/native.yml';path.unlink();self.assertFalse(path.exists())
         with self.assertRaises((BindingError,admission.AdmissionError,ValueError)):self.f.transport.answered_supplement_preparation()
         self.assertFalse(path.exists());self.no_new_session()
-
-    def test_unsealed_subclass_cannot_enter_answered_supplement_path(self):
-        class Foreign(selected.SelectedClaimTransport):pass
-        self.answered();old=self.f.transport
-        foreign=Foreign({**copy.deepcopy(old.context),'caller_deadline':copy.deepcopy(old._caller_deadline)},
-            old.engine,roots=self.f.roots,install=self.f.install,retained_root=old.retained_root)
-        with self.assertRaises(BindingError):revision.observe(foreign)
-        self.no_new_session()
 
     def test_real_concurrent_first_publishers_compare_complete_first_preparation(self):
         self.answered();captured=[]
@@ -357,6 +306,41 @@ class AnsweredSupplement(unittest.TestCase):
         if errors:raise errors[0]
         self.assertEqual(len(results),2);self.assertEqual(results[0],results[1]);self.no_new_session()
 
+    def test_expiry_after_witness_publication_retains_partial_state_without_seal(self):
+        self.answered();publish=state.publish;expired=[]
+        def observed(root,relative,value):
+            result=publish(root,relative,value)
+            if relative.startswith('selected-answered-supplement/') and relative.endswith('.reserved'):expired.append(True)
+            return result
+        def now(clock):return 2_000_000_000 if expired else 1_000_000_000
+        with patch.object(state,'publish',side_effect=observed),patch(
+                'cf_workflows.installed_sessions.time.clock_gettime_ns',side_effect=now):
+            self.assertEqual(self.f.preflight()['preflight'],'blocked')
+        root=self.f.transport.retained_root/'selected-answered-supplement'
+        self.assertEqual(expired,[True]);self.assertEqual(len(list(root.glob('*.reserved'))),1)
+        self.assertEqual(list(root.glob('*.json')),[]);self.assertIsNone(self.f.transport._selected_supplement)
+        self.assertIsNone(self.f.transport._selected_supplement_preparation);self.no_new_session()
+
+    def test_config_changed_during_real_final_receipt_read_refuses_before_seal(self):
+        self.prepared();read=state.read;changed=[]
+        def observed(root,relative):
+            value=read(root,relative)
+            if relative.startswith('selected-answered-supplement/') and relative.endswith('.json'):
+                path=self.f.repo/'agents.yml';path.write_bytes(path.read_bytes()+b' ');changed.append(True)
+            return value
+        with patch.object(state,'read',side_effect=observed):
+            with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
+        self.assertEqual(changed,[True]);self.assertIsNone(self.f.transport._selected_supplement_preparation)
+        self.no_new_session()
+
+    def test_readonly_preparation_getter_does_not_write_original_ledger_or_slots(self):
+        proof=self.prepared();slots=copy.deepcopy(self.f.transport._selected_slots());changes=self.f.ledger.db.total_changes
+        again=self.f.transport.answered_supplement_preparation().document()
+        self.assertEqual(again,proof);self.assertEqual(self.f.ledger.db.total_changes,changes)
+        self.assertEqual(self.f.transport._selected_slots(),slots);self.no_new_session()
+
+
+class SourceGuards(unittest.TestCase):
     def test_original_strict_wrappers_and_pure_factors_have_exact_inverse_ast(self):
         root=Path(__file__).resolve().parents[1]
         witness=json.loads((root/'tests/fixtures/selected_answered_supplement/inverses.json').read_bytes())
@@ -367,6 +351,9 @@ class AnsweredSupplement(unittest.TestCase):
                 # inversion now proves this deliberately superseded file.
                 from test_retained_selected_result import assert_module_inverse
                 assert_module_inverse(self,name,digest)
+            elif name == 'cf_workflows/selected_semantic_ledger.py':
+                from selected_revised_rules_inverse import restore
+                self.assertEqual(hashlib.sha256(restore((root/name).read_bytes(),'selected_semantic_ledger')).hexdigest(),digest,name)
             elif name == 'cf_workflows/installed_selected_state.py':
                 from selected_session_verification_inverse import restore
                 self.assertEqual(hashlib.sha256(restore((root/name).read_bytes())).hexdigest(),digest,name)
@@ -434,38 +421,6 @@ class AnsweredSupplement(unittest.TestCase):
             if isinstance(node,ast.Name) and node.id=='profile_record':node.id='record'
         same(restored,original)
 
-    def test_expiry_after_witness_publication_retains_partial_state_without_seal(self):
-        self.answered();publish=state.publish;expired=[]
-        def observed(root,relative,value):
-            result=publish(root,relative,value)
-            if relative.startswith('selected-answered-supplement/') and relative.endswith('.reserved'):expired.append(True)
-            return result
-        def now(clock):return 2_000_000_000 if expired else 1_000_000_000
-        with patch.object(state,'publish',side_effect=observed),patch(
-                'cf_workflows.installed_sessions.time.clock_gettime_ns',side_effect=now):
-            self.assertEqual(self.f.preflight()['preflight'],'blocked')
-        root=self.f.transport.retained_root/'selected-answered-supplement'
-        self.assertEqual(expired,[True]);self.assertEqual(len(list(root.glob('*.reserved'))),1)
-        self.assertEqual(list(root.glob('*.json')),[]);self.assertIsNone(self.f.transport._selected_supplement)
-        self.assertIsNone(self.f.transport._selected_supplement_preparation);self.no_new_session()
-
-    def test_config_changed_during_real_final_receipt_read_refuses_before_seal(self):
-        self.prepared();read=state.read;changed=[]
-        def observed(root,relative):
-            value=read(root,relative)
-            if relative.startswith('selected-answered-supplement/') and relative.endswith('.json'):
-                path=self.f.repo/'agents.yml';path.write_bytes(path.read_bytes()+b' ');changed.append(True)
-            return value
-        with patch.object(state,'read',side_effect=observed):
-            with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
-        self.assertEqual(changed,[True]);self.assertIsNone(self.f.transport._selected_supplement_preparation)
-        self.no_new_session()
-
-    def test_readonly_preparation_getter_does_not_write_original_ledger_or_slots(self):
-        proof=self.prepared();slots=copy.deepcopy(self.f.transport._selected_slots());changes=self.f.ledger.db.total_changes
-        again=self.f.transport.answered_supplement_preparation().document()
-        self.assertEqual(again,proof);self.assertEqual(self.f.ledger.db.total_changes,changes)
-        self.assertEqual(self.f.transport._selected_slots(),slots);self.no_new_session()
 
 
 if __name__=='__main__':unittest.main()

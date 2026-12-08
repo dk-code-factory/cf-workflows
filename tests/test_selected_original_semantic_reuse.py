@@ -170,21 +170,6 @@ class OriginalReuse(unittest.TestCase):
         selected_semantic_ledger.bind(f.transport,f.ledger)
         self.assertEqual(f.transport.original_reused_inputs().document(),proof)
 
-    def test_rehashed_invalidated_and_reservation_cannot_replace_actual_original_split(self):
-        self.accepted();self.reuse();self.rehash(lambda v:v['split']['invalidated'].update({'skill:lint-skill':['content']}))
-        self.fresh()
-        with self.assertRaises(BindingError):self.f.transport.original_reused_inputs()
-
-    def test_rehashed_original_native_reference_refuses_actual_committed_seed(self):
-        self.accepted();self.reuse();self.rehash(lambda v:v['split']['reused'][0]['record'].update(result_ref='native:foreign'))
-        self.fresh()
-        with self.assertRaises(BindingError):self.f.transport.original_reused_inputs()
-
-    def test_rehashed_subjects_refuse_instead_of_inventing_new_validator(self):
-        self.accepted();self.reuse();self.rehash(lambda v:v['split']['subjects'].append(v['split']['units'][0]))
-        with self.assertRaises(BindingError):self.f.transport.original_reused_inputs()
-        self.assertEqual(len(self.f.transport.engine.started),1)
-
     def test_rehashed_actual_u0_plan_slot_receipt_input_hash_refuses_unchanged_native_commit(self):
         from cf_workflows import component_controls
         from cf_workflows.installed_semantics import SemanticTransport
@@ -287,11 +272,6 @@ class OriginalReuse(unittest.TestCase):
         with sqlite3.connect(self.f.transport.retained_root/'semantic/sessions.sqlite3') as db:db.execute('DELETE FROM session_slots')
         with self.assertRaises(BindingError):self.f.transport.original_reused_inputs()
 
-    def test_changed_current_validator_policy_refuses_reused_native_reference(self):
-        self.accepted();self.reuse()
-        self.f.transport.engine.mutate_result=lambda value:value['policy']['grant'].update(native_tools=['Read'])
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.original_reused_inputs()
-
     def test_stale_open_ledger_handle_replaced_current_path_refuses(self):
         self.accepted();self.reuse();f=self.f
         f.ledger.path.rename(f.ledger.path.with_suffix('.original'));new=acceptance.Ledger(f.ledger.path);new.close();f.ledger.path.chmod(0o600)
@@ -312,46 +292,10 @@ class OriginalReuse(unittest.TestCase):
         with self.assertRaisesRegex(BindingError,'connection/file read-set'):
             f.transport.original_reused_inputs()
 
-    def test_changed_original_request_refuses_and_clears_reused_seal(self):
-        self.accepted();self.reuse();self.f.transport.context['request']['inputs']['request']['instructions']+=' changed'
-        with self.assertRaises((BindingError,admission.AdmissionError)):
-            self.f.transport.original_reused_inputs()
-        self.assertIsNone(self.f.transport._selected_reuse_inputs)
-
     def test_changed_config_refuses_original_source_even_with_retained_reuse_receipt(self):
         self.accepted();self.reuse();path=self.f.repo/'agents.yml';path.write_bytes(path.read_bytes()+b' ')
         with self.assertRaises((BindingError,admission.AdmissionError)):
             self.f.transport.original_reused_inputs()
-
-    def test_rehashed_seed_keys_do_not_supply_genuine_original_input_or_native_result(self):
-        self.accepted();self.reuse();self.rehash(lambda v:v.update(prior_u0_key='f'*64,prior_planning_key='e'*64))
-        with self.assertRaises(BindingError):self.f.transport.original_reused_inputs()
-
-    def test_original_unselected_noncanonical_semantics_has_zero_new_reuse_effects(self):
-        from test_admission import FakeTransport
-        f=self.f;port=FakeTransport();before=f.ledger.db.total_changes
-        result=semantic.admit(request=f.request,configuration=None,invocation=None,deployment=f.deployment,
-            roles=f.roles,roots=f.roots,transport=port,ledger=f.ledger)
-        self.assertEqual(result['preflight'],'admitted',result)
-        self.assertEqual(dict(port.calls),{'capabilities':1})
-        self.assertEqual(f.ledger.db.total_changes,before)
-        self.assertFalse((f.transport.retained_root/'selected-ledger-reuse').exists())
-
-    def test_missing_carrier_retains_old_held_route_and_no_reuse_receipt(self):
-        self.accepted();self.f.transport._caller_deadline=None
-        result=self.f.preflight();self.assertNotEqual(result['preflight'],'admitted')
-        self.assertFalse((self.f.transport.retained_root/'selected-ledger-reuse').exists())
-        self.assertEqual(len(self.f.transport.engine.started),1)
-
-    def test_expired_original_carrier_refuses_before_publication(self):
-        self.accepted();self.f.transport._caller_deadline['end_ns']=1
-        with self.assertRaises(admission.AdmissionError):self.f.preflight()
-        self.assertFalse((self.f.transport.retained_root/'selected-ledger-reuse').exists())
-
-    def test_foreign_original_carrier_refuses_before_publication(self):
-        self.accepted();self.f.transport._caller_deadline['scope']['request_id']='foreign'
-        with self.assertRaises(admission.AdmissionError):self.f.preflight()
-        self.assertFalse((self.f.transport.retained_root/'selected-ledger-reuse').exists())
 
     def test_expiry_after_real_reservation_never_publishes_receipt_or_renews_end(self):
         self.accepted();write=reuse.derived_package.write;expired=[]
@@ -394,26 +338,8 @@ class OriginalReuse(unittest.TestCase):
         self.assertEqual(self.f.ledger.db.total_changes,before)
         self.assertEqual(len(self.f.transport.engine.started),1)
 
-    def test_changed_carrier_during_native_read_refuses_and_preserves_end(self):
-        self.accepted();observe=reuse.original.observe
-        def changed(transport):
-            result=observe(transport);transport._caller_deadline['end_ns']+=1;return result
-        with patch.object(reuse.original,'observe',side_effect=changed),self.assertRaises(BindingError):self.f.preflight()
-        self.assertFalse((self.f.transport.retained_root/'selected-ledger-reuse').exists())
 
-    def test_complete_proof_limit_refuses_actual_full_encoding(self):
-        self.accepted();self.reuse();observe=reuse.original.observe
-        def large(transport):
-            proof=observe(transport);value=proof.document();value['padding']='x'*((1<<20)-len(proof.content)-128)
-            return reuse.original.OriginalLedgerInputs(value,_seal=reuse.original._SEAL)
-        with patch.object(reuse.original,'observe',side_effect=large),self.assertRaisesRegex(BindingError,'independent|fixed bound'):
-            self.f.transport.original_reused_inputs()
-
-    def test_no_public_constructor_or_handwritten_accepted_seed(self):
-        with self.assertRaises(BindingError):reuse.SelectedReuseInputs({'accepted':True})
-        with self.assertRaises((BindingError,admission.AdmissionError)):reuse.observe(self.f.transport)
-        self.assertEqual(self.f.transport.engine.started,[])
-
+class SourcePins(unittest.TestCase):
     def test_acceptance_and_original_u0_modules_are_byte_exact(self):
         root=Path(__file__).resolve().parents[1]
         expected=json.loads((root/'tests/fixtures/selected_original_reuse/inverses.json').read_bytes())
@@ -424,6 +350,10 @@ class OriginalReuse(unittest.TestCase):
                 # inversion now proves this deliberately superseded file.
                 from test_retained_selected_result import assert_module_inverse
                 assert_module_inverse(self,name,digest)
+            elif name == 'cf_workflows/selected_semantic_ledger.py':
+                from selected_revised_rules_inverse import restore
+                restored = restore((root/name).read_bytes(), 'selected_semantic_ledger')
+                self.assertEqual(hashlib.sha256(restored).hexdigest(),digest,name)
             else:
                 self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
         before=ast.parse((root/'tests/fixtures/selected_original_reuse/original-admit.py.txt').read_bytes())

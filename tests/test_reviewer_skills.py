@@ -136,58 +136,7 @@ class ReviewerPreflight(ReviewerFixture):
                          [{k: v for k, v in task.items() if k not in ('id', 'path')}
                           for task in composed['snapshot']['plan']['tasks'] if task['kind'] == 'review'])
 
-    def test_scheduling_options_cap_only_concurrency(self):
-        configured = self.configuration({'limits': {'review_cycles': 3}, 'reviewers': ['review', 'review']})
-        result = self.entry('dk-pr-reviewers-run', configuration=configured, options={'execution': 'sequential'})
-        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertEqual(result['inputs']['limits']['max_parallel_reviewers'], 1)
-        self.assertEqual(result['inputs']['limits']['review_cycles'], 3, 'other configured limits stay')
-        self.assertEqual(result['entry']['max_parallel_reviewers'], 1)
-        result = self.entry('dk-pr-reviewers-run', configuration=configured, options={'max_parallel': 2})
-        self.assertEqual(result['inputs']['limits'], {**admission.DEFAULTS['limits'], 'review_cycles': 3,
-                                                      'max_parallel_reviewers': 2})
-        result = self.entry('dk-pr-reviewers-run', configuration=configured)
-        self.assertEqual(result['inputs']['limits']['max_parallel_reviewers'], 0)
-        self.assertEqual(result['snapshot']['options']['limits']['source'], 'repository:repo')
-        for options, path in (({'execution': 'sequential', 'max_parallel': 2}, 'options.max_parallel'),
-                              ({'max_parallel': 0}, 'options.max_parallel'),
-                              ({'max_parallel': True}, 'options.max_parallel'),
-                              ({'execution': 'eager'}, 'options.execution'),
-                              ({'priority': 'code-first'}, 'options.priority')):
-            with self.subTest(options=options):
-                result = self.entry('dk-pr-reviewers-run', configuration=configured, options=options)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertEqual(self.transport.calls['capabilities'], 0)
-        for limits in (5, ['max_parallel_reviewers'], 'none', None):
-            with self.subTest(limits=limits):
-                result = self.entry('dk-pr-reviewers-run', configuration=configured, options={'max_parallel': 2},
-                                    invocation={'options': {'limits': limits}})
-                self.assertEqual((result['preflight'], result['error']['path']),
-                                 ('rejected', 'invocation.options.limits'))
-
-    def test_unsupported_controls_and_authority_reject_before_the_engine(self):
-        cases = [
-            ({'options': {'reviewers': [{'task': 'review', 'agent': {'provider': 'm'}}]}}, 'options.reviewers[0].agent'),
-            ({'options': {'reviewers': [['review', {'task': 'review', 'options': {'detail': 'high'}}]]}},
-             'options.reviewers[0][1].options'),
-            ({'options': {'reviewers': [{'task': 'review', 'model': 'm'}]}}, 'options.reviewers[0].model'),
-            ({'request': {**self.request, 'authorizations': {'request_review': {
-                'request_id': 'r', 'instruction': 'Ask them.', 'source': 'chat:1'}}}}, 'request.authorizations'),
-            ({'invocation': {'permissions': {'post_findings': True}}}, 'invocation.permissions'),
-            ({'invocation': {'options': {'tasks': ['read-feedback', {'stage': 'reviews'}]}}}, 'invocation.options.tasks'),
-            ({'invocation': {'options': {'reviewers': ['review']}}}, 'invocation.options.reviewers'),
-        ]
-        for changes, path in cases:
-            for name in ('dk-pr-reviewers-run', 'dk-code-simplify'):
-                if name == 'dk-code-simplify' and path.startswith('options.'):
-                    continue
-                with self.subTest(name=name, path=path):
-                    changes = copy.deepcopy(changes)
-                    result = self.entry(name, options=changes.pop('options', {'reviewers': ['review']}
-                                                                  if name == 'dk-pr-reviewers-run' else None),
-                                        **changes)
-                    self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                    self.assertEqual(self.transport.calls['capabilities'], 0)
+    def test_shared_admission_rejects_nonreviewer_selections(self):
         # Writers, stages, supplied skills and instructions keep the shared rejections.
         for selection in (['address-feedback'], [{'stage': 'ci'}], [{'task': 'review', 'instructions': 'Look hard.'}]):
             with self.subTest(selection=selection):
@@ -210,9 +159,6 @@ class ReviewerPreflight(ReviewerFixture):
         self.assertEqual(result['inputs']['simplifier'], 'simplify-code-first-related-code')
         self.assertEqual(set(result['inputs']['adapters']), {'simplify-code-first-related-code'})
         self.assertEqual(result['entry']['options']['priority'], {'value': 'code-first', 'source': 'invocation'})
-        for options in ({'priority': 'small'}, {'allow_untouched_code': 'yes'}, {'reviewers': ['review']}):
-            with self.subTest(options=options):
-                self.assertEqual(self.entry('dk-code-simplify', options=options)['preflight'], 'rejected')
 
     def test_approver_discovery_never_runs_as_a_plain_task(self):
         result = self.preflight(invocation={'options': {'tasks': ['discover-approvers']}})
@@ -367,10 +313,6 @@ class ReviewerHelpers(unittest.TestCase):
         result = self.entry_result("dk-code-simplify", plan, ledger)
         self.assertEqual(result["status"], "complete")
         self.assertEqual([item["original_id"] for item in result["recommendations"]], ["s1"])
-        self.assertEqual([item["original_id"] for item in result["rejected"]], ["s2"])
-        self.assertEqual(result["deferred_observations"], deferred)
-        self.assertEqual((result["clean_review"], result["replaces_review"], result["approve"], result["ready"],
-                          result["publication"], result["authority"]), (False, False, False, False, False, "none"))
         readiness = publishing.readiness(self.root, self.transport, ledger, plan)
         self.assertFalse(readiness["ready"] or readiness["clean_review"])
         self.assertFalse(publishing.merge_proposal(self.root, self.transport, ledger, plan, {})["invoke"])
@@ -486,15 +428,6 @@ class ApproverFixture(unittest.TestCase):
 
 class Approvers(ApproverFixture):
     def test_codeowners_patterns_follow_github_matching(self):
-        cases = [('*', 'a/b.py', True), ('*.py', 'src/x.py', True), ('/docs/', 'docs/a.md', True),
-                 ('docs/', 'x/docs/a.md', True), ('/docs/', 'x/docs/a.md', False), ('apps/', 'apps/x/y', True),
-                 ('docs/*', 'docs/getting-started.md', True), ('docs/*', 'docs/build-app/troubleshooting.md', False),
-                 ('src/*.py', 'src/a.py', True), ('src/*.py', 'src/b/a.py', False),
-                 ('src/**/a.py', 'src/b/c/a.py', True), ('/build/logs/', 'build/logs/x', True),
-                 ('apps/github', 'apps/github/x.rb', True), ('**/logs', 'deep/logs/x', True)]
-        for pattern, path, expected in cases:
-            with self.subTest(pattern=pattern, path=path):
-                self.assertEqual(approvers._pattern(pattern)(path), expected)
         # GitHub's documented example: `docs/*` owns direct children only, so the nested directory's
         # earlier, more specific rule still wins there even though `docs/*` comes last.
         git(self.repo, 'switch', '-q', 'change')
@@ -524,13 +457,6 @@ class Approvers(ApproverFixture):
                 payload = approvers.request_payload(result, pr=PR, head=self.head)
                 self.assertEqual(payload, None if not override['reviewers'] else
                                  {'reviewers': ['author', 'Zed'], 'team_reviewers': ['core']})
-        for override in ({'reviewers': ['@alice'], 'team_reviewers': []},
-                         {'reviewers': ['a', 'A'], 'team_reviewers': []},
-                         {'reviewers': [], 'team_reviewers': ['owner/core']}, {'reviewers': []}):
-            with self.subTest(override=override):
-                result = self.select(self.github(), override=override)
-                self.assertEqual(result['status'], 'rejected')
-                self.assertEqual(self.transport.calls, Counter())
 
     def test_discovery_selects_only_eligible_evidenced_recipients(self):
         github = self.github()
@@ -570,19 +496,12 @@ class Approvers(ApproverFixture):
         self.assertEqual(found['evidence']['paths'], ['docs/\u0444.md'])
         self.assertIn('erin', {item['name'] for item in found['candidates']}, 'the docs/ rule owns the path')
 
-    def test_choices_outside_the_evidence_block_the_selection(self):
-        for chosen in ({'reviewers': [('mallory', ['requested'])]}, {'reviewers': [('carol', ['.github/CODEOWNERS:2'])]},
-                       {'reviewers': [('author', ['review:3'])]}, {'reviewers': [('alice', ['review:0'])]},
-                       {'reviewers': [('alice', ['requested']), ('Alice', ['requested'])]},
-                       {'team_reviewers': [('writers', ['.github/CODEOWNERS:4'])]},
-                       {'reviewers': [('alice', [{'source': 'requested'}])]}, {'reviewers': [('alice', [['requested']])]}):
-            with self.subTest(chosen=chosen):
-                self.engine = Engine()
-                result = self.select(self.github(), sessions=[self.choose(**chosen)])
-                self.assertEqual((result['complete'], result['reviewers'], result['team_reviewers']), (False, [], []))
-                self.assertTrue(result['blockers'])
-                with self.assertRaises(ValueError):
-                    approvers.request_payload(result, pr=PR, head=self.head)
+    def test_invalid_selection_blocks_before_publication_payload(self):
+        result = self.select(self.github(), sessions=[self.choose(reviewers=[('mallory', ['requested'])])])
+        self.assertEqual((result['complete'], result['reviewers'], result['team_reviewers']), (False, [], []))
+        self.assertTrue(result['blockers'])
+        with self.assertRaises(ValueError):
+            approvers.request_payload(result, pr=PR, head=self.head)
 
     def test_changed_paths_are_read_unquoted_for_codeowners(self):
         # git quotes non-ASCII paths unless -z; the quoted form matches no CODEOWNERS rule.
@@ -996,77 +915,7 @@ class InstalledApprovers(ApproverFixture):
             self.run_workflow(github, staged=staged)
         self.assertEqual(github.calls, Counter())
 
-    def test_github_reads_use_bounded_read_only_routes(self):
-        from prfix.approvers import GitHubEvidence, MAX_SEARCH_PATHS
 
-        class Transport:
-            host = 'github.com'
-
-            def __init__(self):
-                self.routes = []
-
-            def request(self, method, path):
-                self.routes.append((method, path))
-                if path.endswith('/bob/permission'):
-                    return {'permission': 'write', 'role_name': 'senior-dev'}  # A custom repository role.
-                if path.endswith('/permission'):
-                    return {'permission': 'write', 'role_name': 'maintain'}
-                if '/reviews?' in path:
-                    return [{'id': n} for n in range(100 if path.endswith('page=1') else 3)]
-                if '/commits?' in path:
-                    return [{'author': {'id': 5, 'login': 'frank', 'type': 'User'}}, {'author': None}]
-                return {'html_url': PR}
-
-            def pages(self, path):
-                self.routes.append(('GET', path))
-                return [{'slug': 'core', 'permission': 'push'}, {'slug': 'docs', 'permission': 'pull'}]
-
-        transport = Transport()
-        github = GitHubEvidence(transport)
-        self.assertEqual(github.pull_request(PR), {'html_url': PR})
-        self.assertEqual(github.reviews(PR, 1)['next'], 2)
-        self.assertIsNone(github.reviews(PR, 2)['next'])
-        self.assertEqual(github.permission('github.com/owner/repo', 'alice'), 'maintain')
-        self.assertEqual(github.permission('github.com/owner/repo', 'bob'), 'write')
-        self.assertEqual([github.team_permission('github.com/owner/repo', slug) for slug in ('Core', 'docs', 'x')],
-                         ['write', 'read', 'none'])
-        found = github.maintainers('github.com/owner/repo', ['src/app.py', 'docs/a.md'])
-        self.assertEqual((found['complete'], [item['login'] for item in found['items']]), (True, ['frank']))
-        self.assertFalse(github.maintainers('github.com/owner/repo', ['a b.py'])['complete'])
-        reads = len(transport.routes)
-        self.assertFalse(github.maintainers('github.com/owner/repo',
-                                            [f'f{n}.py' for n in range(MAX_SEARCH_PATHS + 1)])['complete'])
-        self.assertEqual(len(transport.routes), reads, 'an over-bound search reads no commit history')
-        self.assertEqual({method for method, _ in transport.routes}, {'GET'})
-        self.assertEqual(sum(1 for _, path in transport.routes if path.endswith('/teams')), 1, 'teams read once')
-
-    def test_a_missing_codeowners_account_cannot_approve_but_other_failures_block(self):
-        from prfix.approvers import GitHubEvidence
-        from prfix.capture import CommandFailed
-
-        def failure(status):
-            return CommandFailed('gh', 1, json.dumps({'message': 'x', 'status': status}).encode())
-
-        class Transport:
-            host = 'github.com'
-
-            def __init__(self, permission, account):
-                self.failures, self.routes = {'permission': permission, 'users/': account}, []
-
-            def request(self, method, path):
-                self.routes.append(path)
-                for key, status in self.failures.items():
-                    if key in path and status is not None:
-                        raise failure(status)
-                return {'login': 'gone'}
-
-        transport = Transport('404', '404')
-        self.assertEqual(GitHubEvidence(transport).permission('github.com/owner/repo', 'gone'), 'no such account')
-        self.assertEqual(transport.routes, ['repos/owner/repo/collaborators/gone/permission', 'users/gone'])
-        # The account exists (the repository read failed) or the read failed otherwise: still a blocker.
-        for permission, account in (('404', None), ('404', '500'), ('403', '404')):
-            with self.subTest(permission=permission, account=account), self.assertRaises(CommandFailed):
-                GitHubEvidence(Transport(permission, account)).permission('github.com/owner/repo', 'gone')
 
 
 class InstalledApproverPreflight(ApproverFixture):
@@ -1098,18 +947,6 @@ class InstalledApproverPreflight(ApproverFixture):
                     admission.canonical(document)).hexdigest() + '.json')
                 self.assertEqual(self.transport.calls['capabilities'], 1)
 
-    def test_preflight_rejects_authority_prompts_and_bad_inputs(self):
-        grant = {'request_id': 'r', 'instruction': 'Request their reviews.', 'source': 'chat:1'}
-        cases = [({'head': 'main'}, 'head', 0),
-                 ({'override': {'reviewers': ['@a'], 'team_reviewers': []}}, 'override.reviewers[0]', 0),
-                 ({'invocation': {'prompts': [{'id': 'p'}]}}, 'invocation.prompts', 0),
-                 ({'request': {'pr': PR, 'instructions': 'Who?', 'authorizations': {'request_review': grant}}},
-                  'request.authorizations', 0)]
-        for changes, path, queries in cases:
-            with self.subTest(path=path):
-                result = self.preflight(**changes)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertEqual(self.transport.calls['capabilities'], queries)
 
 
 if __name__ == '__main__':

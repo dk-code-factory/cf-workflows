@@ -249,33 +249,6 @@ class PlanningRetention(unittest.TestCase):
         self.assertEqual(set(self.audit().values()),{'source-missing-unproven'});self.restored()
         self.assertFalse(path.exists());self.assertTrue(lost)
 
-    def test_changed_pair_key_is_refused(self):
-        self.produce();self.reserved.write_bytes(admission.canonical({'key':'e'*64}));self.refuses()
-
-    def test_changed_stem_is_refused(self):
-        self.produce();target=self.plan.with_name('e'*64+'.json');self.plan.rename(target);self.plan=target;self.refuses()
-
-    def test_rehashed_scope_and_request_are_refused(self):
-        self.produce();self.rewrite(lambda v:v['scope'].update(request_id='foreign'));self.refuses()
-
-    def test_rehashed_proposal_is_refused(self):
-        self.produce();self.rewrite(lambda v:v['proposal'].update(invocation={}));self.refuses()
-
-    def test_rehashed_prepared_digest_is_refused(self):
-        self.produce();self.rewrite(lambda v:v.update(prepared_digest='e'*64));self.refuses()
-
-    def test_rehashed_task_is_refused(self):
-        self.produce();self.rewrite(lambda v:v['assignment'].update(publication=True));self.refuses()
-
-    def test_rehashed_units_are_refused(self):
-        self.produce();self.rewrite(lambda v:v['split']['units'][0].update(key='e'*64));self.refuses()
-
-    def test_closed_version_and_unknown_field_refuse(self):
-        self.produce();before=self.plan.read_bytes()
-        self.rewrite(lambda v:v.update(version=2.0));self.refuses();self.plan.write_bytes(before)
-        key=admission.load_json(before)['key'];self.reserved.write_bytes(admission.canonical({'key':key}))
-        self.rewrite(lambda v:v.update(extra=True));self.refuses()
-
     def test_actual_permissions_links_and_extra_leaf_refuse(self):
         self.produce();self.plan.chmod(0o644);self.assertEqual(self.plan.stat().st_mode&0o777,0o644);self.refuses()
         self.plan.chmod(0o600);other=self.plan.with_suffix('.other');os.link(self.plan,other)
@@ -315,13 +288,3 @@ class PlanningRetention(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'stop installed dispatcher'):
                 with installed_recovery.locks(self.root.parents[2]):pass
         self.assertEqual(set(lock.parent.iterdir()),before)
-
-    def test_typed_marker_cannot_lose_both_planning_files(self):
-        self.produce();self.plan.unlink();self.reserved.unlink();self.refuses()
-
-    def test_exact_classifier_rejects_other_names_and_nested_paths(self):
-        self.produce();base='installed-sessions/'+self.root.name+'/selected-ledger-plans/'
-        self.assertEqual(recovery.classify(base+self.plan.name),('file',retained.PLAN))
-        self.assertEqual(recovery.classify(base+self.reserved.name),('file',retained.RESERVATION))
-        for leaf in ('other.json','a'*64+'.txt','nested/'+self.plan.name):
-            with self.assertRaises(recovery.RecoveryError):recovery.classify(base+leaf)

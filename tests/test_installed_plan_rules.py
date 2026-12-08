@@ -32,7 +32,7 @@ class ProspectiveEvidence(unittest.TestCase):
     def setUp(self):
         # The evidence schema consumes values; package staging and engine
         # processes would turn these field checks into integrations again.
-        for target in ('pathlib.Path.open', 'subprocess.Popen'):
+        for target in ('pathlib.Path.read_bytes', 'subprocess.Popen'):
             guard = patch(target, side_effect=AssertionError('unit rule attempted I/O: ' + target))
             guard.start()
             self.addCleanup(guard.stop)

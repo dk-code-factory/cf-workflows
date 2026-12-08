@@ -7,7 +7,8 @@ it; its native sessions are only results a test hands that ledger, and they are
 counted per stage. The installed helpers read the record through the
 ``alignment_gate`` operation and coverage. Nothing here starts an engine,
 provider or host, and nothing certifies native execution or GitHub
-publication conformance.
+publication conformance. Gate and review outcome permutations use literal
+records in test_alignment_rules.
 """
 from collections import Counter
 from pathlib import Path
@@ -100,6 +101,11 @@ class InstalledGate(Fixture):
         self.assertEqual(self.gate(plan, ledger)["outcome"], "no_analysis")
         runs = state_directory(self.root) / "runs"
         self.assertEqual([path.name for path in runs.iterdir() if "alignment" in path.name], [])
+        missing = runs / "missing.alignment.sqlite"
+        with self.assertRaises(records.AlignmentError):
+            records.Records.open(missing, logical_run="x", pr_url=PR_URL)
+        self.assertFalse(missing.exists())
+
 
     def test_dk_workflows_239_later_head_recovers_without_a_rejection_receipt(self):
         # A mismatch verified at an earlier head; no rejection receipt was ever published.
@@ -112,7 +118,9 @@ class InstalledGate(Fixture):
         ledger = self.ledger(plan)
         self.reviewed(plan, ledger, [self.finding("inline", INLINE, "diff", path="code.py", line=1, side="RIGHT")])
 
+        before = analysis.path.read_bytes()
         gate = self.gate(plan, ledger)
+        self.assertEqual(analysis.path.read_bytes(), before, "the installed gate reads its record without writing")
         self.assertEqual((gate["outcome"], gate["reason"], gate["retained"], gate["gated"], gate["release"]),
                          ("alignment_required", "later_head", True, True, False))
         self.assertEqual(gate["next"], {"stage": "alignment", "decision": None})
@@ -148,48 +156,6 @@ class InstalledGate(Fixture):
                          ([], False, "released"))
         self.assertEqual(self.native, Counter({"review": 1, "verification": 1, "audience": 1}),
                          "the gate repeats no reviewer or verifier session")
-
-    def test_dk_workflows_241_new_evidence_refreshes_uncertain_alignment_before_a_clean_review(self):
-        analysis = self.analysis()
-        analysis.architecture(self.earlier)
-        analysis.align("uncertain", self.commit)
-        plan = self.prepare()
-        ledger = self.ledger(plan)
-        self.reviewed(plan, ledger, [])
-        covered = app.coverage(self.root, self.github, ledger, plan, {})
-        self.assertEqual(covered["alignment"]["outcome"], "alignment_uncertain")
-        # The allowance is the logical run's own alignment count, reported, never consumed by the gate.
-        self.assertEqual(covered["alignment"]["allowance"]["allowance"],
-                         "alignment:run-" + alignment.digest(plan["logical_run"])[:24])
-        review = covered["review"]
-        self.assertEqual((review["outcome"], review["clean_review"], review["partial"]), ("incomplete", False, True))
-        # Analysis is settled and only the alignment is withheld: the run ends, unready.
-        done = self.completion(plan, ledger)
-        self.assertEqual((done["complete"], done["clean_review"], done["ready"], done["withheld"]),
-                         (False, False, False, ["current_alignment"]))
-
-        # New requirements reach alignment through the alternatives entries, not the installed run.
-        self.assertEqual(analysis.align("aligned", self.commit, inputs=NEW_REQUIREMENTS), "run")
-        covered = app.coverage(self.root, self.github, ledger, plan, {})
-        self.assertEqual((covered["alignment"]["outcome"], covered["withheld"]), ("released", []))
-        self.assertEqual((covered["review"]["outcome"], covered["review"]["clean_review"]), ("clean", True))
-        self.assertEqual(sum(analysis.architectural().values()), 5, "no architectural stage repeated")
-        self.assertEqual(self.native, Counter({"review": 1, "verification": 1}))
-
-    def test_unsettled_analysis_gates_review_and_the_installed_run_never_runs_it(self):
-        analysis = self.analysis()
-        analysis.architecture(self.earlier, through="inventory")
-        plan = self.prepare()
-        ledger = self.ledger(plan)
-        self.reviewed(plan, ledger, [])
-        before = analysis.path.read_bytes()
-        gate = self.gate(plan, ledger)
-        self.assertEqual((gate["outcome"], gate["next"]["stage"], gate["next"]["decision"], gate["gated"]),
-                         ("analysis_required", "comparison", "retry", True))
-        self.assertFalse(gate["authorization_required"])
-        self.assertFalse(app.coverage(self.root, self.github, ledger, plan, {})["review"]["clean_review"])
-        self.assertEqual(analysis.path.read_bytes(), before, "the gate reads the record and writes nothing")
-        self.assertEqual(sum(analysis.sessions.values()), 2)
 
     def test_verified_mismatch_at_the_current_head_keeps_a_fix_run_unready(self):
         analysis = self.analysis()
@@ -240,15 +206,13 @@ class InstalledGate(Fixture):
         with self.assertRaisesRegex(ValueError, "unsupported alignment ledger version 2"):
             self.gate(plan, ledger)
 
+
+class SourceContracts(unittest.TestCase):
     def test_library_and_installed_helpers_share_one_gate(self):
         self.assertEqual(Path(alignment.gate.__code__.co_filename).resolve(),
                          Path(records.gate.__code__.co_filename).resolve())
         self.assertEqual(alignment.gate.__code__.co_code, records.gate.__code__.co_code)
         self.assertTrue(issubclass(alignment.Ledger, alignment.Records))
-        with self.assertRaises(records.AlignmentError):
-            records.Records.open(state_directory(self.root) / "runs" / "missing.alignment.sqlite",
-                                 logical_run="x", pr_url=PR_URL)
-        self.assertFalse((state_directory(self.root) / "runs" / "missing.alignment.sqlite").exists())
 
 
 if __name__ == "__main__":

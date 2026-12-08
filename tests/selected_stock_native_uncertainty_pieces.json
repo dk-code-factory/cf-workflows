@@ -3,7 +3,7 @@
   "pieces": [
     {
       "id": "selected-stock-native-consumed-effect-gates",
-      "tier": "unit",
+      "tier": "integration",
       "selectors": [
         "test_selected_stock_native_uncertainty_contract.ConsumedEffectContract"
       ],

@@ -7,7 +7,7 @@
         "test_public_entry_reply_full.FullReplyHelper",
         "test_public_entry_reply_full.FullReplyServiceContract"
       ],
-      "tier": "unit",
+      "tier": "integration",
       "timeout_seconds": 30
     },
     {
@@ -25,7 +25,7 @@
       "selectors": [
         "test_public_feedback_terminal_preparation.TerminalPreparation"
       ],
-      "tier": "unit",
+      "tier": "integration",
       "timeout_seconds": 30
     },
     {

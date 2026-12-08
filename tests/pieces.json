@@ -1798,7 +1798,8 @@
       "id": "decisions-preset",
       "tier": "integration",
       "selectors": [
-        "test_decisions.Preset"
+        "test_decisions.Preset",
+        "test_decisions.PresetAssets"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -1917,7 +1918,8 @@
       "id": "dk-pr-fix-alignment-installed-gate",
       "tier": "integration",
       "selectors": [
-        "test_dk_pr_fix_alignment.InstalledGate"
+        "test_dk_pr_fix_alignment.InstalledGate",
+        "test_dk_pr_fix_alignment.SourceContracts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2119,7 +2121,8 @@
       "id": "dk-pr-fix-drafting-prepare",
       "tier": "integration",
       "selectors": [
-        "test_dk_pr_fix_drafting.Prepare"
+        "test_dk_pr_fix_drafting.Prepare",
+        "test_dk_pr_fix_drafting.SourceContracts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2230,7 +2233,8 @@
       "id": "dk-pr-fix-publication-merge-gating",
       "tier": "integration",
       "selectors": [
-        "test_dk_pr_fix_publication.MergeGating"
+        "test_dk_pr_fix_publication.MergeGatingWiring.test_lost_merge_response_and_lost_checkpoint_never_resend",
+        "test_dk_pr_fix_publication.MergeGatingWiring.test_no_request_paths_merge_once"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2267,15 +2271,6 @@
       "tier": "integration",
       "selectors": [
         "test_dk_pr_fix_responses.Selection"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "dk-pr-fix-splitting-chain",
-      "tier": "integration",
-      "selectors": [
-        "test_dk_pr_fix_splitting.Chain"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2320,7 +2315,8 @@
       "id": "dk-pr-fix-splitting-prepare",
       "tier": "integration",
       "selectors": [
-        "test_dk_pr_fix_splitting.Prepare"
+        "test_dk_pr_fix_splitting.Prepare",
+        "test_dk_pr_fix_splitting.ProcedureAssets"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2474,15 +2470,6 @@
       "tier": "integration",
       "selectors": [
         "test_feedback.Evidence"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "feedback-mixed-threads",
-      "tier": "integration",
-      "selectors": [
-        "test_feedback.MixedThreads"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -3412,7 +3399,8 @@
       "id": "publication-skills-entries",
       "tier": "integration",
       "selectors": [
-        "test_publication_skills.Entries"
+        "test_publication_skills.Entries",
+        "test_publication_skills.SourceContracts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -4018,7 +4006,8 @@
       "id": "splitting-preset",
       "tier": "integration",
       "selectors": [
-        "test_splitting.Preset"
+        "test_splitting.Preset",
+        "test_splitting.PresetAssets"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -6388,7 +6377,6 @@
       "tier": "integration",
       "selectors": [
         "test_dk_pr_fix_drafting.Description.test_draft_is_checked_private_without_authority_and_reused_unchanged",
-        "test_dk_pr_fix_drafting.Description.test_each_unsupported_draft_rejects",
         "test_dk_pr_fix_drafting.Description.test_repository_template_governs_and_quoted_wording_is_kept",
         "test_dk_pr_fix_drafting.Description.test_unsupported_claims_get_a_same_session_correction"
       ],
@@ -7893,8 +7881,7 @@
       "id": "unit-test-ordinary-checklist-replay-originalchecklistreplay-batch-7",
       "tier": "integration",
       "selectors": [
-        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_later_history_is_unknown_without_repair",
-        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_actual_message_identity_and_current_worker_injuries_never_replay_another_result"
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_replay_later_history_is_unknown_without_repair"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -7903,8 +7890,7 @@
       "id": "unit-test-ordinary-checklist-replay-originalchecklistreplay-batch-8",
       "tier": "integration",
       "selectors": [
-        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_source_final_owner_claim_mount_and_independently_current_remaining_change_refuse",
-        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_original_phase_scope_and_expiry_refuse_before_any_endpoint_and_legacy_execute_parser_stays_strict"
+        "test_ordinary_checklist_replay.OriginalChecklistReplay.test_source_final_owner_claim_mount_and_independently_current_remaining_change_refuse"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8632,8 +8618,7 @@
       "id": "unit-test-selected-claim-original-inputs-originalinputs-batch-2",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_original_inputs.OriginalInputs.test_structural_success_or_handwritten_accepted_dictionary_cannot_seal",
-        "test_selected_claim_original_inputs.OriginalInputs.test_changed_accepted_summary_refuses_actual_original_result"
+        "test_selected_claim_original_inputs.OriginalInputs.test_structural_success_or_handwritten_accepted_dictionary_cannot_seal"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8682,8 +8667,7 @@
       "id": "unit-test-selected-claim-original-inputs-originalinputs-batch-7",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_original_inputs.OriginalInputs.test_reused_only_acceptance_remains_separate_closed_prerequisite",
-        "test_selected_claim_original_inputs.OriginalInputs.test_sibling_and_independent_verifier_are_exact_original_session_projection"
+        "test_selected_claim_original_inputs.OriginalInputs.test_reused_only_acceptance_remains_separate_closed_prerequisite"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8712,8 +8696,7 @@
       "id": "unit-test-selected-claim-original-inputs-originalinputs-batch-10",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_original_inputs.OriginalInputs.test_missing_preparation_receipt_cannot_be_rebuilt_from_mutable_inputs",
-        "test_selected_claim_original_inputs.OriginalInputs.test_claude_profile_is_held_by_original_producer_before_validator"
+        "test_selected_claim_original_inputs.OriginalInputs.test_missing_preparation_receipt_cannot_be_rebuilt_from_mutable_inputs"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8732,7 +8715,7 @@
       "id": "selected-original-semantic-proof-existing-selected-transport-sources-remain-byte-exact",
       "requires_engine": false,
       "selectors": [
-        "test_selected_claim_original_inputs.OriginalInputs.test_existing_selected_transport_sources_remain_byte_exact"
+        "test_selected_claim_original_inputs.SourcePins"
       ],
       "tier": "integration",
       "timeout_seconds": 15
@@ -8851,8 +8834,7 @@
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_arbitrary_transport_subclass_cannot_mint_proof",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_broker_grant_refuses_before_validator"
+        "test_selected_claim_claude_inputs.ClaudeInputs.test_arbitrary_transport_subclass_cannot_mint_proof"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8881,8 +8863,7 @@
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-4",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_changed_repeat_report_refuses_before_validator",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_child_missing_read_tool_refuses_before_validator"
+        "test_selected_claim_claude_inputs.ClaudeInputs.test_changed_repeat_report_refuses_before_validator"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8891,7 +8872,6 @@
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-5",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_child_nonsonnet_model_refuses_before_semantic_start",
         "test_selected_claim_claude_inputs.ClaudeInputs.test_child_resource_retained_byte_injury_is_real_and_refuses"
       ],
       "timeout_seconds": 30,
@@ -8908,21 +8888,10 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-7",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_declared_high_effort_refuses_instead_of_faking_resolved_child_effort",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_extra_selected_tool_refuses_before_validator"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-8",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_generated_role_byte_injury_refuses_without_repair",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_legacy_no_prepared_binding_stays_codex_only"
+        "test_selected_claim_claude_inputs.ClaudeInputs.test_generated_role_byte_injury_refuses_without_repair"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8951,8 +8920,7 @@
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-11",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_missing_semantic_receipt_refuses_and_never_repairs",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_original_local_preparer_refuses_unsupported_child_shapes"
+        "test_selected_claim_claude_inputs.ClaudeInputs.test_missing_semantic_receipt_refuses_and_never_repairs"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -8988,51 +8956,10 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-15",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_scoped_workspace_injury_refuses_before_validator",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_selected_role_cannot_impersonate_original_skill_free_validator"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-16",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_sibling_and_independent_verifier_are_exact_original_session_projection",
         "test_selected_claim_claude_inputs.ClaudeInputs.test_structural_success_or_handwritten_accepted_dictionary_cannot_seal"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-17",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_unsupported_profile_refuses_before_capture",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_validator_child_tool_policy_refuses_original_result"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-18",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_wrong_selected_definition_refuses_before_validator",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_wrong_selected_model_refuses_before_validator"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-19",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_wrong_selected_role_refuses_before_validator",
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_wrong_selected_runtime_refuses_before_validator"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9041,7 +8968,6 @@
       "id": "unit-test-selected-claim-claude-inputs-claudeinputs-batch-20",
       "tier": "integration",
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_wrong_turns_refuse_before_validator",
         "test_selected_claim_claude_inputs.ClaudeInputs.test_fresh_transport_restores_child_semantic_proof_without_new_start"
       ],
       "timeout_seconds": 30,
@@ -9051,7 +8977,7 @@
       "id": "selected-claude-original-old-capsule-and-skill-free-validator-sources-remain-byte-exact",
       "requires_engine": false,
       "selectors": [
-        "test_selected_claim_claude_inputs.ClaudeInputs.test_old_capsule_and_skill_free_validator_sources_remain_byte_exact"
+        "test_selected_claim_claude_inputs.SourcePins"
       ],
       "tier": "integration",
       "timeout_seconds": 15
@@ -9120,18 +9046,7 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-7",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_acceptance_row_refuses_without_reaccept",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_assessment_row_refuses_without_repair"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-8",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_committed_acceptance_raw_tokens_refuse",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_current_validator_policy_refuses_original_ledger_proof"
+        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_acceptance_row_refuses_without_reaccept"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9140,7 +9055,6 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-9",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_current_accepted_verdict_refuses_original_ledger_proof",
         "test_selected_original_ledger_inputs.OriginalLedger.test_missing_original_semantic_slot_refuses_real_ledger_rows"
       ],
       "timeout_seconds": 30,
@@ -9160,8 +9074,7 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-11",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_removed_external_skill_reentry_uses_retained_original_source",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_original_request_values_refuse_and_clear_old_seal"
+        "test_selected_original_ledger_inputs.OriginalLedger.test_removed_external_skill_reentry_uses_retained_original_source"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9180,8 +9093,7 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-13",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_canonical_ledger_file_refuses_without_recreation",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_arbitrary_ledger_opener_refuses_before_validator"
+        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_canonical_ledger_file_refuses_without_recreation"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9200,7 +9112,6 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-15",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_handwritten_accepted_proof_and_private_observer_without_journal_refuse",
         "test_selected_original_ledger_inputs.OriginalLedger.test_postcommit_lost_ack_missing_original_planning_proof_refuses"
       ],
       "timeout_seconds": 30,
@@ -9220,18 +9131,7 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-17",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_reservation_refuses_existing_original_planning_receipt",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_committed_session_id_refuses_original_result_association"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-18",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_changed_committed_assessment_membership_refuses",
-        "test_selected_original_ledger_inputs.OriginalLedger.test_structural_only_cannot_mint_an_original_ledger_proof"
+        "test_selected_original_ledger_inputs.OriginalLedger.test_missing_reservation_refuses_existing_original_planning_receipt"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9240,7 +9140,6 @@
       "id": "unit-test-selected-original-ledger-inputs-originalledger-batch-19",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_ledger_inputs.OriginalLedger.test_original_split_hook_is_not_an_alternate_context_or_acceptance_constructor",
         "test_selected_original_ledger_inputs.OriginalLedger.test_original_readonly_row_snapshot_unwinds_without_writes_or_nested_transaction"
       ],
       "timeout_seconds": 30,
@@ -9415,20 +9314,9 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-5",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_rehashed_invalidated_and_reservation_cannot_replace_actual_original_split",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_rehashed_original_native_reference_refuses_actual_committed_seed"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-6",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_rehashed_subjects_refuse_instead_of_inventing_new_validator",
         "test_selected_original_semantic_reuse.OriginalReuse.test_rehashed_actual_u0_plan_slot_receipt_input_hash_refuses_unchanged_native_commit"
       ],
       "timeout_seconds": 30,
@@ -9488,7 +9376,6 @@
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-12",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_changed_current_validator_policy_refuses_reused_native_reference",
         "test_selected_original_semantic_reuse.OriginalReuse.test_stale_open_ledger_handle_replaced_current_path_refuses"
       ],
       "timeout_seconds": 30,
@@ -9498,8 +9385,7 @@
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-13",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_replaced_path_preserving_seed_rows_but_foreign_candidate_history_refuses",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_changed_original_request_refuses_and_clears_reused_seal"
+        "test_selected_original_semantic_reuse.OriginalReuse.test_replaced_path_preserving_seed_rows_but_foreign_candidate_history_refuses"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9508,28 +9394,7 @@
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-14",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_changed_config_refuses_original_source_even_with_retained_reuse_receipt",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_rehashed_seed_keys_do_not_supply_genuine_original_input_or_native_result"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-15",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_original_unselected_noncanonical_semantics_has_zero_new_reuse_effects",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_missing_carrier_retains_old_held_route_and_no_reuse_receipt"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-16",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_expired_original_carrier_refuses_before_publication",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_foreign_original_carrier_refuses_before_publication"
+        "test_selected_original_semantic_reuse.OriginalReuse.test_changed_config_refuses_original_source_even_with_retained_reuse_receipt"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9538,18 +9403,7 @@
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-17",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_expiry_after_real_reservation_never_publishes_receipt_or_renews_end",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_changed_carrier_during_native_read_refuses_and_preserves_end"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-18",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_complete_proof_limit_refuses_actual_full_encoding",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_no_public_constructor_or_handwritten_accepted_seed"
+        "test_selected_original_semantic_reuse.OriginalReuse.test_expiry_after_real_reservation_never_publishes_receipt_or_renews_end"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9558,8 +9412,8 @@
       "id": "unit-test-selected-original-semantic-reuse-originalreuse-batch-19",
       "tier": "integration",
       "selectors": [
-        "test_selected_original_semantic_reuse.OriginalReuse.test_acceptance_and_original_u0_modules_are_byte_exact",
-        "test_selected_original_semantic_reuse.OriginalReuse.test_expiry_during_real_final_receipt_read_retains_history_but_no_capture"
+        "test_selected_original_semantic_reuse.OriginalReuse.test_expiry_during_real_final_receipt_read_retains_history_but_no_capture",
+        "test_selected_original_semantic_reuse.SourcePins"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9608,7 +9462,6 @@
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-5",
       "tier": "integration",
       "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_missing_reservation_never_recreates_witness",
         "test_selected_answered_supplement.AnsweredSupplement.test_partial_target_publication_refuses_without_repair"
       ],
       "timeout_seconds": 30,
@@ -9645,31 +9498,11 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-9",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_foreign_actual_question_run_refuses",
-        "test_selected_answered_supplement.AnsweredSupplement.test_changed_raw_original_request_values_refuse"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-10",
       "tier": "integration",
       "selectors": [
         "test_selected_answered_supplement.AnsweredSupplement.test_changed_current_configuration_refuses_even_with_complete_retained_bytes",
         "test_selected_answered_supplement.AnsweredSupplement.test_changed_current_source_refuses_even_with_complete_retained_bytes"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-11",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_wrong_owner_scope_refuses",
-        "test_selected_answered_supplement.AnsweredSupplement.test_expired_original_carrier_refuses_without_new_end"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9698,7 +9531,6 @@
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-14",
       "tier": "integration",
       "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_unanswered_or_handwritten_constructor_cannot_create_preparation",
         "test_selected_answered_supplement.AnsweredSupplement.test_old_strict_parser_stage_and_structure_stay_closed_to_revised_record"
       ],
       "timeout_seconds": 30,
@@ -9708,8 +9540,7 @@
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-15",
       "tier": "integration",
       "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_independent_sibling_and_verifier_skill_controls_are_unchanged",
-        "test_selected_answered_supplement.AnsweredSupplement.test_wrong_actual_answer_evidence_refuses_before_revision_compilation"
+        "test_selected_answered_supplement.AnsweredSupplement.test_independent_sibling_and_verifier_skill_controls_are_unchanged"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9728,7 +9559,6 @@
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-17",
       "tier": "integration",
       "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_unsealed_subclass_cannot_enter_answered_supplement_path",
         "test_selected_answered_supplement.AnsweredSupplement.test_real_concurrent_first_publishers_compare_complete_first_preparation"
       ],
       "timeout_seconds": 30,
@@ -9738,8 +9568,8 @@
       "id": "unit-test-selected-answered-supplement-answeredsupplement-batch-18",
       "tier": "integration",
       "selectors": [
-        "test_selected_answered_supplement.AnsweredSupplement.test_original_strict_wrappers_and_pure_factors_have_exact_inverse_ast",
-        "test_selected_answered_supplement.AnsweredSupplement.test_expiry_after_witness_publication_retains_partial_state_without_seal"
+        "test_selected_answered_supplement.AnsweredSupplement.test_expiry_after_witness_publication_retains_partial_state_without_seal",
+        "test_selected_answered_supplement.SourceGuards"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9805,16 +9635,6 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-6",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_rehashed_original_application_request_refuses_actual_original_pair",
-        "test_selected_revised_accepted.RevisedAccepted.test_rehashed_revised_structural_request_refuses_actual_original_compiler"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-7",
       "tier": "integration",
       "selectors": [
@@ -9848,8 +9668,7 @@
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-10",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_missing_original_question_refuses_without_reopening_gate",
-        "test_selected_revised_accepted.RevisedAccepted.test_foreign_original_question_request_refuses"
+        "test_selected_revised_accepted.RevisedAccepted.test_missing_original_question_refuses_without_reopening_gate"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9858,7 +9677,6 @@
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-11",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_foreign_original_slot_application_request_refuses",
         "test_selected_revised_accepted.RevisedAccepted.test_actual_retained_skill_bytes_are_mutated_and_refuse"
       ],
       "timeout_seconds": 30,
@@ -9875,21 +9693,10 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-13",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_changed_original_full_request_values_refuse",
-        "test_selected_revised_accepted.RevisedAccepted.test_foreign_owner_refuses"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-14",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_missing_real_committed_assessment_refuses_without_reacceptance",
-        "test_selected_revised_accepted.RevisedAccepted.test_changed_real_acceptance_answers_refuse_original_rows"
+        "test_selected_revised_accepted.RevisedAccepted.test_missing_real_committed_assessment_refuses_without_reacceptance"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9898,7 +9705,6 @@
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-15",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_changed_real_acceptance_requires_refuse_original_rows",
         "test_selected_revised_accepted.RevisedAccepted.test_replaced_current_ledger_refuses_stale_original_handle"
       ],
       "timeout_seconds": 30,
@@ -9908,17 +9714,7 @@
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-16",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_expired_original_end_refuses_without_new_allowance",
         "test_selected_revised_accepted.RevisedAccepted.test_expiry_during_final_actual_read_has_no_accepted_seal"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-17-integration",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_q1_preparation_is_not_an_accepted_proof"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9956,18 +9752,7 @@
       "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-20",
       "tier": "integration",
       "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_actual_retained_native_definition_is_mutated_and_refuses",
-        "test_selected_revised_accepted.RevisedAccepted.test_revised_rejected_result_cannot_create_accepted_proof"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-revised-accepted-revisedaccepted-batch-21",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_revised_accepted.RevisedAccepted.test_revised_blocked_result_cannot_create_accepted_proof",
-        "test_selected_revised_accepted.RevisedAccepted.test_revised_unrecorded_answer_citation_cannot_create_accepted_proof"
+        "test_selected_revised_accepted.RevisedAccepted.test_actual_retained_native_definition_is_mutated_and_refuses"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -9987,7 +9772,7 @@
       "tier": "integration",
       "selectors": [
         "test_selected_revised_accepted.RevisedAccepted.test_actual_claude_read_child_declaration_is_semantic_data_only",
-        "test_selected_revised_accepted.RevisedAccepted.test_original_guards_have_exact_inverse_body_and_unchanged_core_bytes"
+        "test_selected_revised_accepted.SourceGuards"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -10883,46 +10668,6 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-ledger-recovery-planningretention-batch-5",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_changed_pair_key_is_refused",
-        "test_selected_ledger_recovery.PlanningRetention.test_changed_stem_is_refused"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-ledger-recovery-planningretention-batch-6",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_scope_and_request_are_refused",
-        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_proposal_is_refused"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-ledger-recovery-planningretention-batch-7",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_prepared_digest_is_refused",
-        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_task_is_refused"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-ledger-recovery-planningretention-batch-8",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_rehashed_units_are_refused",
-        "test_selected_ledger_recovery.PlanningRetention.test_closed_version_and_unknown_field_refuse"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-ledger-recovery-planningretention-batch-9",
       "tier": "integration",
       "selectors": [
@@ -10936,8 +10681,7 @@
       "id": "unit-test-selected-ledger-recovery-planningretention-batch-10",
       "tier": "integration",
       "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_existing_lock_contention_fails_without_wait_or_new_lock",
-        "test_selected_ledger_recovery.PlanningRetention.test_typed_marker_cannot_lose_both_planning_files"
+        "test_selected_ledger_recovery.PlanningRetention.test_existing_lock_contention_fails_without_wait_or_new_lock"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -10946,7 +10690,6 @@
       "id": "unit-test-selected-ledger-recovery-planningretention-batch-11",
       "tier": "integration",
       "selectors": [
-        "test_selected_ledger_recovery.PlanningRetention.test_exact_classifier_rejects_other_names_and_nested_paths",
         "test_selected_ledger_recovery.PlanningRetention.test_actual_same_bytes_replacement_during_read_is_refused"
       ],
       "timeout_seconds": 30,
@@ -11393,30 +11136,9 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-current-inputs-currentinputs-batch-3",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_legacy_component_report_cannot_admit_current_compiler",
-        "test_selected_current_inputs.CurrentInputs.test_current_component_wrong_model_refuses_before_validator"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-current-inputs-currentinputs-batch-4",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_declared_child_high_effort_is_not_substituted_for_dispatcher_empty_effort",
-        "test_selected_current_inputs.CurrentInputs.test_required_child_missing_read_refuses"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-current-inputs-currentinputs-batch-5",
       "tier": "integration",
       "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_ledger_refuses_before_both_original_plan_boundaries",
         "test_selected_current_inputs.CurrentInputs.test_fresh_current_transport_replays_actual_original_facts_and_session"
       ],
       "timeout_seconds": 30,
@@ -11436,7 +11158,6 @@
       "id": "unit-test-selected-current-inputs-currentinputs-batch-7",
       "tier": "integration",
       "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_mixed_or_unsupported_profile_markers_cannot_select_replay",
         "test_selected_current_inputs.CurrentInputs.test_missing_original_semantic_receipt_never_repairs_or_restarts"
       ],
       "timeout_seconds": 30,
@@ -11466,19 +11187,9 @@
       "id": "unit-test-selected-current-inputs-currentinputs-batch-10",
       "tier": "integration",
       "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_retained_resource_damage_refuses_after_external_root_loss",
-        "test_selected_current_inputs.CurrentInputs.test_foreign_subclass_and_handwritten_seal_refuse"
+        "test_selected_current_inputs.CurrentInputs.test_retained_resource_damage_refuses_after_external_root_loss"
       ],
       "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "selected-current-initial-changed-or-revised-original-values-cannot-enter-initial-current-producer",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_current_inputs.CurrentInputs.test_changed_or_revised_original_values_cannot_enter_initial_current_producer"
-      ],
-      "timeout_seconds": 15,
       "requires_engine": false
     },
     {
@@ -11742,30 +11453,9 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-selected-current-applied-currentapplied-batch-3",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_current_applied.CurrentApplied.test_original_flat_wire_and_raw_number_injuries_refuse_before_source",
-        "test_selected_current_applied.CurrentApplied.test_exact_types_data_only_dictionary_and_unpermitted_app_stay_closed"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-selected-current-applied-currentapplied-batch-4",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_current_applied.CurrentApplied.test_native_definition_prompt_report_and_entry_evidence_injuries_refuse",
-        "test_selected_current_applied.CurrentApplied.test_old_or_other_current_profile_and_native_policy_cannot_replace_captured_profile"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-selected-current-applied-currentapplied-batch-5",
       "tier": "integration",
       "selectors": [
-        "test_selected_current_applied.CurrentApplied.test_missing_required_child_or_uncertain_native_result_cannot_be_report_evidence",
         "test_selected_current_applied.CurrentApplied.test_real_claim_suffix_and_reservation_are_independent_anchors"
       ],
       "timeout_seconds": 30,
@@ -11815,8 +11505,7 @@
       "id": "unit-test-selected-current-applied-currentapplied-batch-10",
       "tier": "integration",
       "selectors": [
-        "test_selected_current_applied.CurrentApplied.test_original_session_sibling_isolation_remains_inside_original_app",
-        "test_selected_current_applied.CurrentApplied.test_original_app_whole_function_inverse_and_unrelated_guards_are_exact"
+        "test_selected_current_applied.SourcePins"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -11971,6 +11660,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-alignment-rules-gaterules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_rules.GateRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-rules-installedgaterules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_rules.InstalledGateRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-rules-reviewrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_rules.ReviewRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-alternatives-rules-entryrules",
       "tier": "unit",
       "selectors": [
@@ -12007,6 +11723,114 @@
       "requires_engine": false
     },
     {
+      "id": "test-answered-supplement-rules-preparationownershiprules",
+      "tier": "unit",
+      "selectors": [
+        "test_answered_supplement_rules.PreparationOwnershipRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-answered-supplement-rules-questionanswerrules",
+      "tier": "unit",
+      "selectors": [
+        "test_answered_supplement_rules.QuestionAnswerRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-answered-supplement-rules-strictoriginalpairrules",
+      "tier": "unit",
+      "selectors": [
+        "test_answered_supplement_rules.StrictOriginalPairRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-answered-supplement-rules-supplementsealrules",
+      "tier": "unit",
+      "selectors": [
+        "test_answered_supplement_rules.SupplementSealRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-checklist-replay-rules-checklistreplayrules",
+      "tier": "unit",
+      "selectors": [
+        "test_checklist_replay_rules.ChecklistReplayRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-skill-rules-entries",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_skill_rules.Entries"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-skill-rules-flakediscovery",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_skill_rules.FlakeDiscovery"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-skill-rules-history",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_skill_rules.History"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-skill-rules-installedrouting",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_skill_rules.InstalledRouting"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-skill-rules-issuebackedflakes",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_skill_rules.IssueBackedFlakes"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-claude-input-rules-claudeinputrules",
+      "tier": "unit",
+      "selectors": [
+        "test_claude_input_rules.ClaudeInputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-configuration-binding-rules-bindingrules",
+      "tier": "unit",
+      "selectors": [
+        "test_configuration_binding_rules.BindingRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-configuration-rules-entryrules",
       "tier": "unit",
       "selectors": [
@@ -12038,6 +11862,88 @@
       "tier": "unit",
       "selectors": [
         "test_configuration_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-continuation-rules-continuationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_continuation_rules.ContinuationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-current-applied-rules-currentappliedrules",
+      "tier": "unit",
+      "selectors": [
+        "test_current_applied_rules.CurrentAppliedRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-current-input-rules-currentinputrules",
+      "tier": "unit",
+      "selectors": [
+        "test_current_input_rules.CurrentInputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-decision-rules-draftrules",
+      "tier": "unit",
+      "selectors": [
+        "test_decision_rules.DraftRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-decision-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_decision_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-decision-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_decision_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-decision-rules-sourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_decision_rules.SourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-dk-pr-fix-publication-mergegating",
+      "tier": "unit",
+      "selectors": [
+        "test_dk_pr_fix_publication.MergeGating"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-dk-pr-fix-publication-mergegatingwiring",
+      "tier": "integration",
+      "selectors": [
+        "test_dk_pr_fix_publication.MergeGatingWiring.test_requests_and_ci_changes_after_preparation_are_caught_at_dispatch",
+        "test_dk_pr_fix_publication.MergeGatingWiring.test_unavailable_merge_requirement_reader_holds_prepared_intent"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12088,6 +11994,231 @@
       "requires_engine": false
     },
     {
+      "id": "test-feedback-mixedthreadwiring",
+      "tier": "integration",
+      "selectors": [
+        "test_feedback.MixedThreadWiring"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-mixedthreads",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback.MixedThreads"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-rules-answerlinks",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_rules.AnswerLinks"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-rules-assessmentrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_rules.AssessmentRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-rules-recordrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_rules.RecordRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-rules-stagerules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_rules.StageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-rules-viewrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_rules.ViewRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-skill-rules-assessmentrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_skill_rules.AssessmentRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-skill-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_skill_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-skill-rules-observationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_skill_rules.ObservationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-skill-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_skill_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-fix-publication-rules-authorityandbinding",
+      "tier": "unit",
+      "selectors": [
+        "test_fix_publication_rules.AuthorityAndBinding"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-fix-publication-rules-mergerequirements",
+      "tier": "unit",
+      "selectors": [
+        "test_fix_publication_rules.MergeRequirements"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-fix-publication-rules-observationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_fix_publication_rules.ObservationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-helper-source-rules-capturedcodecs",
+      "tier": "unit",
+      "selectors": [
+        "test_helper_source_rules.CapturedCodecs"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-preparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.PreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-sectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.SectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-settingsrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.SettingsRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-decision-rules-sourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_decision_rules.SourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-drafting-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_drafting_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-drafting-rules-preparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_drafting_rules.PreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-drafting-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_drafting_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-drafting-rules-settingsrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_drafting_rules.SettingsRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-plan-rules-prospectiveevidence",
       "tier": "unit",
       "selectors": [
@@ -12101,6 +12232,132 @@
       "tier": "unit",
       "selectors": [
         "test_installed_semantic_rules.InstalledSemanticRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-buildpolicyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.BuildPolicyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-gitfailurerules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.GitFailureRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-installedprojectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.InstalledProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-preparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.PreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-publicationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.PublicationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-reportenveloperules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.ReportEnvelopeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-settingsrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.SettingsRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-splitting-rules-validationrequestrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_splitting_rules.ValidationRequestRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ledger-rules-continuationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ledger_rules.ContinuationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ledger-rules-deadlinerules",
+      "tier": "unit",
+      "selectors": [
+        "test_ledger_rules.DeadlineRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ledger-rules-jsonrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ledger_rules.JSONRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ledger-rules-reservationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ledger_rules.ReservationRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12128,6 +12385,69 @@
       "tier": "unit",
       "selectors": [
         "test_ordinary_checklist_history_rules.RoundInputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-claim-rules-originalclaimrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_claim_rules.OriginalClaimRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-ledger-rules-originalbindingandproofrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_ledger_rules.OriginalBindingAndProofRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-ledger-rules-originalcommittedrowrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_ledger_rules.OriginalCommittedRowRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-ledger-rules-originalplanrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_ledger_rules.OriginalPlanRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-ledger-rules-originalplanningrecordrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_ledger_rules.OriginalPlanningRecordRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-ledger-rules-originalslotandresultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_ledger_rules.OriginalSlotAndResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-original-reuse-rules-originalreuserules",
+      "tier": "unit",
+      "selectors": [
+        "test_original_reuse_rules.OriginalReuseRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12223,6 +12543,249 @@
       "requires_engine": false
     },
     {
+      "id": "test-publication-skill-rules-approvalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_skill_rules.ApprovalRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-publication-skill-rules-audiencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_skill_rules.AudienceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-publication-skill-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_skill_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-publication-skill-rules-installedpreparation",
+      "tier": "unit",
+      "selectors": [
+        "test_publication_skill_rules.InstalledPreparation"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-response-rules-authorityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_response_rules.AuthorityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-response-rules-proposalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_response_rules.ProposalRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-response-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_response_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-response-rules-selectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_response_rules.SelectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-review-finding-rules-listingrules",
+      "tier": "unit",
+      "selectors": [
+        "test_review_finding_rules.ListingRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-review-finding-rules-locationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_review_finding_rules.LocationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-review-finding-rules-publicationselection",
+      "tier": "unit",
+      "selectors": [
+        "test_review_finding_rules.PublicationSelection"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-reviewer-rules-approverrules",
+      "tier": "unit",
+      "selectors": [
+        "test_reviewer_rules.ApproverRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-reviewer-rules-githubreadrules",
+      "tier": "unit",
+      "selectors": [
+        "test_reviewer_rules.GitHubReadRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-reviewer-rules-revieweroptions",
+      "tier": "unit",
+      "selectors": [
+        "test_reviewer_rules.ReviewerOptions"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-reviewer-rules-reviewerresults",
+      "tier": "unit",
+      "selectors": [
+        "test_reviewer_rules.ReviewerResults"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-committedrowrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.CommittedRowRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-originalrequestrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.OriginalRequestRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-planningownerandproofrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.PlanningOwnerAndProofRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-revisedplanrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.RevisedPlanRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-revisedresultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.RevisedResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-acceptance-rules-thirdslotrules",
+      "tier": "unit",
+      "selectors": [
+        "test_revised_acceptance_rules.ThirdSlotRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-revised-rules-inverse-revisedrulesinverse",
+      "tier": "integration",
+      "selectors": [
+        "test_revised_rules_inverse.RevisedRulesInverse"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-runtime-contract-rules-runtimecontractrules",
+      "tier": "unit",
+      "selectors": [
+        "test_runtime_contract_rules.RuntimeContractRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-runtime-contract-rules-runtimeresponserules",
+      "tier": "unit",
+      "selectors": [
+        "test_runtime_contract_rules.RuntimeResponseRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-runtime-contract-rules-runtimesourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_runtime_contract_rules.RuntimeSourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-selected-recovery-rules-recoveryclassifierrules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_recovery_rules.RecoveryClassifierRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-selected-recovery-rules-recoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_recovery_rules.RecoveryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-semantic-rules-semanticrules",
       "tier": "unit",
       "selectors": [
@@ -12272,6 +12835,96 @@
       "tier": "unit",
       "selectors": [
         "test_skills.IncomingReviewCoordinator"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-commitrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.CommitRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-encodingrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.EncodingRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-gitportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.GitPortRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-optionsandcontextrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.OptionsAndContextRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-publicationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.PublicationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-scoperules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.ScopeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-rules-sizereportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_rules.SizeReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-sql-deadline-rules-sqldeadlinerules",
+      "tier": "unit",
+      "selectors": [
+        "test_sql_deadline_rules.SQLDeadlineRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

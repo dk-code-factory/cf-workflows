@@ -253,6 +253,13 @@ def _committed(transport, plan, task, validator):
             dict(current.execute('SELECT key,value FROM meta').fetchall()) ==
             {'suite':admission.SUITE,'kind':acceptance.KIND}, 'current ledger scope/version differs')
         _require(_rows(current,association) == rows, 'original ledger connection/file contents differ')
+    _check_committed_rows(rows,plan,validator)
+    _require(_ledger(transport)[2] == identity, 'original ledger file changed during observation')
+    return rows
+
+
+def _check_committed_rows(rows,plan,validator):
+    """Compare authenticated original row contents without reopening storage."""
     expected = {unit['key']:unit for unit in plan['split']['subjects']}
     _require(len(rows['acceptances']) == len(expected) and len(rows['assessments']) == 1,
              'original accepted assessment rows are missing or duplicated')
@@ -268,8 +275,38 @@ def _committed(transport, plan, task, validator):
     admission.fields(row,'original assessment',('seq','evidence_id','result_ref','units','requires'))
     _require(not expected and row['units'] == acceptance.dumps(sorted(unit['key'] for unit in plan['split']['units']))
         and row['requires'] == '[]', 'original judged units differ')
-    _require(_ledger(transport)[2] == identity, 'original ledger file changed during observation')
-    return rows
+
+
+def _check_plan_source(plan,record,structural):
+    split = plan['split']
+    _require(record['revision'] is None and record['prepared_digest'] == plan['prepared_digest'] and
+        split['units'] == acceptance.units(structural) and split['subjects'] == split['units'] and
+        split['reused'] == [] and set(split['invalidated']) == {unit['identity'] for unit in split['units']} and
+        plan['assignment'] == semantic.assignment(structural,structural['admission']['request_id'],[],split),
+        'original captured split differs from canonical source')
+
+
+def _check_correlation(plan,task):
+    _require(plan['application_request'] == task['request_id'] and plan['correlation'] ==
+        'cfg-validation-' + admission.digest({'claim':task['claim'],'answers':[]})[:40],
+        'original planning physical correlation differs')
+
+
+def _check_slot_run(slot,plan):
+    _require(slot['attempted'] and slot['application_request'] == plan['application_request'] and
+             type(slot['run_id']) is str and bool(slot['run_id']), 'original assessment has no retained run')
+
+
+def _check_slot_proposal(slot,receipt,key,task):
+    _require(receipt['proposal_key'] == key and
+        slot['session']['intent']['inputs']['input']['assignment'] == task,
+        'original assessment belongs to another canonical proposal')
+
+
+def _accepted_result(result,task):
+    reference,session_id,verdict = semantic.check_session(result,task,set())
+    _require(verdict['verdict'] == 'accepted', 'original ledger validator did not accept')
+    return reference,session_id,verdict
 
 
 def observe(transport, admitted=None, projection=None):
@@ -285,30 +322,20 @@ def observe(transport, admitted=None, projection=None):
     split = plan['split']
     admission.fields(split,'original captured split',('units','reused','subjects','invalidated'))
     _require(plan['ledger'] == str(_ledger(transport)[1]), 'original planning ledger differs')
-    _require(record['revision'] is None and record['prepared_digest'] == plan['prepared_digest'] and
-        split['units'] == acceptance.units(structural) and split['subjects'] == split['units'] and
-        split['reused'] == [] and set(split['invalidated']) == {unit['identity'] for unit in split['units']} and
-        plan['assignment'] == semantic.assignment(structural,structural['admission']['request_id'],[],split),
-        'original captured split differs from canonical source')
+    _check_plan_source(plan,record,structural)
     task = plan['assignment']
-    _require(plan['application_request'] == task['request_id'] and plan['correlation'] ==
-        'cfg-validation-' + admission.digest({'claim':task['claim'],'answers':[]})[:40],
-        'original planning physical correlation differs')
+    _check_correlation(plan,task)
     matches = []
     for slot in transport._selected_slots():
         if slot['session']['correlation_key'] != plan['correlation']:
             continue
-        _require(slot['attempted'] and slot['application_request'] == plan['application_request'] and
-                 type(slot['run_id']) is str and bool(slot['run_id']), 'original assessment has no retained run')
+        _check_slot_run(slot,plan)
         receipt = transport._receipt(slot)
-        _require(receipt['proposal_key'] == key and
-            slot['session']['intent']['inputs']['input']['assignment'] == task,
-            'original assessment belongs to another canonical proposal')
+        _check_slot_proposal(slot,receipt,key,task)
         transport._check_original_task(task,slot['session']['intent']['inputs'])
         result = SemanticTransport._validator_result(transport,task,slot['session'],
             receipt['pure_report'],{'run_id':slot['run_id']})
-        reference,session_id,verdict = semantic.check_session(result,task,set())
-        _require(verdict['verdict'] == 'accepted', 'original ledger validator did not accept')
+        reference,session_id,verdict = _accepted_result(result,task)
         validator = {'role':task['role'],'definition_sha256':task['definition_sha256'],'agent':task['agent'],
                      'session_id':session_id,'result_ref':reference,'claim':task['claim']}
         outcome = semantic.outcome(structural,plan['proposal'],task['request_id'],verdict,[],validator,split=split)

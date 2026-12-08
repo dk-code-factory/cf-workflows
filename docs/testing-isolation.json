@@ -31,7 +31,7 @@
     {
       "module": "dk_pr_fix.test_core",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_prepare",
@@ -131,7 +131,7 @@
     {
       "module": "test_captured_helper_sources",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_cf325_fixture_boundaries",
@@ -191,7 +191,7 @@
     {
       "module": "test_ci_skills",
       "original_integration_tests": 68,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_test_tiers",
@@ -221,7 +221,7 @@
     {
       "module": "test_configuration_binding",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_configuration_gate",
@@ -256,7 +256,7 @@
     {
       "module": "test_decisions",
       "original_integration_tests": 29,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_decisions_publication_restore",
@@ -281,7 +281,7 @@
     {
       "module": "test_dk_pr_fix_alignment",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_alternatives",
@@ -296,12 +296,12 @@
     {
       "module": "test_dk_pr_fix_decisions",
       "original_integration_tests": 21,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_drafting",
       "original_integration_tests": 24,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_linked_issues",
@@ -326,17 +326,17 @@
     {
       "module": "test_dk_pr_fix_publication",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_responses",
       "original_integration_tests": 18,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_splitting",
       "original_integration_tests": 24,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_review",
@@ -346,7 +346,7 @@
     {
       "module": "test_dk_pr_review_findings",
       "original_integration_tests": 24,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_review_profile",
@@ -366,7 +366,7 @@
     {
       "module": "test_feedback",
       "original_integration_tests": 21,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_feedback_cleanup_receipt",
@@ -381,7 +381,7 @@
     {
       "module": "test_feedback_skills",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_first_observation_fixture_contract",
@@ -736,7 +736,8 @@
     {
       "module": "test_issue_finalizer_source",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases verify actual historical source reconstruction, staging, installation verification, filesystem refusal and restoration of the owned package root."
     },
     {
       "module": "test_issue_finalizer_transport",
@@ -896,7 +897,7 @@
     {
       "module": "test_ordinary_checklist_replay",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_report_decoding",
@@ -921,7 +922,7 @@
     {
       "module": "test_ordinary_continuation_worker",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_descriptor_resources",
@@ -991,7 +992,7 @@
     {
       "module": "test_ordinary_sql_deadline",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_package",
@@ -1151,7 +1152,7 @@
     {
       "module": "test_publication_skills",
       "original_integration_tests": 32,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_qualification",
@@ -1171,7 +1172,8 @@
     {
       "module": "test_recovery_released_source",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The single case executes the tagged release in a child process, upgrades and restores actual SQLite state, and verifies pending publication and persisted deadlines survive."
     },
     {
       "module": "test_release_gate",
@@ -1296,7 +1298,7 @@
     {
       "module": "test_reviewer_skills",
       "original_integration_tests": 39,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_routing",
@@ -1306,7 +1308,7 @@
     {
       "module": "test_runtime_component_controls",
       "original_integration_tests": 25,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_scoped_admission",
@@ -1321,7 +1323,7 @@
     {
       "module": "test_selected_answered_supplement",
       "original_integration_tests": 38,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_assessment_input_binding",
@@ -1331,12 +1333,12 @@
     {
       "module": "test_selected_claim_claude_inputs",
       "original_integration_tests": 41,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_claim_original_inputs",
       "original_integration_tests": 23,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_cold_controls_witness",
@@ -1351,7 +1353,7 @@
     {
       "module": "test_selected_current_applied",
       "original_integration_tests": 22,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_current_capsule",
@@ -1366,7 +1368,7 @@
     {
       "module": "test_selected_current_inputs",
       "original_integration_tests": 21,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_input_capsule",
@@ -1381,7 +1383,7 @@
     {
       "module": "test_selected_ledger_recovery",
       "original_integration_tests": 23,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_mounted_inputs",
@@ -1396,12 +1398,12 @@
     {
       "module": "test_selected_original_ledger_inputs",
       "original_integration_tests": 38,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_original_semantic_reuse",
       "original_integration_tests": 38,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_preparation",
@@ -1421,7 +1423,7 @@
     {
       "module": "test_selected_revised_accepted",
       "original_integration_tests": 46,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_session_verification",
@@ -1476,7 +1478,7 @@
     {
       "module": "test_splitting",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_splitting_remote_boundary",

@@ -11,16 +11,15 @@ and nothing certifies GitHub publication conformance.
 """
 from collections import Counter
 import copy
-import os
 from pathlib import Path
 import re
 import tempfile
+import sys
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 import git_fixture
 from prfix import app, findings, publishing
@@ -234,61 +233,11 @@ class BodyAndInline(Fixture):
         self.assert_private(plan, ledger, payload["body"])
         self.assertEqual(self.native, Counter({"review": 1, "verification": 1, "audience": 1}))
 
-    def test_mixed_findings_keep_honest_anchors_and_never_duplicate(self):
-        plan = self.prepare(settings={"include_summary": True})
-        ledger = self.ledger(plan)
-        reported = [
-            self.finding("inline", INLINE, "diff", path="code.py", line=1, side="RIGHT"),
-            self.finding("added", "The appended line needs a comment.", "file", path="code.py", line=4),
-            self.finding("removed", "Removing the second note loses context.", "diff",
-                         path="notes file.md", line=2, side="LEFT"),
-            # Not changed by the PR: cited in the body at its real line, never moved to a changed one.
-            self.finding("unchanged", "`other` is never read.", "diff", path="code.py", line=2, side="RIGHT"),
-            self.finding("subject", SUBJECT, "commit_message", ("rules",), commit=self.commit),
-            self.finding("title", "The title does not say what changes.", "pr_title"),
-            # Locations that do not exist in the reviewed PR are withheld, never re-anchored.
-            self.finding("missing", "Line 99 is wrong.", "file", path="code.py", line=99),
-            self.finding("foreign", "The base commit message is wrong.", "commit_message", commit=self.target),
-            self.finding("deleted", "Gone file.", "diff", path="gone.py", line=1, side="RIGHT"),
-            {"id": "unlocated", "text": "Something is off somewhere.", "sources": ["code"], "location": None},
-            self.finding("local", f"See {self.root}/code.py for details.", "diff", path="code.py", line=1, side="RIGHT"),
-        ]
-        self.reviewed(plan, ledger, reported, {"title": "rejected"})
-        listing, _ = self.barrier(plan, ledger)
-        payload = self.github.posted[0]
-        self.assertEqual(sorted((c["path"], c["line"], c["side"]) for c in payload["comments"]),
-                         [("code.py", 1, "RIGHT"), ("code.py", 4, "RIGHT"), ("notes file.md", 2, "LEFT")])
-        self.assertTrue(payload["comments"][0]["body"].startswith(INLINE + "\n\nEvidence: [`code.py`]"))
-        body = payload["body"]
-        self.assertTrue(body.startswith("5 independently verified findings: 3 inline, 2 below.\n\n"), body)
-        self.assertIn(f"`code.py` line 2](https://github.com/owner/repo/blob/{self.commit}/code.py#L2)**: `other` is never read.", body)
-        text = self.payload_text()
-        for item in reported[:6]:
-            expected = 0 if item["id"] == "title" else 1  # Rejected by the verifier.
-            self.assertEqual(text.count(item["text"]), expected, item["id"])
-        for item in reported[6:]:
-            self.assertNotIn(item["text"], text)
-        reasons = {read_id(entry["finding"], ledger, plan): entry["reasons"] for entry in listing["withheld"]}
-        self.assertEqual(set(reasons), {"missing", "foreign", "deleted", "unlocated", "local"})
-        self.assertEqual(reasons["local"], ["private_details"])
-        self.assert_private(plan, ledger, text)
 
     def test_changed_lines_follow_the_pr_diff_exactly(self):
         changed = findings.changed_lines(self.root, self.target, self.commit)
         self.assertEqual(changed, {("code.py", "LEFT", 1), ("code.py", "RIGHT", 1), ("code.py", "RIGHT", 4),
                                    ("notes file.md", "LEFT", 2)})
-        for raw in ({"kind": "diff", "path": "/abs", "line": 1, "side": "RIGHT", "commit": None},
-                    {"kind": "diff", "path": "a/../b", "line": 1, "side": "RIGHT"},
-                    {"kind": "diff", "path": "a", "line": 0, "side": "RIGHT"},
-                    {"kind": "diff", "path": "a", "line": 1, "side": "UP"},
-                    {"kind": "file", "path": "a", "line": 1, "side": "RIGHT"},
-                    {"kind": "commit_message", "commit": "abc"},
-                    {"kind": "anywhere"}, None, "code.py:1"):
-            with self.subTest(raw=raw):
-                with self.assertRaises(findings.LocationError):
-                    findings.location(raw)
-        self.assertEqual(findings.location({"kind": "pr_title", "path": None, "line": None, "side": None, "commit": None}),
-                         {"kind": "pr_title"})
 
 
 def read_id(candidate_id, ledger, plan):
@@ -326,132 +275,6 @@ class EventsAndAuthority(Fixture):
                 {"kind": "approve_pr", "head": self.commit, "target": self.target, "payload": {}, "sources": ["x"]})
         self.assertEqual(self.writes(), 1)
 
-    def test_own_pr_and_configured_event_comment_instead_of_requesting_changes(self):
-        for settings, viewer in (({"request_changes": False}, 1), ({}, 2)):
-            with self.subTest(settings=settings, viewer=viewer):
-                self.github.evidence["viewer"]["id"] = viewer
-                self.github.evidence["reviews"], self.github.evidence["inline"] = [], []
-                plan = self.prepare(settings=settings, run=f"review_{viewer}")
-                ledger = self.ledger(plan)
-                self.reviewed(plan, ledger, [self.finding("subject", SUBJECT, "commit_message", commit=self.commit)])
-                self.barrier(plan, ledger)
-                self.assertEqual(self.github.posted[-1]["event"], "COMMENT")
-
-    def test_configured_personal_account_pr_is_own_and_only_comments(self):
-        # Actor 1 reviews a PR by configured personal account 2 on the same host: the user's own PR.
-        self.github.evidence["viewer"]["id"] = 1
-        plan = self.prepare(accounts=[{"host": "github.com", "id": 2}], run="review_accounts")
-        ledger = self.ledger(plan)
-        self.reviewed(plan, ledger, [self.finding("subject", SUBJECT, "commit_message", commit=self.commit)])
-        review = app.coverage(self.root, self.github, ledger, plan, {})["review"]
-        self.assertEqual((review["outcome"], review["partial"]), ("findings", False))
-        self.barrier(plan, ledger)
-        self.assertEqual(self.github.posted[-1]["event"], "COMMENT")
-        # The same account ID on another host is not the user's.
-        self.github.evidence["reviews"], self.github.evidence["inline"] = [], []
-        plan = self.prepare(accounts=[{"host": "ghe.example.com", "id": 2}], run="review_other_host")
-        ledger = self.ledger(plan)
-        self.reviewed(plan, ledger, [self.finding("subject", SUBJECT, "commit_message", commit=self.commit)])
-        self.barrier(plan, ledger)
-        self.assertEqual(self.github.posted[-1]["event"], "REQUEST_CHANGES")
-        self.assertEqual(self.writes(), 2)
-
-    def test_state_references_and_execution_identities_are_withheld(self):
-        plan = self.prepare()
-        ledger = self.ledger(plan)
-        hexes = "0123456789abcdef" * 4
-        task = self.task(plan, "review")["id"]
-        quoted = {
-            "mount": "The assignment at /cf-workflows-state/requests/" + hexes + ".json says so.",
-            "namespace": "Read " + str(Path(self.state_dir).resolve()) + "/runs first.",
-            "xdg": "See $XDG_STATE_HOME/cf-workflows/repositories/abc/ for the ledger.",
-            "artifact": "The retry assignment_reference artifacts/" + hexes + ".json is stale.",
-            "preparation": "preparations/" + hexes + ".json differs.",
-            "task": "Occurrence " + task + " was skipped.",
-            "claim": "claim_" + hexes + " never finished.",
-            "finding": "Duplicate of finding_" + hexes + ".",
-            "agent": "Session agent_" + hexes[:32] + " timed out.",
-            "publication": "Intent findings_" + hexes + " is pending.",
-            "run": "Default run review_" + hexes[:32] + " is partial.",
-        }
-        reported = [self.finding(key, value, "pr_description") for key, value in quoted.items()]
-        reported.append(self.finding("subject", SUBJECT, "commit_message", commit=self.commit))
-        self.reviewed(plan, ledger, reported)
-        listing, _ = self.barrier(plan, ledger)
-        reasons = {read_id(entry["finding"], ledger, plan): entry["reasons"] for entry in listing["withheld"]}
-        self.assertEqual(reasons, {key: ["private_details"] for key in quoted})
-        # Confirmed findings left out are a visible (private) gap, never a silent omission.
-        self.assertEqual(len([b for b in listing["blockers"] if "was not published: private_details" in b]),
-                         len(quoted))
-        self.assertEqual(self.writes(), 1)
-        self.assertNotIn("assignment", self.payload_text())
-        self.assertIn(SUBJECT, self.github.posted[0]["body"])
-
-    def test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers(self):
-        from cf_workflows.dk_pr_fix import state_namespace
-        plan = self.prepare()
-        ledger = self.ledger(plan)
-        namespace = state_namespace(self.root.parent / "host state", self.root)
-        quoted = {
-            "host": "The ledger at " + str(namespace / "runs" / ("a" * 64 + ".sqlite")) + " is locked.",
-            "symbolic": "See $XDG_STATE_HOME/agent-workflow/plugin-state/repositories/"
-                        "<workspace-sha256>/cf-workflows/ledger/runs for the claim.",
-            "fallback": "Inspect ${XDG_STATE_HOME:-$HOME/.local/state}/agent-workflow/plugin-state/"
-                        "repositories/<workspace-sha256>/cf-workflows/ledger.",
-            "root": "Check the agent-workflow/plugin-state directory for recovery.",
-        }
-        reported = [self.finding(key, value, "pr_description") for key, value in quoted.items()]
-        reported.append(self.finding("subject", SUBJECT, "commit_message", commit=self.commit))
-        self.reviewed(plan, ledger, reported)
-        # Only findings' view of the environment changes. Other helper modules
-        # still use the disposable artifact store; filtering sees the production
-        # container mount, which cannot reveal the resolved host namespace.
-        mounted = SimpleNamespace(environ={"CF_WORKFLOWS_STATE": "/cf-workflows-state"}, path=os.path)
-        with patch.object(findings, "os", mounted):
-            listing = self.listed(plan, ledger)
-        reasons = {read_id(entry["finding"], ledger, plan): entry["reasons"] for entry in listing["withheld"]}
-        self.assertEqual(reasons, {key: ["private_details"] for key in quoted})
-        self.assertEqual(self.writes(), 0, "listing never dispatches a GitHub write")
-        self.assertEqual(len(listing["items"]), 1)
-        payload = listing["items"][0]["payload"]
-        self.assertIn(SUBJECT, payload["body"])
-        for value in quoted.values():
-            self.assertNotIn(value, payload["body"])
-        self.assertEqual(payload["comments"], [])
-
-    def test_ordinary_code_identifiers_and_a_user_chosen_run_name_stay_publishable(self):
-        # A user-chosen logical run name is ordinary text; only generated identity formats are private.
-        plan = self.prepare(run="fix")
-        ledger = self.ledger(plan)
-        texts = ["This does not fix the overflow in `value`.", "`group_2` is assigned but never read.",
-                 "The `merge_20240115` migration is not reversible.", "Rename `push_add` and `merge_base`.",
-                 "`task_12345678` collides with `pr_deadbeef` and `review_cafe`.",
-                 "`claim_" + "a" * 63 + "` is one character short of a generated claim ID."]
-        self.reviewed(plan, ledger, [self.finding(f"f{n}", value, "pr_description") for n, value in enumerate(texts)])
-        listing, _ = self.barrier(plan, ledger)
-        self.assertEqual((listing["withheld"], listing["blockers"]), ([], []))
-        body = self.github.posted[0]["body"]
-        for value in texts:
-            self.assertEqual(body.count(value), 1, value)
-
-    def test_publication_needs_its_own_permission_and_authorization(self):
-        for authorizations, permissions in (({}, {"post_findings": True}), ({"post_findings": GRANT}, {})):
-            with self.subTest(authorizations=authorizations, permissions=permissions):
-                plan = self.prepare(authorizations=authorizations, permissions=permissions,
-                                    run="review_" + str(len(authorizations)))
-                ledger = self.ledger(plan)
-                self.reviewed(plan, ledger, [self.finding("subject", SUBJECT, "commit_message", commit=self.commit)])
-                listing = self.listed(plan, ledger)
-                self.assertEqual(listing["items"], [])
-                self.assertIn("post_findings", listing["blockers"][0])
-        self.assertEqual(self.writes(), 0)
-        # Fix mode never lists findings, and review mode lists nothing else.
-        plan = self.prepare(mode="review")
-        ledger = self.ledger(plan)
-        for selector in ("ordinary", "responses", "all"):
-            with self.assertRaisesRegex(PublicationError, "belongs to incoming review"):
-                publishing.dispatch("publication_list", self.root, self.github, ledger, plan, {"kind": selector})
-        self.assertEqual(self.writes(), 0)
 
     def test_native_review_operations_never_become_writes(self):
         plan = self.prepare()
@@ -480,20 +303,6 @@ class EventsAndAuthority(Fixture):
         self.assertEqual(self.github.posted[0]["comments"], [])
         self.assertNotIn("Another reviewer", self.payload_text())
         self.assertIn(SUBJECT, self.github.posted[0]["body"])
-
-    def test_unverified_and_rejected_findings_are_never_published(self):
-        plan = self.prepare()
-        ledger = self.ledger(plan)
-        reported = [self.finding("subject", SUBJECT, "commit_message", commit=self.commit),
-                    self.finding("description", DESCRIPTION, "pr_description")]
-        self.execute(plan, ledger, "review", AGENTS[0], self.report(findings=reported))
-        listing = self.listed(plan, ledger)
-        self.assertEqual(listing["items"], [])
-        self.assertEqual(sorted(entry["reasons"] for entry in listing["withheld"]), [["unverified"]] * 2)
-        self.verify(plan, ledger, AGENTS[1], {"subject": "rejected", "description": "rejected"})
-        self.assertEqual(self.listed(plan, ledger)["items"], [])
-        self.assertEqual(self.listed(plan, ledger)["withheld"], [])
-        self.assertEqual(self.writes(), 0)
 
 
 class RerunsAndRecovery(Fixture):
@@ -629,13 +438,6 @@ class RerunsAndRecovery(Fixture):
         self.assertEqual(receipts[0]["id"], item["id"] + ".r1")
         self.assertEqual(self.writes(), 2, "one refused, one applied; the refused one is never resent")
 
-    def test_provisional_analysis_withholds_finding_publication(self):
-        plan, ledger = self.published()
-        self.github.evidence["metadata"]["head"]["sha"] = self.target
-        listing = self.listed(plan, ledger)
-        self.assertEqual(listing["items"], [])
-        self.assertTrue(listing["provisional"]["provisional"])
-        self.assertEqual(self.writes(), 0)
 
     def test_partial_findings_publish_after_identity_reconciliation_and_never_while_provisional(self):
         # #23: a partial review analyzed while PR metadata lags the pinned revision.

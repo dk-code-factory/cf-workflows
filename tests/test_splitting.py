@@ -222,7 +222,7 @@ def reorganize(task):
 
 # -- Presets ---------------------------------------------------------------------------------------
 
-class Preset(Fixture):
+class PresetAssets(unittest.TestCase):
     def test_baseline_bytes_options_and_presets(self):
         for name, entry in splitting.ENTRIES.items():
             digests = {item['path']: item['sha256'] for item in INVENTORY[name]['baseline_resources']}
@@ -236,6 +236,8 @@ class Preset(Fixture):
             self.assertFalse(admission.BASELINE_ADAPTERS[entry['adapter']]['writes'])
             self.assertEqual(INVENTORY[name]['parity_status'], 'not_implemented')
 
+
+class Preset(Fixture):
     def test_default_runs_need_no_validator_and_load_no_skill(self):
         for name in splitting.ENTRIES:
             admitted = self.admit(name)
@@ -245,41 +247,11 @@ class Preset(Fixture):
                              ('leaf', None))
             self.assertFalse(any(value['effective'] for value in admitted['snapshot']['permissions'].values()))
 
-    def test_presets_options_and_authority_cannot_expand(self):
-        cases = [
-            ('dk-commit-split', {'authorizations': {'create_pr': GRANTS['create_pr']}}, None, None,
-             'request.authorizations'),
-            ('dk-pr-split', {'authorizations': {'edit_pr': GRANTS['edit_pr']}}, None, None, 'request.authorizations'),
-            ('dk-pr-split', {'pr': None, 'repository': 'github.com/o/r'}, None, None, 'request.pr'),
-            ('dk-commit-split', {}, {'options': {'tasks': ['describe-pr']}}, None, 'invocation'),
-            ('dk-commit-split', {}, {'permissions': {'push': True}}, None, 'invocation'),
-            ('dk-commit-split', {}, None, {'policy': {'skill': 'my:policy'}}, 'options.policy'),
-            ('dk-commit-split', {}, None, {'max_passes': 6}, 'options.max_passes'),
-            ('dk-pr-split', {}, None, {'evacuate_unrelated': 'sometimes'}, 'options.evacuate_unrelated'),
-            ('dk-pr-split', {}, None, {'added_lines_threshold': 0}, 'options.added_lines_threshold'),
-            ('dk-pr-split', {}, None, {'max_passes': 2}, 'options.max_passes'),
-        ]
-        for name, request, invocation, options, path in cases:
-            with self.subTest(name=name, path=path):
-                body = {'pr': PR, 'instructions': 'x', **request}
-                if body.get('pr') is None:
-                    body.pop('pr')
-                rejected = splitting.preflight(name, request=body, configuration=self.configuration(),
-                                               deployment=self.deployment, repository=self.repo,
-                                               transport=self.transport(), invocation=invocation, options=options)
-                self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))
-                self.calls()
-
     def test_authorization_needs_the_configured_permission_and_local_work_never_implies_it(self):
         rejected = self.admit('dk-pr-split', authorize=('create_pr',), permissions=())
         self.assertEqual(rejected['error']['path'], 'request.authorizations.create_pr')
         admitted = self.admit('dk-pr-split', authorize=('create_pr',))
         self.assertEqual(admitted['entry']['publication'], {'create_pr': True, 'push': False})
-        self.assertEqual(splitting.publication_plan('dk-pr-split', admitted)['options'],
-                         {'permissions': {'create_draft_prs': True, 'push_commits': False}})
-        plain = self.admit('dk-commit-split')
-        self.assertEqual(splitting.publication_plan('dk-commit-split', plain)['options'],
-                         {'permissions': {'rewrite_commits': False}})
 
     def test_a_policy_prompt_is_assessed_by_the_shared_validator(self):
         transport = self.transport(validators=[verdict('accepted')])
@@ -382,53 +354,8 @@ class CommitSplit(Fixture):
         self.assertEqual((blocked['status'], blocked['error']['path']), ('blocked', 'checkout'))
         self.calls()
 
-    def test_unsupported_series_are_rejected_and_retained(self):
+    def test_an_invalid_series_is_retained_without_rewriting_the_checkout(self):
         admitted = self.admit('dk-commit-split')
-        evidence = splitting.collect('dk-commit-split', admitted, repository=self.repo,
-                                     capture=self.github.capture(None))
-        governing = splitting.effective('dk-commit-split', admitted)
-        records = evidence['records']
-        foreign, mixed, fixup = (item['sha'] for item in records)
-        base = {'outcome': 'reorganize', 'assessments': [{'commit': sha, 'reason': 'r'} for sha in
-                                                          (foreign, mixed, fixup)], 'summary': 's', 'questions': []}
-        good = [{'message': 'Fix a typo in the notes', 'units': [{'commit': mixed, 'paths': ['docs/notes.md']}],
-                 'reason': 'r'},
-                {'message': 'Add the feature', 'units': [{'commit': mixed, 'paths': ['src/feature.py']},
-                                                         {'commit': fixup, 'paths': ['src/feature.py']}],
-                 'reason': 'r'}]
-        splitting.check_commits({**base, 'series': good}, evidence, records, governing)
-        cases = {
-            'series[0].units[0].commit': [{'message': 'Rewrite helper', 'units': [
-                {'commit': foreign, 'paths': ['lib/helper.py']}], 'reason': 'r'}] + good,
-            'series': good[1:],  # The typo fix would be dropped.
-            'series[1].units[2].paths': good[:1] + [{**good[1], 'units': good[1]['units'] + [
-                {'commit': fixup, 'paths': ['src/feature.py']}]}],
-            'series[0].message': [{**good[0], 'message': 'Fix typo\n\nCo-authored-by: Claude <noreply@anthropic.com>'}]
-            + good[1:],
-        }
-        for path, series in cases.items():
-            with self.subTest(path), self.assertRaises(admission.AdmissionError) as raised:
-                splitting.check_commits({**base, 'series': series}, evidence, records, governing)
-            self.assertEqual(raised.exception.path, path)
-        reordered = [{'message': 'Fixup first', 'units': [{'commit': fixup, 'paths': ['src/feature.py']}],
-                      'reason': 'r'},
-                     {'message': 'Then the rest', 'units': [{'commit': mixed, 'paths': ['src/feature.py',
-                                                                                      'docs/notes.md']}],
-                      'reason': 'r'}]
-        with self.assertRaisesRegex(admission.AdmissionError, 'original order'):
-            splitting.check_commits({**base, 'series': reordered}, evidence, records, governing)
-        with self.assertRaisesRegex(admission.AdmissionError, 'every commit is assessed'):
-            splitting.check_commits({**base, 'assessments': base['assessments'][1:], 'series': good}, evidence,
-                                    records, governing)
-        # With Bob's commit owned too, folding his and Ada's work would merge two authors into one commit.
-        owned = splitting.collect('dk-commit-split', admitted, repository=self.repo,
-                                  capture=self.github.capture(None), owners=[BOB[1]])
-        mixed_authors = [{'message': 'Everything\n\nSigned-off-by: Bob Builder <bob@example.invalid>', 'units': [
-            {'commit': foreign, 'paths': ['lib/helper.py']}, {'commit': mixed, 'paths': ['src/feature.py',
-                                                                                   'docs/notes.md']},
-            {'commit': fixup, 'paths': ['src/feature.py']}], 'reason': 'r'}]
-        with self.assertRaisesRegex(admission.AdmissionError, 'one author'):
-            splitting.check_commits({**base, 'series': mixed_authors}, owned, owned['records'], governing)
         # A session result that fails the checks is retained and never redispatched.
         ledger = self.ledger(admitted)
         bad = self.organize(admitted, ledger, session(lambda task: {**reorganize(task), 'series': []}))
@@ -470,14 +397,6 @@ class CommitSplit(Fixture):
         self.assertEqual(git(self.repo, 'rev-parse', 'HEAD^{tree}'), self.tree)
         [first, _] = self.fake.tasks
         self.assertEqual((first['instructions'], first['adapter']), ('Fix this PR.', 'inspect-commits'))
-        without = dk_pr_fix.preflight(request={'pr': PR, 'instructions': 'Fix.'}, configuration=self.configuration(),
-                                      invocation={'options': {'tasks': ['address-feedback'], 'finalizers': []}},
-                                      deployment=self.deployment, repository=self.repo, transport=self.transport(),
-                                      home=self.base / 'home')
-        outcome = splitting.organize(without, repository=self.repo, capture=self.github.capture(None),
-                                     ledger=ledger, transport=self.transport())
-        self.assertEqual((outcome['status'], outcome['error']['path']), ('rejected', 'plan.tasks'))
-        self.calls()
 
 
 # -- dk-pr-split -----------------------------------------------------------------------------------
@@ -560,43 +479,6 @@ class PrSplit(Fixture):
                                     transport=self.transport(), rewrite=LOCAL)
         self.assertEqual((rerun['status'], rerun['reused']), ('prepared', True))
         self.calls()
-
-    def test_policies_core_work_and_other_authors_bound_the_split(self):
-        admitted = self.admit('dk-pr-split')
-        evidence = splitting.collect('dk-pr-split', admitted, repository=self.repo, capture=self.github.capture(None))
-        governing = splitting.effective('dk-pr-split', admitted)
-        task = {'context': {'changes': sorted(evidence['changes'])}}
-        splitting.check_split(scope(task), evidence, governing)
-        bodies = {
-            'splits[0].paths': lambda body: body['splits'][0].update(paths=['lib/helper.py']) or body['assessments'][
-                [item['path'] for item in body['assessments']].index('lib/helper.py')].update(scope='unrelated'),
-            'splits[0].body': lambda body: body['splits'][0].update(body='No link back.'),
-            'splits[0].branch': lambda body: body['splits'][0].update(branch='feature'),
-            # Nothing core would stay: no size-only excuse discards the PR's required work.
-            'splits': lambda body: [item.update(scope='related' if item['path'] == 'lib/helper.py' else 'unrelated')
-                                    for item in body['assessments']] and
-            body['splits'][0].update(paths=['docs/notes.md', 'src/feature.py']),
-        }
-        for path, change in bodies.items():
-            body = scope(task)
-            change(body)
-            with self.subTest(path), self.assertRaises(admission.AdmissionError) as raised:
-                splitting.check_split(body, evidence, governing)
-            self.assertEqual(raised.exception.path, path)
-        for branch in ('a//b', 'a/.b', 'x.lock/y', 'a/b.'):
-            body = scope(task, branch=branch)
-            with self.subTest(branch), self.assertRaises(admission.AdmissionError) as raised:
-                splitting.check_split(body, evidence, governing)
-            self.assertEqual(raised.exception.path, 'splits[0].branch')
-        submodule = copy.deepcopy(evidence)
-        submodule['changes']['docs/notes.md'][1] = ['160000', self.target]
-        with self.assertRaisesRegex(admission.AdmissionError, 'submodule') as raised:
-            splitting.check_split(scope(task), submodule, governing)
-        self.assertEqual(raised.exception.path, 'splits[0].paths')
-        disabled = splitting.effective('dk-pr-split', self.admit('dk-pr-split',
-                                                                  options={'evacuate_unrelated': 'disabled'}))
-        with self.assertRaisesRegex(admission.AdmissionError, 'disabled'):
-            splitting.check_split(scope(task), evidence, disabled)
 
     def test_manual_mode_needs_an_approval_of_the_concrete_plan(self):
         admitted = self.admit('dk-pr-split', options={'evacuate_unrelated': 'manual'})
@@ -769,34 +651,6 @@ class CommitOnRequest(Fixture):
 
 
 class Failures(unittest.TestCase):
-    def test_a_git_timeout_or_missing_git_is_blocked(self):
-        for error in (subprocess.TimeoutExpired(['git'], 60), FileNotFoundError('git')):
-            with self.subTest(type(error).__name__), mock.patch.object(splitting.subprocess, 'run', side_effect=error):
-                with self.assertRaises(splitting.Blocked) as caught:
-                    splitting.git('.', 'status')
-                self.assertEqual(caught.exception.path, 'git')
-
-    def test_an_applied_step_that_raises_blocks_instead_of_reporting_success(self):
-        class Publisher:
-            executed = []
-
-            def events(self, ident):
-                return [{'event': 'dispatch'}, {'event': 'applied'}]
-
-            def execute(self, ident, audience):
-                self.executed.append(ident)
-                raise ValueError('retained publication receipt no longer validates')
-        publisher = Publisher()
-        steps = [{'id': 'split-push-1', 'kind': 'split_push'}, {'id': 'split-source', 'kind': 'push'}]
-        with mock.patch.object(splitting, 'publication_plan',
-                               return_value={'options': {'permissions': {'push_commits': True}}}), \
-                mock.patch.object(splitting, 'proposals', return_value=steps):
-            result = splitting.publish('dk-pr-split', {}, {'status': 'prepared'}, publisher=publisher,
-                                       audience=None)
-        self.assertEqual(result['status'], 'blocked', result)
-        self.assertEqual([step['status'] for step in result['steps']], ['blocked'])
-        self.assertEqual(publisher.executed, ['split-push-1'])
-
     def test_non_utf8_commit_data_and_paths_block_and_dirty_names_stay_encodable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

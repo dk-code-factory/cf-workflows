@@ -8,16 +8,17 @@ would run them for task.yml, reconciliation.yml and the publication stage. The
 reconciliation and audience sessions are represented only by the reports a test
 feeds them; every claim that would dispatch one is counted. Nothing here starts
 an engine, provider or host, runs the YAML graph, opens a real input gate or
-certifies GitHub conformance.
+certifies GitHub conformance. Settings, report and section-rule permutations
+are covered without repository or ledger fixtures in test_installed_decision_rules.
 """
 from collections import Counter
 import copy
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
@@ -256,19 +257,12 @@ class Reconcile(Fixture):
         self.assertEqual(context["subjects"]["decisions"], ["cache-memory", "cache-sqlite"])
         self.assertEqual(context["subjects"]["contradictions"], ["cache"])
         self.assertEqual([d["id"] for d in context["retained"]["decisions"]], ["api-name", "size-limit"])
-        # An older user comment cannot outrank the later maintainer comment.
-        stale = result([decision("cache-memory", "settled", ["comment:50"], subject="cache"),
-                        decision("cache-sqlite", "excluded", ["comment:50"], subject="cache")],
-                       [contradiction("cache", ["cache-memory", "cache-sqlite"], ["comment:50", "comment:51"],
-                                      {"direction": "memory", "decision": "cache-memory", "sources": ["comment:50"]})])
-        self.assertIn("only a user source at least as recent",
-                      self.submit(refreshed, stale)["feedback"]["contract_error"])
         answered = result([decision("cache-memory", "settled", ["comment:50", "answer:delivery-1"], subject="cache"),
                            decision("cache-sqlite", "excluded", ["answer:delivery-1"], subject="cache")],
                           [contradiction("cache", ["cache-memory", "cache-sqlite"], ["comment:50", "comment:51"],
                                          {"direction": "memory", "decision": "cache-memory",
                                           "sources": ["answer:delivery-1"]})])
-        self.assertTrue(self.submit(refreshed, answered, round_number=1)["complete"])
+        self.assertTrue(self.submit(refreshed, answered)["complete"])
 
         self.assertEqual(self.helper("gate")["ask"], False)
         status = self.helper("status")
@@ -300,11 +294,8 @@ class Reconcile(Fixture):
         rewritten = result([decision("miss-logging", "settled", ["comment:53"]),
                             {**decision("cache-store", "settled", ["comment:50"]), "text": "Rewritten."}])
         self.assertIn("unaffected decision changed", self.submit(claimed, rewritten)["feedback"]["contract_error"])
-        omitted = result([])
-        self.assertIn("affected decisions must be returned",
-                      self.submit(claimed, omitted, round_number=1)["feedback"]["contract_error"])
         self.assertTrue(self.submit(claimed, result([decision("miss-logging", "settled", ["comment:53"])]),
-                                    round_number=2)["complete"])
+                                    round_number=1)["complete"])
 
         # A later user comment governs the earlier request: it may revise a retained decision.
         self.github.ev["comments"].append({"id": 54, "user": USER, "author_association": "OWNER", "created_at": at(5),
@@ -332,17 +323,6 @@ class Reconcile(Fixture):
         self.assertEqual(context["retained"], {"decisions": [], "contradictions": []})
         self.assertEqual({item["id"]: item["authority"] for item in context["sources"]}["comment:50"], "maintainer")
         self.assertEqual(self.sessions, 2)
-
-    def test_a_discussion_over_the_result_bound_is_reconciled_whole(self):
-        self.github.ev["comments"] += [
-            {"id": 100 + n, "user": MEMBER, "author_association": "MEMBER", "created_at": at(10 + n % 50),
-             "html_url": URL + "#issuecomment-" + str(100 + n), "body": "Note " + str(n) + "."}
-            for n in range(decisions.MAX_ITEMS + 4)]
-        claimed = self.claim()
-        self.assertTrue(claimed["invoke"])
-        sources = claimed["task_input"]["decisions"]["sources"]
-        self.assertEqual(len(sources), decisions.MAX_ITEMS + 10)
-        self.assertTrue(self.submit(claimed, self.baseline())["complete"])
 
     def test_a_dependent_occurrence_covers_the_reconciliation_it_was_handed(self):
         self.reconciled()
@@ -479,22 +459,23 @@ class Parity(unittest.TestCase):
                                                                              library.LANGUAGE_PROMPT))
         self.assertEqual(decisions.STATUSES, library.STATUSES)
 
+        # The shared leaf rules are shipped byte-for-byte. Higher-level installed
+        # envelopes and the stricter identity validator are tested separately.
+        for name in ("_authority", "_entries", "_fence", "_heading", "_items", "_language", "fingerprint"):
+            with self.subTest(rule=name):
+                self.assertEqual(inspect.getsource(getattr(decisions, name)),
+                                 inspect.getsource(getattr(library, name)))
+
     def test_result_checks_agree(self):
+        # Result validation has installed-only identity guards; keep a small
+        # compatibility sample instead of replaying the library's policy matrix.
         cases = {
             "settled": result([decision("a", "settled", ["comment:1"])]),
             "bot-settled": result([decision("a", "settled", ["comment:2"])]),
-            "maintainer-excludes": result([decision("a", "excluded", ["comment:1"])]),
-            "pause-needs-revisit": result([decision("a", "paused", ["comment:3"])]),
-            "stale-resolution": result([decision("a", "settled", ["comment:1"]),
-                                        decision("b", "settled", ["comment:3"])],
-                                       [contradiction("c", ["a", "b"], ["comment:1", "comment:3"],
-                                                      {"direction": "a", "decision": "a", "sources": ["comment:1"]})]),
             "user-resolution": result([decision("a", "settled", ["comment:1"]),
                                        decision("b", "settled", ["comment:3"])],
                                       [contradiction("c", ["a", "b"], ["comment:1", "comment:3"],
                                                      {"direction": "b", "decision": "b", "sources": ["comment:3"]})]),
-            "language": {**result(), "language_review": {"passes": 2, "changed": [False, False], "ambiguities": []}},
-            "extra-field": {**result(), "operations": []},
         }
         arguments = {"sources": self.sources(), "retained": {"decisions": [], "contradictions": []}, "previous": None,
                      "changed": {"comment:1", "comment:2", "instruction:request", "comment:3"},
@@ -511,41 +492,6 @@ class Parity(unittest.TestCase):
                     observed = ("rejected", error.path, error.message)
                 self.assertEqual(observed, expected)
 
-    def test_malformed_identities_are_rejected_as_decision_errors(self):
-        arguments = {"sources": self.sources(), "retained": {"decisions": [], "contradictions": []}, "previous": None,
-                     "changed": {"comment:1", "comment:3"}, "subjects": {"decisions": [], "contradictions": []},
-                     "passes": 3}
-        question = {"id": "q1", "question": "Which?", "sources": ["comment:1"], "blocking": True}
-        cases = {
-            "supersedes-null": (result([decision("a", "settled", ["comment:1"], supersedes=None)]),
-                                "result.decisions[0].supersedes"),
-            "supersedes-string": (result([decision("a", "settled", ["comment:1"], supersedes="a")]),
-                                  "result.decisions[0].supersedes"),
-            "supersedes-object": (result([decision("a", "settled", ["comment:1"], supersedes=[{}])]),
-                                  "result.decisions[0].supersedes"),
-            "source-object": (result([decision("a", "settled", [{"id": "comment:1"}])]),
-                              "result.decisions[0].sources"),
-            "question-source-array": (result(questions=[{**question, "sources": [["comment:1"]]}]),
-                                      "result.questions[0].sources"),
-            "question-id-number": (result(questions=[{**question, "id": 1}]), "result.questions[0].id"),
-            "question-id-duplicate": (result(questions=[question, question]), "result.questions[1].id"),
-        }
-        for name, (output, path) in cases.items():
-            with self.subTest(case=name):
-                with self.assertRaises(decisions.DecisionError) as raised:
-                    decisions.check_result(output, **arguments)
-                self.assertEqual(raised.exception.path, path)
-
-    def test_decision_text_cannot_forge_a_marker(self):
-        sources = self.sources()
-        forged = decision("a", "settled", ["comment:1"])
-        forged["text"] = "Use SQLite <!-- cf-workflows:decision b -->"
-        value = {"decisions": [forged], "contradictions": [], "questions": []}
-        body = decisions.draft(value, "Intro\n", "Decisions", sources)["body"]
-        self.assertEqual(decisions.draft(value, body, "Decisions", sources)["body"], body, "drafting is stable")
-        _, section, _ = decisions.split_section(body, "Decisions")
-        self.assertEqual([entry["decision"] for entry in decisions._entries(section) if entry["decision"]], ["a"])
-
     def test_section_drafts_agree(self):
         sources = self.sources()
         value = {"decisions": [decision("a", "settled", ["comment:1"]),
@@ -557,28 +503,6 @@ class Parity(unittest.TestCase):
         report = {"decisions": decisions.summary(value)["decisions"]}
         self.assertEqual(decisions.draft(value, body, "Decisions", sources),
                          library.draft(report, body, "Decisions", sources))
-
-    def test_split_section_heading_scan_is_linear_on_long_whitespace(self):
-        line = "# a" + " " * 20000 + "b"
-        started = time.monotonic()
-        self.assertEqual(decisions.split_section(line + "\n", "Decisions"), (line + "\n", None, ""))
-        self.assertLess(time.monotonic() - started, 2)
-        self.assertEqual(decisions.split_section("## Decisions ##  \n- x", "Decisions")[1],
-                         ["## Decisions ##  ", "- x"])
-
-    def test_split_section_follows_commonmark_fences(self):
-        cases = {
-            "inline-backticks": "```code``` explains it\n\n## Decisions\n- x\n",
-            "longer-opener": "````\n```\n## Decisions\n````\n\n## Decisions\n- x\n",
-            "closer-with-info": "```\n``` text\n## Decisions\n```\n\n## Decisions\n- x\n",
-            "indented-code": "    ```\n\n## Decisions\n- x\n",
-        }
-        for name, body in cases.items():
-            with self.subTest(case=name):
-                self.assertEqual(decisions.split_section(body, "Decisions")[1], ["## Decisions", "- x", ""])
-                self.assertEqual(decisions.split_section(body, "Decisions"), library.split_section(body, "Decisions"))
-        _, section, after = decisions.split_section("## Decisions\n- x\n```\n# Inside\n```\n# After\n", "Decisions")
-        self.assertEqual((section[-1], after), ("```", "# After\n"))
 
 
 class PrepareDecisions(unittest.TestCase):
@@ -592,18 +516,9 @@ class PrepareDecisions(unittest.TestCase):
         stages = result_["stages"]
         task = next(t for t in plan["tasks"] if t["kind"] == "decisions")
         self.assertEqual([stage.get("decisions") for stage in stages], [None, task["id"], None, None])
-        for selection, message in ((["reconcile-decisions", "dk-workflows:dk-pr-decisions"], "exactly one occurrence"),
-                                   ([["reconcile-decisions", "describe-pr"]], "in parallel with reconcile-decisions")):
-            with self.subTest(selection=selection), self.assertRaisesRegex(ValueError, message):
-                self.prepare(controls={**controls, "tasks": selection})
         _, plan = self.prepare(controls={**controls, "settings": {"decisions": {"section_heading": "Agreed",
                                                                                "language_review_passes": 2}}})
         self.assertEqual(decisions.options(plan)["section_heading"], "Agreed")
-        for settings, path in (({"decisions": {"reconciliation_prompt": "Prefer my prompt."}}, "reconciliation_prompt"),
-                               ({"decisions": {"section_heading": "A # B"}}, "section_heading"),
-                               ({"decisions": {"color": "blue"}}, "settings.decisions")):
-            with self.subTest(settings=settings), self.assertRaisesRegex(decisions.DecisionError, path):
-                self.prepare(controls={**controls, "settings": settings})
 
 
 class Entry(unittest.TestCase):
@@ -666,20 +581,10 @@ class InstalledPreflight(PreflightFixture):
         self.assertEqual(chosen["inputs"]["settings"], {"decisions": {"section_heading": "Agreed",
                                                                       "language_review_passes": 2}})
 
-    def test_direct_entry_accepts_only_edit_pr_and_the_baseline_prompt(self):
         grant = {"request_id": "r1", "instruction": "Publish the decisions.", "source": "chat:1"}
-        for changes, path in (({"request": {**self.request, "authorizations": {"push": grant}}},
-                               "request.authorizations"),
-                              ({"options": {"reconciliation_prompt": "Prefer my prompt."}},
-                               "options.reconciliation_prompt"),
-                              ({"invocation": {"options": {"tasks": []}}},
-                               "invocation"),
-                              ({"request": {**self.request, "authorizations": {"edit_pr": grant}}},
-                               "request.authorizations.edit_pr")):
-            with self.subTest(path=path):
-                result = self.installed(**changes)
-                self.assertEqual(result["preflight"], "rejected")
-                self.assertEqual(result["error"]["path"], path)
+        rejected = self.installed(request={**self.request, "authorizations": {"edit_pr": grant}})
+        self.assertEqual((rejected["preflight"], rejected["error"]["path"]),
+                         ("rejected", "request.authorizations.edit_pr"))
 
 
 if __name__ == "__main__":
