@@ -1,5 +1,6 @@
 """Exact projection/source refusal controls; no provider or runtime execution."""
 import copy
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -84,6 +85,70 @@ class SourceProjection(unittest.TestCase):
         with self.assertRaisesRegex(qualification.QualificationError, 'symlink refused'):
             qualification.project(self.source, self.patch, self.spec)
         self.assertEqual(outside.read_bytes(), b'outside')
+
+    def test_scratch_setup_and_cleanup_failures_retain_diagnostic_without_passing(self):
+        # Admission/archive identity has separate controls. Reuse deterministic
+        # source bytes here to exercise the actual projection and scratch lifecycle.
+        for path in self.spec['added_paths']:
+            target = self.source / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(qualification.ROOT / path, target)
+        original_run = subprocess.run
+        original_temporary = tempfile.TemporaryDirectory
+        summary = {'toolchain_commit': self.spec['engine']['commit'],
+            'engine_version': self.spec['engine']['version'], 'installed_main_tests': 2,
+            'installed_main_report_tests': 1, 'package_digest': 'package', 'source_digest': 'source'}
+        gate_calls = []
+        def execute(command, **kwargs):
+            if command[:3] != [sys.executable, '-B', 'scripts/check_package_build.py']:
+                return original_run(command, **kwargs)
+            gate_calls.append(command)
+            kwargs['stdout'].write(json.dumps(summary).encode())
+            return subprocess.CompletedProcess(command, 0)
+        def archived(repo, commit, destination):
+            shutil.copytree(self.source, destination)
+        def audit(root, engine):
+            if mode == 'audit':
+                raise qualification.QualificationError('sentinel root audit failure')
+            return {}
+        with patch.object(qualification, 'validate_consumer'), \
+                patch.object(qualification, 'validate_engine'), \
+                patch.object(qualification, 'archive', side_effect=archived), \
+                patch.object(qualification, 'audit_roots', side_effect=audit), \
+                patch.object(qualification.subprocess, 'run', side_effect=execute):
+            prepared = qualification.run(qualification.ROOT, self.base / 'engine',
+                self.base / 'prepare', 'prepare', self.base / 'missing')
+            self.assertEqual(prepared['status'], 'prepared')
+            self.assertNotIn('elapsed_seconds', prepared)
+            for mode in ('missing', 'file', 'audit', 'cleanup'):
+                with self.subTest(mode=mode):
+                    output, parent = self.base / mode, self.base / (mode + '-scratch')
+                    if mode == 'file':
+                        parent.write_text('not a directory')
+                    if mode in ('audit', 'cleanup'):
+                        parent.mkdir()
+                    previous_calls = len(gate_calls)
+                    @contextmanager
+                    def cleanup_error(*args, **kwargs):
+                        with original_temporary(*args, **kwargs) as scratch:
+                            yield scratch
+                        saved = json.loads((output / 'report.json').read_bytes())
+                        self.assertNotEqual(saved['status'], 'passed')
+                        raise OSError('sentinel scratch cleanup failure')
+                    factory = cleanup_error if mode == 'cleanup' else original_temporary
+                    with patch.object(qualification.tempfile, 'TemporaryDirectory', side_effect=factory):
+                        expected_error = qualification.QualificationError if mode == 'audit' else OSError
+                        with self.assertRaises(expected_error) as caught:
+                            qualification.run(qualification.ROOT, self.base / 'engine', output, 'package', parent)
+                    saved = json.loads((output / 'report.json').read_bytes())
+                    self.assertEqual(saved['status'], 'failed')
+                    self.assertGreaterEqual(saved['elapsed_seconds'], 0)
+                    self.assertEqual(saved['error'], {'type': type(caught.exception).__name__,
+                        'message': str(caught.exception)})
+                    self.assertEqual(len(gate_calls) - previous_calls, int(mode in ('audit', 'cleanup')))
+                    if mode in ('audit', 'cleanup'):
+                        self.assertEqual(saved['returncode'], 0)
+                        self.assertFalse(Path(saved['scratch']).exists())
 
 
 class ConsumerIdentity(unittest.TestCase):

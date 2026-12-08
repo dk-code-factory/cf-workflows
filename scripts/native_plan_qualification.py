@@ -224,20 +224,20 @@ def run(repo, engine, output, gate, scratch_parent=None):
     if gate == 'prepare':
         return report
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix='cf480-', dir=scratch_parent) as scratch:
-        original_home = Path(os.environ.get('HOME', str(output)))
-        environment = {'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(original_home),
-            'TMPDIR': scratch, 'GOTMPDIR': scratch, 'GOTOOLCHAIN': 'local',
-            'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
-            'CF_AGENT_WORKFLOW': str(engine), 'CF_MAIN_ARTIFACTS': str(output / 'roots'),
-            'CF_QUALIFICATION_SUMMARY': str(output / 'summary.json')}
-        command = ([sys.executable, '-B', 'scripts/check_package_build.py', '--agent-workflow', str(engine),
-                    '--output', str(output / 'packages')] if gate == 'package'
-                   else [sys.executable, '-B', '-c', REPEAT])
-        report.update(status='running', command=command, scratch=scratch,
-                      environment={key: environment[key] for key in ('PATH', 'TMPDIR', 'GOTOOLCHAIN', 'LANG')})
-        save()
-        try:
+    try:
+        with tempfile.TemporaryDirectory(prefix='cf480-', dir=scratch_parent) as scratch:
+            original_home = Path(os.environ.get('HOME', str(output)))
+            environment = {'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(original_home),
+                'TMPDIR': scratch, 'GOTMPDIR': scratch, 'GOTOOLCHAIN': 'local',
+                'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
+                'CF_AGENT_WORKFLOW': str(engine), 'CF_MAIN_ARTIFACTS': str(output / 'roots'),
+                'CF_QUALIFICATION_SUMMARY': str(output / 'summary.json')}
+            command = ([sys.executable, '-B', 'scripts/check_package_build.py', '--agent-workflow', str(engine),
+                        '--output', str(output / 'packages')] if gate == 'package'
+                       else [sys.executable, '-B', '-c', REPEAT])
+            report.update(status='running', command=command, scratch=scratch,
+                          environment={key: environment[key] for key in ('PATH', 'TMPDIR', 'GOTOOLCHAIN', 'LANG')})
+            save()
             with (output / 'gate.log').open('wb') as log:
                 completed = subprocess.run(command, cwd=source, env=environment, stdout=log,
                                            stderr=subprocess.STDOUT)
@@ -255,14 +255,15 @@ def run(repo, engine, output, gate, scratch_parent=None):
                     summary['engine_version'] == spec['engine']['version'], 'gate summary engine differs')
             require(summary['installed_main_tests'] == 2 and summary['installed_main_report_tests'] == 1,
                     'complete main gate summary required')
-            report.update(status='passed', package_digest=summary['package_digest'],
+            report.update(package_digest=summary['package_digest'],
                           source_digest=summary['source_digest'])
-        except BaseException:
-            report['status'] = 'failed'
-            raise
-        finally:
-            report['elapsed_seconds'] = time.monotonic() - started
-            save()
+        report['status'] = 'passed'
+    except BaseException as error:
+        report.update(status='failed', error={'type': type(error).__name__, 'message': str(error)})
+        raise
+    finally:
+        report['elapsed_seconds'] = time.monotonic() - started
+        save()
     return report
 
 
