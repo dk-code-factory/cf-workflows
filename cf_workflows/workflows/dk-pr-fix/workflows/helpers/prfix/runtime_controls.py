@@ -24,6 +24,7 @@ _STRUCT_DOMAIN = b'native-plan-structural-v2\0'
 _QUERY_DOMAIN = b'helper-component-controls-v1\0'
 _HEX = re.compile(r'[0-9a-f]{64}\Z')
 _RUN = re.compile(r'[0-9a-f]{32}\Z')
+_JSON_ESCAPES = re.compile(r'[\x00-\x1f"\\<>&\u2028\u2029]')
 _CREDENTIAL = re.compile(r'(sk-(?:ant-)?[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{16,}|'
                          r'github_pat_[a-z0-9_]{16,}|-----BEGIN (?:RSA |EC |OPENSSH )?'
                          r'PRIVATE KEY-----|bearer[ \t]+[a-z0-9._~-]{12,})', re.I | re.A)
@@ -155,7 +156,7 @@ def strict_json(raw):
                            parse_float=_Number,
                            parse_int=lambda token: _Number(token) if token == '-0' else int(token),
                            parse_constant=lambda _: _require(False))
-        go_json(value)  # Includes scalar UTF-8, depth and bounded graph checks.
+        _go_json(value, validate_only=True)
         return value
     except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise RuntimeUnavailable('invalid bounded runtime JSON') from None
@@ -167,6 +168,11 @@ def go_json(value):
     Typed Go structs must use their declaration order separately. This encoder
     never normalizes Unicode, float tokens, definition bytes or schema arrays.
     """
+    return _go_json(value, validate_only=False)
+
+
+def _go_json(value, *, validate_only):
+    """Share exact scalar encoding and bounds; validation retains only lengths."""
     budget = [MAX_BYTES]
 
     def encode(item, depth):
@@ -182,27 +188,45 @@ def go_json(value):
             result = 'true' if item else 'false'
         elif type(item) in (int, float):
             _require(type(item) is int or math.isfinite(item))
-            result = json.dumps(item, allow_nan=False)
+            result = str(item) if validate_only and type(item) is int else json.dumps(item, allow_nan=False)
         elif type(item) is str:
-            item.encode('utf-8')
-            result = json.dumps(item, ensure_ascii=False).replace('<', '\\u003c').replace(
-                '>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+            raw_size = len(item.encode('utf-8'))  # Also rejects lone surrogates.
+            if validate_only:
+                result = raw_size + 2  # Quotes plus exact Go JSON escape growth.
+                for char in _JSON_ESCAPES.findall(item):
+                    result += 1 if char in '"\\\b\f\n\r\t' else 3 if char in '\u2028\u2029' else 5
+            else:
+                result = json.dumps(item, ensure_ascii=False).replace('<', '\\u003c').replace(
+                    '>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
         elif type(item) is list:
-            result = '[' + ','.join(encode(child, depth + 1) for child in item) + ']'
+            if validate_only:
+                result = 2 + max(0, len(item) - 1) + sum(encode(child, depth + 1) for child in item)
+            else:
+                result = '[' + ','.join(encode(child, depth + 1) for child in item) + ']'
         elif type(item) is dict:
             _require(all(type(key) is str for key in item))
-            result = '{' + ','.join(encode(key, depth + 1) + ':' + encode(item[key], depth + 1)
-                                    for key in sorted(item)) + '}'
+            if validate_only:
+                result = 2 + max(0, len(item) - 1) + len(item) + sum(
+                    encode(key, depth + 1) + encode(child, depth + 1) for key, child in item.items())
+            else:
+                result = '{' + ','.join(encode(key, depth + 1) + ':' + encode(item[key], depth + 1)
+                                        for key in sorted(item)) + '}'
         else:
             raise RuntimeUnavailable('unsupported runtime JSON type')
-        # Containers are checked after assembly; scalar budget bounds wide graphs.
+        # Count every node and scalar byte exactly as the canonical encoder.
+        # Container punctuation counts toward encoded size, not scalar budget.
         if type(item) not in (dict, list):
-            budget[0] -= len(result.encode('utf-8'))
-        _require(budget[0] >= 0 and len(result.encode('utf-8')) <= MAX_BYTES)
+            size = result if validate_only and type(item) is str else len(result.encode('utf-8'))
+            budget[0] -= size
+            if validate_only:
+                result = size
+        size = result if validate_only else len(result.encode('utf-8'))
+        _require(budget[0] >= 0 and size <= MAX_BYTES)
         return result
 
     try:
-        return encode(value, 0).encode('utf-8')
+        result = encode(value, 0)
+        return result if validate_only else result.encode('utf-8')
     except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise RuntimeUnavailable('invalid bounded runtime JSON') from None
 

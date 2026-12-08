@@ -7,10 +7,12 @@ scripted boundaries. The Codex app-server provider is offline and scripted.
 from collections import Counter
 from contextlib import closing
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import sqlite3
 import subprocess
 import time
@@ -52,12 +54,96 @@ class SupportingRootObservation(unittest.TestCase):
                                          'workflow': {'status': 'succeeded'}}}
         self.dispatch = Mock(side_effect=[first, final])
         self.original_binding = Mock(return_value={'original': 'binding'})
-        with patch('tests.test_installed_decisions_engine.time.sleep'):
-            result = InstalledDecisionsEngine.completed(self, Path('/install'), Path('/workspace'),
-                'original', deadline=time.monotonic() + 10)
+        self.wait_status = Mock(return_value=final['engine_status'])
+        result = InstalledDecisionsEngine.completed(self, Path('/install'), Path('/workspace'),
+            'original', deadline=time.monotonic() + 10)
         self.assertEqual(result, final)
         self.assertEqual(self.dispatch.call_count, 2)
         self.assertEqual(self.original_binding.call_count, 3)
+        self.wait_status.assert_called_once()
+
+    def test_running_wait_changes_do_not_repeat_public_cli_reads_or_renew_end(self):
+        outputs = {'complete': True, 'ready': False, 'provisional': False}
+        first = {'status': 'waiting', 'run_id': 'a' * 32}
+        terminal = {'terminal': True, 'succeeded': True, 'workflow': {'status': 'succeeded'}}
+        final = {'status': 'complete', **first, **outputs, 'workflow_result': {'outputs': outputs},
+                 'engine_status': terminal}
+        final['status'] = 'complete'
+        self.dispatch = Mock(side_effect=[first, final])
+        binding = {'original': 'binding'}
+        self.original_binding = Mock(return_value=binding)
+        self.wait_status = Mock(side_effect=[None, {'terminal': False, 'succeeded': False,
+            'workflow': {'status': 'running'}}, terminal])
+        end = time.monotonic() + 10
+        self.assertEqual(InstalledDecisionsEngine.completed(self, Path('/install'), Path('/workspace'),
+            'original', deadline=end), final)
+        self.assertEqual(self.dispatch.call_count, 2)
+        self.assertEqual(self.wait_status.call_count, 3)
+        for call in self.wait_status.call_args_list:
+            self.assertEqual(call.args, (Path('/workspace'), binding, 'a' * 32))
+            self.assertEqual(call.kwargs, {'end_ns': int(end * 1_000_000_000)})
+
+    def test_wait_failure_never_becomes_public_completion(self):
+        self.dispatch = Mock(return_value={'status': 'waiting', 'run_id': 'a' * 32})
+        self.original_binding = Mock(return_value={'original': 'binding'})
+        self.wait_status = Mock(side_effect=TimeoutError('original read end expired'))
+        with self.assertRaises(TimeoutError):
+            InstalledDecisionsEngine.completed(self, Path('/install'), Path('/workspace'),
+                'original', deadline=time.monotonic() + 10)
+        self.assertEqual(self.dispatch.call_count, 1)
+
+    def test_wait_transport_carries_exact_original_binding_end_and_closes(self):
+        root = 'a' * 32
+        workflow = {'intent': {'scope': {'original': 'scope'}}, 'expected_identity': 'b' * 64}
+        status = {'workflow': {'run_id': root}, 'plan_identity': 'b' * 64,
+                  'terminal': True, 'succeeded': True}
+        connection = Mock()
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps(status).encode()
+        workspace = Mock()
+        workspace.__truediv__ = Mock(return_value=Mock(read_text=Mock(return_value='/owned/controller.sock')))
+        end = time.monotonic_ns() + 10_000_000_000
+        with patch('tests.test_installed_decisions_engine.http.client.HTTPConnection', return_value=connection), \
+                patch('tests.test_installed_decisions_engine.socket.socket') as sock:
+            self.assertEqual(InstalledDecisionsEngine.wait_status(self, workspace,
+                {'workflow': workflow}, root, end_ns=end), status)
+        args = connection.request.call_args.args
+        self.assertEqual(args[:2], ('POST', '/dispatcher/wait-workflow-status'))
+        self.assertEqual(json.loads(args[2]), {'workflow': workflow, 'run_id': root})
+        control = json.loads(args[3]['Agent-Workflow-Original-Caller-Deadline'])
+        self.assertEqual(control['scope'], workflow['intent']['scope'])
+        self.assertEqual(control['deadline']['end_ns'], end)
+        sock.return_value.connect.assert_called_once_with('/owned/controller.sock')
+        connection.close.assert_called_once()
+
+    def test_wait_transport_refuses_foreign_root_and_closes_on_http_error(self):
+        workflow = {'intent': {'scope': {}}, 'expected_identity': 'b' * 64}
+        workspace = Mock()
+        workspace.__truediv__ = Mock(return_value=Mock(read_text=Mock(return_value='/owned/controller.sock')))
+        for http_status, root in ((409, 'a' * 32), (200, 'c' * 32)):
+            connection = Mock()
+            connection.getresponse.return_value.status = http_status
+            connection.getresponse.return_value.read.return_value = json.dumps({'workflow': {'run_id': root},
+                'plan_identity': 'b' * 64, 'terminal': True, 'succeeded': True}).encode()
+            with patch('tests.test_installed_decisions_engine.http.client.HTTPConnection', return_value=connection), \
+                    patch('tests.test_installed_decisions_engine.socket.socket'), self.assertRaises(AssertionError):
+                InstalledDecisionsEngine.wait_status(self, workspace, {'workflow': workflow}, 'a' * 32,
+                    end_ns=time.monotonic_ns() + 10_000_000_000)
+            connection.close.assert_called_once()
+
+    def test_quiet_socket_read_is_bounded_closed_and_has_no_status_authority(self):
+        connection = Mock()
+        connection.getresponse.side_effect = socket.timeout('quiet original root')
+        workspace = Mock()
+        workspace.__truediv__ = Mock(return_value=Mock(read_text=Mock(return_value='/owned/controller.sock')))
+        workflow = {'intent': {'scope': {}}, 'expected_identity': 'b' * 64}
+        with patch('tests.test_installed_decisions_engine.http.client.HTTPConnection', return_value=connection), \
+                patch('tests.test_installed_decisions_engine.socket.socket') as sock:
+            self.assertIsNone(InstalledDecisionsEngine.wait_status(self, workspace, {'workflow': workflow},
+                'a' * 32, end_ns=time.monotonic_ns() + 120_000_000_000))
+        sock.return_value.settimeout.assert_called_once_with(20)
+        connection.close.assert_called_once()
 
 
 @unittest.skipUnless(os.environ.get('CF_MAIN_CONTROLLER') and os.environ.get('CF_PLAN_ENGINE'),
@@ -145,8 +231,14 @@ class InstalledDecisionsEngine(main.InstalledMainEngine):
 
     def completed(self, installed, workspace, request_id, *, deadline):
         result, binding, root = None, None, None
+        end_ns = int(deadline * 1_000_000_000)
+        settled = False
         while True:
-            result = self.dispatch(installed, workspace, request_id, deadline=deadline)
+            # Public admission and public completion remain mandatory. Between
+            # them use the authenticated original-root wait, not repeated CLI
+            # preparation, package inspection and retained-state validation.
+            if result is None or settled:
+                result = self.dispatch(installed, workspace, request_id, deadline=deadline)
             self.assertIn(result['status'], ('waiting', 'complete'), result)
             self.assertNotIn(result.get('engine_status', {}).get('workflow', {}).get('status'),
                              ('needs_attention', 'failed', 'canceled'), result)
@@ -166,7 +258,46 @@ class InstalledDecisionsEngine(main.InstalledMainEngine):
                 if result['engine_status']['terminal'] and result['engine_status']['succeeded']:
                     return result
             self.assertLess(time.monotonic(), deadline, result)
-            time.sleep(.1)
+            status = self.wait_status(workspace, binding, root, end_ns=end_ns)
+            if status is None:
+                continue  # A bounded socket read timed out; the original end is unchanged.
+            self.assertNotIn(status['workflow']['status'], ('needs_attention', 'failed', 'canceled'), status)
+            settled = status['terminal'] and status['succeeded']
+
+    def wait_status(self, workspace, binding, root, *, end_ns):
+        remaining = (end_ns - time.monotonic_ns()) / 1_000_000_000
+        self.assertGreater(remaining, 0, 'original component wait end expired')
+        workflow = binding['workflow']
+        control = {'scope': workflow['intent']['scope'], 'deadline': {'version': 1,
+            'clock': 'linux-clock-monotonic-v1', 'end_ns': end_ns,
+            'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip()}}
+        address = (workspace / '.agent-workflow/controller.address').read_text().strip()
+        # The controller has a 30-second response-write bound. Cancel a quiet
+        # read before it expires, then wait again under the SAME original end.
+        timeout = min(20, remaining)
+        connection = http.client.HTTPConnection('controller', timeout=timeout)
+        try:
+            connection.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            connection.sock.settimeout(timeout)
+            connection.sock.connect(address)
+            connection.request('POST', '/dispatcher/wait-workflow-status',
+                json.dumps({'workflow': workflow, 'run_id': root}),
+                {'Content-Type': 'application/json',
+                 'Agent-Workflow-Original-Caller-Deadline': json.dumps(control)})
+            response = connection.getresponse()
+            raw = response.read((1 << 20) + 1)
+            self.assertEqual(response.status, 200, raw[:4096])
+            self.assertLessEqual(len(raw), 1 << 20)
+            status = json.loads(raw)
+        except socket.timeout:
+            return None
+        finally:
+            connection.close()
+        self.assertEqual(status['workflow']['run_id'], root)
+        self.assertEqual(status['plan_identity'], workflow['expected_identity'])
+        self.assertIs(type(status['terminal']), bool)
+        self.assertIs(type(status['succeeded']), bool)
+        return status
 
     def observations(self, workspace, spec):
         config = json.loads(spec.read_text())

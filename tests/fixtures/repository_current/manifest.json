@@ -342,7 +342,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "dd26f66a18decd03d4ef3673faf47c9b56b3e63e5d4b757d9c9f374e323772b1",
+      "sha256": "29003533c93009e405e8ddb525fb5d1d51d5e332654d7213bf994f8e02ca22f6",
       "size": 20172
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -902,8 +902,8 @@
       "size": 15496
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/runtime_controls.py": {
-      "sha256": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717",
-      "size": 26741
+      "sha256": "39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53",
+      "size": 28025
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py": {
       "sha256": "6d11bf89ef596018d74e4a43862f51c2eeec0e7b0e7b79de0f96db6ccd198478",
@@ -2694,8 +2694,8 @@
       "size": 12433
     },
     "tests/test_installed_decisions_engine.py": {
-      "sha256": "b38583459ae4150f7628337954385c56ca62f5b3eab717e299c8a99d11cd5e56",
-      "size": 15043
+      "sha256": "bcdb4e680d258075393f645cf4069bc8e6de31c1ef775b1b46852d7c86f5adbc",
+      "size": 23258
     },
     "tests/test_installed_default_preflight_engine.py": {
       "sha256": "f409620f8d51795e4552b04165cb6ba903631fb227197fa509df2f2a8c12803b",
@@ -3430,8 +3430,8 @@
       "size": 30880
     },
     "tests/test_runtime_component_controls.py": {
-      "sha256": "1b2953d9af6b4bd21edb26cdda1e1ad24082b1de58f7b496471cb3449f060453",
-      "size": 32838
+      "sha256": "2d0e3cfb091cfb10ee2f2fcbd251242320f9d7c7b151388f7aeb2fcf021ba1e3",
+      "size": 34627
     },
     "tests/test_scoped_admission.py": {
       "sha256": "318c3c38708cb06374d9d0bd3db66b3431d718b88c7670e207309f566533014a",
