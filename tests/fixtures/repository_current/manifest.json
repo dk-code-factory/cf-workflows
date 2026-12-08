@@ -1754,7 +1754,7 @@
       "size": 1708
     },
     "tests/fixtures/public_entry_address_phase_terminal/manifest.json": {
-      "sha256": "289f31763688c6bd16b1399dc2490ef1e92fb09b9393faa8d71d1b28750236d6",
+      "sha256": "0faa55f6679d087101b1c3960c6f2131c911e3ee30a3e8ad69cb9406218cfc51",
       "size": 66102
     },
     "tests/fixtures/public_entry_address_phase_terminal/replay-v1.json": {
@@ -1794,7 +1794,7 @@
       "size": 1913
     },
     "tests/fixtures/public_entry_reply/contract.json": {
-      "sha256": "9fe21997ccb5df751008a23571a4747c495e0a5a55b3e2abb92e63bd3f2519e2",
+      "sha256": "b2e060009bf5c1ed1b179e46413652d86c323bb4ab9ac55e5e5929cc3ad571d4",
       "size": 17533
     },
     "tests/fixtures/public_entry_reply/expected-gh.json": {
@@ -1802,7 +1802,7 @@
       "size": 8769
     },
     "tests/fixtures/public_entry_reply/manifest.json": {
-      "sha256": "3ee4e13005cdb40f67c63d44ed1392f1d2d36881fa969c2aafb8c5b2d3910e9a",
+      "sha256": "d0003c88a94386993f95bb520ad2aea36723626e0dd59721d4cd4774305627bd",
       "size": 3215
     },
     "tests/fixtures/public_entry_reply/terminal_codex.py": {
@@ -1826,7 +1826,7 @@
       "size": 6324
     },
     "tests/fixtures/public_entry_reply_full/preparation.json": {
-      "sha256": "c78b036673322c225594af4b24ab9e30a363f272b0908b68629bb0984ee26874",
+      "sha256": "a626aeb3e26cf179fc980ce31f77aa234a793b5407189b9b56a518968fb2b03a",
       "size": 4845
     },
     "tests/fixtures/public_entry_reply_full/terminal-qualification.json": {
@@ -2302,7 +2302,7 @@
       "size": 40776
     },
     "tests/public_entry_address_phase_component.py": {
-      "sha256": "8b97c57834059762d3c2bd2dc74ec5d610103ae093d1e023133a01af308cfc3a",
+      "sha256": "55951e8e24c577a821ce36c5ce1138faa3c7a3a02fc0df74ef41304ccb7430ef",
       "size": 33438
     },
     "tests/public_entry_address_phase_fixture.py": {
@@ -3258,8 +3258,8 @@
       "size": 34108
     },
     "tests/test_public_entry_address_phase_terminal.py": {
-      "sha256": "e30497f1eaffe39db3456c444ad4ac2f5119f979bad9f5b8e638f12b5a904a17",
-      "size": 58419
+      "sha256": "73b4ae563f4fe586348f818bb2d1ac16c608e3cd81aebf10abe6071df1eca52e",
+      "size": 59947
     },
     "tests/test_public_entry_address_runtime.py": {
       "sha256": "84543b220930777d3041b663932b8fa2b91317ec4b471b78efe9212bbfce09f9",

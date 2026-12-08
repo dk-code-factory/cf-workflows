@@ -562,10 +562,31 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
+        # Invert only the JSON validator source change and its derived source
+        # receipt/closure before applying the existing historical oracle below.
+        prior = copy.deepcopy(binding)
+        updates = {
+            'workflows/helpers/prfix/runtime_controls.py': (
+                ('39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53', 28025),
+                ('9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717', 26741)),
+            'host/cf_workflows/source-installation.json': (
+                ('2cfbfee6fce049f8762ba136e76478a66b7b05a086fa8836d59c77ecd19f3a85', 74442),
+                ('4335a01b97fd104071dce1b5dbfa0ef89d58c34bfa203fd37274f7c8b2f70340', 74442)),
+        }
+        for name, (current, previous) in updates.items():
+            self.assertEqual(binding['staged_source']['files'][name],
+                {'sha256': current[0], 'bytes': current[1], 'executable': False})
+            prior['staged_source']['files'][name] = {
+                'sha256': previous[0], 'bytes': previous[1], 'executable': False}
+        self.assertEqual((binding['staged_source']['closure_bytes'], binding['staged_source']['closure_sha256']),
+            (29631, '9af339f88a2da3bc150fb160c5e1582cf331e1dd6180609ed7d45e1bf4326220'))
+        prior['staged_source']['closure_sha256'] = '58fcd92ade83044a8f801c0e2dbf3d9536e030fb6cafe159635c21853dad4050'
+        self.assertEqual(cert.sha(admission.canonical(prior)),
+            '821526f824970294bfbed7e2ee66889cd5309c599967976e3099f5751328bc32')
         # This current-source projection is expected DATA, never an engine
         # execution result. Its exact inverse preserves the whole original
         # 259-file binding, including unchanged engine/image identities.
-        projection = binding['staged_source']
+        projection = prior['staged_source']
         changes = {
             'host/cf_workflows/source-installation.json': (
                 ('4335a01b97fd104071dce1b5dbfa0ef89d58c34bfa203fd37274f7c8b2f70340', 74442),
@@ -601,7 +622,7 @@ class PhaseRetention(unittest.TestCase):
                 ('f52e315d9764c1fc78346eedc708cda90edd1a8a832b04fb3cfd045574e2e19d', 16712),
                 ('79b15443d1ab1074fa6cb51d20406e39c57f57bf92add32a7eca715767cbcbc6', 15164)),
         }
-        historical = copy.deepcopy(binding)
+        historical = copy.deepcopy(prior)
         for name, (current, previous) in changes.items():
             self.assertEqual(projection['files'][name], {'sha256': current[0],
                 'bytes': current[1], 'executable': False})

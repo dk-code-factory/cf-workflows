@@ -23,7 +23,7 @@
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "6baeb3971b6d22d591aa258ffe9890b89f9a95f0cb030e6357740ce2fbf0c24a",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "c44441f8c9f7056999f68febd95036115c6be84db16b2b9bdec88dd440a888ee",
     "tests/installed_feedback_component.py": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
     "tests/installed_feedback_evidence.py": "58bb14d0ec60b89d5aba2160858dc9cfcca4c0e368c5839d9d40afe5266c53b4",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -33,11 +33,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "8b97c57834059762d3c2bd2dc74ec5d610103ae093d1e023133a01af308cfc3a",
+    "tests/public_entry_address_phase_component.py": "55951e8e24c577a821ce36c5ce1138faa3c7a3a02fc0df74ef41304ccb7430ef",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "e30497f1eaffe39db3456c444ad4ac2f5119f979bad9f5b8e638f12b5a904a17"
+    "tests/test_public_entry_address_phase_terminal.py": "73b4ae563f4fe586348f818bb2d1ac16c608e3cd81aebf10abe6071df1eca52e"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -216,7 +216,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 29631,
-      "closure_sha256": "58fcd92ade83044a8f801c0e2dbf3d9536e030fb6cafe159635c21853dad4050",
+      "closure_sha256": "9af339f88a2da3bc150fb160c5e1582cf331e1dd6180609ed7d45e1bf4326220",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -617,7 +617,7 @@
         "host/cf_workflows/source-installation.json": {
           "bytes": 74442,
           "executable": false,
-          "sha256": "4335a01b97fd104071dce1b5dbfa0ef89d58c34bfa203fd37274f7c8b2f70340"
+          "sha256": "2cfbfee6fce049f8762ba136e76478a66b7b05a086fa8836d59c77ecd19f3a85"
         },
         "host/cf_workflows/splitting.py": {
           "bytes": 83598,
@@ -1340,9 +1340,9 @@
           "sha256": "f6e9fae1986bfd0ee58a50d9f2b8f7450150f5096f9be4ad6dfdbcbe7bd79691"
         },
         "workflows/helpers/prfix/runtime_controls.py": {
-          "bytes": 26741,
+          "bytes": 28025,
           "executable": false,
-          "sha256": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717"
+          "sha256": "39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53"
         },
         "workflows/helpers/prfix/selected_applied.py": {
           "bytes": 23816,
