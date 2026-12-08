@@ -3423,22 +3423,17 @@
       "requires_engine": false
     },
     {
-      "id": "qualification-admission",
+      "id": "qualification-shared-source-index",
       "tier": "unit",
       "selectors": [
-        "test_qualification.Admission"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "qualification-committed-matrix",
-      "tier": "unit",
-      "selectors": [
+        "test_qualification.Admission",
         "test_qualification.CommittedMatrix.test_committed_defect_provenance_is_in_this_history",
         "test_qualification.CommittedMatrix.test_committed_matrix_traces_every_row_defect_and_case",
         "test_qualification.CommittedMatrix.test_default_and_explicit_test_indexes_preserve_reference_validation",
-        "test_qualification.CommittedMatrix.test_release_stays_blocked_on_every_unverified_capability"
+        "test_qualification.CommittedMatrix.test_release_stays_blocked_on_every_unverified_capability",
+        "test_qualification.Defects",
+        "test_qualification.LiveEvidence",
+        "test_qualification.RowsCannotBeStoodInFor"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -3448,15 +3443,6 @@
       "tier": "unit",
       "selectors": [
         "test_qualification.CommittedMatrix.test_test_source_index_is_lazy_complete_and_cached"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "qualification-defects",
-      "tier": "unit",
-      "selectors": [
-        "test_qualification.Defects"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -3505,28 +3491,10 @@
       "requires_engine": false
     },
     {
-      "id": "qualification-live-evidence",
-      "tier": "unit",
-      "selectors": [
-        "test_qualification.LiveEvidence"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "qualification-proofs",
       "tier": "unit",
       "selectors": [
         "test_qualification_proofs.QualificationClaims"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "qualification-rows-cannot-be-stood-in-for",
-      "tier": "unit",
-      "selectors": [
-        "test_qualification.RowsCannotBeStoodInFor"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

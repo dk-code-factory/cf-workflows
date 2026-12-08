@@ -140,7 +140,7 @@ class CurrentClaim(unittest.TestCase):
             return require(condition)
         with patch.object(self.f.reader, '_capture', side_effect=lambda inv, owner, end:
                 MountedReader.held(self.f, self.f.root, inv, owner, end)), patch.object(self.rc, '_rpc', side_effect=rpc or self.rpc), \
-                patch.object(self.rc, '_require', side_effect=checked):
+                patch.object(self.rc, '_require', new=checked):
             yield
 
     def claim(self, rpc=None):
