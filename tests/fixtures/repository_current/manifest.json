@@ -2274,8 +2274,8 @@
       "size": 13797
     },
     "tests/pieces.json": {
-      "sha256": "2fab07a5017987ad33c3a0c449599019a88223439a51c4605ed9b5116081fea4",
-      "size": 543892
+      "sha256": "d51e8bb91f4b5e224e7f8767fc88521aba44a2e231bb944e36fd5f66d2cac71e",
+      "size": 544539
     },
     "tests/public_entry_address_component.py": {
       "sha256": "b9d5b0ff119fbe8a90286701e71f8d3fd5b400e959cc70e5a6a2026e05a63147",

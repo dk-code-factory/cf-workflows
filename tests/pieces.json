@@ -15539,6 +15539,24 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "decisions-publication-lost-write-ack-backup-restore",
+      "tier": "unit",
+      "selectors": [
+        "test_decisions_publication_restore.PublicationRestore.test_lost_write_ack_is_read_back_after_backup_loss_and_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "decisions-publication-unobserved-write-backup-restore",
+      "tier": "unit",
+      "selectors": [
+        "test_decisions_publication_restore.PublicationRestore.test_unobserved_write_remains_uncertain_after_backup_loss_and_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
