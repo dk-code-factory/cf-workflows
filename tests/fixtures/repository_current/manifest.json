@@ -2442,8 +2442,8 @@
       "size": 108341
     },
     "tests/test_ci_test_tiers.py": {
-      "sha256": "9b1c94b4e0dd23e6768f177a55bbe7b8f3b6060e0f653c529dcbe32d5c108380",
-      "size": 6343
+      "size": 6967,
+      "sha256": "60f9577287a6883a48b19c09eb0cb70ab4f9e419486d8976d6cbf7d3b3e5d6a2"
     },
     "tests/test_ci_witness_schedule.py": {
       "sha256": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
