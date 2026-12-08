@@ -677,6 +677,9 @@ class PieceRunner(unittest.TestCase):
             self.assertNotIn('fixture-secret-value', json.dumps(changed))
         self.assertNotEqual(context, runner.receipt_context(pieces, jobs=2, root=self.root,
                                                            run_id='reuse-context'))
+        self.assertIs(context['configuration']['fail_fast'], False)
+        self.assertNotEqual(context, runner.receipt_context(pieces, root=self.root,
+            run_id='reuse-context', fail_fast=True))
         with self.assertRaises(TypeError):
             runner.receipt_context(pieces, root=self.root)
 
@@ -1097,7 +1100,7 @@ class PieceRunner(unittest.TestCase):
         plan = self.root / 'plan.json'
         plan.write_text(json.dumps({'schema_version': 1,
                                    'pieces': [self.piece('test_test_piece_runner.CliFixture.test_pass')]}))
-        report_area = tempfile.TemporaryDirectory(prefix='piece-public-report-dir-', dir='/tmp')
+        report_area = tempfile.TemporaryDirectory(prefix='piece-public-report-dir-')
         self.addCleanup(report_area.cleanup)
         report_directory = Path(report_area.name)
         report_directory.chmod(0o755)
@@ -1122,6 +1125,122 @@ class PieceRunner(unittest.TestCase):
         result = subprocess.run(command, capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 2)
         self.assertFalse((self.root / 'invalid-report.json').exists())
+
+
+class FailFast(unittest.TestCase):
+    setUp = PieceRunner.setUp
+    fixture = PieceRunner.fixture
+    piece = PieceRunner.piece
+
+    def test_failed_skipped_timed_out_and_unlaunchable_piece_stops_pending_work(self):
+        self.fixture('''
+            import pathlib, time, unittest
+            class Case(unittest.TestCase):
+                def test_fail(self): self.fail('expected failure')
+                @unittest.skip('expected skip')
+                def test_skip(self): pass
+                def test_timeout(self): time.sleep(5)
+                def test_later(self): pathlib.Path('later').write_text('unexpected')
+        ''')
+        real_launch = subprocess.Popen
+        for fault in ('fail', 'skip', 'timeout', 'launch'):
+            def launch(argv, **kwargs):
+                if fault == 'launch' and '--worker' in argv:
+                    raise OSError('expected launch failure')
+                return real_launch(argv, **kwargs)
+            pieces = [self.piece('fixture.Case.test_' + ('fail' if fault == 'launch' else fault), id='first', timeout=1),
+                      self.piece('fixture.Case.test_later', id='later')]
+            with self.subTest(fault=fault), patch.object(runner.subprocess, 'Popen', side_effect=launch):
+                result = runner.run_pieces(pieces, root=self.root, fail_fast=True)
+            self.assertEqual(result['outcome'], 'failed')
+            self.assertEqual([row['id'] for row in result['pieces']], ['first'])
+            self.assertFalse((self.root / 'later').exists())
+            self.assertIs(result['configuration']['fail_fast'], True)
+            from scripts import test_piece_summary, unit_ci_shards
+            with self.assertRaises(ValueError):
+                unit_ci_shards.check_piece_results(test_piece_summary.summarize(result), pieces,
+                    {'fixture.Case.test_later'})
+            forged = test_piece_summary.summarize(result)
+            forged['outcome'] = 'passed'
+            with self.assertRaisesRegex(ValueError, 'piece coverage differs'):
+                unit_ci_shards.check_piece_results(forged, pieces, {'fixture.Case.test_later'})
+
+    def test_default_collects_later_results_and_successful_fast_run_covers_every_piece(self):
+        self.fixture('''
+            import unittest
+            class Case(unittest.TestCase):
+                def test_fail(self): self.fail('expected failure')
+                def test_ok(self): pass
+                def test_other(self): pass
+        ''')
+        failed = runner.run_pieces([self.piece('fixture.Case.test_fail', id='first'),
+            self.piece('fixture.Case.test_ok', id='later')], root=self.root)
+        self.assertEqual(failed['outcome'], 'failed')
+        self.assertEqual([row['id'] for row in failed['pieces']], ['first', 'later'])
+        complete = runner.run_pieces([self.piece('fixture.Case.test_ok', id='first'),
+            self.piece('fixture.Case.test_ok', id='later')], root=self.root, fail_fast=True)
+        # Deliberately duplicate identities still fail even though both pieces pass.
+        self.assertEqual(complete['outcome'], 'failed')
+        self.assertEqual(len(complete['pieces']), 2)
+        passed = runner.run_pieces([self.piece('fixture.Case.test_ok', id='ok'),
+            self.piece('fixture.Case.test_other', id='other')], root=self.root, fail_fast=True)
+        self.assertEqual(passed['outcome'], 'passed')
+        self.assertEqual([row['id'] for row in passed['pieces']], ['ok', 'other'])
+        self.assertTrue(passed['context_unchanged'])
+
+    def test_parallel_failure_finishes_active_owned_worker_without_launching_another(self):
+        self.fixture('''
+            import pathlib, time, unittest
+            class Case(unittest.TestCase):
+                def await_file(self, name):
+                    end = time.monotonic() + 2
+                    while not pathlib.Path(name).exists():
+                        self.assertLess(time.monotonic(), end)
+                        time.sleep(.005)
+                def test_fail(self):
+                    self.await_file('active'); self.fail('expected failure')
+                def test_active(self):
+                    pathlib.Path('active').write_text('started')
+                    self.await_file('failed-reaped')
+                    pathlib.Path('drained').write_text('finished')
+                def test_pending(self): pathlib.Path('pending').write_text('unexpected')
+        ''')
+        real_stop, real_launch = runner._stop, subprocess.Popen
+        children = []
+        def launch(argv, **kwargs):
+            child = real_launch(argv, **kwargs)
+            if '--worker' in argv: children.append((argv, child))
+            return child
+        def stop(child):
+            real_stop(child)
+            if any(process is child and 'test_fail' in argv[-1] for argv, process in children):
+                (self.root / 'failed-reaped').write_text('closed')
+        pieces = [self.piece('fixture.Case.test_fail', id='failed'),
+                  self.piece('fixture.Case.test_active', id='active'),
+                  self.piece('fixture.Case.test_pending', id='pending')]
+        with patch.object(runner.subprocess, 'Popen', side_effect=launch), patch.object(runner, '_stop', side_effect=stop):
+            result = runner.run_pieces(pieces, root=self.root, jobs=2, fail_fast=True)
+        self.assertEqual(result['outcome'], 'failed')
+        self.assertEqual([row['id'] for row in result['pieces']], ['failed', 'active'])
+        self.assertEqual(result['pieces'][1]['outcome'], 'passed')
+        self.assertTrue((self.root / 'drained').exists())
+        self.assertFalse((self.root / 'pending').exists())
+        self.assertEqual(len(children), 2)
+        self.assertTrue(all(child.returncode is not None for _, child in children))
+
+    def test_cli_forwards_flag_and_invalid_policy_refuses_before_spawning(self):
+        plan = self.root / 'plan.json'
+        plan.write_text(json.dumps({'schema_version': 1, 'pieces': [self.piece('fixture.Case')]}))
+        report = self.root.parent / (self.root.name + '-report.json')
+        self.addCleanup(report.unlink, missing_ok=True)
+        with patch.object(runner, 'ROOT', self.root), patch.object(runner, 'run_pieces', return_value={'outcome': 'failed'}) as run:
+            self.assertEqual(runner.main(['--plan', str(plan), '--report', str(report), '--fail-fast']), 1)
+        self.assertIs(run.call_args.kwargs['fail_fast'], True)
+        for value in (1, None, 'true'):
+            with self.subTest(value=value), patch.object(runner.subprocess, 'Popen') as launch:
+                with self.assertRaisesRegex(ValueError, 'boolean'):
+                    runner.run_pieces([self.piece('fixture.Case')], root=self.root, fail_fast=value)
+                launch.assert_not_called()
 
 
 if __name__ == '__main__':

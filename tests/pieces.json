@@ -4172,6 +4172,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-piece-fail-fast",
+      "tier": "unit",
+      "selectors": [
+        "test_test_piece_runner.FailFast"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "acceptance-receipt-reuse",
       "tier": "unit",
       "selectors": [
