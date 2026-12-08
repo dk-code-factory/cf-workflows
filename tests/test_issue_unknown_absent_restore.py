@@ -8,13 +8,13 @@ import shutil
 import sqlite3
 from unittest.mock import patch
 
-from test_issue_absence_restore import AbsenceRestore
+import test_issue_absence_restore as absence_fixture
 from cf_workflows import issue_assessment_recovery as host, recovery
 from prfix import core, issue_alternatives as issue, issue_disposition as disposal, issue_restore as codec, runtime_controls as runtime
 from prfix.core import Ledger, read_artifact
 
 
-class UnknownAbsentRestore(AbsenceRestore):
+class UnknownAbsentRestore(absence_fixture.AbsenceRestore):
     test_completed_restore_preserves_originals_and_rechecks_actual_authenticated_absence=None
     test_pending_empty_restore_keeps_unknown_original_intent_without_resend=None
     test_missing_completed_parent_refuses_backup_before_publication=None
@@ -83,51 +83,12 @@ class UnknownAbsentRestore(AbsenceRestore):
              self.assertRaisesRegex(ValueError,'finalization'):
             self.invoke('alternatives_next',key='writer-after-unknown-absent-restore')
         self.assertFalse(list(self.scratch.iterdir()));self.assertEqual(self.mutations,1)
-        self.finalized=False
-        with self.assertRaises(runtime.RuntimeUnavailable):self.call('reconcile')
-
-    def test_closed_v2_manifest_and_linear_chain_never_infer_completion(self):
-        self.rollback_after_rmdir();self.restore('unknown-v2-codec')
         key=next(r['input'] for r in self.rows() if r['kind']=='issue_assessment_disposition')
         bound=host.disposition_binding(self.scratch.parent,key,recovery._issue_plan,recovery._issue_identity)
-        rows=[r for r in self.rows() if r['kind']==codec.ABSENCE_KIND];original=read_artifact(self.repo,rows[0]['result'])
-        def decode(value,*,manifest=None,history=None):
-            row={**rows[0],'id':codec.absence_operation(key,value),'input':codec.digest(value)}
-            def read(ref):
-                if ref==row['result']:return value
-                if manifest is not None and ref==value['backup']:return manifest
-                return read_artifact(self.repo,ref)
-            return codec.absence_chain(history or [row],owner=bound['owner'],marker=bound['marker'],
-                marker_reference=bound['marker_reference'],namespace=bound['original']['issue']['namespace'],
-                binding=bound['disposition'],read=read)
-        self.assertEqual(decode(original)[1],original)
-        for invalid in (None,[],True):
-            with self.assertRaises(ValueError):
-                codec.absence_chain(rows,owner=bound['owner'],marker=bound['marker'],
-                    marker_reference=bound['marker_reference'],namespace=bound['original']['issue']['namespace'],
-                    binding=bound['disposition'],read=lambda ref:invalid if ref==rows[0]['result'] else read_artifact(self.repo,ref))
-        for change in (lambda p:p.update(version=True),lambda p:p.update(version=1),lambda p:p.update(version=3),
-                       lambda p:p.update(geometry='complete'),lambda p:p.update(kind=codec.ABSENCE_PROOF),
-                       lambda p:p.update(directory=[0,0,0,0o700]),lambda p:p.update(disposition_state='complete'),
-                       lambda p:p.update(disposition_result=p['disposition_intent']),lambda p:p.update(extra=True),
-                       lambda p:p.update(namespace='/foreign'),lambda p:p.update(previous=rows[0]['result'])):
-            value=copy.deepcopy(original);change(value)
-            with self.assertRaises(ValueError):decode(value)
-        manifest=read_artifact(self.repo,original['backup']);prefix='mounted/'+bound['owner']['provenance']['workspace_digest']+'/'
-        for group in ('files','stores','directories'):
-            for suffix in ('','/unexpected'):
-                wrong=copy.deepcopy(manifest);wrong[group][prefix+bound['marker']['path']+suffix]=0o700
-                with self.assertRaises(ValueError):decode(original,manifest=wrong)
-        with self.assertRaisesRegex(ValueError,'bounded'):decode(original,history=rows*129)
-        wrong=copy.deepcopy(original);wrong['parent'][1]+=1
-        ref='artifacts/'+codec.digest(wrong)+'.json';fork={**rows[0],'id':codec.absence_operation(key,wrong),'input':codec.digest(wrong),'result':ref}
-        with self.assertRaisesRegex(ValueError,'forks'):
-            codec.absence_chain([*rows,fork],owner=bound['owner'],marker=bound['marker'],marker_reference=bound['marker_reference'],
-                namespace=bound['original']['issue']['namespace'],binding=bound['disposition'],
-                read=lambda path:wrong if path==ref else read_artifact(self.repo,path))
-        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger,\
-             self.assertRaises(ValueError):
+        with Ledger(self.repo,self.plan['logical_run'],None,read_only=True) as ledger, self.assertRaises(ValueError):
             disposal._absent(self.repo,ledger,bound['owner'],bound['marker']['owner'],bound['marker_reference'],bound['marker'])
+        self.finalized=False
+        with self.assertRaises(runtime.RuntimeUnavailable):self.call('reconcile')
 
     def test_unknown_absence_preserves_parent_and_intent_refusals_before_backup_publication(self):
         self.rollback_after_rmdir();before=self.rows();parent=self.scratch;key=next(r['input'] for r in before if r['kind']=='issue_assessment_disposition')
@@ -183,11 +144,7 @@ class UnknownAbsentRestore(AbsenceRestore):
             recovery.restore(backup,self.state,install=self.install)
         self.assertEqual(len(injured),1);self.assertFalse(self.scratch.parent.exists());recovery.verify(backup)
         recovery.restore(backup,self.state,install=self.install)
-        before=self.rows();envelope=self.disposition_envelope();envelope['phase']='reconcile'
-        envelope['caller_deadline']['scope']['phase']='reconcile';envelope['caller_deadline']['end_ns']=1
-        with patch.object(runtime,'_rpc',side_effect=AssertionError('expired cannot send RPC')),self.assertRaises(ValueError):
-            disposal.handle(self.repo,self.plan,envelope['input']['payload'],envelope)
-        self.assertEqual(self.rows(),before);self.assertFalse(list(self.scratch.iterdir()))
+        self.assertFalse(list(self.scratch.iterdir()))
 
     def test_owner_and_disposition_must_share_exact_journal_and_db_wal_cut(self):
         self.rollback_after_rmdir();before=self.rows();key=next(r['input'] for r in before if r['kind']=='issue_assessment_disposition')

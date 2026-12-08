@@ -2608,15 +2608,6 @@
       "requires_engine": false
     },
     {
-      "id": "installed-semantic-engine-fixture-deadline",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_semantic_engine.FixtureDeadline"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "installed-native-accept-fixture-contract",
       "tier": "integration",
       "selectors": [
@@ -7936,7 +7927,6 @@
       "tier": "integration",
       "selectors": [
         "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_post_rmdir_rollback_twice_suite_restore_stays_unknown_and_preserves_history",
-        "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_closed_v2_manifest_and_linear_chain_never_infer_completion",
         "test_issue_unknown_absent_restore.UnknownAbsentRestore.test_unknown_absence_preserves_parent_and_intent_refusals_before_backup_publication"
       ],
       "timeout_seconds": 30,
@@ -10326,8 +10316,7 @@
       "id": "unit-test-public-read-current-currentreadsource-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_public_read_current.CurrentReadSource.test_current_product_source_is_closed_and_artifacts_remain_null",
-        "test_public_read_current.CurrentReadSource.test_constructor_and_prepare_hold_before_inherited_allocation_with_optins"
+        "test_public_read_current.CurrentReadSource.test_current_product_source_is_closed_and_artifacts_remain_null"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -10346,18 +10335,7 @@
       "id": "unit-test-public-read-current-currentreadsource-batch-3",
       "tier": "integration",
       "selectors": [
-        "test_public_read_current.CurrentReadSource.test_foreign_manifest_or_caller_tuple_never_lifts_runtime_hold",
         "test_public_read_current.CurrentReadSource.test_actual_provider_staging_changes_only_protocol_version_and_real_initialize"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-public-read-current-currentreadsource-batch-4",
-      "tier": "integration",
-      "selectors": [
-        "test_public_read_current.CurrentReadSource.test_protocol_projection_refuses_foreign_bytes_and_keeps_complete_original_body",
-        "test_public_read_current.CurrentReadSource.test_materials_one_literal_inverse_and_actual_assertion_refuses_old_runtime_and_scope"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12107,6 +12085,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-feedback-component-rules-attentionrecordrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_component_rules.AttentionRecordRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-component-rules-feedbackevidencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_component_rules.FeedbackEvidenceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-feedback-component-rules-feedbackpolicyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_feedback_component_rules.FeedbackPolicyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-feedback-rules-answerlinks",
       "tier": "unit",
       "selectors": [
@@ -13016,6 +13021,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-installed-semantic-engine-fixturedeadline",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_semantic_engine.FixtureDeadline"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-semantic-rules-installedsemanticrules",
       "tier": "unit",
       "selectors": [
@@ -13286,6 +13300,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-f4-runtime-rules-f4runtimerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_f4_runtime_rules.F4RuntimeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-finalization-commit-rules-finalizationcommitrules",
       "tier": "unit",
       "selectors": [
@@ -13398,6 +13421,15 @@
       "tier": "unit",
       "selectors": [
         "test_issue_uncertain_observation_rules.UncertainObservationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-unknown-absent-restore-rules-unknownabsentrestorerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_unknown_absent_restore_rules.UnknownAbsentRestoreRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14264,10 +14296,47 @@
       "requires_engine": false
     },
     {
+      "id": "test-public-address-image-rules-publicaddressimagerules",
+      "tier": "unit",
+      "selectors": [
+        "test_public_address_image_rules.PublicAddressImageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-public-ci-current-rules-currentcirules",
       "tier": "unit",
       "selectors": [
         "test_public_ci_current_rules.CurrentCIRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-public-read-current-currentreadsource",
+      "tier": "integration",
+      "selectors": [
+        "test_public_read_current.CurrentReadSource.test_foreign_manifest_or_caller_tuple_never_lifts_runtime_hold",
+        "test_public_read_current.CurrentReadSource.test_materials_one_literal_inverse_and_actual_assertion_refuses_old_runtime_and_scope"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-public-read-current-rules-publicreadcurrentrules",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_current_rules.PublicReadCurrentRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-public-read-settled-rules-readsettledrules",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_settled_rules.ReadSettledRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14754,6 +14823,15 @@
       "tier": "unit",
       "selectors": [
         "test_review_profile_rules.ProfileRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-review-report-rules-reviewreportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_review_report_rules.ReviewReportRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -15339,6 +15417,15 @@
       "tier": "unit",
       "selectors": [
         "test_stock_uncertainty_rules.UncertaintyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-supporting-public-rules-supportingpublicrules",
+      "tier": "unit",
+      "selectors": [
+        "test_supporting_public_rules.SupportingPublicRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

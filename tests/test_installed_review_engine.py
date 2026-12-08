@@ -43,20 +43,6 @@ class ReviewFixtureIdentity(unittest.TestCase):
         self.assertEqual(manifest['controller_setup_seconds'], 30)
         self.assertEqual(manifest['completed_only_observation_seconds'], 30)
 
-    def test_original_native_no_findings_reports_have_no_mutation_or_publication(self):
-        import runpy
-        import tempfile
-        report = runpy.run_path(str(main.FIXTURES / 'reports.py'))['report']
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / 'AGENTS.md').write_text('Read original evidence.\n')
-            for kind in ('inspection', 'review', 'verification'):
-                with self.subTest(kind=kind):
-                    result = report({'task': {'kind': kind, 'checklist': []}}, root)
-                    self.assertTrue(result['complete'])
-                    self.assertEqual(result['findings'], [])
-                    self.assertEqual(result['operations'], [])
-                    self.assertEqual(result['changes'], [])
 
 
 @unittest.skipUnless(os.environ.get('CF_REVIEW_ENGINE_COMPONENT') == '1' and

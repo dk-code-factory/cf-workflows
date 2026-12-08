@@ -1103,8 +1103,8 @@
       "size": 25690
     },
     "tests/test_public_read_codex_settled.py": {
-      "sha256": "3dd2bb516b819d7c32009d50027609150686ccd8effcbc228e6b9275ac3b6ee6",
-      "size": 22825
+      "sha256": "b801c15595366e3605829ceb6e236fcdb24936537cc80e845653da5b454488fd",
+      "size": 9764
     }
   },
   "version": 1

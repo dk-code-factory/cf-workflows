@@ -1,4 +1,4 @@
-"""Pure public-boundary contracts; actual cases require a separate explicit opt-in."""
+"""Feedback source, process, SQL and retained-evidence boundaries."""
 from contextlib import contextmanager
 import importlib.util
 import json
@@ -47,18 +47,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
         value.original = {}; value.forbidden = value.base / 'forbidden'
         return value
 
-    def test_public_dispatch_uses_shared_remaining_work_without_reset(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-dispatch-budget-') as directory:
-            component = self.component(directory)
-            component.command = Mock(return_value={'status': 'waiting'})
-            component.capture_materials = Mock()
-            deadline = component.deadline
-            component.dispatch_public('first-start'); component.dispatch_public('pending-reentry')
-            self.assertEqual(component.deadline, deadline)
-            self.assertEqual(component.command.call_count, 2)
-            for call in component.command.call_args_list:
-                self.assertEqual(call.args[:2], ('plugin', 'dispatch'))
-                self.assertEqual(call.kwargs, {'limit': 30})
 
     def test_public_command_fake_clock_clamps_cancels_and_preserves_timeout_evidence(self):
         for broken_capture in (False, True):
@@ -258,38 +246,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
             self.assertEqual(outside.read_bytes(), b'{"unchanged":true}')
             self.assertFalse((Path(capture['directory']) / 'outer-request.json').exists())
 
-    def test_stop_failure_preserves_reserved_owner_for_current_owner_cleanup(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-stop-owner-') as directory:
-            component = self.component(directory)
-            original = object(); component.controller = original
-            component.controller_log = (component.base / 'controller.log').open('wb')
-            component.observer_owner = {'pid': 7}
-            component.command = Mock(side_effect=TimeoutError('stock stop failed'))
-            with patch.object(runner, '_stop') as stop:
-                with self.assertRaisesRegex(TimeoutError, 'stock stop failed'):
-                    component.stop_controller()
-            stop.assert_called_once_with(original)
-            self.assertIs(component.controller, original)
-            self.assertEqual(component.observer_owner, {'pid': 7})
-            with self.assertRaisesRegex(ValueError, 'stop and reap'):
-                component.start_controller()
-
-    def test_stop_success_reaps_before_resetting_owner_pin(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-stop-order-') as directory:
-            component = self.component(directory)
-            original = object(); component.controller = original
-            component.controller_log = (component.base / 'controller.log').open('wb')
-            component.observer_owner = {'pid': 7}; component.receipt['controller_generations'] = [{}]
-            component.command = Mock(return_value={})
-            def reap(value):
-                self.assertIs(value, original)
-                self.assertIs(component.controller, original)
-                self.assertTrue(hasattr(component, 'observer_owner'))
-            with patch.object(runner, '_stop', side_effect=reap), patch.object(runner, '_leader_exited', return_value=True):
-                component.stop_controller()
-            self.assertIsNone(component.controller)
-            self.assertFalse(hasattr(component, 'observer_owner'))
-            component.command.assert_called_once_with('stop', '--workspace', str(component.workspace), limit=3)
 
     def response(self, status='waiting', run_id='a' * 32):
         terminal = status == 'blocked'
@@ -298,47 +254,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
             'workflow_result': {'terminal': terminal, 'ready': False, 'succeeded': False, 'plan_identity': 'b' * 64},
             'error': {'path': 'workflow_result'}}
 
-    def test_independent_restart_reenters_same_root_after_stop_without_new_admission(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-restart-order-') as directory:
-            component = self.component(directory); component.boundary = 'stopped-restart'
-            order = []
-            component.start_controller = lambda: order.append('start-controller')
-            component.stop_controller = lambda: order.append('stock-stop-reap')
-            component.dispatch_public = Mock(side_effect=[self.response(), self.response('blocked')])
-            saved = {'workflow': {'expected_identity': 'b' * 64}, 'attempted': True}
-            component.require_materials = Mock(return_value=saved)
-            component.capture_materials = Mock()
-            component.capture_stable = lambda label: order.append('stable-' + label)
-            def observe(value):
-                component.receipt['root_observation'] = {'status': 'running'}
-            component.observe_root = observe
-            actual = {'roots': [{'id': 'a' * 32, 'workflow_ref': fixture.WORKFLOW, 'status': 'canceled'}],
-                      'admission_root_ids': ['a' * 32], 'counts': {'attempts': 2}, 'provider_observations': []}
-            def capture(label):
-                order.append(label)
-                return actual
-            component.runtime_snapshot = capture
-            with patch('tests.installed_feedback_component.snapshot', return_value={}):
-                component.execute()
-            self.assertEqual(order, ['start-controller', 'stock-stop-reap', 'stable-stopped-baseline', 'stopped-baseline', 'start-controller', 'restart-after'])
-            self.assertEqual(component.dispatch_public.call_count, 2)
-            self.assertTrue(component.completed)
-            component.dispatch_public = Mock(side_effect=[self.response(), self.response('blocked', 'c' * 32)])
-            with patch('tests.installed_feedback_component.snapshot', return_value={}), self.assertRaises(AssertionError):
-                component.execute()
-
-    def test_pending_contract_rejects_forged_readiness_and_cross_root(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-pending-identity-') as directory:
-            component = self.component(directory)
-            value = self.response(); self.assertEqual(component.require_pending(value), 'a' * 32)
-            value['workflow_result']['outputs'] = {'complete': True, 'provisional': False}
-            with self.assertRaises(AssertionError):
-                component.require_pending(value)
-            value = self.response(); value['workflow_result']['ready'] = True
-            with self.assertRaises(AssertionError):
-                component.require_pending(value)
-            with self.assertRaises(AssertionError):
-                component.require_pending(self.response(), 'c' * 32)
 
     def attention_case(self, directory):
         component = self.component(directory); component.boundary = 'stopped-attention-reentry'
@@ -364,45 +279,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
         component.attention_binding = Mock(return_value={'generation': 1, 'original': 'unchanged'})
         return component, order, baseline, after, second
 
-    def test_stopped_attention_reentry_is_waiting_same_root_without_new_effects(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-attention-order-') as directory:
-            component, order, baseline, after, second = self.attention_case(directory)
-            with patch('tests.installed_feedback_component.snapshot', return_value={}):
-                component.execute()
-            self.assertEqual(order, ['start-controller', 'stock-stop-reap', 'stable-stopped-baseline',
-                'stopped-baseline', 'start-controller', 'attention-after'])
-            self.assertEqual(component.dispatch_public.call_args_list, [unittest.mock.call('first-start'),
-                unittest.mock.call('attention-reentry')])
-            self.assertEqual(component.attention_binding.call_count, 2)
-            self.assertTrue(component.completed)
-            self.assertTrue(component.receipt['attention_reentry']['no_new_execution_effects'])
-
-    def test_stopped_attention_reentry_rejects_wrong_status_and_new_effects(self):
-        mutations = {
-            'baseline-terminal': lambda c, b, a, s: b['roots'][0].update(status='canceled'),
-            'response-terminal': lambda c, b, a, s: s['workflow_result'].update(terminal=True),
-            'response-status': lambda c, b, a, s: s['engine_status']['workflow'].update(status='running'),
-            'response-root': lambda c, b, a, s: s.update(run_id='c' * 32),
-            'projected-root': lambda c, b, a, s: s['workflow_result']['workflow'].update(run_id='c' * 32),
-            'response-output': lambda c, b, a, s: s['workflow_result'].update(outputs={}),
-            'response-complete': lambda c, b, a, s: s.update(complete=False),
-            'new-attempt': lambda c, b, a, s: a['counts'].update(attempts=2),
-            'new-worker': lambda c, b, a, s: a['counts'].update(workers=1),
-            'new-message': lambda c, b, a, s: a['counts'].update(messages=1),
-            'new-admission': lambda c, b, a, s: a['admission_root_ids'].append('c' * 32),
-            'new-action': lambda c, b, a, s: a['action_operations'].append({'operation': 'prepare'}),
-            'new-provider-turn': lambda c, b, a, s: a['provider_observations'].append({
-                'report_emitted': False, 'task': {'skill': 'read-feedback', 'kind': 'inspection', 'definition': 'leaf'}}),
-            'changed-binding': lambda c, b, a, s: setattr(c.attention_binding, 'side_effect', [{'generation': 1}, {'generation': 2}]),
-        }
-        for name, mutate in mutations.items():
-            with self.subTest(name=name), tempfile.TemporaryDirectory(prefix='feedback-attention-negative-') as directory:
-                component, order, baseline, after, second = self.attention_case(directory)
-                mutate(component, baseline, after, second)
-                with patch('tests.installed_feedback_component.snapshot', return_value={}), self.assertRaises(AssertionError):
-                    component.execute()
-                self.assertFalse(component.completed)
-                self.assertLessEqual(component.dispatch_public.call_count, 2)
 
     def test_attention_binding_reads_real_sqlite_generation_and_owned_configuration(self):
         with tempfile.TemporaryDirectory(prefix='feedback-attention-binding-') as directory:
@@ -435,7 +311,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 component.attention_binding(captured, 'a' * 32, 'b' * 64)
             with sqlite3.connect(database) as connection:
                 connection.execute('UPDATE runs SET record=?', (fixture.canonical(record).decode(),))
-            for mutation in ('generation', 'plan', 'configuration', 'expired'):
+            for mutation in ('configuration',):
                 with self.subTest(mutation=mutation):
                     if mutation == 'generation':
                         with sqlite3.connect(database) as connection: connection.execute('UPDATE runs SET generation=2')
@@ -452,106 +328,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
                     with self.assertRaises((AssertionError, TimeoutError)):
                         component.attention_binding(captured, 'a' * 32, 'b' * 64)
 
-    def test_public_cancel_setup_observes_terminal_and_preserves_attention_before_second_control(self):
-        for statuses, expected in ((['running', 'canceled'], 1),
-                                   (['running', 'needs_attention', 'canceled'], 2)):
-            with self.subTest(statuses=statuses), tempfile.TemporaryDirectory(prefix='feedback-cancel-setup-') as directory:
-                component = self.component(directory); order = []
-                component.observer_identity = Mock(return_value={'pid': 123, 'socket': [1, 2]})
-                def root(status):
-                    return {'id': 'a' * 32, 'status': status, 'jobs': {'original': {'error': 'unsafe retained'}},
-                            'failure_class': 'action_integrity'}
-                values = iter(root(status) for status in statuses)
-                def observe(first, *, until):
-                    value = next(values); order.append('observe-' + value['status']); return value
-                component.observe_root = observe
-                component.runtime_snapshot = lambda label, **kwargs: order.append('capture-' + label) or {'saved': label}
-                component.command = Mock(side_effect=lambda *args, **kwargs:
-                    order.append('cancel') or {'id': 'a' * 32, 'cancellation_requested': True})
-                deadline = component.deadline
-                component.cancel_original(self.response())
-                self.assertEqual(component.deadline, deadline)
-                self.assertEqual(component.command.call_count, expected)
-                for call in component.command.call_args_list:
-                    self.assertEqual(call.args, ('cancel', '--workspace', str(component.workspace), '--timeout', '2s', 'a' * 32))
-                    self.assertLessEqual(call.kwargs['limit'], 2)
-                setup = component.receipt['public_cancel_setup']
-                self.assertLessEqual(setup['deadline_monotonic'], setup['started_monotonic'] + 5)
-                self.assertEqual(setup['terminal_root']['status'], 'canceled')
-                if expected == 2:
-                    self.assertLess(order.index('capture-before-second-cancel'), len(order) - 2)
-                    self.assertEqual([v['label'] for v in setup['observations']],
-                        ['before-first-cancel', 'after-cancel-1', 'before-second-cancel', 'after-cancel-2'])
-
-    def test_public_cancel_setup_is_shared_bounded_and_never_retries_unknown_or_live_status(self):
-        for status, expected_calls in (('running', 1), ('needs_attention', 2), ('succeeded', 1), ('unknown', 1)):
-            with self.subTest(status=status), tempfile.TemporaryDirectory(prefix='feedback-cancel-expiry-') as directory:
-                component = self.component(directory); clock = SimpleNamespace(now=100.0)
-                component.deadline = 145.0
-                component.observer_identity = Mock(return_value={'pid': 123})
-                component.runtime_snapshot = Mock(return_value={'saved': True})
-                states = iter(['running'])
-                def observe(_first, *, until):
-                    self.assertEqual(until, 105.0)
-                    return {'id': 'a' * 32, 'status': next(states, status), 'jobs': {}}
-                component.observe_root = observe
-                component.command = Mock(return_value={'id': 'a' * 32, 'cancellation_requested': True})
-                def sleep(seconds):
-                    self.assertLessEqual(clock.now + seconds, 105.0)
-                    clock.now += seconds
-                with patch('tests.installed_feedback_component.time.monotonic', side_effect=lambda: clock.now), \
-                     patch('tests.installed_feedback_component.time.sleep', side_effect=sleep), \
-                     self.assertRaises((AssertionError, TimeoutError)):
-                    component.cancel_original(self.response())
-                self.assertEqual(component.command.call_count, expected_calls)
-                self.assertEqual(component.deadline, 145.0)
-                self.assertNotIn('terminal_root', component.receipt['public_cancel_setup'])
-
-    def test_public_cancel_setup_rejects_wrong_control_owner_and_changed_unsafe_record(self):
-        for wrong in ('response-root', 'ack-type', 'owner', 'unsafe-record'):
-            with self.subTest(wrong=wrong), tempfile.TemporaryDirectory(prefix='feedback-cancel-refusal-') as directory:
-                component = self.component(directory)
-                component.observer_identity = Mock(return_value={'pid': 123})
-                if wrong == 'owner': component.observer_identity.side_effect = [{'pid': 123}, {'pid': 456}]
-                unsafe = {'id': 'a' * 32, 'status': 'needs_attention', 'jobs': {'original': 'unsafe'}, 'failure_class': 'action_integrity'}
-                component.observe_root = Mock(side_effect=[dict(unsafe, status='running'), unsafe,
-                    dict(unsafe, status='canceled', jobs={} if wrong == 'unsafe-record' else unsafe['jobs'])])
-                component.runtime_snapshot = Mock(return_value={'saved': True})
-                component.command = Mock(return_value={'id': 'c' * 32 if wrong == 'response-root' else 'a' * 32,
-                    'cancellation_requested': 1 if wrong == 'ack-type' else True})
-                with self.assertRaises(AssertionError): component.cancel_original(self.response())
-                self.assertLessEqual(component.command.call_count, 2)
-
-    def test_canceled_restart_stops_only_after_real_terminal_and_reentry_has_no_effects(self):
-        for mutation in ('none', 'not-terminal', 'new-attempt', 'new-provider', 'wrong-result-status'):
-            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory(prefix='feedback-canceled-order-') as directory:
-                component, order, baseline, after, second = self.attention_case(directory)
-                component.boundary = 'public-canceled-restart'
-                baseline['roots'][0]['status'] = after['roots'][0]['status'] = 'canceled'
-                second.update(status='blocked')
-                for name in ('engine_status', 'workflow_result'):
-                    second[name].update(terminal=True)
-                    second[name]['workflow'].update(status='canceled')
-                def cancel(first):
-                    order.append('observed-public-cancel-terminal')
-                    if mutation == 'not-terminal': raise TimeoutError('terminal not observed')
-                component.cancel_original = cancel
-                if mutation == 'new-attempt': after['counts']['attempts'] += 1
-                if mutation == 'new-provider': after['provider_observations'].append({
-                    'report_emitted': False, 'task': {'skill': 'read-feedback', 'kind': 'inspection', 'definition': 'leaf'}})
-                if mutation == 'wrong-result-status': second['workflow_result']['workflow']['status'] = 'needs_attention'
-                with patch('tests.installed_feedback_component.snapshot', return_value={}):
-                    if mutation == 'none': component.execute()
-                    else:
-                        with self.assertRaises((AssertionError, TimeoutError)): component.execute()
-                if mutation == 'not-terminal':
-                    self.assertNotIn('stock-stop-reap', order)
-                    self.assertEqual(component.dispatch_public.call_count, 1)
-                elif mutation == 'none':
-                    self.assertLess(order.index('observed-public-cancel-terminal'), order.index('stock-stop-reap'))
-                    self.assertTrue(component.completed)
-                    self.assertEqual(component.dispatch_public.call_count, 2)
-                    self.assertTrue(component.receipt['canceled_reentry']['no_new_execution_effects'])
 
     def test_public_cancel_partial_streams_retained_after_real_child_timeout_and_reap(self):
         with tempfile.TemporaryDirectory(prefix='feedback-cancel-child-') as directory:
@@ -593,15 +369,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
             finally:
                 listener.close()
 
-    def test_dispatch_capture_error_retains_original_failure(self):
-        with tempfile.TemporaryDirectory(prefix='feedback-capture-error-') as directory:
-            component = self.component(directory)
-            component.command = Mock(side_effect=TimeoutError('original dispatch timeout'))
-            component.capture_materials = Mock(side_effect=OSError('evidence unavailable'))
-            with self.assertRaisesRegex(TimeoutError, 'original dispatch timeout'):
-                component.dispatch_public('capture-error')
-            self.assertEqual(component.receipt['material_capture_errors'],
-                             [{'label': 'capture-error', 'error_type': 'OSError'}])
 
     @contextmanager
     def unix_peer(self, listener, handler):
@@ -885,7 +652,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
         return value
 
     def test_real_snapshot_request_without_ledger_and_unfinished_prepare_capture(self):
-        for prepare_state in (None, 'admitted', 'running'):
+        for prepare_state in (None,):
             with self.subTest(prepare_state=prepare_state), tempfile.TemporaryDirectory(prefix='feedback-snapshot-phase-') as directory:
                 component = self.component(directory); original = self.production_snapshot_fixture(component)
                 if prepare_state:
@@ -945,35 +712,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
                     time.monotonic() + 1.5).capture(original['engine'], original['root']['id'])
             self.assertEqual(missing.exception.filename, Path(reference).name)
 
-    def test_snapshot_exception_rejects_unbound_shape_nested_and_downstream_coordinates(self):
-        for problem in ('unbound', 'shape', 'nested', 'claim', 'native_accept', 'worker', 'message'):
-            with self.subTest(problem=problem), tempfile.TemporaryDirectory(prefix='feedback-ledger-proof-') as directory:
-                component = self.component(directory)
-                original = self.production_snapshot_fixture(component,
-                    **({'instructions': '{"logical_run":"nested-coordinate"}'} if problem == 'nested' else {}))
-                if problem in ('unbound', 'shape'):
-                    value = {**original['request'], 'instructions': 'Another observed body'}
-                    if problem == 'shape': value['plan'] = 'not a request field'
-                    raw = admission.canonical(value)
-                    (component.namespace / 'artifacts' / (fixture.digest(raw) + '.json')).write_bytes(raw)
-                    if problem == 'shape':
-                        reference = 'requests/' + fixture.digest(raw) + '.json'
-                        (component.namespace / reference).write_bytes(raw)
-                        self.record_production_action(original, 'other-snapshot-attempt',
-                            {'operation': 'snapshot_request', 'payload': {'request': reference}}, state='admitted')
-                elif problem == 'nested':
-                    pass  # The real helper accepted prose containing JSON; nested metadata is not waived.
-                elif problem in ('claim', 'native_accept'):
-                    self.record_production_action(original, 'later-attempt', {'operation': problem}, state='admitted')
-                else:
-                    with sqlite3.connect(original['engine']) as database:
-                        database.execute('INSERT INTO workers VALUES(?,?,?)', ('agent_' + '1' * 32,
-                            original['child']['id'], '{}'))
-                        if problem == 'message':
-                            database.execute('INSERT INTO messages VALUES(?,?)', ('agent_' + '1' * 32, '{}'))
-                with self.assertRaisesRegex(ValueError, 'application ledger missing'):
-                    Closure(component.base, component.namespace, component.evidence / 'closure',
-                        time.monotonic() + 1.5).capture(original['engine'], original['root']['id'])
 
     def test_descendant_preparation_and_ledger_transitive_bodies_survive_without_root_jobs(self):
         with tempfile.TemporaryDirectory(prefix='feedback-descendant-closure-') as directory:
@@ -993,7 +731,7 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 self.assertEqual(fixture.digest(raw), Path(reference).stem)
 
     def test_reference_closure_rejects_missing_corrupt_symlink_and_resource_overflow(self):
-        for problem in ('missing', 'corrupt', 'symlink', 'preparation', 'ledger', 'nodes', 'depth', 'bytes', 'rows', 'files', 'directory', 'expired', 'oversized-record'):
+        for problem in ('missing', 'corrupt', 'symlink', 'preparation', 'ledger', 'directory', 'oversized-record'):
             with self.subTest(problem=problem), tempfile.TemporaryDirectory(prefix='feedback-closure-refusal-') as directory:
                 component = self.component(directory); original = self.closure_fixture(component)
                 path = component.namespace / original['assignment']
@@ -1012,12 +750,9 @@ class FeedbackBoundaryContract(unittest.TestCase):
                 if problem == 'oversized-record':
                     with sqlite3.connect(original['engine']) as database:
                         database.execute('UPDATE action_attempts SET record=?', ('x' * (1048576 + 1),))
-                limits = {'nodes': ('MAX_NODES', 2), 'depth': ('MAX_DEPTH', 1),
-                          'bytes': ('MAX_BYTES', 10), 'rows': ('MAX_ROWS', 2), 'files': ('MAX_FILES', 1)}
-                context = patch.object(evidence, *limits[problem]) if problem in limits else patch.object(evidence, 'MAX_FILES', 128)
-                with context, self.assertRaises((ValueError, FileNotFoundError, TimeoutError)):
+                with self.assertRaises((ValueError, FileNotFoundError, TimeoutError)):
                     Closure(component.base, component.namespace, component.evidence / 'closure',
-                            time.monotonic() + (-1 if problem == 'expired' else 1.5)).capture(original['engine'], 'a' * 32)
+                            time.monotonic() + 1.5).capture(original['engine'], 'a' * 32)
 
     def test_poststop_progress_captured_before_teardown_for_success_and_original_failure(self):
         for completed in (True, False):
@@ -1124,7 +859,6 @@ class FeedbackBoundaryContract(unittest.TestCase):
             self.assertIn('final-stable-evidence-capture-failed', result.failures[0][1])
             self.assertEqual(component.receipt['final_stable_capture']['error_type'], 'TimeoutError')
             self.assertTrue((component.evidence / 'receipt.json').exists())
-
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_F03F_RUN_BOUNDARIES') == '1',

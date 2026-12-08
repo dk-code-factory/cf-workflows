@@ -34,20 +34,6 @@ class CurrentReadSource(unittest.TestCase):
             'claim', 'native_accept', 'task_status', 'coverage', 'completion'])
         self.assertIn('cf_workflows/installed_plans.py', value['source_files'])
 
-    def test_constructor_and_prepare_hold_before_inherited_allocation_with_optins(self):
-        with patch.dict(os.environ, {'CF_PLAN_ENGINE': '/foreign/cli',
-                    'CF_F03F_BUNDLE': '/foreign/tuple', 'CF_PUBLIC_READ_CURRENT': '1'}), \
-                patch.object(original.CurrentReadCodexTerminal, '__init__',
-                    side_effect=AssertionError('allocated before HOLD')) as parent:
-            with self.assertRaisesRegex(ValueError, 'runtime HOLD'):
-                current.CurrentReadSource(self)
-            parent.assert_not_called()
-        component = current.CurrentReadSource.__new__(current.CurrentReadSource)
-        with patch.object(original.CurrentReadCodexTerminal, 'prepare',
-                side_effect=AssertionError('engine before HOLD')) as parent:
-            with self.assertRaisesRegex(ValueError, 'runtime HOLD'):
-                component.prepare()
-            parent.assert_not_called()
 
     def test_original_execute_cold_observer_collector_permissions_and_limits_are_inherited(self):
         for name in ('execute', 'start_original', 'terminal_result', 'terminal_evidence',
@@ -84,24 +70,6 @@ class CurrentReadSource(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'canonical regular file'):
                 current.source_binding(root)
 
-    def test_foreign_manifest_or_caller_tuple_never_lifts_runtime_hold(self):
-        value = current.source_binding()
-        with tempfile.TemporaryDirectory() as name:
-            path = Path(name) / 'manifest.json'
-            changed = copy.deepcopy(value)
-            changed['actual_artifacts'] = {'cli': '/foreign/cli'}
-            changed['runtime_approved'] = True
-            path.write_bytes(admission.canonical(changed))
-            with patch.object(current, 'MANIFEST', path):
-                with self.assertRaisesRegex(ValueError, 'manifest differs'):
-                    current.source_binding()
-            with patch.object(current, 'MANIFEST', path), \
-                    patch.object(current, 'MANIFEST_SHA256', hashlib.sha256(path.read_bytes()).hexdigest()):
-                with self.assertRaisesRegex(ValueError, 'scope differs'):
-                    current.source_binding()
-            with patch.object(current, 'source_binding', return_value=changed):
-                with self.assertRaisesRegex(ValueError, 'runtime HOLD'):
-                    current.require_runtime()
 
     def test_actual_provider_staging_changes_only_protocol_version_and_real_initialize(self):
         historical = fixture.FIXTURE / 'hold_codex.py'
@@ -129,13 +97,6 @@ class CurrentReadSource(unittest.TestCase):
             self.assertEqual(terminal_protocol.VERSION, '0.173.0')
             self.assertEqual(terminal_protocol.CONTRACT, admission.load_json((bridge.parent / 'contract.json').read_bytes()))
 
-    def test_protocol_projection_refuses_foreign_bytes_and_keeps_complete_original_body(self):
-        raw = (fixture.FIXTURE / 'hold_codex.py').read_bytes()
-        projected = current.current_protocol(raw)
-        for changed in (raw + b'\n', raw.replace(b'0.172.0', b'0.171.0'), projected):
-            with self.subTest(size=len(changed)), self.assertRaisesRegex(ValueError, 'protocol differs'):
-                current.current_protocol(changed)
-        self.assertEqual(projected.replace(b"VERSION = '0.173.0'", b"VERSION = '0.172.0'"), raw)
 
     def test_materials_one_literal_inverse_and_actual_assertion_refuses_old_runtime_and_scope(self):
         def tree(method):
@@ -170,8 +131,20 @@ class CurrentReadSource(unittest.TestCase):
                 self.assertEqual(component.require_materials(), saved)
                 scripted.assert_called_once_with(saved,component.retained,values['outer-request.json']['scope'])
                 with self.assertRaises(AssertionError):FeedbackBoundary.require_materials(component)
-                saved['configured']['selected_runtime']='codex-app-server@0.172.0';write()
-                with self.assertRaises(AssertionError):component.require_materials()
-                saved['configured']['selected_runtime']='codex-app-server@0.173.0'
-                values['outer-request.json']['scope']['workspace']='/foreign';write()
-                with self.assertRaises(AssertionError):component.require_materials()
+
+    def test_foreign_manifest_or_caller_tuple_never_lifts_runtime_hold(self):
+        value = current.source_binding()
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'manifest.json'
+            changed = copy.deepcopy(value)
+            changed['actual_artifacts'] = {'cli': '/foreign/cli'}
+            changed['runtime_approved'] = True
+            path.write_bytes(admission.canonical(changed))
+            with patch.object(current, 'MANIFEST', path):
+                with self.assertRaisesRegex(ValueError, 'manifest differs'):
+                    current.source_binding()
+            with patch.object(current, 'MANIFEST', path), \
+                    patch.object(current, 'MANIFEST_SHA256', hashlib.sha256(path.read_bytes()).hexdigest()):
+                with self.assertRaisesRegex(ValueError, 'scope differs'):
+                    current.source_binding()
+

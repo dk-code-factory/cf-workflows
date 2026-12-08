@@ -449,7 +449,8 @@
     {
       "module": "test_installed_configuration_engine",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The five ordinary cases exercise actual SQLite connection closure or the executable Node SDK bridge protocol/output/schema and exit behavior. They do not run agent-workflow. Installed controller/CAS/question/restart lifecycles remain separate opt-in e2e checks."
     },
     {
       "module": "test_installed_decisions",
@@ -490,7 +491,7 @@
     {
       "module": "test_installed_feedback_component",
       "original_integration_tests": 36,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_feedback_reply",
@@ -594,7 +595,7 @@
     {
       "module": "test_installed_review_engine",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_review_fixes",
@@ -629,7 +630,8 @@
     {
       "module": "test_installed_semantic_engine",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Three ordinary integrations exercise actual Node bridge JSON/progress/result framing and refusal exit behavior. The pure alarm-cleanup assertion now retains its exact ID as a unit; real installed controller/semantic/restore lifecycles remain opt-in."
     },
     {
       "module": "test_installed_semantics",
@@ -725,12 +727,13 @@
     {
       "module": "test_issue_f4_disposition_producer",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All three tests compare actual retained Go overlay/original source bytes, exact capability/deadline lifecycle, decoder boundaries and meaningful Go negative controls. They do not run or rebuild agent-workflow; literal copies would lose source-contract verification."
     },
     {
       "module": "test_issue_f4_runtime_source",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_finalization",
@@ -796,7 +799,7 @@
     {
       "module": "test_issue_unknown_absent_restore",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_iter_identity",
@@ -1090,7 +1093,7 @@
     {
       "module": "test_public_entry_address_image",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_image_binding",
@@ -1145,12 +1148,12 @@
     {
       "module": "test_public_read_codex_settled",
       "original_integration_tests": 19,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_read_current",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_read_evidence",
@@ -1513,7 +1516,7 @@
     {
       "module": "test_supporting_public_fixture",
       "original_integration_tests": 12,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_test_piece_catalog",
