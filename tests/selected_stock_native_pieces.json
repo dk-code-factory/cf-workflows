@@ -22,7 +22,7 @@
       "id": "selected-stock-native-codex-lifecycle",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNative.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
+        "test_selected_stock_native_component_runtime.SelectedStockNative.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
       ],
       "timeout_seconds": 60,
       "requires_engine": true
@@ -31,7 +31,7 @@
       "id": "selected-stock-native-claude-child-lifecycle",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNative.test_claude_required_child_continuation_sibling_verifier_and_recovery"
+        "test_selected_stock_native_component_runtime.SelectedStockNative.test_claude_required_child_continuation_sibling_verifier_and_recovery"
       ],
       "timeout_seconds": 60,
       "requires_engine": true
@@ -40,7 +40,7 @@
       "id": "selected-stock-native-codex-consumed-recovery",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNative.test_codex_consumed_attempt_preserves_original_uncertainty"
+        "test_selected_stock_native_component_runtime.SelectedStockNative.test_codex_consumed_attempt_preserves_original_uncertainty"
       ],
       "timeout_seconds": 60,
       "requires_engine": true
@@ -49,7 +49,7 @@
       "id": "selected-stock-native-claude-child-consumed-recovery",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNative.test_claude_consumed_child_preserves_original_uncertainty"
+        "test_selected_stock_native_component_runtime.SelectedStockNative.test_claude_consumed_child_preserves_original_uncertainty"
       ],
       "timeout_seconds": 60,
       "requires_engine": true
@@ -58,7 +58,7 @@
       "id": "selected-stock-native-single-slot-codex-lifecycle",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
+        "test_selected_stock_native_component_runtime.SelectedStockNativeSingleSlot.test_codex_original_invocation_continuation_sibling_verifier_and_recovery"
       ],
       "timeout_seconds": 60,
       "requires_engine": true,
@@ -75,7 +75,7 @@
       "id": "selected-stock-native-single-slot-claude-child-lifecycle",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_component.SelectedStockNativeSingleSlot.test_claude_required_child_continuation_sibling_verifier_and_recovery"
+        "test_selected_stock_native_component_runtime.SelectedStockNativeSingleSlot.test_claude_required_child_continuation_sibling_verifier_and_recovery"
       ],
       "timeout_seconds": 60,
       "requires_engine": true,

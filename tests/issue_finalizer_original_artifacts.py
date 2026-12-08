@@ -14,16 +14,29 @@ ACTIVE='f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876'
 BOUNDS={'original_caller_seconds':180,'piece_seconds':240,'authenticated_read_seconds':2,
         'controller_ready_seconds':30,'dispatch_seconds':45,'plugin_build_seconds':60}
 PRODUCER=('controller.go','controller_test.go','bridge.go','helper.py','provider.py','reports.py','lost_ack.py','runtime_test.py')
-SOURCES=('cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml',
-    'cf_workflows/workflows/dk-pr-fix/skill-graph.json','cf_workflows/workflows/dk-pr-fix/closure.json',
-    'tests/issue_finalizer_source.py','tests/issue_finalizer_original_artifacts.py',
-    'tests/issue_finalizer_original_observer.py','tests/issue_finalizer_original_runtime.py',
-    'tests/test_issue_finalizer_original_engine.py',
-    'tests/issue_uncertain_absent_runtime.py','cf_workflows/issue_assessment_recovery.py',
-    'tests/issue_f4_runtime.py','tests/issue_uncertain_absent_artifacts.py',
-    'tests/test_installed_main_engine.py','tests/test_installed_dispatch_engine.py',
-    'cf_workflows/runtime_package.py','cf_workflows/dk_pr_fix.py',
-    'cf_workflows/package.py','cf_workflows/recovery.py')
+SOURCES = (
+    'cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml',
+    'cf_workflows/workflows/dk-pr-fix/skill-graph.json',
+    'cf_workflows/workflows/dk-pr-fix/closure.json',
+    'tests/issue_finalizer_source.py',
+    'tests/issue_finalizer_original_artifacts.py',
+    'tests/issue_finalizer_original_observer.py',
+    'tests/issue_finalizer_original_runtime.py',
+    'tests/unit/test_issue_finalizer_original_engine.py',
+    'tests/issue_uncertain_absent_runtime.py',
+    'cf_workflows/issue_assessment_recovery.py',
+    'tests/issue_f4_runtime.py',
+    'tests/issue_uncertain_absent_artifacts.py',
+    'tests/unit/test_installed_main_engine.py',
+    'tests/unit/test_installed_dispatch_engine.py',
+    'cf_workflows/runtime_package.py',
+    'cf_workflows/dk_pr_fix.py',
+    'cf_workflows/package.py',
+    'cf_workflows/recovery.py',
+    'tests/integration/test_issue_finalizer_original_engine_runtime.py',
+    'tests/integration/test_installed_main_engine_runtime.py',
+    'tests/integration/test_installed_dispatch_engine_runtime.py',
+)
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def require(value,message):

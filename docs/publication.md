@@ -272,7 +272,7 @@ baseline and the unique-effect check remain the guards.
 
 ## Verification
 
-[`tests/test_dk_pr_fix_publication.py`](../tests/test_dk_pr_fix_publication.py)
+[`tests/unit/test_dk_pr_fix_publication.py`](../tests/unit/test_dk_pr_fix_publication.py)
 uses a fresh state namespace and a fake GitHub transport that fails every
 unmodeled route. Git kinds push to disposable bare repositories. For every
 supported kind, it prepares, dispatches and reconciles with no fault, with
@@ -284,7 +284,7 @@ write to the ledger. It also covers:
 - payload conflicts and bounded fresh attempts;
 - conclusive rejection, and rejection without evidence;
 - pending reviews, in
-  [`tests/test_dk_pr_fix_pending_review.py`](../tests/test_dk_pr_fix_pending_review.py),
+  [`tests/unit/test_dk_pr_fix_pending_review.py`](../tests/unit/test_dk_pr_fix_pending_review.py),
   which ports the dk-workflows#260 scenarios. Its fake review endpoint refuses
   like GitHub while the actor owns a draft. It covers preflight, a draft
   created before the dispatch recheck and one created after it, representative
@@ -292,7 +292,7 @@ write to the ledger. It also covers:
   rejection after the draft is gone, resumed recovery in a fresh process next
   to an identical later review, a fresh attempt that cannot reuse the original
   identity or receipt. Isolated tests in
-  [`tests/test_pending_review_rules.py`](../tests/test_pending_review_rules.py)
+  [`tests/unit/test_pending_review_rules.py`](../tests/unit/test_pending_review_rules.py)
   cover all eleven ambiguous failure shapes, retained event counts, actor
   filtering and the transport's status and body parsing with in-memory values
   and a replaced command port;
@@ -312,7 +312,7 @@ write to the ledger. It also covers:
 - the version 2 ledger migration;
 - writes only inside the publication dispatch and no credentials in native-session steps.
 
-[`tests/test_dk_pr_fix.py`](../tests/test_dk_pr_fix.py) covers the preflight
+[`tests/unit/test_dk_pr_fix.py`](../tests/unit/test_dk_pr_fix.py) covers the preflight
 mapping of permissions and authorizations. The ported example tests carry the
 upstream #138 fixtures for the guard itself.
 

@@ -90,7 +90,7 @@ pending.
 - [Upgrades, backup and restore of retained state](docs/recovery.md)
 - [Acceptance matrix, verified combinations and release evidence](docs/qualification.md)
 - [Baseline and cross-reference verification](docs/verification.md)
-- [Unit and integration test selection](docs/testing-pieces.md)
+- [Separate unit and Agent Workflow integration suites](docs/testing-pieces.md)
 - [CI test tiers and result verification](docs/testing-ci.md)
 - [CI and releases](docs/release.md)
 - [Implementation epic and ordered dependencies](https://github.com/dk-code-factory/cf-workflows/issues/10)

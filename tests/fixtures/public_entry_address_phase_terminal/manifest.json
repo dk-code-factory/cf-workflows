@@ -23,21 +23,22 @@
     "tests/fixtures/public_entry_address_image/address-empty-v1.json": "09872d801ed4225a448cc7546adfaeec264018043a2bd3876281cb174d233d0e",
     "tests/fixtures/public_entry_address_image/fake_gh.py": "b0182748f7b12177ef28ffe407b1c5f3c6a149943f61aac1ca3b4f02f58cd3f9",
     "tests/fixtures/public_entry_address_phase/fixture_phase_capture.py": "f3dc30ec19f47eb093f5d1a2cc25cc56028d15d2e4fcd8233501e30397cd9b6b",
-    "tests/fixtures/public_entry_address_phase/manifest.json": "7968158567c0ac438d5163ba9a8e5551aa399a38fce596bd63d84796309001d0",
-    "tests/installed_feedback_component.py": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
+    "tests/fixtures/public_entry_address_phase/manifest.json": "25b6213fe8ad2031d7f14dbad85bbb0265939778c668380cfc5270741180adf8",
+    "tests/installed_feedback_component.py": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
     "tests/installed_feedback_evidence.py": "58bb14d0ec60b89d5aba2160858dc9cfcca4c0e368c5839d9d40afe5266c53b4",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
-    "tests/installed_session_component.py": "ac2b2d3e8819f79e611857c6941d206bfcb8d259d89e612e909f05ef9d499c5d",
+    "tests/installed_session_component.py": "5f93978de3f792eb30d85143f543b41a8707e46bd206fac496f193c4a1f01895",
+    "tests/integration/test_public_entry_address_phase_terminal_runtime.py": "3c8dd3fc84d5e4f6d65047b578c5b29f8f5048fb3262956b9d6b666b45acf46f",
     "tests/public_entry_address_component.py": "b9d5b0ff119fbe8a90286701e71f8d3fd5b400e959cc70e5a6a2026e05a63147",
     "tests/public_entry_address_fixture.py": "d234f47db404db1d89ce2722574b34deb54009d199b150d234f227bcc8a7f4bb",
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "f1ef5e2ed37cbf90fb4bdeb0613927585660399236563f0e69d53f6e5a4e3f0d",
+    "tests/public_entry_address_phase_component.py": "40b2b87388e8b651b3eccafc6a78c2fbe84a5df5c44f6767f39fe2f00017c192",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
-    "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
+    "tests/public_entry_read_component.py": "aacd2783726355d19a715ccf515f7c1fe484c5d1e4b8a60d6e45d359c1c4d0c7",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/test_public_entry_address_phase_terminal.py": "647e4c31a9d7fc4369097f357dea4c4cf426475bdb88b8437650a7e45135e5a1"
+    "tests/unit/test_public_entry_address_phase_terminal.py": "e9a180f538809a5dcfc314be66bf17175f56e97f58456404bbaef7af6c395f3a"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -216,7 +217,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 29631,
-      "closure_sha256": "a6dcb1cd6a562c90cecc4749f539bcc5fcc4321689b555e0bc12eb3d8785ed31",
+      "closure_sha256": "b03f10a22d3039bf68f8f98b11c4f9804a2a66182f0e2b08823a9da2b94668a5",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -510,9 +511,9 @@
           "sha256": "4a9a9c44f470bf8463bd5fd60b4e18be29b1236bee3a922b63e69c7f3f10fc77"
         },
         "host/cf_workflows/qualification.py": {
-          "bytes": 43522,
+          "bytes": 44055,
           "executable": false,
-          "sha256": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48"
+          "sha256": "0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a"
         },
         "host/cf_workflows/recovery.py": {
           "bytes": 125620,

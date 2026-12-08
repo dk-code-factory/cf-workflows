@@ -149,7 +149,8 @@ def index_tests(tests_root):
     found = {}
     for path in sorted(tests_root.rglob('test_*.py')):
         relative = path.relative_to(tests_root).with_suffix('')
-        module = '.'.join(relative.parts)
+        parts = relative.parts[1:] if relative.parts[0] in ('unit', 'integration') else relative.parts
+        module = '.'.join(parts)
         source = path.read_text()
         tree = ast.parse(source)
         module_doc = ast.get_docstring(tree) or ''
@@ -691,12 +692,20 @@ def check_provenance(matrix, tests, git):
             test = tests[ref]
             found = False
             for commit in commits:
-                try:
-                    text = git('show', f'{commit}:{test["path"]}').decode()
-                except Exception:  # noqa: BLE001
-                    continue
-                if _defines(text, test['class'], test['name']):
-                    found = True
+                paths = [test['path']]
+                # Directory moves do not rewrite the historical merge that
+                # introduced a regression. Check its original path as well.
+                if test['path'].startswith('tests/unit/'):
+                    paths.append(test['path'].replace('tests/unit/', 'tests/', 1))
+                for path in paths:
+                    try:
+                        text = git('show', f'{commit}:{path}').decode()
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if _defines(text, test['class'], test['name']):
+                        found = True
+                        break
+                if found:
                     break
             require(found, f'{defect["upstream"]}: {ref} is not present in any listed merge commit')
 

@@ -22,9 +22,9 @@ import yaml
 from cf_workflows import package, runtime_package
 from scripts import check_package_build as build_check
 from scripts import run_test_pieces as runner
-from tests.test_installed_dispatch_engine import read_only, snapshot, writable
-from tests.test_installed_session_engine import SDK_BRIDGE, InstalledSessionEngine
-from tests.test_plan_admission_engine import SOURCE_FINGERPRINT
+from tests.test_installed_dispatch_engine_runtime import read_only, snapshot, writable
+from tests.test_installed_session_engine_runtime import SDK_BRIDGE, InstalledSessionEngine
+from tests.test_plan_admission_engine_runtime import SOURCE_FINGERPRINT
 
 HOSTS = ('codex', 'claude')
 TARGET = 'workflows/configure-explain.yml'
@@ -61,7 +61,7 @@ def check_contract():
     assert len(selected) == 2
     for host, piece in zip(HOSTS, sorted(selected, key=lambda p: HOSTS.index(p['id'].rsplit('-', 1)[1]))):
         assert piece == {'id': 'installed-session-leaf-' + host, 'tier': 'component',
-            'selectors': ['test_installed_session_component.InstalledSession' + host.title() +
+            'selectors': ['test_installed_session_component_runtime.InstalledSession' + host.title() +
                           'Leaf.test_one_configuration_explain_native_leaf'],
             'timeout_seconds': 60, 'requires_engine': True}
     return {'hosts': list(HOSTS), 'workflow': TARGET, 'agent_run_count': 1,

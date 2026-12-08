@@ -12,7 +12,7 @@
   },
   "source_files": {
     "tests/fixtures/recovery_release/seed.py": "6f077d805b7a20cb975b4ec189449fd81d1d3273b120c7e1a9968c0378c1bc25",
-    "tests/test_recovery_released_source.py": "835b4ab99c0f27d678531a9b21c81f135ed34a2fc5f3188d1e2c78f8ec28ac08"
+    "tests/unit/test_recovery_released_source.py": "2ec49f43eacf72454499f5ad37555d6253be3c37f3c398a97ae922b67b0c1329"
   },
   "claim": "actual released CF source upgrade; no engine migration or older schema claim",
   "tag_object_contents": "object 11221e7563d3cd4713140d7cf98de5646dbfb19e\ntype commit\ntag v0.1.0-dev\ntagger Dmitry Kropachev <dmitry.kropachev@gmail.com> 1795790737 -0400\n\ncf-workflows 0.1.0-dev (development snapshot)\n",

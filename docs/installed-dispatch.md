@@ -438,18 +438,18 @@ clauses. No explain task substitutes for that plan.
 
 ## Verification limits
 
-`tests/test_installed_dispatch_engine.py` uses the recorded pinned CLI to build
+`tests/unit/test_installed_dispatch_engine.py` uses the recorded pinned CLI to build
 both host targets and invoke the actual public dispatcher from relocated
 packages. Command and network sentinels cover pure inspection and rejected
 grants. Package bytes and modes remain unchanged. A root-directory mode guard
 supplements those assertions; it is not an enforced read-only mount under root.
 
-`tests/test_installed_sessions.py` uses fail-closed engine ports for pending
+`tests/unit/test_installed_sessions.py` uses fail-closed engine ports for pending
 sessions, lost acknowledgements, original-claim recovery, missing retained
 packages and forged independent evidence. These tests establish application
 control flow; they do not establish real provider execution or adherence.
 
-`tests/test_installed_session_engine.py` adds actual installed `phase: run`
+`tests/unit/test_installed_session_engine.py` adds actual installed `phase: run`
 execution for both generated hosts. A Node standard-library script implements
 the pinned provider protocol with synthetic authentication; the SDK itself is
 never loaded. The production controller executes and retains the session. The
@@ -459,7 +459,7 @@ installed bytes/modes and external suite state. This is a mandatory source-enabl
 actual deterministic session/restart evidence. It adds no live-provider or
 native skill-adherence claim.
 
-`tests/test_installed_semantic_engine.py` adds independently bounded mandatory
+`tests/unit/test_installed_semantic_engine.py` adds independently bounded mandatory
 actual-engine cases: accepted custom input and fresh-request acceptance reuse
 after restart on the generated Codex host, rejected input with no target on the
 Claude host, and a durable clarification reopened after controller restart with exact
@@ -468,7 +468,7 @@ fixture counts validator and target turns. Each semantic method retains its
 300-second local deadline and an independent 480-second outer gate. It registers
 at most two controllers; parameterized 30-second startup/shutdown waits give at
 most 75 seconds per cleanup, so 300 + 2 × 75 = 450 seconds leaves margin. The
-existing session fixture keeps its ten-second defaults. `tests/test_installed_semantics.py`
+existing session fixture keeps its ten-second defaults. `tests/unit/test_installed_semantics.py`
 covers uncertainty, strict all-29 ingress fields, callback re-admission and stable
 capability invalidation through fail-closed ports. The pure recorded-engine gate
 also checks custom inspection through both envelopes on both hosts without

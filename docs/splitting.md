@@ -283,7 +283,7 @@ a verbatim copy of the library's, and a test keeps the two identical.
 
 ## Verification
 
-[`tests/test_splitting.py`](../tests/test_splitting.py) uses a disposable
+[`tests/unit/test_splitting.py`](../tests/unit/test_splitting.py) uses a disposable
 history with three commits:
 
 - one by another author (Bob), with a `Signed-off-by`;
@@ -327,7 +327,7 @@ asserts sessions, refs, pushes or writes. It covers:
   untracked unrelated work is kept, the commit is reused, and a stale draft and
   a missing authorization are refused.
 
-[`tests/test_dk_pr_fix_splitting.py`](../tests/test_dk_pr_fix_splitting.py)
+[`tests/unit/test_dk_pr_fix_splitting.py`](../tests/unit/test_dk_pr_fix_splitting.py)
 drives the installed helpers in-process, the same way `task.yml`,
 `splitting.yml` and the publication stage call them. It uses the same kind of
 history, a disposable bare remote, a fresh state namespace and the fail-closed
@@ -360,7 +360,7 @@ Nothing starts an engine, provider or host, runs the YAML graph or certifies
 GitHub conformance.
 
 The `installed-manual-split-restore` catalog piece runs
-[`ManualSplitRestore`](../tests/test_installed_manual_split_restore.py) with a
+[`ManualSplitRestore`](../tests/unit/test_installed_manual_split_restore.py) with a
 30-second limit. Its prerequisites are the installed manual-approval helper,
 the action result journal and suite backup/restore. It uses disposable Git
 repositories and real SQLite/artifact stores, closes all helper writers, backs
@@ -383,7 +383,7 @@ effective. The original wrapper, assessment adapter, publication stage and
 helper Git/manual-approval procedures remain unchanged.
 
 The `installed-public-splitting` catalog piece runs
-[`PublicSplitting`](../tests/test_installed_splitting.py) with a 30-second limit.
+[`PublicSplitting`](../tests/unit/test_installed_splitting.py) with a 30-second limit.
 It requires the workflow-result API and original public-workflow reservation
 and recovery contracts. Scripted ports and real package/request/backup files
 check each entry's generated Codex and Claude package shapes, local parameters,
@@ -395,7 +395,7 @@ connected; existing installed-helper policy tests remain separate evidence.
 
 The `installed-commit-split-recorded-engine` and
 `installed-pr-split-recorded-engine` E2E pieces run
-[`InstalledSplittingEngine`](../tests/test_installed_splitting_engine.py) on both
+[`InstalledSplittingEngine`](../tests/unit/test_installed_splitting_engine.py) on both
 generated host packages. Each default entry assesses every original commit or
 changed path through the original YAML graph, real helpers and a genuine native
 claim/result. These cases accept `no_change` or `keep`, preserve the exact Git
@@ -442,7 +442,7 @@ cases have not been run on this tuple. Earlier exact393 failures and both
 original deadlines are retained; these pieces establish no released host,
 container/image or live-provider qualification.
 
-[`test_splitting_remote_boundary.py`](../tests/test_splitting_remote_boundary.py)
+[`test_splitting_remote_boundary.py`](../tests/unit/test_splitting_remote_boundary.py)
 provides a separate closed prerequisite for partial remote splitting: Git uses
 one disposable bare repository, all API routes are scripted and unlisted routes
 refuse. An injected response loss preserves one actual fake split-PR identity;

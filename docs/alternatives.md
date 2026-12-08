@@ -333,7 +333,7 @@ cycle; both now settle in the cycle where the analysis first settles.
 
 ## Verification
 
-[`tests/test_alternatives.py`](../tests/test_alternatives.py) uses a disposable
+[`tests/unit/test_alternatives.py`](../tests/unit/test_alternatives.py) uses a disposable
 Git repository with real target, head and later-head commits, a disposable state
 namespace and a fail-closed fake engine. The engine has durable gates and native
 sessions scripted per stage, and it reconciles a known claim to its original
@@ -381,7 +381,7 @@ asserts its transport call counts or new sessions per stage.
   delegate's settled analysis, no authorization, and unsupported legacy, route
   and target cases with no transport call.
 
-[`tests/test_dk_pr_fix_alternatives.py`](../tests/test_dk_pr_fix_alternatives.py)
+[`tests/unit/test_dk_pr_fix_alternatives.py`](../tests/unit/test_dk_pr_fix_alternatives.py)
 drives the installed helpers in-process, the way `alternatives.yml` and
 `alternatives-stage.yml` call them, on a disposable repository, a fresh state
 namespace and the fail-closed fake GitHub transport of the incoming-review
@@ -410,7 +410,7 @@ would return and counts every dispatch per stage:
   coordinator's scope.
 - **Sources.** Advised and selected alternatives as advisory decision sources,
   in the library and the helper; one shared procedure for both.
-  [`tests/test_decisions.py`](../tests/test_decisions.py) runs the library's
+  [`tests/unit/test_decisions.py`](../tests/unit/test_decisions.py) runs the library's
   `reconcile(..., alternatives=...)`: an alternative alone never settles a
   decision, and a refreshed choice refreshes only the decisions that cite it.
 

@@ -161,7 +161,7 @@ uncertainty states:
 
 ## Verification
 
-`tests/test_publication_skills.py` uses a disposable repository, a fresh state
+`tests/unit/test_publication_skills.py` uses a disposable repository, a fresh state
 namespace and a fail-closed fake GitHub. The fake answers only capture, PR
 edits, review requests, review creation and approval, review-comment reads, CI,
 the merge requirements query, merge and merge-commit reads. Native and audience

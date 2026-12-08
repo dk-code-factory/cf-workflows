@@ -243,8 +243,8 @@
       "size": 60276
     },
     "cf_workflows/qualification.py": {
-      "sha256": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48",
-      "size": 43522
+      "sha256": "0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a",
+      "size": 44055
     },
     "cf_workflows/recovery.py": {
       "sha256": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
@@ -1043,7 +1043,7 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "91da3b87223a070c7b287625bccfd8def1a82109b6ace36a9f7df1105753a11f",
+      "sha256": "db7143bdaa2de8e141b220adb6b6911c3d2b17e46a8082f002a74d944f8a32e3",
       "size": 30983
     },
     "tests/fixtures/public_entry_read/README.md": {
@@ -1055,7 +1055,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "3da52bd4bd93e547ad9d65178936efde522409366912b4943f2d486ffb9e911f",
+      "sha256": "e81827206a3106285b8dbb38d34593ad9712fcca6e67aabe000c928b522719b4",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1063,12 +1063,12 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "0a08ef2f15a7dd189a456336a64bde619577ba87c8ad3e53984a6cc52200dc99",
-      "size": 44619
+      "sha256": "50957cfcb9c1c0ef568479796d2d6b4c694531c3d634898ad0aa938ce5dd49ea",
+      "size": 44759
     },
     "tests/installed_feedback_component.py": {
-      "sha256": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
-      "size": 60582
+      "sha256": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
+      "size": 60590
     },
     "tests/installed_feedback_evidence.py": {
       "sha256": "58bb14d0ec60b89d5aba2160858dc9cfcca4c0e368c5839d9d40afe5266c53b4",
@@ -1079,32 +1079,40 @@
       "size": 5044
     },
     "tests/installed_session_component.py": {
-      "sha256": "ac2b2d3e8819f79e611857c6941d206bfcb8d259d89e612e909f05ef9d499c5d",
-      "size": 21570
+      "sha256": "5f93978de3f792eb30d85143f543b41a8707e46bd206fac496f193c4a1f01895",
+      "size": 21602
+    },
+    "tests/integration/test_public_entry_read_runtime_runtime.py": {
+      "sha256": "e260cdf2c6d82ee5c6480671d5940e676bd19f41f5ac1acc532ff127dd271a51",
+      "size": 1882
+    },
+    "tests/integration/test_public_read_codex_settled_runtime.py": {
+      "sha256": "7f518590061407f071344a9a9a2b4b297ddecbc60545d1a358e01675966f5929",
+      "size": 1091
     },
     "tests/public_entry_read_component.py": {
-      "sha256": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
-      "size": 16323
+      "sha256": "aacd2783726355d19a715ccf515f7c1fe484c5d1e4b8a60d6e45d359c1c4d0c7",
+      "size": 16331
     },
     "tests/public_entry_read_fixture.py": {
       "sha256": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "9914e72ba56f8d84915f25fcf6256e671bf73323cd54f8b2aa38ab37ab9221e8",
-      "size": 19917
+      "sha256": "dd7eb54b1f03c1b098bbed5e7dbf8a8d1ab3fad4dbbc8d293aa9c2488231fbab",
+      "size": 19925
     },
     "tests/public_read_evidence.py": {
-      "sha256": "8c1748cddd37207f5b58dd437c90bbd71b45ca172a19bd63b52cb13d44610faa",
+      "sha256": "289708357704771e7252d00c32175b33afad75f264ecf42e37bde077a25e309d",
       "size": 16546
     },
-    "tests/test_public_entry_read_runtime.py": {
-      "sha256": "36c4a8e3734bbf3555f248a18655000ee114fc37e95e3426a7f66ec9619e2e47",
-      "size": 19819
+    "tests/unit/test_public_entry_read_runtime.py": {
+      "sha256": "73509dcc66047618cc8b63d022e4944f6d0bb5054ff3df37ba357a68d030971e",
+      "size": 19542
     },
-    "tests/test_public_read_codex_settled.py": {
-      "sha256": "b801c15595366e3605829ceb6e236fcdb24936537cc80e845653da5b454488fd",
-      "size": 9764
+    "tests/unit/test_public_read_codex_settled.py": {
+      "sha256": "0fc4944d4beb6f56af52fdb6ac2e0b624f1c348c62646625c52f5964647c7ef5",
+      "size": 9641
     }
   },
   "version": 1

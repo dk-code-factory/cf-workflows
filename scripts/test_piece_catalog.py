@@ -14,7 +14,9 @@ FIELDS = {'id', 'tier', 'selectors', 'timeout_seconds', 'requires_engine'}
 BROAD_FIXTURE_OPT_INS = {'CF_ASSESS_ENGINE', 'CF_CONFIG_ENGINE', 'CF_REVIEW_SKILL_ENGINE', 'CF_SKILL_ENGINE'}
 CLASS_HOOKS = ('setUp', 'setUpClass', 'asyncSetUp', 'tearDown', 'tearDownClass', 'asyncTearDown')
 MODULE_HOOKS = ('setUpModule', 'tearDownModule')
-SOURCE_ONLY = {'test_dk_pr_fix.PersistentState.test_pinned_engine_source_supports_declared_persistent_state',
+SOURCE_ONLY = {'test_dk_pr_fix_runtime.PersistentState.test_pinned_engine_source_supports_declared_persistent_state',
+               'test_validator_binding_runtime.EngineVocabulary',
+               'test_dk_pr_fix.PersistentState.test_pinned_engine_source_supports_declared_persistent_state',
                'test_validator_binding.EngineVocabulary'}
 BUILTIN_BASES = {'object', 'BaseException'}
 NON_CASE_HELPERS = {
@@ -109,7 +111,9 @@ def index_tests(tests_root):
         require(all((parent / '__init__.py').is_file() for parent in path.parents
                     if parent != Path(tests_root) and Path(tests_root) in parent.parents),
                 f'unsupported test layout (nested directory needs __init__.py): {path}')
-        module = '.'.join(relative.with_suffix('').parts)
+        parts = relative.with_suffix('').parts
+        physical_suite = parts[0] if parts[0] in ('unit', 'integration') else None
+        module = '.'.join(parts[1:] if physical_suite else parts)
         tree = ast.parse(path.read_text(), filename=str(path))
         hooks = []
 
@@ -122,7 +126,10 @@ def index_tests(tests_root):
             if isinstance(item, (ast.Import, ast.ImportFrom)):
                 bound = {alias.asname or (alias.name.split('.')[0] if isinstance(item, ast.Import) else alias.name)
                          for alias in item.names}
-                require(not bound.intersection(MODULE_HOOKS) and '*' not in bound,
+                shared_runtime_fixture = (physical_suite == 'integration'
+                                          and isinstance(item, ast.ImportFrom)
+                                          and item.module == module.removesuffix('_runtime'))
+                require(not bound.intersection(MODULE_HOOKS) and ('*' not in bound or shared_runtime_fixture),
                         f'unsupported module fixture import: {path}:{item.lineno}')
             if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store):
                 require(item.id not in MODULE_HOOKS, f'unsupported module fixture binding: {path}:{item.lineno}')
@@ -218,6 +225,13 @@ def index_tests(tests_root):
             return 'unittest.TestCase'
         if name in classes:
             return name
+        parent, dot, leaf = name.rpartition('.')
+        relocated = parent + '_runtime' + dot + leaf
+        if relocated in classes:
+            return relocated
+        shared_fixture = parent.removesuffix('_runtime') + dot + leaf
+        if shared_fixture in classes:
+            return shared_fixture
         matches = [candidate for candidate in classes if candidate.endswith('.' + name)]
         return matches[0] if len(matches) == 1 else name
 
@@ -317,34 +331,10 @@ def index_tests(tests_root):
             source_only = name in SOURCE_ONLY or name + '.' + method in SOURCE_ONLY
             engine = any(n.endswith('_ENGINE') for n in names) or ('CF_AGENT_WORKFLOW' in names and not source_only)
             tier = 'e2e' if full or 'CF_AGENT_WORKFLOW' in names or names & BROAD_FIXTURE_OPT_INS else 'component' if engine else 'unit'
+            if Path(classes[name][3]).is_relative_to(Path(tests_root) / 'unit'):
+                tier = 'unit'
             found[name + '.' + method] = {'tier': tier, 'requires_engine': engine or full,
                                          'source': str(classes[name][3])}
-    # Engine availability does not distinguish unit tests from integration.
-    # The repository's reviewed concrete unit IDs exercise isolated logic;
-    # everything else without an engine belongs to integration by default.
-    # Synthetic indexes without a unit inventory retain their declared test
-    # fixture behavior. The real checkout must never silently lose its split.
-    inventory = Path(tests_root) / 'unit-tests.json'
-    require(inventory.is_file() or Path(tests_root).resolve() != (ROOT / 'tests').resolve(),
-            'missing unit test inventory')
-    if inventory.is_file():
-        try:
-            document = json.loads(inventory.read_text())
-        except (OSError, ValueError) as error:
-            raise CatalogError('cannot read unit test inventory') from error
-        require(type(document) is dict and set(document) == {'schema_version', 'tests'} and
-                type(document['schema_version']) is int and document['schema_version'] == 1,
-                'invalid unit test inventory')
-        units = document['tests']
-        require(type(units) is list and all(type(test) is str for test in units) and
-                len(units) == len(set(units)), 'unit test inventory needs unique concrete IDs')
-        for test in units:
-            require(test in found and found[test]['tier'] == 'unit' and not found[test]['requires_engine'],
-                    f'unit inventory names a missing or engine test: {test}')
-        unit_ids = set(units)
-        for test, requirement in found.items():
-            if requirement['tier'] == 'unit' and test not in unit_ids:
-                requirement['tier'] = 'integration'
     return found
 
 
@@ -391,7 +381,10 @@ def validate(catalog, tests):
                 require(not tests[test]['requires_engine'] or piece['requires_engine'],
                         f'{name}: {test} needs an engine')
                 covered[test] = name
-    missing = sorted(set(tests) - set(covered))
+    missing = sorted(test for test in set(tests) - set(covered)
+                     if not (tests[test]['tier'] == 'unit'
+                         and tests[test].get('source')
+                         and Path(tests[test]['source']).is_relative_to(ROOT / 'tests/unit')))
     require(not missing, 'unassigned tests: ' + ', '.join(missing[:8]))
     return catalog
 

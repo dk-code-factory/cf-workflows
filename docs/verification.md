@@ -65,7 +65,7 @@ engine. These new actual selectors have not run; current engine/pin/bundle/image
 and runtime proposals must be bound and approved separately. See
 [the closed fixture](../tests/fixtures/public_entry_read/README.md).
 
-The pure installed main-adapter cases in `tests/test_installed_main_adapter.py`
+The pure installed main-adapter cases in `tests/unit/test_installed_main_adapter.py`
 exercise the fixed `dk-pr-fix` run ingress, full prepared inputs, original-root
 reservation and uncertain-start lookup, typed declared-result readback, and
 backup/restore through a scripted engine port. Four separately selected groups
@@ -74,10 +74,10 @@ and distinguish engine result-readiness from application readiness. They execute
 no engine, helper, native session, container or provider and establish no full
 default-main completion, both-host runtime, live or release qualification.
 
-`tests/test_installed_plans.py` checks prospective-plan evidence scope and state
+`tests/unit/test_installed_plans.py` checks prospective-plan evidence scope and state
 consistency, exact input digest encoding, local constraints and capture drift.
 With `CF_PLAN_ENGINE` set to the recorded pinned CLI,
-`tests/test_installed_plans_engine.py` exercises both generated host packages
+`tests/unit/test_installed_plans_engine.py` exercises both generated host packages
 through their real public dispatcher (two tests, 38 dispatches). The package
 build gate requires both tests without skips before retaining output. These
 checks establish no main execution, semantic acceptance or live qualification;
@@ -114,21 +114,21 @@ Each consumed upstream correction must come from a descendant of the pin, match
 its recorded digest there, and keep its listed definitions identical to that
 commit's.
 
-[dk-pr-fix tests](dk-pr-fix.md#verification) (`tests/test_dk_pr_fix.py`, plus the
+[dk-pr-fix tests](dk-pr-fix.md#verification) (`tests/unit/test_dk_pr_fix.py`, plus the
 ported example tests in `tests/dk_pr_fix/`) use disposable repositories, a fresh
 state namespace per test, a fail-closed fake engine transport and a fail-closed
 fake GitHub transport. They assert invocation counts and run the installed helpers
 from a relocated read-only copy against a separate checkout.
-`tests/test_dk_pr_fix_continuation.py` counts native dispatches while it replaces
+`tests/unit/test_dk_pr_fix_continuation.py` counts native dispatches while it replaces
 runs, deletes checkpoints and changes configuration, and checks the
 [retained budgets, occurrences and continuation](dk-pr-fix.md#budgets-occurrences-and-continuation).
-`tests/test_dk_pr_fix_publication.py` injects response loss before and after the
+`tests/unit/test_dk_pr_fix_publication.py` injects response loss before and after the
 effect of every supported write kind and counts dispatches, as described in
 [exact-intent publication](publication.md#verification).
-`tests/test_dk_pr_fix_pending_review.py` ports the dk-workflows#260
+`tests/unit/test_dk_pr_fix_pending_review.py` ports the dk-workflows#260
 [pending-review](publication.md#pending-reviews) scenarios on the same
 fail-closed transport and counts review submissions.
-`tests/test_dk_pr_fix_pending_review_helpers.py` invokes the production action
+`tests/unit/test_dk_pr_fix_pending_review_helpers.py` invokes the production action
 entrypoint in separate processes against one SQLite ledger. It interrupts after
 the original error, recovers without another submission, and exercises a fresh
 preparation and audience for the later attempt. Ambiguous failures and missing
@@ -136,43 +136,43 @@ drafts remain uncertain; a later matching review never supplies the rejected
 original's receipt. These process fixtures do not qualify engine containers or
 live GitHub behavior.
 
-`tests/test_dk_pr_fix_provisional.py` covers
+`tests/unit/test_dk_pr_fix_provisional.py` covers
 [provisional analysis](provisional.md#verification) under lagging PR metadata,
 with native-dispatch and transport-call counts.
-[Current alignment](alignment.md#verification) tests (`tests/test_alignment.py`)
+[Current alignment](alignment.md#verification) tests (`tests/unit/test_alignment.py`)
 cover dk-workflows#239 and #241 with a disposable repository and ledger and a
 fake native-session transport whose unscripted dispatches fail. They count
 dispatches per stage, so no settled comparison repeats, and check partial
 COMMENT eligibility separately from the alignment gate.
-`tests/test_dk_pr_fix_alignment.py` drives the
+`tests/unit/test_dk_pr_fix_alignment.py` drives the
 [installed gate](alignment.md#installed-gate) on the incoming-review fixtures. It
 counts stage sessions in the retained record, reviewer and verifier dispatches,
 and GitHub writes.
-[Structural admission](admission.md) tests (`tests/test_admission.py`) use
+[Structural admission](admission.md) tests (`tests/unit/test_admission.py`) use
 disposable Git repositories and resource roots plus a fake engine transport. Any
 operation other than the configured `capabilities()` query fails without a live
 fallback. Every rejection asserts zero capability queries when it comes from a
 local structural check and zero skill, session or publication operations in all
-cases. [Semantic assessment](semantic.md) tests (`tests/test_semantic.py`) script
+cases. [Semantic assessment](semantic.md) tests (`tests/unit/test_semantic.py`) script
 every verdict through fake validator sessions and a durable fake gate store that
 outlives helper restarts. They cover interrupted clarification, changed and
 revised proposals, attempted prohibition waivers, validator attempts to run or
 publish, and a default plan with zero validator sessions. Each asserts its
 capability, gate and session counts. [Acceptance reuse](acceptance.md) tests
-(`tests/test_acceptance.py`) add a disposable SQLite ledger and the real file
+(`tests/unit/test_acceptance.py`) add a disposable SQLite ledger and the real file
 store with injected faults. They change each relevant input in turn and assert
 which units are assessed and which are reused with their original evidence, and
 that unrelated changes and fresh sessions run no session or gate read. They cover
 clarified acceptances, lost gate responses, lost write responses, interruption
 before and after a write, another writer, compare-and-swap rejection, a
 preserved earlier sibling, backup and restore, and refusal of foreign state.
-[Feedback obligation](feedback.md) tests (`tests/test_feedback.py`) cover
+[Feedback obligation](feedback.md) tests (`tests/unit/test_feedback.py`) cover
 dk-workflows#244 with a disposable ledger per test and a fake GitHub transport
 whose only operation is a counted `capture()`: rejected bot and style
 suggestions, mixed threads, questions for other participants, already answered
 and optional sources, edited sources, deleted replies and denied permissions.
-[Packaging](packaging.md) tests (`tests/test_package.py`,
-`tests/test_prerequisites.py`) check the plugin descriptor and declared resource
+[Packaging](packaging.md) tests (`tests/unit/test_package.py`,
+`tests/unit/test_prerequisites.py`) check the plugin descriptor and declared resource
 closure on read-only relocated copies under paths with spaces, and the runtime
 prerequisites against disposable clones with a fake host whose unconfigured
 commands fail. `python3 -B -m cf_workflows.package` checks the source plugin
@@ -185,28 +185,28 @@ byte for byte and the payload against `closure.json`
 It verifies unreleased upstream source, not a supported release; its fake
 toolchain cases run in the default suite and the real build only with
 `CF_AGENT_WORKFLOW` set. With it set, `PersistentState` in
-`tests/test_dk_pr_fix.py` also reads the pinned engine's state binding and
+`tests/unit/test_dk_pr_fix.py` also reads the pinned engine's state binding and
 container launch. The suite declares `ledger` at `/cf-workflows-state` and
 stages requests under the same workspace/package/resource namespace
 ([state namespace](dk-pr-fix.md#state-namespace)). Python tests check checkout
 isolation, canonical path aliases, invalid state roots and fresh-interpreter
 preparation reuse. They do not run a real container mount.
-[Response stage](responses.md) tests (`tests/test_dk_pr_fix_responses.py`) cover
+[Response stage](responses.md) tests (`tests/unit/test_dk_pr_fix_responses.py`) cover
 dk-workflows#255 with the installed helpers and a fake GitHub transport that
 counts captures and writes: replies settled before a failing review and kept on
 resume, reply response loss, changed comments, disabled resolution, denied
 reply authority and custom or empty plans.
 [Incoming review and routing](review.md#verification) tests
-(`tests/test_dk_pr_review.py`, `tests/test_routing.py`) drive the installed
+(`tests/unit/test_dk_pr_review.py`, `tests/unit/test_routing.py`) drive the installed
 helpers in review mode, the router, its `routing.preflight()` admission and the
 installed `iter_route` check with fail-closed fake GitHub and engine
 transports. They count native dispatches and identity reads, and cover
-dk-workflows#254 report-only pass claims. `tests/test_dk_pr_review_profile.py`
+dk-workflows#254 report-only pass claims. `tests/unit/test_dk_pr_review_profile.py`
 admits a code-review-ad pass profile through the review preflight's semantic
 assessment and acceptance ledger, counting validator tasks, and runs each pass
 as its own occurrence in the installed helpers.
 [Finding publication](review.md#finding-publication) tests
-(`tests/test_dk_pr_review_findings.py`) cover dk-workflows#240 body-only and
+(`tests/unit/test_dk_pr_review_findings.py`) cover dk-workflows#240 body-only and
 mixed findings with summaries disabled, partial `COMMENT` reviews, unchanged
 reruns, uncertain submissions, existing pending drafts and conclusive
 rejection through the shared publication journal, counting review writes and
@@ -214,7 +214,7 @@ native dispatches on a fail-closed fake GitHub. Their `InstalledRoute` cases
 read the installed YAML that the fixture barrier stands in for (the `findings`
 job, its selector and gate, the barrier and the per-item publication order);
 no engine runs it.
-[Supplied-skill](skills.md) tests (`tests/test_skills.py`) build session bindings
+[Supplied-skill](skills.md) tests (`tests/unit/test_skills.py`) build session bindings
 from admitted plans and decide coverage from records of fake Codex and Claude
 gateways. They cover the Agent Workflow #139 admission profile (SKILL.md
 metadata and size, one entry, no symlinks, one constrained Claude child, no
@@ -225,42 +225,42 @@ mismatch, same-named and host skills, report-only claims, resumed and checklist
 sessions without the skill, interrupted and failed writers, and occurrence IDs
 equal to the installed helper's.
 [Configuration entry](configuration-skills.md#verification) tests
-(`tests/test_configuration_skills.py`) drive dk-repo-onboard, dk-config and
+(`tests/unit/test_configuration_skills.py`) drive dk-repo-onboard, dk-config and
 dk-preferences with a disposable repository, the real configuration store and
 ledger, and a fake engine with durable gates and claim-reconciled native sessions.
 They count sessions, gates and writes across clarification, lost responses and
-concurrent writers. `tests/test_configuration_binding.py` runs the same
+concurrent writers. `tests/unit/test_configuration_binding.py` runs the same
 procedures through their installed presets over a fake engine port and counts
 the installed-workflow runs.
-[Decision](decisions.md#verification) tests (`tests/test_decisions.py`) drive
+[Decision](decisions.md#verification) tests (`tests/unit/test_decisions.py`) drive
 dk-pr-decisions directly and from a dk-pr-fix plan with the same fake engine and
 the fail-closed fake GitHub transport. They count sessions, gates and writes across
 conflicting and later instructions, changed sources, clarification, unchanged
-reuse and uncertain section publication. `tests/test_dk_pr_fix_decisions.py`
+reuse and uncertain section publication. `tests/unit/test_dk_pr_fix_decisions.py`
 drives the same cases through the installed helpers with the fake GitHub
 transport and counts claims that would dispatch a session.
-[Prose cleanup](prose.md#verification) tests (`tests/test_prose.py`) drive
+[Prose cleanup](prose.md#verification) tests (`tests/unit/test_prose.py`) drive
 dk-plain-english and dk-asd-ste100 with a disposable repository, the real
 acceptance and prose ledgers, and a fake engine whose claim-reconciled sessions
 edit the checkout. They count sessions across rejected edits, lost responses,
 interrupted commits and selective source, preference and reference refreshes.
-`tests/test_prose_finalizer.py` drives the installed prose finalizer
+`tests/unit/test_prose_finalizer.py` drives the installed prose finalizer
 through the run ledger and the controlled Git helper with scripted session edits.
 [Alternatives entry](alternatives.md#verification) tests
-(`tests/test_alternatives.py`) drive the four alternatives entries with a
+(`tests/unit/test_alternatives.py`) drive the four alternatives entries with a
 disposable repository and state namespace and a fake engine with durable gates
 and claim-reconciled native sessions scripted per stage. They count new sessions
 per stage across settled reuse, fresh direct requests, interruptions and
-exhausted allowances. `tests/test_dk_pr_fix_alternatives.py` drives the same
+exhausted allowances. `tests/unit/test_dk_pr_fix_alternatives.py` drives the same
 procedure through the installed helpers in-process, counting every native
 stage dispatch and gate.
 [Feedback entry](feedback-skills.md#verification) tests
-(`tests/test_feedback_skills.py`) drive dk-pr-feedback-read, -address and -reply
+(`tests/unit/test_feedback_skills.py`) drive dk-pr-feedback-read, -address and -reply
 from their preflight inputs through the installed helpers. They use a paginated
 fake behind the real gh capture and fail-closed capture and publication fakes,
 and count sessions, pages, commits and writes across resume and composed runs.
 [Reviewer entry](reviewer-skills.md#verification) tests
-(`tests/test_reviewer_skills.py`) drive dk-pr-reviewers-run and dk-code-simplify
+(`tests/unit/test_reviewer_skills.py`) drive dk-pr-reviewers-run and dk-code-simplify
 through the installed helpers at capacity one and uncapped, and dk-pr-approvers
 with a disposable repository, a fake GitHub transport and a fake engine, both as
 a library procedure and through the installed `approvers_collect` and
@@ -268,44 +268,44 @@ a library procedure and through the installed `approvers_collect` and
 GitHub reads, and check that each installed entry workflow declares exactly its
 preflight inputs.
 [Publication entry](publication-skills.md#verification) tests
-(`tests/test_publication_skills.py`) drive dk-pr-publish and dk-pr-review-post
+(`tests/unit/test_publication_skills.py`) drive dk-pr-publish and dk-pr-review-post
 directly and from dk-pr-fix and dk-pr-review plans on a fail-closed fake GitHub.
 They count review, edit, request and merge writes and native dispatches across
 denial, payload drift, pending drafts, body-only findings, approval and lost
 effects. They also check that the installed `publish.yml` and `review-post.yml`
 routing rejects misrouted actions and preset overrides before any effect.
-[Drafting entry](drafting.md#verification) tests (`tests/test_drafting.py`)
+[Drafting entry](drafting.md#verification) tests (`tests/unit/test_drafting.py`)
 drive dk-pr-description, dk-commit-message and dk-issue directly and from
 shared plans, with repositories with and without templates. They use the fake
 engine and a fail-closed fake GitHub with issue, label and assignee routes. They
 count sessions, listings and writes across fabricated claims, unchanged Git
 state, metadata validation and uncertain issue creation and PR edits.
-`tests/test_dk_pr_fix_drafting.py` drives the installed drafting helpers on a
+`tests/unit/test_dk_pr_fix_drafting.py` drives the installed drafting helpers on a
 disposable repository and fail-closed fake GitHub: claims, same-session
 corrections, reuse, the publication stage's issue and PR edits with lost
 responses, entry presets and the installed preflight.
-[CI entry](ci-skills.md#verification) tests (`tests/test_ci_skills.py`) cover
+[CI entry](ci-skills.md#verification) tests (`tests/unit/test_ci_skills.py`) cover
 dk-ci deadlines and the pending-only extension across direct, composed and
 resumed observations, issue-backed flake matches and mismatches per exact
 attempt, dk-ci-approve fork approvals with denied, uncertain and lost effects,
 and dk-ci-flakes discovery, plus the installed entries' routing and the
-installed flake helpers. `tests/test_ci_recovery.py` drives the installed CI
+installed flake helpers. `tests/unit/test_ci_recovery.py` drives the installed CI
 failure diagnosis and reruns: handoffs, same-session corrections, the
 `ci_rerun` listing, stale diagnoses, lost responses, the per-head allowance and
 a user retry. They use the real ledger and fail-closed fake GitHub and engine
 transports, and count reads, writes and sessions.
-[Splitting entry](splitting.md#verification) tests (`tests/test_splitting.py`)
+[Splitting entry](splitting.md#verification) tests (`tests/unit/test_splitting.py`)
 drive dk-commit-split and dk-pr-split directly and from dk-pr-fix plans on
 disposable histories with mixed authors, a moved target, unrelated dirty files
 and a bare remote. They count sessions, ref updates, pushes and writes across
 tree-preserving reorders, collisions, interrupted local work and partial
 publication failure.
-`tests/test_dk_pr_fix_splitting.py` drives the installed splitting helpers the
+`tests/unit/test_dk_pr_fix_splitting.py` drives the installed splitting helpers the
 same way: claims, same-session corrections, reuse, the build, per-commit
 validation and apply of `workflows/splitting.yml` with a failing command and an
 interrupted apply, the publication stage's rewrite, split pushes, draft PRs and
 source push with a lost response, entry presets and the installed preflight.
-[Recovery](recovery.md#verification) tests (`tests/test_recovery.py`) back up,
+[Recovery](recovery.md#verification) tests (`tests/unit/test_recovery.py`) back up,
 lose and restore the whole suite state home with a fake engine adapter and fake
 Codex and Claude host adapters. They cover concurrent writers between snapshots,
 killed writers, tampered and foreign backups, plugin replacement and deletion,
@@ -332,7 +332,7 @@ python3 -B scripts/check_acceptance.py --run
 The checker rejects missing rows, aliases, aggregate or dangling test
 references and statuses that the evidence does not support. With `--run` it
 runs each referenced test on its own. Its own tests are in
-`tests/test_qualification.py`. Deterministic coverage does not establish
+`tests/unit/test_qualification.py`. Deterministic coverage does not establish
 supported-host capability. Real native-host adherence, live providers, GitHub
 publication conformance and release certification stay separate and pending
 until explicitly authorized and verified. The
@@ -340,7 +340,7 @@ until explicitly authorized and verified. The
 define them and their evidence records.
 
 The source-enabled package check also runs the supplied-skill engine test in
-`tests/test_skill_installation.py` with `CF_SKILL_ENGINE` bound to that exact CLI.
+`tests/unit/test_skill_installation.py` with `CF_SKILL_ENGINE` bound to that exact CLI.
 It adds five scripted cases only to a disposable copy of a real specialization:
 one Codex selected-occurrence/sibling success with completed reopen/resume, three
 skill-evidence rejections, and Claude catalog-effort rejection before dispatch.
@@ -349,7 +349,7 @@ report exposes durable skill summaries, not raw child/tool/usage records; no
 provider, helper implementation or generated host launcher executes.
 
 The source-enabled package gate also runs four internal assessment cases from
-`tests/test_assessment_engine.py`, through disposable descriptor bindings of the
+`tests/unit/test_assessment_engine.py`, through disposable descriptor bindings of the
 unchanged static validation/clarification graphs. Its copy retains all 41 shipped
 cases; the source package gains no fixture-only skills. Schema/receipt failure,
 one-invocation native recovery and stale/current gate answers across reopen are
@@ -360,7 +360,7 @@ independent assessment API, installed host entry, per-role admission and live
 provider evidence remain pending.
 
 The same package check requires four internal configuration scenarios from
-`tests/test_configuration_engine.py`. Run them directly with
+`tests/unit/test_configuration_engine.py`. Run them directly with
 `CF_CONFIG_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest
 tests.test_configuration_engine`. Temporary descriptor bindings expose the
 unchanged static mode leaves without editing public workflow presets or the
@@ -370,7 +370,7 @@ production policy never accepts the synthetic fixture profile. Public inspection
 host dispatch and native/live qualification remain separate pending evidence.
 
 The fourth source-enabled package gate adds four incoming-review supplied-skill
-cases from `tests/test_review_skill_installation.py`. Run it directly with
+cases from `tests/unit/test_review_skill_installation.py`. Run it directly with
 `CF_REVIEW_SKILL_ENGINE=/path/to/pinned/agent-workflow python3 -B -m unittest
 tests.test_review_skill_installation`. A real incoming-review preflight selects
 the specialized `review.yml` graph. Scripted boundaries exercise review mode,
@@ -384,7 +384,7 @@ providers remain fake; installed dispatch and native/live qualification remain
 pending.
 
 The fifth source-enabled package gate requires eleven read-only
-captured-plan inspections in `tests/test_plan_admission_engine.py`. Run directly with
+captured-plan inspections in `tests/unit/test_plan_admission_engine.py`. Run directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_plan_admission_engine`. The recorded build must carry the exact
 reviewed source commit and upstream source fingerprint. A literal native plan
@@ -396,7 +396,7 @@ The request, workspace, home and state remain untouched. This is source contract
 qualification, not provider execution, installed admission or a released engine.
 
 The sixth source-enabled package gate runs four tests in
-`tests/test_installed_dispatch_engine.py`: supported and rejected configuration
+`tests/unit/test_installed_dispatch_engine.py`: supported and rejected configuration
 inspection, duplicate-key rejection and valid JSON neighbors through the
 generated public route for each host, plus custom inspection through both
 envelopes on both hosts: 18 dispatches in total. It uses staged canonical Python and captured bootstrap data, exact
@@ -408,7 +408,7 @@ occur. The final output remains unavailable unless this gate passes. The
 asynchronous/reconciliation evidence and remaining runtime qualification.
 
 The eighth source-enabled package gate runs
-`tests/test_installed_session_engine.py`. Run it directly with
+`tests/unit/test_installed_session_engine.py`. Run it directly with
 `CF_PLAN_ENGINE=/path/to/recorded/pinned/agent-workflow python3 -B -m unittest
 tests.test_installed_session_engine`. Node must be available. The bridge uses only Node standard modules,
 synthetic authentication and a fixed explanation result; no SDK is installed

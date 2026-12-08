@@ -176,7 +176,7 @@ def _base_environment(root, run_id):
                    and key not in overridden
                    and not (key.startswith('CF_') and key.endswith('_ENGINE'))}
     environment.update(PYTHONDONTWRITEBYTECODE='1',
-                       PYTHONPATH=os.pathsep.join((str(root / 'tests'), str(root))),
+                       PYTHONPATH=os.pathsep.join((str(root / 'tests/unit'), str(root / 'tests/integration'), str(root / 'tests'), str(root))),
                        CF_TEST_PIECE_RUN_ID=run_id, GIT_CONFIG_NOSYSTEM='1')
     return environment
 
@@ -310,7 +310,7 @@ def _read_log(path):
 
 
 def _worker(root, selectors, report):
-    sys.path[:0] = [str(root / 'tests'), str(root)]
+    sys.path[:0] = [str(root / 'tests/unit'), str(root / 'tests/integration'), str(root / 'tests'), str(root)]
     cases, outcomes, errors = [], {}, []
     suite_completed = False
     loader = unittest.TestLoader()

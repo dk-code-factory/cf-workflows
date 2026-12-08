@@ -166,7 +166,7 @@ Without a PR it binds a repository `subject` instead and invents no PR.
 
 ## Verification
 
-[`tests/test_alignment.py`](../tests/test_alignment.py) uses a disposable Git
+[`tests/unit/test_alignment.py`](../tests/unit/test_alignment.py) uses a disposable Git
 repository for real heads, a disposable ledger per test and a fake native-session
 transport that counts dispatches per stage. An unscripted dispatch fails. It
 covers:
@@ -188,7 +188,7 @@ covers:
 - a caller without alignment evidence (`inputs=None`), and read-only `Records`
   that give the same outcome, refuse a foreign run or PR and create nothing.
 
-[`tests/test_dk_pr_fix_alignment.py`](../tests/test_dk_pr_fix_alignment.py)
+[`tests/unit/test_dk_pr_fix_alignment.py`](../tests/unit/test_dk_pr_fix_alignment.py)
 drives the installed gate. It writes the retained record with the library
 ledger, as the alternatives entries keep it, counts stage sessions, and uses the
 fail-closed fake GitHub transport of the incoming-review tests. It covers:
@@ -209,7 +209,7 @@ fail-closed fake GitHub transport of the incoming-review tests. It covers:
 - foreign and unsupported records stop the gate;
 - the library and the helpers share one gate.
 
-[`tests/test_dk_pr_review_findings.py`](../tests/test_dk_pr_review_findings.py)
+[`tests/unit/test_dk_pr_review_findings.py`](../tests/unit/test_dk_pr_review_findings.py)
 checks the same rule through the installed incoming-review helpers
 (`test_partial_findings_publish_after_identity_reconciliation_and_never_while_provisional`):
 authorized partial findings analyzed while PR metadata lags are withheld, then

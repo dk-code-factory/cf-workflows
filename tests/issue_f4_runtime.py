@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from cf_workflows import dk_pr_fix, runtime_package
-from tests.test_installed_dispatch_engine import read_only
+from tests.test_installed_dispatch_engine_runtime import read_only
 
 ROOT=Path(__file__).resolve().parent/'fixtures/issue_alternatives/f4_runtime'
 PROFILE=ROOT/'profile.json'

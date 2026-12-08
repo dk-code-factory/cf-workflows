@@ -202,7 +202,7 @@ one's edits only, and a sourced no-op settles the cycle.
 
 ## Verification
 
-[`tests/test_prose.py`](../tests/test_prose.py) uses disposable repositories, the
+[`tests/unit/test_prose.py`](../tests/unit/test_prose.py) uses disposable repositories, the
 real acceptance and prose ledgers, and a fail-closed fake engine. Its sessions
 edit the checkout once per claim and reconcile on replay. Any unscripted session
 or unconfigured operation fails. Each case asserts transport call counts or
@@ -237,7 +237,7 @@ session counts. Coverage:
   Authorizations, option and permission changes, a repository target and
   custom prompts reject.
 
-[`tests/test_prose_finalizer.py`](../tests/test_prose_finalizer.py)
+[`tests/unit/test_prose_finalizer.py`](../tests/unit/test_prose_finalizer.py)
 drives the installed helpers with a disposable repository, the real run ledger
 and the controlled Git helper. Sessions are scripted edits and reports. It
 covers the bounded assignment, symlink and binary skips, a controlled commit
@@ -257,7 +257,7 @@ before current installation or configuration preparation; a missing original
 remains uncertain and cannot start again.
 
 The `installed-public-prose` catalog piece runs
-[`PublicProse`](../tests/test_installed_prose.py) with a 30-second limit. It
+[`PublicProse`](../tests/unit/test_installed_prose.py) with a 30-second limit. It
 requires the captured workflow-result API and shared original-workflow recovery
 contract. Scripted engine ports and real package/request/backup files check
 each entry in generated Codex and Claude package shapes, lost-start recovery,
@@ -267,7 +267,7 @@ piece runs neither helper edits nor native sessions, and does not establish
 meaning preservation or released-host qualification.
 
 The separate source-bound components in
-[`test_installed_prose_engine.py`](../tests/test_installed_prose_engine.py)
+[`test_installed_prose_engine.py`](../tests/unit/test_installed_prose_engine.py)
 run both public entries from generated Codex and Claude packages in relocated
 read-only locations. Each native session edits one changed prose line in an
 actual target repository while preserving its requirement and exact command.

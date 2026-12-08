@@ -124,7 +124,7 @@ then only that source is answered.
 
 ## Verification
 
-[`tests/test_dk_pr_fix_responses.py`](../tests/test_dk_pr_fix_responses.py) uses
+[`tests/unit/test_dk_pr_fix_responses.py`](../tests/unit/test_dk_pr_fix_responses.py) uses
 a fresh state namespace and a fake GitHub transport. The transport counts
 captures and writes and fails every unmodeled route. The tests cover:
 

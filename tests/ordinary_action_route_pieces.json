@@ -4,7 +4,9 @@
     {
       "id": "ordinary-original-action-atomic-checkpoint-join",
       "tier": "unit",
-      "selectors": ["test_ordinary_action_route.OrdinaryActionRoute"],
+      "selectors": [
+        "test_ordinary_action_route.OrdinaryActionRoute"
+      ],
       "timeout_seconds": 15,
       "requires_engine": false
     }

@@ -8,6 +8,9 @@ graph has. With --run it also runs every referenced test method on its own and
 reports each row from its own results: a skipped, failing or missing test fails
 its row, and a passing suite elsewhere never stands in for it.
 
+With --suite-reports, reuse the complete unit-directory result union from the
+current commit, interpreter and CI attempt. Missing or duplicate tests fail.
+
 With --receipts, reuse per-test passes from the same explicit piece plan,
 invocation, source, interpreter and configuration. A partial receipt requires
 an explicit --missing-plan naming exactly the remaining test methods. Those
@@ -53,6 +56,8 @@ def check_guide(matrix, text):
 def run(ids):
     """Run each test ID once; return {id: outcome}."""
     sys.path.insert(0, str(ROOT / 'tests'))
+    from scripts import test_suite
+    test_suite.bootstrap()
     outcomes = {}
 
     class Result(unittest.TestResult):
@@ -229,9 +234,38 @@ def unit_receipt_outcomes(ids, report, *, minor, run, attempt, integration_repor
     return dict.fromkeys(ids, 'passed'), sorted(ids)
 
 
+def suite_report_outcomes(ids, directory, *, run=None, attempt=None):
+    """Reuse only a complete, current directory-suite result union."""
+    outcomes = {}
+    reports = sorted(directory.rglob('*.json'))
+    qualification.require(bool(reports), 'no unit suite reports')
+    for path in reports:
+        report = json.loads(path.read_text())
+        qualification.require(report.get('format') == 'cf-test-suite-v1'
+            and report.get('outcome') == 'passed'
+            and report.get('commit') == git('rev-parse', 'HEAD').decode().strip()
+            and report.get('python') == sys.version,
+            'unit suite report has failed or mismatched context')
+        if run:
+            qualification.require(report.get('ci_run') == run
+                and report.get('ci_attempt') == attempt, 'unit report is from a different CI attempt')
+        for name, value in report['tests'].items():
+            qualification.require(name not in outcomes, 'duplicate test in unit suite reports')
+            qualification.require(value.get('outcome') == 'passed', 'nonpassing test in unit suite reports')
+            outcomes[name] = 'passed'
+    from scripts import test_suite
+    expected = {test.id() for test in test_suite.flatten(
+        test_suite.discover(ROOT / 'tests/unit'))}
+    qualification.require(set(outcomes) == expected, 'incomplete unit suite reports')
+    qualification.require(set(ids) <= outcomes.keys(), 'missing acceptance tests in unit suite reports')
+    outcomes = {name: outcomes[name] for name in ids}
+    return outcomes, sorted(outcomes)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='also run every referenced test and report per row')
+    parser.add_argument('--suite-reports', type=Path, help='reuse the complete directory-runner unit reports')
     parser.add_argument('--receipts', type=Path, help='reuse a matching piece-runner receipt')
     parser.add_argument('--receipt-plan', type=Path, help='exact plan that produced --receipts')
     parser.add_argument('--missing-plan', type=Path, help='explicit pieces for missing referenced methods')
@@ -249,7 +283,7 @@ def main(argv=None):
             parser.error('--unit-receipts requires --run, --python-minor, --ci-run and --ci-attempt')
         if any((args.receipts, args.receipt_plan, args.missing_plan, args.run_id, args.engine, args.jobs != 1)):
             parser.error('unit receipts cannot be combined with piece receipt options')
-    elif args.integration_receipts or args.python_minor or args.ci_run or args.ci_attempt:
+    elif args.integration_receipts or args.python_minor or ((args.ci_run or args.ci_attempt) and not args.suite_reports):
         parser.error('unit coordinates require --unit-receipts')
     if args.receipts:
         if not (args.run and args.receipt_plan and args.run_id):
@@ -277,7 +311,10 @@ def main(argv=None):
                'native_rows': sorted(accepted['native_rows']),
                'live_acceptance': {name: sorted(rows) for name, rows in accepted['procedures'].items()}}
     if args.run:
-        if args.unit_receipts:
+        if args.suite_reports:
+            outcomes, reused = suite_report_outcomes(cited, args.suite_reports,
+                run=args.ci_run, attempt=args.ci_attempt)
+        elif args.unit_receipts:
             outcomes, reused = unit_receipt_outcomes(
                 cited, json.loads(args.unit_receipts.read_text()), minor=args.python_minor,
                 run=args.ci_run, attempt=args.ci_attempt,
@@ -297,7 +334,7 @@ def main(argv=None):
         summary['run'] = {'tests': len(outcomes), 'failed': failed,
                           'owners': {owner: 'failed' if any(ref in failed for ref in refs) else 'passed'
                                      for owner, refs in owners.items()}}
-        if args.receipts or args.unit_receipts:
+        if args.receipts or args.unit_receipts or args.suite_reports:
             summary['run']['reused'] = reused
         print(json.dumps(summary, indent=2))
         return 1 if failed else 0

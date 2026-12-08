@@ -14,7 +14,7 @@ from tests import public_entry_read_fixture as fixture
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure, owned_file
 from tests.installed_minigraph_component import verify_report_association
-from tests.test_installed_dispatch_engine import snapshot
+from tests.test_installed_dispatch_engine_runtime import snapshot
 
 
 def verify_native_input(case, inputs, turn):

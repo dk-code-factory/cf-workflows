@@ -4,14 +4,19 @@
     {
       "id": "ordinary-input-capsule-component-source-controls",
       "tier": "unit",
-      "selectors": ["test_ordinary_input_capsule_component_source.OrdinaryCapsuleProducer", "test_ordinary_input_capsule_component_source.OrdinaryCapsuleWrapper"],
+      "selectors": [
+        "test_ordinary_input_capsule_component_source.OrdinaryCapsuleProducer",
+        "test_ordinary_input_capsule_component_source.OrdinaryCapsuleWrapper"
+      ],
       "timeout_seconds": 10,
       "requires_engine": false
     },
     {
       "id": "ordinary-input-capsule-authenticated-prepare",
       "tier": "component",
-      "selectors": ["test_ordinary_input_capsule_authenticated_component.OrdinaryCapsuleAuthenticated"],
+      "selectors": [
+        "test_ordinary_input_capsule_authenticated_component_runtime.OrdinaryCapsuleAuthenticated"
+      ],
       "timeout_seconds": 20,
       "requires_engine": true
     }

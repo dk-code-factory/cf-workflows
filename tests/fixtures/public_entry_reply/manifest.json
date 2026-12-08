@@ -1,10 +1,9 @@
 {
-  "version": 1,
-  "entry": "dk-pr-feedback-reply",
-  "workflow": "workflows/feedback-reply.yml",
-  "work_seconds": 45,
-  "cleanup_seconds": 15,
   "cap_seconds": 60,
+  "cleanup_seconds": 15,
+  "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
+  "d2_sha256": "6bf0fb9ab4bdcc011b0f94f0fb9b0ad54482442859f3b516f4e7a2b3ec8899b8",
+  "entry": "dk-pr-feedback-reply",
   "execute_operations": [
     "snapshot_request",
     "prepare",
@@ -16,45 +15,46 @@
     "publication_prepare",
     "claim"
   ],
-  "runtime_binding": null,
-  "image_receipt_compatibility": {
-    "kind": "fixed-historical-seven-files-content-only",
-    "compatibility_source": "fc570255e88e365d9c41660be0a57bf0386f3524",
-    "validator": "tests/ci_grant_image_prerequisite.py",
-    "validator_sha256": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7",
-    "producer_source": {
-      "commit": "e38de204dfc797b37c0ee7cbe94ab6877dfedd81",
-      "fingerprint": "4daa17ad22db20ec55a4830a7034a5488933803311c1ad8c6c41d20f098b2210",
-      "runtime_qualification": false,
-      "mechanical_ROOT_verification_pending": true
-    },
-    "documents": {
-      "phase-A-receipt.json": "1247c591ca0ee0148fcfde478ef8a36d0d8e6badbe356c594af9190e8d14a0c8",
-      "phase-B-receipt.json": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
-      "podman-info.json": "68fb5724eee3142c422ce6b04b1bede1df3ac54b3ce3955b84100f0dda5fb440",
-      "image-inspect.json": "ea017e95228c6816d8a5f745868609b41270bce2a58cfaa2b2b083065bf371e1",
-      "root-phase-A-acceptance.json": "c15de3c74df80670c94cd98e9bca6d354f83fdd6d0b3b91d23e4b8c26ec6d48f",
-      "root-phase-B-acceptance.json": "0c173293b176ad6508b039873d70ff8a8226f0741ff815be0f2de1b12397450f",
-      "producer-binding.json": "bbd5d2d01436f40b518e223a7fcebea2f31a115bbf40ef45e7b10e6cb26104d3"
-    },
-    "source_equivalence": {
-      "tests/fixtures/ci_grant/fake_gh.py": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
-      "tests/fixtures/ci_grant/ci-success-v1.json": "d81563db1980cb4f2ba43594ddac4891405201134e077c0c51ac1603a0d3b106",
-      "tests/fixtures/ci_grant/ci-failure-v1.json": "081d74ef00aae1993ffd2d3e8306da25ab089d7cae2f2ab1c18bd5e3fe81137d",
-      "tests/fixtures/ci_grant/reply-held-v1.json": "7c9ac1fb8b237a29c645c3d6f805a3cb910cc9391925562d8dd198a4b515de25"
-    },
-    "application_runtime_qualified": false
-  },
-  "image_id": "sha256:bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
-  "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
-  "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
-  "original_contract_sha256": "0a409a3b993aa6928038614e577b3508ab4343091ca158cb46b682922f811fd1",
-  "d2_sha256": "6bf0fb9ab4bdcc011b0f94f0fb9b0ad54482442859f3b516f4e7a2b3ec8899b8",
-  "hook_sha256": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
     "contract.json": "b2e060009bf5c1ed1b179e46413652d86c323bb4ab9ac55e5e5929cc3ad571d4",
     "expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
-  }
+  },
+  "hook_sha256": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
+  "image_id": "sha256:bad5d4c4cbff3ef5d4f470d213b133e7f65ab4e40a987e2d02b94dde0821b1f9",
+  "image_receipt_compatibility": {
+    "application_runtime_qualified": false,
+    "compatibility_source": "fc570255e88e365d9c41660be0a57bf0386f3524",
+    "documents": {
+      "image-inspect.json": "ea017e95228c6816d8a5f745868609b41270bce2a58cfaa2b2b083065bf371e1",
+      "phase-A-receipt.json": "1247c591ca0ee0148fcfde478ef8a36d0d8e6badbe356c594af9190e8d14a0c8",
+      "phase-B-receipt.json": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
+      "podman-info.json": "68fb5724eee3142c422ce6b04b1bede1df3ac54b3ce3955b84100f0dda5fb440",
+      "producer-binding.json": "bbd5d2d01436f40b518e223a7fcebea2f31a115bbf40ef45e7b10e6cb26104d3",
+      "root-phase-A-acceptance.json": "c15de3c74df80670c94cd98e9bca6d354f83fdd6d0b3b91d23e4b8c26ec6d48f",
+      "root-phase-B-acceptance.json": "0c173293b176ad6508b039873d70ff8a8226f0741ff815be0f2de1b12397450f"
+    },
+    "kind": "fixed-historical-seven-files-content-only",
+    "producer_source": {
+      "commit": "e38de204dfc797b37c0ee7cbe94ab6877dfedd81",
+      "fingerprint": "4daa17ad22db20ec55a4830a7034a5488933803311c1ad8c6c41d20f098b2210",
+      "mechanical_ROOT_verification_pending": true,
+      "runtime_qualification": false
+    },
+    "source_equivalence": {
+      "tests/fixtures/ci_grant/ci-failure-v1.json": "081d74ef00aae1993ffd2d3e8306da25ab089d7cae2f2ab1c18bd5e3fe81137d",
+      "tests/fixtures/ci_grant/ci-success-v1.json": "d81563db1980cb4f2ba43594ddac4891405201134e077c0c51ac1603a0d3b106",
+      "tests/fixtures/ci_grant/fake_gh.py": "2fa3c3f1bfcc3a249e52c559e7b288e260951e61590471ac9eaea07cee492e32",
+      "tests/fixtures/ci_grant/reply-held-v1.json": "7c9ac1fb8b237a29c645c3d6f805a3cb910cc9391925562d8dd198a4b515de25"
+    },
+    "validator": "tests/ci_grant_image_prerequisite.py",
+    "validator_sha256": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7"
+  },
+  "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
+  "original_contract_sha256": "1f2c9fff458b5098e91bf7e3e2ca24da487f6b4b2a80708ac90f79036e9d659d",
+  "runtime_binding": null,
+  "version": 1,
+  "work_seconds": 45,
+  "workflow": "workflows/feedback-reply.yml"
 }

@@ -1,27 +1,22 @@
 {
-  "schema_version": 1,
-  "entry": "dk-pr-feedback-read",
-  "workflow": "workflows/feedback-read.yml",
-  "engine": "892388848493d3b76b6b58beb7bb285e7b3100c4",
-  "source_fingerprint": "b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697",
-  "image": "localhost/cf-f03c1-one-leaf@sha256:50b3c1198284df244323235e6db4b5c7e641d0d592f68ebc673e6baf461581f0",
-  "image_id": "sha256:bc4e15946941744d1c0b9020d2a3a1d2c05f54799ae272c855c5ad7db30ab2df",
-  "work_seconds": 45,
-  "cleanup_seconds": 15,
-  "cap_seconds": 60,
   "boundaries": [
     "pending-reentry",
     "public-canceled-restart"
   ],
-  "provider_completion": false,
+  "cap_seconds": 60,
+  "cleanup_seconds": 15,
+  "engine": "892388848493d3b76b6b58beb7bb285e7b3100c4",
+  "entry": "dk-pr-feedback-read",
   "files": {
     "README.md": "591166f66a694927b4717ea4454a64ba10ed1681054afac35395527ac537b4be",
     "hold_codex.py": "1900e94d15e664c5909c552fc5544a5edc32648c3ecc3184f3d1fd1e41cf4964",
+    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf",
     "image/Containerfile": "577a5820b26f8f6983d18f508c4bcb55653bdb5451a03a26ecdfa21a32158c8e",
     "image/fake_gh.py": "2658ec28999c8030c76850339c6dd059e143b39139a58ec95d710841f8a78077",
-    "image/service.json": "4acea0be0f45e45a96e1bd32133224dd7040a58761a3568590fe959fd5873298",
-    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf"
+    "image/service.json": "4acea0be0f45e45a96e1bd32133224dd7040a58761a3568590fe959fd5873298"
   },
+  "image": "localhost/cf-f03c1-one-leaf@sha256:50b3c1198284df244323235e6db4b5c7e641d0d592f68ebc673e6baf461581f0",
+  "image_id": "sha256:bc4e15946941744d1c0b9020d2a3a1d2c05f54799ae272c855c5ad7db30ab2df",
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
@@ -261,7 +256,7 @@
     "runtime/package.py": "0a8b13c62866df5140666a0e5799708f40a93c7065b04b89a6a7cb8d01460b8c",
     "runtime/prerequisites.py": "570a73d547da855e696cb2db237fb207fcd3d63a44447c976e35fe581675a089",
     "runtime/prose.py": "4a9a9c44f470bf8463bd5fd60b4e18be29b1236bee3a922b63e69c7f3f10fc77",
-    "runtime/qualification.py": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48",
+    "runtime/qualification.py": "0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a",
     "runtime/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
     "runtime/retained_original_ledger_result.py": "94013731aabeefb787650dd1b35df21aa47f79b4ec1a42f9443b9c0251c3467e",
     "runtime/retained_selected_result.py": "c722da1ab7d041fa69ebad43c65d1982346c26c7de13e1eab8970b440ca19c87",
@@ -285,5 +280,10 @@
     "runtime/splitting.py": "bfb1b0622333eb690d68960c2ba9b2d4a5d237cf5867089690dfd83523d39bf9",
     "runtime/validator_binding.py": "f0238ff3fb370bccfb8960ddc3d46221d686065410c1ec66086777d64f9ee47a",
     "runtime/writes.py": "ba634141b5c1fd43bd3533dde68bcf1b76e28585c352c73aff2ec334189d5669"
-  }
+  },
+  "provider_completion": false,
+  "schema_version": 1,
+  "source_fingerprint": "b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697",
+  "work_seconds": 45,
+  "workflow": "workflows/feedback-read.yml"
 }

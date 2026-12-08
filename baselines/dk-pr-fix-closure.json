@@ -189,67 +189,67 @@
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/git_fixture.py",
+      "path": "tests/unit/dk_pr_fix/git_fixture.py",
       "upstream": "examples/pr-fix/tests/git_fixture.py",
       "upstream_sha256": "c3dae201810fc4ca15faf76ff2e8f1614fe9202677684d708c6a8f6eaf2c271a",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/prepared_fixture.py",
+      "path": "tests/unit/dk_pr_fix/prepared_fixture.py",
       "upstream": "examples/pr-fix/tests/prepared_fixture.py",
       "upstream_sha256": "4c0453e6259af53887a606463a9589ee25dc9919d3c248639d178b426dd98842",
       "change": "verbatim"
     },
     {
-      "path": "tests/dk_pr_fix/test_action.py",
+      "path": "tests/unit/dk_pr_fix/test_action.py",
       "upstream": "examples/pr-fix/tests/test_action.py",
       "upstream_sha256": "95c8ebd68780e0abe7a85da8ac8a1e766ea5d7c9727d97e429b77a8cfc69e486",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_app.py",
+      "path": "tests/unit/dk_pr_fix/test_app.py",
       "upstream": "examples/pr-fix/tests/test_app.py",
       "upstream_sha256": "0c3a7483ac5c1bc0ca4c7bf00a1e23b4d3a5ea3f2304756bbd3615f1d130c04d",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_capture.py",
+      "path": "tests/unit/dk_pr_fix/test_capture.py",
       "upstream": "examples/pr-fix/tests/test_capture.py",
       "upstream_sha256": "f73ec7617b2c6308b190fc00692204b2e8fddb54bb8a3c28445e15a595258f98",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_ci.py",
+      "path": "tests/unit/dk_pr_fix/test_ci.py",
       "upstream": "examples/pr-fix/tests/test_ci.py",
       "upstream_sha256": "2836acdeabdc4306409c48db975f69bbffe683c26ad22403c0faa543270f888f",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_core.py",
+      "path": "tests/unit/dk_pr_fix/test_core.py",
       "upstream": "examples/pr-fix/tests/test_core.py",
       "upstream_sha256": "f017d2848904b42ccebe54b4795b3d1b3c3f540469ae6e7a4d867e014d871148",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_native_report.py",
+      "path": "tests/unit/dk_pr_fix/test_native_report.py",
       "upstream": "examples/pr-fix/tests/test_native_report.py",
       "upstream_sha256": "9c34528376e6ceabbf3049a1b43ca895c923607bb3083bcac53f5d0a40a41319",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_prepare.py",
+      "path": "tests/unit/dk_pr_fix/test_prepare.py",
       "upstream": "examples/pr-fix/tests/test_prepare.py",
       "upstream_sha256": "c7f5778cffcd27274d30f174554753b59d5a3ca235b6d8082ba9970e4dcb659c",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_publication.py",
+      "path": "tests/unit/dk_pr_fix/test_publication.py",
       "upstream": "examples/pr-fix/tests/test_publication.py",
       "upstream_sha256": "022f9f7bcc01ff678253249c1fe1505cbbac720f78793cb886ae87786e0559b6",
       "change": "adapted"
     },
     {
-      "path": "tests/dk_pr_fix/test_publishing.py",
+      "path": "tests/unit/dk_pr_fix/test_publishing.py",
       "upstream": "examples/pr-fix/tests/test_publishing.py",
       "upstream_sha256": "02916eefd133e527213125c04b45dabcc60f7f6d958eb4ce7f5579eecda4878a",
       "change": "adapted"
@@ -275,7 +275,7 @@
   ],
   "authored": [
     {
-      "path": "tests/dk_pr_fix/test_ci_query_parser.py",
+      "path": "tests/unit/dk_pr_fix/test_ci_query_parser.py",
       "reason": "Original regression and closed transport contract for the CI learner encoded issue-search query; no upstream counterpart (docs/ci-skills.md)."
     },
     {
@@ -887,35 +887,35 @@
       "reason": "Source-bound selected native acceptance and read-only receipt recovery; no public routing or native execution grant."
     },
     {
-      "path": "tests/dk_pr_fix/test_action_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_action_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_app_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_app_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_capture_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_capture_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_ci_query_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_ci_query_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_ci_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_ci_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_prepare_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_prepare_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_publication_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_publication_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
-      "path": "tests/dk_pr_fix/test_publishing_rules.py",
+      "path": "tests/unit/dk_pr_fix/test_publishing_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     }
   ],
@@ -938,7 +938,7 @@
           "adapted_symbols": {}
         },
         {
-          "path": "tests/dk_pr_fix/test_publication.py",
+          "path": "tests/unit/dk_pr_fix/test_publication.py",
           "upstream": "examples/pr-fix/tests/test_publication.py",
           "upstream_sha256": "450a8bb7b6ccf50357c0650e716609bf6b864f2662c88a6752a81b37be5ff31b",
           "symbols": [
@@ -953,7 +953,7 @@
           }
         },
         {
-          "path": "tests/dk_pr_fix/test_publishing.py",
+          "path": "tests/unit/dk_pr_fix/test_publishing.py",
           "upstream": "examples/pr-fix/tests/test_publishing.py",
           "upstream_sha256": "fa027f8ff9fb4d66b455f0ee5fdd4b5651573141cf55fb3fc5142132bec4de8e",
           "symbols": [

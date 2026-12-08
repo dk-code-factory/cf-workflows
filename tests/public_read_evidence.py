@@ -111,7 +111,7 @@ class _CaptureSourceProof:
         from cf_workflows import admission
         from tests.public_read_codex_settled import MANIFEST
         root = Path(__file__).resolve().parents[1]
-        # The manifest is an independent 259th input, not self-hashed in its
+        # The manifest is an independent 260th input, not self-hashed in its
         # source_files. Parsing here chooses no authority: the complete original
         # validator MUST pass between the guarded before/after coordinates.
         manifest = root / 'tests/fixtures/public_read_codex_settled/manifest.json'
@@ -121,13 +121,13 @@ class _CaptureSourceProof:
         _require(len(raw) <= evidence.MAX_BODY)
         value = admission.load_json(raw)
         sources = value['source_files']
-        _require(type(sources) is dict and len(sources) == 258)
+        _require(type(sources) is dict and len(sources) == 259)
         for name in sources:
             _require(type(name) is str and str(Path(name)) == name
                      and not Path(name).is_absolute() and '..' not in Path(name).parts
                      and root / name != manifest)
             self._file(root / name)
-        _require(len(self.files) == 259)
+        _require(len(self.files) == 260)
 
     def stable(self):
         for path, (descriptor, expected) in self.directories.items():

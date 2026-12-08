@@ -20,14 +20,14 @@
   "runtime_qualified": false,
   "sources": {
     "docs/repository-git-chain-source-fit.md": "377c434b33bbf8165915bfbad6a8430e0fefdcc195a4c76f01ed17c89e699259",
-    "tests/fixtures/repository_commit/manifest.json": "c06e255692f0b274ca9194210759f500a4f8ba28955cde4f2f2bc570dad0b4d1",
+    "tests/fixtures/repository_commit/manifest.json": "d76a27c337eb3954b537be2a3030c352718d8a5bc05391ee52fbc441cc0570f6",
     "tests/fixtures/repository_current/historical/test_repository_git_chain.py.source": "2036b0a099d7204c5b07268a140222ee8c3e50807a89a4ba7bba5f99e02af23e",
     "tests/fixtures/repository_git_chain/binding.py": "7c1800b9dab18154ad7700502259004da65eff26a8eb16c91ecdac09d9901e66",
     "tests/fixtures/repository_git_chain/chain.py": "f7259882f36e584773993d9d833cc32fb60a5a478e4bcc03acdede6726cbba97",
     "tests/fixtures/repository_git_deadline/owned.py": "5462d3e6df8fa6d72c08b4ad6f7911a7ce097b5e3a3adcf2b4a6d237f2d50067",
     "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
     "tests/pieces.json": "e668c86309929c76aa964b740d547e4d9fb56e01721617d1acd48ad2e4b02741",
-    "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
+    "tests/unit/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
   },
   "version": 1,
   "whole_chain_runtime_qualified": false

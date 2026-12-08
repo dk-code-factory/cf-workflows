@@ -10,7 +10,7 @@ scope. Updates retain saved application modes. See the original
 [scope rules](configuration-skills.md#scoped-preferences).
 
 The current-source checks in
-[test_installed_preferences_operations.py](../tests/test_installed_preferences_operations.py)
+[test_installed_preferences_operations.py](../tests/unit/test_installed_preferences_operations.py)
 use the installed public `dk-preferences` dispatcher and its existing
 `mode: change` envelope. They add no mode or option. Engine captures, native
 outputs and input gates are scripted fail-closed ports; the configuration view,

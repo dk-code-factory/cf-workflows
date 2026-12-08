@@ -24,7 +24,7 @@ from scripts import run_test_pieces as runner
 from tests import installed_feedback_fixture as fixture
 from tests.installed_feedback_evidence import Closure, owned_file
 from tests.installed_session_component import Leaf, digest
-from tests.test_installed_dispatch_engine import read_only, snapshot
+from tests.test_installed_dispatch_engine_runtime import read_only, snapshot
 
 PODMAN_SELECTION_KEYS = ('PATH', 'HOME', 'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME',
                          'XDG_DATA_HOME', 'TMPDIR')

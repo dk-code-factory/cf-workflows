@@ -456,8 +456,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48",
-      "size": 43522,
+      "sha256": "0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a",
+      "size": 44055,
       "uid": 1000
     },
     "cf_workflows/recovery.py": {
@@ -2112,16 +2112,44 @@
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "2464129b09ec1cc61493bdbabb69600cac2948634a09bbbc0ef2343050792dc7",
-      "size": 3222,
+      "sha256": "0f6ef3200340dd41f25a004c87efd12b32e0d58d2a3b9e9f80c25c950202507e",
+      "size": 3934,
       "uid": 1000
+    },
+    "tests/integration/test_installed_configuration_engine_runtime.py": {
+      "sha256": "de7f6285bbdac0877a3b5c482921219716d55adb096c108e72a3a578526d3f8c",
+      "size": 12933
+    },
+    "tests/integration/test_installed_dispatch_engine_runtime.py": {
+      "sha256": "f8414529c0ede6b47096c1cc9db6e26ee8ec6edf833b96497ccb195635844602",
+      "size": 14782
+    },
+    "tests/integration/test_installed_preferences_engine_runtime.py": {
+      "sha256": "b83353e571d0d57821b3b9923dd8145fd0d9124591302bf036b88b2b0ec47a06",
+      "size": 6879
+    },
+    "tests/integration/test_installed_session_engine_runtime.py": {
+      "sha256": "a11dd16f8fd72e1d19ce26512b44e532b104de54cc7dd88844a303ae705ee065",
+      "size": 14927
+    },
+    "tests/integration/test_preferences_update_engine_runtime.py": {
+      "sha256": "c04bd53b831023730c4353a62f424d907d640e17c43da9c056e30e7f505fccd4",
+      "size": 1001
+    },
+    "tests/integration/test_preferences_update_stock_artifacts_runtime.py": {
+      "sha256": "677fcc0f9f95352b7718cee0c871fc57d9f814b3a02f5abdcfa126782fc27ebc",
+      "size": 1023
+    },
+    "tests/integration/test_preferences_update_stock_engine_runtime.py": {
+      "sha256": "dad79be478c3da076200a622cf6fde5fed70f3cf346f90e0934981722d4f89cf",
+      "size": 658
     },
     "tests/preferences_update_component.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "f5317d56a5e2705641da5c3dc4f078869794f747c1d00c72946aed196fa9246a",
-      "size": 22073,
+      "sha256": "fd17fde265afa2236ff839ff35ea2e2b8c33355f63974fb68dae48bf0a94a16a",
+      "size": 22425,
       "uid": 1000
     },
     "tests/preferences_update_stock_artifacts.py": {
@@ -2132,47 +2160,47 @@
       "size": 9964,
       "uid": 1000
     },
-    "tests/test_installed_configuration_engine.py": {
+    "tests/unit/test_installed_configuration_engine.py": {
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
-      "size": 23733,
+      "sha256": "f3a615dd99e961215957aedbc7a5ed243ae9bb4d67afc11de0e77804f80ffa24",
+      "size": 11700,
       "uid": 1000
     },
-    "tests/test_installed_dispatch_engine.py": {
+    "tests/unit/test_installed_dispatch_engine.py": {
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
-      "size": 15968,
+      "sha256": "4e1106cb18de3631ee4295ee23beea2f7aaf44a26ed11809d07e8e6f826e0109",
+      "size": 1979,
       "uid": 1000
     },
-    "tests/test_installed_preferences_engine.py": {
+    "tests/unit/test_installed_preferences_engine.py": {
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "ad102c54444ff85f9913b8de459f9151809070b112ee3fff2b4cd401818b0a3e",
-      "size": 10748,
+      "sha256": "8137672e8dd29135927854a31518aeb8d0a2ca3363ebd1fec01b4715bd1bb29c",
+      "size": 4646,
       "uid": 1000
     },
-    "tests/test_installed_session_engine.py": {
+    "tests/unit/test_installed_session_engine.py": {
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
-      "size": 16674,
+      "sha256": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181",
+      "size": 2573,
       "uid": 1000
     },
-    "tests/test_preferences_update_engine.py": {
+    "tests/unit/test_preferences_update_engine.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "16d06950626c4edbca7d8155df5c45a7d6611a1d591f0cc46131ed11618dd67a",
-      "size": 919,
+      "sha256": "7833b2655c650e6dd8b44a56158b936eafde7752653219528fa22aeb34467ae8",
+      "size": 449,
       "uid": 1000
     },
-    "tests/test_preferences_update_readback.py": {
+    "tests/unit/test_preferences_update_readback.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
@@ -2180,36 +2208,36 @@
       "size": 5189,
       "uid": 1000
     },
-    "tests/test_preferences_update_source.py": {
+    "tests/unit/test_preferences_update_source.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "a04908b25e9f4532a089aba2ba589a3e54c134969f4510a4ed431f34b240da65",
-      "size": 13014,
+      "sha256": "e993aff6f99894fb7e2da84fe23cab41dd81664ab5de50bd21c318a72202db42",
+      "size": 13030,
       "uid": 1000
     },
-    "tests/test_preferences_update_stock_artifacts.py": {
+    "tests/unit/test_preferences_update_stock_artifacts.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "9eeeb80af9efe1ec875d4d2d1261d2e391ea89fb9ca2894a6a505d19b2772807",
-      "size": 9775,
+      "sha256": "9401dfcfa693b03c33e543ae6c3c4977a14e49d0de5c30a5469de604da029900",
+      "size": 9468,
       "uid": 1000
     },
-    "tests/test_preferences_update_stock_component.py": {
+    "tests/unit/test_preferences_update_stock_component.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "4c383b89a7861e9d04767b647eb671143ad2b69fb164f9752444ba91205c68ee",
-      "size": 12640,
+      "sha256": "bae1c1f8e7a2274c5ec06c1c8b680c954e3e78804ae73bbb96d7f2cbdad695b8",
+      "size": 12672,
       "uid": 1000
     },
-    "tests/test_preferences_update_stock_engine.py": {
+    "tests/unit/test_preferences_update_stock_engine.py": {
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "3263c4ae1aacf0b4a58945a771521614ee138aa2568be35a17741d0f537293d6",
-      "size": 572,
+      "sha256": "1cc652f03483db3fc3eefdc0d20fd413c6d110fc6482840fe4b0b50d116f8459",
+      "size": 461,
       "uid": 1000
     }
   },

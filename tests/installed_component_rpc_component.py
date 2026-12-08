@@ -25,8 +25,8 @@ from scripts import check_package_build as build_check
 from scripts import run_test_pieces as runner
 from tests import installed_component_rpc_fixture as fixture
 from tests.installed_session_component import Leaf, digest
-from tests.test_installed_dispatch_engine import read_only, snapshot
-from tests.test_plan_admission_engine import SOURCE_FINGERPRINT
+from tests.test_installed_dispatch_engine_runtime import read_only, snapshot
+from tests.test_plan_admission_engine_runtime import SOURCE_FINGERPRINT
 
 
 # Exact local Podman selection keys retained by a9 containerapi.Resolve.

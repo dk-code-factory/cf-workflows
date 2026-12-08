@@ -45,13 +45,18 @@
     "cf_workflows/runtime_package.py": "053e16835d37de3623e7bf700f08a60150ed3d40baa446ea6312abf36b1ecb7e",
     "cf_workflows/workflows/dk-pr-fix/closure.json": "29003533c93009e405e8ddb525fb5d1d51d5e332654d7213bf994f8e02ca22f6",
     "cf_workflows/writes.py": "ba634141b5c1fd43bd3533dde68bcf1b76e28585c352c73aff2ec334189d5669",
-    "tests/preferences_update_component.py": "f5317d56a5e2705641da5c3dc4f078869794f747c1d00c72946aed196fa9246a",
-    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
-    "tests/test_installed_dispatch_engine.py": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
-    "tests/test_installed_preferences_engine.py": "ad102c54444ff85f9913b8de459f9151809070b112ee3fff2b4cd401818b0a3e",
-    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
-    "tests/test_preferences_update_engine.py": "16d06950626c4edbca7d8155df5c45a7d6611a1d591f0cc46131ed11618dd67a",
-    "tests/test_preferences_update_source.py": "a04908b25e9f4532a089aba2ba589a3e54c134969f4510a4ed431f34b240da65"
+    "tests/integration/test_installed_configuration_engine_runtime.py": "071c4927b555a21e3772555cee95b8b5feb17e7b2c422694565b4e2cc02a7bef",
+    "tests/integration/test_installed_dispatch_engine_runtime.py": "4e98e66f01183470a02aafec32c5f511660877b0d06958b2150d91cc164c619d",
+    "tests/integration/test_installed_preferences_engine_runtime.py": "cc027233f30c69ce9bb4635a11bf0f6df06188acb27faf474cbb0de4279f189d",
+    "tests/integration/test_installed_session_engine_runtime.py": "96c25479770160054691bbd1a0d7125bb8cd6a270644a261716d3a361c9aa80f",
+    "tests/integration/test_preferences_update_engine_runtime.py": "ef2ab19256f7b33608fc91facf9325cde4508709c6aa64f0835e00af26a243e8",
+    "tests/preferences_update_component.py": "bbe610aa9c8ae6c7b5b13b8fbf2d9271ee17115872ee6cbe74208748b851508b",
+    "tests/unit/test_installed_configuration_engine.py": "8b2ea9192421b9ad705d952f7eff6d76715a3e81e950b3ba091edb4c3392f82e",
+    "tests/unit/test_installed_dispatch_engine.py": "4e1106cb18de3631ee4295ee23beea2f7aaf44a26ed11809d07e8e6f826e0109",
+    "tests/unit/test_installed_preferences_engine.py": "8137672e8dd29135927854a31518aeb8d0a2ca3363ebd1fec01b4715bd1bb29c",
+    "tests/unit/test_installed_session_engine.py": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181",
+    "tests/unit/test_preferences_update_engine.py": "7833b2655c650e6dd8b44a56158b936eafde7752653219528fa22aeb34467ae8",
+    "tests/unit/test_preferences_update_source.py": "e993aff6f99894fb7e2da84fe23cab41dd81664ab5de50bd21c318a72202db42"
   },
   "version": 1
 }

@@ -301,7 +301,7 @@ Nothing is priced or estimated. No fixture produces measured cost.
 
 ## Verification
 
-[`tests/test_installed_recovery.py`](../tests/test_installed_recovery.py) exercises
+[`tests/unit/test_installed_recovery.py`](../tests/unit/test_installed_recovery.py) exercises
 backup, total suite-state loss, restore at the original owned location and
 same-claim reopening through fail-closed engine ports. It covers unknown original
 starts, successful siblings, retained and answered questions, target reservations,
@@ -314,7 +314,7 @@ or publication rollback, including when a later engine restore fails. These
 deterministic cases make no live-provider,
 credential, publication or cost claim.
 
-[`tests/test_recovery.py`](../tests/test_recovery.py) uses disposable
+[`tests/unit/test_recovery.py`](../tests/unit/test_recovery.py) uses disposable
 repositories, a fresh state home per case and fail-closed fakes. A fake engine
 adapter backs up and restores the fixture engine's durable state (claims, gates,
 sessions) and retains the admitted helper files. Fake Codex and Claude host

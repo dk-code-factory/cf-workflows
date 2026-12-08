@@ -205,7 +205,7 @@ rounds, not the library's fresh claims.
 
 ## Verification
 
-[`tests/test_decisions.py`](../tests/test_decisions.py) uses a disposable
+[`tests/unit/test_decisions.py`](../tests/unit/test_decisions.py) uses a disposable
 repository and state directory, a disposable ledger per logical run, the
 fail-closed fake engine of the configuration tests (durable gates,
 claim-reconciled native sessions, scripted validator sessions) and the
@@ -233,7 +233,7 @@ gates or writes. It covers:
 - **Composition.** A `dk-pr-fix` occurrence with the same report and handoff,
   and a plan without the adapter.
 
-[`tests/test_dk_pr_fix_decisions.py`](../tests/test_dk_pr_fix_decisions.py)
+[`tests/unit/test_dk_pr_fix_decisions.py`](../tests/unit/test_dk_pr_fix_decisions.py)
 drives the installed helpers in-process, as task.yml, reconciliation.yml and
 the publication stage call them. It uses a disposable state namespace, the run
 ledger and reconciliation record, and a fail-closed fake GitHub transport that
@@ -263,7 +263,7 @@ session. It covers:
   library's verdicts; the stage marker, one occurrence, no parallel dependent
   and checked settings.
 
-[`tests/test_dk_pr_fix_linked_issues.py`](../tests/test_dk_pr_fix_linked_issues.py)
+[`tests/unit/test_dk_pr_fix_linked_issues.py`](../tests/unit/test_dk_pr_fix_linked_issues.py)
 adds bounded scripted GraphQL reads to real local Git, capture, claim and
 reconciliation stores. Its `installed-decisions-linked-issues` catalog piece
 checks source refresh and removal, authority and chronology, interrupted
