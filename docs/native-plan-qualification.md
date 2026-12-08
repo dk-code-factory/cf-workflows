@@ -100,10 +100,12 @@ The ordinary gate runs `scripts/check_package_build.py` and retains its packages
 The repeat starts a fresh process running the original source-enabled package
 unittest, with a fresh build and roots. Its wrapper copies the unchanged gate
 summary to retain package/source digests; it does not replace the test's
-assertions. Every run records raw committed consumer SHA/tree, runner/manifest/
-patch hashes, complete raw and derived file inventories, command, exit status,
-elapsed time, root proofs and controller cleanup records. Failed attempts remain
-failed and retain their logs. The existing root proof does not record individual
+assertions. Each prepared fixture records raw committed consumer SHA/tree,
+runner/manifest/patch hashes and complete raw and derived file inventories.
+Gate attempts record elapsed time and exception diagnostics when they fail.
+Launched gates also retain their command, process status, log and generated
+root/controller artifacts. Prelaunch failures can have no command, process
+status or gate log. Failed attempts remain failed. The root proof does not record individual
 root elapsed times; each root's bound is enforced by the unchanged monotonic
 3,600-second assertion. The builder captures successful child-test stdout
 internally; the retained outer log and root/controller records remain available.
