@@ -82,10 +82,13 @@ not prove equality with that graph or close its historical evidence gap.
 
 Use the locked consumer test prerequisites, Node and the required Go toolchain
 with cached modules. Set `PATH` to the intended Go compiler before running.
-Commit the tooling, fixture and integration catalog first; the runner rejects dirty or foreign source.
+Use the preserved corrected-collector revision below in a clean consumer clone;
+later main can contain changes outside this fixture's exact source binding.
 Choose two new evidence directories outside the consumer checkout:
 
 ```sh
+git fetch origin refs/pull/370/head
+git switch --detach 3f03cc0a1a144b24160478ec1acec5d2cca4a4d0
 python3 -B scripts/native_plan_qualification.py --agent-workflow "$ENGINE_CLONE" \
   --gate package --output "$EVIDENCE/package" --scratch-parent /dev/shm
 python3 -B scripts/native_plan_qualification.py --agent-workflow "$ENGINE_CLONE" \
@@ -94,7 +97,7 @@ python3 -B scripts/native_plan_qualification.py --agent-workflow "$ENGINE_CLONE"
 
 `--gate prepare` validates and retains inputs without running the gate. Omit
 `--scratch-parent` to use the platform's normal temporary directory. Scratch
-directories are disposable and unique; existing evidence directories refuse.
+directories are disposable and unique. The runner rejects existing evidence directories.
 
 The ordinary gate runs `scripts/check_package_build.py` and retains its packages.
 The repeat starts a fresh process running the original source-enabled package
@@ -113,3 +116,22 @@ internally; the retained outer log and root/controller records remain available.
 Passing establishes only the exact derived deterministic scenario. It does not
 qualify unmodified consumer main, the missing historical graph, live providers,
 publication conformance or release readiness.
+
+## Recorded outcome
+
+On 8 December 2026, the ordinary package gate passed at consumer
+`c90add7112482ef44373f4237b240a6ed285b00b`, tree
+`5ca1b01132ebc7cee23428f0748e3552079f9cc9`. The independent repeat's original
+source-enabled unittest passed. Its original collector failed to retain the
+summary; that failed receipt is preserved. All four roots completed with 11
+native sessions and 57 helper executions, and all eight controller cleanups passed.
+
+Later collector/lifecycle corrections passed 38 focused controls, including
+10 qualification controls. Exhaustive byte/mode comparison against both recorded
+fixtures found five changed tooling/documentation/catalog files and 1,320 unchanged
+files. All 14 projected targets, the compatibility patch, engine and existing
+runtime/gate assertions remained identical. The corrected runner has no complete
+end-to-end qualification result.
+
+[Agent Workflow #481](https://github.com/dk-code-factory/agent-workflow/pull/481)
+records the complete root, proof, cleanup, package identity and timing matrix.
