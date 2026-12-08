@@ -1,4 +1,4 @@
-"""Pure closure/codec checks; authenticated current observations are scripted."""
+"""Actual resource staging, publication and authenticated source boundaries."""
 import copy
 import base64
 import hashlib
@@ -59,9 +59,7 @@ class OrdinaryDescriptorResources(unittest.TestCase):
         self.assertEqual(set(row['input']['Path'] for row in request['sources']), set(files) | {ordinary_workflow.CONFIG})
         self.assertEqual(source['capsule_key'], capsule['key'])
 
-    def test_absent_wrapper_is_byteidentical_and_generated_four_space_descriptor_preserves_host_binding(self):
-        original = self.consumer.native_controls._files(self.f.source)
-        self.assertIs(self.codec.unwrap(original), original)
+    def test_generated_runtime_descriptor_preserves_actual_host_binding(self):
         # Runtime staging uses the actual source bootstrap, not a descriptor mock.
         runtime = runtime_package.stage(self.f.base / 'runtime-project', source=self.f.clean)
         raw = (runtime / 'plugin.yaml').read_bytes()
@@ -69,39 +67,6 @@ class OrdinaryDescriptorResources(unittest.TestCase):
         before = package.parse_descriptor(raw); after = package.parse_descriptor(rewritten)
         self.assertTrue(all('host-dispatcher' in row for row in after['skills']))
         self.assertEqual(before['skills'], after['skills'])
-        # Only the resources block is changed for the generated indentation check.
-        prefix, resources = raw.split(b'resources:\n')
-        four = prefix + b'resources:\n' + resources.replace(b'  - ', b'    - ')
-        result = self.codec.descriptor(four, ['native-controls.json'])
-        self.assertEqual(package.parse_descriptor(result)['resources'][-1], 'native-controls.json')
-        self.assertEqual(result[:len(four)], four)
-
-    def test_missing_extra_foreign_mutated_or_rehashed_wrapper_refuses(self):
-        staged = self.stage(); files = self.consumer.native_controls._files(Path(staged['root']))
-        for injury in ('manifest-missing', 'original-plugin-missing', 'original-closure-missing', 'extra-original',
-                       'foreign-file', 'mutated-source', 'mode', 'descriptor', 'closure', 'foreign-key', 'authority',
-                       'capsule-key', 'self-rehashed-foreign-files', 'nested-wrapper'):
-            changed = copy.deepcopy(files)
-            if injury == 'manifest-missing': changed.pop(self.codec.PATH)
-            elif injury == 'original-plugin-missing': changed.pop(self.codec.ORIGINALS['plugin.yaml'])
-            elif injury == 'original-closure-missing': changed.pop(self.codec.ORIGINALS['closure.json'])
-            elif injury == 'extra-original': changed[self.codec.PREFIX + 'foreign'] = (0o644, b'foreign')
-            elif injury == 'foreign-file': changed['foreign'] = (0o644, b'foreign')
-            elif injury == 'mutated-source': changed['workflows/main.yml'] = (0o644, b'foreign')
-            elif injury == 'mode': changed[self.codec.PATH] = (0o600, changed[self.codec.PATH][1])
-            elif injury == 'descriptor': changed['plugin.yaml'] = (0o644, changed['plugin.yaml'][1] + b'  - foreign\n')
-            elif injury == 'closure': changed['closure.json'] = (0o644, b'{}')
-            else:
-                value = json.loads(changed[self.codec.PATH][1])
-                if injury == 'foreign-key': value['extra'] = True
-                elif injury == 'authority': value['execution_authority'] = 'execute'
-                elif injury == 'capsule-key': value['capsule_key'] = '0' * 64
-                elif injury == 'nested-wrapper': value['files'][self.codec.PATH] = {'mode':0o644, 'sha256':'0'*64}
-                else: value['files']['foreign'] = {'mode':0o644, 'sha256':'0'*64}
-                value['key'] = admission.digest({k:v for k,v in value.items() if k != 'key'})
-                changed[self.codec.PATH] = (0o644, admission.canonical(value))
-            with self.subTest(injury=injury), self.assertRaises((ValueError, KeyError)):
-                self.consumer.validate(changed)
 
     def test_reentry_after_source_removal_keeps_original_and_partial_loss_is_not_repaired(self):
         first = self.stage(); root = Path(first['root']); receipt = root.with_suffix('.json')
@@ -168,14 +133,6 @@ class OrdinaryDescriptorResources(unittest.TestCase):
         # A different valid source candidate under the same original input may
         # not adopt or overwrite the already published first retained package.
         with self.assertRaises(ValueError): self.stage()
-
-    def test_descriptor_grammar_refuses_unsupported_or_escaping_inputs(self):
-        raw = (self.f.source / 'plugin.yaml').read_bytes()
-        for original in (raw.rstrip(b'\n'), raw.replace(b'resources:\n', b'resources: []\n'),
-                         raw + b'resources:\n  - other\n'):
-            with self.assertRaises(ValueError): self.codec.descriptor(original, ['native-controls.json'])
-        for paths in (['../outside'], ['/outside'], ['${{ unsafe }}'], ['a\\b'], ['a', 'a'], ['z', 'a']):
-            with self.assertRaises(ValueError): self.codec.descriptor(raw, paths)
 
     def test_authenticated_retained_reader_consumes_wrapper_and_original_deadline_owner_fences(self):
         staged = self.stage(); self.f.source = Path(staged['root'])

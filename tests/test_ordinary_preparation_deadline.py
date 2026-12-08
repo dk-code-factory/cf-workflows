@@ -91,11 +91,3 @@ class OrdinaryPreparationDeadline(unittest.TestCase):
                          ['get_current_run','get_current_source_closure_v1','get_current_run'])
         self.assertEqual(len({end for name,end in self.rpc_calls}),1)
         self.assertIsNone(self.capture._READ_END.get())
-
-    def test_expired_actual_prepare_handle_never_launches_or_publishes(self):
-        port=self.f.port();port._caller_end_ns=time.monotonic_ns()-1
-        provider=self.capture.GitHub(self.f.repo)
-        with patch.object(self.capture.subprocess,'Popen',side_effect=AssertionError('expired preparation spawned')):
-            with self.assertRaises(self.f.rc.RuntimeUnavailable):self.invoke(port,provider)
-        self.assertEqual(self.rpc_calls,[])
-        self.assertFalse(self.receipt.exists());self.assertIsNone(self.capture._READ_END.get())

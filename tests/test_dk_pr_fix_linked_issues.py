@@ -3,7 +3,6 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,26 +12,9 @@ from test_capture import Fixture as GitFixture, PR, git
 from test_dk_pr_fix_decisions import Fixture as DecisionsFixture, decision, result, PRODUCER
 from prfix import app, capture, decisions
 from prfix.core import Ledger, canonical, read_artifact
+from tests.test_linked_issue_rules import AT, REPO, ACTOR, connection, issue  # shared literal observations
 
 QUERY = 'query LinkedDecisionIssues($owner: String!, $name: String!, $number: Int!) {\n  repository(owner: $owner, name: $name, followRenames: false) {\n    id nameWithOwner url\n    pullRequest(number: $number) {\n      id fullDatabaseId number url headRefOid\n      repository { id nameWithOwner url }\n      closingIssuesReferences(first: 9, excludeUserLinked: false, userLinkedOnly: false,\n                              orderBy: {field: CREATED_AT, direction: ASC}) {\n        totalCount\n        pageInfo { hasNextPage hasPreviousPage startCursor endCursor }\n        nodes {\n          id fullDatabaseId number url\n          repository { id nameWithOwner url }\n          body author { ...DecisionIssueActor } authorAssociation createdAt updatedAt\n          comments(first: 100, orderBy: {field: UPDATED_AT, direction: ASC}) {\n            totalCount\n            pageInfo { hasNextPage hasPreviousPage startCursor endCursor }\n            nodes {\n              id fullDatabaseId url body\n              author { ...DecisionIssueActor } authorAssociation createdAt updatedAt\n              repository { id nameWithOwner url }\n              issue { id fullDatabaseId number url repository { id nameWithOwner url } }\n            }\n          }\n        }\n      }\n    }\n  }\n}\nfragment DecisionIssueActor on Actor {\n  __typename login url\n  ... on User { id databaseId }\n  ... on Bot { id databaseId }\n}\n'
-AT = '2026-11-25T10:01:00Z'
-REPO = {'id':'R_1','nameWithOwner':'owner/repo','url':'https://github.com/owner/repo'}
-ACTOR = {'__typename':'User','id':'U_1','databaseId':1,'login':'owner','url':'https://github.com/owner'}
-
-
-def connection(nodes):
-    return {'nodes':nodes,'totalCount':len(nodes),'pageInfo':{'hasNextPage':False,'hasPreviousPage':False,
-            'startCursor':'first' if nodes else None,'endCursor':'last' if nodes else None}}
-
-
-def issue(number=3):
-    parent={'id':f'I_{number}','fullDatabaseId':str(1000+number),'number':number,
-            'url':f'https://github.com/owner/repo/issues/{number}','repository':copy.deepcopy(REPO)}
-    comment={'id':f'C_{number}','fullDatabaseId':str(2000+number),'url':parent['url']+f'#issuecomment-{2000+number}',
-             'body':'Keep the linked cache bounded.','author':copy.deepcopy(ACTOR),'authorAssociation':'OWNER',
-             'createdAt':AT,'updatedAt':AT,'repository':copy.deepcopy(REPO),'issue':copy.deepcopy(parent)}
-    return {**parent,'body':'Keep linked issue context.','author':copy.deepcopy(ACTOR),'authorAssociation':'OWNER',
-            'createdAt':AT,'updatedAt':AT,'comments':connection([comment])}
 
 
 class LinkedIssues(unittest.TestCase):
@@ -135,28 +117,12 @@ class LinkedIssues(unittest.TestCase):
 
     def test_incomplete_or_foreign_issue_capture_refuses_before_claim_or_coverage(self):
         def injure(value,n):
-            repo=value['data']['repository'];pr=repo['pullRequest'];links=pr['closingIssuesReferences'];i=links['nodes'][0];comments=i['comments'];c=comments['nodes'][0]
-            name=self.bad
-            if name=='errors':value['errors']=[{'message':'partial'}]
-            elif name=='head':pr['headRefOid']='0'*40
-            elif name=='repo':i['url']='https://github.com/foreign/repo/issues/3'
-            elif name=='overflow':links['totalCount']=9
-            elif name=='parent':c['issue']['fullDatabaseId']='9999'
-            elif name=='shape':i['fullDatabaseId']=True
-            elif name=='url':c['url']='https://github.com/owner/repo/issues/4#issuecomment-2003'
-            elif name=='duplicate':comments.update(nodes=[c,copy.deepcopy(c)],totalCount=2)
-            elif name=='incomplete':comments['totalCount']=100
-            elif name=='body':i['body']='x'*65537
-            elif name=='aggregate':i['body']='x'*65536;c['body']='y'*65536
-            elif name=='window' and n%2==0:i['body']='changed during window'
-            elif name=='account':i['author']['databaseId']=None
-            elif name=='time':i['createdAt']='2026-11-25T10:01:00.1Z'
+            if n % 2 == 0:
+                value['data']['repository']['pullRequest']['closingIssuesReferences']['nodes'][0]['body'] = 'changed during window'
         self.injury=injure
-        for name in ('errors','head','repo','overflow','parent','shape','url','duplicate','incomplete','body','aggregate','window','account','time'):
-            with self.subTest(case=name):
-                self.bad=name;self.query_reads=0
-                with self.assertRaises(ValueError):self.claim()
-                self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
+        with self.assertRaisesRegex(ValueError, 'changed during capture'):
+            self.claim()
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
 
     def test_issue_change_during_turn_rejects_before_record_retention(self):
         a=self.claim();self.links[0]['body']='Changed after assignment.'
@@ -196,11 +162,6 @@ class LinkedIssues(unittest.TestCase):
         self.plan['tasks']=[DecisionsFixture.task('task_decisions','decisions')]
         self.links=[];snapshot=app._snapshot(self.root,self.provider,self.plan)
         self.assertEqual(self.query_reads,2);self.assertEqual(snapshot['decision_issues']['issues'],[])
-        bad=copy.deepcopy(snapshot);del bad['decision_issues']
-        with self.assertRaises(ValueError):decisions.binding(bad,self.plan['tasks'][0],self.ledger)
-        for count in (1,8):
-            self.links=[issue(n+1) for n in range(count)];before=self.query_reads
-            app._snapshot(self.root,self.provider,self.plan);self.assertEqual(self.query_reads-before,2)
 
 
     def test_fix_push_reuses_latest_decisions_with_fresh_consistent_head(self):
@@ -232,51 +193,3 @@ class LinkedIssues(unittest.TestCase):
         changed=self.claim();self.assertTrue(changed['invoke'])
         self.assertEqual(changed['task_input']['decisions']['previous_report'],accepted['report'])
         self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0],1)
-
-    def test_linked_allowance_cannot_expand_original_ordinary_source_cap(self):
-        # Three genuine bounded100/99-row page streams, plus real260 answer deliveries. No accepted-row setup.
-        routes={'repos/owner/repo/issues/17/comments':'comments',
-                'repos/owner/repo/pulls/17/reviews':'reviews','repos/owner/repo/pulls/17/comments':'inline'}
-        calls=[]
-        def pages_port(root,argv,data=None,**kwargs):
-            self.assertEqual(argv[:6],['gh','api','--hostname','github.com','--method','GET'])
-            route=urlsplit(argv[6]);self.assertIn(route.path,routes)
-            query=parse_qs(route.query);self.assertEqual(set(query),{'per_page','page'})
-            self.assertEqual(query['per_page'],['100']);page=int(query['page'][0]);self.assertLessEqual(page,100)
-            calls.append((route.path,page));start=(page-1)*100
-            rows=[{'id':start+n+1,'body':'Ordinary source.','user':{'id':1,'login':'owner'},
-                'author_association':'OWNER','created_at':AT} for n in range(100 if page<100 else 99)]
-            return canonical(rows)
-        discussion={'metadata':copy.deepcopy(self.seed.metadata),'body':self.seed.metadata['body']}
-        with patch.object(capture,'run',side_effect=pages_port):
-            for route,key in routes.items():discussion[key]=self.provider.pages(route)
-        self.assertEqual(len(calls),300)
-        self.assertEqual([len(discussion[key]) for key in routes.values()],[9999]*3)
-        record=decisions.Record(self.root/'answers.sqlite3',logical_run=self.plan['logical_run'],pr=PR)
-        try:
-            for n in range(259):
-                record.answer(gate_id='gate-'+str(n),answer_id='answer-'+str(n),
-                    evidence_id='evidence-'+str(n),value='Retained answer.')
-            answers=record.answers();self.assertEqual(len(answers),259)
-            original,_=decisions.collect(self.plan,discussion,heading='Decisions',answers=answers)
-            self.assertEqual(len(original),decisions.MAX_SOURCES)
-            linked=decisions.capture_issues(self.provider,PR,self.seed.head)['issues']
-            with_issues,_=decisions.collect(self.plan,discussion,heading='Decisions',answers=answers,issues=linked)
-            self.assertEqual(len(with_issues),decisions.MAX_SOURCES+2)
-            self.assertEqual([row['id'] for row in with_issues if row['kind'] in ('issue','issue_comment')],
-                ['issue-comment:3:2003','issue:3'])
-            record.answer(gate_id='gate-259',answer_id='answer-259',evidence_id='evidence-259',value='Retained answer.')
-            answers=record.answers();self.assertEqual(len(answers),260)
-            print('CAUSAL_ORDINARY_BOUND',json.dumps({'ordinary':29999+len(answers),
-                'limit':decisions.MAX_SOURCES,'issue_sources':0,'pages':len(calls),'answers':len(answers)}))
-            with self.assertRaisesRegex(ValueError,'bounded source count'):
-                decisions.collect(self.plan,discussion,heading='Decisions',answers=answers)
-            with self.assertRaisesRegex(ValueError,'bounded source count'):
-                decisions.collect(self.plan,discussion,heading='Decisions',answers=answers,issues=linked)
-            # Advisory source kind is caller text, never the actual linked construction group.
-            fake_issue_kind={'id':'alternative:overflow','kind':'issue','text':'Advisory source.',
-                'public':False,'url':None,'author':None,'authority':'advisory','created_at':None}
-            with self.assertRaisesRegex(ValueError,'bounded source count'):
-                decisions.collect(self.plan,discussion,heading='Decisions',answers=answers[:-1],
-                    alternatives=[fake_issue_kind])
-        finally:record.close()

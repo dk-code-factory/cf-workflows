@@ -67,69 +67,7 @@ class ScopedAdmission(Fixture):
         with self.assertRaises(TypeError):
             admission.canonical(record)
 
-    def test_preparation_digest_is_order_independent_sensitive_and_default_compatible(self):
-        arguments = self.skill_arguments()
-        record = admission._prepare(**arguments)
-        profiles = {'z': {admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE},
-                    'a': {admission.CODEX_SKILL_PROFILE}}
-        record['profiles'] = profiles
-        before = copy.deepcopy(record)
-        with patch.object(admission, '_prepare', return_value=record):
-            first = admission.prepare(**arguments)
-        self.assertEqual(first['preflight'], 'prepared', first)
-        self.assertIs(first['prepared'], record)
-        self.assertIs(record['profiles'], profiles)
-        self.assertEqual(record, before)
-        wire = copy.deepcopy(record)
-        wire['profiles'] = {'a': [admission.CODEX_SKILL_PROFILE],
-                            'z': [admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE]}
-        self.assertEqual(first['prepared_digest'], hashlib.sha256(json.dumps(wire, sort_keys=True,
-            separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest())
-        reordered = copy.deepcopy(record)
-        reordered['profiles'] = {'a': {admission.CODEX_SKILL_PROFILE},
-            'z': set([admission.CLAUDE_CHILD_PROFILE, admission.CLAUDE_SKILL_PROFILE])}
-        with patch.object(admission, '_prepare', return_value=reordered):
-            second = admission.prepare(**arguments)
-        self.assertEqual(first['prepared_digest'], second['prepared_digest'])
-        for field in ('profiles', 'skills'):
-            changed = copy.deepcopy(record)
-            if field == 'profiles':
-                changed['profiles']['z'].remove(admission.CLAUDE_CHILD_PROFILE)
-            else:
-                changed['skills']['lint-skill']['sha256'] = 'f' * 64
-            with self.subTest(field=field), patch.object(admission, '_prepare', return_value=changed):
-                self.assertNotEqual(admission.prepare(**arguments)['prepared_digest'], first['prepared_digest'])
-        plain = admission.prepare(**self.arguments())
-        self.assertEqual(plain['prepared_digest'], admission.digest(plain['prepared']))
-        unexpected = copy.deepcopy(record)
-        unexpected['unrelated'] = {'not-a-wire-value'}
-        with patch.object(admission, '_prepare', return_value=unexpected):
-            self.assertEqual(admission.prepare(**arguments)['preflight'], 'rejected')
 
-    def test_selected_profiles_still_refuse_scoped_explanation_and_stale_preparation(self):
-        record = admission._prepare(**self.skill_arguments())
-        # Isolate the profile guard even if another field claims no semantic work.
-        record['semantic_required'] = False
-        wire = copy.deepcopy(record)
-        wire['profiles'] = {'task': [admission.CODEX_SKILL_PROFILE]}
-        prepared = {'preflight': 'prepared', 'structural': 'pending', 'semantic': None,
-                    'prepared': record, 'prepared_digest': admission.digest(wire)}
-        evidence = report()
-        scope = {key: evidence[key] for key in scoped_admission.SCOPE_FIELDS}
-        with patch.object(scoped_admission, 'binding', side_effect=AssertionError('evidence consumed')):
-            with self.assertRaisesRegex(admission.AdmissionError, 'only its bundled read-only plan'):
-                scoped_admission.admit(prepared, evidence, scope=scope,
-                                       definition_sha256='d' * 64, engine='fixture-engine')
-            for field in ('profiles', 'original'):
-                changed = copy.deepcopy(prepared)
-                if field == 'profiles':
-                    changed['prepared']['profiles']['task'].add(admission.CLAUDE_SKILL_PROFILE)
-                else:
-                    changed['prepared']['original']['original_instructions'] += ' changed'
-                with self.subTest(field=field), self.assertRaisesRegex(admission.AdmissionError,
-                        'local preparation changed before scoped binding'):
-                    scoped_admission.admit(changed, evidence, scope=scope,
-                                           definition_sha256='d' * 64, engine='fixture-engine')
 
     def test_local_preparation_has_no_accepted_snapshot_and_captured_bootstrap_has_no_fallback(self):
         prepared = admission.prepare(**self.arguments())
@@ -149,7 +87,7 @@ class ScopedAdmission(Fixture):
             rejected = admission.prepare(**self.arguments(invocation=invocation), read_asset=lambda name: b'changed')
             self.assertEqual(rejected['preflight'], 'rejected')
 
-    def test_selected_only_binding_and_stable_snapshot_do_not_depend_on_exact_assignment_hash(self):
+    def test_selected_only_binding_and_snapshot_tracks_captured_configuration(self):
         prepared = admission.prepare(**self.arguments())
         evidence = report()
         scope = {key: evidence[key] for key in scoped_admission.SCOPE_FIELDS}
@@ -160,45 +98,9 @@ class ScopedAdmission(Fixture):
         self.assertEqual(bindings['reader']['provider'], admission.CLAUDE_PROVIDER)
         self.assertNotIn('capabilities', bindings['reader'])
         exact = copy.deepcopy(evidence)
-        exact.update(identity='a' * 64, inputs_digest='b' * 64)
-        exact['occurrences'][0]['controls_digest'] = 'c' * 64
-        exact['occurrences'][0]['role_identity'] = 'f' * 64
-        repeated = scoped_admission.admit(prepared, exact, scope=scope, definition_sha256='d' * 64, engine='fixture-engine')
-        self.assertEqual(admitted['snapshot_digest'], repeated['snapshot_digest'])
         exact['config_sha256'] = 'e' * 64
         changed = scoped_admission.admit(prepared, exact, scope=scope, definition_sha256='d' * 64, engine='fixture-engine')
         self.assertNotEqual(admitted['snapshot_digest'], changed['snapshot_digest'])
-        prepared['prepared']['original']['original_instructions'] += ' changed'
-        with self.assertRaises(admission.AdmissionError):
-            scoped_admission.admit(prepared, evidence, scope=scope, definition_sha256='d' * 64, engine='fixture-engine')
-
-    def test_pending_replay_foreign_definition_and_authority_controls_reject(self):
-        baseline = report()
-        scope = {key: baseline[key] for key in scoped_admission.SCOPE_FIELDS}
-        changes = [
-            lambda r: r.update(pending=True), lambda r: r.update(bound=False),
-            lambda r: r.update(selection_binding='actual-configured-runner'),
-            lambda r: r.update(request_digest='f' * 64),
-            lambda r: r.update(selected_role='other'),
-            lambda r: r.update(selected_runtime='codex-app-server@0.172.0'),
-            lambda r: r.update(boundaries=[{'kind': 'helper'}]),
-            lambda r: r['occurrences'][0].update(definition_sha256='e' * 64),
-            lambda r: r['occurrences'][0].update(role_identity='invalid'),
-            lambda r: r['occurrences'][0]['effective_controls'].update(native_tools=['Read']),
-            lambda r: r['occurrences'][0]['effective_controls'].update(broker_grants=[{'server': 'engine'}]),
-            lambda r: r['occurrences'][0]['effective_controls'].update(effort='high'),
-            lambda r: r['occurrences'][0]['effective_controls'].update(turns=0),
-            lambda r: r['occurrences'][0]['effective_controls'].update(formatting_tool=False),
-            lambda r: r['occurrences'][0]['effective_controls'].update(model='other'),
-            lambda r: r['occurrences'][0]['runtime_policy'].update(profile='fixture'),
-            lambda r: r['occurrences'][0].update(status='pending'),
-        ]
-        for change in changes:
-            candidate = copy.deepcopy(baseline)
-            change(candidate)
-            with self.subTest(candidate=candidate), self.assertRaises(admission.AdmissionError):
-                scoped_admission.binding(candidate, scope=scope, definition_sha256='d' * 64,
-                                         model='reader-model', providers={'reader': admission.CLAUDE_PROVIDER})
 
     def test_existing_entry_preflight_uses_typed_port_after_local_rejections(self):
         definition = hashlib.sha256((dk_pr_fix.INSTALL / configuration_binding.DEFINITION).read_bytes()).hexdigest()

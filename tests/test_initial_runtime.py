@@ -15,7 +15,7 @@ import dk_pr_fix  # noqa: F401
 from dk_pr_fix import test_app as fixtures
 import action
 from prfix import app, initial_candidate, initial_runtime, runtime_controls as rc
-from prfix.core import artifact, canonical, digest, read_artifact
+from prfix.core import artifact, canonical, digest, read_artifact, state_directory
 from prfix.prepare import prepare
 import test_runtime_component_controls as port_fixture
 import check_runtime_component_contract as contract_check

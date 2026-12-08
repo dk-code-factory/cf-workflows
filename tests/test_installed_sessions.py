@@ -1,4 +1,7 @@
-"""Original-claim recovery across asynchronous and lost dispatcher responses."""
+"""Original claims, physical package/state paths and lost-response recovery.
+
+Result/reference/state-selection policies are in test_installed_session_rules.
+"""
 import copy
 import hashlib
 import json
@@ -129,69 +132,36 @@ class Sessions(unittest.TestCase):
         self.assertEqual(succeeded['observation'], running['observation'])
         self.assertEqual(succeeded['result_ref'], running['result_ref'])
 
-    def test_reference_keeps_other_evidence_and_unknown_fields_on_fresh_reads(self):
+    def test_reference_keeps_unknown_evidence_on_fresh_original_reads(self):
         self.port.ready = True
         original = self.port.session_result
-        change = None
-        raw_reads = []
+        changed = False
         def result(**arguments):
             value = copy.deepcopy(original(**arguments))
-            value.update(physical_run_id='physical-original', selected_role='native',
-                         definition_name='leaf', future_result_binding={'value': 'original'})
-            value['session'].update(package={'digest': 'd' * 64},
-                                    provenance={'request_digest': 'e' * 64}, future_binding='original')
-            if change is not None:
-                path, replacement = change
-                target = value
-                for key in path[:-1]:
-                    target = target[key]
-                target[path[-1]] = replacement
-            raw_reads.append(copy.deepcopy(value))
+            value['future_result_binding'] = {'value': 'changed' if changed else 'original'}
             return value
         with patch.object(self.port, 'session_result', side_effect=result):
             baseline = self.transport().native_session(self.task)
-            for change in (
-                    (('physical_run_id',), 'another-physical'),
-                    (('selected_role',), 'another-role'),
-                    (('definition_name',), 'another-definition'),
-                    (('structured', 'explanation'), 'Changed original output.'),
-                    (('policy', 'session_fingerprint'), 'a' * 64),
-                    (('session', 'package', 'digest'), 'b' * 64),
-                    (('session', 'provenance', 'request_digest'), 'c' * 64),
-                    (('future_result_binding', 'value'), 'changed'),
-                    (('session', 'future_binding'), 'changed')):
-                with self.subTest(field=change[0]):
-                    changed = self.transport().native_session(self.task)
-                    self.assertNotEqual(changed['result_ref'], baseline['result_ref'])
+            changed = True
+            refreshed = self.transport().native_session(self.task)
+        self.assertNotEqual(refreshed['result_ref'], baseline['result_ref'])
         self.assertEqual(self.port.calls.count('start'), 1)
-        self.assertEqual(self.port.calls.count('result'), 10)
-        self.assertTrue(all(value['session']['status'] == 'running' for value in raw_reads))
+        self.assertEqual(self.port.calls.count('result'), 2)
 
     def test_successful_reference_does_not_cache_or_bypass_later_result_checks(self):
         self.port.ready = True
         self.transport().native_session(self.task)
         original = self.port.session_result
-        for path, replacement, pending in (
-                (('plan_identity',), 'foreign', False),
-                (('session', 'run_id'), 'foreign', False),
-                (('definition_sha256',), 'f' * 64, False),
-                (('model',), 'foreign-model', False),
-                (('policy', 'invocation_id'), 'foreign', False),
-                (('session', 'status'), 'failed', False),
-                (('ready',), False, True)):
-            def changed(**arguments):
-                value = copy.deepcopy(original(**arguments))
-                target = value
-                for key in path[:-1]:
-                    target = target[key]
-                target[path[-1]] = replacement
-                return value
-            with self.subTest(field=path), patch.object(self.port, 'session_result', side_effect=changed):
-                with self.assertRaises((RuntimeError, SessionPending)) as raised:
-                    self.transport().native_session(self.task)
-                self.assertEqual(isinstance(raised.exception, SessionPending), pending)
+        def foreign(**arguments):
+            return {**original(**arguments), 'plan_identity': 'foreign'}
+        with patch.object(self.port, 'session_result', side_effect=foreign):
+            with self.assertRaises(RuntimeError):
+                self.transport().native_session(self.task)
+        self.port.ready = False
+        with self.assertRaises(SessionPending):
+            self.transport().native_session(self.task)
         self.assertEqual(self.port.calls.count('start'), 1)
-        self.assertEqual(self.port.calls.count('result'), 8)
+        self.assertEqual(self.port.calls.count('result'), 3)
 
     def test_lost_ack_after_effect_recovers_original_without_start(self):
         self.port.lose = True
@@ -251,21 +221,12 @@ class Sessions(unittest.TestCase):
     def test_failed_original_is_blocked_on_reopen_without_replacement(self):
         with self.assertRaises(SessionPending):
             self.transport().native_session(self.task)
-        for status in ('failed', 'canceled', 'skipped', 'succeeded', 'interrupted'):
-            self.port.run['status'] = status
-            with self.subTest(status=status):
-                with self.assertRaises(RuntimeError) as failure:
-                    self.transport().native_session(self.task)
-                self.assertNotIsInstance(failure.exception, SessionPending)
+        self.port.run['status'] = 'failed'
+        with self.assertRaises(RuntimeError) as failure:
+            self.transport().native_session(self.task)
+        self.assertNotIsInstance(failure.exception, SessionPending)
         self.assertEqual(self.port.calls.count('start'), 1)
         self.assertEqual(self.port.calls.count('configured'), 1)
-
-    def test_result_policy_attempt_mismatch_rejects_business_forgery(self):
-        self.port.ready = True
-        self.port.policy['invocation_id'] = 'foreign-invocation'
-        with self.assertRaisesRegex(RuntimeError, 'policy identities differ'):
-            self.transport().native_session(self.task)
-        self.assertEqual(self.port.calls.count('start'), 1)
 
 
 class DerivedPackages(unittest.TestCase):
@@ -370,50 +331,20 @@ class ExternalState(unittest.TestCase):
         return installed_sessions.EngineTransport(context or self.context, ClosedEngine(),
                                                  roots={}, install=self.install, **kwargs)
 
-    def test_xdg_partition_uses_only_canonical_workspace_enclosing_request_and_skill(self):
-        state = self.root / 'external state'
-        with patch.dict(os.environ, {'XDG_STATE_HOME': str(state)}):
-            first = self.transport()
-            changed = copy.deepcopy(self.context)
-            changed['scope']['request_digest'] = '2' * 64
-            changed['request'] = {'logical_run': 'changed', 'repository': 'github.com/other/repository'}
-            second = self.transport(changed)
-            self.assertEqual(first.retained_root, second.retained_root)
-            self.assertEqual(first.retained_root,
-                state / 'cf-workflows/installed-sessions' / first.request_key)
-            for field, value in (('request_id', 'another-request'), ('workspace', str(self.root / 'another-workspace'))):
-                separate = copy.deepcopy(self.context)
-                separate['scope'][field] = value
-                self.assertNotEqual(self.transport(separate).retained_root, first.retained_root)
-            separate = {**self.context, 'skill': 'another-skill'}
-            self.assertNotEqual(self.transport(separate).retained_root, first.retained_root)
-        self.assertFalse(state.exists())
-        self.assertFalse(self.workspace.exists())
-        self.assertFalse(self.install.exists())
 
-    def test_home_fallback_is_external_and_constructor_creates_nothing(self):
-        home = self.root / 'home'
-        with patch.dict(os.environ, {'HOME': str(home), 'XDG_STATE_HOME': ''}):
-            transport = self.transport()
-            self.assertEqual(transport.retained_root,
-                home / '.local/state/cf-workflows/installed-sessions' / transport.request_key)
-        self.assertEqual(list(self.root.iterdir()), [])
-
-    def test_relative_linked_and_overlapping_state_paths_reject_before_effects(self):
+    def test_linked_and_nondirectory_state_paths_reject_before_effects(self):
         real = self.root / 'real'
         real.mkdir()
         alias = self.root / 'alias'
         alias.symlink_to(real, target_is_directory=True)
         file = self.root / 'file'
         file.write_text('not a directory')
-        for unsafe in ('relative', alias / 'state', file / 'state', self.workspace, self.workspace / 'state',
-                       self.install / 'state', self.root):
+        for unsafe in (alias / 'state', file / 'state'):
             with self.subTest(path=unsafe), self.assertRaises(admission.AdmissionError):
                 self.transport(retained_root=unsafe)
-        for unsafe in ('relative', str(alias), str(self.workspace / 'state'), str(self.install / 'state')):
-            with self.subTest(xdg=unsafe), patch.dict(os.environ, {'XDG_STATE_HOME': unsafe}):
-                with self.assertRaises(admission.AdmissionError):
-                    self.transport()
+        with patch.dict(os.environ, {'XDG_STATE_HOME': str(alias)}):
+            with self.assertRaises(admission.AdmissionError):
+                self.transport()
         self.assertFalse(self.workspace.exists())
         self.assertFalse(self.install.exists())
         self.assertEqual(list(real.iterdir()), [])

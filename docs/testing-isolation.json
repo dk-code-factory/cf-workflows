@@ -86,12 +86,12 @@
     {
       "module": "test_admission_capture_facts",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_alignment",
       "original_integration_tests": 21,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_alternatives",
@@ -171,7 +171,7 @@
     {
       "module": "test_ci_public_policy",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_recovery",
@@ -309,7 +309,7 @@
     {
       "module": "test_dk_pr_fix_linked_issues",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_pending_review",
@@ -395,7 +395,7 @@
     {
       "module": "test_generated_installation_recovery",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_helper_caller_deadline",
@@ -426,7 +426,7 @@
     {
       "module": "test_installed_approvers",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_ci",
@@ -496,7 +496,7 @@
     {
       "module": "test_installed_flakes",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_flakes_targets",
@@ -636,7 +636,7 @@
     {
       "module": "test_installed_sessions",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_splitting",
@@ -777,7 +777,7 @@
     {
       "module": "test_issue_uncertain_inventory",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_uncertain_observation",
@@ -932,7 +932,7 @@
     {
       "module": "test_ordinary_descriptor_resources",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_effort_component",
@@ -947,7 +947,7 @@
     {
       "module": "test_ordinary_fixer_recovery",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_input_capsule",
@@ -977,7 +977,7 @@
     {
       "module": "test_ordinary_preparation_deadline",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_process_boundary",
@@ -992,7 +992,7 @@
     {
       "module": "test_ordinary_read_deadline",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_sql_deadline",
@@ -1052,7 +1052,7 @@
     {
       "module": "test_prerequisites",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_profile_cold_raw_retention",
@@ -1302,7 +1302,7 @@
     {
       "module": "test_retained_workflow_epoch",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_reviewer_skills",
@@ -1322,7 +1322,7 @@
     {
       "module": "test_scoped_admission",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_scoped_reuse_cleanup",

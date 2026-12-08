@@ -1,6 +1,8 @@
-"""Current-alignment recovery (dk-workflows#239, #241): a disposable Git repository for real
-heads, a disposable SQLite ledger per test and a fail-closed fake native-session transport
-that counts dispatches per stage. No network, provider or publication is used."""
+"""Current-alignment recovery (dk-workflows#239, #241) with real SQLite ledgers.
+
+Literal object IDs model changing heads; production alignment never reads Git.
+The shared Git fixture remains available for recovery consumers that need it.
+"""
 from collections import Counter
 import copy
 from pathlib import Path
@@ -126,7 +128,18 @@ class Fixture(unittest.TestCase):
         return alignment.gate(self.ledger, head=head, inputs=inputs, **kwargs)
 
 
-class ArchitectureOnceTest(Fixture):
+class StateFixture(Fixture):
+    """A real retained ledger; object IDs are values, so no Git checkout is needed."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.heads = [char * 40 for char in ('a', 'b', 'c')]
+        self.path = alignment.ledger_path(root / 'state', 'run-1')
+        self.ledger = self.open()
+        self.operations = Counter()
+
+
+class ArchitectureOnceTest(StateFixture):
     def test_initial_analysis_runs_once_and_unchanged_reuse_starts_no_session(self):
         sessions = Sessions({**architecture(), 'alignment': aligned()})
         h0 = self.heads[0]
@@ -154,10 +167,6 @@ class ArchitectureOnceTest(Fixture):
         guidance = {'guidance': 'c' * 64}
         with self.assertRaisesRegex(AuthorizationRequired, 'settled'):
             self.step(sessions, 'comparison', 'retry', head=self.heads[1], inputs=guidance)
-        for wrong in (request('r1', origin='agent'), request('r1', skill='cf-workflows:dk-pr-alternatives'),
-                      {**request('r1'), 'extra': True}):
-            with self.assertRaises(AuthorizationRequired):
-                self.step(sessions, 'comparison', 'retry', head=self.heads[1], inputs=guidance, request=wrong)
         self.assertEqual(sessions.calls['comparison:retry'], 1)
         self.assertEqual(self.ledger.usage('architecture')['used'], 5)
         self.assertIsNone(self.ledger.open_claim('comparison:retry'))
@@ -215,14 +224,6 @@ class ArchitectureOnceTest(Fixture):
         self.addCleanup(whole.close)
         origin = {'scope': 'branch', 'operation': own['operation'], 'session': own['session'],
                   'result': own['result']}
-        refused = [
-            ('inventory', origin), ('assessment', {**origin, 'scope': 'whole-problem'}),
-            ('assessment', {**origin, 'operation': alignment.SHARED_PREFIX + 'branch:op'}),
-            ('assessment', {**origin, 'result': None}),
-        ]
-        for stage, value in refused:
-            with self.assertRaises(AlignmentError, msg=(stage, value)):
-                whole.adopt(stage, inputs={}, head=self.heads[0], origin=value)
         adopted = whole.adopt('assessment', inputs={}, head=self.heads[1], origin=origin)
         self.assertEqual((adopted['state'], adopted['session'], adopted['result'], adopted['head']),
                          ('complete', own['session'], own['result'], None))
@@ -234,12 +235,13 @@ class ArchitectureOnceTest(Fixture):
         prepared = whole.prepare('inventory', inputs={}, head=self.heads[1], operation='op-inventory-whole')
         self.assertEqual((prepared['action'], prepared['dependencies']), ('run', {'assessment': adopted['reference']}))
         self.assertEqual(sessions.calls['assessment'], 1)
-        # A record without a PR shares nothing.
+        # Whole-problem records also persist repository identity without inventing a PR.
         issue = alignment.Ledger(Path(self.tmp.name) / 'issue.sqlite', logical_run='issue',
                                  subject='repository:github.com/owner/repo', scope='whole-problem')
         self.addCleanup(issue.close)
-        with self.assertRaises(AlignmentError):
-            issue.adopt('assessment', inputs={}, head=self.heads[0], origin=origin)
+        metadata = dict(issue.db.execute('SELECT key, value FROM meta'))
+        self.assertEqual(metadata['subject'], 'repository:github.com/owner/repo')
+        self.assertNotIn('pr', metadata)
 
     def test_added_inventory_sibling_preserves_unchanged_comparisons(self):
         sessions = Sessions(architecture())
@@ -272,7 +274,7 @@ class ArchitectureOnceTest(Fixture):
             self.step(sessions, 'alignment', head=self.heads[0], inputs=REQUIREMENTS)
 
 
-class CurrentAlignmentTest(Fixture):
+class CurrentAlignmentTest(StateFixture):
     def mismatch_at(self, sessions, head):
         self.step(sessions, 'alignment', head=head, inputs=REQUIREMENTS)
         self.step(sessions, 'verification', head=head)
@@ -453,7 +455,7 @@ class CurrentAlignmentTest(Fixture):
         self.assertEqual((result['outcome'], result['provisional'], result['ready']), ('released', True, False))
 
 
-class PartialCommentTest(Fixture):
+class PartialCommentTest(StateFixture):
     def setUp(self):
         super().setUp()
         self.head = self.heads[1]
@@ -488,31 +490,7 @@ class PartialCommentTest(Fixture):
         self.assertEqual(self.gate(self.head), recovery)
         self.assertEqual(sum(sessions.calls.values()), 7)
 
-    def test_provisional_identity_blocks_until_reconciled(self):
-        self.assertEqual(self.check(current=False)['reasons'], ['provisional'])
-        self.assertTrue(self.check(current=True)['eligible'])
 
-    def test_each_own_check_withholds_the_finding(self):
-        cases = {
-            'other_pr': ({**self.finding, 'pr': 'https://github.com/owner/repo/pull/8'}, None, POST, ()),
-            'stale_head': ({**self.finding, 'head': self.heads[0]},
-                           {**self.verification, 'head': self.heads[0]}, POST, ()),
-            'stale_verification': (None, {**self.verification, 'fingerprint': 'e' * 64}, POST, ()),
-            'unverified': (None, {**self.verification, 'disposition': 'uncertain'}, POST, ()),
-            'not_independent': (None, {**self.verification, 'session': 'reviewer-1'}, POST, ()),
-            'permission': (None, None, DENIED, ()),
-            'uncertain_publication': (None, None, POST, [{'findings': ['F1'], 'state': 'pending'}]),
-            'already_applied': (None, None, POST, [{'findings': ['F1'], 'state': 'applied'}]),
-        }
-        for reason, (finding, verification, permissions, publications) in cases.items():
-            with self.subTest(reason):
-                result = self.check(finding, verification, permissions=permissions, publications=publications)
-                self.assertFalse(result['eligible'])
-                self.assertEqual(result['reasons'], [reason])
-                self.assertFalse(result['clean_review'])
-        settled = self.check(publications=[{'findings': ['F1'], 'state': 'not_applied'},
-                                           {'findings': ['F2'], 'state': 'pending'}])
-        self.assertTrue(settled['eligible'])
 
     def test_a_released_gate_is_still_not_a_clean_review(self):
         sessions = Sessions({**architecture(), 'alignment': aligned()})
@@ -522,7 +500,7 @@ class PartialCommentTest(Fixture):
         self.assertEqual((self.gate(self.head)['clean_review'], self.check()['clean_review']), (False, False))
 
 
-class LedgerTest(Fixture):
+class LedgerTest(StateFixture):
     def test_foreign_run_pr_and_version_are_refused(self):
         self.ledger.close()
         with self.assertRaisesRegex(AlignmentError, 'another logical run'):
@@ -539,10 +517,6 @@ class LedgerTest(Fixture):
     def test_invalid_requests_and_results_reject_without_effects(self):
         with self.assertRaisesRegex(AlignmentError, 'must complete first'):
             self.ledger.prepare('inventory', inputs={}, head=self.heads[0], operation='op-1')
-        with self.assertRaisesRegex(AlignmentError, 'decision ID'):
-            self.ledger.prepare('comparison', inputs={}, head=self.heads[0], operation='op-1')
-        with self.assertRaisesRegex(AlignmentError, 'full object ID'):
-            self.ledger.prepare('assessment', inputs={}, head='main', operation='op-1')
         self.ledger.prepare('assessment', inputs={}, head=self.heads[0], operation='op-1')
         with self.assertRaisesRegex(AlignmentError, 'identity conflict'):
             self.ledger.prepare('assessment', inputs={'x': 'y'}, head=self.heads[0], operation='op-1')
@@ -551,6 +525,7 @@ class LedgerTest(Fixture):
         with self.assertRaisesRegex(AlignmentError, 'unique stable IDs'):
             self.ledger.finish('op-2', {'decisions': [{'id': 'a', 'questionable': True}] * 2}, session='s2')
         self.assertIsNone(self.ledger.latest('inventory'))
+        self.assertEqual(self.ledger.open_claim('inventory')['operation'], 'op-2')
         self.assertEqual(self.ledger.usage('architecture')['used'], 2)
 
     def test_unconfigured_fixture_operation_fails_without_fallback(self):

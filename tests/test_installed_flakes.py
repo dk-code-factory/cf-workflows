@@ -1,4 +1,7 @@
-"""Original flakes scan/saved public contract with scripted ports and retained state."""
+"""Original scan/saved request capture, retained source and recovery wiring.
+
+Option/selection/report field permutations are in test_installed_flake_rules.
+"""
 import copy
 import json
 import shutil
@@ -71,6 +74,9 @@ class PublicFlakes(FlakesFixture):
         self.assertEqual(inputs['targets'],[target])
         self.assertEqual(self.dispatch(),result)
         self.assertEqual(self.engine.calls['start'],1)
+        self.engine.outputs['ready']=True
+        self.assertEqual(self.dispatch()['status'],'rejected')
+        self.assertEqual(self.engine.calls['start'],1)
 
     def test_repository_target_needs_no_fabricated_pr_identity(self):
         self.request.pop('pr')
@@ -98,26 +104,6 @@ class PublicFlakes(FlakesFixture):
         [path]=list(self.state.rglob(Path(inputs['request']).name))
         self.assertEqual(json.loads(path.read_text())['flakes'],selection)
 
-    def test_invalid_original_options_selections_custom_inputs_and_authority_refuse_before_start(self):
-        for number,chosen in enumerate([
-            {'options':{'max_runs':0}}, {'options':{'invented':True}},
-            {'selection':{'kind':'saved','context':None,'offset':0,'limit':101}},
-            {'selection':{'kind':'saved','context':None,'offset':0,'limit':2},'options':{'max_runs':3}},
-            {'targets':[]}, {'selection':{'kind':'scan','limit':2}},
-        ]):
-            self.select('invalid-'+str(number))
-            self.context['request']['inputs']['entry_inputs']=chosen
-            self.assertEqual(self.dispatch()['status'],'rejected',chosen)
-            self.assertEqual(self.engine.calls['start'],0)
-        for number,change in enumerate([
-            {'invocation':{'prompts':[{'invented':True}]}},
-            {'configuration':{'invented':True}},
-            {'invocation':{'permissions':{'rerun_ci':True}}},
-        ]):
-            self.select('custom-'+str(number))
-            self.context['request']['inputs'].update(change)
-            self.assertEqual(self.dispatch()['status'],'rejected')
-            self.assertEqual(self.engine.calls['start'],0)
 
     def test_lost_ack_backup_restore_reuses_original_before_mutable_scan_preflight(self):
         self.engine.raise_start=True
@@ -135,15 +121,6 @@ class PublicFlakes(FlakesFixture):
         self.assertEqual(self.engine.started,[original])
         self.assertEqual(self.engine.calls['configured'],1)
 
-    def test_outputs_cannot_invent_readiness_verification_or_waiver(self):
-        for number,output in enumerate([
-            {'complete':True,'result':{'status':'incomplete','authority':'none','waives':False}},
-            {'complete':True,'result':{'status':'complete','authority':'none','waives':True}},
-            {'complete':True,'result':{'status':'complete','saved':True,'verified':True,'authority':'none','waives':False}},
-            {'complete':True,'ready':True,'result':{'status':'complete','authority':'none','waives':False}},
-        ]):
-            self.select('output-'+str(number));self.engine.outputs=output
-            self.assertEqual(self.dispatch()['status'],'rejected',output)
 
     def test_generated_codex_and_claude_envelopes_retain_original_scan(self):
         for host in ('codex','claude'):
@@ -154,13 +131,6 @@ class PublicFlakes(FlakesFixture):
             self.assertEqual(self.dispatch(),result)
             self.assertEqual(self.engine.calls['start'],1)
 
-    def test_missing_evidence_settles_as_original_blocker_without_completion(self):
-        self.engine.outputs={'complete':False,'result':{'status':'incomplete','authority':'none','waives':False,
-            'blockers':['exact attempt logs unavailable']}}
-        result=self.dispatch()
-        self.assertEqual(result['status'],'settled',result)
-        self.assertFalse(result['complete'])
-        self.assertEqual(result['result']['blockers'],['exact attempt logs unavailable'])
 
     def test_changed_original_inputs_or_retained_scan_refuse_before_lookup(self):
         self.assertEqual(self.dispatch()['status'],'complete')

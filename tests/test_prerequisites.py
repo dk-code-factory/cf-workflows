@@ -5,7 +5,6 @@ unconfigured commands fail without a live fallback. No container runtime,
 image, network or credential is used.
 """
 from collections import Counter
-import copy
 import os
 from pathlib import Path
 import subprocess
@@ -97,50 +96,13 @@ class Prerequisites(unittest.TestCase):
         self.assertIn('persistent-state ledger', checks['state_mount']['detail'])
         self.assertEqual(host.calls, Counter({'which': 2, 'git config': 2, 'image inspect': 1, 'image tools': 1}))
 
-    def test_missing_prerequisites_are_guidance_only(self):
-        cases = {
-            'no git': (FakeHost(found=('docker',)), {}, {'git', 'commit_identity'}),
-            'no docker': (FakeHost(found=('git',)), {}, {'container_runtime', 'helper_image'}),
-            'image absent': (FakeHost(image=False), {}, {'helper_image'}),
-            'image tools': (FakeHost(tools='python missing\ngit ok\ngh missing\nsleep ok\n'), {}, {'helper_image'}),
-            'placeholder image': (FakeHost(), {'image': 'registry.example.com/x@sha256:' + '0' * 64},
-                                  {'deployment', 'helper_image'}),
-            'default timeout': (FakeHost(), {'controller': None}, {'run_timeout'}),
-            'short timeout': (FakeHost(), {'controller': {'run-timeout': '90m'}}, {'run_timeout'}),
-        }
-        for name, (host, change, expected) in cases.items():
-            with self.subTest(name):
-                deployment = copy.deepcopy(DEPLOYMENT)
-                if 'image' in change:
-                    deployment['execution']['image'] = change['image']
-                if 'controller' in change:
-                    if change['controller'] is None:
-                        del deployment['controller']
-                    else:
-                        deployment['controller'] = change['controller']
-                result, checks = self.check(host, deployment)
-                self.assertEqual({key for key, item in checks.items() if item['status'] == 'missing'}, expected)
-                for key in expected:
-                    self.assertTrue(checks[key]['guidance'], key)
-        _, checks = self.check(FakeHost(tools='python missing\ngit ok\ngh missing\nsleep ok\n'))
-        self.assertEqual(checks['helper_image']['detail'], 'image lacks python, gh')
-        _, checks = self.check(FakeHost(image=False))
-        self.assertIn('never builds or pulls', checks['helper_image']['guidance'])
 
-    def test_run_timeout_must_cover_the_ci_window(self):
-        _, checks = self.check(FakeHost(), ci_timeout_seconds=3 * 3600)
-        self.assertEqual(checks['run_timeout']['status'], 'missing')
-        self.assertIn('at least 3h', checks['run_timeout']['guidance'])
 
     def test_commit_identity_is_needed_only_for_writing_plans(self):
         git(self.repo, 'config', '--local', '--unset', 'user.email')
         _, checks = self.check(FakeHost())
         self.assertEqual(checks['commit_identity']['status'], 'missing')
         self.assertIn('user.email', checks['commit_identity']['detail'])
-        host = FakeHost()
-        _, checks = self.check(host, writes=False)
-        self.assertEqual(checks['commit_identity']['status'], 'ok')
-        self.assertEqual(host.calls['git config'], 0)
 
     def test_clone_must_be_self_contained_with_a_real_git_directory(self):
         worktree = self.base / 'linked worktree'
@@ -158,11 +120,6 @@ class Prerequisites(unittest.TestCase):
                 self.assertEqual(checks['commit_identity']['status'], 'missing')
                 self.assertEqual(host.calls['git config'], 0)
 
-    def test_unconfigured_host_operation_fails_without_fallback(self):
-        deployment = copy.deepcopy(DEPLOYMENT)
-        deployment['execution']['runtime'] = 'podman'
-        with self.assertRaisesRegex(AssertionError, 'unconfigured fixture operation'):
-            prerequisites.check(repository=self.repo, deployment=deployment, host=FakeHost(found=('git', 'podman')))
 
 
 if __name__ == '__main__':

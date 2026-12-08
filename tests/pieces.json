@@ -1571,7 +1571,8 @@
       "id": "ci-public-policy-admission",
       "tier": "integration",
       "selectors": [
-        "test_ci_public_policy.PublicPolicy"
+        "test_ci_public_policy.PublicPolicy",
+        "test_ci_public_policy.SourceContracts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -6035,15 +6036,6 @@
       "requires_engine": false
     },
     {
-      "id": "installed-flakes-original-presets-invalid-original-options-selections-custom-inputs-and-authority-refuse-before-start",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_flakes.PublicFlakes.test_invalid_original_options_selections_custom_inputs_and_authority_refuse_before_start"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
       "id": "installed-flakes-original-presets-lost-ack-backup-restore-reuses-original-before-mutable-scan-preflight",
       "tier": "integration",
       "selectors": [
@@ -6053,28 +6045,10 @@
       "requires_engine": false
     },
     {
-      "id": "installed-flakes-original-presets-missing-evidence-settles-as-original-blocker-without-completion",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_flakes.PublicFlakes.test_missing_evidence_settles_as_original_blocker_without_completion"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
       "id": "installed-flakes-original-presets-original-scan-options-targets-and-distinct-outputs-are-retained",
       "tier": "integration",
       "selectors": [
         "test_installed_flakes.PublicFlakes.test_original_scan_options_targets_and_distinct_outputs_are_retained"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
-      "id": "installed-flakes-original-presets-outputs-cannot-invent-readiness-verification-or-waiver",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_flakes.PublicFlakes.test_outputs_cannot_invent_readiness_verification_or_waiver"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -6151,13 +6125,10 @@
       "id": "installed-approvers-public",
       "tier": "integration",
       "selectors": [
-        "test_installed_approvers.PublicApprovers.test_original_exact_override_and_head_are_the_only_workflow_inputs",
-        "test_installed_approvers.PublicApprovers.test_explicit_empty_override_stays_empty_and_discovery_is_distinct",
         "test_installed_approvers.PublicApprovers.test_discovery_does_not_fabricate_an_override_or_request_reviews",
-        "test_installed_approvers.PublicApprovers.test_default_missing_head_foreign_options_controls_or_authority_refuse",
+        "test_installed_approvers.PublicApprovers.test_generated_hosts_use_original_read_only_approvers_wrapper",
         "test_installed_approvers.PublicApprovers.test_lost_start_and_restore_use_original_before_current_definition",
-        "test_installed_approvers.PublicApprovers.test_foreign_selection_identity_or_authority_never_becomes_result",
-        "test_installed_approvers.PublicApprovers.test_generated_hosts_use_original_read_only_approvers_wrapper"
+        "test_installed_approvers.PublicApprovers.test_original_exact_override_and_head_are_the_only_workflow_inputs"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -7032,8 +7003,7 @@
       "id": "unit-test-ordinary-fixer-recovery-ordinaryfixerrecovery-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_completed_original_acceptance_total_suite_loss_restores_exact_witness_and_receipts",
-        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_exact_schema_filename_and_index_fields_refuse_even_when_rehashed"
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_completed_original_acceptance_total_suite_loss_restores_exact_witness_and_receipts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -7052,7 +7022,6 @@
       "id": "unit-test-ordinary-fixer-recovery-ordinaryfixerrecovery-batch-3",
       "tier": "integration",
       "selectors": [
-        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_other_json_namespace_is_still_refused",
         "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_partial_original_lease_total_loss_keeps_same_claim_key_no_repair_or_rebudget"
       ],
       "timeout_seconds": 30,
@@ -8332,8 +8301,7 @@
       "id": "unit-test-issue-uncertain-inventory-uncertaininventory-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_issue_uncertain_inventory.UncertainInventory.test_actual_scope_SQLite_BLOB_reaches_original_inventory_writer_losslessly",
-        "test_issue_uncertain_inventory.UncertainInventory.test_non_BLOB_scope_record_refuses_without_losing_or_publishing_evidence"
+        "test_issue_uncertain_inventory.UncertainInventory"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -10045,28 +10013,10 @@
       "requires_engine": false
     },
     {
-      "id": "retained-workflow-epoch-retained-decoder-keeps-original172-or173-values-and-detached-copy",
-      "tier": "integration",
-      "selectors": [
-        "test_retained_workflow_epoch.RetainedEvidence.test_retained_decoder_keeps_original172_or173_values_and_detached_copy"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
       "id": "retained-workflow-epoch-original172-unattempted-reservation-never-becomes-a-new173-execution",
       "tier": "integration",
       "selectors": [
         "test_retained_workflow_epoch.RetainedEpoch.test_original172_unattempted_reservation_never_becomes_a_new173_execution"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
-      "id": "retained-workflow-epoch-both-wrappers-keep-typed-missing-runtime-and-provider-refusals",
-      "tier": "integration",
-      "selectors": [
-        "test_retained_workflow_epoch.RetainedEvidence.test_both_wrappers_keep_typed_missing_runtime_and_provider_refusals"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -11455,6 +11405,51 @@
       "requires_engine": false
     },
     {
+      "id": "test-alignment-library-rules-adoptionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_library_rules.AdoptionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-library-rules-dependencyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_library_rules.DependencyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-library-rules-partialcomments",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_library_rules.PartialComments"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-library-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_library_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alignment-library-rules-valuerules",
+      "tier": "unit",
+      "selectors": [
+        "test_alignment_library_rules.ValueRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-alignment-rules-gaterules",
       "tier": "unit",
       "selectors": [
@@ -11590,6 +11585,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-capture-fact-rules-capturefactrules",
+      "tier": "unit",
+      "selectors": [
+        "test_capture_fact_rules.CaptureFactRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-checklist-applied-rules-checklistappliedrules",
       "tier": "unit",
       "selectors": [
@@ -11630,6 +11634,15 @@
       "tier": "unit",
       "selectors": [
         "test_checklist_replay_rules.ChecklistReplayRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ci-policy-rules-policyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_policy_rules.PolicyRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -11846,6 +11859,15 @@
       "tier": "unit",
       "selectors": [
         "test_decision_rules.SourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-descriptor-resource-rules-descriptorresourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_descriptor_resource_rules.DescriptorResourceRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12123,6 +12145,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-fixer-recovery-rules-fixerrecoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_fixer_recovery_rules.FixerRecoveryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-generated-identity-rules-generatedidentityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_generated_identity_rules.GeneratedIdentityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-helper-caller-deadline-callerdeadline",
       "tier": "unit",
       "selectors": [
@@ -12199,6 +12239,33 @@
       "tier": "unit",
       "selectors": [
         "test_installed_address_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-approver-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approver_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-approver-rules-preparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approver_rules.PreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-approver-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_approver_rules.ResultRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12375,6 +12442,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-installed-flake-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flake_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-flake-rules-projectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flake_rules.ProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-flake-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_flake_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-onboard-rules-capturerules",
       "tier": "unit",
       "selectors": [
@@ -12501,6 +12595,42 @@
       "requires_engine": false
     },
     {
+      "id": "test-installed-session-rules-installationsourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_session_rules.InstallationSourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-session-rules-referencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_session_rules.ReferenceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-session-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_session_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-session-rules-stateselectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_session_rules.StateSelectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-splitting-rules-buildpolicyrules",
       "tier": "unit",
       "selectors": [
@@ -12609,6 +12739,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-inventory-blob-rules-blobinventory",
+      "tier": "unit",
+      "selectors": [
+        "test_inventory_blob_rules.BlobInventory"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-inventory-path-rules-inventorypathrules",
       "tier": "unit",
       "selectors": [
@@ -12649,6 +12788,24 @@
       "tier": "unit",
       "selectors": [
         "test_ledger_rules.ReservationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-linked-issue-rules-capturerules",
+      "tier": "unit",
+      "selectors": [
+        "test_linked_issue_rules.CaptureRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-linked-issue-rules-sourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_linked_issue_rules.SourceRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12763,10 +12920,28 @@
       "requires_engine": false
     },
     {
+      "id": "test-ordinary-fixer-recovery-ordinaryfixerrecovery",
+      "tier": "integration",
+      "selectors": [
+        "test_ordinary_fixer_recovery.OrdinaryFixerRecovery.test_corrupt_witness_refuses_at_the_physical_bounded_reader"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-ordinary-preparation-rules-ordinarypreparationrules",
       "tier": "unit",
       "selectors": [
         "test_ordinary_preparation_rules.OrdinaryPreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-read-rules-ordinaryreadrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_read_rules.OrdinaryReadRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12893,6 +13068,42 @@
       "tier": "unit",
       "selectors": [
         "test_pr_alternatives_rules.SharedProcedure"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-preparation-deadline-rules-preparationdeadlinerules",
+      "tier": "unit",
+      "selectors": [
+        "test_preparation_deadline_rules.PreparationDeadlineRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prerequisite-rules-deploymentrules",
+      "tier": "unit",
+      "selectors": [
+        "test_prerequisite_rules.DeploymentRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prerequisite-rules-hostchecks",
+      "tier": "unit",
+      "selectors": [
+        "test_prerequisite_rules.HostChecks"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prerequisite-rules-systemhostports",
+      "tier": "unit",
+      "selectors": [
+        "test_prerequisite_rules.SystemHostPorts"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13438,6 +13649,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-scoped-admission-rules-scopedadmissionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_scoped_admission_rules.ScopedAdmissionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-selected-capsule-rules-selectedcapsulerules",
       "tier": "unit",
       "selectors": [
@@ -13676,6 +13896,15 @@
       "tier": "unit",
       "selectors": [
         "test_validator_binding_rules.ValidatorTask"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-workflow-epoch-rules-retainedevidence",
+      "tier": "unit",
+      "selectors": [
+        "test_workflow_epoch_rules.RetainedEvidence"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
