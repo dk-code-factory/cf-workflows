@@ -84,7 +84,16 @@ class ReadbackAuthority(unittest.TestCase):
         # Test metadata and import paths move with the suite. The original
         # exercise must still differ only at the public saved-value assertion.
         import hashlib
+        import json
         exercise = next(node for node in ast.walk(ast.parse(old))
                         if isinstance(node, ast.FunctionDef) and node.name == 'exercise_update')
-        self.assertEqual(hashlib.sha256(ast.dump(exercise).encode()).hexdigest(),
-                         'c705781af3bb6d6f0a85d1ae2813aee0c8f781511d0cf4a0914a5aee47adb6e9')
+        def syntax(node):
+            if isinstance(node, ast.AST):
+                # Python 3.12 added this field; an empty list changes no syntax.
+                return type(node).__name__, [(name, syntax(value)) for name, value in ast.iter_fields(node)
+                                             if name != 'type_params' or value]
+            if isinstance(node, list):
+                return [syntax(value) for value in node]
+            return repr(node)
+        canonical = json.dumps(syntax(exercise), separators=(',', ':')).encode()
+        self.assertEqual(hashlib.sha256(canonical).hexdigest(), '247b3e6d3c0e50792b468f5f0784917e81290f606ec448ef1881c7e8fc0c9cc1')

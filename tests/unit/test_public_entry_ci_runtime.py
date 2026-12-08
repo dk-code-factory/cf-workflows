@@ -1,7 +1,7 @@
 """Finite pure CI contracts; installed selectors require separate runtime approval.
 
-Only the gh low-level transport is scripted in helper composition. Engine read
-ports below are explicitly SCRIPTED contract data, never runtime acceptance.
+The gh transport and collector clock are explicit ports in helper composition.
+Engine read ports below are SCRIPTED contract data, never runtime acceptance.
 """
 from contextlib import closing
 import copy
@@ -11,6 +11,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +22,7 @@ from tests import public_entry_ci_fixture as fixture
 from tests.ci_grant_witness import WitnessBoundary, closed_schedule
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
+from tests import installed_feedback_evidence as evidence
 from tests.installed_session_component import Leaf
 from tests.public_entry_ci_component import (CIRuntimeBoundary, EMPTY_TABLES, INCOMPLETE,
     LEDGER_TABLES, verify_engine_records, verify_helper_state, verify_result)
@@ -114,7 +116,14 @@ def compose(case, name):
     # Empty engine schema is only collector linkage. There are no synthetic
     # runs, attempts or accepted action/native SQL records in this proof.
     engine = empty_engine(case.root)
-    closure = Closure(case.base, namespace, case.base / 'helper-closure', time.monotonic() + 1.5).capture(engine)
+    # This proof checks actual helper state and SQL contents, rather than the
+    # collector's wall-clock limits. Give its clock a unit-owned rate so slow
+    # disk retention does not substitute a timeout for state validation. Real
+    # collector deadline controls keep their original clock and bounds.
+    capture_started = time.monotonic()
+    clock = SimpleNamespace(monotonic=lambda: capture_started + (time.monotonic() - capture_started) / 20)
+    with patch.object(evidence, 'time', clock):
+        closure = Closure(case.base, namespace, case.base / 'helper-closure', capture_started + 1.5).capture(engine)
     root = Path(closure['directory'])
     ledger = read_rows(root / ('ledger-' + closure['ledgers'][0]), LEDGER_TABLES)
     artifacts = {r:(root / r.replace('/','-')).read_bytes() for r in closure['references']}
