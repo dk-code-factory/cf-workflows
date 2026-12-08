@@ -3458,8 +3458,8 @@
       "size": 19401
     },
     "tests/test_selected_claim_original_inputs.py": {
-      "sha256": "74d33ee0755cacb1666e94806f5406adacac17b4a8d7d1a242980dee7fc1fe08",
-      "size": 17046
+      "sha256": "d6b491aeb414108ecd885c10d427341a9dc3f49d04c0e19fe562ddccaff87a06",
+      "size": 17726
     },
     "tests/test_selected_cold_controls_witness.py": {
       "sha256": "13fe875686716fbc3e41d9854816e256fc17d6c4a5936e325bd0aa967ba39c14",
