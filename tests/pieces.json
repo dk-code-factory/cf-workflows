@@ -15525,6 +15525,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-session-verification",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_session_verification.SessionVerification"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }

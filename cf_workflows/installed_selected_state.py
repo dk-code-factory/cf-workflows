@@ -339,7 +339,7 @@ def semantic_record(root,proposal,correlation):
     return value
 
 
-def session(root,scope,inputs,correlation,purpose,*,original_root=None):
+def _session_package(root,scope,purpose):
     admission.require(purpose in ('validation','clarification'),'selected.session','unsupported purpose')
     target=validator_binding.VALIDATION if purpose=='validation' else validator_binding.CLARIFICATION
     key=admission.digest({'source':scope['original_digest'],'host':scope['host_digest'],'skill':scope['skill'],'target':target})
@@ -348,7 +348,12 @@ def session(root,scope,inputs,correlation,purpose,*,original_root=None):
     admission.require(type(receipt['schema_version']) is int and receipt['schema_version']==1 and receipt['key']==key and
         identity['workflow']==target and identity['skill']=='dk-pr-fix' and identity['host_digest']==scope['host_digest'],
         'selected.session','semantic package differs')
-    dk_pr_fix.verify_installation(package_root)
+    return package_root, identity
+
+
+def _session_value(root,scope,inputs,correlation,purpose,package_root,identity,original_root):
+    key=package_root.name
+    target=validator_binding.VALIDATION if purpose=='validation' else validator_binding.CLARIFICATION
     value={'intent':{'scope':copy.deepcopy(scope),'derived_root':str((original_root or root)/'packages'/key),
             'derived_digest':identity['digest'],'inputs':copy.deepcopy(inputs)},
         'correlation_key':correlation,'purpose':purpose,'result_workflow':target,
@@ -358,6 +363,18 @@ def session(root,scope,inputs,correlation,purpose,*,original_root=None):
         'host_digest':scope['host_digest'],'request_digest':scope['request_digest'],
         'workspace_digest':hashlib.sha256(scope['workspace'].encode()).hexdigest()}
     return value,report_scope,identity
+
+
+def _session_template(root,scope,inputs,correlation,purpose,*,original_root=None):
+    """Untrusted intent only; pure_binding must freshly verify it before use."""
+    package_root,identity=_session_package(root,scope,purpose)
+    return _session_value(root,scope,inputs,correlation,purpose,package_root,identity,original_root)
+
+
+def session(root,scope,inputs,correlation,purpose,*,original_root=None):
+    package_root,identity=_session_package(root,scope,purpose)
+    dk_pr_fix.verify_installation(package_root)
+    return _session_value(root,scope,inputs,correlation,purpose,package_root,identity,original_root)
 
 
 def pure_binding(root,scope,target,config_sha256,value,report,*,archive=False,_incomplete=False):
@@ -430,7 +447,7 @@ def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=
         ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
         ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
             'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
-        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        value_session,_,_=_session_template(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
         checked=pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
                              structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
         admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
@@ -452,7 +469,7 @@ def _current_structure(root,value,record,target,bundle,binding,profile_record,*,
         ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
         ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
             'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
-        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        value_session,_,_=_session_template(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
         checked=pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
                              structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
         admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
@@ -470,7 +487,7 @@ def _audit_structure(root,value,record,target,bundle,*,archive=False,_incomplete
         ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
         ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
             'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
-        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        value_session,_,_=_session_template(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
         checked=_audit_pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
                              structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
         admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')

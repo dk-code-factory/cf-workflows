@@ -562,10 +562,13 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
-        # Invert only the JSON validator source change and its derived source
-        # receipt/closure before applying the existing historical oracle below.
+        # Invert only the JSON validator and session construction changes and
+        # their derived closure before applying the historical oracle below.
         prior = copy.deepcopy(binding)
         updates = {
+            'host/cf_workflows/installed_selected_state.py': (
+                ('2d2dd0958488be08698172000d5829602d7cdec3d9373d3c673af57f64e8507e', 47149),
+                ('b857b34f9e0ad15b81b3cb12d4c8a7a8fcd414d209471ee36de138c7ca317af4', 46322)),
             'workflows/helpers/prfix/runtime_controls.py': (
                 ('39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53', 28025),
                 ('9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717', 26741)),
@@ -579,7 +582,7 @@ class PhaseRetention(unittest.TestCase):
             prior['staged_source']['files'][name] = {
                 'sha256': previous[0], 'bytes': previous[1], 'executable': False}
         self.assertEqual((binding['staged_source']['closure_bytes'], binding['staged_source']['closure_sha256']),
-            (29631, '9af339f88a2da3bc150fb160c5e1582cf331e1dd6180609ed7d45e1bf4326220'))
+            (29631, 'a6dcb1cd6a562c90cecc4749f539bcc5fcc4321689b555e0bc12eb3d8785ed31'))
         prior['staged_source']['closure_sha256'] = '58fcd92ade83044a8f801c0e2dbf3d9536e030fb6cafe159635c21853dad4050'
         self.assertEqual(cert.sha(admission.canonical(prior)),
             '821526f824970294bfbed7e2ee66889cd5309c599967976e3099f5751328bc32')

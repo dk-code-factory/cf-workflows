@@ -367,12 +367,19 @@ class AnsweredSupplement(unittest.TestCase):
                 # inversion now proves this deliberately superseded file.
                 from test_retained_selected_result import assert_module_inverse
                 assert_module_inverse(self,name,digest)
+            elif name == 'cf_workflows/installed_selected_state.py':
+                from selected_session_verification_inverse import restore
+                self.assertEqual(hashlib.sha256(restore((root/name).read_bytes())).hexdigest(),digest,name)
             else:
                 self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
         def old(file,name):return ast.parse(witness['functions'][file+':'+name]).body[0]
         def current(file,name):
             from test_selected_current_capsule import restore_current_q1_function
-            node=copy.deepcopy(next(node for node in ast.walk(ast.parse((root/'cf_workflows'/file).read_bytes()))
+            raw=(root/'cf_workflows'/file).read_bytes()
+            if file == 'installed_selected_state.py':
+                from selected_session_verification_inverse import restore
+                raw=restore(raw)
+            node=copy.deepcopy(next(node for node in ast.walk(ast.parse(raw))
                 if isinstance(node,ast.FunctionDef) and node.name==name))
             return restore_current_q1_function(self,file,name,node)
         def same(a,b):self.assertEqual(ast.dump(a,include_attributes=False),ast.dump(b,include_attributes=False))
