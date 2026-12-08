@@ -71,6 +71,19 @@ class CITestTiers(unittest.TestCase):
                     'tests.test_main_fixture_reports.NativeReports',
                     'tests.test_repository_drafting_current_source.CurrentRepositorySource'])
 
+    def test_only_test_execution_jobs_install_test_dependencies(self):
+        for name in ('unit_311', 'unit_313', 'baselines'):
+            with self.subTest(job=name):
+                steps = self.jobs[name]['steps']
+                setup = next(step for step in steps if step.get('uses', '').startswith('actions/setup-python@'))
+                self.assertEqual(set(setup['with']), {'python-version'})
+                self.assertFalse(any('pip install' in step.get('run', '') for step in steps))
+        for name in ('unit_shards_311', 'unit_shards_313', 'acceptance', 'engine'):
+            with self.subTest(job=name):
+                steps = self.jobs[name]['steps']
+                self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')
+                                    for step in steps))
+
     def test_long_gate_retains_its_complete_commands_and_budget(self):
         engine = self.jobs['engine']
         self.assertEqual(engine['timeout-minutes'], 90)
