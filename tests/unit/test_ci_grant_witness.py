@@ -269,9 +269,16 @@ class Capture(Fixture):
             else:
                 d = c.reservation['descriptor']; d.chmod(0o600)
                 d.write_bytes((FIXTURE / 'ci-failure-v1.descriptor.json').read_bytes()); d.chmod(0o444)
-            record = c.snapshot_witness('live')
+            # File injury checks need time to retain real immutable bytes on a
+            # slow filesystem. Separate controls exercise the actual phase cap.
+            with patch.object(c, 'phase_end', side_effect=lambda: time.monotonic() + 5):
+                record = c.snapshot_witness('live')
             self.assertEqual(record['status'], 'error', injury); self.assertIsNotNone(c.preserve_reason)
-            if injury == 'oversize': self.assertEqual(Path(record['path']).stat().st_size, 131072)
+            self.assertNotEqual(record.get('error_type'), 'TimeoutError', injury)
+            if injury == 'oversize':
+                self.assertTrue(record['truncated'])
+                self.assertEqual(record['bytes'], 131072)
+                self.assertEqual(Path(record['path']).read_bytes(), b'x' * 131072)
             if injury == 'link': self.assertEqual((c.base / 'other-link').read_bytes(), raw)
 
     def test_full_five_cycle_literal_failure_transcript_has_exact_D2_verdict(self):
