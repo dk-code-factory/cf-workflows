@@ -43,71 +43,9 @@ class SourceContract(ContractFixture):
 
 
 class ContractRefusals(ContractFixture):
-    def test_rehashed_contract_injuries_and_wrong_task_projection_refuse(self):
-        staged, app, controls, _, core, plan, result, ledger = self.compiled([
-            {'model': 'requested', 'reasoning_effort': 'low'}])
-        task = next(t for t in plan['tasks'] if t['kind'] == 'review')
-        assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)
-        projection = controls.project_call(plan, task, assignment, call, original_inputs=inputs)
-        root = Path(staged['root']); module = self.contract(controls)
-        self.assertIsNotNone(staged['manifest']['controlled_contract'])
-        path = root / staged['manifest']['controlled_contract']['path']
-        raw = path.read_bytes(); manifest_raw = (root / 'native-controls.json').read_bytes()
-        closure_raw = (root / 'closure.json').read_bytes()
-        for injury in ('version', 'kind', 'authority', 'original-native', 'native', 'base', 'definition',
-                       'model', 'coordinate', 'inputs', 'output', 'missing', 'extra', 'occurrence', 'prepared', 'cycle'):
-            contract = json.loads(raw)
-            if injury == 'version': contract['version'] = True
-            elif injury == 'kind': contract['kind'] = 'foreign'
-            elif injury == 'authority': contract['execution_authority'] = 'execute'
-            elif injury == 'original-native': contract['original_native_sha256'] = '0' * 64
-            elif injury == 'native': contract['native_sha256'] = '0' * 64
-            elif injury == 'base': contract['bindings'][0]['base_sha256'] = '0' * 64
-            elif injury == 'definition': contract['bindings'][0]['definition_sha256'] = '0' * 64
-            elif injury == 'model': contract['bindings'][0]['model'] = 'foreign'
-            elif injury == 'coordinate': contract['bindings'][0]['component']['step'] = True
-            elif injury == 'inputs': contract['inputs']['turns']['default'] = 999
-            elif injury == 'output': contract['output_contract']['additionalProperties'] = True
-            elif injury == 'missing': contract['bindings'] = []
-            elif injury == 'extra': contract['bindings'].append(copy.deepcopy(contract['bindings'][0]))
-            elif injury == 'occurrence': contract['bindings'][0]['occurrence'] = 'task_' + '0' * 24
-            elif injury == 'prepared': contract['prepared_digest'] = '0' * 64
-            else: contract['manifest'] = staged['manifest']['key']
-            contract['anchor'] = admission.digest({k: v for k, v in contract.items() if k != 'anchor'})
-            path.write_bytes(admission.canonical(contract))
-            manifest = json.loads(manifest_raw)
-            actual = hashlib.sha256(path.read_bytes()).hexdigest()
-            manifest['controlled_contract']['sha256'] = actual
-            manifest['assets'][path.relative_to(root).as_posix()]['sha256'] = actual
-            manifest['key'] = admission.digest({k: v for k, v in manifest.items() if k != 'key'})
-            (root / 'native-controls.json').write_bytes(admission.canonical(manifest))
-            dk_pr_fix.write_closure(root)
-            try:
-                with self.subTest(injury=injury), self.assertRaises(ValueError):
-                    module.parse(root, task, projection)
-            finally:
-                path.write_bytes(raw); (root / 'native-controls.json').write_bytes(manifest_raw)
-                (root / 'closure.json').write_bytes(closure_raw)
-        for injury in ('task', 'binding', 'model', 'component', 'assignment', 'authority', 'prompt', 'call-task'):
-            changed_task, changed_projection = copy.deepcopy(task), copy.deepcopy(projection)
-            if injury == 'task': changed_task['id'] = 'task_' + '0' * 24
-            elif injury == 'binding': changed_projection['binding'] = '0' * 64
-            elif injury == 'model': changed_projection['requested_model'] = 'foreign'
-            elif injury == 'component': changed_projection['prospective_component']['step'] = True
-            elif injury == 'assignment': changed_task['assignment'] += '\nforeign'
-            elif injury == 'prompt':
-                changed_projection['original_call']['prompt'] = changed_projection['delivery_call']['prompt'] = 'foreign'
-            elif injury == 'call-task':
-                changed_projection['original_call']['task_input']['task']['options']['foreign'] = True
-                changed_projection['delivery_call']['task_input']['task']['options']['foreign'] = True
-                changed_projection['original_assignment_sha256'] = admission.digest(changed_projection['original_call']['task_input'])
-            else: changed_projection['execution_authority'] = 'execute'
-            with self.subTest(injury=injury), self.assertRaises(ValueError):
-                module.parse(root, changed_task, changed_projection)
-        self.assertNotIn(staged['manifest']['key'].encode(), raw)
 
 
-    def test_missing_null_v1_and_descriptor_modes_never_fall_back(self):
+    def test_actual_missing_mode_and_symlink_contract_never_fall_back(self):
         staged, app, controls, _, core, plan, result, ledger = self.compiled([{'model': 'requested'}])
         task = next(t for t in plan['tasks'] if t['kind'] == 'review')
         assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)
@@ -117,21 +55,11 @@ class ContractRefusals(ContractFixture):
         path = root / descriptor['path']
         raw = path.read_bytes(); manifest_raw = (root / 'native-controls.json').read_bytes()
         closure_raw = (root / 'closure.json').read_bytes()
-        for injury in ('missing', 'null', 'v1', 'descriptor-version', 'descriptor-path', 'mode', 'symlink'):
-            manifest = json.loads(manifest_raw)
+        for injury in ('missing', 'mode', 'symlink'):
             if injury == 'missing': path.unlink()
-            elif injury in ('null', 'v1'):
-                path.unlink(); manifest['assets'].pop(descriptor['path']); manifest['controlled_contract'] = None
-                if injury == 'v1': manifest['schema_version'] = 1
-            elif injury == 'descriptor-version': manifest['controlled_contract']['version'] = True
-            elif injury == 'descriptor-path': manifest['controlled_contract']['path'] = '../foreign'
             elif injury == 'mode': path.chmod(0o600)
             else:
                 path.unlink(); path.symlink_to(self.clean / 'workflows/native.yml')
-            if injury not in ('missing', 'mode', 'symlink'):
-                manifest['key'] = admission.digest({k: v for k, v in manifest.items() if k != 'key'})
-                (root / 'native-controls.json').write_bytes(admission.canonical(manifest))
-                dk_pr_fix.write_closure(root)
             try:
                 with self.subTest(injury=injury), self.assertRaises(ValueError):
                     module.parse(root, task, projection)

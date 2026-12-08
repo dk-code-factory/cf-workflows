@@ -1,4 +1,7 @@
-"""Pure engine-gating checks; never execute a probe or generate a native packet."""
+"""Stock-native file and catalog gates; never execute a probe or create a packet.
+
+Opt-in/profile/value permutations run in test_stock_native_gate_rules.
+"""
 import json
 import os
 from pathlib import Path
@@ -14,12 +17,6 @@ class StockNativeComponentGate(unittest.TestCase):
         return component.SelectedStockNative(
             'test_codex_original_invocation_continuation_sibling_verifier_and_recovery')
 
-    def test_missing_component_opt_in_skips_before_any_probe_or_tuple_access(self):
-        with patch.dict(os.environ, {}, clear=True), \
-                patch.object(component, 'digest', side_effect=AssertionError('unexpected read')), \
-                patch.object(component.subprocess, 'run', side_effect=AssertionError('unexpected execution')):
-            with self.assertRaises(unittest.SkipTest):
-                self.case().setUp()
 
     def test_piece_runner_engine_must_match_tuple_before_packet_or_native_dispatch(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -52,43 +49,33 @@ class StockNativeSingleSlotComponentGate(unittest.TestCase):
         return component.SelectedStockNativeSingleSlot(
             'test_codex_original_invocation_continuation_sibling_verifier_and_recovery')
 
-    def test_missing_opt_in_skips_before_any_tuple_or_probe(self):
-        with patch.dict(os.environ, {}, clear=True), \
-                patch.object(component, 'digest', side_effect=AssertionError('unexpected read')), \
-                patch.object(component.subprocess, 'run', side_effect=AssertionError('unexpected execution')):
-            with self.assertRaises(unittest.SkipTest):
-                self.case().setUp()
 
     def test_single_slot_requires_exact_profile_before_packet_or_dispatch(self):
-        for profile in ('', 'foreign', 'single-slot-v1'):
-            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                probe = root / 'probe'
-                probe.write_text('never executed\n')
-                probe.chmod(0o700)
-                path = root / 'tuple.json'
-                path.write_text(json.dumps({'version': 1,
-                    'kind': 'cf-selected-stock-native-component-tuple-v1',
-                    'component_files': component.ENGINE_COMPONENT_FILES,
-                    'capacity_profile': profile, 'engine': {'dirty': False},
-                    'bounds': {'native_seconds': 45, 'parent_turns': 8, 'child_turns': 2,
-                        'child_calls': 1, 'reader_seconds': 2, 'caller_seconds': 15},
-                    'probe': {'path': str(probe), 'sha256': component.digest(probe)}}))
-                with patch.dict(os.environ, {'CF_PLAN_ENGINE': str(probe),
-                        'CF_SELECTED_NATIVE_TUPLE': str(path),
-                        'CF_SELECTED_NATIVE_TUPLE_SHA256': component.digest(path)}, clear=True), \
-                        patch.object(component, 'freeze', side_effect=AssertionError('unexpected packet')), \
-                        patch.object(component.subprocess, 'run', side_effect=AssertionError('unexpected execution')):
-                    case = self.case()
-                    case.setUp()
-                    if profile == 'single-slot-v1':
-                        # Passing the capacity fence reaches only the next required
-                        # immutable asset lookup; an incomplete tuple cannot execute.
-                        with self.assertRaises(KeyError):
-                            component.SelectedStockNative.qualify(case, False, False, single_slot=True)
-                    else:
-                        with self.assertRaisesRegex(AssertionError, 'exact captured capacity profile'):
-                            component.SelectedStockNative.qualify(case, False, False, single_slot=True)
+        profile = 'single-slot-v1'
+        with self.subTest(profile=profile), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            probe = root / 'probe'
+            probe.write_text('never executed\n')
+            probe.chmod(0o700)
+            path = root / 'tuple.json'
+            path.write_text(json.dumps({'version': 1,
+                'kind': 'cf-selected-stock-native-component-tuple-v1',
+                'component_files': component.ENGINE_COMPONENT_FILES,
+                'capacity_profile': profile, 'engine': {'dirty': False},
+                'bounds': {'native_seconds': 45, 'parent_turns': 8, 'child_turns': 2,
+                    'child_calls': 1, 'reader_seconds': 2, 'caller_seconds': 15},
+                'probe': {'path': str(probe), 'sha256': component.digest(probe)}}))
+            with patch.dict(os.environ, {'CF_PLAN_ENGINE': str(probe),
+                    'CF_SELECTED_NATIVE_TUPLE': str(path),
+                    'CF_SELECTED_NATIVE_TUPLE_SHA256': component.digest(path)}, clear=True), \
+                    patch.object(component, 'freeze', side_effect=AssertionError('unexpected packet')), \
+                    patch.object(component.subprocess, 'run', side_effect=AssertionError('unexpected execution')):
+                case = self.case()
+                case.setUp()
+                # This actual file tuple clears the profile fence and reaches
+                # the next immutable asset requirement. The rejection matrix is pure.
+                with self.assertRaisesRegex(KeyError, 'assets'):
+                    component.SelectedStockNative.qualify(case, False, False, single_slot=True)
 
     def test_single_slot_has_only_two_finite_lifecycle_cases(self):
         names = unittest.defaultTestLoader.getTestCaseNames(component.SelectedStockNativeSingleSlot)

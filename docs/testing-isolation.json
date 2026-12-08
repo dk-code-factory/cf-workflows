@@ -41,7 +41,7 @@
     {
       "module": "dk_pr_fix.test_publication",
       "original_integration_tests": 24,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_publishing",
@@ -61,7 +61,7 @@
     {
       "module": "test_acceptance_piece_plan",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_acceptance_receipt_reuse",
@@ -111,7 +111,7 @@
     {
       "module": "test_assignment_contract",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_audience_checkpoint_current",
@@ -391,7 +391,7 @@
     {
       "module": "test_first_observation_fixture_contract",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_generated_installation_recovery",
@@ -502,7 +502,7 @@
     {
       "module": "test_installed_flakes_targets",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_helper_reuse",
@@ -562,7 +562,7 @@
     {
       "module": "test_installed_prose",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_publication",
@@ -737,7 +737,7 @@
     {
       "module": "test_issue_finalizer_original_source",
       "original_integration_tests": 17,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_finalizer_source",
@@ -748,7 +748,7 @@
     {
       "module": "test_issue_finalizer_transport",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_original_journal",
@@ -803,12 +803,12 @@
     {
       "module": "test_native_control_capture",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_control_contract",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_control_delivery",
@@ -828,12 +828,12 @@
     {
       "module": "test_native_control_semantics",
       "original_integration_tests": 10,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_effort_definitions",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_onboard_fresh_claude_component",
@@ -853,7 +853,7 @@
     {
       "module": "test_onboard_sdk334_admission",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_action_route",
@@ -1353,7 +1353,8 @@
     {
       "module": "test_selected_cold_controls_witness",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All seven methods verify actual local Python child supervision, signal restoration, durable raw-output/receipt writes or owned-directory disposal. They never invoke agent-workflow; real process and filesystem effects are the behavior under test."
     },
     {
       "module": "test_selected_controls_raw_retention",
@@ -1453,7 +1454,7 @@
     {
       "module": "test_selected_stock_native_contract",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_stock_native_uncertainty_contract",

@@ -1,6 +1,5 @@
 """Full staged source remains mandatory for read-only captured-layout checks."""
 import hashlib
-import json
 from pathlib import Path
 import shutil
 
@@ -44,19 +43,14 @@ class CapturedSource(ContractFixture):
         with self.assertRaises(ValueError):
             controls.validate_package(actions)
 
-    def test_source_capture_injuries_never_relax_original_or_mounted_checks(self):
+    def test_actual_symlink_and_missing_retained_sources_refuse_capture(self):
         source, actions, controls, module, task, projection = self.captured()
         native = actions / 'native.yml'; raw = native.read_bytes()
         originals = source / '.native-control-originals/workflows/native.yml'
         original_raw, original_mode = originals.read_bytes(), originals.stat().st_mode & 0o777
-        for injury in ('native', 'mode', 'missing', 'symlink', 'extra', 'original-mode', 'original-missing', 'manifest-missing'):
+        for injury in ('symlink', 'original-missing', 'manifest-missing'):
             path = source / 'native-controls.json'; manifest = path.read_bytes()
-            if injury == 'native': native.chmod(0o644); native.write_bytes(raw + b'\n'); native.chmod(0o444)
-            elif injury == 'mode': native.chmod(0o644)
-            elif injury == 'missing': native.unlink()
-            elif injury == 'symlink': native.unlink(); native.symlink_to(source / 'workflows/native.yml')
-            elif injury == 'extra': (actions / 'foreign').write_bytes(b'foreign')
-            elif injury == 'original-mode': originals.chmod(0o444)
+            if injury == 'symlink': native.unlink(); native.symlink_to(source / 'workflows/native.yml')
             elif injury == 'original-missing': originals.unlink()
             else: path.unlink()
             try:
@@ -66,7 +60,6 @@ class CapturedSource(ContractFixture):
                 if native.is_symlink(): native.unlink()
                 if native.exists(): native.chmod(0o644)
                 native.write_bytes(raw); native.chmod(0o444)
-                (actions / 'foreign').unlink(missing_ok=True)
                 if originals.exists(): originals.chmod(0o644)
                 originals.write_bytes(original_raw); originals.chmod(original_mode)
                 path.write_bytes(manifest)
