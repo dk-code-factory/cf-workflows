@@ -141,11 +141,6 @@ class RetainedSDK(unittest.TestCase):
         data, record, target, bundle, _ = state.load(self.root, value['key'], f.transport.context['scope'])
         with self.assertRaises(admission.AdmissionError):
             state.structure(self.root, data, record, target, bundle)
-        [slot] = f.transport._selected_slots(); receipt = f.transport._receipt(slot)
-        task = slot['session']['intent']['inputs']['input']['assignment']
-        from cf_workflows.installed_semantics import SemanticTransport
-        with self.assertRaises(admission.AdmissionError):
-            SemanticTransport._validator_result(f.transport, task, slot['session'], receipt['pure_report'], {'run_id':slot['run_id']})
         self.assertEqual(len(f.engine.started), 1)
 
     def test_missing_or_changed_original_source_refuses_without_repair(self):
@@ -180,35 +175,6 @@ class ClosedDecoders(unittest.TestCase):
     def args(self, value):
         return {'scope':{key:value[key] for key in scoped_admission.SCOPE_FIELDS},
                 'definition_sha256':'d' * 64, 'providers':{'reader':admission.CLAUDE_PROVIDER}}
-
-    def test_both_exact_pairs_detach_original_values_and_fresh_admission_stays334(self):
-        for epoch in ('332','334'):
-            value = self.value(epoch); before = copy.deepcopy(value)
-            decoded = scoped_admission._retained_binding(value, **self.args(value))
-            self.assertEqual(decoded['selected_runtime'], before['selected_runtime'])
-            decoded['occurrence']['runtime_policy']['profile'] = 'injured'; self.assertEqual(value, before)
-            if epoch == '332':
-                with self.assertRaises(admission.AdmissionError):scoped_admission.binding(value, **self.args(value))
-            else:self.assertEqual(scoped_admission.binding(value, **self.args(value))['selected_runtime'], value['selected_runtime'])
-
-    def test_unsupported_or_mixed_runtime_policy_and_controls_refuse(self):
-        for epoch in ('331','333','335'):
-            value = self.value(epoch)
-            with self.assertRaises(admission.AdmissionError):scoped_admission._retained_binding(value, **self.args(value))
-        value = self.value('332'); value['occurrences'][0]['runtime_policy']['profile'] = semantic.VALIDATOR_POLICY_PROFILE
-        with self.assertRaises(admission.AdmissionError):scoped_admission._retained_binding(value, **self.args(value))
-        for key, changed in (('native_tools',['Read']), ('formatting_tool',False), ('broker_grants',['foreign'])):
-            value = self.value('332'); value['occurrences'][0]['effective_controls'][key] = changed
-            with self.assertRaises(admission.AdmissionError):scoped_admission._retained_binding(value, **self.args(value))
-
-    def test_missing_runtime_wrong_scope_provider_and_definition_keep_typed_refusals(self):
-        for change in ('runtime','scope','provider','definition'):
-            value = self.value('332'); args = self.args(value)
-            if change == 'runtime':del value['selected_runtime']
-            elif change == 'scope':args['scope']['request_digest'] = 'f' * 64
-            elif change == 'provider':args['providers']['reader'] = admission.CODEX_PROVIDER
-            else:args['definition_sha256'] = 'f' * 64
-            with self.assertRaises(admission.AdmissionError):scoped_admission._retained_binding(value, **args)
 
     def test_original_shape_bodies_and_result_policy_stay_exact(self):
         witness = json.loads((FIXTURE / 'sources.json').read_text())

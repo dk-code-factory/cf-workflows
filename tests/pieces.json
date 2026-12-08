@@ -7181,7 +7181,7 @@
       "id": "issue-finalization-receipt-continuation",
       "tier": "integration",
       "selectors": [
-        "test_issue_finalization_commit.FinalizationCommit.test_closed_current_root_source_refuses_foreign_path_types_and_unbounded_or_unknown_fields"
+        "test_issue_finalization_commit.SourceProjection"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -7202,15 +7202,6 @@
       "tier": "integration",
       "selectors": [
         "test_issue_finalization_commit.FinalizationCommit.test_unknown_original_proof_tampered_receipt_and_nonterminal_handles_preserve_uncertainty"
-      ],
-      "timeout_seconds": 10,
-      "requires_engine": false
-    },
-    {
-      "id": "issue-prior-finalizer-decoder-source",
-      "tier": "integration",
-      "selectors": [
-        "test_issue_prior_finalizer.PriorFinalizerDecoder"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -7761,7 +7752,6 @@
       "tier": "integration",
       "selectors": [
         "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_actual_optional_entry_and_legacy_snapshot_capture",
-        "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_payload_shape_and_entry_type_refusals",
         "test_snapshot_request_entry_evidence.SnapshotRequestEntryEvidence.test_retained_ci_request_and_two_field_payload_capture"
       ],
       "timeout_seconds": 30,
@@ -9782,7 +9772,6 @@
       "id": "unit-test-retained-sdk-epoch-retainedsdk-batch-2",
       "tier": "integration",
       "selectors": [
-        "test_retained_sdk_epoch.RetainedSDK.test_original332_audit_does_not_widen_live_structure_or_result_policy",
         "test_retained_sdk_epoch.RetainedSDK.test_missing_or_changed_original_source_refuses_without_repair"
       ],
       "timeout_seconds": 30,
@@ -9798,21 +9787,10 @@
       "requires_engine": false
     },
     {
-      "id": "unit-test-retained-sdk-epoch-closeddecoders-batch-1",
-      "tier": "integration",
-      "selectors": [
-        "test_retained_sdk_epoch.ClosedDecoders.test_both_exact_pairs_detach_original_values_and_fresh_admission_stays334",
-        "test_retained_sdk_epoch.ClosedDecoders.test_unsupported_or_mixed_runtime_policy_and_controls_refuse"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "unit-test-retained-sdk-epoch-closeddecoders-batch-2",
       "tier": "integration",
       "selectors": [
-        "test_retained_sdk_epoch.ClosedDecoders.test_missing_runtime_wrong_scope_provider_and_definition_keep_typed_refusals",
-        "test_retained_sdk_epoch.ClosedDecoders.test_original_shape_bodies_and_result_policy_stay_exact"
+        "test_retained_sdk_epoch.ClosedDecoders"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13296,6 +13274,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-finalization-commit-rules-finalizationcommitrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_commit_rules.FinalizationCommitRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-finalization-rules-issuefinalizationrules",
       "tier": "unit",
       "selectors": [
@@ -13336,6 +13323,15 @@
       "tier": "unit",
       "selectors": [
         "test_issue_prepare_rules.IssuePrepareRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-prior-finalizer-priorfinalizerdecoder",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_prior_finalizer.PriorFinalizerDecoder"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14355,6 +14351,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-repository-journal-rules-repositoryjournalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_journal_rules.RepositoryJournalRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-lifecycle-rules-repositorylifecyclerules",
       "tier": "unit",
       "selectors": [
@@ -14449,6 +14454,24 @@
       "tier": "unit",
       "selectors": [
         "test_retained_result_rules.HistoricalSealRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-retained-sdk-epoch-retainedsdk",
+      "tier": "integration",
+      "selectors": [
+        "test_retained_sdk_epoch.RetainedSDK.test_original332_audit_does_not_widen_live_structure_or_result_policy"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-retained-sdk-rules-retainedsdkrules",
+      "tier": "unit",
+      "selectors": [
+        "test_retained_sdk_rules.RetainedSDKRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14872,6 +14895,15 @@
       "tier": "unit",
       "selectors": [
         "test_skills.IncomingReviewCoordinator"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-snapshot-entry-rules-snapshotentryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_snapshot_entry_rules.SnapshotEntryRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

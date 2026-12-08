@@ -1,29 +1,42 @@
 """Closed wire SOURCE controls only; engine/source order is not synthesized proof."""
 import copy
+from types import SimpleNamespace
+import unittest
 from unittest.mock import patch
 
-from test_issue_native_handles import NativeHandleDecoder
-from prfix import issue_prior_finalizer as prior, issue_native_handles as handles, runtime_controls as runtime
+import tests.dk_pr_fix
+from prfix import capture, issue_prior_finalizer as prior, issue_native_handles as handles, runtime_controls as runtime
 
 
-class PriorFinalizerDecoder(NativeHandleDecoder):
-    # Reuse only fixture setup, not inherited native finalizer tests.
-    test_operation_only_read_uses_original_carrier_and_retains_failed_history=None
-    test_false_finalized_idle_closed_and_cleanup_are_independent=None
-    test_missing_worker_failure_is_retained_without_becoming_an_accepted_session=None
-    test_recovered_physical_alias_retains_one_original_message_owner=None
-    test_closed_types_duplicates_foreign_coordinates_and_owners_refuse=None
-    test_expired_missing_and_payload_deadline_never_supply_the_original_end=None
-
+class PriorFinalizerDecoder(unittest.TestCase):
     def setUp(self):
-        super().setUp()
-        self.action=copy.deepcopy(self.value['current_run']['original_action'])
-        self.envelope['context'].update(step_id=handles.DISPOSE_STEP,attempt_id='7'*32,operation_key='dispose-original')
-        self.envelope['caller_deadline']['scope']['context']=copy.deepcopy(self.envelope['context'])
-        current=copy.deepcopy(self.value['current_run']);current['original_action'].update(
-            step_id=handles.DISPOSE_STEP,attempt_id='7'*32)
+        clock=patch.object(runtime,'time',SimpleNamespace(monotonic=lambda:10.,monotonic_ns=lambda:10_000_000_000))
+        clock.start();self.addCleanup(clock.stop)
+        context={'run_id':'a'*32,'job_id':handles.JOB,'step_id':handles.DISPOSE_STEP,'iteration':1,
+            'attempt_id':'7'*32,'attempt':1,'generation':2,'operation_key':'dispose-original'}
+        owner={'run_id':'a'*32,'generation':2}
+        self.envelope={'protocol':'action-v1','phase':'execute','context':context,'runtime_owner':owner,
+            'task_state':{'socket':'/engine-task-state/rpc.sock','token':'f'*64},'input':{}}
+        self.end=11_000_000_000
+        self.envelope['caller_deadline']={'version':1,'clock':'linux-clock-monotonic-v1','end_ns':self.end,
+            'scope':{'phase':'execute','context':copy.deepcopy(context),'runtime_owner':copy.deepcopy(owner)}}
+        self.original={'root_run_id':'a'*32,'native_plan_identity':'1'*64,
+            'package':{'workflow':handles.ROOT},'provenance':{'request_id':'original'}}
+        current={'version':1,'phase':'execute','runtime_owner':owner,
+            'original_action':{'workflow':handles.ROOT,**{k:v for k,v in context.items() if k!='operation_key'}},
+            **self.original}
+        self.action={'workflow':handles.ROOT,'run_id':'a'*32,'job_id':handles.JOB,'step_id':handles.STEP,
+            'iteration':1,'attempt_id':'b'*32,'attempt':1,'generation':2}
+        historical={**copy.deepcopy(current),'original_action':self.action}
+        message={'message_id':'c'*32,'sequence':1,'generation':1,'status':'succeeded',
+            'session_fingerprint':'2'*64,'result_sha256':'3'*64,'terminal':True,'cleanup_confirmed':True}
+        handle={'run_id':'d'*32,'workflow':handles.STAGE,'job':'native','step':'stage','iteration':1,
+            'attempt_id':'e'*32,'attempt_status':'succeeded','message_owner_attempt_id':'e'*32,'attempt':1,
+            'agent':'agent_'+'4'*32,'worker_present':True,'closed':True,'messages':[message]}
+        self.value={'version':1,'kind':'helper-native-handles-v1','execution_authority':'none','current_run':historical,
+            'scope_digest':'5'*64,'capture_identity':'6'*64,'finalized':True,'handles':[handle]}
         self.prior={'version':1,'kind':'helper-prior-finalizer-v1','execution_authority':'none',
-            'current_run':current,'finalizer_action':self.action,'native_handles':self.value}
+            'current_run':copy.deepcopy(current),'finalizer_action':copy.deepcopy(self.action),'native_handles':self.value}
 
     def read(self,value=None):
         return prior.decode(self.prior if value is None else value,self.envelope,self.original)
@@ -31,6 +44,7 @@ class PriorFinalizerDecoder(NativeHandleDecoder):
     def test_current_disposal_and_historical_finalizer_are_separate_operation_only_read(self):
         before=copy.deepcopy(self.envelope)
         def rpc(descriptor,query,deadline):
+            self.assertEqual(descriptor,self.envelope['task_state'])
             self.assertEqual(query,{'operation':'get_current_prior_finalizer_v1'})
             self.assertLessEqual(deadline*1e9,self.end)
             return self.prior
@@ -41,6 +55,7 @@ class PriorFinalizerDecoder(NativeHandleDecoder):
         self.assertNotEqual(self.prior['current_run']['original_action'],self.action)
 
     def test_unknown_scope_action_authority_owner_cleanup_and_alias_refuse(self):
+        self.read()
         changes=[lambda v:v.update(version=True),lambda v:v.update(root='caller'),
             lambda v:v.update(execution_authority='close'),lambda v:v['current_run']['original_action'].update(step_id=handles.STEP),
             lambda v:v['finalizer_action'].update(iteration=2),lambda v:v['finalizer_action'].update(generation=3),

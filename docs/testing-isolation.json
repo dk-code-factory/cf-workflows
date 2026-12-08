@@ -736,7 +736,7 @@
     {
       "module": "test_issue_finalization_commit",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_finalizer_original_source",
@@ -767,7 +767,7 @@
     {
       "module": "test_issue_prior_finalizer",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_public_execution",
@@ -1029,7 +1029,8 @@
     {
       "module": "test_plan_admission_engine",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The sole ordinary integration verifies Git archive fingerprinting against actual bytes, file modes, missing and extra paths, dirty checkout independence, and build-time source mutation. The external recorded-CLI component is already opt-in and remains separate."
     },
     {
       "module": "test_pr_alternatives_public",
@@ -1219,7 +1220,7 @@
     {
       "module": "test_repository_drafting_journal",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_lifecycle",
@@ -1290,7 +1291,7 @@
     {
       "module": "test_retained_sdk_epoch",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_selected_result",
@@ -1492,7 +1493,7 @@
     {
       "module": "test_snapshot_request_entry_evidence",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_splitting",

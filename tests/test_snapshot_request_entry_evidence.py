@@ -52,23 +52,6 @@ class SnapshotRequestEntryEvidence(unittest.TestCase):
                     'ledger': original.fixture.digest(b'snapshot-only') + '.sqlite',
                     'proof': 'owned snapshot_request input; no completed prepare/plan/downstream creation promise'}])
 
-    def test_payload_shape_and_entry_type_refusals(self):
-        injuries = ({'entry': 'dk-ci'}, {}, [],
-            {'request': None, 'entry': 'dk-ci'},
-            {'request': 'REFERENCE', 'entry': None},
-            {'request': 'REFERENCE', 'entry': 1},
-            {'request': 'REFERENCE', 'entry': True},
-            {'request': 'REFERENCE', 'entry': []},
-            {'request': 'REFERENCE', 'entry': {}},
-            {'request': 'REFERENCE', 'entry': 'dk-ci', 'extra': True})
-        for injury in injuries:
-            with self.subTest(injury=injury), tempfile.TemporaryDirectory() as directory:
-                component, value = self.fixture(directory, entry='dk-ci')
-                payload = {key: value['reference'] if item == 'REFERENCE' else item
-                           for key, item in injury.items()} if isinstance(injury, dict) else injury
-                self.replace_payload(value, payload)
-                with self.assertRaisesRegex(ValueError, 'snapshot request requires its literal owned request reference'):
-                    self.capture(component, value)
 
     def test_retained_ci_request_and_two_field_payload_capture(self):
         # Fixed, non-secret request bytes from the failed E613 fixture. Re-run
@@ -95,14 +78,13 @@ class SnapshotRequestEntryEvidence(unittest.TestCase):
                 request['logical_run'])
 
     def test_foreign_and_malformed_literal_references_refuse(self):
-        for reference in ('/tmp/requests/' + 'a' * 64 + '.json',
-                'requests/../' + 'a' * 64 + '.json', 'requests/not-a-digest.json',
-                'artifacts/' + 'a' * 64 + '.json', 'requests/' + 'a' * 64 + '.json'):
-            with self.subTest(reference=reference), tempfile.TemporaryDirectory() as directory:
-                component, value = self.fixture(directory, entry='dk-ci')
-                self.replace_payload(value, {'request': reference, 'entry': 'dk-ci'})
-                with self.assertRaises((ValueError, FileNotFoundError)):
-                    self.capture(component, value)
+        # Grammar permutations live in direct action_producers unit tests.
+        # A well-formed absent reference must still fail actual owned acquisition.
+        with tempfile.TemporaryDirectory() as directory:
+            component, value = self.fixture(directory, entry='dk-ci')
+            self.replace_payload(value, {'request': 'requests/' + 'a' * 64 + '.json', 'entry': 'dk-ci'})
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                self.capture(component, value)
 
     def test_optional_entry_does_not_relax_canonical_request_hash(self):
         with tempfile.TemporaryDirectory() as directory:
