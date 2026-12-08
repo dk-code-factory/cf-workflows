@@ -90,18 +90,35 @@ class Catalog(unittest.TestCase):
                 self.assertFalse(entry['requires_engine'])
 
     def test_cli_json_is_only_a_plan_and_unknown_piece_fails(self):
-        command = [sys.executable, '-B', str(catalog.ROOT / 'scripts/test_piece_catalog.py')]
-        good = subprocess.run(command + ['--piece', 'package-descriptor', '--json'],
-                              capture_output=True, text=True, timeout=10)
-        self.assertEqual(good.returncode, 0, good.stderr)
-        plan = json.loads(good.stdout)
-        self.assertEqual(plan['schema_version'], 1)
-        self.assertEqual([p['id'] for p in plan['pieces']], ['package-descriptor'])
-        self.assertNotIn('results', plan)
-        bad = subprocess.run(command + ['--piece', 'does-not-exist', '--json'],
-                             capture_output=True, text=True, timeout=10)
-        self.assertEqual(bad.returncode, 2)
-        self.assertIn('unknown piece', bad.stderr)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            scripts = root / 'scripts'; scripts.mkdir()
+            tests = root / 'tests'; tests.mkdir()
+            # The CLI derives its source root from __file__; --catalog selects
+            # only the catalog. Copy the exact entry point beside a tiny source
+            # tree so both real child processes validate that tree.
+            script = scripts / 'test_piece_catalog.py'
+            script.write_bytes((catalog.ROOT / 'scripts/test_piece_catalog.py').read_bytes())
+            (tests / 'test_sample.py').write_text(
+                "raise AssertionError('planning must not import tests')\n"
+                'import unittest\nclass Case(unittest.TestCase):\n'
+                " def test_one(self): raise AssertionError('planning must not run tests')\n")
+            (tests / 'unit-tests.json').write_text(json.dumps(
+                {'schema_version': 1, 'tests': ['test_sample.Case.test_one']}))
+            target = root / 'cli-pieces.json'
+            selected = piece(name='package-descriptor')
+            target.write_text(json.dumps(document(selected)))
+            command = [sys.executable, '-B', str(script), '--catalog', str(target)]
+            good = subprocess.run(command + ['--piece', 'package-descriptor', '--json'],
+                                  capture_output=True, text=True, timeout=10)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            plan = json.loads(good.stdout)
+            self.assertEqual(plan, {'schema_version': 1, 'pieces': [selected]})
+            self.assertNotIn('results', plan)
+            bad = subprocess.run(command + ['--piece', 'does-not-exist', '--json'],
+                                 capture_output=True, text=True, timeout=10)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn('unknown piece', bad.stderr)
 
     def test_indexed_load_rechecks_sources_and_preserves_coverage_failures(self):
         with tempfile.TemporaryDirectory() as temp:
