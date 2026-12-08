@@ -18,7 +18,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -274,32 +273,6 @@ class Preset(Fixture):
                                  (drafting.ENTRIES[name]['adapter'], 'leaf', None))
                 self.assertFalse(any(value['effective'] for value in admitted['snapshot']['permissions'].values()))
 
-    def test_presets_options_and_authority_cannot_expand(self):
-        cases = [
-            ('dk-commit-message', {'authorizations': {'push': GRANTS['push']}}, None, None, 'request.authorizations'),
-            ('dk-pr-description', {'authorizations': {'create_issue': GRANTS['create_issue']}}, None, None,
-             'request.authorizations'),
-            ('dk-issue', {'authorizations': {'edit_pr': GRANTS['edit_pr']}}, None, None, 'request.authorizations'),
-            ('dk-pr-description', {'repository': REPOSITORY, 'pr': None}, None, None, 'request.pr'),
-            ('dk-issue', {}, {'options': {'tasks': ['describe-pr']}}, None, 'invocation'),
-            ('dk-issue', {}, {'permissions': {'create_issue': True}}, None, 'invocation'),
-            ('dk-issue', {}, None, {'labels': 'bug'}, 'options.labels'),
-            ('dk-issue', {}, None, {'template': '../outside.md'}, 'options.template'),
-            ('dk-pr-description', {}, None, {'update_title': 'no'}, 'options.update_title'),
-            ('dk-commit-message', {}, None, {'subject_target_length': 0}, 'options.subject_target_length'),
-            ('dk-commit-message', {}, None, {'commit': True}, 'options.commit'),
-        ]
-        for name, request, invocation, options, path in cases:
-            with self.subTest(name=name, path=path):
-                body = {'pr': PR, 'instructions': 'x', **request}
-                if body.get('pr') is None:
-                    body.pop('pr')
-                rejected = drafting.preflight(name, request=body, configuration=self.configuration(),
-                                              deployment=self.deployment, repository=self.repo,
-                                              transport=self.transport(), invocation=invocation, options=options)
-                self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))
-                self.calls()
-
     def test_authorization_needs_the_configured_permission(self):
         rejected = self.admit('dk-issue', target={'repository': REPOSITORY}, authorize=('create_issue',),
                               permissions=())
@@ -367,12 +340,6 @@ class Description(Fixture):
                                 session(output(body=body, template='.github/pull_request_template.md')))
         self.assertEqual((fabricated['status'], fabricated['error']['path']), ('blocked', 'body'))
         self.assertIn('validation', fabricated['error']['message'])
-        omitted = self.draft('dk-pr-description', admitted, ledger, session(output(
-            body='## Summary\n\nRetry each upload up to three times.\n', template='.github/pull_request_template.md',
-            omitted=[{'section': 'Testing', 'reason': 'No validation evidence was supplied.'}])))
-        self.assertEqual(omitted['status'], 'drafted', omitted)
-        self.assertEqual(self.engine.sessions, Counter({'dk-pr-description': 2}))
-        self.assertEqual(self.fake.tasks[0]['claim'], fabricated['claim'] + '-r1')
         # With actual validation evidence the section is supported.
         ran = {'id': 'unit', 'kind': 'validation', 'text': 'python3 -m unittest passed at ' + self.head_sha}
         cited = self.draft('dk-pr-description', admitted, ledger, session(output(
@@ -380,33 +347,6 @@ class Description(Fixture):
             template='.github/pull_request_template.md',
             claims=[{'text': 'Unit tests pass.', 'sources': ['validation:unit']}])), facts=[ran])
         self.assertEqual(cited['status'], 'drafted', cited)
-        missing = self.draft('dk-pr-description', admitted, ledger, session(output(body='Retry uploads.\n',
-                             template='.github/pull_request_template.md')), facts=[ran, OUTAGE])
-        self.assertEqual((missing['status'], missing['error']['path']), ('blocked', 'body'))
-
-    def test_disabled_fields_quoted_wording_and_decisions_are_preserved(self):
-        decided = 'Context.\n\n## Decisions\n\n- Keep three attempts. <!-- cf-workflows:decision attempts -->\n'
-        self.github.ev['metadata']['body'] = decided
-        admitted = self.admit('dk-pr-description', 'Describe it and keep the phrase "three attempts at most".',
-                              options={'update_title': False})
-        ledger = self.ledger(admitted)
-        body = DESCRIPTION_BODY.replace('up to three times', 'three attempts at most')
-        titled = self.draft('dk-pr-description', admitted, ledger, session(output(body=body)))
-        self.assertEqual((titled['status'], titled['error']['path']), ('blocked', 'title'))
-        dropped = self.draft('dk-pr-description', admitted, ledger, session(output(None, body)))
-        self.assertEqual((dropped['status'], dropped['error']['path']), ('blocked', 'body'))
-        self.assertIn('Decisions', dropped['error']['message'])
-        kept = body + '\n## Decisions\n\n- Keep three attempts. <!-- cf-workflows:decision attempts -->\n'
-        admitted = self.admit('dk-pr-description', 'Describe it; keep the phrase "three attempts at most".',
-                              options={'update_title': False})
-        ledger = self.ledger(admitted)
-        reworded = self.draft('dk-pr-description', admitted, ledger, session(output(
-            None, kept.replace('three attempts at most', 'at most three attempts'))))
-        self.assertEqual((reworded['status'], reworded['error']['path']), ('blocked', 'constraints'))
-        accepted = self.draft('dk-pr-description', admitted, ledger, session(output(None, kept)))
-        self.assertEqual(accepted['status'], 'drafted', accepted)
-        self.assertEqual((accepted['draft']['title'], accepted['draft']['body']), ('WIP', kept))
-        self.assertEqual(self.engine.sessions, Counter({'dk-pr-description': 4}))
 
     def test_authorized_update_reconciles_lost_responses_and_never_duplicates(self):
         admitted = self.admit('dk-pr-description', authorize=('edit_pr',))
@@ -497,68 +437,6 @@ class Description(Fixture):
         self.calls()
 
 
-class Unsupported(Fixture):
-    """Every unsupported claim rejects before it can be recorded or published."""
-
-    def evidence(self, **inputs):
-        admitted = self.admit('dk-pr-description', 'Describe it.')
-        governing = drafting.effective('dk-pr-description', admitted)
-        evidence = drafting.collect('dk-pr-description', admitted, repository=self.repo,
-                                    capture=self.github.capture(None), **inputs)
-        return evidence, governing
-
-    def test_fabricated_references_links_and_attribution_reject(self):
-        evidence, governing = self.evidence(issues=[{'number': 3, 'title': 'Uploads fail', 'body': 'Flaky, see o/r#12.',
-                                                     'url': 'https://github.com/o/r/issues/3'}])
-        cases = {
-            'unknown issue': 'See #99 for context.',
-            'closing an unlinked issue': 'Fixes #7.',
-            'unknown issue URL': 'See https://github.com/o/r/issues/42.',
-            'branch code link': 'See https://github.com/o/r/blob/main/src/upload.py#L2.',
-            'path and line': 'See src/upload.py:2.',
-            'tool banner': 'Generated with an assistant.',
-            'template comment': '<!-- How was this tested? -->',
-            'closing between stray backticks': 'Use ` here.\n\nFixes #7.\n\nAnd ` there.',
-            'closing an unlinked GH- issue': 'Closes GH-7.',
-            'unknown qualified issue': 'Fixes o/r#8.',
-            'prefix of a named qualified issue': 'See o/r#1.',
-            'closing a qualified linked issue': 'Fixes o/r#3.',
-            'closing an issue URL': 'Fixes https://github.com/o/r/issues/3.',
-        }
-        for name, sentence in cases.items():
-            with self.subTest(name):
-                body = DESCRIPTION_BODY + '\n' + sentence + '\n'
-                with self.assertRaises(drafting.Blocked) as caught:
-                    drafting.check_result('dk-pr-description', output(body=body), evidence, governing)
-                self.assertEqual(caught.exception.path, 'body')
-        pinned = (DESCRIPTION_BODY + f'\nFixes #3 and GH-3. See o/r#12, https://github.com/o/r/issues/3 and '
-                  f'https://github.com/o/r/blob/{self.head_sha}/src/upload.py#L2.\n')
-        accepted = drafting.check_result('dk-pr-description', output(body=pinned), evidence, governing)
-        self.assertEqual(accepted['draft']['body'], pinned)
-        unknown = output(claims=[{'text': 'Benchmarks improved.', 'sources': ['benchmark']}])
-        with self.assertRaises(admission.AdmissionError):
-            drafting.check_result('dk-pr-description', unknown, evidence, governing)
-
-    def test_long_padded_heading_lines_parse_in_linear_time(self):
-        started = time.monotonic()
-        self.assertEqual(drafting.headings('## Summary ##\n# a' + ' \t' * 5000 + 'x\n### C# ###  '),
-                         ['Summary', 'a' + ' \t' * 5000 + 'x', 'C#'])
-        self.assertLess(time.monotonic() - started, 1)
-
-    def test_huge_digit_runs_in_evidence_are_not_references(self):
-        evidence, _ = self.evidence(issues=[{'number': 3, 'title': 'Uploads fail', 'body': 'See #' + '1' * 5000,
-                                             'url': 'https://github.com/o/r/issues/3'}])
-        self.assertNotIn(int('1' * 16), evidence['references'])
-        self.assertIn(3, evidence['references'])
-
-    def test_the_author_s_existing_sections_are_not_fabrication(self):
-        self.github.ev['metadata']['body'] = 'Context.\n\n## Testing\n\nRan the uploader by hand.\n'
-        evidence, governing = self.evidence()
-        body = DESCRIPTION_BODY + '\n## Testing\n\nRan the uploader by hand.\n'
-        self.assertEqual(drafting.check_result('dk-pr-description', output(body=body), evidence,
-                                               governing)['draft']['body'], body)
-
-
 # -- dk-commit-message -------------------------------------------------------------------------------
 
 class CommitMessage(Fixture):
@@ -586,7 +464,8 @@ class CommitMessage(Fixture):
     def test_draft_accounts_for_every_change_and_changes_no_git_state(self):
         before = self.state()
         admitted, ledger = self.admitted()
-        report = self.draft('dk-commit-message', admitted, ledger, session(message()))
+        policy = 'Use one descriptive subject line; length is not limited.'
+        report = self.draft('dk-commit-message', admitted, ledger, session(message()), policy=policy)
         self.assertEqual(report['status'], 'drafted', report)
         self.assertEqual(self.state(), before)
         [task] = self.fake.tasks
@@ -597,10 +476,11 @@ class CommitMessage(Fixture):
         self.assertIn('+    assert True', sources['diff:unstaged']['text'])
         self.assertEqual(sources['untracked']['text'], 'notes.txt')
         self.assertIn('Add upload test', sources['history']['text'])
+        self.assertEqual(sources['policy']['text'], policy)
         self.assertEqual(drafting.handoff(report)['scope']['excluded'],
                          [{'path': 'notes.txt', 'reason': 'Unrelated notes.'}])
         self.assertEqual(drafting.propose('dk-commit-message', admitted, report)['status'], 'not_published')
-        reused = self.draft('dk-commit-message', admitted, ledger)
+        reused = self.draft('dk-commit-message', admitted, ledger, policy=policy)
         self.assertFalse(reused['session'])
         self.calls()
         self.assertEqual(self.state(), before)
@@ -646,51 +526,6 @@ class CommitMessage(Fixture):
         changes = drafting.local_changes(self.repo)
         self.assertIn('caf\ufffd.txt', changes['untracked'])
         self.assertIn('caf\ufffd.txt', changes['paths'])
-
-    def test_unsupported_messages_reject(self):
-        long = 'Retry transient upload failures in the uploader so flaky networks stop failing every release'
-        cases = {
-            'unaccounted path': message(excluded=()),
-            'invented path': message(included=('src/upload.py', 'tests/test_upload.py', 'docs/x.md')),
-            'long subject': message(long + '\n'),
-            'tool co-author': message('Retry uploads\n\nCo-authored-by: Claude <noreply@anthropic.com>\n'),
-            'other signer': message('Retry uploads\n\nSigned-off-by: Eve <eve@example.invalid>\n'),
-            'unsupported testing': message('Retry uploads\n\nTested: make test passes.\n'),
-            'unknown issue': message('Retry uploads\n\nRefs #12.\n'),
-        }
-        for name, result in cases.items():
-            with self.subTest(name):
-                admitted, ledger = self.admitted(f'Draft a commit message ({name}).')
-                report = self.draft('dk-commit-message', admitted, ledger, session(result))
-                self.assertEqual(report['status'], 'blocked', (name, report))
-        admitted, ledger = self.admitted('Draft a signed commit message.')
-        signed = self.draft('dk-commit-message', admitted, ledger, session(message(
-            'Retry uploads\n\nSigned-off-by: Ada Lovelace <ada@example.invalid>\n')))
-        self.assertEqual(signed['status'], 'drafted', signed)
-
-    def test_policy_replaces_fallbacks_and_validation_needs_evidence(self):
-        long = 'Retry transient upload failures in the uploader so flaky networks stop failing every release'
-        admitted, ledger = self.admitted()
-        policy = 'Use one descriptive subject line; length is not limited.'
-        report = self.draft('dk-commit-message', admitted, ledger, session(message(long + '\n')), policy=policy)
-        self.assertEqual(report['status'], 'drafted', report)
-        self.assertIn('policy', {item['id'] for item in self.fake.tasks[0]['context']['sources']})
-        ran = {'id': 'make', 'kind': 'validation', 'text': 'make test passed with the staged changes.'}
-        tested = self.draft('dk-commit-message', admitted, ledger, session(message(
-            'Retry uploads\n\nTested: make test passes.\n',
-            claims=[{'text': 'make test passes.', 'sources': ['validation:make']}])), facts=[ran])
-        self.assertEqual(tested['status'], 'drafted', tested)
-        self.assertEqual(self.engine.sessions, Counter({'dk-commit-message': 2}))
-
-    def test_a_conventional_test_subject_is_not_a_validation_section(self):
-        admitted, ledger = self.admitted()
-        report = self.draft('dk-commit-message', admitted, ledger, session(message(
-            'test: cover upload retries\n\nUploads retry up to three times before failing.\n')))
-        self.assertEqual(report['status'], 'drafted', report)
-        admitted, ledger = self.admitted('Draft a commit message (body label).')
-        body = self.draft('dk-commit-message', admitted, ledger, session(message(
-            'test: cover upload retries\n\nTested: make test passes.\n')))
-        self.assertEqual(body['status'], 'blocked', body)
 
     def test_lost_session_response_reconciles_by_claim(self):
         admitted, ledger = self.admitted()
@@ -773,8 +608,6 @@ class Issue(Fixture):
                                 template='.github/ISSUE_TEMPLATE/bug.yml')), facts=[OUTAGE])
         self.assertEqual((fabricated['status'], fabricated['error']['path']), ('blocked', 'body'))
         self.assertIn('reproduction', fabricated['error']['message'])
-        fallback = self.draft('dk-issue', admitted, ledger, session(issue()), facts=[OUTAGE])
-        self.assertEqual((fallback['status'], fallback['error']['path']), ('blocked', 'template'))
         observed = {'id': 'steps', 'kind': 'reproduction', 'text': '1. Disable the network for one second.'}
         report = self.draft('dk-issue', admitted, ledger, session(issue(
             body=steps, template='.github/ISSUE_TEMPLATE/bug.yml',
@@ -938,7 +771,7 @@ class Issue(Fixture):
 
 
 class IssuePublication(Fixture):
-    """The shared publisher's issue kinds at unit level."""
+    """Issue publisher/provider/ledger integration; field rules are isolated."""
 
     def world(self, permissions=('create_issue', 'edit_issue')):
         root = self.base / 'unit'
@@ -956,21 +789,12 @@ class IssuePublication(Fixture):
         return {'id': 'unit-' + kind, 'kind': kind, 'payload': body, 'sources': ['accepted:x']}
 
     def test_payloads_permissions_and_repository_plans_are_bounded(self):
+        # Exhaustive schema and permission cases live in the isolated rules.
+        # Keep the real publisher/provider/ledger join and its no-effect result.
         publisher = self.world()
-        for proposal, message in (
-                (self.proposal(extra=1), 'exactly'),
-                (self.proposal(title='Two\nlines'), 'one bounded line'),
-                (self.proposal(assignees=['not a login']), 'assignee'),
-                (self.proposal(labels=['bug', 'bug']), 'distinct'),
-                ({**self.proposal(), 'head': 'a' * 40}, 'not a PR head'),
-                (self.proposal('edit_issue'), 'number'),
-                ({'id': 'x', 'kind': 'edit_pr', 'head': 'a' * 40, 'target': 'b' * 40, 'payload': {'body': 'x'},
-                  'sources': ['accepted:x']}, 'authorization required'),
-                (self.proposal(labels=['missing']), 'labels unavailable')):
-            with self.subTest(message), self.assertRaisesRegex(PublicationError, message):
-                publisher.prepare(proposal)
-        with self.assertRaisesRegex(PublicationError, 'permission forbids'):
-            self.world(permissions=()).prepare(self.proposal())
+        with self.assertRaisesRegex(PublicationError, 'labels unavailable'):
+            publisher.prepare(self.proposal(labels=['missing']))
+        self.assertEqual(publisher.ledger.db.execute('SELECT count(*) FROM publication_intents').fetchone()[0], 0)
         self.assertEqual(self.writes(), [])
 
     def test_two_intents_never_settle_on_one_created_issue(self):

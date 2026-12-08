@@ -147,6 +147,21 @@ and the connection between these rules and the workflow. Keep representative
 failure-propagation checks there; additional field permutations belong with the
 isolated rule tests. Changing a tier label alone does not remove fixture cost.
 
+Engine scheduling, native session lifecycle and generic engine recovery belong
+to agent-workflow. Test this package's request mapping and interpretation of
+engine responses through narrow ports. Actual engine execution belongs in the
+explicit component and E2E selections.
+
+Build unit inputs as explicit in-memory values at the production rule's read
+boundary. Do not obtain them by running an accepted workflow, staging a package
+or importing an integration fixture. Keep the real validator, parser and policy
+decision; replace only the reader, command or result port. Test counter and
+deadline decisions with retained values and a controlled clock, and reserve real
+database tests for persistence, atomicity and restart behavior. The admission,
+semantic, drafting and checklist-history rule modules demonstrate this split.
+Unit checks can be verified with file access, subprocesses, sockets and SQLite
+connections forbidden during execution, after importing their code dependencies.
+
 New engine-free methods default to integration. To classify one as unit, add
 its exact concrete ID to the inventory and update its catalog piece. New methods
 on a unit class do not inherit unit status, and an inherited method with a new

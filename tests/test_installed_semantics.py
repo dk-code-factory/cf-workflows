@@ -72,22 +72,6 @@ class InstalledSemantics(Fixture):
         admitted = admission._finish(prepared, {'engine': 'fixture', 'bindings': {}, 'required': [], 'engine_required': []})
         self.assertEqual(dk_pr_fix.prepared_projection(prepared), dk_pr_fix.workflow_projection(admitted['snapshot']))
 
-    def test_reusable_controls_exclude_outer_provenance_but_retain_model_and_grants(self):
-        evidence = report()
-        scope = {name: evidence[name] for name in scoped_admission.SCOPE_FIELDS}
-        original = scoped_admission.binding(evidence, scope=scope)
-        changed = copy.deepcopy(evidence)
-        for name in (*scoped_admission.SCOPE_FIELDS, 'identity', 'config_sha256', 'sources_digest', 'inputs_digest'):
-            changed[name] = 'f' * 64
-        changed['occurrences'][0]['role_identity'] = 'e' * 64
-        newer = scoped_admission.binding(changed)
-        self.assertEqual(SemanticTransport.capability(original), SemanticTransport.capability(newer))
-        changed['occurrences'][0]['effective_controls']['model'] = 'new-model'
-        self.assertNotEqual(SemanticTransport.capability(original),
-                            SemanticTransport.capability(scoped_admission.binding(changed)))
-        changed['occurrences'][0]['effective_controls']['native_tools'] = ['Read']
-        with self.assertRaises(admission.AdmissionError):
-            scoped_admission.binding(changed)
 
     def test_reserve_reopen_uncertain_start_and_original_binding_guard(self):
         engine = EnginePort()
@@ -194,65 +178,6 @@ class InstalledSemantics(Fixture):
         self.assertEqual(set(result['reuse']['reused'].values()),
                          {accepted['assessment']['validator']['result_ref']})
 
-    def test_validator_slot_changes_only_from_verified_answer_lifecycle(self):
-        port = self.port()
-        port._validator_binding = {'exact': True}
-        task = {'provider': admission.CLAUDE_PROVIDER, 'claim': 'same-proposal', 'request_id': 'application',
-                'clarifications': [{'gate_id': 'gate-1', 'evidence_id': 'evidence-1',
-                                    'answer_id': 'answer-1', 'value': {'action': 'supplement', 'text': 'Clarified.'}}]}
-        with patch('cf_workflows.installed_semantics.validator_binding.validate_inputs', return_value={}):
-            with self.assertRaisesRegex(BindingError, 'original answered gate'):
-                port.validator_session(task)
-            keys = []
-            def session(inputs, correlation, purpose):
-                keys.append(correlation)
-                return {'purpose': purpose}, {}
-            with patch.object(port, '_semantic_session', side_effect=session), \
-                    patch.object(port, '_inspect_semantic', return_value=({'identity': 'a' * 64}, port._validator_binding)), \
-                    patch.object(port, '_send', side_effect=semantic.SessionPending('waiting', {})):
-                for number in (1, 2):
-                    answer = {**task['clarifications'][0], 'answer_id': 'answer-' + str(number)}
-                    task['clarifications'] = [answer]
-                    port._answered_gates = {(answer['gate_id'], answer['answer_id']): answer}
-                    with self.assertRaises(semantic.SessionPending):
-                        port.validator_session(task)
-            self.assertNotEqual(*keys)
-
-    def test_ready_validator_reference_survives_enclosing_status_finalization(self):
-        engine = EnginePort()
-        port = self.port(engine=engine)
-        port._validator_binding = {'exact': True}
-        pure = report()
-        task = {'provider': admission.CLAUDE_PROVIDER, 'agent': 'reader', 'claim': 'proposal',
-                'request_id': 'application', 'clarifications': []}
-        status, reads = 'running', []
-        policy = {'grant': {'mode': 'read-only', 'provider': admission.CLAUDE_PROVIDER,
-            'profile': semantic.VALIDATOR_POLICY_PROFILE, 'native_tools': []},
-            'agent': 'worker-1', 'invocation_id': 'invocation-1', 'task_attempt_id': 'attempt-1',
-            'session_fingerprint': 'f' * 64, 'formatting_tool': True}
-        def result(*, session, run_id):
-            value = {'version': 1, 'session': {'run_id': run_id, 'status': status},
-                'plan_identity': session['expected_identity'], 'ready': True,
-                'definition_sha256': pure['occurrences'][0]['definition_sha256'],
-                'model': 'reader-model', 'agent': 'worker-1', 'task_attempt_id': 'attempt-1',
-                'invocation_id': 'invocation-1', 'policy': copy.deepcopy(policy),
-                'structured': {'verdict': 'accepted', 'summary': 'Retained assessment.',
-                               'conflicts': [], 'uncertainties': [], 'resolved': []}}
-            reads.append(copy.deepcopy(value))
-            return value
-        def session(inputs, correlation, purpose):
-            return {'intent': {'inputs': inputs}, 'correlation_key': correlation, 'purpose': purpose}, {}
-        with patch('cf_workflows.installed_semantics.validator_binding.validate_inputs', return_value={}), \
-                patch.object(port, '_semantic_session', side_effect=session), \
-                patch.object(port, '_inspect_semantic', return_value=(pure, port._validator_binding)), \
-                patch.object(engine, 'session_result', side_effect=result, create=True):
-            running = port.validator_session(task)
-            status = 'succeeded'
-            succeeded = port.validator_session(task)
-        self.assertEqual(engine.starts, 1)
-        self.assertEqual(engine.lookups, 1)
-        self.assertEqual([item['session']['status'] for item in reads], ['running', 'succeeded'])
-        self.assertEqual(succeeded, running)
 
     def test_acceptance_uses_one_canonical_ledger_and_rejects_unsafe_location_before_creation(self):
         port = self.port()
@@ -269,42 +194,6 @@ class InstalledSemantics(Fixture):
             port.open_ledger()
         self.assertFalse(unsafe.exists())
 
-    def test_question_envelope_accepts_pending_boundary_without_authority(self):
-        evidence = report()
-        scope = {name: evidence[name] for name in scoped_admission.SCOPE_FIELDS}
-        evidence.update(admitted=False, pending=True, occurrences=[], boundaries=[{
-            'coordinate': 'workflows/assess-clarify.yml/jobs/clarify/steps/0', 'kind': 'external-input',
-            'identity': 'e' * 64, 'status': 'pending_execution_admission'}])
-        scoped_admission.question_binding(evidence, scope=scope, providers={'reader': admission.CLAUDE_PROVIDER})
-        for field, value in (('bound', False), ('execution_authority', 'execution'), ('selected_runtime', 'codex')):
-            candidate = {**evidence, field: value}
-            with self.subTest(field=field), self.assertRaises(admission.AdmissionError):
-                scoped_admission.question_binding(candidate, scope=scope, providers={'reader': admission.CLAUDE_PROVIDER})
-
-    def test_each_revised_proposal_reenters_exact_structural_target_admission(self):
-        gate_engine = Engine()
-        invocation = {'prompts': [{'id': 'local', 'slot': 'additional', 'text': 'Initial.'}]}
-        initial = Transport(gate_engine, [verdict('needs_clarification', uncertainties=UNCERTAIN)])
-        seen = []
-        def structural(**arguments):
-            seen.append(copy.deepcopy(arguments['invocation']))
-            return admission.admit(**arguments, transport=initial)
-        arguments = self.arguments(invocation)
-        first = semantic.admit(**arguments, transport=initial, structural_admission=structural)
-        self.assertEqual(first['preflight'], 'waiting')
-        gate_engine.answer(first['gate']['gate_id'], 'answer-1',
-                           {'action': 'replace', 'path': 'invocation.prompts[0].text', 'text': 'Revised.'})
-        second = Transport(gate_engine)
-        def deny_revision(**arguments):
-            seen.append(copy.deepcopy(arguments['invocation']))
-            if arguments['invocation']['prompts'][0]['text'] == 'Revised.':
-                return {'preflight': 'blocked', 'error': {'path': 'target.procedure', 'message': 'unsupported revision'}}
-            return admission.admit(**arguments, transport=initial)
-        result = semantic.admit(**arguments, transport=second, structural_admission=deny_revision)
-        self.assertEqual(result['preflight'], 'blocked')
-        self.assertEqual(seen[-1]['prompts'][0]['text'], 'Revised.')
-        self.assertEqual(second.calls['validator_session'], 0)
-
 
 class AdmissionProtocol(RejectedRequest):
     def envelope(self, name):
@@ -314,17 +203,14 @@ class AdmissionProtocol(RejectedRequest):
         context['request']['inputs'] = {**payload, 'kind': 'cf-workflows-admission', 'phase': 'inspect'}
         return context
 
-    def test_all_public_routes_reject_unknown_fields_and_internal_authority_inputs(self):
+
+    def test_packaged_entry_inventory_and_protocol_rejection_are_wired(self):
         from cf_workflows import package
         self.assertEqual(set(installed_admission.PROCEDURES), {s['name'] for s in package.check()['descriptor']['skills']})
-        for name in installed_admission.PROCEDURES:
-            for extra in ({'workflow_inputs': {'assignment': 'bypass'}}, {'schema_version': True},
-                          {'entry_inputs': {'policy': 'waive'}}, {'phase': 'unsupported'}):
-                with self.subTest(name=name, extra=extra):
-                    context = self.envelope(name)
-                    context['request']['inputs'].update(extra)
-                    result = installed_dispatch.dispatch(context, ClosedEngine())
-                    self.assertEqual(result['status'], 'rejected', result)
+        context = self.envelope('dk-config')
+        context['request']['inputs']['workflow_inputs'] = {'assignment': 'bypass'}
+        result = installed_dispatch.dispatch(context, ClosedEngine())
+        self.assertEqual(result['status'], 'rejected', result)
 
     def test_each_entry_retains_its_existing_local_contract_before_target_inspection(self):
         onboard_preparations, engine_calls = [], []

@@ -1733,7 +1733,8 @@
       "id": "configuration-skills-config",
       "tier": "integration",
       "selectors": [
-        "test_configuration_skills.Config"
+        "test_configuration_skills.Config",
+        "test_configuration_skills.FilesystemBoundaries.test_resource_declarations_are_bounded_to_current_target_files"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -1751,6 +1752,7 @@
       "id": "configuration-skills-onboarding",
       "tier": "integration",
       "selectors": [
+        "test_configuration_skills.FilesystemBoundaries.test_discovery_reads_only_bounded_regular_files",
         "test_configuration_skills.Onboarding"
       ],
       "timeout_seconds": 30,
@@ -1960,7 +1962,8 @@
       "id": "dk-pr-fix-alternatives-entries",
       "tier": "integration",
       "selectors": [
-        "test_dk_pr_fix_alternatives.Entries"
+        "test_dk_pr_fix_alternatives.Entries",
+        "test_dk_pr_fix_alternatives.PackageAssets"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -2426,15 +2429,6 @@
       "tier": "integration",
       "selectors": [
         "test_drafting.Preset"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "drafting-unsupported",
-      "tier": "integration",
-      "selectors": [
-        "test_drafting.Unsupported"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -3967,19 +3961,10 @@
       "requires_engine": false
     },
     {
-      "id": "skills-evidence",
-      "tier": "integration",
-      "selectors": [
-        "test_skills.Evidence"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "skills-incoming-review-coordinator",
       "tier": "integration",
       "selectors": [
-        "test_skills.IncomingReviewCoordinator"
+        "test_skills.IncomingReviewCoordinatorWiring"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -4039,15 +4024,6 @@
       "requires_engine": false
     },
     {
-      "id": "validator-binding-capabilities",
-      "tier": "integration",
-      "selectors": [
-        "test_validator_binding.Capabilities"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "validator-binding-definition",
       "tier": "integration",
       "selectors": [
@@ -4070,15 +4046,6 @@
       "tier": "integration",
       "selectors": [
         "test_validator_binding.Gates"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "validator-binding-validator-policy-contradictions",
-      "tier": "integration",
-      "selectors": [
-        "test_validator_binding.ValidatorPolicyContradictions"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -7979,37 +7946,6 @@
       "requires_engine": false
     },
     {
-      "id": "ordinary-checklist-round2-history",
-      "tier": "integration",
-      "selectors": [
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_all_historical_messages_parent_child_controls_usage_and_uncertainty_injuries_refuse",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_capture_identity_23_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_continuation_iteration_13_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_continuation_run_id_12_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_definition_identity_15_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_delivery_effort_16_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_0_operation_digest_3_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_0_prompt_sha256_5_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_dispatch_input_digest_4_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_generation_7_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_message_owner_attempt_id_2_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_selected_attempt_id_8_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_messages_1_structured_sha256_6_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_parent_iteration_9_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_parent_run_id_10_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_producer_run_id_11_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_role_14_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_uncertainty_uncertain_20_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_usage_incomplete_invocations_22_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_usage_invocations_21_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_remaining_turns_17_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_remaining_turns_18_refuses",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_historical_worker_status_19_refuses"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
       "id": "ordinary-checklist-round2-history-integration-1",
       "tier": "integration",
       "selectors": [
@@ -8060,20 +7996,9 @@
       "requires_engine": false
     },
     {
-      "id": "ordinary-checklist-round2-history-integration-6",
-      "tier": "integration",
-      "selectors": [
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round3_without_genuine_previous_producer_round1_and_expired_carrier_refuse_before_source",
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_round1_refuses_before_source"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "ordinary-checklist-round2-history-integration-7",
       "tier": "integration",
       "selectors": [
-        "test_ordinary_checklist_history.OriginalChecklistHistory.test_round2_expired_refuses_before_source",
         "test_ordinary_checklist_history.OriginalChecklistHistory.test_final_owner_source_local_mount_and_claim_change_refuse_without_report_or_budget_writes"
       ],
       "timeout_seconds": 30,
@@ -12005,6 +11930,393 @@
       "tier": "integration",
       "selectors": [
         "test_selected_revised_accepted.RevisedAccepted.test_invalid_validator_result_clears_cached_proof_without_new_session"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-admission-transportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_admission.TransportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-admission-rules-jsonrules",
+      "tier": "unit",
+      "selectors": [
+        "test_admission_rules.JSONRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-admission-rules-markdownrules",
+      "tier": "unit",
+      "selectors": [
+        "test_admission_rules.MarkdownRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-admission-rules-policyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_admission_rules.PolicyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alternatives-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alternatives-rules-options",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_rules.Options"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alternatives-rules-selectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_rules.SelectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-alternatives-rules-stagerules",
+      "tier": "unit",
+      "selectors": [
+        "test_alternatives_rules.StageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-configuration-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_configuration_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-configuration-rules-operationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_configuration_rules.OperationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-configuration-rules-preferencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_configuration_rules.PreferenceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-configuration-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_configuration_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-drafting-rules-commitmessagerules",
+      "tier": "unit",
+      "selectors": [
+        "test_drafting_rules.CommitMessageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-drafting-rules-descriptionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_drafting_rules.DescriptionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-drafting-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_drafting_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-drafting-rules-issuepublicationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_drafting_rules.IssuePublicationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-drafting-rules-issuerules",
+      "tier": "unit",
+      "selectors": [
+        "test_drafting_rules.IssueRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-plan-rules-prospectiveevidence",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_plan_rules.ProspectiveEvidence"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-semantic-rules-installedsemanticrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_semantic_rules.InstalledSemanticRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-checklist-history-originalchecklisthistory",
+      "tier": "integration",
+      "selectors": [
+        "test_ordinary_checklist_history.OriginalChecklistHistory.test_invalid_native_history_refuses_before_formatter_and_preserves_rows"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-checklist-history-rules-nativehistoryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history_rules.NativeHistoryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-checklist-history-rules-roundinputrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_checklist_history_rules.RoundInputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pending-review-rules-pendingreviews",
+      "tier": "unit",
+      "selectors": [
+        "test_pending_review_rules.PendingReviews"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pending-review-rules-transportfailures",
+      "tier": "unit",
+      "selectors": [
+        "test_pending_review_rules.TransportFailures"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pr-alternatives-rules-planrules",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_rules.PlanRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pr-alternatives-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pr-alternatives-rules-settingsrules",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_rules.SettingsRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-pr-alternatives-rules-sharedprocedure",
+      "tier": "unit",
+      "selectors": [
+        "test_pr_alternatives_rules.SharedProcedure"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prose-rules-editrules",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_rules.EditRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prose-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prose-rules-reportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_rules.ReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-prose-rules-textrules",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_rules.TextRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-semantic-rules-semanticrules",
+      "tier": "unit",
+      "selectors": [
+        "test_semantic_rules.SemanticRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-skill-rules-evidencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_skill_rules.EvidenceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-skill-rules-metadatarules",
+      "tier": "unit",
+      "selectors": [
+        "test_skill_rules.MetadataRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-skill-rules-profilerules",
+      "tier": "unit",
+      "selectors": [
+        "test_skill_rules.ProfileRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-skill-rules-sessionplanrules",
+      "tier": "unit",
+      "selectors": [
+        "test_skill_rules.SessionPlanRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-skills-incomingreviewcoordinator",
+      "tier": "unit",
+      "selectors": [
+        "test_skills.IncomingReviewCoordinator"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-validator-binding-rules-capabilities",
+      "tier": "unit",
+      "selectors": [
+        "test_validator_binding_rules.Capabilities"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-validator-binding-rules-definition",
+      "tier": "unit",
+      "selectors": [
+        "test_validator_binding_rules.Definition"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-validator-binding-rules-gates",
+      "tier": "unit",
+      "selectors": [
+        "test_validator_binding_rules.Gates"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-validator-binding-rules-validatorpolicycontradictions",
+      "tier": "unit",
+      "selectors": [
+        "test_validator_binding_rules.ValidatorPolicyContradictions"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-validator-binding-rules-validatortask",
+      "tier": "unit",
+      "selectors": [
+        "test_validator_binding_rules.ValidatorTask"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

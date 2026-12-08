@@ -1,0 +1,1517 @@
+{
+  "schema_version": 1,
+  "base_commit": "01cdd3fa",
+  "strategy": "Direct production rules with in-memory values; real persistence and boundary wiring remain integration.",
+  "suites": [
+    {
+      "module": "dk_pr_fix.test_action",
+      "original_integration_tests": 26,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_app",
+      "original_integration_tests": 42,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_capture",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_ci",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_ci_query_parser",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_core",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_prepare",
+      "original_integration_tests": 23,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_publication",
+      "original_integration_tests": 24,
+      "status": "pending"
+    },
+    {
+      "module": "dk_pr_fix.test_publishing",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_acceptance",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_acceptance_ci",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_acceptance_piece_plan",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_acceptance_receipt_reuse",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_address_parallel_compat",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_address_phase_evidence_collector",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_admission",
+      "original_integration_tests": 38,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_admission_capture_facts",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_alignment",
+      "original_integration_tests": 21,
+      "status": "pending"
+    },
+    {
+      "module": "test_alternatives",
+      "original_integration_tests": 43,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_alternatives_stage_agents",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_assessment_component",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_assignment_contract",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_audience_checkpoint_current",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_audience_current_witness",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_audience_operation_current",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_captured_helper_sources",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_cf325_fixture_boundaries",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_check_baselines",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_direct_stub_deadline",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_grant_fixture",
+      "original_integration_tests": 17,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_grant_image_prerequisite",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_grant_journal",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_grant_witness",
+      "original_integration_tests": 24,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_public_policy",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_recovery",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_registry_recovery",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_runtime_registry_capture",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_skills",
+      "original_integration_tests": 68,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_test_tiers",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_ci_witness_schedule",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_cold_outer_runner_retention",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_component_controls",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_component_engine_cache_adapter",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_configuration_binding",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_configuration_gate",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_configuration_skills",
+      "original_integration_tests": 34,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_container_component_artifacts",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_continuation_forwarding",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_controlled_runtime",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_current_ci_image",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_decisions",
+      "original_integration_tests": 29,
+      "status": "pending"
+    },
+    {
+      "module": "test_decisions_publication_restore",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_default_preflight_raw_retention",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_definition_assets",
+      "original_integration_tests": 14,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix",
+      "original_integration_tests": 57,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_alignment",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_alternatives",
+      "original_integration_tests": 17,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_dk_pr_fix_continuation",
+      "original_integration_tests": 18,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_decisions",
+      "original_integration_tests": 21,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_drafting",
+      "original_integration_tests": 24,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_linked_issues",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_pending_review",
+      "original_integration_tests": 12,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_dk_pr_fix_pending_review_helpers",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_provisional",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_publication",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_responses",
+      "original_integration_tests": 18,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_fix_splitting",
+      "original_integration_tests": 24,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_review",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_review_findings",
+      "original_integration_tests": 24,
+      "status": "pending"
+    },
+    {
+      "module": "test_dk_pr_review_profile",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_drafting",
+      "original_integration_tests": 41,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_engine_artifacts",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_feedback",
+      "original_integration_tests": 21,
+      "status": "pending"
+    },
+    {
+      "module": "test_feedback_cleanup_receipt",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_feedback_explicit_tmp",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_feedback_skills",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_first_observation_fixture_contract",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_generated_installation_recovery",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_helper_caller_deadline",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_helper_revalidation",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_initial_candidate",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_initial_reuse",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_initial_runtime",
+      "original_integration_tests": 19,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_approvers",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_ci",
+      "original_integration_tests": 33,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_component_rpc",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_configuration",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_configuration_engine",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_decisions",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_decisions_engine",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_decisions_question_restore",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_description",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_description_engine",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_dispatch",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_feedback_address",
+      "original_integration_tests": 17,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_feedback_component",
+      "original_integration_tests": 36,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_feedback_reply",
+      "original_integration_tests": 42,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_flakes",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_flakes_targets",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_helper_reuse",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_main_adapter",
+      "original_integration_tests": 27,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_manual_split_approval",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_manual_split_restore",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_minigraph_component",
+      "original_integration_tests": 34,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_onboard",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_onboard_engine",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_plans",
+      "original_integration_tests": 7,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_installed_plans_current_runtime",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_preferences_engine",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_preferences_operations",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_prose",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_publication",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_recovery",
+      "original_integration_tests": 15,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_repository_drafting",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_review",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_review_engine",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_review_fixes",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_review_post",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_scoped_reuse_component",
+      "original_integration_tests": 17,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_selected_projection",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_selected_semantics",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_selected_state",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_semantic_engine",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_semantics",
+      "original_integration_tests": 19,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_installed_session_component",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_sessions",
+      "original_integration_tests": 20,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_splitting",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_splitting_policy",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_workflow_initial_observation",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_workflow_wait",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_installed_workflows",
+      "original_integration_tests": 19,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_absence_readonly",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_absence_restore",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_alternatives_binding",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_alternatives_execution",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_alternatives_prepare",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_alternatives_recovery",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_alternatives_snapshot",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_component_recipe",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_disposition",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_disposition_protocol",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_f4_disposition_producer",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_f4_runtime_source",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_finalization",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_finalization_commit",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_finalizer_original_source",
+      "original_integration_tests": 17,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_finalizer_source",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_finalizer_transport",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_original_journal",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_original_owner",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_prior_finalizer",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_public_execution",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_uncertain_absent_fixture",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_uncertain_inventory",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_uncertain_observation",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_issue_unknown_absent_restore",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_iter_identity",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_main_fixture_reports",
+      "original_integration_tests": 31,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_capture",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_contract",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_delivery",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_materialization",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_projection",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_control_semantics",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_native_effort_definitions",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_onboard_fresh_claude_component",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_onboard_fresh_component",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_onboard_native_loss_component",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_onboard_sdk334_admission",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_action_route",
+      "original_integration_tests": 15,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_applied",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_baseline",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_baseline_applied",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_applied",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_checkpoint",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_dedup",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_history",
+      "original_integration_tests": 41,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_ordinary_checklist_join",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_replay",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_report_decoding",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_checklist_source",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_claim",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_continuation_hold",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_continuation_worker",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_descriptor_resources",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_effort_component",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_finding_fix_nochange",
+      "original_integration_tests": 19,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_fixer_recovery",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_input_capsule",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_input_capsule_component_source",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_main_controls",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_original_workflow",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_preparation",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_preparation_deadline",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_process_boundary",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_process_pin",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_read_deadline",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_ordinary_sql_deadline",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_package",
+      "original_integration_tests": 50,
+      "status": "pending"
+    },
+    {
+      "module": "test_parallel_capture",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_parallel_capture_consumers",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_parallel_ci",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_plan_admission_engine",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_pr_alternatives_public",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_preferences_update_readback",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_preferences_update_source",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_preferences_update_stock_artifacts",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_preferences_update_stock_component",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_prerequisites",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_profile_cold_raw_retention",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_prose",
+      "original_integration_tests": 34,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_prose_finalizer",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_ci_current",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_image",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_image_binding",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_image_claude_terminal_binding",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_phase_capture",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_phase_terminal",
+      "original_integration_tests": 23,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_address_runtime",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_ci_runtime",
+      "original_integration_tests": 14,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_read_runtime",
+      "original_integration_tests": 15,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_reply_full",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_entry_reply_runtime",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_feedback_terminal_preparation",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_read_codex_settled",
+      "original_integration_tests": 19,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_read_current",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_read_evidence",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_public_read_source_proof",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_publication_checkpoint_read",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_publication_skills",
+      "original_integration_tests": 32,
+      "status": "pending"
+    },
+    {
+      "module": "test_qualification",
+      "original_integration_tests": 46,
+      "status": "pending"
+    },
+    {
+      "module": "test_recovery",
+      "original_integration_tests": 66,
+      "status": "pending"
+    },
+    {
+      "module": "test_recovery_implicit_parents",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_recovery_released_source",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_release_gate",
+      "original_integration_tests": 18,
+      "status": "pending"
+    },
+    {
+      "module": "test_reply_witness_schedule",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_current_source",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_git_deadline",
+      "original_integration_tests": 1,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_inputs",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_journal",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_lifecycle",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_main_route",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_original_proof",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_prepare",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_public_execution",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_recovery",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_runtime_reports",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_drafting_staged_request",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_issue_drafting_lifecycle",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_issue_drafting_prepare",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_issue_drafting_public",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_repository_issue_drafting_recovery",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_original_ledger_result",
+      "original_integration_tests": 22,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_sdk_epoch",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_selected_result",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_source",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_source_mount",
+      "original_integration_tests": 13,
+      "status": "pending"
+    },
+    {
+      "module": "test_retained_workflow_epoch",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_reviewer_skills",
+      "original_integration_tests": 39,
+      "status": "pending"
+    },
+    {
+      "module": "test_routing",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_runtime_component_controls",
+      "original_integration_tests": 25,
+      "status": "pending"
+    },
+    {
+      "module": "test_scoped_admission",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_scoped_reuse_cleanup",
+      "original_integration_tests": 10,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_answered_supplement",
+      "original_integration_tests": 38,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_assessment_input_binding",
+      "original_integration_tests": 15,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_claim_claude_inputs",
+      "original_integration_tests": 41,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_claim_original_inputs",
+      "original_integration_tests": 23,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_cold_controls_witness",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_controls_raw_retention",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_current_applied",
+      "original_integration_tests": 22,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_current_capsule",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_current_claim",
+      "original_integration_tests": 26,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_current_inputs",
+      "original_integration_tests": 21,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_input_capsule",
+      "original_integration_tests": 22,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_inventory_paths",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_ledger_recovery",
+      "original_integration_tests": 23,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_mounted_inputs",
+      "original_integration_tests": 11,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_original_claim",
+      "original_integration_tests": 18,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_original_ledger_inputs",
+      "original_integration_tests": 38,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_original_semantic_reuse",
+      "original_integration_tests": 38,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_preparation",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_projection_association",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_relative_prefix",
+      "original_integration_tests": 9,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_revised_accepted",
+      "original_integration_tests": 46,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_session_verification",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_skill_target",
+      "original_integration_tests": 6,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_source",
+      "original_integration_tests": 4,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_stock_native_contract",
+      "original_integration_tests": 5,
+      "status": "pending"
+    },
+    {
+      "module": "test_selected_stock_native_uncertainty_contract",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_semantic",
+      "original_integration_tests": 27,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_shipped_components",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_skill_installation",
+      "original_integration_tests": 16,
+      "status": "pending"
+    },
+    {
+      "module": "test_skills",
+      "original_integration_tests": 25,
+      "status": "reviewed"
+    },
+    {
+      "module": "test_snapshot_request_entry_evidence",
+      "original_integration_tests": 8,
+      "status": "pending"
+    },
+    {
+      "module": "test_splitting",
+      "original_integration_tests": 28,
+      "status": "pending"
+    },
+    {
+      "module": "test_splitting_remote_boundary",
+      "original_integration_tests": 2,
+      "status": "pending"
+    },
+    {
+      "module": "test_supporting_public_fixture",
+      "original_integration_tests": 12,
+      "status": "pending"
+    },
+    {
+      "module": "test_test_piece_catalog",
+      "original_integration_tests": 31,
+      "status": "pending"
+    },
+    {
+      "module": "test_test_piece_runner",
+      "original_integration_tests": 39,
+      "status": "pending"
+    },
+    {
+      "module": "test_test_tier_split",
+      "original_integration_tests": 3,
+      "status": "pending"
+    },
+    {
+      "module": "test_unit_ci_shards",
+      "original_integration_tests": 7,
+      "status": "pending"
+    },
+    {
+      "module": "test_validator_binding",
+      "original_integration_tests": 25,
+      "status": "reviewed"
+    }
+  ]
+}

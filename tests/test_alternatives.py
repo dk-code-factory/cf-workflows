@@ -302,22 +302,6 @@ class Presets(Fixture):
             self.assertEqual(hashlib.sha256(prompt.encode()).hexdigest(), alternatives.STAGE_PROMPT_SHA256[stage])
         self.assertEqual(set(alternatives.STAGE_PROMPTS), set(alignment.STAGES))
 
-    def test_baseline_options_with_provenance_and_rejections(self):
-        options = entries.check_options('dk-pr-alternatives', {'selection': {'mode': 'manual'}})
-        self.assertEqual(options['selection'], {'value': {**entries.ALTERNATIVES_OPTIONS['selection'],
-                                                          'mode': 'manual'}, 'source': 'invocation'})
-        self.assertEqual(options['scoring']['source'], 'default')
-        for bad in ({'selection': {'mode': 'sometimes'}}, {'selection': {'min_score_gap': 101}},
-                    {'selection': {'enabled': 'yes'}}, {'scoring': {'profile': 'fast'}}, {'unknown': 1},
-                    {'assessment_prompt': ''}, {'selection': {'extra': 1}}, {'evaluation_prompt': ' '},
-                    {'evaluation_prompt': 'a\0b'}, {'evaluation_prompt': 'x' * (admission.MAX_TEXT + 1)}):
-            with self.assertRaises(admission.AdmissionError, msg=bad):
-                entries.check_options('dk-issue-alternatives', bad)
-        self.assertEqual(entries.check_options('dk-pr-alternatives', {'evaluation_prompt': ''})
-                         ['evaluation_prompt']['value'], '')
-        self.assertEqual(entries.check_options('dk-alternatives-review', None), {})
-        with self.assertRaises(admission.AdmissionError):
-            entries.check_options('dk-pr-review-alternatives', {'selection': {'mode': 'manual'}})
 
     def test_default_run_loads_no_skill_and_rejects_authority_expansion(self):
         result = self.pr_run('dk-pr-alternatives', branch_script())
@@ -329,17 +313,6 @@ class Presets(Fixture):
             self.assertEqual(task['instructions'], 'Compare the retry design.')
             self.assertEqual(task['stage_prompt'], alternatives.STAGE_PROMPTS[task['mode']])
         self.assertEqual((result['ready'], result['clean_review'], result['publication']), (False, False, False))
-        grant = {'post_findings': {'request_id': 'r1', 'instruction': 'Post.', 'source': 'chat'}}
-        for kwargs in ({'request': {'pr': PR, 'instructions': 'x', 'authorizations': grant}},
-                       {'invocation': {'options': {'tasks': ['review']}}},
-                       {'options': {'selection': {'mode': 'never'}}}):
-            transport = self.transport({})
-            arguments = {'request': {'pr': PR, 'instructions': 'Compare.'}, 'deployment': self.deployment,
-                         'repository': self.repo, 'transport': transport, 'target': self.target, 'head': self.head,
-                         'state': self.state, 'requirements': ISSUE, **kwargs}
-            rejected = alternatives.run('dk-pr-alternatives', **arguments)
-            self.assertEqual(rejected['status'], 'rejected', kwargs)
-            self.calls()
 
     def test_custom_prompt_options_use_the_shared_semantic_admission(self):
         result = self.pr_run('dk-pr-alternatives', branch_script(), validators=[verdict('accepted')],
@@ -402,12 +375,6 @@ class Scope(Fixture):
         again = self.issue_only(script)
         self.assertEqual(again['status'], 'complete')
         self.assertEqual(self.new_sessions(before), Counter())
-        # A pr candidate without a PR is never accepted.
-        invented = self.issue_only(whole_script(), instructions='Compare once more.')
-        self.assertEqual((invented['status'], invented['stage']), ('blocked', 'comparison:whole'))
-        self.assertIn('pr candidate', invented['error']['message'])
-        missing = self.issue_only(script, requirements=[])
-        self.assertEqual((missing['status'], missing['error']['path']), ('rejected', 'requirements'))
 
     def test_issue_only_rejection_is_retried_without_a_record(self):
         script = whole_script(kinds=('smallest', 'alternative'))
@@ -457,23 +424,6 @@ class Scope(Fixture):
         runs = sorted(path.name for path in (self.state / 'runs').iterdir())
         self.assertEqual(len(runs), 2)
         self.assertTrue(any('.whole-problem.' in name for name in runs))
-        # Each scope's inventory and comparison contract.
-        cases = [
-            ('dk-issue-alternatives', {'inventory': whole_inventory(origin='inherited')}, 'inventory'),
-            ('dk-issue-alternatives', {'inventory': whole_inventory(evidence=['git:src/retry.py'])}, 'inventory'),
-            ('dk-pr-alternatives', {'inventory': {**branch_inventory(), 'coverage': 'Only the diff.'}}, 'inventory'),
-            ('dk-pr-alternatives', {'inventory': branch_inventory(retry={'evidence': ['git:src/scheduler.py']})},
-             'inventory'),
-            ('dk-pr-alternatives', {'inventory': branch_inventory(retry={'origin': 'whole_problem'})}, 'inventory'),
-            ('dk-pr-alternatives', {'comparison:retry': comparison(('smallest', 'alternative'))}, 'comparison:retry'),
-            ('dk-pr-alternatives', {'comparison:retry': comparison(target_revision=self.head)}, 'comparison:retry'),
-        ]
-        for name, override, stage in cases:
-            self.state = self.base / ('state-' + hashlib.sha256(repr(override).encode()).hexdigest()[:8])
-            script = (whole_script() if name == 'dk-issue-alternatives' else branch_script())
-            script.update(override)
-            result = self.pr_run(name, script)
-            self.assertEqual((result['status'], result['stage']), ('blocked', stage), (name, override, result))
 
     def test_whole_problem_and_branch_records_share_one_assessment(self):
         whole = self.pr_run('dk-issue-alternatives', whole_script())
@@ -572,21 +522,11 @@ class Scope(Fixture):
 class Selection(Fixture):
     def test_automatic_mode_never_prompts_and_elapsed_time_never_chooses(self):
         close = comparison(ratings={'pr': 80, 'smallest': 85, 'alternative': 20})
-        script = branch_script(**{'comparison:retry': close, 'selection:retry': auto(None)})
+        script = branch_script(**{'comparison:retry': close, 'selection:retry': auto()})
         options = {'selection': {'mode': 'automatic'}}
-        result = self.pr_run('dk-pr-alternatives', script, options=options)
-        self.assertEqual((result['status'], result['decisions']), ('choice_pending', ['retry']))
-        self.assertEqual(self.fake.calls['open_input_gate'] + self.fake.calls['input_gates'], 0)
-        before = copy.copy(self.engine.sessions)
-        again = self.pr_run('dk-pr-alternatives', script, options=options)
-        self.assertEqual(again['status'], 'choice_pending')
-        self.assertEqual(self.new_sessions(before), Counter())
-        # A pick without the required lead settles nothing and stays pending; no later session decides it.
-        self.state = self.base / 'other'
-        script = branch_script(**{'comparison:retry': close, 'selection:retry': [auto(), auto()]})
         refused = self.pr_run('dk-pr-alternatives', script, options=options)
         self.assertEqual((refused['status'], refused['decisions']), ('choice_pending', ['retry']), refused)
-        self.assertEqual(self.engine.gates, [])
+        self.assertEqual(self.fake.calls['open_input_gate'] + self.fake.calls['input_gates'], 0)
         before = copy.copy(self.engine.sessions)
         again = self.pr_run('dk-pr-alternatives', script, options=options)
         self.assertEqual((again['status'], self.new_sessions(before)), ('choice_pending', Counter()))
@@ -682,16 +622,6 @@ class Selection(Fixture):
         self.assertEqual(self.engine.sessions['inventory'], 2)
         self.assertEqual(result['allowances']['architecture']['used'], 8)  # The rejected attempt stays reserved.
 
-    def test_manual_selection_cannot_invent_a_user_source(self):
-        script = branch_script(**{'selection:retry': [auto(None), manual(user_source='answer-invented')],
-                                  'selection:scheduler': [auto(None), manual()]})
-        options = {'selection': {'mode': 'semi-manual', 'enabled': False}}
-        self.assertEqual(self.pr_run('dk-pr-alternatives', script, options=options)['status'], 'waiting')
-        for gate in self.engine.gates:
-            self.engine.answer(gate['gate_id'], 'answer-' + gate['gate_id'], 'smallest')
-        result = self.pr_run('dk-pr-alternatives', script, options=options)
-        self.assertEqual((result['status'], result['stage']), ('blocked', 'selection:retry'))
-        self.assertEqual(result['error']['path'], 'selection.user_source')
 
 
 # -- Settled analysis, current alignment and explicit fresh comparison -------------------------------------
@@ -786,26 +716,7 @@ class Boundary(Fixture):
         self.assertEqual(self.pr_run('dk-pr-alternatives', branch_script())['status'], 'complete')
         self.assertEqual(self.new_sessions(before), Counter())
 
-    def test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison(self):
-        for request, instructions in ((direct('a1', origin='agent'), None),
-                                      (direct('a2', skill='cf-workflows:dk-pr-alternatives'), None),
-                                      ({**direct('a3'), 'extra': 1}, None),
-                                      (direct('a4'), 'A different instruction.')):
-            result = self.manual(request, {}, instructions=instructions)
-            self.assertEqual(result['status'], 'rejected', request)
-            self.calls()
-        composed = alternatives.manual_review(
-            request={'pr': PR, 'instructions': 'Compare.'}, direct=direct('a5', 'Compare.'),
-            deployment=self.deployment, repository=self.repo, transport=self.transport({}), target=self.target,
-            head=self.head, state=self.state, caller='cf-workflows:dk-pr-review')
-        self.assertEqual((composed['status'], composed['error']['path']), ('rejected', 'caller'))
-        self.calls()
 
-    def test_a_malformed_direct_request_field_is_rejected_not_raised(self):
-        for request in (direct(''), {**direct('a6'), 'id': 7}, {**direct('a7'), 'source': 'nul\0'}):
-            result = self.manual(request, {}, instructions='Compare the retry design again.')
-            self.assertEqual((result['status'], result['error']['path']), ('rejected', 'direct'), request)
-            self.calls()
 
     def test_an_unreadable_branch_path_is_rejected_not_raised(self):
         (self.repo / os.fsdecode(b'caf\xe9.txt')).write_text('x\n')
@@ -925,13 +836,6 @@ class Composition(Fixture):
         self.assertEqual((released['status'], released['handoff']['required_changes']), ('complete', CHANGES))
         self.assertEqual(self.new_sessions(before), Counter({'alignment': 1}))
 
-    def test_coordinators_compose_only_their_scope(self):
-        for name, caller in (('dk-issue-alternatives', 'cf-workflows:dk-pr-review'),
-                             ('dk-pr-alternatives', 'cf-workflows:dk-pr-fix'),
-                             ('dk-pr-alternatives', 'cf-workflows:dk-pr-iter')):
-            result = self.pr_run(name, {}, caller=caller)
-            self.assertEqual((result['status'], result['error']['path']), ('rejected', 'caller'))
-            self.calls()
 
 
 # -- Saved entry options ----------------------------------------------------------------------------------
@@ -957,23 +861,6 @@ class SavedOptions(Fixture):
             scope('mine', 'personal', 'me', **{'dk-issue-alternatives': {'selection': {'mode': 'manual'}}}),
             scope('elsewhere', 'repository', 'github.com/other/repo',
                   **{'dk-pr-alternatives': {'selection': {'mode': 'manual'}}}))
-        request = admission.resolve_request({'pr': PR, 'instructions': 'x'})
-        layers = configuration.entry_options(saved, 'dk-pr-alternatives', request)
-        self.assertEqual([(source, where) for source, where, _ in layers], [
-            ('repository:repo', 'configuration.scopes[0].entries.dk-pr-alternatives'),
-            ('pr:this-pr', 'configuration.scopes[1].entries.dk-pr-alternatives')])
-        checked = entries.check_options('dk-pr-alternatives', {'selection': {'enabled': False}}, layers)
-        self.assertEqual(checked['selection']['value'], {**entries.ALTERNATIVES_OPTIONS['selection'], 'mode': 'automatic',
-                                                         'min_score_gap': 5, 'enabled': False})
-        self.assertEqual((checked['selection']['source'], checked['selection']['sources']), ('invocation', {
-            'selection.enabled': 'invocation', 'selection.min_score_gap': 'pr:this-pr',
-            'selection.mode': 'repository:repo'}))
-        self.assertEqual(checked['scoring'], {'value': entries.ALTERNATIVES_OPTIONS['scoring'], 'source': 'default'})
-        # An empty nested object sets nothing and keeps the lower layer's source.
-        empty = entries.check_options('dk-pr-alternatives', {'selection': {}, 'scoring': {}}, layers[:1])
-        self.assertEqual((empty['selection']['value']['mode'], empty['selection']['source']),
-                         ('automatic', 'repository:repo'))
-        self.assertEqual(empty['scoring'], {'value': entries.ALTERNATIVES_OPTIONS['scoring'], 'source': 'default'})
         # The saved automatic mode governs the run: a close pick stays pending and nothing asks the user.
         close = comparison(ratings={'pr': 80, 'smallest': 85, 'alternative': 20})
         result = self.pr_run('dk-pr-alternatives', branch_script(**{'comparison:retry': close,
@@ -992,9 +879,6 @@ class SavedOptions(Fixture):
                               options={'selection': {'mode': 'semi-manual'}})
         self.assertEqual(invoked['status'], 'complete', invoked)
         self.assertEqual(self.fake.calls['input_gates'], 2)
-        issue = entries.check_options('dk-issue-alternatives', None, configuration.entry_options(
-            saved, 'dk-issue-alternatives', request))
-        self.assertEqual((issue['selection']['value']['mode'], issue['selection']['source']), ('manual', 'personal:mine'))
         # The compatibility entry passes them as its delegate's.
         self.state = self.base / 'compatibility'
         transport = self.transport(branch_script(**{'comparison:retry': close, 'selection:retry': auto(None)}))
@@ -1005,82 +889,7 @@ class SavedOptions(Fixture):
         self.assertEqual(compat['status'], 'choice_pending', compat)
         self.assertEqual(self.fake.calls['input_gates'], 0)
 
-    def test_invalid_saved_entry_options_reject_before_the_engine(self):
-        cases = [
-            (document(scope('repo', 'repository', REPOSITORY,
-                            **{'dk-pr-alternatives': {'selection': {'mode': 'sometimes'}}})),
-             'configuration.scopes[0].entries.dk-pr-alternatives.selection.mode'),
-            (document(scope('repo', 'repository', REPOSITORY, **{'dk-alternatives-review': {}})),
-             'configuration.scopes[0].entries.dk-alternatives-review'),
-            # Not applicable to this PR, but still validated in full.
-            (document(scope('other', 'repository', 'github.com/other/repo',
-                            **{'dk-pr-alternatives': {'unknown': 1}})),
-             'configuration.scopes[0].entries.dk-pr-alternatives.unknown'),
-            (document(scope('a', 'repository', REPOSITORY, **{'dk-pr-alternatives': {'selection': {'mode': 'manual'}}}),
-                      scope('b', 'repository', REPOSITORY,
-                            **{'dk-pr-alternatives': {'selection': {'mode': 'automatic'}}})),
-             'configuration.scopes[1].entries.dk-pr-alternatives.selection.mode'),
-            ({'kind': 'configuration'}, 'configuration'),
-        ]
-        for saved, path in cases:
-            result = self.pr_run('dk-pr-alternatives', {}, configuration=saved)
-            self.assertEqual((result['status'], result['admission']['error']['path']), ('rejected', path), saved)
-            self.calls()
-        # A malformed invocation is named as such, not as the configuration.
-        result = self.pr_run('dk-pr-alternatives', {}, configuration=document(), invocation={'prompts': 'x'})
-        self.assertEqual((result['status'], result['admission']['error']['path']), ('rejected', 'invocation'))
-        self.calls()
-        self.assertFalse(self.state.exists())
-        # Two scopes at one precedence that agree, or set different parts, are consistent.
-        agreeing = document(
-            scope('a', 'repository', REPOSITORY, **{'dk-pr-alternatives': {'selection': {'mode': 'manual'}}}),
-            scope('b', 'repository', REPOSITORY, **{'dk-pr-alternatives': {'selection': {'mode': 'manual',
-                                                                                         'min_score_gap': 3}}}))
-        request = admission.resolve_request({'pr': PR, 'instructions': 'x'})
-        layers = configuration.entry_options(agreeing, 'dk-pr-alternatives', request)
-        self.assertEqual(entries.check_options('dk-pr-alternatives', None, layers)['selection']['value']['min_score_gap'], 3)
-        with self.assertRaises(admission.AdmissionError):
-            entries.check_options('dk-config', None, layers)
 
-    def test_dk_config_saves_and_shows_entry_options(self):
-        where = {'repository': REPOSITORY, 'pr': None, 'upstream': None}
-        options = entries.check_options('dk-config', None)
-        saved = document(scope('repo', 'repository', REPOSITORY))
-        revised, changes = configuration.apply_operations(saved, [
-            {'op': 'set_entry_option', 'scope': 'repo', 'entry': 'dk-pr-alternatives', 'key': 'selection',
-             'value': {'mode': 'manual'}}], 'dk-config', where, options)
-        self.assertEqual(revised['scopes'][0]['entries'], {'dk-pr-alternatives': {'selection': {'mode': 'manual'}}})
-        self.assertEqual(changes['paths'], ['scopes.repo.entries.dk-pr-alternatives.selection'])
-        shown = configuration.view(revised, where)
-        self.assertEqual(shown['values']['entries.dk-pr-alternatives.selection'], {
-            'value': {**entries.ALTERNATIVES_OPTIONS['selection'], 'mode': 'manual'}, 'source': 'repository:repo',
-            'path': 'configuration.scopes[0].entries.dk-pr-alternatives.selection'})
-        with self.assertRaises(admission.AdmissionError):  # Remove the contents explicitly first.
-            configuration.apply_operations(revised, [{'op': 'remove_scope', 'scope': 'repo'}], 'dk-config', where,
-                                           options)
-        cleared, _ = configuration.apply_operations(revised, [
-            {'op': 'unset_entry_option', 'scope': 'repo', 'entry': 'dk-pr-alternatives', 'key': 'selection'},
-            {'op': 'remove_scope', 'scope': 'repo'}], 'dk-config', where, options)
-        self.assertEqual(cleared['scopes'], [])
-        for operation in ({'op': 'set_entry_option', 'scope': 'repo', 'entry': 'dk-ci-flakes', 'key': 'max_runs',
-                           'value': 5},
-                          {'op': 'unset_entry_option', 'scope': 'repo', 'entry': 'dk-pr-alternatives', 'key': 'x'}):
-            with self.assertRaises(admission.AdmissionError, msg=operation):
-                configuration.apply_operations(saved, [operation], 'dk-config', where, options)
-        # The saved option is checked against the entry's schema when it is set.
-        for key, value, path in (('unknown', 1, 'proposal.operations[0].key'),
-                                 ('selection', {'mode': 'sometimes'}, 'proposal.operations[0].value.mode'),
-                                 ('scoring', {'profile': 'fast'}, 'proposal.operations[0].value.profile')):
-            with self.assertRaises(admission.AdmissionError) as raised:
-                configuration.apply_operations(saved, [{'op': 'set_entry_option', 'scope': 'repo', 'entry':
-                                                        'dk-pr-alternatives', 'key': key, 'value': value}],
-                                               'dk-config', where, options)
-            self.assertEqual(raised.exception.path, path)
-        # dk-preferences cannot save entry options.
-        with self.assertRaises(admission.AdmissionError):
-            configuration.apply_operations(saved, [{'op': 'set_entry_option', 'scope': 'repo', 'entry':
-                                                    'dk-pr-alternatives', 'key': 'selection', 'value': {}}],
-                                           'dk-preferences', where, entries.check_options('dk-preferences', None))
 
 
 # -- Compatibility entry ----------------------------------------------------------------------------------
@@ -1123,14 +932,6 @@ class Compatibility(Fixture):
         self.assertEqual(self.new_sessions(before), Counter())
 
     def test_unsupported_routes_and_legacy_assignments_are_never_concealed(self):
-        legacy = {'task_key': 'alternatives:dk-pr-fix:comparison', 'claim': 'claim-1'}
-        result = self.compat({}, 'whole-problem', legacy=legacy)
-        self.assertEqual((result['status'], result['legacy'], result['dispatches']), ('unsupported', legacy, 0))
-        self.calls()
-        for route in (None, 'legacy', 'architecture', ['branch'], {'branch': True}):
-            rejected = self.compat({}, route)
-            self.assertEqual((rejected['status'], rejected['error']['path']), ('rejected', 'route'))
-            self.calls()
         no_pr = self.compat({}, 'branch', request={'repository': REPOSITORY, 'instructions': 'Review alts.'})
         self.assertEqual((no_pr['status'], no_pr['error']['path']), ('rejected', 'request.pr'))
         self.assertFalse(self.state.exists())

@@ -287,11 +287,15 @@ write to the ledger. It also covers:
   [`tests/test_dk_pr_fix_pending_review.py`](../tests/test_dk_pr_fix_pending_review.py),
   which ports the dk-workflows#260 scenarios. Its fake review endpoint refuses
   like GitHub while the actor owns a draft. It covers preflight, a draft
-  created before the dispatch recheck and one created after it, eleven
-  ambiguous failures with a draft present, a timeout with no draft, conclusive
+  created before the dispatch recheck and one created after it, representative
+  HTTP, timeout and transport failures with a draft present, a timeout with no draft, conclusive
   rejection after the draft is gone, resumed recovery in a fresh process next
   to an identical later review, a fresh attempt that cannot reuse the original
-  identity or receipt, and the transport's status and body parsing;
+  identity or receipt. Isolated tests in
+  [`tests/test_pending_review_rules.py`](../tests/test_pending_review_rules.py)
+  cover all eleven ambiguous failure shapes, retained event counts, actor
+  filtering and the transport's status and body parsing with in-memory values
+  and a replaced command port;
 - duplicate receipts;
 - a second writer refused by the lock;
 - a restart that keeps the intent and its audience;
