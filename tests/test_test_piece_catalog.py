@@ -461,7 +461,7 @@ class Interrupted(BaseException): pass
         unit = catalog.select(checked)
         self.assertTrue(unit['pieces'])
         self.assertTrue(all(p['tier'] == 'unit' and not p['requires_engine'] for p in unit['pieces']))
-        package_pieces = [p for p in unit['pieces']
+        package_pieces = [p for p in catalog.select(checked, tier='integration')['pieces']
                           if any(s.startswith('test_package.PackageBuild.') for s in p['selectors'])]
         self.assertTrue(package_pieces)
         for package_piece in package_pieces:

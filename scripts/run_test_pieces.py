@@ -2,7 +2,7 @@
 """Run explicit test pieces in isolated, bounded Python processes.
 
 The input must be a trusted plan validated by test_piece_catalog; this executor
-does not attest the tier of arbitrary caller-supplied Python code. Unit processes
+does not attest the tier of arbitrary caller-supplied Python code. Unit and integration processes
 discard engine opt-ins; component processes require an explicit engine artifact.
 The E2E tier is refused. CLI reports must be outside the source checkout.
 """
@@ -147,10 +147,10 @@ def _validate(pieces, jobs, engine):
         if piece['id'] in seen:
             raise ValueError('duplicate piece id: ' + piece['id'])
         seen.add(piece['id'])
-        if piece['tier'] not in ('unit', 'component'):
+        if piece['tier'] not in ('unit', 'integration', 'component'):
             raise ValueError('E2E and unknown tiers are not enabled by this runner')
         if type(piece['requires_engine']) is not bool or (
-                piece['tier'] == 'unit' and piece['requires_engine']):
+                piece['tier'] in ('unit', 'integration') and piece['requires_engine']):
             raise ValueError('invalid engine requirement')
         if piece['requires_engine'] and engine is None:
             raise ValueError('component piece requires an explicit engine path')

@@ -47,11 +47,11 @@ class CITestTiers(unittest.TestCase):
         self.assertIs(workflow('release.yml')['concurrency']['cancel-in-progress'], False)
 
     def test_opt_in_waits_for_all_ordinary_checks(self):
-        self.assertCountEqual(self.jobs['engine']['needs'], ('unit_311', 'unit_313', 'acceptance', 'baselines'))
+        self.assertCountEqual(self.jobs['engine']['needs'], ('unit_311', 'unit_313', 'integration_311', 'integration_313', 'acceptance', 'baselines'))
         for job in ('acceptance', 'baselines'):
             with self.subTest(job=job):
                 self.assertNotIn('if', self.jobs[job])
-        for job in ('unit_311', 'unit_313'):
+        for job in ('unit_311', 'unit_313', 'integration_311', 'integration_313'):
             self.assertEqual(self.jobs[job]['if'], '${{ always() }}')
         unit_steps = self.jobs['unit_shards_311']['steps']
         commands = {step.get('name'): step.get('run') for step in unit_steps}
@@ -60,19 +60,19 @@ class CITestTiers(unittest.TestCase):
         acceptance_steps = self.jobs['acceptance']['steps']
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
         self.assertIn('python3 -B scripts/check_acceptance.py --run',
-                      acceptance_commands['Verify each acceptance row from original unit results'])
-        self.assertEqual(self.jobs['acceptance']['needs'], ['unit_313'])
+                      acceptance_commands['Verify each acceptance row from original unit and integration results'])
+        self.assertEqual(self.jobs['acceptance']['needs'], ['unit_313', 'integration_313'])
 
-    def test_fast_fixture_contracts_precede_each_unit_shard(self):
+    def test_fast_fixture_contracts_precede_each_integration_shard(self):
         for suffix in ('311', '313'):
             with self.subTest(python=suffix):
-                steps = self.jobs['unit_shards_' + suffix]['steps']
+                steps = self.jobs['integration_shards_' + suffix]['steps']
                 names = [step.get('name') for step in steps]
                 self.assertEqual(names.count('Fast fixture contracts'), 1)
                 position = names.index('Fast fixture contracts')
                 self.assertLess(names.index('Install test dependencies'), position)
                 self.assertLess(names.index('Git identity for disposable test repositories'), position)
-                self.assertLess(position, names.index('Unit tests'))
+                self.assertLess(position, names.index('Integration tests'))
                 step = steps[position]
                 self.assertEqual(step['timeout-minutes'], 1)
                 self.assertNotIn('if', step)
@@ -82,13 +82,13 @@ class CITestTiers(unittest.TestCase):
                     'tests.test_repository_drafting_current_source.CurrentRepositorySource'])
 
     def test_only_test_execution_jobs_install_test_dependencies(self):
-        for name in ('unit_311', 'unit_313', 'baselines', 'acceptance'):
+        for name in ('unit_311', 'unit_313', 'integration_311', 'integration_313', 'baselines', 'acceptance'):
             with self.subTest(job=name):
                 steps = self.jobs[name]['steps']
                 setup = next(step for step in steps if step.get('uses', '').startswith('actions/setup-python@'))
                 self.assertEqual(set(setup['with']), {'python-version'})
                 self.assertFalse(any('pip install' in step.get('run', '') for step in steps))
-        for name in ('unit_shards_311', 'unit_shards_313', 'engine'):
+        for name in ('unit_shards_311', 'unit_shards_313', 'integration_shards_311', 'integration_shards_313', 'engine'):
             with self.subTest(job=name):
                 steps = self.jobs[name]['steps']
                 self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')

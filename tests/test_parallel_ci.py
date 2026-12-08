@@ -22,8 +22,11 @@ class ParallelCI(unittest.TestCase):
 
     def test_unit_selection_is_bounded_and_outside_the_checkout(self):
         self.assertEqual(self.unit['strategy']['matrix']['shard'], [0, 1, 2, 3])
-        self.assertEqual(self.steps['Package check']['run'], 'python3 -B -m cf_workflows.package')
-        self.assertEqual(self.steps['Acceptance matrix']['run'],
+        integration = {step.get('name'): step for step in self.jobs['integration_shards_311']['steps']}
+        self.assertNotIn('Package check', self.steps)
+        self.assertNotIn('Acceptance matrix', self.steps)
+        self.assertEqual(integration['Package check']['run'], 'python3 -B -m cf_workflows.package')
+        self.assertEqual(integration['Acceptance matrix']['run'],
                          'python3 -B scripts/check_acceptance.py')
         self.assertNotIn('Plan unit pieces', self.steps)
         command = self.steps['Unit tests']['run']
@@ -37,8 +40,7 @@ class ParallelCI(unittest.TestCase):
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
         self.assertNotIn('env', self.unit)
-        self.assertEqual(self.steps['Unit tests']['env'],
-                         {'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
+        self.assertNotIn('env', self.steps['Unit tests'])
 
     def test_public_receipts_are_retained_after_failure_without_raw_report_upload(self):
         prepare, retain = self.steps['Prepare public unit receipts'], self.steps['Retain unit outcomes']
@@ -58,11 +60,13 @@ class ParallelCI(unittest.TestCase):
         self.assertIn('--shards-result "${{ needs.unit_shards_311.result }}"', verify['run'])
         self.assertIn('scripts/unit_ci_shards.py verify', verify['run'])
         self.assertEqual(aggregate['Retain unit outcomes']['with']['name'], 'unit-piece-receipts-py-3.11')
-        diagnostic = aggregate['Retain sanitized stopped witness diagnostic']
+        self.assertNotIn('Retain sanitized stopped witness diagnostic', aggregate)
+        integration = {step.get('name'): step for step in self.jobs['integration_311']['steps']}
+        diagnostic = integration['Retain sanitized stopped witness diagnostic']
         self.assertEqual(diagnostic['if'], '${{ always() }}')
         self.assertEqual(diagnostic['uses'], 'actions/upload-artifact@v6')
         self.assertEqual(diagnostic['with'], {
-            'name': 'unit-stopped-witness-diagnostic-py-3.11',
+            'name': 'integration-stopped-witness-diagnostic-py-3.11',
             'path': '${{ runner.temp }}/stopped-witness.json',
             'if-no-files-found': 'error'})
 

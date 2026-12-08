@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / 'tests/pieces.json'
-TIERS = ('unit', 'component', 'e2e')
+TIERS = ('unit', 'integration', 'component', 'e2e')
 FIELDS = {'id', 'tier', 'selectors', 'timeout_seconds', 'requires_engine'}
 BROAD_FIXTURE_OPT_INS = {'CF_ASSESS_ENGINE', 'CF_CONFIG_ENGINE', 'CF_REVIEW_SKILL_ENGINE', 'CF_SKILL_ENGINE'}
 CLASS_HOOKS = ('setUp', 'setUpClass', 'asyncSetUp', 'tearDown', 'tearDownClass', 'asyncTearDown')
@@ -319,6 +319,32 @@ def index_tests(tests_root):
             tier = 'e2e' if full or 'CF_AGENT_WORKFLOW' in names or names & BROAD_FIXTURE_OPT_INS else 'component' if engine else 'unit'
             found[name + '.' + method] = {'tier': tier, 'requires_engine': engine or full,
                                          'source': str(classes[name][3])}
+    # Engine availability does not distinguish unit tests from integration.
+    # The repository's reviewed concrete unit IDs exercise isolated logic;
+    # everything else without an engine belongs to integration by default.
+    # Synthetic indexes without a unit inventory retain their declared test
+    # fixture behavior. The real checkout must never silently lose its split.
+    inventory = Path(tests_root) / 'unit-tests.json'
+    require(inventory.is_file() or Path(tests_root).resolve() != (ROOT / 'tests').resolve(),
+            'missing unit test inventory')
+    if inventory.is_file():
+        try:
+            document = json.loads(inventory.read_text())
+        except (OSError, ValueError) as error:
+            raise CatalogError('cannot read unit test inventory') from error
+        require(type(document) is dict and set(document) == {'schema_version', 'tests'} and
+                type(document['schema_version']) is int and document['schema_version'] == 1,
+                'invalid unit test inventory')
+        units = document['tests']
+        require(type(units) is list and all(type(test) is str for test in units) and
+                len(units) == len(set(units)), 'unit test inventory needs unique concrete IDs')
+        for test in units:
+            require(test in found and found[test]['tier'] == 'unit' and not found[test]['requires_engine'],
+                    f'unit inventory names a missing or engine test: {test}')
+        unit_ids = set(units)
+        for test, requirement in found.items():
+            if requirement['tier'] == 'unit' and test not in unit_ids:
+                requirement['tier'] = 'integration'
     return found
 
 

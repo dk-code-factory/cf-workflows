@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four fixed unit CI shards and a complete sanitized union; no test executor."""
+"""Four fixed shards per engine-free test tier and a sanitized union."""
 import argparse
 import hashlib
 import json
@@ -23,6 +23,7 @@ FAIL_FAST = True
 DIAGNOSTIC = 'test_public_entry_ci_runtime.CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition'
 ASSIGNMENT = 'cf-unit-ci-shard-v1'
 AGGREGATE = 'cf-unit-shard-outcomes-v1'
+TIERS = ('unit', 'integration')
 PROC_TEST = 'test_main_fixture_reports.MainCleanup.test_unrelated_process_exits_after_proc_stat_open_without_aborting_normal_stop'
 PROC_FILE = 'main-proc-cleanup.json'
 PROC_SOURCE = 'tests/test_main_fixture_reports.py'
@@ -143,11 +144,18 @@ def write(path, value):
         json.dump(value, stream, indent=2); stream.write('\n'); stream.flush(); os.fsync(stream.fileno())
 
 
+def suite_tier(pieces):
+    tiers = {piece['tier'] for piece in pieces}
+    require(len(tiers) == 1 and tiers <= set(TIERS), 'one engine-free test tier required')
+    return next(iter(tiers))
+
+
 def partition(pieces):
-    require(type(pieces) is list and len(pieces) >= COUNT, 'four nonempty unit shards required')
+    require(type(pieces) is list and len(pieces) >= COUNT, 'four nonempty shards required')
     runner._validate(pieces, WORKERS, None)
-    require(all(piece['tier'] == 'unit' and piece['requires_engine'] is False for piece in pieces),
-            'only the complete engine-free unit selection may be partitioned')
+    suite_tier(pieces)
+    require(all(piece['requires_engine'] is False for piece in pieces),
+            'only a complete engine-free selection may be partitioned')
     # Place the largest declared budgets first. Catalog order and shard index
     # break ties, so every planner/verifier computes the same complete partition
     # without downloaded timings or machine-dependent state.
@@ -170,12 +178,14 @@ def assignment(pieces, shard, minor, run, attempt, source, catalog_sha256):
             type(run) is str and re.fullmatch(r'[1-9][0-9]*', run) and
             type(attempt) is str and re.fullmatch(r'[1-9][0-9]*', attempt), 'fixed CI coordinates required')
     parts = partition(pieces)
+    tier = suite_tier(pieces)
     require(type(catalog_sha256) is str and re.fullmatch(r'[0-9a-f]{64}', catalog_sha256) and
             type(source) is dict and set(source) == {'commit', 'fingerprint'}, 'source/catalog binding required')
-    return {'format': ASSIGNMENT, 'source': source, 'python_minor': minor,
+    prefix = 'ci-' if tier == 'unit' else 'ci-integration-'
+    return {'format': ASSIGNMENT.replace('unit', tier), 'source': source, 'python_minor': minor,
         'run': run, 'attempt': attempt, 'shard': shard, 'count': COUNT,
-        'run_id': 'ci-' + run + '-' + attempt + '-py' + minor.replace('.', '') + '-shard' + str(shard),
-        'catalog_sha256': catalog_sha256, 'unit_plan_sha256': digest(pieces),
+        'run_id': prefix + run + '-' + attempt + '-py' + minor.replace('.', '') + '-shard' + str(shard),
+        'catalog_sha256': catalog_sha256, tier + '_plan_sha256': digest(pieces),
         'shard_plan_sha256': digest(parts[shard]), 'engine': None,
         'diagnostic_required': owns_diagnostic(parts[shard]), 'diagnostic_sha256': None}
 
@@ -200,39 +210,39 @@ def check_piece_results(public, pieces, expected):
         return type(value) in (int, float) and math.isfinite(value) and value >= 0
     require(public.get('format') == summary.FORMAT and public.get('outcome') == 'passed' and
         public.get('source_unchanged') is True and public.get('context_unchanged') is True,
-        'unit shard did not retain a successful unchanged original context')
+        'test shard did not retain a successful unchanged original context')
     require(set(public) == {'format', 'run_id', 'context_unchanged', 'source_unchanged', 'duration_seconds',
         'outcome', 'source', 'python', 'configuration_sha256', 'pieces'} and
         type(public['source']) is dict and set(public['source']) == {'commit', 'fingerprint'} and
         type(public['python']) is dict and set(public['python']) == {'executable', 'version'},
-        'closed public unit receipt required')
+        'closed public test receipt required')
     require(duration(public['duration_seconds']), 'invalid unit duration')
     actual = public.get('pieces')
-    require(type(actual) is list and len(actual) == len(pieces), 'unit shard piece coverage differs')
+    require(type(actual) is list and len(actual) == len(pieces), 'test shard piece coverage differs')
     ids = []
     for row, piece in zip(actual, pieces):
         require(type(row) is dict and set(row) == {'id', 'tier', 'selectors', 'outcome', 'exit_code',
-            'duration_seconds', 'error_count', 'tests'} and row.get('id') == piece['id'] and row.get('tier') == 'unit' and
+            'duration_seconds', 'error_count', 'tests'} and row.get('id') == piece['id'] and row.get('tier') == piece['tier'] and
             row.get('selectors') == piece['selectors'] and row.get('outcome') == 'passed' and
             type(row.get('exit_code')) is int and row['exit_code'] == 0 and
             type(row.get('error_count')) is int and row['error_count'] == 0 and
-            type(row.get('tests')) is list and row['tests'], 'failed, missing or foreign unit piece')
+            type(row.get('tests')) is list and row['tests'], 'failed, missing or foreign test piece')
         require(duration(row['duration_seconds']), 'invalid piece duration')
         for test in row['tests']:
             require(type(test) is dict and set(test) == {'id', 'outcome', 'duration_seconds'} and
                 type(test.get('id')) is str and test.get('outcome') == 'passed',
-                    'unit test skipped, failed or incomplete')
+                    'test skipped, failed or incomplete')
             name = test['id'].removeprefix('tests.')
             require(any(name == selector.removeprefix('tests.') or
                 name.startswith(selector.removeprefix('tests.') + '.') for selector in piece['selectors']),
-                'unit test belongs to another piece')
+                'test belongs to another piece')
             require(duration(test['duration_seconds']), 'invalid test duration')
             ids.append(name)
-    require(len(ids) == len(set(ids)) and set(ids) == expected, 'unit test union differs from original source index')
+    require(len(ids) == len(set(ids)) and set(ids) == expected, 'test union differs from original source index')
 
 
 def verify_union(receipts, pieces, tests, minor, run, attempt, source, catalog_sha256):
-    require(type(receipts) is list and len(receipts) == COUNT, 'four exact unit receipts required')
+    require(type(receipts) is list and len(receipts) == COUNT, 'four exact tier receipts required')
     parts = partition(pieces); seen = set(); all_ids = []; combined = []; versions = set(); saved = []
     for pair in receipts:
         require(type(pair) in (tuple, list) and len(pair) == 2 and all(type(x) is dict for x in pair),
@@ -252,31 +262,32 @@ def verify_union(receipts, pieces, tests, minor, run, attempt, source, catalog_s
             re.fullmatch(r'[0-9a-f]{64}', str(envelope['configuration_sha256'])) and
             public.get('source') == source and public.get('run_id') == expected['run_id'] and
             type(public.get('python')) is dict and public['python'].get('version', '').startswith(minor + '.'),
-            'unit shard source, context, assignment, plan or result differs')
+            'test shard source, context, assignment, plan or result differs')
         shard_tests = expected_tests(parts[shard], tests)
         check_piece_results(public, parts[shard], shard_tests)
         versions.add(public['python']['version'])
         all_ids.extend(test['id'].removeprefix('tests.') for piece in public['pieces'] for test in piece['tests'])
         combined.extend(public['pieces']); saved.append({'assignment': envelope, 'outcomes': public})
     require(seen == set(range(COUNT)) and len(versions) == 1 and len(all_ids) == len(set(all_ids)) and
-            set(all_ids) == tests, 'incomplete or inconsistent full unit union')
+            set(all_ids) == tests, 'incomplete or inconsistent full tier union')
     by_id = {piece['id']: piece for piece in combined}
-    return {'format': AGGREGATE, 'outcome': 'passed', 'source': source, 'python_minor': minor,
-        'run': run, 'attempt': attempt, 'catalog_sha256': catalog_sha256, 'unit_plan_sha256': digest(pieces),
+    tier = suite_tier(pieces)
+    return {'format': AGGREGATE.replace('unit', tier), 'outcome': 'passed', 'source': source, 'python_minor': minor,
+        'run': run, 'attempt': attempt, 'catalog_sha256': catalog_sha256, tier + '_plan_sha256': digest(pieces),
         'context_unchanged': True, 'source_unchanged': True,
         'shards': sorted(saved, key=lambda row: row['assignment']['shard']),
         'pieces': [by_id[piece['id']] for piece in pieces]}
 
 
-def current():
+def current(tier='unit'):
     checked, index = catalog.load_with_index()
-    pieces = catalog.select(checked)['pieces']
+    pieces = catalog.select(checked, tier=tier)['pieces']
     partition(pieces)
     return pieces, index, runner.source_identity(ROOT), hashlib.sha256(catalog.CATALOG.read_bytes()).hexdigest()
 
 
 def plan(args):
-    pieces, index, source, sha = current()
+    pieces, index, source, sha = current(args.tier)
     require(sys.version_info[:2] == tuple(map(int, args.python.split('.'))), 'actual Python minor differs')
     selected = partition(pieces)[args.shard]
     item = assignment(pieces, args.shard, args.python, args.run, args.attempt, source, sha)
@@ -317,21 +328,22 @@ def publish(args):
             public = {'format': summary.FORMAT, 'outcome': 'missing', 'pieces': []}
         if not args.output.exists(): write(args.output, public)
         if not args.assignment.exists(): write(args.assignment, {'format': ASSIGNMENT, 'outcome': 'failed'})
-        print('unit shard publication refused: ' + type(error).__name__, file=sys.stderr)
+        print('test shard publication refused: ' + type(error).__name__, file=sys.stderr)
         return 1
 
 
 def verify(args):
     require(args.shards_result == 'success', 'one or more original shard jobs did not succeed')
-    pieces, index, source, sha = current(); receipts = []
-    expected_artifacts = {'unit-piece-shard-py-' + args.python + '-' + str(n) for n in range(COUNT)}
+    pieces, index, source, sha = current(args.tier); receipts = []
+    prefix = args.tier + '-piece-shard-py-'
+    expected_artifacts = {prefix + args.python + '-' + str(n) for n in range(COUNT)}
     require(args.artifacts.is_dir() and {path.name for path in args.artifacts.iterdir()} == expected_artifacts,
-            'unknown or missing current unit shard artifact')
+            'unknown or missing current test shard artifact')
     for shard in range(COUNT):
-        path = args.artifacts / ('unit-piece-shard-py-' + args.python + '-' + str(shard))
+        path = args.artifacts / (prefix + args.python + '-' + str(shard))
         require(path.is_dir() and not path.is_symlink(), 'exact current shard artifact missing')
         require({p.name for p in path.iterdir()} <= {'assignment.json', 'outcomes.json', 'stopped-witness.json', PROC_FILE},
-                'unknown unit shard file')
+                'unknown test shard file')
         envelope = json.loads((path / 'assignment.json').read_text())
         public = json.loads((path / 'outcomes.json').read_text())
         receipts.append((envelope, public))
@@ -358,6 +370,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     for name in ('plan', 'verify'):
         sub = commands.add_parser(name)
+        sub.add_argument('--tier', choices=TIERS, default='unit')
         sub.add_argument('--python', choices=('3.11', '3.13'), required=True)
         sub.add_argument('--run', required=True); sub.add_argument('--attempt', required=True)
         if name == 'plan':
@@ -380,9 +393,9 @@ def main(argv=None):
         return 0
     except (OSError, ValueError, TypeError, KeyError) as error:
         if args.command == 'verify' and not args.output.exists():
-            write(args.output, {'format': AGGREGATE, 'outcome': 'failed', 'run': args.run,
+            write(args.output, {'format': AGGREGATE.replace('unit', args.tier), 'outcome': 'failed', 'run': args.run,
                 'attempt': args.attempt, 'python_minor': args.python, 'failure_category': type(error).__name__})
-        print('unit CI shard refused: ' + type(error).__name__, file=sys.stderr)
+        print('CI test shard refused: ' + type(error).__name__, file=sys.stderr)
         return 1
 
 
