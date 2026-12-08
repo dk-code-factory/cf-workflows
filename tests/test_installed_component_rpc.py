@@ -163,68 +163,8 @@ class ComponentRPCFixture(unittest.TestCase):
                 self.assertEqual(set(binding['bindings']), {'assignment', 'runtime_record'})
                 rpc.assert_not_called()
 
-    def test_negative_verifier_rejects_admitted_forged_source_owner_and_unknown_fields(self):
-        with claimed_assignment() as (case, claimed):
-            probe, envelope, before, native, evidence, contract = self.negative_fixture(case, claimed)
-            probe.refused(evidence, native, before, contract)
-            for path, replacement in [('controls.status', 'controls_admitted'),
-                ('controls.reason', 'component_inactive'), ('controls.extra', 'unknown'),
-                ('component_file_sha256', '0' * 64), ('inputs_digest', '0' * 64),
-                ('execution_authority', 'execute'), ('task_payload', 'validated'),
-                ('coordinate', 'workflows/native.yml/jobs/retry/steps/1'), ('version', True),
-                ('current_run.runtime_owner.generation', 99)]:
-                altered = copy.deepcopy(evidence)
-                selected = altered
-                parts = path.split('.')
-                for part in parts[:-1]:
-                    selected = selected[part]
-                selected[parts[-1]] = replacement
-                with self.subTest(mutation=path), self.assertRaises(ValueError):
-                    probe.refused(altered, native, before, contract)
-            for path in ('original_action', 'runtime_owner', 'root_run_id', 'native_plan_identity', 'provenance'):
-                altered = copy.deepcopy(before)
-                altered[path] = {} if isinstance(altered[path], dict) else 'foreign'
-                with self.subTest(current=path), self.assertRaises((ValueError, KeyError)):
-                    original = copy.deepcopy(before)
-                    # Only unchanged retained root/provenance is shared; the
-                    # original claim action is never substituted for this hook.
-                    original['original_action']['workflow'] = 'workflows/helper.yml'
-                    probe.current(altered, envelope, original)
 
-    def test_native_attempt_detection_is_fatal_without_any_provider_execution(self):
-        component.verify_no_native(self, [{'step_id': 'action', 'result': {}}])
-        for value in ({'workflow': 'workflows/native.yml'}, {'agent_task': {'agent': 'native'}},
-                      {'task_attempt_id': 'attempt'}, {'worker_id': 'worker'},
-                      {'conversation': {'provider': 'codex'}}, {'result': {'session_id': 'native-session'}}):
-            with self.subTest(value=value), self.assertRaises(AssertionError):
-                component.verify_no_native(self, [value])
 
-    def test_exact_helper_invocation_domains_and_paired_wrappers_preserve_native_refusal(self):
-        records = [{'logical_invocation_id': 'helper-bindings-' + 'a' * 32,
-                    'kind': 'container-api', 'cleanup_state': 'cleaned'}]
-        for number in range(3):
-            identity = str(number) * 32
-            records += [{'logical_invocation_id': 'job-container/helper-execute-' + identity,
-                         'kind': 'container-api', 'cleanup_state': 'cleaned'},
-                        {'logical_invocation_id': 'helper-execute-' + identity,
-                         'kind': 'container-exec', 'cleanup_state': 'cleaned'}]
-        records = [dict(value, run_id='e' * 32, execution_generation=1) for value in records]
-        component.verify_invocations(self, records, 3, 'e' * 32)
-        variants = [records + [records[0]], records[:-1],
-                    [dict(value, kind='native') if index == 1 else value for index, value in enumerate(records)],
-                    [dict(value, cleanup_state='pending') if index == 1 else value for index, value in enumerate(records)],
-                    [dict(value, run_id='f' * 32) if index == 1 else value for index, value in enumerate(records)],
-                    [dict(value, execution_generation=True) if index == 1 else value for index, value in enumerate(records)],
-                    [dict(value, execution_generation=2) if index == 1 else value for index, value in enumerate(records)]]
-        for logical in ('native-execute-' + '0' * 32, 'job-container/helper-bindings-' + '0' * 32,
-                        'helper-execute-' + '0' * 31, 'helper-execute-' + 'A' * 32,
-                        'helper-execute-' + '0' * 32 + '/extra'):
-            variants.append([dict(records[0], logical_invocation_id=logical), *records[1:]])
-        variants.append([dict(value, logical_invocation_id='job-container/helper-execute-' + '9' * 32)
-                         if index == 1 else value for index, value in enumerate(records)])
-        for number, altered in enumerate(variants):
-            with self.subTest(mutation=number), self.assertRaises(AssertionError):
-                component.verify_invocations(self, altered, 3, 'e' * 32)
 
     def retained_component(self, root, case, claimed):
         value = self.failure_component(root)
@@ -443,11 +383,7 @@ class ComponentRPCFixture(unittest.TestCase):
                     module.dispatch(context, engine)
                 self.assertEqual(module.dispatch(context, engine), {'status': 'waiting', 'uncertain': True})
                 self.assertEqual(engine.starts, 1)
-                for request in ({'fixture_version': 1, 'case': 'arbitrary'},
-                                {'fixture_version': True, 'case': 'positive'},
-                                {'fixture_version': 1, 'case': 'positive', 'endpoint': '/forged'}):
-                    with self.subTest(request=request), self.assertRaises(ValueError):
-                        module.dispatch({**context, 'request': request}, engine)
+
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_F04G2C_RUN_RPC') == '1',

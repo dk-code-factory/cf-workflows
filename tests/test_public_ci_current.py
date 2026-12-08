@@ -39,24 +39,6 @@ class CurrentCISource(unittest.TestCase):
         literal=fixture.contract()['inputs']
         self.assertEqual(literal['limits']['review_cycles'],5)
 
-    def test_constructor_and_prepare_refuse_before_all_parent_artifact_or_image_effects(self):
-        with patch.dict(os.environ,{'CF_PLAN_ENGINE':'/foreign/cli','CF_F03F_BUNDLE':'/foreign/tuple'}), \
-                patch.object(historical.CurrentCIRuntimeBoundary,'__init__',
-                    side_effect=AssertionError('parent allocated before HOLD'))as parent, \
-                patch.object(historical,'current_engine',side_effect=AssertionError('artifact read'))as artifact:
-            for name,host in current.CASES:
-                with self.subTest(name=name,host=host),self.assertRaisesRegex(ValueError,'runtime HOLD'):
-                    current.CurrentCISource(self,name,host)
-            parent.assert_not_called();artifact.assert_not_called()
-        component=current.CurrentCISource.__new__(current.CurrentCISource)
-        with patch.object(historical.CurrentCIRuntimeBoundary,'prepare',
-                side_effect=AssertionError('prepare before HOLD'))as parent:
-            with self.assertRaisesRegex(ValueError,'runtime HOLD'):component.prepare()
-            parent.assert_not_called()
-        for name,host in [('failure','claude'),('new','codex'),('success','foreign')]:
-            with self.subTest(name=name,host=host),self.assertRaisesRegex(ValueError,'four original'):
-                current.CurrentCISource(self,name,host)
-
     def test_all_original_execution_evidence_permissions_and_cleanup_methods_are_inherited(self):
         for name in ('execute','terminal_evidence','capture_stable','capture_deadline_proof',
                      'finish','dispose_verified_base','retain_full_runtime','witness_schedule',
@@ -70,24 +52,6 @@ class CurrentCISource(unittest.TestCase):
             self.assertEqual(len(fixture.witness_schedule(name)),len(fixture.contract()['witness_schedules']['cases'][name]))
 
     def test_exact_qualified_carrier_keeps_work_end_separate_from_foreground_and_refuses_expiry(self):
-        component=current.CurrentCISource.__new__(current.CurrentCISource)
-        component.deadline=45.125;component.receipt={}
-        args=('plugin','dispatch','--request-id','same-original')
-        with patch.object(current.time,'clock_gettime_ns',return_value=1):
-            first=component._dispatch_argv(args,1.,30.)
-            later=component._dispatch_argv(args,40.,5.)
-            old=historical.CurrentCIRuntimeBoundary._dispatch_argv(component,args,1.,30.)
-        self.assertEqual(first,later);self.assertEqual(int(first[3]),45_125_000_000)
-        self.assertEqual(int(old[3]),31_000_000_000)
-        records=component.receipt['caller_deadline_cli_ingresses']
-        self.assertEqual([r['foreground_end_ns']for r in records[:2]],[31_000_000_000,45_000_000_000])
-        self.assertEqual([r['timeout_seconds']for r in records[:2]],[30.,5.])
-        self.assertEqual(component.deadline,45.125)
-        self.assertEqual(component._dispatch_argv(('version',),40.,5.),('version',))
-        before=len(records)
-        with patch.object(current.time,'clock_gettime_ns',return_value=45_125_000_000):
-            with self.assertRaises(TimeoutError):component._dispatch_argv(args,46.,30.)
-        self.assertEqual(len(records),before)
         raw=textwrap.dedent(inspect.getsource(current.CurrentCISource._dispatch_argv))
         ignored={tokenize.ENCODING,tokenize.INDENT,tokenize.DEDENT,tokenize.NL,
                  tokenize.NEWLINE,tokenize.COMMENT,tokenize.ENDMARKER}
@@ -178,25 +142,3 @@ class CurrentCIMaterials(unittest.TestCase):
         self.assertEqual(self.port.engine.calls['start'],1)
         self.assertEqual(self.component.require_materials(),self.saved)
         self.assertEqual(self.port.engine.calls['start'],1)
-
-    def test_historical_172_pair_stays_retained_but_current_assertion_refuses(self):
-        saved=self.bodies['reservation.json'];saved['configured']['selected_runtime']='codex-app-server@0.172.0'
-        saved['binding']['pure']['selected_runtime']='codex-app-server@0.172.0';self.save()
-        self.assertEqual(FeedbackBoundary.require_materials(self.component),saved)
-        with self.assertRaisesRegex(AssertionError,'0.173.0'):self.component.require_materials()
-
-    def test_original_scope_shape_package_private_input_and_capture_fences_remain_strict(self):
-        original=copy.deepcopy(self.bodies)
-        for injury in ('shape','scope','configured','package','private','request-inputs','missing-capture'):
-            with self.subTest(injury=injury):
-                self.bodies=copy.deepcopy(original)
-                if injury=='shape':self.bodies['reservation.json']['foreign']=True
-                if injury=='scope':self.bodies['reservation.json']['binding']['scope']['request_id']='foreign'
-                if injury=='configured':self.bodies['reservation.json']['configured']['identity']='0'*64
-                if injury=='package':self.bodies['package-receipt.json']['identity']['digest']='0'*64
-                if injury=='private':self.bodies['private-request.json']['instructions']='foreign'
-                if injury=='request-inputs':self.bodies['reservation.json']['binding']['request_inputs_digest']='0'*64
-                self.save();records=self.component.receipt['material_captures'][-1]['records']
-                records['reservation.json']['status']='missing'if injury=='missing-capture'else'captured'
-                with self.assertRaises((ValueError,AssertionError)):self.component.require_materials()
-                records['reservation.json']['status']='captured'

@@ -6031,15 +6031,6 @@
       "requires_engine": false
     },
     {
-      "id": "selected-mounted-preparation-guards",
-      "tier": "integration",
-      "selectors": [
-        "test_selected_preparation.SelectedPreparationGuards"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
       "id": "selected-mounted-preparation-codex",
       "tier": "component",
       "selectors": [
@@ -7277,7 +7268,6 @@
       "tier": "integration",
       "selectors": [
         "test_issue_absence_restore.AbsenceRestore.test_missing_committed_receipt_or_wrong_canonical_state_never_grants_restore_authority",
-        "test_issue_absence_restore.AbsenceRestore.test_closed_absence_chain_rejects_foreign_state_owner_geometry_and_forks",
         "test_issue_absence_restore.AbsenceRestore.test_restore_failure_before_absence_row_commit_publishes_no_partial_authority"
       ],
       "timeout_seconds": 30,
@@ -7287,7 +7277,6 @@
       "id": "unit-test-issue-absence-restore-absencerestore-batch-3",
       "tier": "integration",
       "selectors": [
-        "test_issue_absence_restore.AbsenceRestore.test_restored_proof_never_supplies_an_expired_original_caller_end",
         "test_issue_absence_restore.AbsenceRestore.test_missing_completed_parent_refuses_backup_before_publication"
       ],
       "timeout_seconds": 20,
@@ -10471,8 +10460,7 @@
       "id": "unit-test-public-ci-current-currentcisource-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_public_ci_current.CurrentCISource.test_current_source_and_four_original_scenarios_remain_closed_and_held",
-        "test_public_ci_current.CurrentCISource.test_constructor_and_prepare_refuse_before_all_parent_artifact_or_image_effects"
+        "test_public_ci_current.CurrentCISource.test_current_source_and_four_original_scenarios_remain_closed_and_held"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -10510,19 +10498,9 @@
       "id": "unit-test-public-ci-current-currentcimaterials-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_public_ci_current.CurrentCIMaterials.test_real_saved_173_materials_pass_while_historical_172_assertion_refuses",
-        "test_public_ci_current.CurrentCIMaterials.test_historical_172_pair_stays_retained_but_current_assertion_refuses"
+        "test_public_ci_current.CurrentCIMaterials"
       ],
       "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "public-ci-current-materials-original-scope-shape-package-private-input-and-capture-fences-remain-strict",
-      "tier": "integration",
-      "selectors": [
-        "test_public_ci_current.CurrentCIMaterials.test_original_scope_shape_package_private_input_and_capture_fences_remain_strict"
-      ],
-      "timeout_seconds": 15,
       "requires_engine": false
     },
     {
@@ -11722,6 +11700,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-component-rpc-rules-componentrpcrules",
+      "tier": "unit",
+      "selectors": [
+        "test_component_rpc_rules.ComponentRPCRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-configuration-binding-rules-bindingrules",
       "tier": "unit",
       "selectors": [
@@ -11897,6 +11884,15 @@
       "tier": "unit",
       "selectors": [
         "test_decision_rules.SourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-decisions-observation-rules-decisionsobservationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_decisions_observation_rules.DecisionsObservationRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13209,6 +13205,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-absence-readonly-rules-absencekeyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_readonly_rules.AbsenceKeyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-absence-readonly-rules-sourcefilerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_readonly_rules.SourceFileRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-absence-restore-rules-absencerestorerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_absence_restore_rules.AbsenceRestoreRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-binding-rules-issuebindingrules",
       "tier": "unit",
       "selectors": [
@@ -13321,6 +13344,15 @@
       "tier": "unit",
       "selectors": [
         "test_issue_public_execution_rules.PublicIssueRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-recipe-rules-finalizerreciperules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_recipe_rules.FinalizerRecipeRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14160,6 +14192,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-public-ci-current-rules-currentcirules",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current_rules.CurrentCIRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-publication-checkpoint-rules-publicationcheckpointrules",
       "tier": "unit",
       "selectors": [
@@ -14412,6 +14453,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-repository-input-rules-repositoryinputrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_input_rules.RepositoryInputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-issue-lifecycle-rules-repositoryissuelifecyclerules",
       "tier": "unit",
       "selectors": [
@@ -14425,6 +14475,15 @@
       "tier": "unit",
       "selectors": [
         "test_repository_issue_prepare_rules.RepositoryIssuePrepareRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-repository-issue-recovery-rules-repositoryissuerecoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_recovery_rules.RepositoryIssueRecoveryRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14817,10 +14876,28 @@
       "requires_engine": false
     },
     {
+      "id": "test-selected-preparation-rules-selectedpreparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_preparation_rules.SelectedPreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-selected-projection-guard-rules-projectionguardrules",
       "tier": "unit",
       "selectors": [
         "test_selected_projection_guard_rules.ProjectionGuardRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-selected-raw-retention-rules-rawretentionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_raw_retention_rules.RawRetentionRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

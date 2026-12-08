@@ -81,16 +81,10 @@ class AbsenceReadOnly(unittest.TestCase):
         with patch.object(host.sqlite3,'connect',side_effect=AssertionError('no source SQL')):
             with self.assertRaisesRegex(ValueError,'rollback journal'):host._absence_keys(self.namespace)
         journal.unlink();outside=self.root/'foreign';outside.write_bytes(b'foreign bytes')
-        for injury in ('db','wal','shm'):
-            with self.subTest(injury=injury):
-                target=self.path if injury=='db' else Path(str(self.path)+'-'+injury)
-                saved=self.root/'saved.sqlite'
-                if injury=='db':target.rename(saved)
-                target.symlink_to(outside)
-                with patch.object(host.sqlite3,'connect',side_effect=AssertionError('no source SQL')):
-                    with self.assertRaisesRegex(ValueError,'regular unlinked'):host._absence_keys(self.namespace)
-                self.assertEqual(outside.read_bytes(),b'foreign bytes');target.unlink()
-                if injury=='db':saved.rename(target)
+        saved=self.root/'saved.sqlite';self.path.rename(saved);self.path.symlink_to(outside)
+        with patch.object(host.sqlite3,'connect',side_effect=AssertionError('no source SQL')):
+            with self.assertRaisesRegex(ValueError,'regular unlinked'):host._absence_keys(self.namespace)
+        self.assertEqual(outside.read_bytes(),b'foreign bytes');self.path.unlink();saved.rename(self.path)
         link=self.root/'hardlink';os.link(self.path,link)
         with self.assertRaisesRegex(ValueError,'regular unlinked'):host._absence_keys(self.namespace)
 
@@ -98,9 +92,4 @@ class AbsenceReadOnly(unittest.TestCase):
         self.path.unlink()
         with closing(sqlite3.connect(self.path)) as db, db:db.execute('CREATE TABLE old_supported_table(value TEXT)')
         before=self.snapshot();self.assertEqual(host._absence_keys(self.namespace),set());self.assertEqual(self.snapshot(),before)
-        with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute('CREATE TABLE operations(kind TEXT,input TEXT)')
-            db.execute('INSERT INTO operations VALUES(?,?)',('issue_assessment_disposition','wrong'))
-        before=self.snapshot()
-        with self.assertRaisesRegex(ValueError,'invalid disposition owner key'):host._absence_keys(self.namespace)
-        self.assertEqual(self.snapshot(),before)
+        # Invalid key shapes are covered by direct memory-port tests.

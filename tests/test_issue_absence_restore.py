@@ -6,13 +6,13 @@ from pathlib import Path
 import shutil
 from unittest.mock import patch
 
-from test_issue_disposition import FinalizedDisposition
+import test_issue_disposition as disposition_fixture
 from cf_workflows import issue_assessment_recovery as host, recovery
 from prfix import issue_disposition as disposal, issue_restore as codec, runtime_controls as runtime
 from prfix.core import Ledger, read_artifact
 
 
-class AbsenceRestore(FinalizedDisposition):
+class AbsenceRestore(disposition_fixture.FinalizedDisposition):
     test_closed_private_authority_and_unregistered_public_operation=None
     test_owner_change_after_prepared_intent_preserves_all_remaining_original_files=None
     test_partial_unlink_lost_response_reconciles_absence_and_fork_writer_is_excluded=None
@@ -123,42 +123,6 @@ class AbsenceRestore(FinalizedDisposition):
         with self.assertRaisesRegex(recovery.RecoveryError,'finalization receipt missing'):
             recovery.backup(self.state,self.base/'missing-final-receipt',install=self.install)
         self.assertFalse(any(r['kind']==codec.ABSENCE_KIND for r in self.rows()))
-
-    def test_closed_absence_chain_rejects_foreign_state_owner_geometry_and_forks(self):
-        self.call('execute');self.restore('chain-source')
-        namespace=self.scratch.parent;key=next(r['input'] for r in self.rows() if r['kind']=='issue_assessment_disposition')
-        bound=host.disposition_binding(namespace,key,recovery._issue_plan,recovery._issue_identity)
-        rows=[r for r in self.rows() if r['kind']==codec.ABSENCE_KIND];self.assertEqual(len(rows),1)
-        original=read_artifact(self.repo,rows[0]['result'])
-        for change in (lambda p:p.update(version=True),lambda p:p.update(namespace='/foreign'),
-                       lambda p:p.update(owner='artifacts/'+'0'*64+'.json'),lambda p:p.update(directory=[0,0,0,0o700]),
-                       lambda p:p.update(disposition_state='uncertain'),lambda p:p.update(run_sha256='0'*64),
-                       lambda p:p.update(previous=rows[0]['result'])):
-            value=copy.deepcopy(original);change(value);row={**rows[0],'id':codec.absence_operation(key,value),'input':codec.digest(value)}
-            read=lambda ref:value if ref==row['result'] else read_artifact(self.repo,ref)
-            with self.assertRaises(ValueError):
-                codec.absence_chain([row],owner=bound['owner'],marker=bound['marker'],marker_reference=bound['marker_reference'],
-                    namespace=bound['original']['issue']['namespace'],binding=bound['disposition'],read=read)
-        with self.assertRaisesRegex(ValueError,'128|bounded'):
-            codec.absence_chain(rows*129,owner=bound['owner'],marker=bound['marker'],marker_reference=bound['marker_reference'],
-                namespace=bound['original']['issue']['namespace'],binding=bound['disposition'],read=lambda ref:read_artifact(self.repo,ref))
-        fork=copy.deepcopy(original);fork['parent'][1]+=1
-        ref='artifacts/'+codec.digest(fork)+'.json'
-        row={**rows[0],'id':codec.absence_operation(key,fork),'input':codec.digest(fork),'result':ref}
-        with self.assertRaisesRegex(ValueError,'forks'):
-            codec.absence_chain([*rows,row],owner=bound['owner'],marker=bound['marker'],marker_reference=bound['marker_reference'],
-                namespace=bound['original']['issue']['namespace'],binding=bound['disposition'],
-                read=lambda path:fork if path==ref else read_artifact(self.repo,path))
-
-    def test_restored_proof_never_supplies_an_expired_original_caller_end(self):
-        self.call('execute');self.restore('expired-source');before=self.rows()
-        envelope=self.disposition_envelope();envelope['phase']='reconcile'
-        envelope['caller_deadline']['scope']['phase']='reconcile';envelope['caller_deadline']['end_ns']=1
-        with patch.object(runtime,'_rpc',side_effect=AssertionError('no expired RPC')),\
-             patch.object(disposal.os,'unlink',side_effect=AssertionError('no expired unlink')),\
-             self.assertRaises(ValueError):
-            disposal.handle(self.repo,self.plan,envelope['input']['payload'],envelope)
-        self.assertEqual(self.rows(),before)
 
     def test_restore_failure_before_absence_row_commit_publishes_no_partial_authority(self):
         self.call('execute');backup=self.base/'restore-injury'

@@ -44,15 +44,14 @@ class RepositoryIssueRecovery(RepositoryFixture):
         self.assertEqual(again['claim'],claimed['claim'])
 
     def test_rehashed_permission_type_remote_context_and_raw_source_injuries_refuse_recovery(self):
-        for injury in ('permission','remote','raw'):
-            bad = copy.deepcopy(self.plan)
-            if injury == 'permission':bad['options']['permissions']['create_issue'] = 0
-            elif injury == 'remote':bad['snapshot']['drafting']['evidence']['current'] = {'title':'foreign'}
-            else:bad['snapshot']['repository_changes']['raw']['staged']['sha256'] = '0'*64
-            bad['fingerprint'] = digest({k:v for k,v in bad.items() if k != 'fingerprint'})
-            reference = artifact(self.root,bad)
-            original = self.marker(input=bad['fingerprint'],result=reference)
-            try:
-                with self.subTest(injury=injury),self.assertRaises(recovery.RecoveryError):self.check()
-            finally:self.marker(**original)
+        # Keep one real store/owner corruption; remote-context and raw-byte
+        # permutations run directly through the decoder in unit tests.
+        bad = copy.deepcopy(self.plan)
+        bad['options']['permissions']['create_issue'] = 0
+        bad['fingerprint'] = digest({k:v for k,v in bad.items() if k != 'fingerprint'})
+        reference = artifact(self.root,bad)
+        original = self.marker(input=bad['fingerprint'],result=reference)
+        try:
+            with self.assertRaises(recovery.RecoveryError):self.check()
+        finally:self.marker(**original)
         self.assertEqual(self.check(),3)

@@ -439,7 +439,7 @@
     {
       "module": "test_installed_component_rpc",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_configuration",
@@ -459,7 +459,7 @@
     {
       "module": "test_installed_decisions_engine",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_decisions_question_restore",
@@ -671,12 +671,12 @@
     {
       "module": "test_issue_absence_readonly",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_absence_restore",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_alternatives_binding",
@@ -706,7 +706,7 @@
     {
       "module": "test_issue_component_recipe",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_disposition",
@@ -1081,7 +1081,7 @@
     {
       "module": "test_public_ci_current",
       "original_integration_tests": 10,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_image",
@@ -1215,7 +1215,7 @@
     {
       "module": "test_repository_drafting_inputs",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_journal",
@@ -1281,7 +1281,7 @@
     {
       "module": "test_repository_issue_drafting_recovery",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_original_ledger_result",
@@ -1367,7 +1367,7 @@
     {
       "module": "test_selected_controls_raw_retention",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_current_applied",
@@ -1428,7 +1428,7 @@
     {
       "module": "test_selected_preparation",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_projection_association",
