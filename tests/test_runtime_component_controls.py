@@ -154,6 +154,38 @@ class Peer:
 
 
 class RuntimeJSONTests(unittest.TestCase):
+    def test_validation_matches_canonical_encoder_at_graph_and_byte_bounds(self):
+        values = [None, True, 123, rc._Number('-0'), rc._Number('1e+20'), '',
+                  '\"\\\b\f\n\r\t\x00<>&\u2028\u2029é😀', [], {},
+                  [[], [], []], {'z': [1, False, None], 'a': {'é': '<&'}}]
+        values += [[value] for value in values[:]]
+        values += [chr(code) for code in range(128)]
+        for limit in (8, 16, 32, 64, 128, 256):
+            for value in values:
+                with self.subTest(limit=limit, value=value), patch.object(rc, 'MAX_BYTES', limit):
+                    try:
+                        encoded = rc.go_json(value)
+                    except rc.RuntimeUnavailable:
+                        with self.assertRaises(rc.RuntimeUnavailable):
+                            rc._go_json(value, validate_only=True)
+                    else:
+                        self.assertEqual(rc._go_json(value, validate_only=True), len(encoded))
+        for depth in (rc.MAX_DEPTH, rc.MAX_DEPTH + 1):
+            value = 0
+            for _ in range(depth):
+                value = [value]
+            if depth == rc.MAX_DEPTH:
+                self.assertEqual(rc._go_json(value, validate_only=True), len(rc.go_json(value)))
+            else:
+                with self.assertRaises(rc.RuntimeUnavailable):
+                    rc._go_json(value, validate_only=True)
+
+    def test_strict_json_does_not_assemble_canonical_containers(self):
+        raw = '{"z":[1,-0,1.0,1e+20],"a":{"unicode":"<é>"}}'.encode()
+        with patch.object(rc, 'go_json', side_effect=AssertionError('discarded serialization')):
+            value = rc.strict_json(raw)
+        self.assertEqual(rc.go_json(value), '{"a":{"unicode":"\\u003cé\\u003e"},"z":[1,-0,1.0,1e+20]}'.encode())
+
     def test_actual_go_map_number_unicode_goldens(self):
         for case in GOLDENS['cases']:
             with self.subTest(case=case['input']):

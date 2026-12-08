@@ -518,6 +518,15 @@ flags and environment hash; the core source/CLI/binary identity checks remain.
 These checks bind the trusted producer's provenance, without independently
 proving that a compiler with merely well-formed metadata was trustworthy.
 
+The Decisions and prose fixtures keep their initial public dispatch and final
+public completion read. Between them, they observe the retained original root
+through `/dispatcher/wait-workflow-status` on the private controller socket.
+Each wait carries the same captured scope and absolute component end. Quiet
+socket reads are canceled after at most 20 seconds, below the controller's
+30-second response-write bound; another wait retains the original end. A timed
+out read supplies no status. Public reentry, publication and backup/restore
+assertions still run through their existing paths.
+
 Each ordinary CI unit shard first runs `Fast fixture contracts`: the report
 acceptance/output-declaration check and the current repository source controls,
 under a one-minute step limit. Stale output expectations and source records fail
