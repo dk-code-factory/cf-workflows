@@ -179,5 +179,19 @@ class SelectedMountedInputs(Fixture):
         import subprocess
         prefix = 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/'
         for name in ['selected_claim_inputs.py', 'selected_source.py', 'retained_source.py', 'runtime_controls.py']:
-            self.assertEqual((root / (prefix + name)).read_bytes(), subprocess.check_output(
-                ['git', 'show', '66bc7663398a6cfe74dcbe3454dfd6561166f9f0:' + prefix + name], cwd=root))
+            current = (root / (prefix + name)).read_bytes()
+            original = subprocess.check_output(
+                ['git', 'show', '66bc7663398a6cfe74dcbe3454dfd6561166f9f0:' + prefix + name], cwd=root)
+            if name == 'runtime_controls.py':
+                # Invert only the bounded JSON optimization. All original
+                # reader, authority and deadline bytes remain exact originals.
+                escape = b'_JSON_ESCAPES = re.compile(r\'[\\x00-\\x1f"\\\\<>&\\u2028\\u2029]\')\n'
+                self.assertEqual(current.count(escape), 1)
+                current = current.replace(escape, b'', 1)
+                start, end = b'def strict_json(raw):', b'def _digest(domain, raw):'
+                optimized = current[current.index(start):current.index(end)]
+                self.assertEqual(__import__('hashlib').sha256(optimized).hexdigest(),
+                    '778071bd5f138d4f096c99d2f100985751da09404287b23c290b71b069551169')
+                prior = original[original.index(start):original.index(end)]
+                current = current.replace(optimized, prior, 1)
+            self.assertEqual(current, original)
