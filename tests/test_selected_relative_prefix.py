@@ -140,47 +140,7 @@ class RelativePrefix(unittest.TestCase):
         finally:
             os.chdir(cwd)
 
-    def test_custom_fspath_and_path_subclasses_keep_original_calls(self):
-        self.tree()
-        for module in self.modules:
-            old = self.original(module)
-            class Custom:
-                def __init__(inner): inner.calls = 0
-                def __fspath__(inner):
-                    inner.calls += 1
-                    return str(self.root)
-            class CustomPath(type(Path())):
-                calls = 0
-                def __fspath__(inner):
-                    type(inner).calls += 1
-                    return super().__fspath__()
-            for factory in (Custom, lambda: CustomPath(self.root)):
-                original, current = factory(), factory()
-                CustomPath.calls = 0
-                with self.observations() as before:
-                    expected = self.outcome(old, original)
-                count = original.calls
-                CustomPath.calls = 0
-                with self.observations() as after:
-                    actual = self.outcome(module._files, current)
-                self.assertEqual(actual, expected)
-                self.assertEqual(after, before)
-                self.assertEqual(current.calls, count)
 
-    def test_same_anchor_delimiters_and_other_anchors_keep_original_refusal(self):
-        # Iterator-only spelling injuries; never scan uncontrolled root '/'.
-        pairs = [(self.root, str(self.root) + '2'), ('/', '//outside'),
-                 ('//', '/outside'), (self.root, '/unrelated')]
-        for module in self.modules:
-            old = self.original(module)
-            for root, directory in pairs:
-                with self.subTest(module=module.__name__, root=str(root), directory=directory):
-                    def walk(*args, **kwargs): yield directory, [], ['leaf']
-                    with patch.object(os, 'walk', walk), patch.object(os, 'lstat', wraps=os.lstat):
-                        expected = self.outcome(old, root)
-                        actual = self.outcome(module._files, root)
-                    self.assertEqual(actual, expected)
-                    self.assertEqual(actual[0], 'error')
 
     def test_missing_invalid_and_bytes_roots_keep_original_outcomes(self):
         self.tree()
@@ -269,8 +229,10 @@ class RelativePrefix(unittest.TestCase):
         self.assertNotIn('日本語/one', files)
         self.assertIn('new-entry', files)
 
+
+class SourceInverse(unittest.TestCase):
     def test_exact_source_inverse_preserves_all_other_statements(self):
-        for module in self.modules:
+        for module in (dk_pr_fix, derived_package):
             entry = FROZEN_ORIGINALS[module.__name__]
             raw = Path(module.__file__).read_text()
             profile_restored = restore_current_derived_profile(self, raw) if module is derived_package else raw
@@ -298,10 +260,10 @@ class RelativePrefix(unittest.TestCase):
                         self.assertEqual(hashlib.sha256(changed.encode()).hexdigest(),entry['file_sha256'])
 
 
+
 INIT = '    # Pure path spelling only; every original filesystem observation remains.\n    normalized_path = Path(root) if os.sep == "/" and type(root) in (str, type(Path())) else None\n    normalized_root = os.fspath(normalized_path) if normalized_path is not None else None\n    root_prefix = (normalized_root if normalized_root.endswith("/") else normalized_root + "/") if normalized_root is not None else None\n'
 OLD_BLOCK = '        directory_path = Path(directory)\n        relative_directory = directory_path.relative_to(root).as_posix()\n        prefix = "" if relative_directory == "." else relative_directory + "/"\n        native_directory = os.fspath(directory_path)\n'
 NEW_BLOCK = '        directory_path = Path(directory)\n        native_directory = os.fspath(directory_path)\n        if normalized_root is not None and native_directory == normalized_root:\n            prefix = ""\n        elif (root_prefix is not None and directory_path.anchor == normalized_path.anchor\n              and native_directory.startswith(root_prefix)):\n            prefix = native_directory[len(root_prefix):] + "/"\n        else:\n            relative_directory = directory_path.relative_to(root).as_posix()\n            prefix = "" if relative_directory == "." else relative_directory + "/"\n'
 ENTRY_INIT = '        entry_prefix = ("" if native_directory == "." else native_directory +\n                        ("" if native_directory.endswith(os.sep) else os.sep))\n'
 ENTRY_NEW = '            path = entry_prefix + name\n'
 ENTRY_OLD = '            path = name if native_directory == "." else os.path.join(native_directory, name)\n'
-

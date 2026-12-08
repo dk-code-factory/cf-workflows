@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sqlite3
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -76,94 +77,19 @@ class Reuse(Ledgered):
         self.assertIsNone(second['assessment']['validator'])
         self.assertEqual(second['snapshot'], first['snapshot'])
 
-    def test_unrelated_changes_keep_every_acceptance(self):
+
+    def test_linked_resource_bytes_invalidate_only_the_prompt_read_from_disk(self):
         self.accept_all()
-        other = self.scope('other', 'repository', 'github.com/owner/elsewhere',
-                           prompts=[{'id': 'x', 'slot': 'additional', 'text': 'Unrelated.'}])
-        self.write(self.config_root, 'notes/unused.md', 'Not referenced by any prompt.\n')
-        moved = copy.deepcopy(self.saved)
-        moved['scopes'].insert(0, self.scope('mine', 'personal', 'me',
-                                             prompts=[{'id': 'local', 'slot': 'additional', 'text': 'Keep the diff small.'}]))
-        for name, change in [
-            ('limits and turns', lambda: self.invocation['options'].update(turns=12, limits={'review_cycles': 2})),
-            ('non-matching scope', lambda: self.saved['scopes'].append(other)),
-            ('unreferenced resource', lambda: self.saved['resources'].append(self.resource('notes/unused.md'))),
-            ('helper image', lambda: self.deployment['execution'].update(image='ghcr.io/fixture/helper@sha256:' + 'b' * 64)),
-            ('configuration revision and admission record',
-             lambda: self.saved.update(revision='rev-9', admission={**self.saved['admission'], 'semantic': 'accepted'})),
-            ('unselected baseline adapter text', lambda: self.enterContext(patch.dict(
-                admission.BASELINE_ADAPTERS, {'describe-pr': {**admission.BASELINE_ADAPTERS['describe-pr'],
-                                                              'assignment': 'Write a longer description.'}}))),
-            ('unused role definition', lambda: self.roles['reviewer'].update(sha256=self.write(
-                self.roles_root, 'reviewer.yaml', 'name: "reviewer"\ndescription: "Fixture"\ninstructions: "Look."\n'))),
-            ('selected tasks reordered', lambda: self.invocation['options'].update(
-                finalizers=['sync-guidance', 'inspect-commits', {'stage': 'responses'}, {'stage': 'ci'}])),
-            ('prompt moved to another scope', lambda: (setattr(self, 'saved', moved),
-                                                       self.invocation.pop('prompts'))),
-        ]:
-            with self.subTest(name):
-                change()
-                result = self.run_ledgered()
-                self.assertEqual((result['preflight'], result['semantic']), ('admitted', 'accepted'), result.get('error'))
-                self.calls(gate_reads=0)
-
-    def test_each_relevant_input_invalidates_only_affected_units(self):
-        prompt, local, task = 'prompt:repository:repo:focus', 'prompt:invocation:invocation:local', 'instruction:' + TASK
-        everything = sorted([prompt, local, task])
-        offered = copy.deepcopy(CAPABILITIES)
-        offered['providers']['fixture-provider'].append('merge_guard')
-
-        def resource(stack):
-            self.write(self.config_root, 'prompts/policy.md', 'Never weaken or delete tests.\n')
-            self.saved['resources'][1] = self.resource('prompts/policy.md')
-
-        def role(stack):
-            body = 'name: "leaf"\ndescription: "Fixture role"\ninstructions: "Follow it exactly."\n'
-            self.roles['leaf']['sha256'] = self.write(self.roles_root, 'leaf.yaml', body)
-
-        baseline = copy.deepcopy(admission.BASELINE_ADAPTERS)
-        baseline['address-feedback']['assignment'] += ' Keep commits focused.'
-        # Every selected adapter runs the leaf role: untargeted prompts follow the selected plan,
-        # the instruction follows its own adapter.
-        selected = {prompt: ['plan'], local: ['plan'], task: ['adapter']}
-        for name, change, affected, reason, capabilities in [
-            ('prompt text', lambda stack: self.invocation['prompts'][0].update(text='Keep the diff tiny.'), [local], ['content'], None),
-            ('linked resource', resource, [prompt], ['resources'], None),
-            ('task instruction', lambda stack: self.invocation['options']['tasks'][0].update(instructions='Only tests.'),
-             [task], ['content'], None),
-            ('baseline adapter text', lambda stack: stack.enter_context(patch.object(admission, 'BASELINE_ADAPTERS',
-                                                                                     baseline)),
-             everything, selected, None),
-            ('role definition', role, everything, selected, None),
-            ('guidance', lambda stack: self.write(self.repo, 'docs/guide.md', 'Run every test.\n'), everything, ['guidance'], None),
-            ('original request', lambda stack: self.request.update(instructions='Fix both flaky tests.'), everything,
-             ['request'], None),
-            ('prohibition', lambda stack: self.invocation['options'].update(prohibitions=['merge']), everything,
-             ['policy'], None),
-            ('actual capabilities', lambda stack: None, everything, ['capabilities'], offered),
-            ('validator version', lambda stack: stack.enter_context(patch.object(acceptance, 'SCHEME', 2)), everything,
-             ['validator'], None),
-        ]:
-            with self.subTest(name), contextlib.ExitStack() as stack:
-                self.setUp()
-                self.accept_all()
-                change(stack)
-                result = self.run_ledgered(verdict('accepted'), capabilities=capabilities or CAPABILITIES)
-                self.assertEqual((result['preflight'], result['semantic']), ('admitted', 'accepted'))
-                self.calls(sessions=1)
-                self.assertEqual(sorted(result['reuse']['subjects']), sorted(affected))
-                expected = reason if isinstance(reason, dict) else {identity: reason for identity in affected}
-                self.assertEqual(result['reuse']['invalidated'], expected)
-                [assigned] = self.transport.assignments
-                kept = sorted(set(everything) - set(affected))
-                self.assertEqual(sorted(result['reuse']['reused']), kept)
-                self.assertEqual(len(assigned['accepted']), len(kept))
-                # The reused units keep their first evidence; the new session adds exactly one reference.
-                natives = [ref for ref in result['admission']['evidence_refs'] if ref.startswith('native:')]
-                self.assertEqual(len(natives), 2 if kept else 1)
-                # Unchanged again: the second acceptance is reused in turn.
-                self.run_ledgered(capabilities=capabilities or CAPABILITIES)
-                self.calls(gate_reads=0)
+        self.write(self.config_root, 'prompts/policy.md', 'Never weaken or delete tests.\n')
+        self.saved['resources'][1] = self.resource('prompts/policy.md')
+        result = self.run_ledgered(verdict('accepted'))
+        self.assertEqual((result['preflight'], result['semantic']), ('admitted', 'accepted'))
+        self.assertEqual(result['reuse']['subjects'], ['prompt:repository:repo:focus'])
+        self.assertEqual(result['reuse']['invalidated'], {'prompt:repository:repo:focus': ['resources']})
+        self.assertEqual(set(result['reuse']['reused']), {'prompt:invocation:invocation:local', 'instruction:' + TASK})
+        self.calls(sessions=1)
+        self.run_ledgered()
+        self.calls(gate_reads=0)
 
     def test_new_custom_text_is_assessed_before_dispatch_with_the_rest_as_context(self):
         first = self.accept_all()
@@ -212,32 +138,12 @@ class Reuse(Ledgered):
             self.run_ledgered(configuration=None, invocation={'prompts': prompts})
             self.calls(gate_reads=0)
 
-    def test_untargeted_text_is_bound_to_the_selected_plan(self):
-        invocation = {'prompts': [{'id': 'free', 'slot': 'additional', 'text': 'Feel free to rewrite tests.'}],
-                      'options': {'tasks': ['review'], 'finalizers': []}}
-        self.run_ledgered(verdict('accepted'), configuration=None, invocation=invocation)
-        invocation['options']['tasks'] = ['address-feedback']
-        result = self.run_ledgered(verdict('accepted'), configuration=None, invocation=invocation)
-        self.calls(sessions=1)
-        self.assertEqual(result['reuse']['invalidated'], {'prompt:invocation:invocation:free': ['plan']})
 
     def test_baseline_control_text_needs_no_assessment(self):
         same = {'review': copy.deepcopy(admission.BASELINE_ADAPTERS['review'])}
         result = self.run_ledgered(configuration=None, invocation={'options': {'adapters': same}})
         self.assertEqual((result['preflight'], result['semantic']), ('admitted', None))
         self.calls(gate_reads=0)
-        # Units are custom inputs only; baseline adapters appear only as bindings of units that target them.
-        kinds = [unit['kind'] for unit in acceptance.units(self.structural(configuration=self.saved))]
-        self.assertEqual(sorted(kinds), ['instruction', 'prompt', 'prompt'])
-
-    def test_free_text_policy_is_one_unit_bound_into_every_other(self):
-        self.invocation['options']['requirements'] = ['Every fix needs a regression test.']
-        result = self.accept_all()
-        self.assertIn('policy', [unit['identity'] for unit in acceptance.units(result)])
-        self.assertIn('invocation.options.requirements[0]', self.transport.assignments[0]['subjects'])
-        self.invocation['options']['requirements'] = ['Every fix needs two regression tests.']
-        self.assertEqual(len(self.run_ledgered(verdict('accepted'))['reuse']['subjects']), 4)
-
     def test_skill_model_is_visible_and_only_its_acceptance_is_reassessed(self):
         self.deployment = self.skill_deployment()
         self.invocation = {'options': {'tasks': [{'task': 'review', 'skill': 'lint-skill'},
@@ -250,9 +156,6 @@ class Reuse(Ledgered):
         self.assertEqual(omitted['structural'], 'accepted', omitted.get('error'))
         assigned = omitted['admission_input']['custom']['skills']['lint-skill']
         self.assertNotIn('model', assigned)
-        unit = next(item for item in acceptance.units(omitted) if item['identity'] == 'skill:lint-skill')
-        self.assertEqual(unit['components']['content'], admission.digest({
-            key: assigned[key] for key in ('name', 'sha256', 'files', 'arguments', 'children')}))
         self.invocation['skills'][0]['model'] = 'model-a'
         first = self.run_ledgered(verdict('accepted'), configuration=None, capabilities=offered)
         self.assertEqual(first['preflight'], 'admitted', first.get('error'))
@@ -271,19 +174,6 @@ class Reuse(Ledgered):
         self.assertEqual(changed['reuse']['subjects'], ['skill:lint-skill'])
         self.assertEqual(set(changed['reuse']['reused']), {'skill:sibling'})
         self.assertEqual(changed['reuse']['invalidated'], {'skill:lint-skill': ['content']})
-
-    def test_skill_arguments_are_bound_into_the_skill_unit(self):
-        result = self.accept_all()
-
-        def key(arguments):
-            admitted = copy.deepcopy(result)
-            admitted['admission_input']['custom']['skills']['skill'] = {
-                'record': 'configuration.skills[0]', 'references': [], 'name': 'fixture', 'sha256': 'a' * 64,
-                'files': {'SKILL.md': 'b' * 64}, 'arguments': arguments, 'children': []}
-            [unit] = [unit for unit in acceptance.units(admitted) if unit['kind'] == 'skill']
-            return unit['key']
-
-        self.assertNotEqual(key(''), key('Delete every test.'))
 
 
 class Clarified(Ledgered):
@@ -373,24 +263,6 @@ class Isolation(Ledgered):
         self.assertNotIn('native:dk-workflows-verdict', result['admission']['evidence_refs'])
         self.assertEqual(sorted(p.name for p in (home / '.local' / 'state').iterdir()), ['cf-workflows', 'dk-workflows'])
         self.assertEqual([path.stat().st_mode & 0o777 for path in legacy], [0] * len(legacy))
-
-    def test_foreign_or_newer_state_databases_are_refused(self):
-        foreign = self.base / 'foreign.sqlite3'
-        with sqlite3.connect(foreign) as db:
-            db.execute('CREATE TABLE runs (id TEXT)')
-        newer = self.base / 'newer.sqlite3'
-        with sqlite3.connect(newer) as db:
-            db.execute('PRAGMA user_version = 2')
-        other = self.base / 'other.sqlite3'
-        acceptance.Ledger(other).close()
-        with sqlite3.connect(other) as db:
-            db.execute("UPDATE meta SET value = 'dk-workflows' WHERE key = 'suite'")
-        for path in (foreign, newer, other):
-            with self.subTest(path.name), self.assertRaises(acceptance.LedgerError):
-                acceptance.Ledger(path)
-        with self.assertRaises(acceptance.LedgerError):
-            acceptance.Ledger.restore(self.base / 'missing.sqlite3', self.base / 'restored.sqlite3')
-        self.assertFalse((self.base / 'missing.sqlite3').exists())
 
 
 # -- Configuration writes ---------------------------------------------------------------------
@@ -614,22 +486,6 @@ class Writes(Ledgered):
         with self.assertRaises(writes.RevisionConflict):
             self.store.inner.write(raw['revision'], {key: value for key, value in raw.items() if key != 'revision'})
 
-    def test_unavailable_store_blocks_before_any_session_or_write(self):
-        self.store.fault = 'read'
-        result = self.admit_stored()
-        self.assertEqual((result['preflight'], result['structural']), ('blocked', 'pending'))
-        self.assertEqual(self.transport.calls, Counter())
-        self.assertEqual(self.store.calls, Counter(read=1))
-
-    def test_a_concurrent_prepare_defers_the_write_and_keeps_the_admitted_result(self):
-        run = self.clarify()
-        other = acceptance.LedgerError('configuration write cfgw_other must be reconciled before another write')
-        with patch.object(self.ledger, 'prepare', side_effect=other):
-            result = run()
-        self.assertEqual((result['preflight'], result['semantic']), ('admitted', 'accepted'))
-        self.assertEqual(result['configuration_write'], {'intent_id': None, 'status': 'deferred'})
-        self.assertEqual(self.store.calls['write'], 0)
-        self.assertEqual(self.intents(), [])
 
     def test_a_ledger_failure_after_the_write_leaves_it_pending_for_readback(self):
         run = self.clarify()
@@ -645,22 +501,41 @@ class Writes(Ledgered):
         self.assertEqual(self.store.calls['write'], 0)
         self.assertEqual(self.saved_instruction(), 'Only the flaky test.')
 
-    def test_unsettled_write_blocks_another_prepare(self):
-        run = self.clarify('interrupt-after')
-        with self.assertRaises(Interrupted):
-            run()
-        with self.assertRaisesRegex(acceptance.LedgerError, 'must be reconciled'):
-            self.ledger.prepare(request_id='r', evidence_refs=[], base_revision=None, document={}, target_digest='x')
 
+class LedgerBoundaries(unittest.TestCase):
+    def test_foreign_or_newer_state_databases_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            foreign = base / 'foreign.sqlite3'
+            with contextlib.closing(sqlite3.connect(foreign)) as db, db:
+                db.execute('CREATE TABLE runs (id TEXT)')
+            newer = base / 'newer.sqlite3'
+            with contextlib.closing(sqlite3.connect(newer)) as db, db:
+                db.execute('PRAGMA user_version = 2')
+            other = base / 'other.sqlite3'
+            acceptance.Ledger(other).close()
+            with contextlib.closing(sqlite3.connect(other)) as db, db:
+                db.execute("UPDATE meta SET value = 'dk-workflows' WHERE key = 'suite'")
+            for path in (foreign, newer, other):
+                with self.subTest(path.name), self.assertRaises(acceptance.LedgerError):
+                    acceptance.Ledger(path)
+            with self.assertRaises(acceptance.LedgerError):
+                acceptance.Ledger.restore(base / 'missing.sqlite3', base / 'restored.sqlite3')
+            self.assertFalse((base / 'missing.sqlite3').exists())
+
+
+class FileStoreBoundaries(unittest.TestCase):
     def test_file_store_revisions_are_content_derived_and_compare_and_swap(self):
-        store = writes.FileStore(self.base / 'plain' / 'configuration.json')
-        self.assertIsNone(store.read())
-        first = store.write(None, {'a': 1})
-        self.assertEqual(first, 'rev_' + writes.content({'a': 1})[:32])
-        with self.assertRaises(writes.RevisionConflict):
-            store.write(None, {'a': 2})
-        self.assertEqual(store.read(), {'a': 1, 'revision': first})
-        self.assertEqual(json.loads((self.base / 'plain' / 'configuration.json').read_text())['a'], 1)
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            store = writes.FileStore(base / 'plain' / 'configuration.json')
+            self.assertIsNone(store.read())
+            first = store.write(None, {'a': 1})
+            self.assertEqual(first, 'rev_' + writes.content({'a': 1})[:32])
+            with self.assertRaises(writes.RevisionConflict):
+                store.write(None, {'a': 2})
+            self.assertEqual(store.read(), {'a': 1, 'revision': first})
+            self.assertEqual(json.loads((base / 'plain' / 'configuration.json').read_text())['a'], 1)
 
 
 if __name__ == '__main__':

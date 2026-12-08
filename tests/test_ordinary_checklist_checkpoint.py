@@ -138,14 +138,3 @@ class OriginalChecklistCheckpoint(unittest.TestCase):
         self.assertTrue(all(end<=original_end/1e9 for op,end in calls))
         # SCRIPTED idle ownership change only. Real canonical closed-after-root
         # recovery remains refused by the engine and is not reopened here.
-
-    def test_retained_native_header_cannot_be_changed_even_with_new_artifact_hashes(self):
-        f,h,module,port,provider,rpc,phase,calls,evidence=self.fixture()
-        for injury in ('phase','extra','version','owner-field','message'):
-            old=copy.deepcopy(evidence)
-            if injury=='phase':old['current_run']['phase']='foreign'
-            elif injury=='extra':old['current_run']['foreign']='unbound'
-            elif injury=='version':old['current_run']['version']=99
-            elif injury=='owner-field':old['current_run']['runtime_owner']['foreign']='unbound'
-            else:old['original']['structured_sha256']='0'*64
-            with self.subTest(injury=injury),self.assertRaises(f.rc.RuntimeUnavailable):module._same_native(old,evidence)

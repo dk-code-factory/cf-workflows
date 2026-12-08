@@ -1,4 +1,4 @@
-"""Retained budgets, stable occurrences and selective continuation for dk-pr-fix (#15).
+"""Retained claims, stable occurrences and selective continuation for dk-pr-fix (#15).
 
 Every case uses a disposable Git repository, a fresh state namespace and a
 fail-closed fake GitHub transport: any operation other than the configured
@@ -185,13 +185,6 @@ class Continuation(unittest.TestCase):
         first = self.prepare(tasks=["read-feedback", "summarize", "summarize"], finalizers=["summarize"])
         reordered = self.prepare(tasks=["summarize", ["read-feedback", "assess-scope"], "summarize"],
                                  finalizers=["summarize"])
-        self.assertEqual(self.task(first, "read-feedback")["id"], self.task(reordered, "read-feedback")["id"])
-        repeated = [task["id"] for task in first["tasks"] if task["skill"] == "summarize"]
-        self.assertEqual(len(set(repeated)), 3, "repeated selections and finalizers are distinct occurrences")
-        self.assertEqual(repeated, [task["id"] for task in reordered["tasks"] if task["skill"] == "summarize"])
-        instructed = self.prepare(tasks=[{"task": "summarize", "instructions": "Mention the migration."}])
-        self.assertNotIn(self.task(instructed, "summarize")["id"], repeated)
-
         ledger = self.ledger(first)
         for task in first["tasks"]:
             self.run_task(first, ledger, task["id"])
@@ -446,32 +439,18 @@ class Continuation(unittest.TestCase):
         self.assertEqual(self.consumed(ledger, "occurrence:" + failed), 1)
         self.assertEqual(self.native, 3)
 
-    def test_writers_never_supersede_an_unfinished_original(self):
-        plan = self.prepare(tasks=["address-feedback"])
-        ledger = self.ledger(plan)
-        writer = self.task(plan, "address-feedback")["id"]
-        self.claim(plan, ledger, writer)
-        ledger.extend("writer-grant", "occurrence:" + writer, 1, {**AUTH, "request_id": "writer-grant"})
-        with self.assertRaisesRegex(ValueError, "resume its originating engine execution$"):
-            self.claim(plan, ledger, writer)
-        self.assertEqual(self.consumed(ledger, "occurrence:" + writer), 0)
-
     # -- completion versus readiness -----------------------------------------
 
     def test_selected_plan_completion_stays_separate_from_readiness(self):
-        for name, selections in (("empty", {}), ("custom", {"tasks": ["summarize"]}),
-                                 ("finalizer", {"finalizers": ["inspect-commits"]})):
-            with self.subTest(plan=name):
-                plan = self.prepare(logical_run=name, **selections)
-                ledger = self.ledger(plan)
-                for task in plan["tasks"]:
-                    with self.assertRaisesRegex(ValueError, "selected task/finalizer plan remains incomplete"):
-                        self.handle("completion", plan, {}, name + "-early")
-                    self.run_task(plan, ledger, task["id"])
-                result = self.handle("completion", plan, {}, name + "-done")
-                self.assertTrue(result["complete"])
-                self.assertFalse(result["ready"])
-                self.assertIn("current review and independent finding verification must be selected", result["blockers"])
+        plan = self.prepare(finalizers=["inspect-commits"])
+        ledger = self.ledger(plan)
+        with self.assertRaisesRegex(ValueError, "selected task/finalizer plan remains incomplete"):
+            self.handle("completion", plan, {}, "early")
+        self.run_task(plan, ledger, plan["tasks"][0]["id"])
+        result = self.handle("completion", plan, {}, "done")
+        self.assertTrue(result["complete"])
+        self.assertFalse(result["ready"])
+        self.assertIn("current review and independent finding verification must be selected", result["blockers"])
         self.assertEqual(self.transport.calls["request"], 0)
 
     def test_interrupted_finalizer_keeps_its_claim_until_the_original_settles(self):

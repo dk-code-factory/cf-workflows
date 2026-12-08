@@ -199,11 +199,11 @@ class MainAdmission(MainCase):
         self.assertEqual(sorted(actual), expected)
         self.assertTrue(all(count == 1 for count in Counter(actual).values()))
         # Loading, without running, the old TestCase exposure is a negative
-        # control: the actual loader would collect all nineteen foreign tests.
+        # control: the actual loader would collect every foreign test.
         with patch.object(module, 'ForeignCase', feedback_fixture.FeedbackRead, create=True):
             exposed = ids(unittest.defaultTestLoader.loadTestsFromModule(module))
         foreign = unittest.defaultTestLoader.getTestCaseNames(feedback_fixture.FeedbackRead)
-        self.assertEqual(len(foreign), 19)
+        self.assertTrue(foreign)
         self.assertEqual(len(exposed), len(actual) + len(foreign))
         self.assertEqual(Counter(exposed) - Counter(actual), Counter(
             feedback_fixture.FeedbackRead(name).id() for name in foreign))

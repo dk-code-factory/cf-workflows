@@ -51,7 +51,7 @@
     {
       "module": "test_acceptance",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_acceptance_ci",
@@ -141,12 +141,12 @@
     {
       "module": "test_check_baselines",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_direct_stub_deadline",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_grant_fixture",
@@ -291,7 +291,7 @@
     {
       "module": "test_dk_pr_fix_continuation",
       "original_integration_tests": 18,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_decisions",
@@ -321,7 +321,7 @@
     {
       "module": "test_dk_pr_fix_provisional",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_publication",
@@ -396,12 +396,13 @@
     {
       "module": "test_helper_caller_deadline",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_helper_revalidation",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases inspect committed workflow declarations, complete caller inventory and exact delivered YAML bindings; they execute no engine."
     },
     {
       "module": "test_initial_candidate",
@@ -411,7 +412,7 @@
     {
       "module": "test_initial_reuse",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_initial_runtime",
@@ -426,7 +427,7 @@
     {
       "module": "test_installed_ci",
       "original_integration_tests": 33,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_component_rpc",
@@ -436,7 +437,7 @@
     {
       "module": "test_installed_configuration",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_configuration_engine",
@@ -476,7 +477,7 @@
     {
       "module": "test_installed_feedback_address",
       "original_integration_tests": 17,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_feedback_component",
@@ -486,7 +487,7 @@
     {
       "module": "test_installed_feedback_reply",
       "original_integration_tests": 42,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_flakes",
@@ -526,7 +527,7 @@
     {
       "module": "test_installed_onboard",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_onboard_engine",
@@ -857,7 +858,7 @@
     {
       "module": "test_ordinary_applied",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_baseline",
@@ -867,22 +868,22 @@
     {
       "module": "test_ordinary_baseline_applied",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_applied",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_checkpoint",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_dedup",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_history",
@@ -892,7 +893,7 @@
     {
       "module": "test_ordinary_checklist_join",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_replay",
@@ -912,7 +913,7 @@
     {
       "module": "test_ordinary_claim",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_continuation_hold",
@@ -937,7 +938,7 @@
     {
       "module": "test_ordinary_finding_fix_nochange",
       "original_integration_tests": 19,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_fixer_recovery",
@@ -967,7 +968,7 @@
     {
       "module": "test_ordinary_preparation",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_preparation_deadline",
@@ -1157,17 +1158,18 @@
     {
       "module": "test_qualification",
       "original_integration_tests": 46,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_recovery",
       "original_integration_tests": 66,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_recovery_implicit_parents",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All seven cases verify real archive extraction, directory modes, symlink/file parents, cleanup and rollback across actual filesystem and process boundaries."
     },
     {
       "module": "test_recovery_released_source",
@@ -1193,7 +1195,8 @@
     {
       "module": "test_repository_drafting_git_deadline",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The sole case verifies that actual Git descendants stop and are reaped within the original caller deadline; it requires real OS process ownership."
     },
     {
       "module": "test_repository_drafting_inputs",
@@ -1268,7 +1271,7 @@
     {
       "module": "test_retained_original_ledger_result",
       "original_integration_tests": 22,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_sdk_epoch",
@@ -1278,7 +1281,7 @@
     {
       "module": "test_retained_selected_result",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_source",
@@ -1303,7 +1306,7 @@
     {
       "module": "test_routing",
       "original_integration_tests": 10,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_runtime_component_controls",
@@ -1328,7 +1331,7 @@
     {
       "module": "test_selected_assessment_input_binding",
       "original_integration_tests": 15,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_claim_claude_inputs",
@@ -1363,7 +1366,7 @@
     {
       "module": "test_selected_current_claim",
       "original_integration_tests": 26,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_current_inputs",
@@ -1373,12 +1376,12 @@
     {
       "module": "test_selected_input_capsule",
       "original_integration_tests": 22,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_inventory_paths",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_ledger_recovery",
@@ -1388,12 +1391,12 @@
     {
       "module": "test_selected_mounted_inputs",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_original_claim",
       "original_integration_tests": 18,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_original_ledger_inputs",
@@ -1418,7 +1421,7 @@
     {
       "module": "test_selected_relative_prefix",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_revised_accepted",
@@ -1433,7 +1436,7 @@
     {
       "module": "test_selected_skill_target",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_source",
@@ -1458,7 +1461,7 @@
     {
       "module": "test_shipped_components",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_skill_installation",
@@ -1503,7 +1506,8 @@
     {
       "module": "test_test_tier_split",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All three integration methods verify actual source discovery, inherited test indexing, file-backed inventory rejection and complete committed catalog coverage. Pure selection/receipt rules in this module were already units."
     },
     {
       "module": "test_unit_ci_shards",

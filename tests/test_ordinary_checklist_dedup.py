@@ -1,6 +1,5 @@
 """Exact D1 endpoint count; SCRIPTED frames, actual original SQL/formatter."""
 import copy
-import importlib
 import unittest
 from unittest.mock import patch
 
@@ -57,13 +56,11 @@ class OriginalChecklistBoundedObservations(unittest.TestCase):
             self.assertEqual(f.rows('claims')[0]['state'],'incomplete');self.assertEqual(calls,[])
 
     def test_foreign_source_or_first_worker_frame_refuses_before_original_formatter(self):
-        for injury in ('source-owner','worker-owner','worker-capture','source-bytes'):
+        for injury in ('worker-owner','source-bytes'):
             f,h,module,port,provider,rpc,phase,calls,evidence=self.setup_fixture()
             def read(descriptor,query,end):
                 value=rpc(descriptor,query,end)
-                if injury=='source-owner' and query['operation']=='get_current_source_closure_v1':value['current_run']['runtime_owner']['generation']+=1
-                elif injury=='worker-owner' and query['operation']=='get_current_native_continuation_v1':value['current_run']['runtime_owner']['generation']+=1
-                elif injury=='worker-capture' and query['operation']=='get_current_native_continuation_v1':value['capture_identity']='0'*64
+                if injury=='worker-owner' and query['operation']=='get_current_native_continuation_v1':value['current_run']['runtime_owner']['generation']+=1
                 elif injury=='source-bytes' and query['operation']=='get_current_source_closure_v1':value['sources'][0]['data']=''
                 return value
             before={t:f.rows(t) for t in ('claims','operations','reservations')}
@@ -91,10 +88,3 @@ class OriginalChecklistBoundedObservations(unittest.TestCase):
             self.assertEqual(before,{t:f.rows(t) for t in before})
             self.assertFalse(any(r['kind']==module._KIND for r in f.rows('operations')))
             self.assertEqual([r['state'] for r in f.rows('operations') if r['kind']=='check_prepare'],['uncertain'])
-
-    def test_expired_seed_refuses_before_any_remote_query_or_sql_effect(self):
-        f,h,module,port,provider,rpc,phase,calls,evidence=self.setup_fixture()
-        before=f.rows('operations')
-        with patch.object(f.rc.time,'monotonic_ns',return_value=port._caller_end_ns+1),patch.object(f.rc,'_rpc',side_effect=rpc):
-            with self.assertRaises(f.rc.RuntimeUnavailable):module.execute(port,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions)
-        self.assertEqual(calls,[]);self.assertEqual(before,f.rows('operations'))

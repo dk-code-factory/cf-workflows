@@ -351,9 +351,6 @@ class SourceGuards(unittest.TestCase):
                 # inversion now proves this deliberately superseded file.
                 from test_retained_selected_result import assert_module_inverse
                 assert_module_inverse(self,name,digest)
-            elif name == 'cf_workflows/selected_semantic_ledger.py':
-                from selected_revised_rules_inverse import restore
-                self.assertEqual(hashlib.sha256(restore((root/name).read_bytes(),'selected_semantic_ledger')).hexdigest(),digest,name)
             elif name == 'cf_workflows/installed_selected_state.py':
                 from selected_session_verification_inverse import restore
                 self.assertEqual(hashlib.sha256(restore((root/name).read_bytes())).hexdigest(),digest,name)

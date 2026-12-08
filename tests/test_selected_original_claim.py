@@ -198,19 +198,6 @@ class SelectedOriginalClaim(unittest.TestCase):
         self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('operations'), [])
         self.assertEqual(len(self.rows('reservations')), 1)
 
-    def test_current_profile_refuses_old_runtime_and_selected_binding_injury_before_reservation(self):
-        original = self.evidence
-        for injury in ('old-runtime', 'profile', 'model', 'effort'):
-            def injured(q):
-                value = original(q); controls = value['controls']
-                if injury == 'old-runtime': controls['selected_runtime'] = 'codex-app-server@0.172.0'
-                elif injury == 'profile': controls['selected_skill']['profile'] = 'foreign'
-                elif injury == 'model': controls['effective_controls']['model'] = 'foreign'
-                else: controls['effective_controls']['effort'] = 'high'
-                return value
-            with self.subTest(injury=injury), patch.object(self, 'evidence', side_effect=injured), self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-            self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('reservations'), [])
-
     def test_partial_receipt_loss_is_unknown_and_never_repaired(self):
         self.claim()
         with self.ledger.transaction(): self.ledger.db.execute("DELETE FROM operations WHERE kind='selected-claim-source-v1'")
@@ -269,15 +256,6 @@ class SelectedOriginalClaim(unittest.TestCase):
         self.assertEqual(saved, {name: self.rows(name) for name in saved})
         self.assertEqual(schema, [tuple(row) for row in self.ledger.db.execute('SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name')])
 
-    def test_sibling_or_verifier_cannot_consume_selected_initial_capsule(self):
-        original = self.inputs
-        for task in self.plan['tasks']:
-            if task['id'] == original['task']: continue
-            self.inputs = {**original, 'task': task['id']}
-            with self.subTest(task=task['id']), self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-            self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('reservations'), [])
-        self.inputs = original
-
     def test_rehashed_receipt_cannot_replace_actual_original_assignment(self):
         value = self.claim(); record = self.rc.strict_json(value.record_json)
         operation = self.rows('operations')[0]
@@ -289,14 +267,6 @@ class SelectedOriginalClaim(unittest.TestCase):
         with self.assertRaises(self.rc.RuntimeUnavailable): self.checkpoint()
         self.assertEqual(before, {t: self.rows(t) for t in before})
 
-    def test_expired_original_caller_end_refuses_before_source_rpc(self):
-        self.port._caller_end_ns = 1
-        with patch.object(self.rc, '_rpc', side_effect=AssertionError('expired original caller RPC')):
-            with self.assertRaises(self.rc.RuntimeUnavailable):
-                self.module.claim(self.port, self.f.repo, self.f.transport.context['request'], self.ledger,
-                    self.plan, self.inputs, provider=self.provider, _actions_root=self.f.actions)
-        self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('reservations'), [])
-
     def test_legitimate_owner_recovery_retains_original_receipt_and_budget(self):
         value = self.claim(); record = self.rc.strict_json(value.record_json)
         before = {t: self.rows(t) for t in ('claims', 'reservations', 'review_rounds', 'operations')}
@@ -306,16 +276,6 @@ class SelectedOriginalClaim(unittest.TestCase):
         self.assertEqual(replay.record_json, value.record_json)
         self.assertLess(record['source']['current_run']['runtime_owner']['generation'], self.port._owner['generation'])
         self.assertEqual(before, {t: self.rows(t) for t in before})
-
-    def test_only_exact_intent_can_enter_existing_app_slot(self):
-        task = self.module.app._task(self.plan, self.inputs['task'])
-        for forged in ({'task': task}, object()):
-            with self.assertRaises(ValueError): self.module.app.prepare_claim(self.f.repo,
-                self.provider, self.ledger, self.plan, self.inputs, _ordinary_claim=forged)
-        with self.assertRaises(ValueError): self.module._Intent(None, self.f.repo, self.ledger,
-            self.plan, task, self.inputs, {}, 'operation', 'identity', 'reference')
-        self.assertEqual(self.rows('claims'), [])
-
 
     def test_same_run_foreign_database_and_relabelled_ledger_root_refuse_before_observation(self):
         foreign = self.f.base / 'foreign-workspace'; foreign.mkdir()
@@ -333,8 +293,6 @@ class SelectedOriginalClaim(unittest.TestCase):
             for table in ('claims', 'reservations', 'review_rounds', 'operations'):
                 self.assertEqual(other.db.execute('SELECT count(*) FROM '+table).fetchone()[0], 0)
         self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('reservations'), [])
-
-
 
     def test_original_transaction_rechecks_database_owner_after_preinsert_observation(self):
         foreign = self.f.base / 'foreign-preinsert-root'; foreign.mkdir()

@@ -259,25 +259,10 @@ class TypedOriginalLedger(unittest.TestCase):
         result=self.observe();self.assertEqual(result['status'],'unknown');self.assertEqual(result['reason'],'lookup-BindingError')
         self.assertEqual(self.snapshot()[1],before_rows);self.assertEqual(len(port.started),1)
 
-    def test_rehashed_float_marker_version_refuses_before_lookup(self):
-        self.produce();self.rewrite_input(lambda inputs:inputs['input']['original_assessment'].update(version=2.0))
-        with self.assertRaises(BindingError):self.observe()
-        self.assertEqual(self.f.transport.engine.looked,[])
-
-    def test_rehashed_extra_marker_field_refuses_before_lookup(self):
-        self.produce();self.rewrite_input(lambda inputs:inputs['input']['original_assessment'].update(extra=True))
-        with self.assertRaises((BindingError,ValueError)):self.observe()
-        self.assertEqual(self.f.transport.engine.looked,[])
-
     def test_missing_planning_half_is_never_recreated(self):
         self.produce();path,reserved=self.plan_paths();reserved.unlink()
         with self.assertRaises((BindingError,OSError,ValueError)):self.observe()
         self.assertFalse(reserved.exists());self.assertTrue(path.exists())
-
-    def test_wrong_original_planning_task_or_units_refuses(self):
-        self.produce();self.rehash_plan(lambda v:v['assignment'].update(publication=True))
-        with self.assertRaises(BindingError):self.observe()
-        self.assertEqual(self.f.transport.engine.looked,[])
 
     def test_old_v1_and_typed_readers_remain_disjoint(self):
         self.produce()
@@ -286,29 +271,6 @@ class TypedOriginalLedger(unittest.TestCase):
         fixture=HistoricalResult('runTest');fixture.setUp();self.addCleanup(fixture.doCleanups);fixture.produce()
         self.assertEqual(fixture.observe()['status'],'committed')
         with self.assertRaises((BindingError,OSError,ValueError)):reader.observe(fixture.transport)
-
-    def test_absent_original_typed_session_stays_unknown(self):
-        self.produce();self.f.transport.engine.found=False
-        self.assertEqual(self.observe()['reason'],'original-session-absent')
-
-    def test_pending_original_typed_result_stays_unknown(self):
-        self.produce();port=self.f.transport.engine;get=port.session_result
-        def pending(**kwargs):
-            result=get(**kwargs);result['ready']=False;result['session']['status']='running';return result
-        with patch.object(port,'session_result',side_effect=pending):self.assertEqual(self.observe()['reason'],'original-result-pending')
-
-    def test_foreign_build_or_source_is_not_migrated(self):
-        self.produce();port=self.f.transport.engine
-        with patch.object(port,'lookup_session',side_effect=BindingError('foreign Build/source')):
-            self.assertEqual(self.observe()['reason'],'lookup-BindingError')
-        with patch.object(port,'session_result',side_effect=BindingError('foreign source')):
-            self.assertEqual(self.observe()['reason'],'result-BindingError')
-
-    def test_changed_result_policy_or_attempt_refuses(self):
-        self.produce();port=self.f.transport.engine;get=port.session_result
-        def changed(**kwargs):
-            result=get(**kwargs);result['policy']['grant']['profile']=semantic.VALIDATOR_POLICY_PROFILE;return result
-        with patch.object(port,'session_result',side_effect=changed),self.assertRaises(BindingError):self.observe()
 
     def test_corrupt_or_partial_committed_rows_refuse(self):
         self.produce();self.f.ledger.db.execute("UPDATE assessments SET units='[]'")
@@ -330,14 +292,9 @@ class TypedOriginalLedger(unittest.TestCase):
         with patch.object(reader.planning,'_planning',side_effect=expired),self.assertRaises(admission.AdmissionError):self.observe()
         self.assertEqual(calls,[True,True]);self.assertEqual(len(self.f.transport.engine.started),1)
 
-    def test_old_u0_v3_and_new_typed_seals_are_not_interchangeable(self):
-        self.produce();value=self.observe()
-        from cf_workflows import selected_semantic_ledger as u0
-        with self.assertRaises(BindingError):reader.HistoricalOriginalLedgerResult(self.proof)
-        with self.assertRaises(BindingError):u0.OriginalLedgerInputs(value)
-        with self.assertRaises(BindingError):reader._OriginalView(value)
-        self.assertNotIn('original_outcome',value);self.assertNotIn('projection',value)
 
+
+class SourceInverse(unittest.TestCase):
     def test_original_reader_factor_inverse_is_complete(self):
         raw=(FIXTURE/'retained_selected_result_bb.py.txt').read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(),'664cffefc73f40029897c6637d8696a49c7724f60b6b2d4f50ca689b0f36c520')

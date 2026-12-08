@@ -350,10 +350,6 @@ class SourcePins(unittest.TestCase):
                 # inversion now proves this deliberately superseded file.
                 from test_retained_selected_result import assert_module_inverse
                 assert_module_inverse(self,name,digest)
-            elif name == 'cf_workflows/selected_semantic_ledger.py':
-                from selected_revised_rules_inverse import restore
-                restored = restore((root/name).read_bytes(), 'selected_semantic_ledger')
-                self.assertEqual(hashlib.sha256(restored).hexdigest(),digest,name)
             else:
                 self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
         before=ast.parse((root/'tests/fixtures/selected_original_reuse/original-admit.py.txt').read_bytes())

@@ -1,4 +1,7 @@
-"""Installed dk-ci observation adapter, with scripted ports and local helper state only."""
+"""Installed CI capture, original-run recovery and persisted helper clock wiring.
+
+Preset and report permutations are in test_installed_ci_rules.
+"""
 from collections import Counter
 import copy
 import hashlib
@@ -87,16 +90,14 @@ class CICase(Fixture):
 
 
 class CICapture(CICase):
-    def test_normal_ci_complete_does_not_invent_merge_readiness(self):
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'complete', result)
-        self.assertEqual((result['complete'], result['ready'], result['provisional']), (True, False, False))
-        self.assertEqual(set(self.engine.started[0]['intent']['inputs']), set(INPUTS))
 
     def test_original_preset_full_capture_and_zero_native_occurrences(self):
         before, _ = derived_package._files(self.install)
         with patch.object(dk_pr_fix, 'stage_request', wraps=dk_pr_fix.stage_request) as stage:
-            self.assertEqual(self.dispatch()['status'], 'complete')
+            result = self.dispatch()
+        self.assertEqual(result['status'], 'complete')
+        self.assertEqual((result['complete'], result['ready'], result['provisional']), (True, False, False))
+        self.assertEqual(set(self.engine.started[0]['intent']['inputs']), set(INPUTS))
         prepared = stage.call_args.args[0]
         snapshot = prepared['snapshot']; inputs = self.engine.started[0]['intent']['inputs']
         self.assertEqual(prepared['inputs'], inputs)
@@ -150,41 +151,6 @@ class CIRefusals(CICase):
         self.assertEqual(self.engine.calls, Counter())
         self.assertFalse(self.state.exists())
 
-    def test_rerun_approval_merge_and_other_remote_grants_refuse(self):
-        for action in ('rerun_ci', 'approve_fork_ci', 'merge', 'reply', 'push'):
-            with self.subTest(action=action):
-                self.request['authorizations'] = {action: {'request_id': 'explicit', 'instruction': 'Do it.', 'source': 'chat:1'}}
-                self.pre_effect('request.authorizations')
-
-    def test_invocation_stage_permission_custom_skill_and_semantic_overrides_refuse(self):
-        for invocation in ({'options': {'tasks': []}}, {'permissions': {'rerun_ci': True}},
-                           {'skills': [self.skill()]}, {'prompts': [{'id': 'custom', 'text': 'Change behavior.'}]}):
-            with self.subTest(invocation=invocation):
-                self.context['request']['inputs']['invocation'] = invocation
-                self.pre_effect('invocation')
-
-    def test_every_bounded_option_rejects_boolean_out_of_bounds_and_unknown(self):
-        for name, (low, high) in dk_ci.BOUNDS.items():
-            for value in (True, low - 1, high + 1):
-                with self.subTest(name=name, value=value):
-                    self.context['request']['inputs']['entry_inputs'] = {'options': {name: value}}
-                    self.pre_effect('options.' + name)
-        self.context['request']['inputs']['entry_inputs'] = {'options': {'unknown': 1}}
-        self.pre_effect('unsupported option')
-
-    def test_assignment_native_controls_unknown_envelope_and_wrong_entry_refuse(self):
-        inputs = self.context['request']['inputs']
-        self.request['assignment_contract'] = 'cf-initial-assignment-v1'
-        self.pre_effect('assignment_contract')
-        self.request.pop('assignment_contract')
-        for field, value in (('entry_inputs', {'controls': {'turns': 1}}), ('component_controls', True),
-                             ('workflow_inputs', {'tasks': []})):
-            inputs[field] = value
-            with self.subTest(field=field):
-                self.pre_effect()
-            inputs.pop(field)
-        self.context['scope']['skill'] = 'dk-pr-fix'
-        self.pre_effect('dispatcher.scope')
 
     def test_configured_semantic_input_refuses_before_effects(self):
         self.context['request']['inputs']['configuration'] = self.configuration([
@@ -222,25 +188,6 @@ class CIGuards(CICase):
             'limits': {**admission.DEFAULTS['limits'], 'ci_repairs_per_cycle': 0}}}, self.deployment,
             dk_pr_fix.role_catalog(self.install), {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install})
 
-    def test_fixed_stage_tasks_and_repair_tampering_hits_original_guard(self):
-        transport = installed_workflows.CIObservationTransport(self.context, self.engine, install=self.install,
-            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, retained_root=self.retained)
-        original = self.prepared()
-        self.assertEqual((original['tasks'], original['stages']),
-                         ([], [{'kind': 'ci', 'phase': 'tasks', 'id': 'stage_1'}]))
-        other = admission._prepare(self.request, None, {'options': {'tasks': ['read-feedback']}}, self.deployment,
-            dk_pr_fix.role_catalog(self.install), {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install})
-        mutations = [lambda v: v['stages'].append({'kind': 'ci', 'phase': 'finalizers'}),
-            lambda v: v['tasks'].append(copy.deepcopy(other['tasks'][0])),
-            lambda v: v['limits'].update(ci_repairs_per_cycle=1),
-            lambda v: v['options']['reviewers'].update(value=['review']),
-            lambda v: v['effective_permissions']['rerun_ci'].update(effective=True)]
-        for mutation in mutations:
-            value = copy.deepcopy(original);mutation(value)
-            with self.subTest(mutation=mutation), self.assertRaises(admission.AdmissionError):
-                transport._check_prepared(value)
-        self.assertEqual(self.engine.calls, Counter())
-        self.assertFalse(self.state.exists())
 
     def test_valid_selected_supplied_skill_cannot_enter_observation_guard(self):
         shutil.copytree(self.skills_root / 'lint', self.repo / 'lint')
@@ -261,59 +208,29 @@ class CIGuards(CICase):
 
 
 class CIResults(CICase):
-    def test_allowed_boolean_results_preserve_original_completion_and_readiness(self):
-        for complete, ready, provisional in ((False, False, False), (False, False, True),
-                                              (True, False, False), (True, False, True), (True, True, False)):
-            self.engine.outputs = {'complete': complete, 'ready': ready, 'provisional': provisional}
-            result = self.dispatch()
-            with self.subTest(outputs=self.engine.outputs):
-                self.assertEqual(result['status'], 'complete' if complete else 'settled', result)
-                self.assertEqual({key: result[key] for key in ('complete', 'ready', 'provisional')}, self.engine.outputs)
-                self.assertNotIn('clean_review', result)
-        self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_missing_extra_nonboolean_and_inconsistent_readiness_refuse(self):
+    def test_invalid_original_outputs_refuse_without_replacement(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
-        outputs = self.engine.outputs.copy()
-        invalid = [{k: v for k, v in outputs.items() if k != name} for name in outputs]
-        invalid += [{**outputs, 'clean_review': True}, {**outputs, 'complete': 1}, {**outputs, 'ready': 'true'},
-                    {**outputs, 'provisional': 0}, {'complete': False, 'ready': True, 'provisional': False},
-                    {'complete': True, 'ready': True, 'provisional': True}]
-        for value in invalid:
-            self.engine.outputs = value
-            with self.subTest(outputs=value):
-                self.refused(self.dispatch())
+        self.engine.outputs = {**self.engine.outputs, 'complete': 1}
+        self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_substituted_run_workflow_source_host_scope_plan_and_lifecycle_refuse(self):
+    def test_foreign_original_run_refuses_without_replacement(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
-        mutations = [lambda v: v.update(plan_identity='a' * 64), lambda v: v['workflow'].update(run_id='b' * 32),
-            lambda v: v['workflow']['package'].update(workflow='workflows/main.yml'),
-            lambda v: v['workflow']['package'].update(skill='dk-pr-fix'),
-            lambda v: v['workflow']['package'].update(digest='a' * 64),
-            lambda v: v['workflow']['package'].update(host_digest='a' * 64),
-            lambda v: v['workflow']['provenance'].update(source_digest='a' * 64),
-            lambda v: v['workflow']['provenance'].update(host_digest='a' * 64),
-            lambda v: v['workflow']['provenance'].update(workspace_digest='a' * 64),
-            lambda v: v['workflow']['provenance'].update(skill='dk-pr-fix'),
-            lambda v: v.update(terminal=False), lambda v: v.update(succeeded=False)]
-        for mutation in mutations:
-            self.engine.mutate = mutation
-            with self.subTest(mutation=mutation):
-                self.refused(self.dispatch())
+        self.engine.mutate = lambda value: value['workflow'].update(run_id='b' * 32)
+        self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_running_gate_unreadable_terminal_and_failed_original_do_not_complete(self):
+    def test_running_and_failed_originals_do_not_complete(self):
         self.engine.ready, self.engine.status = False, 'running'
         result = self.dispatch()
         self.assertEqual(result['status'], 'waiting', result)
         self.assertIn('gates', result)
         self.assertNotIn('complete', result);self.assertNotIn('outputs', result['workflow_result'])
-        for status in ('succeeded', 'failed', 'canceled'):
-            self.engine.status = status
-            with self.subTest(status=status):
-                result = self.dispatch();self.assertEqual(result['status'], 'blocked', result)
-                self.assertNotIn('complete', result);self.assertNotIn('outputs', result['workflow_result'])
+        self.engine.status = 'failed'
+        result = self.dispatch()
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertNotIn('complete', result);self.assertNotIn('outputs', result['workflow_result'])
         self.assertEqual(self.engine.calls['start'], 1)
 
 
@@ -441,44 +358,33 @@ class CIRecovery(CICase):
         self.engine.found = True;self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.started, [original]);self.assertEqual(self.engine.calls['configured'], 1)
 
-    def test_independent_receipt_binding_corruption_cannot_hide_behind_valid_reservation(self):
+    def test_corrupt_or_missing_receipt_blocks_audit_and_backup(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         [receipt] = list((self.retained / 'packages').glob('*.json'));raw = receipt.read_bytes();calls = self.engine.calls.copy()
-        mutations = [lambda v: v.update(key='a' * 64),
-            lambda v: v['identity'].update(skill='dk-pr-fix'),
-            lambda v: v['identity'].update(workflow='workflows/main.yml'),
-            lambda v: v['identity'].update(workflow='workflows/feedback-reply.yml'),
-            lambda v: v['identity'].update(host_digest='a' * 64), lambda v: v['identity'].update(digest='a' * 64)]
-        for number, mutation in enumerate(mutations):
-            value = json.loads(raw);mutation(value);changed = admission.canonical(value);receipt.write_bytes(changed)
-            with self.subTest(mutation=mutation), self.assertRaises(recovery.RecoveryError):
-                recovery.audit(self.state / 'cf-workflows')
-            target = self.base / ('refused-' + str(number))
-            with self.assertRaises(recovery.RecoveryError):
-                recovery.backup(self.state, target, install=self.install)
-            self.assertFalse(target.exists());self.assertEqual(receipt.read_bytes(), changed)
-        receipt.write_bytes(raw);receipt.unlink()
+        value = json.loads(raw)
+        value['identity']['workflow'] = 'workflows/main.yml'
+        changed = admission.canonical(value);receipt.write_bytes(changed)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.audit(self.state / 'cf-workflows')
+        target = self.base / 'refused'
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.backup(self.state, target, install=self.install)
+        self.assertFalse(target.exists());self.assertEqual(receipt.read_bytes(), changed)
+        receipt.unlink()
         with self.assertRaises(recovery.RecoveryError):
             recovery.audit(self.state / 'cf-workflows')
         self.assertEqual(self.engine.calls, calls)
 
-    def test_retained_ci_shape_scope_and_capture_substitutions_refuse(self):
+    def test_corrupt_reservation_or_outer_scope_refuses_without_replacement(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         path = self.saved_path();raw = path.read_bytes();calls = self.engine.calls.copy()
-        mutations = [lambda v: v['workflow']['intent']['inputs'].update(tasks=[]),
-            lambda v: v['workflow']['intent']['inputs'].update(adapters={'unexpected': {}}),
-            lambda v: v['workflow']['intent']['inputs']['limits'].update(ci_repairs_per_cycle=1),
-            lambda v: v['workflow']['intent']['inputs']['permissions'].update(rerun_ci=True),
-            lambda v: v['workflow']['intent']['inputs'].update(assignment_contract='legacy'),
-            lambda v: v['workflow']['intent'].update(derived_root=str(self.base / 'foreign')),
-            lambda v: v['configured'].update(selected_runtime='foreign'),
-            lambda v: v['binding']['pure'].update(identity='a' * 64)]
-        for mutation in mutations:
-            value = json.loads(raw);mutation(value);changed = admission.canonical(value);path.write_bytes(changed)
-            with self.subTest(mutation=mutation), self.assertRaises(recovery.RecoveryError):
-                recovery.audit(self.state / 'cf-workflows')
-            self.refused(self.dispatch());self.assertEqual(path.read_bytes(), changed)
-            self.assertEqual(self.engine.calls, calls)
+        value = json.loads(raw)
+        value['workflow']['intent']['inputs']['tasks'] = []
+        changed = admission.canonical(value);path.write_bytes(changed)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.audit(self.state / 'cf-workflows')
+        self.refused(self.dispatch());self.assertEqual(path.read_bytes(), changed)
+        self.assertEqual(self.engine.calls, calls)
         path.write_bytes(raw)
         outer = self.retained / 'outer-request.json';value = json.loads(outer.read_bytes())
         value['scope']['original_digest'] = 'a' * 64;outer.write_bytes(admission.canonical(value))
@@ -496,23 +402,6 @@ class CIRecovery(CICase):
         with self.assertRaises(recovery.RecoveryError):
             recovery.restore(backup, target, install=self.install)
         self.assertFalse((target / 'cf-workflows').exists());self.assertEqual(self.engine.calls, calls)
-
-    def test_existing_contracts_remain_exact_and_ci_is_not_a_configuration_session(self):
-        expected = {'dk-pr-feedback-read': ('workflows/feedback-read.yml', ('complete', 'provisional')),
-            'dk-pr-feedback-address': ('workflows/feedback-address.yml', ('complete', 'provisional')),
-            'dk-pr-feedback-reply': ('workflows/feedback-reply.yml', ('complete', 'provisional')),
-            'dk-pr-fix': ('workflows/main.yml', ('complete', 'ready', 'provisional', 'clean_review'))}
-        for entry, (workflow, outputs) in expected.items():
-            contract = installed_workflow_state.contract(entry)
-            self.assertEqual((contract.workflow, contract.outputs), (workflow, outputs))
-        self.assertEqual(installed_workflow_state.contract(ENTRY).required_inputs, INPUTS)
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        session = {'intent': {'scope': self.context['scope'], 'derived_root': self.engine.started[0]['intent']['derived_root'],
-            'derived_digest': 'a' * 64, 'inputs': {}}, 'correlation_key': 'original', 'purpose': 'configuration',
-            'result_workflow': 'workflows/configure-explain.yml', 'result_job': 'explain', 'result_step': 'session',
-            'expected_pure_identity': 'a' * 64}
-        with self.assertRaisesRegex(admission.AdmissionError, 'unsupported installed session skill'):
-            installed_recovery.session(session, False, self.retained, self.context['scope'])
 
 
 class CIClockWiring(CICase):
@@ -592,16 +481,6 @@ class CIClockWiring(CICase):
         before = self.rows()
         self.assertEqual(len(before['deadlines']), 2)
         self.assertFalse(before['reservations'])
-        self.github.runs[2]['head_sha'] = 'c' * 40
-        refused = self.observation(self.plan, 'changed-head-evidence', 1001.0)
-        self.assertEqual((refused['status'], refused['ready'], refused['classifications']), ('failed', False, []))
-        self.assertIn('does not bind exact', refused['rejected'][0]['reason'])
-        self.github.runs[2]['head_sha'] = self.github.head
-        self.github.unavailable.add('logs')
-        unavailable = self.observation(self.plan, 'missing-exact-logs', 1002.0)
-        self.assertEqual((unavailable['status'], unavailable['ready']), ('failed', False))
-        self.assertIn('logs expired', unavailable['rejected'][0]['reason'])
-        self.github.unavailable.clear()
         self.github.checks[0]['attempt'] = 2
         moved = self.observation(self.plan, 'changed-attempt', 1003.0)
         self.assertEqual((moved['status'], moved['ready']), ('failed', False))

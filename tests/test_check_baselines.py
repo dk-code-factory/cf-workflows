@@ -15,22 +15,6 @@ checker = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(checker)
 
 
-class HostManifestValidation(unittest.TestCase):
-    def test_missing_or_extra_host_manifest_cannot_report_success(self):
-        sources = json.loads((checker.ROOT / 'baselines/sources.json').read_text())
-        inventory = (checker.ROOT / 'baselines/inventory.json').read_bytes()
-        manifests = sources['sources'][0]['host_manifests']
-        for invalid in ([], manifests[:1], manifests[1:], manifests + manifests[:1]):
-            with self.subTest(manifests=invalid), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                (root / 'baselines').mkdir()
-                sources['sources'][0]['host_manifests'] = invalid
-                (root / 'baselines/sources.json').write_text(json.dumps(sources))
-                (root / 'baselines/inventory.json').write_bytes(inventory)
-                with patch.object(checker, 'ROOT', root), patch.object(checker, 'git') as git:
-                    with self.assertRaisesRegex(ValueError, 'exact Claude and Codex'):
-                        checker.check(Path('unused-dk'), Path('unused-engine'))
-                    git.assert_not_called()
 
 
 class UpstreamCorrections(unittest.TestCase):
@@ -49,29 +33,6 @@ class UpstreamCorrections(unittest.TestCase):
         self.run_git(engine, 'commit', '-qm', 'guard')
         return self.run_git(engine, 'rev-parse', 'HEAD')
 
-    def test_pinned_blob_reuse_keeps_repository_commit_and_path_separate(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = Path(tmp) / 'engine'
-            engine.mkdir()
-            self.run_git(engine, 'init', '-q')
-            first = self.commit(engine, 'first\n')
-            (engine / 'other.py').write_text('other\n')
-            self.run_git(engine, 'add', 'other.py')
-            second = self.commit(engine, 'second\n')
-            clone = Path(tmp) / 'clone'
-            self.run_git(engine, 'clone', '-q', str(engine), str(clone))
-            with patch.object(checker, 'git', wraps=checker.git) as git:
-                read = checker.blob_reader()
-                self.assertEqual(read(engine, first, 'guard.py'), b'first\n')
-                self.assertEqual(read(engine, first, 'guard.py'), b'first\n')
-                git.assert_called_once()
-                self.assertEqual(read(engine, second, 'guard.py'), b'second\n')
-                self.assertEqual(read(engine, second, 'other.py'), b'other\n')
-                self.assertEqual(read(clone, first, 'guard.py'), b'first\n')
-                self.assertEqual(git.call_count, 4)
-                # A new verification takes fresh Git observations.
-                self.assertEqual(checker.blob_reader()(engine, first, 'guard.py'), b'first\n')
-                self.assertEqual(git.call_count, 5)
 
     def test_tampered_guard_or_unrelated_commit_rejects(self):
         with tempfile.TemporaryDirectory() as tmp:

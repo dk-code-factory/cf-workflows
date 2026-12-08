@@ -50,11 +50,7 @@ def source_files():
         paths = root.rglob('*') if prefix == 'project/' else [*root.glob('*.py'), *(root / 'bootstrap').iterdir()]
         for path in sorted(paths):
             if path.is_file() and '__pycache__' not in path.parts and path.suffix not in ('.pyc', '.pyo'):
-                raw = path.read_bytes()
-                if prefix == 'runtime/' and path.stem in ('selected_semantic_revised', 'selected_semantic_ledger'):
-                    from tests.selected_revised_rules_inverse import restore
-                    raw = restore(raw, path.stem)
-                result[prefix + path.relative_to(root).as_posix()] = digest(raw)
+                result[prefix + path.relative_to(root).as_posix()] = digest(path.read_bytes())
     return result
 
 

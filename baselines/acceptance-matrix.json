@@ -17,19 +17,19 @@
       "documentation": "docs/review.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_routing.Routing.test_own_pr_routes_to_fixing_and_another_authors_to_review",
-        "test_routing.Routing.test_renamed_and_reused_logins_never_decide_ownership",
-        "test_routing.Routing.test_missing_or_inconsistent_identity_never_guesses_a_route",
+        "test_routing_rules.RouteRules.test_own_pr_routes_to_fixing_and_another_authors_to_review",
+        "test_routing_rules.RouteRules.test_renamed_and_reused_logins_never_decide_ownership",
+        "test_routing_rules.RouteRules.test_missing_or_inconsistent_identity_never_guesses_a_route",
         "test_routing.InstalledIter.test_preflight_readmits_the_routed_request_on_the_selected_entry"
       ],
       "composed": [
         "test_routing.RoutedPreflight.test_routed_requests_admit_on_their_entry_points",
-        "test_routing.InstalledIter.test_entry_is_listed_and_runs_exactly_one_routed_entry"
+        "test_routing.WorkflowAssets.test_entry_is_listed_and_runs_exactly_one_routed_entry"
       ],
       "recovery": [
         "test_routing.RoutedPreflight.test_analysis_only_routing_disables_every_enabled_write",
-        "test_routing.Routing.test_routing_preserves_the_exact_request_and_grants_nothing",
-        "test_routing.InstalledIter.test_installed_route_check_rejects_changed_identity_or_route",
+        "test_routing_rules.RouteRules.test_routing_preserves_the_exact_request_and_grants_nothing",
+        "test_routing_rules.InstalledRouteRules.test_installed_route_check_rejects_changed_identity_or_route",
         "test_routing.InstalledIter.test_routed_prohibitions_and_maintain_other_reach_the_staged_request"
       ],
       "status": {
@@ -1478,7 +1478,7 @@
       "case": "selective_acceptance_reuse",
       "tests": [
         "test_acceptance.Reuse.test_unchanged_fresh_session_reuses_original_evidence",
-        "test_acceptance.Reuse.test_each_relevant_input_invalidates_only_affected_units",
+        "test_acceptance_rules.BindingRules.test_each_relevant_input_invalidates_only_affected_units",
         "test_dk_pr_fix.LedgeredPreflight.test_unchanged_fresh_preflight_reuses_original_evidence_without_a_validator_task",
         "test_dk_pr_fix.LedgeredPreflight.test_each_changed_input_invalidates_only_its_units",
         "test_validator_binding.ValidatorTask.test_a_blocked_task_is_never_retained_so_each_fresh_preflight_runs_one"

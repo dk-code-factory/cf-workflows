@@ -147,11 +147,7 @@ class Inverses(unittest.TestCase):
         for row in value['functions'].values():
             self.assertEqual(hashlib.sha256(row['source'].encode()).hexdigest(),row['sha256'])
         for path,expected in value['whole_sources'].items():
-            raw=(ROOT/path).read_bytes()
-            if path in ('cf_workflows/selected_semantic_revised.py','cf_workflows/selected_semantic_ledger.py'):
-                from selected_revised_rules_inverse import restore
-                raw=restore(raw,Path(path).stem)
-            self.assertEqual(hashlib.sha256(raw).hexdigest(),expected,path)
+            self.assertEqual(hashlib.sha256((ROOT/path).read_bytes()).hexdigest(),expected,path)
 
     def test_historical_inverse_refuses_changed_guard_and_unrelated_statement(self):
         actual=functions('semantic')

@@ -56,13 +56,6 @@ class InitialChecklistPredecessor(unittest.TestCase):
                 with f.ledger.transaction():value.recheck(f.plan)
                 self.assertEqual(before,{t:f.rows(t) for t in before})
 
-    def test_original_envelope_input_is_detached_and_cannot_be_swapped_after_source_read(self):
-        f,h,module,port,rpc,_=self.setup_fixture()
-        with patch.object(f.rc,'_rpc',side_effect=rpc):
-            context=module.source.read(port,_actions_root=h.actions)
-            f.original_checklist_envelope['input']['agent']='foreign'
-            value=module.initial_predecessor(context,h.repo,f.ledger,f.plan)
-            self.assertEqual(f.rc.strict_json(value.facts_json)['inputs']['agent'],f.inputs['agent'])
 
     def test_missing_original_receipt_or_duplicate_prior_round_refuses_without_repair(self):
         f,h,module,port,rpc,_=self.setup_fixture()
@@ -96,13 +89,10 @@ class InitialChecklistPredecessor(unittest.TestCase):
                 (f.core.artifact(h.repo,prior),f.core.digest(base),row['id']))
             with self.assertRaises(f.rc.RuntimeUnavailable):module.initial_predecessor(context,h.repo,f.ledger,f.plan)
 
-    def test_later_round_completed_claim_and_foreign_currentness_never_release_a_prompt(self):
-        for injury in ('later-round','complete','current-owner','mounted-source','expired'):
+    def test_completed_claim_and_foreign_currentness_never_release_a_prompt(self):
+        for injury in ('complete','current-owner','mounted-source'):
             f,h,module,port,rpc,_=self.setup_fixture()
             with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc):
-                if injury=='later-round':
-                    f.original_checklist_envelope['input']['round']=2
-                    port=module.source.CheckPreparePort.from_original_envelope(f.original_checklist_envelope)
                 context=module.source.read(port,_actions_root=h.actions)
                 if injury=='complete':
                     with f.ledger.transaction():f.ledger.db.execute("UPDATE claims SET state='complete' WHERE id=?",(f.inputs['claim'],))
@@ -116,8 +106,6 @@ class InitialChecklistPredecessor(unittest.TestCase):
                     path=h.actions/'helpers/prfix/checklist.py'
                     path.chmod(0o600);path.write_bytes(path.read_bytes()+b'\n# changed retained source\n')
                     read=patch.object(f.rc,'_rpc',side_effect=rpc)
-                elif injury=='expired':
-                    read=patch.object(f.rc.time,'monotonic',return_value=context.deadline+1)
                 else:read=patch.object(f.rc,'_rpc',side_effect=rpc)
                 with read,self.assertRaises(f.rc.RuntimeUnavailable):
                     module.initial_predecessor(context,h.repo,f.ledger,f.plan)

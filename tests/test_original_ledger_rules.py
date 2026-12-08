@@ -2,6 +2,7 @@
 import copy
 from pathlib import Path
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from cf_workflows import acceptance, admission, semantic
@@ -21,11 +22,61 @@ def original_values():
     split = dict(units=units, subjects=copy.deepcopy(units), reused=[],
                  invalidated={unit['identity']: ['new'] for unit in units})
     plan = dict(application_request=task['request_id'], assignment=task, split=split,
-                proposal_key=receipt['proposal_key'], prepared_digest='e' * 64)
+                proposal_key=receipt['proposal_key'], prepared_digest='e' * 64,
+                ledger='/unit/original-ledger.sqlite', proposal=copy.deepcopy(port._selected_record['proposal']))
     plan['correlation'] = 'cfg-validation-' + admission.digest({'claim': task['claim'], 'answers': []})[:40]
     slot['session']['correlation_key'] = plan['correlation']
     record = dict(revision=None, prepared_digest=plan['prepared_digest'])
     return port, structural, plan, record, slot, receipt
+
+
+class CommittedReadReached(BaseException):
+    """The original observer passed its rules and reached the SQL read boundary."""
+
+    def __init__(self, validator):
+        self.validator = validator
+
+
+def observe_to_rows(port, plan, record, slot, receipt):
+    """Run the unchanged observer through its actual accepted-result checks."""
+    port._selected_record = record
+    def committed(transport, planning, task, validator):
+        raise CommittedReadReached(validator)
+    with patch.object(ledger_proof, '_planning', return_value=plan), \
+            patch.object(ledger_proof, '_ledger', return_value=(object(), Path(plan['ledger']), (1, 2))), \
+            patch.object(port, '_restore_selected'), \
+            patch.object(port, '_selected_slots', return_value=[slot]), \
+            patch.object(port, '_receipt', return_value=receipt), \
+            patch.object(ledger_proof, '_committed', side_effect=committed):
+        return ledger_proof.observe(port)
+
+
+class RowRead:
+    """Narrow acquired SQL read port; original _rows owns query filtering."""
+    def __init__(self, rows):
+        self.rows = rows
+        self.in_transaction = False
+        self.queries = []
+        self.closed = False
+
+    def execute(self, query, parameters=()):
+        self.queries.append((query, parameters))
+        if query in ('BEGIN', 'ROLLBACK'):
+            self.in_transaction = query == 'BEGIN'
+            return []
+        if query == 'PRAGMA user_version':
+            return SimpleNamespace(fetchone=lambda: (acceptance.SCHEMA_VERSION,))
+        if query == 'SELECT key,value FROM meta':
+            return SimpleNamespace(fetchall=lambda: [('suite', admission.SUITE), ('kind', acceptance.KIND)])
+        if query == 'SELECT * FROM acceptances WHERE evidence_id=? AND request_id=? AND result_ref=? ORDER BY seq':
+            return [row for row in self.rows['acceptances'] if
+                (row['evidence_id'], row['request_id'], row['result_ref']) == parameters]
+        if query == 'SELECT * FROM assessments WHERE evidence_id=? AND result_ref=? ORDER BY seq':
+            return [row for row in self.rows['assessments'] if (row['evidence_id'], row['result_ref']) == parameters]
+        raise AssertionError('unexpected original-ledger SQL read: ' + query)
+
+    def close(self):
+        self.closed = True
 
 
 class UnitRules(unittest.TestCase):
@@ -43,15 +94,16 @@ class OriginalPlanRules(UnitRules):
         self.port, self.structural, self.plan, self.record, self.slot, self.receipt = original_values()
 
     def test_real_unit_projection_and_whole_assignment_match_original_plan(self):
-        ledger_proof._check_plan_source(self.plan, self.record, self.structural)
-        ledger_proof._check_correlation(self.plan, self.plan['assignment'])
+        with self.assertRaises(CommittedReadReached) as reached:
+            observe_to_rows(self.port, self.plan, self.record, self.slot, self.receipt)
+        self.assertEqual(reached.exception.validator['session_id'], 'worker-1')
         self.assertTrue(self.plan['split']['subjects'])
         self.assertEqual(self.plan['split']['reused'], [])
 
     def test_original_source_revision_prepared_digest_and_fresh_split_are_bound(self):
         for field in ('revision', 'prepared_digest', 'units', 'subjects', 'reused', 'invalidated'):
             with self.subTest(field=field):
-                _, structural, plan, record, _, _ = original_values()
+                port, _, plan, record, slot, receipt = original_values()
                 if field in record:
                     record[field] = 'foreign'
                 elif field == 'invalidated':
@@ -59,7 +111,7 @@ class OriginalPlanRules(UnitRules):
                 else:
                     plan['split'][field] = [{'foreign': True}] if field == 'reused' else []
                 with self.assertRaisesRegex(BindingError, 'canonical source'):
-                    ledger_proof._check_plan_source(plan, record, structural)
+                    observe_to_rows(port, plan, record, slot, receipt)
 
     def test_whole_task_is_recomputed_from_independent_structural_input(self):
         for field, value in (('request_id', 'foreign'), ('tools', 'write'), ('skills', ['foreign']),
@@ -68,7 +120,7 @@ class OriginalPlanRules(UnitRules):
                 plan = copy.deepcopy(self.plan)
                 plan['assignment'][field] = value
                 with self.assertRaisesRegex(BindingError, 'canonical source'):
-                    ledger_proof._check_plan_source(plan, self.record, self.structural)
+                    observe_to_rows(self.port, plan, self.record, self.slot, self.receipt)
 
     def test_physical_correlation_binds_original_request_and_claim(self):
         for field in ('application_request', 'correlation', 'claim'):
@@ -78,8 +130,8 @@ class OriginalPlanRules(UnitRules):
                     plan['assignment']['claim'] = 'foreign'
                 else:
                     plan[field] = 'foreign'
-                with self.assertRaisesRegex(BindingError, 'physical correlation'):
-                    ledger_proof._check_correlation(plan, plan['assignment'])
+                with self.assertRaisesRegex(BindingError, 'physical correlation|canonical source'):
+                    observe_to_rows(self.port, plan, self.record, self.slot, self.receipt)
 
     def test_noncanonical_split_hook_cannot_create_a_capture_or_proof(self):
         self.port._selected_original_ledger = None
@@ -108,7 +160,7 @@ class OriginalPlanRules(UnitRules):
 class OriginalSlotAndResultRules(UnitRules):
     def setUp(self):
         super().setUp()
-        self.port, _, self.plan, _, self.slot, self.receipt = original_values()
+        self.port, _, self.plan, self.record, self.slot, self.receipt = original_values()
         self.task = self.plan['assignment']
 
     def observed(self):
@@ -116,12 +168,10 @@ class OriginalSlotAndResultRules(UnitRules):
             self.receipt['pure_report'], {'run_id': self.slot['run_id']})
 
     def test_genuine_original_run_proposal_assignment_and_result_accept(self):
-        ledger_proof._check_slot_run(self.slot, self.plan)
-        ledger_proof._check_slot_proposal(self.slot, self.receipt, self.plan['proposal_key'], self.task)
-        reference, session, verdict = ledger_proof._accepted_result(self.observed(), self.task)
-        self.assertTrue(reference)
-        self.assertEqual(session, 'worker-1')
-        self.assertEqual(verdict['verdict'], 'accepted')
+        with self.assertRaises(CommittedReadReached) as reached:
+            observe_to_rows(self.port, self.plan, self.record, self.slot, self.receipt)
+        self.assertTrue(reached.exception.validator['result_ref'])
+        self.assertEqual(reached.exception.validator['session_id'], 'worker-1')
 
     def test_slot_attempt_application_and_nonempty_string_run_are_required(self):
         for field, value in (('attempted', False), ('application_request', 'foreign'),
@@ -130,39 +180,39 @@ class OriginalSlotAndResultRules(UnitRules):
                 slot = copy.deepcopy(self.slot)
                 slot[field] = value
                 with self.assertRaisesRegex(BindingError, 'no retained run'):
-                    ledger_proof._check_slot_run(slot, self.plan)
+                    observe_to_rows(self.port, self.plan, self.record, slot, self.receipt)
 
     def test_slot_receipt_and_assignment_belong_to_the_original_proposal(self):
         receipt = copy.deepcopy(self.receipt)
         receipt['proposal_key'] = 'foreign'
         with self.assertRaisesRegex(BindingError, 'another canonical proposal'):
-            ledger_proof._check_slot_proposal(self.slot, receipt, self.plan['proposal_key'], self.task)
+            observe_to_rows(self.port, self.plan, self.record, self.slot, receipt)
         slot = copy.deepcopy(self.slot)
         slot['session']['intent']['inputs']['input']['assignment']['request_id'] = 'foreign'
         with self.assertRaisesRegex(BindingError, 'another canonical proposal'):
-            ledger_proof._check_slot_proposal(slot, self.receipt, self.plan['proposal_key'], self.task)
+            observe_to_rows(self.port, self.plan, self.record, slot, self.receipt)
 
     def test_changed_current_validator_policy_refuses_original_ledger_proof(self):
         raw = self.port.engine.session_result.return_value
         raw['policy']['grant']['native_tools'] = ['Read']
         with self.assertRaisesRegex(admission.AdmissionError, 'no native tools'):
-            self.observed()
+            observe_to_rows(self.port, self.plan, self.record, self.slot, self.receipt)
 
     def test_changed_current_accepted_verdict_refuses_original_ledger_proof(self):
         raw = self.port.engine.session_result.return_value
         raw['structured'].update(verdict='rejected', conflicts=[{'id': 'conflict',
             'paths': ['invocation.prompts[0]'], 'detail': 'Exact original conflict.'}])
         with self.assertRaisesRegex(BindingError, 'did not accept'):
-            ledger_proof._accepted_result(self.observed(), self.task)
+            observe_to_rows(self.port, self.plan, self.record, self.slot, self.receipt)
 
     def test_blocked_or_clarification_verdict_cannot_be_accepted_proof(self):
         for verdict in ('blocked', 'needs_clarification'):
             with self.subTest(verdict=verdict):
-                result = self.observed()
-                result['output'].update(verdict=verdict, uncertainties=[] if verdict == 'blocked' else [{
+                result = self.port.engine.session_result.return_value
+                result['structured'].update(verdict=verdict, uncertainties=[] if verdict == 'blocked' else [{
                     'id': 'u1', 'paths': ['invocation.prompts[0]'], 'question': 'What is intended?'}])
                 with self.assertRaisesRegex(BindingError, 'did not accept'):
-                    ledger_proof._accepted_result(result, self.task)
+                    observe_to_rows(self.port, self.plan, self.record, self.slot, self.receipt)
 
 
 class OriginalCommittedRowRules(UnitRules):
@@ -181,7 +231,17 @@ class OriginalCommittedRowRules(UnitRules):
                         requires='[]')])
 
     def check(self):
-        ledger_proof._check_committed_rows(self.rows, self.plan, self.validator)
+        original, current = RowRead(self.rows), RowRead(copy.deepcopy(self.rows))
+        ledger = SimpleNamespace(db=original)
+        task = self.plan['assignment']
+        with patch.object(ledger_proof, '_ledger', return_value=(ledger, Path('/unit/original.sqlite'), (1, 2))), \
+                patch.object(ledger_proof.sqlite3, 'connect', return_value=current) as connect:
+            rows = ledger_proof._committed(object(), self.plan, task, self.validator)
+        connect.assert_called_once_with('file:///unit/original.sqlite?mode=ro', uri=True)
+        self.assertTrue(current.closed)
+        self.assertFalse(original.in_transaction)
+        self.assertFalse(current.in_transaction)
+        return rows
 
     def test_exact_rows_preserve_original_tokens_and_input_values(self):
         saved = copy.deepcopy(self.rows)

@@ -185,25 +185,8 @@ class InputBinding(unittest.TestCase):
             self.f.transport._check_original_task(value['planning']['assignment'],inputs)
         self.f.no_target(self.f.transport)
 
-    def test_replaced_actual_assignment_refuses_v2_marker(self):
-        self.marker_injury(lambda v:v['input']['assignment'].update(publication=True))
 
-    def test_replaced_actual_readable_bytes_refuse_v2_marker(self):
-        def change(v):v['input']['files'][next(iter(v['input']['files']))] += '\nchanged'
-        self.marker_injury(change)
-
-    def test_old_unanchored_planning_record_refuses_without_upgrade_or_restart(self):
-        self.accepted();self.rehash(version=1);before = self.retained_files();transport = self.fresh()
-        with self.assertRaisesRegex(BindingError,'planning identity differs'):transport._original_ledger_inputs()
-        self.assertEqual(self.retained_files(),before);self.f.no_target(transport)
-
-    def test_private_input_call_without_actual_plan_boundary_refuses(self):
-        f = self.f;f.transport._selected_original_ledger = f.ledger
-        with self.assertRaisesRegex(BindingError,'original captured split'):
-            proof.assessment_inputs(f.transport,{}, {})
-        with self.assertRaises(BindingError):proof._CapturedAssessment({'accepted':True})
-        self.assertEqual(f.transport.engine.started,[])
-
+class SourceInverse(unittest.TestCase):
     def test_original_validator_session_ast_is_exact_after_only_closed_branch_removed(self):
         path = Path(__file__).parents[1]/'cf_workflows/installed_semantics.py'
         tree = ast.parse(path.read_text());cls = next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='SemanticTransport')
@@ -220,6 +203,7 @@ class InputBinding(unittest.TestCase):
         # original source. No production grammar/behavior is waived.
         expected = ast.parse(ORIGINAL_VALIDATOR_SESSION).body[0]
         self.assertEqual(ast.dump(node,include_attributes=False),ast.dump(expected,include_attributes=False))
+
 
 
 # Exact original535 source, independently pinned before the U0 input branch.

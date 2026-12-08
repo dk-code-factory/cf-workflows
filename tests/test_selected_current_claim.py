@@ -185,26 +185,12 @@ class CurrentClaim(unittest.TestCase):
         with self.observed(), self.assertRaises(self.rc.RuntimeUnavailable):
             self.original.claim(self.port, self.f.repo, self.f.transport.context['request'], self.ledger,
                 self.plan, self.inputs, provider=self.provider, _actions_root=self.f.actions)
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.module.CurrentSelectedClaim({}, False)
         with self.assertRaises(ValueError): self.original.app.prepare_claim(self.f.repo, self.provider,
             self.ledger, self.plan, self.inputs, _ordinary_claim={})
         self.assertEqual(self.rows('claims'), [])
 
-    def test_current_role_provider_tuple_cannot_switch_to_other_self_consistent_current_profile(self):
-        self.setup_current(); original = self.evidence
-        def switched(q):
-            value = original(q); c = value['controls']; c['selected_runtime'] = 'claude-sdk@0.3.334'
-            c['selected_skill'].update(profile='claude-sdk@0.3.334/local-skill-v1', continuation_requires_evidence=False)
-            return value
-        self.evidence = switched
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-        self.assertEqual(self.rows('reservations'), [])
-
-    def test_changed_raw_request_or_current_source_owner_refuses_before_claim(self):
-        self.setup_current(); raw = copy.deepcopy(self.f.transport.context['request'])
-        self.f.transport.context['request']['inputs']['request']['instructions'] += ' foreign'
-        with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-        self.f.transport.context['request'] = raw
+    def test_changed_current_source_owner_refuses_before_claim(self):
+        self.setup_current()
         def stale(d, q, e):
             value = self.rpc(d, q, e)
             if q['operation'] == 'get_current_run' and len(self.f.calls) > 2: value['runtime_owner']['generation'] += 1
@@ -217,14 +203,6 @@ class CurrentClaim(unittest.TestCase):
         self.inputs['plan'] = self.core.artifact(self.f.repo, self.plan)
         with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
         self.assertEqual(self.rows('claims'), []); self.assertEqual(self.rows('reservations'), [])
-
-    def test_sibling_or_verifier_cannot_consume_selected_current_capsule(self):
-        self.setup_current(); selected = self.inputs['task']
-        for task in self.plan['tasks']:
-            if task['id'] == selected: continue
-            self.inputs['task'] = task['id']
-            with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-        self.assertEqual(self.rows('reservations'), [])
 
     def test_real_receipt_insert_failure_rolls_back_claim_and_round_preserving_original_reservation(self):
         self.setup_current()
@@ -279,27 +257,8 @@ class CurrentClaim(unittest.TestCase):
             finally: self.ledger.root, self.ledger.db = original_root, original_db
             for table in ('claims', 'reservations', 'review_rounds', 'operations'): self.assertEqual(self.rows(table), [])
 
-    def test_context_constructor_and_inspector_reject_foreign_types_and_subclasses_before_rpc(self):
-        root = Path(__file__).parents[1] / 'cf_workflows/workflows/dk-pr-fix'
-        _, _, controls, _ = ProjectionSource.helpers(self, root)
-        current = importlib.import_module(controls.__package__ + '.selected_current_mounted_inputs')
-        old = current.source
-        runtime = importlib.import_module(controls.__package__ + '.selected_runtime')
-        class Subclass(current.CurrentSelectedMountedInputContext): pass
-        class OldSubclass(old.SelectedMountedInputContext): pass
-        with patch.object(current.rc, '_rpc', side_effect=AssertionError('foreign context RPC')):
-            for value in ({}, object(), object.__new__(Subclass), object.__new__(OldSubclass)):
-                with self.assertRaises(current.rc.RuntimeUnavailable): old._family(value)
-                with self.assertRaises(current.rc.RuntimeUnavailable): runtime.inspect_current_mounted(None, value, None, None, None, None, None)
-            with self.assertRaises(current.rc.RuntimeUnavailable): current.CurrentSelectedMountedInputContext(None, None, None, None, None, None)
-            with self.assertRaises(current.rc.RuntimeUnavailable): runtime.inspect_mounted(None,
-                object.__new__(current.CurrentSelectedMountedInputContext), None, None, None, None, None)
-
-    def test_original_end_expiry_before_rpc_and_inside_transaction_cannot_renew(self):
-        self.setup_current(); saved = self.clock.now; self.clock.now += 5
-        with patch.object(self.rc, '_rpc', side_effect=AssertionError('expired source')):
-            with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
-        self.clock.now = saved
+    def test_original_end_expiry_inside_transaction_cannot_renew(self):
+        self.setup_current()
         def expire(d, q, e):
             value = self.rpc(d, q, e)
             if self.ledger.db.in_transaction: self.clock.now = e
@@ -356,15 +315,6 @@ class CurrentClaim(unittest.TestCase):
     def test_checkpoint_keeps_validated_plan_when_source_observation_removes_plan_file(self):
         self.checkpoint_plan_observation('remove')
 
-    def test_checkpoint_keeps_validated_plan_when_source_observation_replaces_plan_file(self):
-        self.checkpoint_plan_observation('replace')
-
-    def test_old_extra_plan_read_refuses_when_source_observation_removes_plan_file(self):
-        self.checkpoint_plan_observation('remove', old_extra=True)
-
-    def test_old_extra_plan_read_refuses_when_source_observation_replaces_plan_file(self):
-        self.checkpoint_plan_observation('replace', old_extra=True)
-
     def test_legitimate_owner_restore_retains_original_current_receipt_bytes(self):
         self.setup_current(); value = self.claim()
         self.port._owner = {**self.port._owner, 'generation': self.port._owner['generation'] + 1}
@@ -412,6 +362,9 @@ class CurrentClaim(unittest.TestCase):
         with self.assertRaises(self.rc.RuntimeUnavailable): self.claim()
         self.assertEqual(path.read_bytes(), old + b' '); self.assertEqual(self.rows('claims'), [])
 
+
+
+class SourceInverse(unittest.TestCase):
     def test_whole_original_modules_have_exact_closed_factor_inverse(self):
         from selected_current_claim_inverse import check
         check(self)

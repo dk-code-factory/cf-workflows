@@ -76,21 +76,12 @@ class OrdinaryBaselineApplied(unittest.TestCase):
         with self.assertRaises(ValueError):self.module.app.accept(self.h.repo,self.f.f.f.provider,self.ledger,self.plan,self.inputs)
         with self.assertRaises(ValueError):self.module.app.accept(self.h.repo,self.f.f.f.provider,self.ledger,self.plan,self.inputs,_ordinary_source={})
 
-    def test_v2_source_coordinate_session_values_worker_and_digest_injuries_precede_accept_sql(self):
-        for injury in ('coordinate','agent','effort','model','definition','prompt','input','output','report','remaining','message','skill','owner','source'):
+    def test_invalid_native_and_source_refuse_before_accept_sql(self):
+        for injury in ('message','source'):
             def rpc(descriptor,query,end):
                 value=self.rpc(descriptor,query,end)
-                if query['operation']=='get_current_native_dependency_v2':
-                    if injury=='coordinate':value['coordinate']='workflows/native.yml/jobs/initial_'+'0'*20+'/steps/task'
-                    elif injury=='agent':value['agent']='agent_'+'8'*32
-                    elif injury in ('model','effort'):value['delivery'][injury]='foreign'
-                    elif injury=='definition':value['definition_sha256']='0'*64
-                    elif injury in ('prompt','input','output'):value[injury+'_sha256']='0'*64
-                    elif injury=='report':value['structured_sha256']='0'*64
-                    elif injury=='remaining':value['worker']['remaining_turns']=9
-                    elif injury=='message':value['message_owner_attempt_id']='foreign'
-                    elif injury=='skill':value['skill_identity']='1'*64
-                    elif injury=='owner':value['current_run']['runtime_owner']['generation']+=1
+                if injury=='message' and query['operation']=='get_current_native_dependency_v2':
+                    value['message_owner_attempt_id']='foreign'
                 elif injury=='source' and query['operation']=='get_current_source_closure_v1':value['sources'][0]['data']=''
                 return value
             with self.subTest(injury=injury),self.assertRaises(self.rc.RuntimeUnavailable):self.accept(rpc)

@@ -1,4 +1,7 @@
-"""Scripted installed saved changes; genuine application stores, no live providers."""
+"""Scripted installed saved changes; genuine application stores, no live providers.
+
+Pure codec, ingress, role and sealed-plan rules live in test_installed_configuration_rules.
+"""
 from collections import Counter
 import copy
 import hashlib
@@ -270,87 +273,61 @@ class InstalledConfiguration(unittest.TestCase):
         return writes.FileStore(acceptance.locations()['configuration'])
 
     def test_invalid_inner_operation_json_retains_original_native_without_writing(self):
-        malformed = (
-            '{"op":"set_permission","scope":"repo","action":"push","value":true,"value":false}',
-            r'{"op":"set_permission","scope":"repo","action":"push","value":true,"v\u0061lue":false}',
-            '{"op":"add_scope","scope":"another","selector":{"kind":"repository",'
-                '"id":"github.com/other/repo","id":"github.com/owner/repo"}}',
-            '{"op":"set_permission","scope":"repo","action":"push","value":NaN}',
-            '{"op":"set_permission","scope":"repo","action":"push","value":Infinity}',
-            '{"op":"set_permission","scope":"repo","action":"push","value":-Infinity}',
-            '{"op":"set_permission","scope":"repo","action":"push","value":1e999}',
-            '{"op":"set_permission","scope":"repo","action":"push","value":-1e999}',
-        )
-        for index, operation in enumerate(malformed):
-            with self.subTest(operation=operation):
-                shutil.rmtree(self.base / 'state', ignore_errors=True)
-                shutil.rmtree(self.base / 'config', ignore_errors=True)
-                document = configuration.empty_configuration()
-                document['scopes'] = [{'id': 'repo',
-                    'selector': {'kind': 'repository', 'id': 'github.com/owner/repo'},
-                    'options': {}, 'permissions': {'push': True}, 'skills': [], 'preferences': [], 'prompts': []}]
-                self.store().write(None, document)
-                original = acceptance.locations()['configuration'].read_bytes()
-                self.engine = Engine()
-                self.engine.install, self.engine.skill = self.install, 'dk-config'
-                self.engine.outputs = [{'outcome': 'proposal', 'summary': 'Invalid inner JSON.',
-                    'operations': [operation], 'questions': [], 'resolutions': []}]
-                context = self.context(request_id='invalid-inner-' + str(index))
-                original_write = installed_configuration.ConfigurationStore.write
-                with patch.object(installed_configuration.ConfigurationStore, 'write',
-                        autospec=True, side_effect=original_write) as write:
-                    result = self.dispatch(context)
-                    self.assertEqual(result['status'], 'blocked', result)
-                    self.assertEqual(result['error']['path'], 'session', result)
-                    self.assertIn('BindingError', result['error']['message'])
-                    write.assert_not_called()
-                    self.assertEqual(acceptance.locations()['configuration'].read_bytes(), original)
-                    self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['configured_configuration'],
-                        self.engine.calls['start_validation'], self.engine.calls['pure_workflow']), (1, 1, 0, 0))
-                    [claim] = self.engine.runs
-                    retained = copy.deepcopy(self.engine.runs[claim])
-                    self.assertEqual(retained['output']['operations'], [operation])
-                    [database] = list(acceptance.locations()['ledger'].parent.glob(
-                        'installed-sessions/*/semantic/sessions.sqlite3'))
-                    with sqlite3.connect(database) as connection:
-                        [slot] = [json.loads(row[0]) for row in connection.execute('SELECT content FROM session_slots')]
-                    self.assertTrue(slot['attempted'])
-                    self.assertEqual(slot['run_id'], retained['run_id'])
-                    self.assertEqual(slot['session'], retained['session'])
-                    repeated = self.dispatch(context)
-                    self.assertEqual((repeated['status'], repeated['error']['path']), ('blocked', 'session'), repeated)
-                    self.assertEqual(self.engine.runs, {claim: retained})
-                    self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['configured_configuration'],
-                        self.engine.calls['lookup_configuration'], self.engine.calls['start_validation']), (1, 1, 1, 0))
-                    write.assert_not_called()
-                ledger = self.ledger()
-                try:
-                    self.assertEqual(ledger.writes(), [])
-                    for table in ('acceptances', 'assessments', 'questions'):
-                        self.assertEqual(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0], 0)
-                finally:
-                    ledger.close()
-
-    def test_valid_inner_operation_json_with_escaped_key_keeps_normal_write_and_replay(self):
-        self.engine.outputs = [{'outcome': 'proposal', 'summary': 'Valid neighboring operations.',
-            'operations': [json.dumps(self.operations[0]),
-                r'{"op":"set_permission","scope":"repo","action":"push","v\u0061lue":true}'],
-            'questions': [], 'resolutions': []}]
-        context = self.context()
-        result = self.dispatch(context)
-        self.assertEqual(result['status'], 'applied', result)
-        self.assertEqual(self.store().read()['scopes'][0]['permissions'], {'push': True})
-        repeated = self.dispatch(context)
-        self.assertEqual(repeated['write']['intent_id'], result['write']['intent_id'])
-        self.assertEqual(self.engine.calls['start_configuration'], 1)
+        # One malformed native result verifies retained original identity and
+        # zero writes through the full installed dispatcher. Codec variants are units.
+        operation = '{"op":"set_permission","scope":"repo","action":"push","value":true,"value":false}'
+        document = configuration.empty_configuration()
+        document['scopes'] = [{'id': 'repo',
+            'selector': {'kind': 'repository', 'id': 'github.com/owner/repo'},
+            'options': {}, 'permissions': {'push': True}, 'skills': [], 'preferences': [], 'prompts': []}]
+        self.store().write(None, document)
+        original = acceptance.locations()['configuration'].read_bytes()
+        self.engine = Engine()
+        self.engine.install, self.engine.skill = self.install, 'dk-config'
+        self.engine.outputs = [{'outcome': 'proposal', 'summary': 'Invalid inner JSON.',
+            'operations': [operation], 'questions': [], 'resolutions': []}]
+        context = self.context(request_id='invalid-inner-original')
+        original_write = installed_configuration.ConfigurationStore.write
+        with patch.object(installed_configuration.ConfigurationStore, 'write',
+                autospec=True, side_effect=original_write) as write:
+            result = self.dispatch(context)
+            self.assertEqual(result['status'], 'blocked', result)
+            self.assertEqual(result['error']['path'], 'session', result)
+            self.assertIn('BindingError', result['error']['message'])
+            write.assert_not_called()
+            self.assertEqual(acceptance.locations()['configuration'].read_bytes(), original)
+            self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['configured_configuration'],
+                self.engine.calls['start_validation'], self.engine.calls['pure_workflow']), (1, 1, 0, 0))
+            [claim] = self.engine.runs
+            retained = copy.deepcopy(self.engine.runs[claim])
+            self.assertEqual(retained['output']['operations'], [operation])
+            [database] = list(acceptance.locations()['ledger'].parent.glob(
+                'installed-sessions/*/semantic/sessions.sqlite3'))
+            with sqlite3.connect(database) as connection:
+                [slot] = [json.loads(row[0]) for row in connection.execute('SELECT content FROM session_slots')]
+            self.assertTrue(slot['attempted'])
+            self.assertEqual(slot['run_id'], retained['run_id'])
+            self.assertEqual(slot['session'], retained['session'])
+            repeated = self.dispatch(context)
+            self.assertEqual((repeated['status'], repeated['error']['path']), ('blocked', 'session'), repeated)
+            self.assertEqual(self.engine.runs, {claim: retained})
+            self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['configured_configuration'],
+                self.engine.calls['lookup_configuration'], self.engine.calls['start_validation']), (1, 1, 1, 0))
+            write.assert_not_called()
         ledger = self.ledger()
         try:
-            self.assertEqual([(row['status'], row['dispatches']) for row in ledger.writes()], [('applied', 1)])
+            self.assertEqual(ledger.writes(), [])
+            for table in ('acceptances', 'assessments', 'questions'):
+                self.assertEqual(ledger.db.execute('SELECT count(*) FROM ' + table).fetchone()[0], 0)
         finally:
             ledger.close()
 
     def test_exact_revision_applies_once_and_reopens_original_receipt(self):
-        self.engine.outputs = [proposal(*self.operations)]
+        # A valid escaped operation key follows the ordinary single-write path.
+        self.engine.outputs = [{'outcome': 'proposal', 'summary': 'Exact saved change.',
+            'operations': [json.dumps(self.operations[0]),
+                r'{"op":"set_permission","scope":"repo","action":"push","v\u0061lue":true}'],
+            'questions': [], 'resolutions': []}]
         context = self.context()
         result = self.dispatch(context)
         self.assertEqual(result['status'], 'applied', result)
@@ -391,38 +368,13 @@ class InstalledConfiguration(unittest.TestCase):
             self.assertEqual(descriptor['skills'], original['skills'])
         self.assertEqual(self.store().read()['scopes'][0]['permissions'], {'push': True})
 
-    def test_malformed_inputs_have_no_engine_or_state_effects(self):
-        context = self.context()
-        context['request']['inputs']['input']['store'] = '/foreign'
-        before = self.engine.calls.copy()
-        self.assertEqual(self.dispatch(context)['status'], 'rejected')
-        self.assertEqual(self.engine.calls, before)
-        for path in acceptance.locations().values():
-            self.assertFalse(path.exists())
-
-    def test_nonobject_invocations_reject_before_engine_and_state_effects(self):
-        for invocation in (False, [], '', 0):
-            with self.subTest(invocation=invocation):
-                context = self.context(invocation=invocation)
-                before = self.engine.calls.copy()
-                result = self.dispatch(context)
-                self.assertEqual(result['status'], 'rejected', result)
-                self.assertEqual(self.engine.calls, before)
-                self.assertFalse((self.base / 'state').exists())
-
-    def test_main_capture_drift_and_wrong_native_role_never_write(self):
-        for field in ('plan_drift', 'wrong_result_role', 'wrong_policy_role'):
-            with self.subTest(field=field):
-                shutil.rmtree(self.base / 'state', ignore_errors=True)
-                self.engine = Engine()
-                self.engine.install = self.install
-                self.engine.skill = 'dk-config'
-                setattr(self.engine, field, True)
-                self.engine.outputs = [proposal(*self.operations)]
-                result = self.dispatch()
-                self.assertEqual(result['status'], 'blocked', result)
-                self.assertFalse(acceptance.locations()['configuration'].exists())
-                self.assertEqual(self.engine.calls['start_validation'], 0)
+    def test_main_capture_drift_never_writes(self):
+        self.engine.plan_drift = True
+        self.engine.outputs = [proposal(*self.operations)]
+        result = self.dispatch()
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertFalse(acceptance.locations()['configuration'].exists())
+        self.assertEqual(self.engine.calls['start_validation'], 0)
 
     def test_uncertain_proposal_start_and_pending_result_reconcile_without_replacement(self):
         self.engine.outputs = [proposal(*self.operations)]
@@ -660,17 +612,7 @@ class InstalledConfiguration(unittest.TestCase):
         finally:
             ledger.close()
 
-    def test_missing_or_ambiguous_role_and_unsafe_canonical_state_block_before_effects(self):
-        for replacement in ({'a-codex': {'provider': admission.CODEX_PROVIDER}},
-                            {**self.deployment['agents'], 'other-claude': {'provider': admission.CLAUDE_PROVIDER}}):
-            with self.subTest(agents=replacement):
-                context = self.context()
-                context['request']['inputs']['input']['deployment']['agents'] = replacement
-                before = self.engine.calls.copy()
-                result = self.dispatch(context)
-                self.assertEqual(result['status'], 'blocked', result)
-                self.assertEqual(self.engine.calls, before)
-                self.assertFalse((self.base / 'state').exists())
+    def test_unsafe_canonical_state_blocks_before_effects(self):
         foreign = self.base / 'foreign.json'
         foreign.write_bytes(b'foreign saved configuration')
         configuration_path = acceptance.locations()['configuration']

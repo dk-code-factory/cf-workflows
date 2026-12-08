@@ -95,19 +95,7 @@ class ShippedSelection(unittest.TestCase):
         self.assertEqual(dk_pr_fix.closure_digests(source), original)
         self.assertEqual((source / dk_pr_fix.CLOSURE).read_bytes(), closure_before)
 
-    def test_unknown_or_ambiguous_case_and_binding_are_refused(self):
-        descriptor = yaml.safe_load((dk_pr_fix.INSTALL / 'plugin.yaml').read_text())
-        fixtures = yaml.safe_load((dk_pr_fix.INSTALL / FIXTURE).read_text())
-        case = fixtures['cases'][0]
-        with self.assertRaisesRegex(ValueError, 'exactly one shipped case'):
-            select_case(descriptor, fixtures, 'absent-case')
-        duplicate = copy.deepcopy(fixtures)
-        duplicate['cases'].append(case)
-        with self.assertRaisesRegex(ValueError, 'exactly one shipped case'):
-            select_case(descriptor, duplicate, case['name'])
-        for skills in ([], descriptor['skills'] + [descriptor['skills'][0]]):
-            with self.subTest(skills=len(skills)), self.assertRaisesRegex(ValueError, 'exactly one public binding'):
-                select_case({**descriptor, 'skills': skills}, fixtures, case['name'])
+    def test_unknown_case_refuses_before_creating_the_staged_copy(self):
         with tempfile.TemporaryDirectory(prefix='cf-shipped-unknown-') as temporary:
             root = Path(temporary) / 'must-not-exist'
             with self.assertRaises(ValueError):

@@ -56,21 +56,27 @@ class OrdinaryFindingFix(unittest.TestCase):
         self.assertEqual(self.accept().evidence_json,result.evidence_json)
         self.assertEqual(before,{t:self.rows(t) for t in before})
 
-    def test_changed_reports_refuse_before_original_git_and_sql_effects(self):
-        original=copy.deepcopy(self.report)
-        for field,value in (('changes',[{'path':'AGENTS.md'}]),('findings',[{'id':'new'}]),
-                            ('dispositions',[{'id':'unknown'}]),('complete',False)):
-            self.report.clear();self.report.update(copy.deepcopy(original));self.report[field]=value
-            with self.subTest(field=field),patch.object(self.module.app,'_commit',side_effect=AssertionError('changed writer unheld')),\
-                    patch.object(self.module.app,'_stage_commit',side_effect=AssertionError('changed writer staged')),\
-                    self.assertRaises(self.rc.RuntimeUnavailable):self.accept()
-            self.assertEqual(self.rows('submissions'),[]);self.assertEqual(self.rows('local_commits'),[])
-            self.assertEqual(self.rows('claims')[0]['state'],'claimed')
-        self.report.clear();self.report.update(original)
-        self.assertTrue(self.rc.strict_json(self.accept().result_json)['complete'])
+
+    def test_nonempty_changes_refuse_before_original_acceptance_sql_and_git(self):
+        self.report['changes']=[{'path':'AGENTS.md'}]
+        with patch.object(self.module.app,'_commit',side_effect=AssertionError('changed writer committed')),\
+                patch.object(self.module.app,'_stage_commit',side_effect=AssertionError('changed writer staged')),\
+                self.assertRaises(self.rc.RuntimeUnavailable):self.accept()
+        self.assertEqual(self.rows('submissions'),[]);self.assertEqual(self.rows('local_commits'),[])
+        self.assertEqual(self.rows('claims')[0]['state'],'claimed')
 
     def test_unchanged_native_v2_source_and_owner_injuries_still_refuse(self):
-        applied_fixture.OrdinaryBaselineApplied.test_v2_source_coordinate_session_values_worker_and_digest_injuries_precede_accept_sql(self)
+        for injury in ('owner','source'):
+            def rpc(descriptor,query,end):
+                value=self.rpc(descriptor,query,end)
+                if injury=='owner' and query['operation']=='get_current_native_dependency_v2':
+                    value['current_run']['runtime_owner']['generation']+=1
+                elif injury=='source' and query['operation']=='get_current_source_closure_v1':
+                    value['sources'][0]['data']=''
+                return value
+            with self.subTest(injury=injury),self.assertRaises(self.rc.RuntimeUnavailable):self.accept(rpc)
+            self.assertEqual(self.rows('submissions'),[]);self.assertEqual(self.rows('accepted_reports'),[])
+            self.assertEqual(self.rows('claims')[0]['state'],'claimed')
 
     def test_raw_index_only_change_refuses_without_resealing_original_witness(self):
         index=self.h.repo/'.git/index';raw=index.read_bytes()
@@ -300,15 +306,3 @@ class OrdinaryFindingFixClaim(unittest.TestCase):
         path=next((self.core.state_directory(self.h.repo)/'ordinary-empty-fix').glob('*.json'))
         self.assertEqual(path.read_bytes(),seen[0]);self.assertIsNone(self.owner())
         self.assertEqual(self.f.rows('claims'),[]);self.assertEqual(self.f.rows('operations'),[])
-
-    def test_original_empty_assignment_is_finite_not_a_generic_writer_grant(self):
-        value=self.rc.strict_json(self.f.claim().record_json)['projection']['original_call']['task_input']
-        for injury in ('findings','verified-fix','other-task','controlled','writes','mode'):
-            changed=copy.deepcopy(value);plan=copy.deepcopy(self.plan)
-            if injury=='findings':changed['findings']=[{'id':'foreign'}]
-            elif injury=='verified-fix':changed['verified_existing_fixes']={'foreign':{}}
-            elif injury=='other-task':changed['task']=next(t for t in plan['tasks'] if t['kind']=='review')
-            elif injury=='controlled':changed['task']['agent']={'reasoning_effort':'high'}
-            elif injury=='writes':changed['task']['writes']=False
-            else:plan['mode']='review'
-            with self.subTest(injury=injury),self.assertRaises(self.rc.RuntimeUnavailable):self.fixer.assignment(plan,changed)

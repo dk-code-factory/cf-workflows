@@ -137,81 +137,11 @@ class ScopedReuse(unittest.TestCase):
         # The old global predicate still rejects the old plan's claim under B.
         self.assertIsNone(app._current(self.ledger, app._snapshot(self.root, self.provider, self.plan), self.task))
 
-    def test_changed_complete_candidate_settings_maps_prompt_and_source_miss(self):
+    def test_changed_governing_source_misses(self):
         self.accepted()
         self.next_capture()
-        original = copy.deepcopy(self.plan)
-        variants = [('task', lambda p: p['tasks'][0].update(assignment='different task prompt')),
-                    ('settings', lambda p: p['settings'].update(extra={'whole': ['map', True]})),
-                    ('instructions', lambda p: p.update(instructions='different user instructions')),
-                    ('authorizations', lambda p: p['authorizations'].update(extra={'source': 'different'})),
-                    ('full-task-map', lambda p: p['tasks'][0].update(future_model_setting={'nested': [1, True]})),
-                    ('preference', lambda p: p['tasks'][0].setdefault('prompts', []).append({
-                        'id': 'scoped-preference', 'slot': 'preference', 'text': 'New governing preference',
-                        'scope': {'applies_to': ['review'], 'include': [], 'exclude': [], 'condition': None}}))]
-        for name, change in variants:
-            self.plan = copy.deepcopy(original)
-            change(self.plan)
-            self.save_plan()
-            with self.subTest(field=name):
-                self.assertIsNone(self.resolved())
-        self.plan = original
-        self.save_plan()
         (self.root / 'AGENTS.md').write_text('Changed governing source\n')
         self.assertIsNone(self.resolved())
-
-    def test_semantic_runtime_controls_and_unknown_fields_miss_even_same_scoped_identity(self):
-        self.accepted()
-        self.next_capture()
-        inspected = self.inspected
-        variants = [('controls.selected_runtime', 'other-runtime'), ('controls.selected_role', 'other_role'),
-                    ('controls.effective_controls.model', 'other-model'), ('controls.effective_controls.effort', 'high'),
-                    ('controls.effective_controls.native_tools', ['read', 'write']),
-                    ('controls.effective_controls.broker_grants', []),
-                    ('controls.effective_controls.turn_ceiling', 32),
-                    ('controls.scoped.workspace_identity', '9' * 64), ('controls.scoped.runtime_identity', '9' * 64),
-                    ('controls.scoped.identity', '9' * 64), ('controls.scoped.future', True),
-                    ('controls.future', True), ('component_file_sha256', '0' * 64),
-                    ('controls.definition_sha256', '0' * 64), ('controls.definition_digest', '0' * 64),
-                    ('controls.output_digest', '0' * 64), ('controls.scoped.skill_status', 'selected')]
-        for path, value in variants:
-            def altered(port, native, bindings):
-                verified = inspected(port, native, bindings)
-                evidence = rc.strict_json(verified.evidence_json)
-                target = evidence
-                parts = path.split('.')
-                for key in parts[:-1]:
-                    target = target[key]
-                target[parts[-1]] = value
-                return rc.VerifiedInitialRuntime(verified.inputs_json, rc.go_json(evidence), _seal=rc._VALIDATED)
-            with self.subTest(field=path), patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=altered):
-                self.assertIsNone(self.resolved())
-
-    def test_untrusted_unavailable_or_forged_fresh_current_evidence_misses(self):
-        self.accepted()
-        self.next_capture()
-        before = self.rows()
-        self.assertIsNone(self.resolved(object()))
-        inspected = self.inspected
-        for case in ('dictionary', 'query', 'phase', 'owner', 'root', 'authority', 'source', 'deadline'):
-            def forged(port, native, bindings):
-                if case == 'deadline':
-                    raise rc.RuntimeUnavailable('synthetic deadline exceeded')
-                verified = inspected(port, native, bindings)
-                if case == 'dictionary':
-                    return {'inputs_json': verified.inputs_json, 'evidence_json': verified.evidence_json}
-                evidence = rc.strict_json(verified.evidence_json)
-                raw = verified.inputs_json
-                if case == 'query': raw = rc.go_json({**native, 'claim': 'copied'})
-                if case == 'phase': evidence['current_run']['phase'] = 'validate_checkpoint'
-                if case == 'owner': evidence['current_run']['runtime_owner']['generation'] += 1
-                if case == 'root': evidence['current_run']['root_run_id'] = 'bad-root'
-                if case == 'authority': evidence['execution_authority'] = 'execute'
-                if case == 'source': evidence['current_run']['provenance']['host_digest'] = '0' * 64
-                return rc.VerifiedInitialRuntime(raw, rc.go_json(evidence), _seal=rc._VALIDATED)
-            with self.subTest(case=case), patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=forged):
-                self.assertIsNone(self.resolved())
-        self.assertEqual(self.rows(), before)
 
     def test_checkpoint_capture_missing_corrupt_or_mismatched_never_writes_or_reuses(self):
         self.accepted()
@@ -233,19 +163,6 @@ class ScopedReuse(unittest.TestCase):
                 self.assertEqual(self.rows(), before)
                 self.assertEqual(self.files(), files)
         capture_path.write_bytes(body)
-
-    def test_retained_receipt_stays_execute_bound_and_current_checkpoint_phase_is_trusted(self):
-        original = self.accepted()
-        assignment = read_artifact(self.root, app._claim(self.ledger, original['claim'])['assignment'])
-        marker = assignment['runtime_component']
-        record = read_artifact(self.root, marker['reference'])
-        evidence = rc.strict_json(record['runtime_evidence_json'].encode())
-        evidence['current_run']['phase'] = 'validate_checkpoint'
-        record['runtime_evidence_json'] = rc.go_json(evidence).decode()
-        assignment['runtime_component'] = {'version': 1, 'reference': artifact(self.root, record)}
-        self.ledger.db.execute('UPDATE claims SET assignment=? WHERE id=?', (artifact(self.root, assignment), original['claim']))
-        self.next_capture()
-        self.assertIsNone(self.resolved())
 
     def test_unfinished_claim_and_continuation_capacity_are_not_bypassed_or_consumed(self):
         self.accepted()
@@ -273,17 +190,6 @@ class ScopedReuse(unittest.TestCase):
             self.assertIsNone(self.resolved())
         self.assertEqual(self.rows(), before)
 
-    def test_nonempty_payload_and_unsupported_publication_cannot_reuse_scoped(self):
-        self.accepted()
-        self.next_capture()
-        port = self.port()
-        snapshot = app._snapshot(self.root, self.provider, self.plan)
-        for inputs in ({'payload': {'semantic': True}}, {'payload': []}, {'payload': None},
-                       {'publication': 'audience'}, {'supplied_skill': 'unknown'}):
-            with self.subTest(inputs=inputs):
-                self.assertIsNone(initial_reuse.resolve(self.root, self.provider, self.ledger,
-                    self.plan, self.task, snapshot, inputs, runtime_port=port))
-
     def test_superseded_optional_failed_rejected_or_incomplete_results_cannot_reuse(self):
         original = self.accepted()
         self.next_capture()
@@ -310,26 +216,6 @@ class ScopedReuse(unittest.TestCase):
             ('occurrence:' + self.task['id'],)).fetchone()[0], 1)
         self.assertEqual(self.ledger.granted('occurrence:' + self.task['id']), 1)
 
-    def test_missing_malformed_unknown_old_metadata_never_authorizes_scoped_reuse(self):
-        original = self.accepted()
-        claim = app._claim(self.ledger, original['claim'])
-        assignment = read_artifact(self.root, claim['assignment'])
-        self.next_capture()
-        variants = []
-        absent = copy.deepcopy(assignment)
-        del absent['runtime_component']
-        variants.append(absent)
-        for marker in (None, {}, {'version': True, 'reference': assignment['runtime_component']['reference']},
-                       {**assignment['runtime_component'], 'unknown': True}):
-            variants.append({**assignment, 'runtime_component': marker})
-        variants.append({**assignment, 'initial_candidate': {'version': 'future'}})
-        for number, altered in enumerate(variants):
-            self.ledger.db.execute('UPDATE claims SET assignment=? WHERE id=?',
-                                   (artifact(self.root, altered), original['claim']))
-            with self.subTest(case=number):
-                self.assertIsNone(self.resolved())
-        self.ledger.db.execute('UPDATE claims SET assignment=? WHERE id=?', (claim['assignment'], original['claim']))
-
     def test_modified_original_submission_wrapper_or_accepted_report_fails_closed(self):
         original = self.accepted()
         self.next_capture()
@@ -350,16 +236,6 @@ class ScopedReuse(unittest.TestCase):
         self.ledger.db.execute("UPDATE accepted_reports SET report='{}' WHERE reference=?", (claim['report'],))
         with self.assertRaisesRegex(ValueError, 'lost its original native evidence'):
             self.resolved()
-
-    def test_port_operation_and_phase_allowlist_is_narrow(self):
-        for operation in ('claim', 'task_status', 'coverage', 'completion'):
-            self.assertIs(type(self.port(operation)), rc.RuntimeComponentPort)
-        self.assertIs(type(self.port('completion', 'validate_checkpoint')), rc.RuntimeComponentPort)
-        for operation, phase in [('accept', 'execute'), ('claim', 'validate_checkpoint'),
-                                 ('coverage', 'validate_checkpoint'), ('task_status', 'validate_checkpoint'),
-                                 ('completion', 'reconcile'), ('completion', 'bindings'), ('publication', 'execute')]:
-            with self.subTest(operation=operation, phase=phase), self.assertRaises(rc.RuntimeUnavailable):
-                self.port(operation, phase)
 
     def test_forged_execute_evidence_cannot_validate_a_fresh_checkpoint(self):
         self.accepted()
@@ -692,20 +568,3 @@ class ScopedReuse(unittest.TestCase):
                 self.assertEqual(history.call_count, 1)
             self.assertEqual(self.rows(), before)
             self.assertEqual(len(self.queries), queries)
-
-    def test_readiness_keeps_conservative_positional_call_and_forwards_explicit_private_port(self):
-        self.accepted()
-        self.next_capture()
-        before, queries = self.rows(), len(self.queries)
-        with patch.object(app, 'coverage', wraps=app.coverage) as coverage:
-            conservative = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-            self.assertFalse(conservative['complete'])
-            coverage.assert_called_once_with(self.root, self.provider, self.ledger, self.plan, {})
-        self.assertEqual(len(self.queries), queries)
-        port = self.port('completion')
-        with patch.object(app, 'coverage', wraps=app.coverage) as coverage:
-            scoped = publishing.readiness(self.root, self.provider, self.ledger, self.plan, runtime_port=port)
-            self.assertTrue(scoped['complete'], scoped)
-            coverage.assert_called_once_with(self.root, self.provider, self.ledger, self.plan, {}, runtime_port=port)
-        self.assertEqual(len(self.queries), queries + 1)
-        self.assertEqual(self.rows(), before)

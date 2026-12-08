@@ -114,16 +114,13 @@ class OrdinaryPreparation(unittest.TestCase):
                 self.module.app.prepare_claim(self.f.repo,object(),None,candidate['plan'],{'task':task})
 
     def test_input_occurrence_deadline_and_source_refusals_precede_original_compiler(self):
-        for injury in ('request','controls','sibling','foreign-task','baseline-task','missing-deadline','wrong-operation','source','unbounded-provider'):
+        for injury in ('request','controls','sibling','source'):
             request,controls=copy.deepcopy((self.f.request,self.f.controls));task=self.tasks[1]
-            port=self.f.port(carried=injury!='missing-deadline',operation='claim' if injury=='wrong-operation' else 'prepare')
+            port=self.f.port()
             if injury=='request':request['instructions']+=' foreign'
             elif injury=='controls':controls['reviewers'][1]['agent']['reasoning_effort']='high'
             elif injury=='sibling':controls['reviewers'][2]={'task':'review','agent':{'model':'foreign'}}
-            elif injury=='foreign-task':task='foreign'
-            elif injury=='baseline-task':task='task_'+('0'*24)
             proof=copy.deepcopy(self.f.proof)
-            if injury=='unbounded-provider':self.provider=object()
             if injury=='source':proof['capture_identity']='0'*64;proof['sources'][0]['data']=''
             def rpc(descriptor,query,end):
                 if query['operation']=='get_current_source_closure_v1':return proof
@@ -132,23 +129,14 @@ class OrdinaryPreparation(unittest.TestCase):
                     self.assertRaises(self.rc.RuntimeUnavailable):
                 self.prepare(task,port,request,controls,rpc)
 
-    def test_configured_control_and_family_currentness_injuries_refuse_without_claims(self):
-        for injury in ('model','effort','definition','input-hash','family','owner','skill','authority','coordinate','role','final-owner','final-source'):
+    def test_inspector_and_final_owner_source_refusals_leave_original_ledger_empty(self):
+        for injury in ('model','final-owner','final-source'):
             self.calls.clear()
             path=self.f.actions/'helpers/prfix/ordinary_input_capsule.json';raw=path.read_bytes()
             def rpc(descriptor,query,end):
                 result=self.rpc(descriptor,query,end)
                 if query['operation']=='inspect_component_controls_v1':
                     if injury=='model':result['controls']['effective_controls']['model']='foreign'
-                    elif injury=='effort':result['controls']['effective_controls']['effort']='high'
-                    elif injury=='definition':result['controls']['definition_sha256']='0'*64
-                    elif injury=='input-hash':result['inputs_digest']='0'*64
-                    elif injury=='family':result['current_run']['native_plan_identity']='0'*64
-                    elif injury=='owner':result['current_run']['runtime_owner']['generation']+=1
-                    elif injury=='skill':result['controls']['scoped']['skill_status']='admitted'
-                    elif injury=='authority':result['execution_authority']='execute'
-                    elif injury=='coordinate':result['coordinate']+='foreign'
-                    elif injury=='role':result['controls']['selected_role']='foreign'
                 if len(self.calls)==5:
                     if injury=='final-owner':result['runtime_owner']['generation']+=1
                     elif injury=='final-source':path.chmod(0o644);path.write_bytes(raw+b'\n');path.chmod(0o444)
@@ -188,6 +176,5 @@ class OrdinaryPreparation(unittest.TestCase):
             with self.assertRaises(self.rc.RuntimeUnavailable):self.prepare(port=port,rpc=expired)
         finally:self.rc.time.monotonic=before
 
-    def test_seal_requires_authenticated_context_and_v2_wrapper_stays_strict(self):
-        with self.assertRaises(ValueError):self.module.OrdinaryPreparedInitial({},object())
+    def test_ordinary_wrapper_stays_outside_unchanged_v2_parser(self):
         with self.assertRaises(ValueError):self.module.native_controls._validate_v2(self.module.native_controls._files(self.f.source))

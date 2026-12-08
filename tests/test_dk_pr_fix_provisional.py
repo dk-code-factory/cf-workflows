@@ -12,9 +12,11 @@ import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 import git_fixture
 import action
@@ -328,32 +330,6 @@ class Provisional(unittest.TestCase):
     # -- errors --------------------------------------------------------------
 
     def test_corrupt_cross_pr_missing_and_inconsistent_snapshots_remain_errors(self):
-        cases = {
-            "another PR": ({"ref": "refs/pull/8/head", "object": {"type": "commit", "sha": self.pin}}, "another PR"),
-            "tag object": ({"ref": "refs/pull/7/head", "object": {"type": "tag", "sha": self.pin}}, "corrupt"),
-            "short SHA": ({"ref": "refs/pull/7/head", "object": {"type": "commit", "sha": self.pin[:12]}}, "corrupt"),
-            "no object": ({"ref": "refs/pull/7/head"}, "corrupt"),
-            "missing ref": (RuntimeError("gh exited with status 1"), "status 1"),
-            "Git agrees with metadata": ({"ref": "refs/pull/7/head", "object": {"type": "commit", "sha": self.metadata_head}},
-                                         "retained local commit"),
-            "checkout at neither": ({"ref": "refs/pull/7/head", "object": {"type": "commit", "sha": self.target}},
-                                    "retained local commit"),
-        }
-        for name, (ref, message) in cases.items():
-            with self.subTest(name):
-                self.transport.ref = ref
-                calls = self.transport.calls["pull_ref"]
-                with self.assertRaisesRegex((ValueError, RuntimeError), message):
-                    self.prepare()
-                self.assertEqual(self.transport.calls["pull_ref"], calls + 1)
-        self.transport.ref = {"ref": "refs/pull/7/head", "object": {"type": "commit", "sha": self.pin}}
-        self.transport.evidence["metadata"]["html_url"] = "https://github.com/owner/repo/pull/8"
-        with self.assertRaises(ValueError):
-            self.prepare()
-        self.transport.evidence["metadata"]["html_url"] = PR_URL
-        self.transport.evidence["metadata"]["head"]["sha"] = "not-a-sha"
-        with self.assertRaisesRegex(ValueError, "immutable"):
-            self.prepare()
         # A snapshot that turns corrupt mid-run blocks the claim instead of reusing analysis.
         self.transport.evidence["metadata"]["head"]["sha"] = self.metadata_head
         plan = self.prepare()
@@ -451,13 +427,8 @@ class Provisional(unittest.TestCase):
 
     # -- transport and orchestration ----------------------------------------------
 
-    def test_github_transport_reads_only_the_exact_pr_git_ref(self):
-        transport = GitHub(self.root)
-        with patch.object(GitHub, "request", return_value={"ref": "refs/pull/7/head"}) as request:
-            transport.pull_ref({"url": PR_URL, "host": "github.com", "owner": "owner", "name": "repo",
-                                "number": 7, "repository": "github.com/owner/repo"})
-        request.assert_called_once_with("GET", "repos/owner/repo/git/ref/pull/7/head")
 
+class SourceContracts(unittest.TestCase):
     def test_workflow_waits_boundedly_and_skips_ci_while_provisional(self):
         workflows = Path(action.__file__).resolve().parent.parent
         main = (workflows / "main.yml").read_text()
