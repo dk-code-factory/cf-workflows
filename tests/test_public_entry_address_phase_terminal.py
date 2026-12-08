@@ -568,10 +568,19 @@ class PhaseRetention(unittest.TestCase):
         projection = binding['staged_source']
         changes = {
             'host/cf_workflows/source-installation.json': (
-                ('110805b19a95bd584656d4ea8127498a14d19fd269714f9fd5d60e4cd8f5fc8d', 74063),
+                ('4335a01b97fd104071dce1b5dbfa0ef89d58c34bfa203fd37274f7c8b2f70340', 74442),
                 ('d82166ed6b41ed96838e7f80fd357127608fa7ff7e9d53526a661d1232e7ec45', 73680)),
+            'workflows/helpers/prfix/app.py': (
+                ('1a3af4fdf33ea028cd6f8d32cb5c30720e51dbc7351f06f458547cd7817eccb2', 93044),
+                ('5ed5cfdf0652ddf147a4a0dd2f61e49f9e7b73fabaff23c786f158396037649b', 92819)),
+            'workflows/helpers/prfix/selected_applied.py': (
+                ('6d11bf89ef596018d74e4a43862f51c2eeec0e7b0e7b79de0f96db6ccd198478', 23816),
+                None),
             'workflows/helpers/prfix/selected_applied_data.py': (
                 ('566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a', 13990),
+                None),
+            'workflows/helpers/prfix/selected_applied_evidence.py': (
+                ('60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8', 7844),
                 None),
             'workflows/helpers/prfix/selected_claim.py': (
                 ('451e3753c9620d5b6244cc4f4220051c4f7312b2fe1a476849641fac09e05e32', 18124),
@@ -585,6 +594,9 @@ class PhaseRetention(unittest.TestCase):
             'workflows/helpers/prfix/selected_mounted_inputs.py': (
                 ('f79c854adbcd95f5b3a36b1ba5d72b9cc3481cc0dcf62c21f66df251ce7611a8', 8881),
                 ('aaf33b2b6bad9907eeb67efbab2d32654af9775a3eb6e8840ad9eb5b1c1182a2', 7824)),
+            'workflows/helpers/prfix/selected_native_accept_source.py': (
+                ('6be35d78f302ed487eb7ebadf2ed58b050de22f321951ec4d5dce6a7aa0e8e0b', 6939),
+                None),
             'workflows/helpers/prfix/selected_runtime.py': (
                 ('f52e315d9764c1fc78346eedc708cda90edd1a8a832b04fb3cfd045574e2e19d', 16712),
                 ('79b15443d1ab1074fa6cb51d20406e39c57f57bf92add32a7eca715767cbcbc6', 15164)),
@@ -598,14 +610,14 @@ class PhaseRetention(unittest.TestCase):
             else:
                 historical['staged_source']['files'][name] = {'sha256': previous[0],
                     'bytes': previous[1], 'executable': False}
-        self.assertEqual((projection['closure_bytes'], projection['closure_sha256']), (29252,
-            '9cb08fb89a1116a1efd508d50b42ac71a73a3e67b6d7b62abd22bbc2e562f5fe'))
+        self.assertEqual((projection['closure_bytes'], projection['closure_sha256']), (29631,
+            '58fcd92ade83044a8f801c0e2dbf3d9536e030fb6cafe159635c21853dad4050'))
         historical['staged_source']['closure_bytes'] = 28869
         historical['staged_source']['closure_sha256'] = '84f627d883ae09ac12c218f6002e9d9993de460692308c86be2130fdf8cff12e'
         self.assertEqual(len(historical['staged_source']['files']), 259)
         self.assertEqual(cert.sha(admission.canonical(historical)),
             '030b930860be929cb4a7256ea84347f3ccf0328ff4f6013b4f3fa2a350073a20')
-        self.assertEqual(len(binding['staged_source']['files']), 262)
+        self.assertEqual(len(binding['staged_source']['files']), 265)
         self.assertIsNone(contract()['native_plan_identity']); self.assertIsNone(contract()['distribution_identity'])
         for value in (True, {}, {**binding, 'unknown': True}):
             with self.subTest(shape=value), self.assertRaises(ValueError): phase.runtime_contract(value)

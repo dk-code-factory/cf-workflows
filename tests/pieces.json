@@ -15332,6 +15332,204 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-genuine-current-codex-claim-and-original-accept-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_genuine_current_codex_claim_and_original_accept_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-genuine-current-claude-local-literals-and-original-accept-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_genuine_current_claude_local_literals_and_original_accept_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-required-read-child-actual-shaped-ledger-and-sql-without-execution-credit",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_required_read_child_actual_shaped_ledger_and_sql_without_execution_credit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-invalid-original-report-rejection-commits-with-selected-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_invalid_original_report_rejection_commits_with_selected_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-original-flat-wire-and-raw-number-injuries-refuse-before-source",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_original_flat_wire_and_raw_number_injuries_refuse_before_source"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-exact-types-data-only-dictionary-and-unpermitted-app-stay-closed",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_exact_types_data_only_dictionary_and_unpermitted_app_stay_closed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-native-definition-prompt-report-and-entry-evidence-injuries-refuse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_native_definition_prompt_report_and_entry_evidence_injuries_refuse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-old-or-other-current-profile-and-native-policy-cannot-replace-captured-profile",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_old_or_other_current_profile_and_native_policy_cannot_replace_captured_profile"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-missing-required-child-or-uncertain-native-result-cannot-be-report-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_missing_required_child_or_uncertain_native_result_cannot_be_report_evidence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-real-claim-suffix-and-reservation-are-independent-anchors",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_real_claim_suffix_and_reservation_are_independent_anchors"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-foreign-same-logical-run-connection-refuses-before-source-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_foreign_same_logical_run_connection_refuses_before_source_effects"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-real-inside-transaction-retarget-after-final-native-observation-rolls-back",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_real_inside_transaction_retarget_after_final_native_observation_rolls_back"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-last-receipt-insert-owner-revocation-rolls-back-original-report-and-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_last_receipt_insert_owner_revocation_rolls_back_original_report_and_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-original-same-end-expiry-before-source-and-during-transaction-never-renews",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_original_same_end_expiry_before_source_and_during_transaction_never_renews"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-real-receipt-sql-failure-rolls-back-original-acceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_real_receipt_sql_failure_rolls_back_original_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-lost-committed-ack-and-owner-restore-read-only-checkpoint-same-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_lost_committed_ack_and_owner_restore_read_only_checkpoint_same_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-owned-backup-loss-restore-preserves-all-tables-and-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_owned_backup_loss_restore_preserves_all_tables_and_uncertainty"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-partial-report-sql-cannot-be-repaired-or-reexecuted",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_partial_report_sql_cannot_be_repaired_or_reexecuted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-original-session-sibling-isolation-remains-inside-original-app",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_original_session_sibling_isolation_remains_inside_original_app"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-original-app-whole-function-inverse-and-unrelated-guards-are-exact",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_original_app_whole_function_inverse_and_unrelated_guards_are_exact"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-final-replay-observation-sql-loss-refuses-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_final_replay_observation_sql_loss_refuses_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-applied-rejected-report-cannot-gain-false-accepted-sql-coverage-on-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.CurrentApplied.test_rejected_report_cannot_gain_false_accepted_sql_coverage_on_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
