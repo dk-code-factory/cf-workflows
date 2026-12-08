@@ -18,8 +18,8 @@ class OriginalChecklistReportDecoding(unittest.TestCase):
         native['structured_sha256']=hashlib.sha256(f.rc.go_json(report)).hexdigest()
         return f,h,module,provider,envelope,rpc,calls,native,prepared
 
-    def test_required_nulls_and_original_json_string_fields_retain_raw_digest_and_decoded_sql(self):
-        for value,operations,incomplete in ((None,[],False),('{"fraction":0.1,"items":[1]}',['{}'],False),('{}',[],True)):
+    def test_json_string_report_preserves_raw_proof_and_decoded_original_sql(self):
+        for value,operations,incomplete in (('{"fraction":0.1,"items":[1]}',['{}'],False),):
             f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture(value,operations,incomplete)
             raw=copy.deepcopy(envelope['input']['results']['checklist']['output']['report'])
             with self.subTest(value=value,incomplete=incomplete),patch.object(f.rc,'_rpc',side_effect=rpc):
@@ -35,8 +35,8 @@ class OriginalChecklistReportDecoding(unittest.TestCase):
             self.assertEqual(proof['inputs']['report'],raw)
             self.assertEqual(len(calls),4)
 
-    def test_original_decoder_failure_keeps_raw_wire_and_checklist_rejection_keeps_decoded_wire(self):
-        for value,operations,checklist_error in (('{',[],False),('{}',['{'],False),('{}',[],True)):
+    def test_decoder_and_checklist_failures_retain_the_correct_original_sql_representation(self):
+        for value,operations,checklist_error in (('{',[],False),('{}',[],True)):
             f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture(value,operations)
             raw=envelope['input']['results']['checklist']['output']['report']
             if checklist_error:raw['checklist']=[]
@@ -49,14 +49,3 @@ class OriginalChecklistReportDecoding(unittest.TestCase):
             self.assertEqual(f.core.bounded_json(row['report']),expected)
             self.assertEqual(f.core.read_artifact(h.repo,result['output']['report'])['report'],expected)
             self.assertEqual(result['output']['native_report'],raw)
-
-    def test_decoded_equivalent_report_never_substitutes_for_exact_raw_native_structured_digest(self):
-        f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture('{}',['{}'])
-        raw=envelope['input']['results']['checklist']['output']['report']
-        decoded=module.app.decode_native_report(raw)
-        self.assertNotEqual(f.rc.go_json(raw),f.rc.go_json(decoded))
-        native['structured_sha256']=hashlib.sha256(f.rc.go_json(decoded)).hexdigest()
-        before={t:f.rows(t) for t in ('claims','operations','reservations','submissions','report_rejections')}
-        with patch.object(f.rc,'_rpc',side_effect=rpc),self.assertRaises(f.rc.RuntimeUnavailable):
-            module.accept(envelope,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions)
-        self.assertEqual(before,{t:f.rows(t) for t in before})

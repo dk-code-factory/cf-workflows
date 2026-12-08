@@ -16,17 +16,17 @@
     {
       "module": "dk_pr_fix.test_capture",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_ci",
       "original_integration_tests": 12,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_ci_query_parser",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_core",
@@ -36,7 +36,7 @@
     {
       "module": "dk_pr_fix.test_prepare",
       "original_integration_tests": 23,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_publication",
@@ -136,7 +136,8 @@
     {
       "module": "test_cf325_fixture_boundaries",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both tests invoke the actual rollback or concurrent prior-acceptance path and assert the exact preflight proof is consumed once. The scripted audit timing assertions qualify their fixture boundary; production deadline arithmetic already has direct unit coverage."
     },
     {
       "module": "test_check_baselines",
@@ -176,7 +177,7 @@
     {
       "module": "test_ci_recovery",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_registry_recovery",
@@ -228,7 +229,7 @@
     {
       "module": "test_configuration_gate",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_configuration_skills",
@@ -274,7 +275,7 @@
     {
       "module": "test_definition_assets",
       "original_integration_tests": 14,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix",
@@ -476,7 +477,7 @@
     {
       "module": "test_installed_dispatch",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_feedback_address",
@@ -822,7 +823,7 @@
     {
       "module": "test_native_control_projection",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_control_semantics",
@@ -857,7 +858,7 @@
     {
       "module": "test_ordinary_action_route",
       "original_integration_tests": 15,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_applied",
@@ -907,7 +908,7 @@
     {
       "module": "test_ordinary_checklist_report_decoding",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_checklist_source",
@@ -1002,7 +1003,7 @@
     {
       "module": "test_package",
       "original_integration_tests": 50,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_parallel_capture",
@@ -1457,7 +1458,7 @@
     {
       "module": "test_selected_stock_native_uncertainty_contract",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_semantic",

@@ -1,4 +1,4 @@
-"""Every host/target/runtime scenario is mandatory before retaining packages."""
+"""Configuration build-gate rules use literal subprocess receipts and no engine."""
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -7,6 +7,12 @@ from scripts import check_package_build as build
 
 
 class ConfigurationGate(unittest.TestCase):
+    def setUp(self):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+            guard = patch(target, side_effect=AssertionError('configuration gate rule attempted I/O: ' + target))
+            guard.start()
+            self.addCleanup(guard.stop)
+
     def test_all_host_target_and_scenario_cases_are_fresh_and_independently_bounded(self):
         expected = {'test_' + target + host + '_host_' + scenario
             for target in ('', 'repository_only_') for host in ('codex_generated', 'claude_generated')

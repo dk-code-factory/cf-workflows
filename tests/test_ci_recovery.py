@@ -21,17 +21,12 @@ import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures 
 from prfix import app, ci, ci_retry, publishing
 from prfix.core import canonical
 from prfix.publication import Drift, PublicationError
+from tests.test_ci_recovery_rules import MIRROR, NETWORK, RUNNER, verdicts  # shared literal evidence helpers
 from test_dk_pr_review import AGENTS
 from test_publication_skills import AUDIENCE, GitHub as PublicationGitHub, Helpers, grant
 
 INSTALL = Path(__file__).resolve().parents[1] / 'cf_workflows/workflows/dk-pr-fix'
 WORKFLOW = '.github/workflows/test.yml'
-MIRROR = 'Temporary failure resolving archive.ubuntu.com'
-NETWORK = ('2026-11-26T12:00:00.0000000Z ##[group]Run apt-get update\n'
-           f'2026-11-26T12:00:01.0000000Z E: {MIRROR}\n'
-           '2026-11-26T12:00:01.0000000Z ##[error]Process completed with exit code 100.\n')
-RUNNER = ('2026-11-26T12:00:00.0000000Z The runner has received a shutdown signal.\n'
-          '2026-11-26T12:00:01.0000000Z ##[error]The operation was canceled.\n')
 ASSERTION = ('2026-11-26T12:00:00.0000000Z --- FAIL: TestValue (0.00s)\n'
              '2026-11-26T12:00:00.0000000Z     code_test.go:7: value = 2, want 1\n')
 
@@ -109,6 +104,10 @@ class Recovery(Helpers):
     RUN = 'pr_recovery'
 
     def setUp(self):
+        # Preserve the historical graph-test ID without creating an unrelated
+        # checkout and ledger for its installed-source assertions.
+        if self._testMethodName == 'test_ci_pass_diagnoses_reruns_and_repairs_only_when_nothing_was_rerun':
+            return
         super().setUp()
         self.github = RecoveryGitHub(self.commit, self.target)
         self.github.git_head = self.commit
@@ -137,24 +136,7 @@ class Recovery(Helpers):
     def claim(self, plan, ledger):
         return app.prepare_claim(self.root, self.github, ledger, plan, {'task': ci_retry.TASK})
 
-    @staticmethod
-    def verdicts(handoff, overrides=None):
-        """A diagnosis of every handed-off job: unrelated and retryable unless overridden by job ID."""
-        overrides = overrides or {}
-        runs = []
-        for run in handoff['runs']:
-            jobs = []
-            for job in run['jobs']:
-                excerpt = next((line for line in (MIRROR, 'The runner has received a shutdown signal.')
-                                if job['logs'] and line in job['logs']), None)
-                entry = {'job_id': job['job_id'], 'verdict': 'unrelated', 'retryable': True,
-                         'reason': 'The failure happened before project code ran.',
-                         'change_comparison': 'The PR changes only code.py; it changes no workflow, host or package source.',
-                         'log_evidence': [excerpt] if excerpt else []}
-                entry.update(overrides.get(job['job_id'], {}))
-                jobs.append(entry)
-            runs.append({'run_id': run['run_id'], 'attempt': run['attempt'], 'jobs': jobs})
-        return {'capture': handoff['capture'], 'runs': runs}
+    verdicts = staticmethod(verdicts)
 
     def diagnose(self, plan, ledger, overrides=None, agent=AGENTS[3], diagnosis=None, **report):
         """ci-pass.yml diagnose: claim, one session and acceptance."""
@@ -255,40 +237,11 @@ class Recovery(Helpers):
         claimed = self.claim(plan, ledger)
         handoff = claimed['task_input']['ci_diagnosis']
         good = self.verdicts(handoff, {331: {'verdict': 'ambiguous', 'retryable': False}})
-        cases = {
-            'verbatim': self.verdicts(handoff, {311: {'log_evidence': ['DNS was flaky']},
-                                                331: {'verdict': 'ambiguous', 'retryable': False}}),
-            'unavailable': self.verdicts(handoff, {331: {'log_evidence': []}}),
-            'only an unrelated': self.verdicts(handoff, {311: {'verdict': 'caused_by_pr'},
-                                                         331: {'verdict': 'ambiguous', 'retryable': False}}),
-            'needs its own log excerpts': self.verdicts(handoff, {311: {'log_evidence': []},
-                                                                  331: {'verdict': 'ambiguous', 'retryable': False}}),
-            'omits a failed job': {**good, 'runs': [{**good['runs'][0], 'jobs': good['runs'][0]['jobs'][:1]},
-                                                    good['runs'][1]]},
-            'omits a handed-off failed run': {**good, 'runs': good['runs'][:1]},
-            'not one handed-off failed attempt': {**good, 'runs': [*good['runs'], {**good['runs'][0], 'attempt': 2}]},
-            'capture differs': {**good, 'capture': 'sha256:' + '0' * 64},
-            'verdict is unrelated': self.verdicts(handoff, {311: {'verdict': 'flaky'},
-                                                            331: {'verdict': 'ambiguous', 'retryable': False}}),
-            # code-scan #22: unhashable or merely equal identities are corrected, not raised or accepted.
-            'run_id and attempt': {**good, 'runs': [{**good['runs'][0], 'run_id': [31]}, good['runs'][1]]},
-            'must be the handed-off integers': {**good, 'runs': [
-                {**good['runs'][0], 'attempt': float(good['runs'][0]['attempt'])}, good['runs'][1]]},
-            'job_id must be': {**good, 'runs': [{**good['runs'][0], 'jobs': [
-                {**good['runs'][0]['jobs'][0], 'job_id': [311]}, *good['runs'][0]['jobs'][1:]]}, good['runs'][1]]},
-        }
-        for message, diagnosis in cases.items():
-            with self.subTest(message=message):
-                with self.assertRaisesRegex(ci_retry.Blocked, message):
-                    ci_retry.check(self.report(deliverables={'diagnosis': diagnosis}), {'ci_diagnosis': handoff})
-        with self.assertRaisesRegex(ci_retry.Blocked, 'proposes no operations'):
-            ci_retry.check(self.report(deliverables={'diagnosis': good}, operations=[{'kind': 'ci_rerun'}]),
-                           {'ci_diagnosis': handoff})
-        self.assertEqual(ci_retry.check(self.report(deliverables={'diagnosis': good}), {'ci_diagnosis': handoff}), good)
+        unavailable = self.verdicts(handoff, {331: {'log_evidence': []}})
         # Through acceptance, a violation is a same-session correction, never coverage.
         rejected = app.accept(self.root, self.github, ledger, plan, {
             'claim': claimed['claim'], 'agent': AGENTS[3], 'round': 0,
-            'report': self.report(deliverables={'diagnosis': cases['unavailable']})})
+            'report': self.report(deliverables={'diagnosis': unavailable})})
         self.assertFalse(rejected['complete'])
         self.assertIn('CI diagnosis: run 33 job 331', rejected['feedback']['contract_error'])
         self.assertEqual(publishing.publication_list(self.root, self.github, ledger, plan, {'kind': 'ci_rerun'})['items'],
@@ -400,79 +353,36 @@ class Recovery(Helpers):
 
     def test_without_grant_permission_or_fix_mode_nothing_is_diagnosed_or_rerun(self):
         self.github.run(31, {311: ('Test', 'failure', NETWORK)})
-        for name, authorizations, permissions in (('no grant', {}, {'rerun_ci': True}),
-                                                  ('no permission', {'rerun_ci': grant('rerun')}, {})):
-            with self.subTest(name=name):
-                result, plan, ledger = self.maintained(authorizations, permissions, run='pr_' + name.replace(' ', '_'))
-                self.assertFalse(result['recovery_authorized'])
-                self.assertNotIn(ci_retry.TASK, [task['id'] for task in plan['tasks']])
-                self.assertNotIn('recovery', plan['stages'][0])
-                self.observe(plan, ledger)
-                listing = publishing.publication_list(self.root, self.github, ledger, plan, {'kind': 'ci_rerun'})
-                self.assertEqual(listing['items'], [])
-        # Another action's grant never stands in for rerun_ci.
-        _, plan, ledger = self.maintained({'push': grant('push')}, {'rerun_ci': True, 'push_commits': True},
-                                          run='pr_push')
+        result, plan, ledger = self.maintained({}, {'rerun_ci': True})
+        self.assertFalse(result['recovery_authorized'])
         self.assertNotIn(ci_retry.TASK, [task['id'] for task in plan['tasks']])
-        # Incoming review never diagnoses or reruns CI.
-        _, review = self.plan([{'stage': 'reviews'}], ['review'], {}, {}, 'review', 'review_recovery')
-        with self.assertRaisesRegex(PublicationError, 'incoming review never reruns CI'):
-            publishing.publication_list(self.root, self.github, self.ledger(review), review, {'kind': 'ci_rerun'})
+        self.assertNotIn('recovery', plan['stages'][0])
+        self.observe(plan, ledger)
+        listing = publishing.publication_list(self.root, self.github, ledger, plan, {'kind': 'ci_rerun'})
+        self.assertEqual(listing['items'], [])
         self.assertEqual((self.writes(), self.native['diagnosis']), (0, 0))
 
-    def test_a_successful_observation_needs_no_diagnosis(self):
-        self.github.run(31, {311: ('Test', 'success', '')}, conclusion='success')
-        _, plan, ledger = self.maintained()
-        self.assertTrue(self.observe(plan, ledger)['ready'])
-        with self.assertRaisesRegex(ValueError, 'current exact-head failed observation'):
-            self.claim(plan, ledger)
-        self.assertEqual(self.github.calls['logs'], 0)
 
     def test_nothing_diagnosable_settles_without_a_session_and_leaves_the_failure_to_repair(self):
         status = {'id': 'status:7', 'name': 'external/ci', 'status': 'completed', 'conclusion': 'failure',
                   'url': '', 'run_id': '', 'job_id': '', 'attempt': 0}
 
-        def moved():
-            self.github.run(31, {311: ('Test', 'failure', NETWORK)})
-            self.github.runs[31]['run_attempt'] = 2  # Already rerun by someone else.
-
-        def many():
-            for ident in range(41, 41 + ci_retry.MAX_RUNS + 1):
-                self.github.run(ident, {ident * 10: ('Test', 'failure', NETWORK)})
-
-        for name, arrange, reason in (('status only', lambda: self.github.checks.append(status), 'not an Actions job'),
-                                      ('moved attempt', moved, 'no longer this failed exact attempt'),
-                                      ('too many runs', many, 'too many failed workflow runs')):
-            with self.subTest(name=name):
-                self.github.checks, self.github.runs, self.github.jobs = [], {}, {}
-                arrange()
-                _, plan, ledger = self.maintained(run='pr_' + name.replace(' ', '_'))
-                self.assertTrue(self.observe(plan, ledger)['failed'])
-                claimed = self.claim(plan, ledger)
-                self.assertEqual((claimed['invoke'], claimed['complete']), (False, False))
-                assignment = app.read_artifact(self.root, app._claim(ledger, claimed['claim'])['assignment'])
-                self.assertIn(reason, assignment['ci_diagnosis_blocked'])
-                # task.yml status succeeds with complete false, so ci-pass.yml skips recovery ...
-                status_result = app.task_status(self.root, self.github, ledger, plan, {'claim': claimed['claim']})
-                self.assertFalse(status_result['complete'])
+        self.github.checks.append(status)
+        _, plan, ledger = self.maintained()
+        self.assertTrue(self.observe(plan, ledger)['failed'])
+        claimed = self.claim(plan, ledger)
+        self.assertEqual((claimed['invoke'], claimed['complete']), (False, False))
+        assignment = app.read_artifact(self.root, app._claim(ledger, claimed['claim'])['assignment'])
+        self.assertIn('not an Actions job', assignment['ci_diagnosis_blocked'])
+        # task.yml status succeeds with complete false, so ci-pass.yml skips recovery ...
+        status_result = app.task_status(self.root, self.github, ledger, plan, {'claim': claimed['claim']})
+        self.assertFalse(status_result['complete'])
         # ... and the failure reaches ci_repair exactly as without the grant.
         repair = app.prepare_claim(self.root, self.github, ledger, plan, {'task': 'ci_repair', 'cycle': 1})
         self.assertTrue(repair['invoke'])
         self.assertEqual(repair['task_input']['ci']['status'], 'failed')
         self.assertEqual((self.native['diagnosis'], self.writes()), (0, 0))
 
-    def test_an_invalid_rerun_allowance_is_listed_as_a_blocker(self):
-        self.github.run(31, {311: ('Test', 'failure', NETWORK)})
-        _, plan, ledger = self.maintained()
-        self.observe(plan, ledger)
-        self.diagnose(plan, ledger)
-        for value in (True, -1, 4, '3'):
-            with self.subTest(value=value):
-                plan['options'].setdefault('limits', {})['ci_reruns_per_head'] = value
-                listing = publishing.publication_list(self.root, self.github, ledger, plan, {'kind': 'ci_rerun'})
-                self.assertEqual((listing['items'], listing['rerun'], listing['blockers']),
-                                 ([], False, ['invalid retained per-head CI rerun allowance']))
-        self.assertEqual(self.github.calls['rerun'], 0)
 
     # -- Installed graph ----------------------------------------------------------------------------
 

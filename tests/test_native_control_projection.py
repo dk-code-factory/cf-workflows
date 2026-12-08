@@ -9,16 +9,7 @@ from prfix import prepare
 
 
 class NativeControlProjection(unittest.TestCase):
-    def test_original_selection_preserves_closed_agent_and_identity_inputs(self):
-        # This targets the actual original parser, not an absent new stage API.
-        call = {'task': 'review', 'instructions': 'Check the original scope',
-                'required': False, 'options': {},
-                'agent': {'model': 'requested-model', 'reasoning_effort': 'low'}}
-        self.assertEqual(prepare._selection(call), call)
-        for agent in ({}, {'model': 'requested-model'}, {'reasoning_effort': 'high'}):
-            selected = {'task': 'review', 'agent': agent}
-            self.assertEqual(prepare._selection(selected), selected)
-        self.assertEqual(prepare._selection('review'), {'task': 'review'})
+    pass
 
 
 # These are new-contract tests, separately attributed from the OLD parser proof.
@@ -117,9 +108,6 @@ class ProjectionSource(PreflightFixture):
                     app.prepare_claim(self.repo, Forbidden(), Forbidden(), plan, {'task': task['id']})
 
     def test_defaults_empty_model_only_and_current_source_refusals(self):
-        absent = self.record([None])
-        self.assertIsNone(derived_package.stage_native_controls(absent, self.clean, self.home))
-        self.assertFalse(self.home.exists())
         prepared, staged = self.stage([{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
         plan, app, consumer = self.project(prepared, staged)
         tasks = [t for t in plan['tasks'] if t['kind'] == 'review']
@@ -129,16 +117,12 @@ class ProjectionSource(PreflightFixture):
         self.assertEqual([t['agent'] for t in tasks], [{}, {'model': 'requested'}, {'reasoning_effort': 'high'}])
         self.assertTrue(all(t['native_control']['selector'] == 'reviewer' for t in tasks))
         saved = copy.deepcopy(tasks[0])
-        for injury in ('request', 'base', 'occurrence', 'marker', 'source', 'mode', 'missing', 'symlink'):
+        for injury in ('source', 'mode', 'missing', 'symlink'):
             task = copy.deepcopy(saved)
             path = Path(staged['root']) / task['native_control']['definition_path']
             raw, mode = path.read_bytes(), path.stat().st_mode & 0o777
             try:
-                if injury == 'request': task['agent'] = {'model': 'different'}
-                elif injury == 'base': task['definition_digest'] = '0' * 64
-                elif injury == 'occurrence': task['id'] = 'task_' + '0' * 24
-                elif injury == 'marker': task['native_control']['binding'] = '0' * 64
-                elif injury == 'source': path.write_bytes(raw + b'\n')
+                if injury == 'source': path.write_bytes(raw + b'\n')
                 elif injury == 'mode': path.chmod(mode ^ 0o111)
                 elif injury == 'missing': path.unlink()
                 else:
@@ -148,10 +132,6 @@ class ProjectionSource(PreflightFixture):
             finally:
                 if path.is_symlink(): path.unlink()
                 path.write_bytes(raw); path.chmod(mode)
-        for wrong in ({'model': 'm\x7f'}, {'unknown': 'x'}):
-            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
-                compiler = self.helpers(staged['root'])[0]
-                compiler._selection({'task': 'review', 'agent': wrong})
 
     def test_stage_currentness_receipt_and_closed_associations(self):
         prepared, staged = self.stage([{'reasoning_effort': 'low'}])
@@ -173,7 +153,7 @@ class ProjectionSource(PreflightFixture):
         with self.assertRaises(ValueError):
             derived_package.stage_native_controls(prepared, self.clean, self.home)
 
-    def test_source_failure_precedes_original_state_and_markers_never_dispatch(self):
+    def test_source_failure_precedes_original_state(self):
         prepared, staged = self.stage([{'reasoning_effort': 'low'}])
         compiler, app, consumer, capture = self.helpers(staged['root'])
         projection = dk_pr_fix.prepared_projection(prepared['prepared'])
@@ -188,77 +168,37 @@ class ProjectionSource(PreflightFixture):
                     compiler.prepare(self.repo, projection['request_document'], controls, 'f' * 64, object())
         finally:
             role.write_bytes(raw)
-        plan, app, consumer = self.project(prepared, staged)
-        task = next(t for t in plan['tasks'] if t['kind'] == 'review')
-        original = copy.deepcopy(task)
-        for injury in ('missing-agent', 'missing-marker', 'empty-marker', 'assignment', 'requested'):
-            bad = copy.deepcopy(original)
-            if injury == 'missing-agent': bad.pop('agent')
-            elif injury == 'missing-marker': bad.pop('native_control')
-            elif injury == 'empty-marker': bad['native_control'] = {}
-            elif injury == 'assignment': bad['assignment'] += '\nforeign input'
-            else: bad['agent']['reasoning_effort'] = 'high'
-            changed = copy.deepcopy(plan)
-            changed['tasks'] = [bad if t['id'] == bad['id'] else t for t in changed['tasks']]
-            with self.subTest(injury=injury), patch.object(app, '_snapshot', side_effect=AssertionError('dispatch fallback')):
-                with self.assertRaises(ValueError):
-                    app.prepare_claim(self.repo, object(), object(), changed, {'task': bad['id']})
-        with self.assertRaisesRegex(ValueError, 'unsupported effort'):
-            derived_package.stage_native_controls(self.record([{'reasoning_effort': 'max'}]), self.clean,
-                                                 self.base / 'unsupported-state')
-        self.assertFalse((self.base / 'unsupported-state').exists())
 
-    def test_stage_rejects_noncanonical_overlap_without_creating_state(self):
-        prepared = self.record([{'reasoning_effort': 'low'}])
-        for destination in (self.clean, self.clean / 'inside', self.base,
-                            self.base / 'foreign' / '..' / 'clean install'):
-            with self.subTest(destination=str(destination)), self.assertRaises(ValueError):
-                derived_package.stage_native_controls(prepared, self.clean, destination)
-        self.assertFalse((self.clean / 'packages').exists())
-        self.assertFalse((self.base / 'foreign').exists())
-
-    def test_nested_adapter_options_do_not_change_original_state_order(self):
-        # `options` is original opaque adapter input, not a selection agent.
-        controls = {'tasks': [{'task': 'review', 'options': {'agent': {'unrelated': True}}}],
-                    'finalizers': []}
-        request = {'pr': self.request['pr'], 'instructions': self.request['instructions']}
-        class OriginalStateReached(Exception):
-            pass
-        with patch.object(prepare, 'state_directory', side_effect=OriginalStateReached), \
-             patch.object(prepare, 'Ledger', side_effect=AssertionError('state must precede Ledger')):
-            with self.assertRaises(OriginalStateReached):
-                prepare.prepare(self.repo, request, controls, 'f' * 64, object())
-
-    def test_all_five_admitted_roles_checked_for_empty_and_model_only(self):
-        # Actual admission reads a valid foreign independent verifier/other role.
+    def test_actual_foreign_admitted_role_is_rejected_by_current_source(self):
+        # Actual admission reads a valid foreign independent verifier.
         # There is no forged accepted assessment or edited preparation record.
         foreign = self.base / 'foreign-role-catalog'
         foreign.mkdir()
-        for role in ('verifier', 'leaf', 'fixer', 'audience'):
-            relative = dk_pr_fix.ROLES[role]
-            original = (self.clean / relative).read_bytes()
-            different = original.replace(b'name: "', b'name: "foreign-', 1)
-            self.assertNotEqual(different, original)
-            path = foreign / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(different)
-            for index, agent in enumerate(({}, {'model': 'requested'})):
-                roles = dk_pr_fix.role_catalog(self.clean)
-                roles[role] = {'root': 'foreign', 'path': relative,
-                               'sha256': hashlib.sha256(different).hexdigest()}
-                prepared = admission.prepare(request=self.request, configuration=None,
-                    invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
-                        'reviewers': [{'task': 'review', 'agent': agent}]}},
-                    deployment=self.deployment, roles=roles,
-                    roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean, 'foreign': foreign})
-                self.assertEqual(prepared['preflight'], 'prepared', prepared)
-                self.assertEqual(prepared['prepared']['catalog'][role], roles[role])
-                self.assertEqual(prepared['prepared']['catalog']['reviewer'], dk_pr_fix.role_catalog(self.clean)['reviewer'])
-                destination = self.base / ('denied-' + role + '-' + str(index))
-                with self.subTest(agent=agent, role=role):
-                    with self.assertRaisesRegex(ValueError, 'native control.*role'):
-                        derived_package.stage_native_controls(prepared, self.clean, destination)
-                    self.assertFalse(destination.exists())
+        role = 'verifier'
+        relative = dk_pr_fix.ROLES[role]
+        original = (self.clean / relative).read_bytes()
+        different = original.replace(b'name: "', b'name: "foreign-', 1)
+        self.assertNotEqual(different, original)
+        path = foreign / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(different)
+        index, agent = 0, {}
+        roles = dk_pr_fix.role_catalog(self.clean)
+        roles[role] = {'root': 'foreign', 'path': relative,
+                       'sha256': hashlib.sha256(different).hexdigest()}
+        prepared = admission.prepare(request=self.request, configuration=None,
+            invocation={'options': {'tasks': [{'stage': 'reviews'}], 'finalizers': [],
+                'reviewers': [{'task': 'review', 'agent': agent}]}},
+            deployment=self.deployment, roles=roles,
+            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.clean, 'foreign': foreign})
+        self.assertEqual(prepared['preflight'], 'prepared', prepared)
+        self.assertEqual(prepared['prepared']['catalog'][role], roles[role])
+        self.assertEqual(prepared['prepared']['catalog']['reviewer'], dk_pr_fix.role_catalog(self.clean)['reviewer'])
+        destination = self.base / ('denied-' + role + '-' + str(index))
+        with self.subTest(agent=agent, role=role):
+            with self.assertRaisesRegex(ValueError, 'native control.*role'):
+                derived_package.stage_native_controls(prepared, self.clean, destination)
+            self.assertFalse(destination.exists())
 
     def test_mounted_control_package_holds_when_both_task_markers_removed(self):
         prepared, staged = self.stage([{'model': 'requested'}])
