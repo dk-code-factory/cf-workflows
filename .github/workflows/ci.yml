@@ -49,26 +49,7 @@ jobs:
           cache-dependency-path: requirements-test.txt
       - name: Install test dependencies
         run: python3 -m pip install -r requirements-test.txt
-      - name: Git identity for disposable test repositories
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
-      - name: Package check
-        if: ${{ matrix.shard == 0 }}
-        run: python3 -B -m cf_workflows.package
-      - name: Acceptance matrix
-        if: ${{ matrix.shard == 0 }}
-        run: python3 -B scripts/check_acceptance.py
-      - name: Fast fixture contracts
-        timeout-minutes: 1
-        run: >-
-          python3 -B -m unittest
-          tests.test_main_fixture_reports.NativeReports
-          tests.test_repository_drafting_current_source.CurrentRepositorySource
       - name: Unit tests
-        env:
-          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
         run: |
           run_id=ci-${{ github.run_id }}-${{ github.run_attempt }}-py311-shard${{ matrix.shard }}
           python3 -B scripts/unit_ci_shards.py plan --python 3.11 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json" > "$RUNNER_TEMP/unit-run-id.txt"
@@ -77,13 +58,7 @@ jobs:
         if: ${{ always() }}
         run: |
           mkdir "$RUNNER_TEMP/unit-shard-public"
-          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
-      - name: Retain sanitized stopped witness diagnostic
-        if: ${{ always() }}
-        run: |
-          if [ -f "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" ]; then
-            cp "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" "$RUNNER_TEMP/unit-shard-public/stopped-witness.json"
-          fi
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json"
       - name: Retain unit outcomes
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -128,13 +103,6 @@ jobs:
             ${{ runner.temp }}/unit-piece-receipts.json
             ${{ runner.temp }}/unit-shards
           if-no-files-found: error
-      - name: Retain sanitized stopped witness diagnostic
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: unit-stopped-witness-diagnostic-py-3.11
-          path: ${{ runner.temp }}/stopped-witness.json
-          if-no-files-found: error
 
   unit_shards_313:
     name: Unit shard ${{ matrix.shard }} (Python 3.13)
@@ -155,26 +123,7 @@ jobs:
           cache-dependency-path: requirements-test.txt
       - name: Install test dependencies
         run: python3 -m pip install -r requirements-test.txt
-      - name: Git identity for disposable test repositories
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
-      - name: Package check
-        if: ${{ matrix.shard == 0 }}
-        run: python3 -B -m cf_workflows.package
-      - name: Acceptance matrix
-        if: ${{ matrix.shard == 0 }}
-        run: python3 -B scripts/check_acceptance.py
-      - name: Fast fixture contracts
-        timeout-minutes: 1
-        run: >-
-          python3 -B -m unittest
-          tests.test_main_fixture_reports.NativeReports
-          tests.test_repository_drafting_current_source.CurrentRepositorySource
       - name: Unit tests
-        env:
-          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/unit-stopped-witness-diagnostic
         run: |
           run_id=ci-${{ github.run_id }}-${{ github.run_attempt }}-py313-shard${{ matrix.shard }}
           python3 -B scripts/unit_ci_shards.py plan --python 3.13 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/unit-pieces.json" --private "$RUNNER_TEMP/unit-shard-private.json" > "$RUNNER_TEMP/unit-run-id.txt"
@@ -183,13 +132,7 @@ jobs:
         if: ${{ always() }}
         run: |
           mkdir "$RUNNER_TEMP/unit-shard-public"
-          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
-      - name: Retain sanitized stopped witness diagnostic
-        if: ${{ always() }}
-        run: |
-          if [ -f "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" ]; then
-            cp "$RUNNER_TEMP/unit-stopped-witness-diagnostic/stopped-witness.json" "$RUNNER_TEMP/unit-shard-public/stopped-witness.json"
-          fi
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/unit-shard-private.json" --plan "$RUNNER_TEMP/unit-pieces.json" --report "$RUNNER_TEMP/unit-piece-report.json" --output "$RUNNER_TEMP/unit-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/unit-shard-public/assignment.json"
       - name: Retain unit outcomes
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -234,17 +177,222 @@ jobs:
             ${{ runner.temp }}/unit-piece-receipts.json
             ${{ runner.temp }}/unit-shards
           if-no-files-found: error
+
+  integration_shards_311:
+    name: Integration shard ${{ matrix.shard }} (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Install test dependencies
+        run: python3 -m pip install -r requirements-test.txt
+      - name: Git identity for disposable test repositories
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+      - name: Package check
+        if: ${{ matrix.shard == 0 }}
+        run: python3 -B -m cf_workflows.package
+      - name: Acceptance matrix
+        if: ${{ matrix.shard == 0 }}
+        run: python3 -B scripts/check_acceptance.py
+      - name: Fast fixture contracts
+        timeout-minutes: 1
+        run: >-
+          python3 -B -m unittest
+          tests.test_main_fixture_reports.NativeReports
+          tests.test_repository_drafting_current_source.CurrentRepositorySource
+      - name: Integration tests
+        env:
+          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/integration-stopped-witness-diagnostic
+        run: |
+          run_id=ci-integration-${{ github.run_id }}-${{ github.run_attempt }}-py311-shard${{ matrix.shard }}
+          python3 -B scripts/unit_ci_shards.py plan --tier integration --python 3.11 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/integration-pieces.json" --private "$RUNNER_TEMP/integration-shard-private.json" > "$RUNNER_TEMP/integration-run-id.txt"
+          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/integration-pieces.json" --jobs 1 --fail-fast --run-id "$run_id" --report "$RUNNER_TEMP/integration-piece-report.json"
+      - name: Prepare public integration receipts
+        if: ${{ always() }}
+        run: |
+          mkdir "$RUNNER_TEMP/integration-shard-public"
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/integration-shard-private.json" --plan "$RUNNER_TEMP/integration-pieces.json" --report "$RUNNER_TEMP/integration-piece-report.json" --output "$RUNNER_TEMP/integration-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/integration-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
+      - name: Retain sanitized stopped witness diagnostic
+        if: ${{ always() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" ]; then
+            cp "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" "$RUNNER_TEMP/integration-shard-public/stopped-witness.json"
+          fi
+      - name: Retain integration outcomes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-piece-shard-py-3.11-${{ matrix.shard }}
+          path: ${{ runner.temp }}/integration-shard-public
+          if-no-files-found: error
+
+  integration_311:
+    name: Integration tests (Python 3.11)
+    needs: [integration_shards_311]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Download current Python shard receipts
+        if: ${{ always() }}
+        uses: actions/download-artifact@v7
+        with:
+          pattern: integration-piece-shard-py-3.11-*
+          path: ${{ runner.temp }}/integration-shards
+      - name: Verify complete original integration coverage
+        if: ${{ always() }}
+        run: >-
+          python3 -B scripts/unit_ci_shards.py verify --tier integration --python 3.11
+          --run ${{ github.run_id }} --attempt ${{ github.run_attempt }}
+          --shards-result "${{ needs.integration_shards_311.result }}"
+          --artifacts "$RUNNER_TEMP/integration-shards" --output "$RUNNER_TEMP/integration-piece-receipts.json"
+          --diagnostic "$RUNNER_TEMP/stopped-witness.json"
+      - name: Retain integration outcomes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-piece-receipts-py-3.11
+          path: |
+            ${{ runner.temp }}/integration-piece-receipts.json
+            ${{ runner.temp }}/integration-shards
+          if-no-files-found: error
       - name: Retain sanitized stopped witness diagnostic
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
-          name: unit-stopped-witness-diagnostic-py-3.13
+          name: integration-stopped-witness-diagnostic-py-3.11
+          path: ${{ runner.temp }}/stopped-witness.json
+          if-no-files-found: error
+
+  integration_shards_313:
+    name: Integration shard ${{ matrix.shard }} (Python 3.13)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Install test dependencies
+        run: python3 -m pip install -r requirements-test.txt
+      - name: Git identity for disposable test repositories
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+      - name: Package check
+        if: ${{ matrix.shard == 0 }}
+        run: python3 -B -m cf_workflows.package
+      - name: Acceptance matrix
+        if: ${{ matrix.shard == 0 }}
+        run: python3 -B scripts/check_acceptance.py
+      - name: Fast fixture contracts
+        timeout-minutes: 1
+        run: >-
+          python3 -B -m unittest
+          tests.test_main_fixture_reports.NativeReports
+          tests.test_repository_drafting_current_source.CurrentRepositorySource
+      - name: Integration tests
+        env:
+          CF_PR212_DIAGNOSTIC_ROOT: ${{ runner.temp }}/integration-stopped-witness-diagnostic
+        run: |
+          run_id=ci-integration-${{ github.run_id }}-${{ github.run_attempt }}-py313-shard${{ matrix.shard }}
+          python3 -B scripts/unit_ci_shards.py plan --tier integration --python 3.13 --shard ${{ matrix.shard }} --run ${{ github.run_id }} --attempt ${{ github.run_attempt }} --plan "$RUNNER_TEMP/integration-pieces.json" --private "$RUNNER_TEMP/integration-shard-private.json" > "$RUNNER_TEMP/integration-run-id.txt"
+          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/integration-pieces.json" --jobs 1 --fail-fast --run-id "$run_id" --report "$RUNNER_TEMP/integration-piece-report.json"
+      - name: Prepare public integration receipts
+        if: ${{ always() }}
+        run: |
+          mkdir "$RUNNER_TEMP/integration-shard-public"
+          python3 -B scripts/unit_ci_shards.py publish --private "$RUNNER_TEMP/integration-shard-private.json" --plan "$RUNNER_TEMP/integration-pieces.json" --report "$RUNNER_TEMP/integration-piece-report.json" --output "$RUNNER_TEMP/integration-shard-public/outcomes.json" --assignment "$RUNNER_TEMP/integration-shard-public/assignment.json" --diagnostic "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" --proc-diagnostic "$RUNNER_TEMP/unit-main-proc-diagnostic/main-proc-cleanup.json"
+      - name: Retain sanitized stopped witness diagnostic
+        if: ${{ always() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" ]; then
+            cp "$RUNNER_TEMP/integration-stopped-witness-diagnostic/stopped-witness.json" "$RUNNER_TEMP/integration-shard-public/stopped-witness.json"
+          fi
+      - name: Retain integration outcomes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-piece-shard-py-3.13-${{ matrix.shard }}
+          path: ${{ runner.temp }}/integration-shard-public
+          if-no-files-found: error
+
+  integration_313:
+    name: Integration tests (Python 3.13)
+    needs: [integration_shards_313]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Download current Python shard receipts
+        if: ${{ always() }}
+        uses: actions/download-artifact@v7
+        with:
+          pattern: integration-piece-shard-py-3.13-*
+          path: ${{ runner.temp }}/integration-shards
+      - name: Verify complete original integration coverage
+        if: ${{ always() }}
+        run: >-
+          python3 -B scripts/unit_ci_shards.py verify --tier integration --python 3.13
+          --run ${{ github.run_id }} --attempt ${{ github.run_attempt }}
+          --shards-result "${{ needs.integration_shards_313.result }}"
+          --artifacts "$RUNNER_TEMP/integration-shards" --output "$RUNNER_TEMP/integration-piece-receipts.json"
+          --diagnostic "$RUNNER_TEMP/stopped-witness.json"
+      - name: Retain integration outcomes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-piece-receipts-py-3.13
+          path: |
+            ${{ runner.temp }}/integration-piece-receipts.json
+            ${{ runner.temp }}/integration-shards
+          if-no-files-found: error
+      - name: Retain sanitized stopped witness diagnostic
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-stopped-witness-diagnostic-py-3.13
           path: ${{ runner.temp }}/stopped-witness.json
           if-no-files-found: error
 
   acceptance:
     name: Acceptance matrix (per-row tests)
-    needs: [unit_313]
+    needs: [unit_313, integration_313]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -259,10 +407,16 @@ jobs:
         with:
           name: unit-piece-receipts-py-3.13
           path: ${{ runner.temp }}/unit-receipts
-      - name: Verify each acceptance row from original unit results
+      - name: Download verified integration receipts
+        uses: actions/download-artifact@v7
+        with:
+          name: integration-piece-receipts-py-3.13
+          path: ${{ runner.temp }}/integration-receipts
+      - name: Verify each acceptance row from original unit and integration results
         run: >-
           python3 -B scripts/check_acceptance.py --run
           --unit-receipts "$RUNNER_TEMP/unit-receipts/unit-piece-receipts.json"
+          --integration-receipts "$RUNNER_TEMP/integration-receipts/integration-piece-receipts.json"
           --python-minor 3.13 --ci-run ${{ github.run_id }} --ci-attempt ${{ github.run_attempt }}
           > "$RUNNER_TEMP/acceptance-piece-receipts.json"
       - name: Retain acceptance outcomes
@@ -296,7 +450,7 @@ jobs:
     # Keep the long gate separate from ordinary piece development. Reusable
     # callers retain their original event name, so test the typed input only.
     if: ${{ inputs.run_e2e == true }}
-    needs: [unit_311, unit_313, acceptance, baselines]
+    needs: [unit_311, unit_313, integration_311, integration_313, acceptance, baselines]
     name: Package build and engine checks (unreleased toolchain)
     runs-on: ubuntu-latest
     timeout-minutes: 90

@@ -12,8 +12,8 @@ With --receipts, reuse per-test passes from the same explicit piece plan,
 invocation, source, interpreter and configuration. A partial receipt requires
 an explicit --missing-plan naming exactly the remaining test methods. Those
 pieces run through the isolated piece runner; complete E2E remains refused.
-With --unit-receipts, validate the original four CI shard contexts and exact
-per-test outcomes without reexecution. This path requires the current CI run,
+With --unit-receipts and --integration-receipts, validate the original four
+CI shard contexts for each tier and exact per-test outcomes without reexecution. This path requires the current CI run,
 attempt and exact Python version; it does not fabricate a one-run receipt.
 Reuse requires a Git source context. External imports, dependencies and runtime
 data are outside the runner's tracked/nonignored-file source identity.
@@ -194,30 +194,37 @@ def load_piece_plan(path):
     return plan['pieces']
 
 
-def unit_receipt_outcomes(ids, report, *, minor, run, attempt):
-    """Consume the original four shard contexts, without inventing a runner receipt."""
+def unit_receipt_outcomes(ids, report, *, minor, run, attempt, integration_report=None):
+    """Consume each tier's original shards, without rerunning referenced tests."""
     from scripts import test_piece_catalog as catalog, unit_ci_shards as unit
 
     require = qualification.require
     require(sys.version_info[:2] == tuple(map(int, minor.split('.'))),
             'acceptance interpreter differs from unit Python minor')
     document, index = catalog.load_with_index(ROOT / 'tests/pieces.json', root=ROOT)
-    pieces = catalog.select(document)['pieces']
     source = unit.runner.source_identity(ROOT)
     require(isinstance(source.get('commit'), str), 'unit acceptance requires a Git source context')
-    require(type(report) is dict and type(report.get('shards')) is list,
-            'original unit shard union required')
-    require(all(type(row) is dict and set(row) == {'assignment', 'outcomes'}
-                for row in report['shards']), 'closed original shard contexts required')
-    verified = unit.verify_union(
-        [(row['assignment'], row['outcomes']) for row in report['shards']],
-        pieces, unit.expected_tests(pieces, index), minor, run, attempt, source,
-        hashlib.sha256((ROOT / 'tests/pieces.json').read_bytes()).hexdigest())
-    require(verified == report, 'unit aggregate differs from its verified original shards')
-    require(all(row['outcomes']['python']['version'] == sys.version for row in verified['shards']),
-            'acceptance interpreter differs from original unit interpreter')
-    passed = {test['id'].removeprefix('tests.') for piece in verified['pieces'] for test in piece['tests']}
-    require(set(ids) <= passed, 'acceptance references missing from the passing unit union')
+    reports = {'unit': report}
+    if integration_report is not None:
+        reports['integration'] = integration_report
+    passed = set()
+    for tier, original in reports.items():
+        pieces = catalog.select(document, tier=tier)['pieces']
+        require(type(original) is dict and type(original.get('shards')) is list,
+                f'original {tier} shard union required')
+        require(all(type(row) is dict and set(row) == {'assignment', 'outcomes'}
+                    for row in original['shards']), 'closed original shard contexts required')
+        verified = unit.verify_union(
+            [(row['assignment'], row['outcomes']) for row in original['shards']],
+            pieces, unit.expected_tests(pieces, index), minor, run, attempt, source,
+            hashlib.sha256((ROOT / 'tests/pieces.json').read_bytes()).hexdigest())
+        require(verified == original, f'{tier} aggregate differs from its verified original shards')
+        require(all(row['outcomes']['python']['version'] == sys.version for row in verified['shards']),
+                f'acceptance interpreter differs from original {tier} interpreter')
+        tier_ids = {test['id'].removeprefix('tests.') for piece in verified['pieces'] for test in piece['tests']}
+        require(not passed.intersection(tier_ids), 'test occurs in both CI tiers')
+        passed.update(tier_ids)
+    require(set(ids) <= passed, 'acceptance references missing from the passing CI unions')
     require(unit.runner.source_identity(ROOT) == source, 'source changed during acceptance')
     return dict.fromkeys(ids, 'passed'), sorted(ids)
 
@@ -232,6 +239,7 @@ def main(argv=None):
     parser.add_argument('--jobs', type=int, default=1, help='piece runner concurrency (default: 1)')
     parser.add_argument('--engine', type=Path, help='same explicit engine as the receipt producer')
     parser.add_argument('--unit-receipts', type=Path, help='verified original unit-shard union; no test execution')
+    parser.add_argument('--integration-receipts', type=Path, help='verified original integration-shard union; no test execution')
     parser.add_argument('--python-minor', choices=('3.11', '3.13'))
     parser.add_argument('--ci-run')
     parser.add_argument('--ci-attempt')
@@ -241,7 +249,7 @@ def main(argv=None):
             parser.error('--unit-receipts requires --run, --python-minor, --ci-run and --ci-attempt')
         if any((args.receipts, args.receipt_plan, args.missing_plan, args.run_id, args.engine, args.jobs != 1)):
             parser.error('unit receipts cannot be combined with piece receipt options')
-    elif args.python_minor or args.ci_run or args.ci_attempt:
+    elif args.integration_receipts or args.python_minor or args.ci_run or args.ci_attempt:
         parser.error('unit coordinates require --unit-receipts')
     if args.receipts:
         if not (args.run and args.receipt_plan and args.run_id):
@@ -272,7 +280,8 @@ def main(argv=None):
         if args.unit_receipts:
             outcomes, reused = unit_receipt_outcomes(
                 cited, json.loads(args.unit_receipts.read_text()), minor=args.python_minor,
-                run=args.ci_run, attempt=args.ci_attempt)
+                run=args.ci_run, attempt=args.ci_attempt,
+                integration_report=json.loads(args.integration_receipts.read_text()) if args.integration_receipts else None)
         elif args.receipts:
             outcomes, reused = run_with_receipt(
                 cited, json.loads(args.receipts.read_text()), load_piece_plan(args.receipt_plan),

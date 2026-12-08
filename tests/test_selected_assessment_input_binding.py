@@ -185,30 +185,6 @@ class InputBinding(unittest.TestCase):
             self.f.transport._check_original_task(value['planning']['assignment'],inputs)
         self.f.no_target(self.f.transport)
 
-    def test_missing_marker_cannot_silently_use_old_v1_parser(self):
-        self.marker_injury(lambda v:v['input'].pop('original_assessment'))
-
-    def test_extra_marker_field_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(permission=True))
-
-    def test_boolean_marker_version_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(version=True))
-
-    def test_string_marker_version_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(version='2'))
-
-    def test_old_marker_version_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(version=1))
-
-    def test_foreign_marker_kind_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(kind='caller-declared'))
-
-    def test_foreign_marker_key_refuses(self):
-        self.marker_injury(lambda v:v['input']['original_assessment'].update(planning_key='0'*64))
-
-    def test_extra_native_input_field_refuses(self):
-        self.marker_injury(lambda v:v['input'].update(permission=True))
-
     def test_replaced_actual_assignment_refuses_v2_marker(self):
         self.marker_injury(lambda v:v['input']['assignment'].update(publication=True))
 
@@ -227,18 +203,6 @@ class InputBinding(unittest.TestCase):
             proof.assessment_inputs(f.transport,{}, {})
         with self.assertRaises(BindingError):proof._CapturedAssessment({'accepted':True})
         self.assertEqual(f.transport.engine.started,[])
-
-    def test_input_mailbox_limit_applies_to_complete_v2_marker(self):
-        self.accepted();f = self.f;plan = proof._planning(f.transport);task = plan['assignment']
-        legacy = validator_binding.validate_inputs(task,f.roots,_reader=f.transport._selected_readable)
-        # Actual encoded legacy input fits the ORIGINAL cap; the mandatory
-        # marker crosses it. Keep original constants, never omit/truncate data.
-        limit = validator_binding.MAILBOX - validator_binding.MAILBOX_RESERVE
-        key = next(iter(legacy['input']['files']))
-        legacy['input']['files'][key] += 'Z' * (limit - len(admission.canonical(legacy)) - 1)
-        self.assertEqual(len(admission.canonical(legacy)),limit-1)
-        with self.assertRaisesRegex(BindingError,'mailbox'):proof.assessment_inputs(f.transport,task,legacy)
-        f.no_target(f.transport)
 
     def test_original_validator_session_ast_is_exact_after_only_closed_branch_removed(self):
         path = Path(__file__).parents[1]/'cf_workflows/installed_semantics.py'

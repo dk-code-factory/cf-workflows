@@ -12,6 +12,9 @@ python3 -B scripts/test_piece_catalog.py --list
 # Produce one explicit plan for a runner.
 python3 -B scripts/test_piece_catalog.py --piece package-descriptor --json
 
+# Inspect integrations without running an engine.
+python3 -B scripts/test_piece_catalog.py --tier integration --list
+
 # Inspect engine components deliberately; this still runs no tests.
 python3 -B scripts/test_piece_catalog.py --tier component --list
 
@@ -37,7 +40,7 @@ The checked-in catalog is `tests/pieces.json`. Its plan format is:
   "pieces": [
     {
       "id": "package-descriptor",
-      "tier": "unit",
+      "tier": "integration",
       "selectors": ["test_package.Descriptor"],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -114,24 +117,69 @@ One independent selftest also compares the index with unique IDs from a bounded
 unittest discovery subprocess. That oracle imports test modules with engine
 opt-ins cleared and private home/temp directories, then flattens IDs only. It
 never runs cases or lifecycle hooks; the planner itself remains import-free.
-The oracle has its own `test-piece-discovery-oracle` unit piece. Supported
+The oracle has its own `test-piece-discovery-oracle` integration piece. Supported
 Python 3.11 CI exceeded its former nested 10-second import-only limit, so real
 discovery now has a 20-second child budget. A two-second synthetic negative
 control verifies that runtime-only IDs are detected. The parent piece remains
 30 seconds, leaving headroom for indexing and process setup; this budget
 correction does not claim a performance gain or change any E2E limit.
 
+## Unit and integration selection
+
+`tests/unit-tests.json` lists concrete methods reviewed for isolation, including
+setup, inherited fixtures and helper calls. A mocked engine alone does not make
+a test a unit test. Tests that create a real repository or database, stage a
+package, start a process or exercise a persisted workflow belong to integration.
+The current unit inventory is deliberately conservative; other engine-free tests
+remain covered by integration until their isolation is reviewed.
+
+Write field, schema, identity, copying, policy and size-limit permutations against
+the production rule using in-memory values. Replace only an I/O boundary, such
+as a retained-record reader or session-result port. Do not run an accepted
+workflow to obtain a fixture for these checks, or mock the rule being checked.
+Keep valid-input cases alongside rejection cases so a broken fixture cannot
+make every test pass by failing early. `test_selected_semantic_rules.py` applies
+this pattern to projection associations, original/revised input markers,
+planning identities, validator results and sealed constructors.
+
+Integration tests cover publication, persisted state, source changes, recovery
+and the connection between these rules and the workflow. Keep representative
+failure-propagation checks there; additional field permutations belong with the
+isolated rule tests. Changing a tier label alone does not remove fixture cost.
+
+New engine-free methods default to integration. To classify one as unit, add
+its exact concrete ID to the inventory and update its catalog piece. New methods
+on a unit class do not inherit unit status, and an inherited method with a new
+concrete class ID must be reviewed separately. Stale IDs, duplicate IDs and
+engine-dependent IDs in the unit inventory fail catalog validation. Mixed
+classes and groups must use separate method selectors for each tier. Piece IDs
+are retained where possible, including historical IDs beginning with `unit-`;
+the `tier` field determines selection.
+
+Run each suite explicitly, retaining outputs outside the checkout:
+
+```sh
+test_results=$(mktemp -d)
+python3 -B scripts/test_piece_catalog.py --tier unit --json > "$test_results/unit-plan.json"
+python3 -B scripts/run_test_pieces.py --plan "$test_results/unit-plan.json" --jobs 1 --report "$test_results/unit-report.json"
+python3 -B scripts/test_piece_catalog.py --tier integration --json > "$test_results/integration-plan.json"
+python3 -B scripts/run_test_pieces.py --plan "$test_results/integration-plan.json" --jobs 1 --report "$test_results/integration-report.json"
+```
+
+Direct `unittest discover` still finds all tiers and is not a unit-only command.
+
 ## Tier boundaries
 
 | Tier | Intended boundary | Selection rule |
 | --- | --- | --- |
-| `unit` | Pure policy, helper, bounded local Git/SQLite operations and fake external ports | Default; no engine opt-ins |
+| `unit` | Isolated parsing, policy, codecs and validation with in-memory inputs and mocked ports | Default; reviewed concrete IDs in `tests/unit-tests.json` |
+| `integration` | Multiple real components, package staging, local Git/SQLite, filesystem, processes and recovery with fake external ports | Explicit local tier; automatic separate CI suite; no engine opt-ins |
 | `component` | Cold CLI inspection or one bounded native leaf/minigraph using a verified engine | Explicit piece or tier; record the engine identity before execution |
 | `e2e` | Whole main, whole package gate, full recovery or broad composition | Final explicit qualification after required component evidence |
 
-Unit plans exclude `CF_AGENT_WORKFLOW` opt-ins, the pinned full-package gate and
+Unit and integration plans exclude `CF_AGENT_WORKFLOW` opt-ins, the pinned full-package gate and
 `test_recovery.EngineIntegration`. A runner must clear inherited
-`CF_AGENT_WORKFLOW` and `CF_*_ENGINE` variables for unit children. The currently
+`CF_AGENT_WORKFLOW` and `CF_*_ENGINE` variables for unit and integration children. The currently
 bounded component fixtures use `CF_PLAN_ENGINE`; a selected fixture must receive
 the verified engine through its own opt-in. Planning does not verify or invoke
 that engine.
@@ -149,7 +197,8 @@ The pinned persistent-state source check and `EngineVocabulary` use `git show`
 only, so their deferred entries have `requires_engine: false`: a source checkout
 is not an executable engine requirement. This explicit source-only annotation
 must be reviewed if those checks gain runtime work.
-Pure oracle classes in those modules remain unit groups. A planned future test
+Engine-free oracle classes in those modules remain independently selected
+integration groups unless a concrete method is in the reviewed unit inventory. A planned future test
 class must not be added as an existing selector before it exists in this
 checkout.
 
@@ -186,7 +235,7 @@ fail the case instead of signalling discovered process IDs. These components
 establish installed execution against a controlled protocol, not live-provider
 or whole-workflow qualification.
 
-The catalog's 30-second unit, 60-second component and 5,400-second E2E limits are
+The catalog's 30-second unit/integration, 60-second component and 5,400-second E2E limits are
 initial caps, not measured runtimes. Pure checks should take seconds and bounded
 engine checks tens of seconds. Record actual test IDs, outcomes and durations;
 split slow cases instead of treating a larger timeout as a speed improvement.
@@ -291,7 +340,7 @@ fixed `892388` artifact tuple and needs `CF_ADDRESS_HISTORICAL_ARTIFACTS=1` plus
 those original files. Its result remains attributed to that historical tuple.
 Neither artifact selector starts an application workflow or provider session.
 
-The `installed-session-expired-work-alarm` unit piece reproduces imminent and
+The `installed-session-expired-work-alarm` integration piece reproduces imminent and
 pending duplicate work-alarm reporting with registered cleanup. Its five-second
 bound checks that the original expired deadline consumes only its owned alarm;
 a replacement handler and timer remain untouched. No runtime deadline changes.

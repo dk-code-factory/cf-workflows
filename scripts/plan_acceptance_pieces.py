@@ -3,7 +3,7 @@
 
 The full catalog must cover the current AST test index before selection. Select
 the catalog groups that own the referenced methods; a class group may also run
-supplemental methods. Default selection permits units only. Components require
+supplemental methods. Default selection permits units and integrations. Components require
 both --allow-components and an explicit executable; E2E is always refused.
 
 Consume this JSON with run_test_pieces.py, retaining the plan and invocation ID
@@ -69,11 +69,11 @@ def build_plan(document, tests, references, *, allow_components=False, engine=No
         if not owned:
             continue
         require(piece['tier'] != 'e2e', 'E2E acceptance references are deferred: ' + ', '.join(owned))
-        require(piece['tier'] == 'unit' or allow_components,
+        require(piece['tier'] in ('unit', 'integration') or allow_components,
                 'component acceptance references require --allow-components and --engine: '
                 + ', '.join(owned))
-        require(piece['tier'] != 'unit' or not piece['requires_engine'],
-                f'{piece["id"]}: unit piece cannot require an engine')
+        require(piece['tier'] not in ('unit', 'integration') or not piece['requires_engine'],
+                f'{piece["id"]}: engine-free piece cannot require an engine')
         selected.append(copy.deepcopy(piece))
     # Full catalog validation establishes exactly one owner for each indexed ID.
     return {'schema_version': 1, 'pieces': selected}

@@ -1,4 +1,4 @@
-"""Acceptance consumes exact unit-shard evidence without executing tests again."""
+"""Acceptance consumes exact unit and integration evidence without executing tests again."""
 import copy
 import hashlib
 import json
@@ -22,10 +22,10 @@ class AcceptanceCI(unittest.TestCase):
         self.steps = {step.get('name'): step for step in self.job['steps']}
 
     def test_static_validation_precedes_exact_catalog_planning(self):
-        self.assertEqual(self.job['needs'], ['unit_313'])
+        self.assertEqual(self.job['needs'], ['unit_313', 'integration_313'])
         names = [step.get('name') for step in self.job['steps']]
         self.assertLess(names.index('Download verified unit receipts'),
-                        names.index('Verify each acceptance row from original unit results'))
+                        names.index('Verify each acceptance row from original unit and integration results'))
         setup = next(step for step in self.job['steps']
                      if step.get('uses', '').startswith('actions/setup-python@'))
         self.assertEqual(setup['with'], {'python-version': '3.13'})
@@ -33,9 +33,9 @@ class AcceptanceCI(unittest.TestCase):
             'name': 'unit-piece-receipts-py-3.13', 'path': '${{ runner.temp }}/unit-receipts'})
 
     def test_production_and_consumption_share_one_explicit_shell_environment(self):
-        step = self.steps['Verify each acceptance row from original unit results']
+        step = self.steps['Verify each acceptance row from original unit and integration results']
         command = step['run']
-        for required in ('scripts/check_acceptance.py --run', '--unit-receipts',
+        for required in ('scripts/check_acceptance.py --run', '--unit-receipts', '--integration-receipts',
                          '--python-minor 3.13', '--ci-run ${{ github.run_id }}',
                          '--ci-attempt ${{ github.run_attempt }}'):
             self.assertIn(required, command)
@@ -64,15 +64,18 @@ class AcceptanceCI(unittest.TestCase):
             (root / 'tests').mkdir(parents=True)
             marker = Path(temporary) / 'executions'
             source = 'from pathlib import Path\nimport unittest\nclass Cases(unittest.TestCase):\n'
-            refs = [f'test_fixture.Cases.test_{i}' for i in range(4)]
-            for i in range(4):
+            refs = [f'test_fixture.Cases.test_{i}' for i in range(8)]
+            for i in range(8):
                 source += (f' def test_{i}(self):\n'
                            f'  with Path({str(marker)!r}).open("a") as stream: stream.write("{i}\\n")\n')
             (root / 'tests/test_fixture.py').write_text(source)
-            pieces = [{'id': f'fixture-{i}', 'tier': 'unit', 'selectors': [ref],
+            pieces = [{'id': f'fixture-{i}', 'tier': 'unit' if i < 4 else 'integration', 'selectors': [ref],
                        'timeout_seconds': 5, 'requires_engine': False} for i, ref in enumerate(refs)]
             document = {'schema_version': 1, 'pieces': pieces}
             (root / 'tests/pieces.json').write_text(json.dumps(document))
+            (root / 'tests/unit-tests.json').write_text(json.dumps({
+                'schema_version': 1, 'tests': refs[:4]}))
+            all_refs, refs = refs, refs[:4]
             env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
             env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
             for args in [('init', '-q'), ('add', '.'), ('-c', 'user.name=Fixture',
@@ -87,21 +90,35 @@ class AcceptanceCI(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'fixed CI coordinates required'):
                     unit.assignment(pieces, 0, minor, '123', '1', identity, sha)
                 return
-            receipts = []
-            for shard, part in enumerate(unit.partition(pieces)):
-                assignment = unit.assignment(pieces, shard, minor, '123', '1', identity, sha)
-                raw = runner.run_pieces(part, unit.WORKERS, root=root,
-                                        run_id=assignment['run_id'], fail_fast=unit.FAIL_FAST)
-                public = summary.summarize(raw)
-                envelope = {**assignment, 'configuration_sha256': public['configuration_sha256'],
-                            'outcomes_sha256': unit.digest(public), 'outcome': 'passed'}
-                receipts.append((envelope, public))
-            good = unit.verify_union(receipts, pieces, set(refs), minor, '123', '1', identity, sha)
-            self.assertCountEqual(marker.read_text().splitlines(), ['0', '1', '2', '3'])
+            reports = {}
+            for tier in ('unit', 'integration'):
+                selected = [piece for piece in pieces if piece['tier'] == tier]
+                receipts = []
+                for shard, part in enumerate(unit.partition(selected)):
+                    assignment = unit.assignment(selected, shard, minor, '123', '1', identity, sha)
+                    raw = runner.run_pieces(part, unit.WORKERS, root=root,
+                                            run_id=assignment['run_id'], fail_fast=unit.FAIL_FAST)
+                    public = summary.summarize(raw)
+                    envelope = {**assignment, 'configuration_sha256': public['configuration_sha256'],
+                                'outcomes_sha256': unit.digest(public), 'outcome': 'passed'}
+                    receipts.append((envelope, public))
+                reports[tier] = unit.verify_union(receipts, selected,
+                    {piece['selectors'][0] for piece in selected}, minor, '123', '1', identity, sha)
+            good = reports['unit']
+            self.assertCountEqual(marker.read_text().splitlines(), list(map(str, range(8))))
             with patch.object(checker, 'ROOT', root), \
                     patch.object(runner, 'run_pieces', side_effect=AssertionError('acceptance reran tests')):
                 self.assertEqual(checker.unit_receipt_outcomes(refs, good, minor=minor, run='123', attempt='1'),
                                  (dict.fromkeys(refs, 'passed'), sorted(refs)))
+                self.assertEqual(checker.unit_receipt_outcomes(all_refs, good,
+                    integration_report=reports['integration'], minor=minor, run='123', attempt='1'),
+                    (dict.fromkeys(all_refs, 'passed'), sorted(all_refs)))
+                with self.assertRaises(ValueError):
+                    checker.unit_receipt_outcomes(all_refs, good, minor=minor, run='123', attempt='1')
+                for bad in (good, {**reports['integration'], 'run': '124'}):
+                    with self.subTest(integration=bad['format']), self.assertRaises(ValueError):
+                        checker.unit_receipt_outcomes(all_refs, good, integration_report=bad,
+                            minor=minor, run='123', attempt='1')
                 for injury in ('missing', 'duplicate', 'skip', 'aggregate', 'source', 'catalog', 'run',
                                'attempt', 'interpreter', 'unknown-reference'):
                     changed = copy.deepcopy(good)
@@ -128,7 +145,7 @@ class AcceptanceCI(unittest.TestCase):
                 (root / 'tests/test_fixture.py').write_text(source + '# changed source\n')
                 with self.assertRaises(ValueError):
                     checker.unit_receipt_outcomes(refs, good, minor=minor, run='123', attempt='1')
-            self.assertCountEqual(marker.read_text().splitlines(), ['0', '1', '2', '3'])
+            self.assertCountEqual(marker.read_text().splitlines(), list(map(str, range(8))))
 
 
 if __name__ == '__main__':

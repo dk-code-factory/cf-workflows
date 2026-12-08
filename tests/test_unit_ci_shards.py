@@ -170,8 +170,11 @@ class UnitCIShards(unittest.TestCase):
                 self.assertNotIn('runner.', json.dumps(job.get('env', {})),
                                  'runner context is unavailable in job-level env')
                 step = next(item for item in job['steps'] if item.get('name') == 'Unit tests')
-                self.assertEqual(step['env'], {
-                    'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/unit-stopped-witness-diagnostic'})
+                self.assertNotIn('env', step)
+                integration = next(item for item in jobs['integration_shards_' + suffix]['steps']
+                    if item.get('name') == 'Integration tests')
+                self.assertEqual(integration['env'], {
+                    'CF_PR212_DIAGNOSTIC_ROOT': '${{ runner.temp }}/integration-stopped-witness-diagnostic'})
                 self.assertIn('scripts/unit_ci_shards.py plan', step['run'])
                 self.assertIn('scripts/run_test_pieces.py', step['run'])
 
@@ -266,6 +269,11 @@ class UnitCIShards(unittest.TestCase):
                     with self.assertRaises(ValueError): unit.check_piece_results(public, [piece], {'test_finite.Case.test_bad'})
 
     def test_real_shell_plan_runner_publish_share_the_original_context(self):
+        for tier in ('unit', 'integration'):
+            with self.subTest(tier=tier):
+                self.shell_pipeline(tier)
+
+    def shell_pipeline(self, tier):
         """Actual CLI pipeline, real Git and runner; only local minor fixture substitution."""
         with tempfile.TemporaryDirectory(prefix='unit-shard-wire-') as temporary:
             area = Path(temporary); root = area / 'repo'; outputs = area / 'receipts'
@@ -283,10 +291,12 @@ class UnitCIShards(unittest.TestCase):
                 (root / 'scripts' / name).write_text(source)
             (root / 'tests/test_finite.py').write_text('import unittest\nclass Case(unittest.TestCase):\n'
                 + ''.join(f' def test_{n}(self): self.assertTrue(True)\n' for n in range(4)))
-            pieces = [{'id': 'p' + str(n), 'tier': 'unit',
+            pieces = [{'id': 'p' + str(n), 'tier': tier,
                 'selectors': ['test_finite.Case.test_' + str(n)], 'timeout_seconds': 3,
                 'requires_engine': False} for n in range(4)]
             (root / 'tests/pieces.json').write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
+            (root / 'tests/unit-tests.json').write_text(json.dumps({
+                'schema_version': 1, 'tests': [p['selectors'][0] for p in pieces] if tier == 'unit' else []}))
             env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
             env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1',
                        RUNNER_TEMP=str(outputs), PYTHONDONTWRITEBYTECODE='1')
@@ -294,13 +304,13 @@ class UnitCIShards(unittest.TestCase):
                 '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
                 subprocess.run(['git', '-C', str(root), *args], env=env,
                                check=True, capture_output=True, timeout=5)
-            job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit_shards_311']
-            command = next(x['run'] for x in job['steps'] if x.get('name') == 'Unit tests')
+            job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs'][tier + '_shards_311']
+            command = next(x['run'] for x in job['steps'] if x.get('name') == tier.title() + ' tests')
             command = command.replace('python3', executable).replace('--python 3.11', minor.join(['--python ', '']))
             command = command.replace('-py311-', '-py' + minor.replace('.', '') + '-')
             command = command.replace('${{ matrix.shard }}', '0').replace('${{ github.run_id }}', '123')
             command = command.replace('${{ github.run_attempt }}', '1')
-            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', executable)
+            command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public ' + tier + ' receipts').replace('python3', executable)
             shell = area / 'step.sh'; shell.write_text(command)
             # The planner is the sole catalog gate in the actual CI shell. A
             # missing test must stop it before any plan or worker is produced.
@@ -309,13 +319,13 @@ class UnitCIShards(unittest.TestCase):
             refused = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=env, capture_output=True, timeout=15)
             self.assertNotEqual(refused.returncode, 0)
-            for name in ('unit-pieces.json', 'unit-shard-private.json', 'unit-piece-report.json'):
+            for name in (f'{tier}-pieces.json', f'{tier}-shard-private.json', f'{tier}-piece-report.json'):
                 self.assertFalse((outputs / name).exists(), name)
             catalog_path.write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
             result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=env, capture_output=True, timeout=15)
-            private = json.loads((outputs / 'unit-shard-private.json').read_text())
-            raw = json.loads((outputs / 'unit-piece-report.json').read_text())
+            private = json.loads((outputs / f'{tier}-shard-private.json').read_text())
+            raw = json.loads((outputs / f'{tier}-piece-report.json').read_text())
             self.assertEqual(private['context']['configuration']['jobs'], 1)
             self.assertEqual(raw['configuration']['jobs'], 1)
             self.assertIs(private['context']['configuration']['fail_fast'], True)
@@ -323,16 +333,16 @@ class UnitCIShards(unittest.TestCase):
             retained = os.environ.get('CF_UNIT_SHARD_PIPELINE_EVIDENCE')
             if retained:
                 destination = Path(retained); destination.mkdir(mode=0o700)
-                for name in ('unit-shard-private.json', 'unit-piece-report.json'):
+                for name in (f'{tier}-shard-private.json', f'{tier}-piece-report.json'):
                     (destination / name).write_bytes((outputs / name).read_bytes())
                 (destination / 'shell.sh').write_text(command)
                 (destination / 'stdout').write_bytes(result.stdout); (destination / 'stderr').write_bytes(result.stderr)
-                for path in (outputs / 'unit-shard-public').glob('*.json'):
+                for path in (outputs / f'{tier}-shard-public').glob('*.json'):
                     (destination / path.name).write_bytes(path.read_bytes())
             self.assertEqual({key: raw[key] for key in private['context']}, private['context'],
                              'actual shell plan/runner context must be identical before publication')
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
-            self.assertEqual(json.loads((outputs / 'unit-shard-public/assignment.json').read_text())['outcome'], 'passed')
+            self.assertEqual(json.loads((outputs / f'{tier}-shard-public/assignment.json').read_text())['outcome'], 'passed')
 
     def test_full_union_rejects_foreign_missing_duplicate_or_changed_receipts(self):
         from scripts import unit_ci_shards as unit

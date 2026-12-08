@@ -134,7 +134,7 @@ class AcceptancePiecePlan(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), self.plan())
         self.assertFalse(self.marker.exists())
 
-    def test_current_matrix_plans_units_and_retains_separate_runtime_obligations(self):
+    def test_current_matrix_plans_units_and_integrations_and_retains_runtime_obligations(self):
         # Real CI integration: AST-index the complete source without importing tests.
         root = Path(__file__).resolve().parents[1]
         document = json.loads((root / 'tests/pieces.json').read_text())
@@ -142,7 +142,7 @@ class AcceptancePiecePlan(unittest.TestCase):
         index = planner.catalog.index_tests(root / 'tests')
         plan = planner.build_plan(document, index, planner.matrix_references(matrix))
         self.assertTrue(plan['pieces'])
-        self.assertTrue(all(p['tier'] == 'unit' and not p['requires_engine']
+        self.assertTrue(all(p['tier'] in ('unit', 'integration') and not p['requires_engine']
                             for p in plan['pieces']))
         # Runtime requirements remain machine-readable without entering unit CI.
         obligations = json.loads((root / 'baselines/runtime-acceptance-components.json').read_text())

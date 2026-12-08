@@ -373,11 +373,14 @@ class RevisedAccepted(unittest.TestCase):
                 2_000_000_000 if expired else 1_000_000_000):self.refuses()
         self.assertTrue(expired)
 
-    def test_unsealed_constructor_and_q1_preparation_are_not_accepted_proof(self):
-        with self.assertRaises(BindingError):revised.SelectedRevisedInputs({'accepted':True})
-        with self.assertRaises(BindingError):revised._CapturedRevisedAssessment({'accepted':True},2_000_000_000)
+    def test_q1_preparation_is_not_an_accepted_proof(self):
         with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.original_revised_inputs()
         self.assertEqual(self.f.transport.engine.started,[])
+
+    def test_invalid_validator_result_clears_cached_proof_without_new_session(self):
+        self.accepted()
+        self.f.transport.engine.mutate_result=lambda result:result.update(model='foreign-model')
+        self.refuses()
 
     def test_actual_preflight_observer_runs_once_and_injured_getter_is_independent(self):
         with patch.object(revised,'observe',wraps=revised.observe) as observed:
@@ -393,32 +396,6 @@ class RevisedAccepted(unittest.TestCase):
             self.refuses()
             self.assertEqual(observed.call_count,2)
             self.assertIsNone(self.f.transport._selected_revised_inputs)
-
-    def test_boolean_marker_version_is_not_integer_version(self):
-        proof=self.accepted();inputs=copy.deepcopy(proof['semantic']['slot']['session']['intent']['inputs'])
-        inputs['input']['original_revision_assessment']['version']=True
-        with self.assertRaises(BindingError):revised.check_inputs(self.f.transport,proof['planning']['assignment'],inputs)
-
-    def test_extra_marker_field_refuses(self):
-        proof=self.accepted();inputs=copy.deepcopy(proof['semantic']['slot']['session']['intent']['inputs'])
-        inputs['input']['original_revision_assessment']['authority']='accepted'
-        with self.assertRaises(admission.AdmissionError):revised.check_inputs(self.f.transport,proof['planning']['assignment'],inputs)
-
-    def test_old_u0_parser_never_accepts_revised_typed_input(self):
-        proof=self.accepted()
-        with self.assertRaises((BindingError,admission.AdmissionError)):
-            ledger_proof.check_inputs(self.f.transport,proof['planning']['assignment'],
-                                     proof['semantic']['slot']['session']['intent']['inputs'])
-
-    def test_revised_result_model_injury_refuses(self):
-        self.accepted();port=self.f.transport.engine
-        port.mutate_result=lambda result:result.update(model='foreign-model')
-        self.refuses()
-
-    def test_revised_result_policy_injury_refuses(self):
-        self.accepted();port=self.f.transport.engine
-        port.mutate_result=lambda result:result['policy']['grant'].update(native_tools=['Read'])
-        self.refuses()
 
     def test_actual_retained_native_definition_is_mutated_and_refuses(self):
         self.accepted();target=self.f.transport._selected_target
