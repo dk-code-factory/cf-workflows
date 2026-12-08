@@ -173,7 +173,8 @@ def build_controller(engine, work, *, cli=None):
 
 def declared_outputs(completion):
     return {'complete': completion['complete'], 'ready': completion['ready'],
-        'provisional': completion['provisional']['provisional'], 'clean_review': completion['clean_review']}
+        'provisional': completion['provisional']['provisional'], 'clean_review': completion['clean_review'],
+        'repository_drafting': completion.get('repository_drafting')}
 
 
 def observe_value(case, value, binding, root):
@@ -200,10 +201,13 @@ def observe_value(case, value, binding, root):
     case.assertIs(type(result['ready']), bool)
     if result['ready']:
         case.assertTrue(result['terminal'] and result['succeeded'])
-        outputs = result['outputs']; case.assertEqual(set(outputs), {'complete', 'ready', 'provisional', 'clean_review'})
-        case.assertTrue(all(type(v) is bool for v in outputs.values()))
-        case.assertEqual({name: value[name] for name in outputs}, outputs)
-        case.assertEqual(outputs, {'complete': True, 'ready': True, 'provisional': False, 'clean_review': True})
+        outputs = result['outputs']
+        case.assertEqual(outputs, {'complete': True, 'ready': True, 'provisional': False,
+                                   'clean_review': True, 'repository_drafting': None})
+        public = {name: outputs[name] for name in ('complete', 'ready', 'provisional', 'clean_review')}
+        case.assertTrue(all(type(v) is bool for v in public.values()))
+        case.assertEqual({name: value[name] for name in public}, public)
+        case.assertNotIn('repository_drafting', value)
         case.assertEqual(value['status'], 'complete')
     else:
         case.assertNotIn('outputs', result)
@@ -570,7 +574,10 @@ class InstalledMainEngine(unittest.TestCase):
         self.assertEqual(hashlib.sha256(admission.canonical(artifacts[Path(completion[0]).name])).hexdigest() + '.json',
                          Path(completion[0]).name)
         self.assertEqual(declared_outputs(complete), public['workflow_result']['outputs'])
-        self.assertEqual(declared_outputs(complete), {key: public[key] for key in declared_outputs(complete)})
+        self.assertEqual({key: value for key, value in declared_outputs(complete).items()
+                          if key != 'repository_drafting'},
+                         {key: public[key] for key in ('complete', 'ready', 'provisional', 'clean_review')})
+        self.assertNotIn('repository_drafting', public)
         evidence = {'root': root, 'source_commit': build_check.TOOLCHAIN_COMMIT,
             'source_fingerprint': SOURCE_FINGERPRINT, 'native_sessions': 11, 'helper_executions': 57,
             'helper_operations': dict(operations), 'claims': sorted(claims),
