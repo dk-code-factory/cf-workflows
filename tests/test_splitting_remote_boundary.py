@@ -87,12 +87,9 @@ class ClosedRemote(unittest.TestCase):
 
     def test_foreign_routes_and_git_destinations_refuse_without_effect(self):
         before=self.world.read_bytes()
-        for method,path,body in [('POST','repos/foreign/repository/pulls',{}),
-            ('PATCH','repos/fixture/repository/pulls/7',{}),('POST','repos/fixture/repository/issues',{})]:
-            with self.subTest(path=path),self.assertRaises(AssertionError):
-                self.provider.request(method,path,body)
+        # One real-world composed refusal remains; route permutations use direct units.
         with self.assertRaises(AssertionError):
-            self.provider.pages('repos/foreign/repository/pulls?state=all&per_page=100')
+            self.provider.request('POST','repos/foreign/repository/pulls',{})
         changed=copy.deepcopy(self.spec);changed['remote']=str(self.base/'foreign.git')
         with self.assertRaises(AssertionError):
             self.boundary.GitHub(changed)

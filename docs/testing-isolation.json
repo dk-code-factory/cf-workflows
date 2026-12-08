@@ -515,7 +515,7 @@
     {
       "module": "test_installed_main_adapter",
       "original_integration_tests": 27,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_manual_split_approval",
@@ -616,7 +616,7 @@
     {
       "module": "test_installed_selected_semantics",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_selected_state",
@@ -772,7 +772,7 @@
     {
       "module": "test_issue_public_execution",
       "original_integration_tests": 28,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_uncertain_absent_fixture",
@@ -787,7 +787,7 @@
     {
       "module": "test_issue_uncertain_observation",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_unknown_absent_restore",
@@ -973,7 +973,7 @@
     {
       "module": "test_ordinary_original_workflow",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_preparation",
@@ -1106,7 +1106,7 @@
     {
       "module": "test_public_entry_address_phase_terminal",
       "original_integration_tests": 23,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_runtime",
@@ -1204,7 +1204,7 @@
     {
       "module": "test_repository_drafting_current_source",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_git_deadline",
@@ -1250,7 +1250,7 @@
     {
       "module": "test_repository_drafting_recovery",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_runtime_reports",
@@ -1377,7 +1377,8 @@
     {
       "module": "test_selected_current_capsule",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All six tests verify actual current production source, exact historical AST inverses, function ordering and immutable hashes. Literal replacements would remove the source-equivalence guarantee."
     },
     {
       "module": "test_selected_current_claim",
@@ -1458,7 +1459,7 @@
     {
       "module": "test_selected_source",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_stock_native_contract",
@@ -1503,7 +1504,7 @@
     {
       "module": "test_splitting_remote_boundary",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_supporting_public_fixture",

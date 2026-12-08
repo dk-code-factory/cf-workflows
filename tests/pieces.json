@@ -5380,28 +5380,10 @@
       "requires_engine": false
     },
     {
-      "id": "issue-public-execution-foreign-terminal-projection-cannot-complete-the-public-result",
-      "tier": "integration",
-      "selectors": [
-        "test_issue_public_execution.PublicIssue.test_foreign_terminal_projection_cannot_complete_the_public_result"
-      ],
-      "timeout_seconds": 20,
-      "requires_engine": false
-    },
-    {
       "id": "issue-public-execution-lost-response-preserves-one-original-and-completed-work-before-lookup",
       "tier": "integration",
       "selectors": [
         "test_issue_public_execution.PublicIssue.test_lost_response_preserves_one_original_and_completed_work_before_lookup"
-      ],
-      "timeout_seconds": 20,
-      "requires_engine": false
-    },
-    {
-      "id": "issue-public-execution-missing-requirements-custom-prompts-pr-and-write-requests-refuse-before-start",
-      "tier": "integration",
-      "selectors": [
-        "test_issue_public_execution.PublicIssue.test_missing_requirements_custom_prompts_pr_and_write_requests_refuse_before_start"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -5419,7 +5401,7 @@
       "id": "issue-public-execution-relocated-host-imports-original-procedure-from-the-shipped-closure",
       "tier": "integration",
       "selectors": [
-        "test_issue_public_execution.PublicIssue.test_relocated_host_imports_original_procedure_from_the_shipped_closure"
+        "test_issue_public_execution.RelocatedHost"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -5429,15 +5411,6 @@
       "tier": "integration",
       "selectors": [
         "test_issue_public_execution.PublicIssue.test_root_projects_the_genuine_terminal_object_through_the_original_child_output"
-      ],
-      "timeout_seconds": 20,
-      "requires_engine": false
-    },
-    {
-      "id": "issue-public-execution-branch-or-missing-route-is-not-inferred-as-whole-problem",
-      "tier": "integration",
-      "selectors": [
-        "test_issue_public_execution.PublicCompatibility.test_branch_or_missing_route_is_not_inferred_as_whole_problem"
       ],
       "timeout_seconds": 20,
       "requires_engine": false
@@ -5503,16 +5476,7 @@
       "id": "issue-original-caller-deadline",
       "tier": "integration",
       "selectors": [
-        "test_issue_public_execution.IssueCallerDeadline.test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
-      "id": "issue-original-caller-deadline-expired-or-foreign-carrier-rejects-before-issue-scratch-or-rpc",
-      "tier": "integration",
-      "selectors": [
-        "test_issue_public_execution.IssueCallerDeadline.test_expired_or_foreign_carrier_rejects_before_issue_scratch_or_rpc"
+        "test_issue_public_execution.DescendantObservation"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -8093,7 +8057,6 @@
       "id": "unit-test-issue-uncertain-observation-uncertainobservation-batch-2",
       "tier": "integration",
       "selectors": [
-        "test_issue_uncertain_observation.UncertainObservation.test_foreign_or_non_cut_exit_refusals_are_never_retried",
         "test_issue_uncertain_observation.UncertainObservation.test_no_original_end_refuses_actual_cut_change_without_retry",
         "test_issue_uncertain_observation.UncertainObservation.test_stable_actual_query_and_context_exit_past_same_end_never_returns_rows"
       ],
@@ -9835,8 +9798,7 @@
       "id": "unit-test-repository-drafting-current-source-currentrepositorysource-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_repository_drafting_current_source.CurrentRepositorySource.test_real_current_source_is_closed_and_artifacts_remain_null",
-        "test_repository_drafting_current_source.CurrentRepositorySource.test_inert_construction_and_setup_hold_precedes_parent_even_with_environment_optins"
+        "test_repository_drafting_current_source.CurrentRepositorySource.test_real_current_source_is_closed_and_artifacts_remain_null"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -11224,6 +11186,15 @@
       "tier": "unit",
       "selectors": [
         "test_address_image_rules.AddressImageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-address-terminal-rules-addressterminalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_address_terminal_rules.AddressTerminalRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13337,6 +13308,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-public-execution-rules-publiccallerrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution_rules.PublicCallerRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-public-execution-rules-publicissuerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_execution_rules.PublicIssueRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-recovery-rules-issuerecoveryrules",
       "tier": "unit",
       "selectors": [
@@ -13350,6 +13339,15 @@
       "tier": "unit",
       "selectors": [
         "test_issue_snapshot_rules.IssueSnapshotRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-uncertain-observation-rules-uncertainobservationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_uncertain_observation_rules.UncertainObservationRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13413,6 +13411,51 @@
       "tier": "unit",
       "selectors": [
         "test_linked_issue_rules.SourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-main-adapter-rules-configuredselectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_main_adapter_rules.ConfiguredSelectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-main-adapter-rules-mainguardrules",
+      "tier": "unit",
+      "selectors": [
+        "test_main_adapter_rules.MainGuardRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-main-adapter-rules-observationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_main_adapter_rules.ObservationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-main-adapter-rules-outputrules",
+      "tier": "unit",
+      "selectors": [
+        "test_main_adapter_rules.OutputRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-main-adapter-rules-projectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_main_adapter_rules.ProjectionRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13639,6 +13682,33 @@
       "tier": "unit",
       "selectors": [
         "test_ordinary_read_rules.OrdinaryReadRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-workflow-rules-originalidentityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_workflow_rules.OriginalIdentityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-workflow-rules-preparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_workflow_rules.PreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-workflow-rules-retainedmetadatarules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_workflow_rules.RetainedMetadataRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14333,6 +14403,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-repository-current-hold-rules-currentrepositoryholdrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_current_hold_rules.CurrentRepositoryHoldRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-issue-lifecycle-rules-repositoryissuelifecyclerules",
       "tier": "unit",
       "selectors": [
@@ -14382,6 +14461,15 @@
       "tier": "unit",
       "selectors": [
         "test_repository_projection_rules.RepositoryProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-repository-recovery-rules-repositoryrecoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_recovery_rules.RepositoryRecoveryRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14756,6 +14844,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-selected-semantics-rules-selectedsemanticrules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_semantics_rules.SelectedSemanticRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-selected-source-rules-selectedsourcerules",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_source_rules.SelectedSourceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-selected-state-rules-recordrules",
       "tier": "unit",
       "selectors": [
@@ -14931,6 +15037,15 @@
       "tier": "unit",
       "selectors": [
         "test_split_policy_rules.PolicyProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-splitting-remote-rules-closedremoterules",
+      "tier": "unit",
+      "selectors": [
+        "test_splitting_remote_rules.ClosedRemoteRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

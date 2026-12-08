@@ -56,36 +56,6 @@ class SelectedSource(Fixture):
         self.assertEqual(selected[0]['selection']['evidence']['children'], ['review'])
         self.assertEqual(selected[0]['selection']['children'][0]['tools'], ['Read'])
 
-    def test_rehashed_source_graph_binding_and_deadline_injuries_refuse(self):
-        _, output, controls, reader = self.component()
-        files = controls._files(output)
-        for injury in ('child', 'sibling', 'metadata', 'definition', 'source', 'deadline', 'foreign'):
-            changed = copy.deepcopy(files)
-            contract = json.loads(changed[reader.CONTRACT][1])
-            if injury in ('child', 'metadata'):
-                if injury == 'child': contract['sessions']['occurrences'][0]['evidence']['children'] = []
-                else: contract['inputs']['supplied_bindings'] = {}
-                # Anchor/outer closure repairs must not make a foreign binding valid.
-                if injury == 'child': contract['sessions']['occurrences'][0]['selection']['resources'] = []
-                contract['anchor'] = controls.digest({k:v for k,v in contract.items() if k != 'anchor'})
-                changed[reader.CONTRACT] = (0o644, controls.canonical(contract))
-            elif injury in ('sibling', 'deadline'):
-                native = json.loads(changed['workflows/native.yml'][1])
-                if injury == 'sibling': native['jobs']['initial']['steps'][0]['with']['model'] = 'foreign'
-                else: del native['step-definitions']['retained-helper']['step']['caller-deadline']
-                changed['workflows/native.yml'] = (0o644, reader._json(native))
-            elif injury == 'definition':
-                path = next(path for path in changed if path.startswith('workflows/agents/supplied_'))
-                changed[path] = (changed[path][0], changed[path][1] + b'\n')
-            elif injury == 'source':
-                path = next(path for path in changed if path.startswith(reader.ORIGINALS + 'source/'))
-                changed[path] = (0o644, changed[path][1] + b'\n')
-            else: changed['foreign.json'] = (0o644, b'{}')
-            closure = json.loads(changed['closure.json'][1])
-            closure['files'] = {p:reader._sha(raw) for p, (_,raw) in changed.items() if p != 'closure.json'}
-            changed['closure.json'] = (changed['closure.json'][0], reader._json(closure))
-            with self.subTest(injury=injury), self.assertRaises((ValueError, KeyError)):
-                reader.validate(changed)
 
     def test_original_task_limit_stays_within_closed_source_response_bound(self):
         tasks = [{'stage': 'reviews', 'reviewers': [[{'task': 'review', 'skill': 'lint-skill'}] * 38]}]
