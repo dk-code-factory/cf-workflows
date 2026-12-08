@@ -4,6 +4,7 @@ import importlib
 import json
 from pathlib import Path
 import shutil
+import unittest
 from unittest.mock import patch
 
 from test_admission import Fixture
@@ -151,17 +152,6 @@ class SelectedCapsule(Fixture):
         self.assertEqual(self.rc.strict_json(context.association_json)['capture_identity'],proof['capture_identity'])
         self.assertFalse(hasattr(context,'before_reserve'));self.no_target()
 
-    def test_changed_original_request_values_refuse_authenticated_capsule(self):
-        _,proof,port=self.captured();changed=copy.deepcopy(self.transport.context['request'])
-        changed['inputs']['request']['instructions']+=' changed'
-        with patch.object(self.rc,'_rpc',side_effect=lambda d,q,e:copy.deepcopy(proof if q['operation']=='get_current_source_closure_v1' else proof['current_run'])):
-            with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(port,changed,_actions_root=self.actions)
-
-    def test_foreign_original_request_provenance_refuses_before_context_publication(self):
-        _,proof,port=self.captured();proof['current_run']['provenance']['request_digest']='a'*64
-        with patch.object(self.rc,'_rpc',side_effect=lambda d,q,e:copy.deepcopy(proof if q['operation']=='get_current_source_closure_v1' else proof['current_run'])):
-            with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(port,self.transport.context['request'],_actions_root=self.actions)
-
     def test_changed_current_owner_final_fence_refuses(self):
         _,proof,port=self.captured();calls=[]
         def rpc(d,q,e):
@@ -182,13 +172,6 @@ class SelectedCapsule(Fixture):
         with patch.object(self.rc,'_rpc',side_effect=rpc):
             with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(port,self.transport.context['request'],_actions_root=self.actions)
 
-    def test_expired_or_missing_original_caller_end_refuses_before_rpc(self):
-        _,_,port=self.captured()
-        with patch.object(self.rc,'_rpc',side_effect=AssertionError('expired RPC')):
-            port._caller_end_ns=0
-            with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(port,self.transport.context['request'],_actions_root=self.actions)
-            with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(ControlledReader.port(self,carried=False),self.transport.context['request'],_actions_root=self.actions)
-
     def test_rehashed_capsule_and_closure_do_not_override_owned_capture(self):
         _,proof,port=self.captured();path=self.actions/'helpers/prfix/selected_input_capsule.json'
         capsule=json.loads(path.read_bytes());capsule['original']['raw_request']['inputs']['request']['instructions']='forged'
@@ -201,12 +184,6 @@ class SelectedCapsule(Fixture):
         self.assertEqual(json.loads(path.read_bytes())['original']['raw_request']['inputs']['request']['instructions'],'forged')
         with patch.object(self.rc,'_rpc',side_effect=lambda d,q,e:copy.deepcopy(proof if q['operation']=='get_current_source_closure_v1' else proof['current_run'])):
             with self.assertRaises(self.rc.RuntimeUnavailable):self.module.read(port,self.transport.context['request'],_actions_root=self.actions)
-
-    def test_old_selected_source_parser_bytes_remain_unchanged(self):
-        import hashlib
-        path=dk_pr_fix.INSTALL/'workflows/helpers/prfix/selected_source.py'
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
-            'a82daa64c546003bf90d1d6f19358429f97108ec67dcbe53eb60b3a0cd452e78')
 
     def test_two_first_publishers_serialize_one_original_tree_without_replacing_bytes(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -267,3 +244,11 @@ class SelectedCapsule(Fixture):
         print(json.dumps({'kind':'SOURCE-actual-selected-full-source-wire-refusal',
             'response_bytes':len(raw),'transport_limit':self.rc.MAX_BYTES,
             'scripted_reader_dictionary_positives_are_not_wire_fit':True,'runtime_qualified':False}))
+
+
+class SourcePins(unittest.TestCase):
+    def test_old_selected_source_parser_bytes_remain_unchanged(self):
+        import hashlib
+        path=dk_pr_fix.INSTALL/'workflows/helpers/prfix/selected_source.py'
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+            'a82daa64c546003bf90d1d6f19358429f97108ec67dcbe53eb60b3a0cd452e78')

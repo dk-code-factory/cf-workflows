@@ -100,56 +100,25 @@ class RoundTrip(RepositoryFixture):
 
 class Refusals(RepositoryFixture):
     def test_owner_and_complete_plan_associations_refuse_corruption(self):
-        for changes in [{'id': 'foreign'}, {'input': 'foreign'}, {'kind': 'issue_prepare_binding'},
-                        {'state': 'uncertain'}, {'result': '/outside/plan.json'}, {'result': '../plan.json'}]:
-            original = self.marker(**changes)
-            with self.subTest(marker=changes), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            # Restore only our compiler-created ownership row after each negative corruption.
-            with Ledger(self.root, self.plan['logical_run'], None) as ledger:
-                with ledger.transaction():
-                    ledger.db.execute('DELETE FROM operations')
-                    ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', tuple(original.values()))
-        variants = []
-        for key, value in [('target', {}), ('logical_run', 'foreign'),
-                           ('pr', {'url': 'https://github.com/o/r/pull/7'}), ('kind', 'future-issue'),
-                           ('runtime', {'execution_fingerprint': 'foreign'}), ('helper_manifest', {})]:
-            variants.append((key, value))
-        for key, value in variants:
-            bad = {**self.plan, key: value}
-            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            ref = artifact(self.root, bad)
-            original = self.marker(input=bad['fingerprint'], result=ref)
-            with self.subTest(plan=key), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            self.marker(**original)
-        for label, mutate in [
-            ('entry', lambda p: p['target'].update(entry='dk-issue')),
-            ('request', lambda p: p['target']['request'].update(instructions='foreign')),
-            ('capture', lambda p: p['snapshot'].update(head='f' * 40)),
-            ('raw-bytes', lambda p: p['snapshot']['drafting']['evidence']['changes']['raw']['untracked'][0]['content'].update(data='Zm9yZWlnbg==')),
-            ('raw-path', lambda p: p['snapshot']['drafting']['evidence']['changes']['raw']['untracked'][0].update(path_base64='Li4vZXNjYXBl')),
-            ('raw-missing', lambda p: p['snapshot']['drafting']['evidence']['changes'].pop('raw')),
-            ('missing', lambda p: p.pop('definitions')),
-        ]:
-            bad = copy.deepcopy(self.plan); mutate(bad)
-            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
-            with self.subTest(plan=label), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            self.marker(**original)
-
-    def test_raw_source_associations_and_self_consistent_forged_archive_refuse(self):
-        bad = copy.deepcopy(self.plan)
-        source = next(row for row in bad['snapshot']['drafting']['evidence']['sources'] if row['id'] == 'diff:staged')
-        source['text'] = 'foreign staged source with a self-consistent text hash'
-        source['sha256'] = hashlib.sha256(source['text'].encode()).hexdigest()
+        # Keep actual marker corruption and a rehashed stored plan substitution;
+        # complete field/raw/context permutations run as direct decoder rules.
+        original = self.marker(id='foreign')
+        with self.assertRaises(recovery.RecoveryError):
+            self.check()
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            with ledger.transaction():
+                ledger.db.execute('DELETE FROM operations')
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', tuple(original.values()))
+        bad = {**self.plan, 'target': {}}
         bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
         original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
-        try:
-            with self.assertRaises(recovery.RecoveryError): self.check()
-        finally:
-            self.marker(**original)
+        with self.assertRaises(recovery.RecoveryError):
+            self.check()
+        self.marker(**original)
+
+    def test_raw_source_associations_and_self_consistent_forged_archive_refuse(self):
+        # The displayed-source hash comparison is a direct identity rule;
+        # retain the actual manifest/SQL/artifact forgery here.
         recovery.backup(self.home, self.backup)
         manifest_path = self.backup / 'manifest.json'; manifest = json.loads(manifest_path.read_bytes())
         relative = (self.namespace / self.reference).relative_to(self.home / recovery.SUITE_DIR)
@@ -172,27 +141,8 @@ class Refusals(RepositoryFixture):
         with self.assertRaises(recovery.RecoveryError): recovery.verify(self.backup)
 
     def test_effective_context_is_bound_to_settings_fixed_prompt_and_contract(self):
-        variants = [
-            ('options', lambda p: p['snapshot']['drafting']['options'].update(max_line_length=900)),
-            ('options-shape', lambda p: p['snapshot']['drafting'].update(options=[])),
-            ('role-prompt', lambda p: p['snapshot']['drafting'].update(role_prompt='foreign governing role')),
-            ('contract', lambda p: p['snapshot']['drafting'].update(contract='foreign report contract')),
-            ('unknown-settings', lambda p: p.update(settings={'future': {}})),
-            ('foreign-entry', lambda p: p.update(settings={'drafting': {'dk-issue': {}}})),
-            ('bool-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=True)),
-            ('zero-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=0)),
-            ('over-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(subject_target_length=1001)),
-            ('unknown-option', lambda p: p['settings']['drafting']['dk-commit-message'].update(future=3)),
-        ]
-        for label, mutate in variants:
-            bad = copy.deepcopy(self.plan); mutate(bad)
-            bad['snapshot']['settings'] = copy.deepcopy(bad['settings'])
-            bad['fingerprint'] = digest({k:v for k,v in bad.items() if k != 'fingerprint'})
-            original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
-            try:
-                with self.subTest(context=label), self.assertRaises(recovery.RecoveryError): self.check()
-            finally:
-                self.marker(**original)
+        # Effective-context permutations are direct rules. Keep independent
+        # compiler positives and the self-consistent archive/restore refusal.
         # Defaults and boundary integers come from real compiler calls, not a
         # manufactured positive plan or a changed decoder expectation.
         for label, overrides in [('default', {}), ('boundary', {'subject_target_length':1,
@@ -227,7 +177,9 @@ class Refusals(RepositoryFixture):
         self.assertFalse(destination.exists())
 
     def test_context_option_equality_cannot_substitute_bool_or_float_for_original_integer(self):
-        for label, value, overrides in [('float',72.0,{}), ('bool',True,{'subject_target_length':1})]:
+        # Keep one actual numeric archive forgery; float/bool equality cases
+        # both run through the direct typed-options rule.
+        for label, value, overrides in [('float',72.0,{})]:
             controls = self.controls(); controls['settings'] = {'drafting': {'dk-commit-message':overrides}}
             ref = self.call(self.snapshot(self.request(logical_run='typed_' + label)), controls,
                             key='typed-' + label)['result']['output']['plan']

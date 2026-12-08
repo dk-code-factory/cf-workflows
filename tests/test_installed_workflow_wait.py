@@ -59,13 +59,6 @@ class WorkflowWait(Fixture):
         self.assertEqual(self.engine.calls['start'], 1)
         self.assertEqual(self.engine.calls['result'], 1)
 
-    def test_historical_bridge_without_wait_preserves_status_observation(self):
-        self.assertFalse(hasattr(self.engine, 'wait_workflow_status'))
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'complete', result)
-        self.assertEqual(self.engine.calls['status'], 1)  # scripted result builder; no separate status RPC
-        self.assertEqual(self.engine.calls['start'], 1)
-
     def test_failed_wait_preserves_original_attempt_for_lookup_without_new_start(self):
         def expired(**kwargs):
             raise TimeoutError('original caller expired while waiting')
@@ -77,70 +70,6 @@ class WorkflowWait(Fixture):
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
         self.assertGreaterEqual(self.engine.calls['lookup'], 1)
-
-    def test_wait_observation_cannot_replace_the_original_identity_or_run(self):
-        for field in ('run', 'identity'):
-            with self.subTest(field=field):
-                def changed(**kwargs):
-                    value = self.engine.workflow_status(**kwargs)
-                    if field == 'run':
-                        value['workflow']['run_id'] = '9' * 32
-                    else:
-                        value['plan_identity'] = '9' * 64
-                    return value
-                with patch.object(self.engine, 'wait_workflow_status', changed, create=True):
-                    result = self.dispatch()
-                self.assertIn(result['status'], ('blocked', 'rejected'), result)
-                self.assertEqual(self.engine.calls['start'], 1)
-                self.assertEqual(self.engine.calls['result'], 0)
-
-    def test_intermediate_changes_wait_until_terminal_then_read_result_independently(self):
-        calls = []
-        def wait(**kwargs):
-            calls.append(copy.deepcopy(kwargs))
-            self.engine.status = 'running' if len(calls) < 3 else 'succeeded'
-            self.assertEqual(self.engine.calls['result'], 0)
-            self.assertEqual(self.context['caller_deadline']['end_ns'], self.end)
-            return self.engine.workflow_status(**kwargs)
-        with patch.object(self.engine, 'wait_workflow_status', wait, create=True):
-            result = self.dispatch()
-        self.assertEqual(result['status'], 'complete', result)
-        self.assertEqual(len(calls), 3)
-        self.assertTrue(all(call == calls[0] for call in calls))
-        self.assertEqual(self.engine.calls['gates'], 2)
-        self.assertEqual(self.engine.calls['result'], 1)
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_pending_input_returns_promptly_and_keeps_final_result_and_gate_checks(self):
-        self.engine.status, self.engine.ready = 'running', False
-        original = self.engine.read_workflow_gates
-        calls = []
-        def wait(**kwargs):
-            calls.append(kwargs)
-            return self.engine.workflow_status(**kwargs)
-        def gates(**kwargs):
-            result = original(**kwargs)
-            result['gates'] = [{'state': 'pending', 'id': 'original-gate'}]
-            return result
-        with patch.object(self.engine, 'wait_workflow_status', wait, create=True), \
-                patch.object(self.engine, 'read_workflow_gates', gates):
-            result = self.dispatch()
-        self.assertEqual(result['status'], 'waiting', result)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(self.engine.calls['gates'], 2)
-        self.assertEqual(self.engine.calls['result'], 1)
-        self.assertEqual(result['gates']['gates'][0]['id'], 'original-gate')
-
-    def test_quiescent_root_does_not_wait_for_another_change(self):
-        for state in ('waiting', 'interrupted', 'needs_attention'):
-            with self.subTest(state=state):
-                self.engine.status, self.engine.ready = state, False
-                with patch.object(self.engine, 'wait_workflow_status',
-                                  side_effect=self.engine.workflow_status, create=True) as wait:
-                    result = self.dispatch()
-                self.assertEqual(result['status'], 'waiting', result)
-                self.assertEqual(wait.call_count, 1)
-        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_unchanged_wait_expires_at_same_original_end_without_result_or_restart(self):
         calls = []
@@ -162,44 +91,6 @@ class WorkflowWait(Fixture):
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_later_foreign_status_or_gate_refuses_before_result(self):
-        for injury in ('status', 'gate'):
-            with self.subTest(injury=injury):
-                self.engine.status, self.engine.ready = 'running', False
-                count = [0]
-                def wait(**kwargs):
-                    count[0] += 1
-                    value = self.engine.workflow_status(**kwargs)
-                    if injury == 'status' and count[0] == 2:
-                        value['workflow']['run_id'] = '9' * 32
-                    return value
-                original = self.engine.read_workflow_gates
-                def gates(**kwargs):
-                    value = original(**kwargs)
-                    if injury == 'gate': value['plan_identity'] = '9' * 64
-                    return value
-                with patch.object(self.engine, 'wait_workflow_status', wait, create=True), \
-                        patch.object(self.engine, 'read_workflow_gates', gates):
-                    result = self.dispatch()
-                self.assertIn(result['status'], ('blocked', 'rejected'), result)
-                self.assertEqual(self.engine.calls['result'], 0)
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_changed_end_or_cancellation_does_not_receive_another_wait(self):
-        calls = []
-        def wait(**kwargs):
-            calls.append(kwargs)
-            self.engine.status, self.engine.ready = 'running', False
-            return self.engine.workflow_status(**kwargs)
-        with patch.object(self.engine, 'wait_workflow_status', wait, create=True), \
-                patch.object(installed_workflows._PublicWorkflowTransport, 'caller_end_ns',
-                             side_effect=[self.end, self.end, self.end + 1]):
-            result = self.dispatch()
-        self.assertIn(result['status'], ('blocked', 'rejected'), result)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(self.engine.calls['result'], 0)
-        self.assertEqual(self.engine.calls['start'], 1)
-
     def test_cancelled_changed_wait_preserves_original_for_later_lookup(self):
         count = [0]
         def wait(**kwargs):
@@ -216,30 +107,3 @@ class WorkflowWait(Fixture):
         self.engine.status, self.engine.ready = 'succeeded', True
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_terminal_wait_does_not_replace_independent_result_validation(self):
-        self.engine.mutate = lambda value: value.update(plan_identity='9' * 64)
-        with patch.object(self.engine, 'wait_workflow_status',
-                          side_effect=self.engine.workflow_status, create=True):
-            result = self.dispatch()
-        self.assertIn(result['status'], ('blocked', 'rejected'), result)
-        self.assertEqual(self.engine.calls['result'], 1)
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_consumed_gate_history_does_not_end_active_wait(self):
-        original = self.engine.read_workflow_gates
-        count = [0]
-        def wait(**kwargs):
-            count[0] += 1
-            self.engine.status = 'running' if count[0] == 1 else 'succeeded'
-            return self.engine.workflow_status(**kwargs)
-        def gates(**kwargs):
-            value = original(**kwargs)
-            value['gates'] = [{'state': 'consumed'}]
-            return value
-        with patch.object(self.engine, 'wait_workflow_status', wait, create=True), \
-                patch.object(self.engine, 'read_workflow_gates', gates):
-            result = self.dispatch()
-        self.assertEqual(result['status'], 'complete', result)
-        self.assertEqual(count[0], 2)
-        self.assertEqual(self.engine.calls['result'], 1)

@@ -37,15 +37,11 @@ class IssueOwnership(Fixture):
         ident = digest(['issue_prepare_binding', plan['logical_run']])
         # These are negative corruptions of the helper's own ownership row, never positive accepted SQL.
         with Ledger(self.root, plan['logical_run'], None) as ledger:
-            original = dict(ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone())
-            for field, value in [('kind', 'foreign'), ('input', 'other'), ('state', 'uncertain'), ('result', '')]:
-                with ledger.transaction():
-                    ledger.db.execute('UPDATE operations SET ' + field + '=? WHERE id=?', (value, ident))
-                with self.subTest(field=field), self.assertRaises(ValueError):
-                    self.call(self.snapshot(self.request()), key='replay', phase='reconcile')
-                with ledger.transaction():
-                    ledger.db.execute('UPDATE operations SET kind=?,input=?,state=?,result=? WHERE id=?',
-                        (original['kind'], original['input'], original['state'], original['result'], ident))
+            # Keep one genuine SQL corruption/replay; row-field permutations are direct rules.
+            with ledger.transaction():
+                ledger.db.execute('UPDATE operations SET kind=? WHERE id=?', ('foreign', ident))
+            with self.assertRaises(ValueError):
+                self.call(self.snapshot(self.request()), key='replay', phase='reconcile')
             with ledger.transaction():
                 ledger.db.execute('DELETE FROM operations WHERE id=?', (ident,))
             with self.assertRaisesRegex(ValueError, 'ownership'):

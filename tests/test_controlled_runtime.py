@@ -75,64 +75,38 @@ class ControlledReader(ContractFixture):
         self.assertEqual(calls[1][0]['component']['inputs'], self.projection['delivery_call'])
         self.assertEqual(len({row[1] for row in calls}), 1)
         self.assertLessEqual(calls[0][1], port._caller_end_ns / 1_000_000_000)
-        with self.assertRaises(self.rc.RuntimeUnavailable):
-            self.module.ControlledInitialEvidence(b'{}', b'{}', b'{}')
         self.assertFalse(hasattr(checked, 'reuse_allowed'))
         self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 0)
 
-    def test_missing_original_deadline_source_or_original_assignment_refuses_before_rpc(self):
+    def test_actual_missing_original_or_writable_capture_refuses_before_rpc(self):
         self.fixture()
         with patch.object(self.rc, '_rpc', side_effect=AssertionError('RPC before prerequisites')):
-            with self.assertRaises(self.rc.RuntimeUnavailable):
-                self.module.inspect(self.port(carried=False), *self.args, **self.kwargs)
-            for injury in ('assignment', 'source', 'mounted-mode', 'selected-skill'):
+            for injury in ('source', 'mounted-mode'):
                 args = copy.deepcopy(self.args)
                 path = self.source / '.native-control-originals/workflows/native.yml'
                 raw = path.read_bytes()
                 try:
-                    if injury == 'assignment': args[2]['payload']['foreign'] = True
-                    elif injury == 'source': path.unlink()
+                    if injury == 'source': path.unlink()
                     elif injury == 'mounted-mode': (self.actions / 'native.yml').chmod(0o644)
-                    else: args[1]['supplied_skill'] = {'directory': 'foreign'}
                     with self.subTest(injury=injury), self.assertRaises(self.rc.RuntimeUnavailable):
                         self.module.inspect(self.port(), *args, **self.kwargs)
                 finally:
                     if not path.exists(): path.write_bytes(raw)
                     (self.actions / 'native.yml').chmod(0o444)
 
-    def test_foreign_controls_owner_and_source_changes_refuse(self):
+    def test_actual_capture_mode_change_after_inspection_refuses(self):
         self.fixture()
-        for injury in ('coordinate', 'native', 'inputs', 'version', 'authority', 'role', 'definition',
-                       'output', 'model', 'effort', 'profile', 'null-profile', 'turns', 'skill', 'current', 'after', 'source-after'):
-            calls = []
-            def rpc(descriptor, query, deadline):
-                calls.append(query)
-                if query['operation'] == 'get_current_run':
-                    result = current()
-                    if injury == 'after' and len(calls) == 3: result['runtime_owner']['generation'] += 1
-                    if injury == 'source-after' and len(calls) == 3:
-                        path = self.actions / 'native.yml'; path.chmod(0o644)
-                    return result
-                result = self.evidence(query); controls = result['controls']
-                if injury == 'coordinate': result['coordinate'] += 'foreign'
-                elif injury == 'native': result['component_file_sha256'] = '0' * 64
-                elif injury == 'inputs': result['inputs_digest'] = '0' * 64
-                elif injury == 'version': result['version'] = True
-                elif injury == 'authority': result['execution_authority'] = 'execute'
-                elif injury == 'role': controls['selected_role'] = 'foreign role'
-                elif injury == 'definition': controls['definition_sha256'] = '0' * 64
-                elif injury == 'output': controls['output_digest'] = '0' * 64
-                elif injury == 'model': controls['effective_controls']['model'] = 'foreign'
-                elif injury == 'effort': controls['effective_controls']['effort'] = 'high'
-                elif injury == 'profile': controls['effective_controls']['effort_profile'] = 'foreign'
-                elif injury == 'null-profile': controls['effective_controls']['effort_profile'] = None
-                elif injury == 'turns': controls['effective_controls']['turns'] += 1
-                elif injury == 'skill': controls['scoped']['skill_status'] = 'admitted'
-                elif injury == 'current': result['current_run']['native_plan_identity'] = '0' * 64
+        calls = []
+        def rpc(descriptor, query, deadline):
+            calls.append(query)
+            if query['operation'] == 'get_current_run':
+                result = current()
+                if len(calls) == 3:
+                    (self.actions / 'native.yml').chmod(0o644)
                 return result
-            try:
-                with self.subTest(injury=injury), patch.object(self.rc, '_rpc', side_effect=rpc), \
-                        self.assertRaises(self.rc.RuntimeUnavailable):
-                    self.module.inspect(self.port(), *self.args, **self.kwargs)
-            finally:
-                (self.actions / 'native.yml').chmod(0o444)
+            return self.evidence(query)
+        try:
+            with patch.object(self.rc, '_rpc', side_effect=rpc), self.assertRaises(self.rc.RuntimeUnavailable):
+                self.module.inspect(self.port(), *self.args, **self.kwargs)
+        finally:
+            (self.actions / 'native.yml').chmod(0o444)

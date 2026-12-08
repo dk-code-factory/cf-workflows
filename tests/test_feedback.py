@@ -1,6 +1,5 @@
-"""Feedback obligations (dk-workflows#244): a disposable SQLite ledger per test and a
-fail-closed fake GitHub transport whose only operation is a counted discussion capture.
-No network, provider or publication is used."""
+"""Feedback ledger persistence (dk-workflows#244), observed replies and changed-source recovery wiring.
+Rule permutations live in test_feedback_rules; no network or publication is used."""
 from collections import Counter
 import copy
 from pathlib import Path
@@ -10,75 +9,15 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: E402,F401  (puts the installed helpers on sys.path without bytecode)
 from cf_workflows import admission  # noqa: E402
 from prfix import feedback  # noqa: E402
 
-PR = {'url': 'https://github.com/owner/repo/pull/7', 'number': 7}
-URL = 'https://github.com/owner/repo/pull/7'
-AUTHOR = {'id': 1, 'login': 'author', 'type': 'User'}
-REVIEWER = {'id': 2, 'login': 'reviewer', 'type': 'User'}
-BOB = {'id': 3, 'login': 'bob', 'type': 'User'}
-BOT = {'id': 4, 'login': 'github-code-quality[bot]', 'type': 'Bot'}
-BOTH = {'reply': {'effective': True}, 'resolve_thread': {'effective': True}}
-REPLY_ONLY = {'reply': {'effective': True}, 'resolve_thread': {'effective': False}}
-NONE = {'reply': {'effective': False}, 'resolve_thread': {'effective': False}}
+from test_feedback_rules import (PR, URL, AUTHOR, REVIEWER, BOB, BOT, BOTH, REPLY_ONLY, NONE,
+                                 at, GitHub, request, no_reply, answered, records, assessment)
+from unittest.mock import patch
 
-
-def at(minute):
-    return f'2026-11-25T10:{minute:02d}:00Z'
-
-
-class GitHub:
-    """Serves one mutable discussion; every operation other than capture fails."""
-
-    def __init__(self):
-        self.calls = Counter()
-        self.ev = {'metadata': {'html_url': URL, 'number': 7, 'user': AUTHOR},
-                   'viewer': {'id': 1, 'login': 'author'},
-                   'comments': [], 'reviews': [], 'inline': [], 'threads': []}
-
-    def __getattr__(self, name):
-        def operation(*args, **kwargs):
-            self.calls[name] += 1
-            if name != 'capture':
-                raise AssertionError('unconfigured fixture operation: ' + name)
-            return copy.deepcopy(self.ev)
-        return operation
-
-    def inline(self, ident, user, body, minute, parent=None, thread=None):
-        item = {'id': ident, 'user': user, 'body': body, 'created_at': at(minute),
-                'html_url': f'{URL}#discussion_r{ident}', 'in_reply_to_id': parent}
-        self.ev['inline'].append(item)
-        if parent is None:
-            self.ev['threads'].append({'id': thread or f'T{ident}', 'isResolved': False, 'isOutdated': False,
-                                       'comments': {'nodes': [{'id': f'N{ident}', 'databaseId': ident}]}})
-        return item
-
-    def comment(self, ident, user, body, minute):
-        item = {'id': ident, 'user': user, 'body': body, 'created_at': at(minute),
-                'html_url': f'{URL}#issuecomment-{ident}'}
-        self.ev['comments'].append(item)
-        return item
-
-    def review(self, ident, user, body, minute):
-        item = {'id': ident, 'user': user, 'body': body, 'submitted_at': at(minute), 'state': 'COMMENTED',
-                'html_url': f'{URL}#pullrequestreview-{ident}'}
-        self.ev['reviews'].append(item)
-        return item
-
-
-def request(ident, excerpt, addressee='author', implementation='none', response=None, **extra):
-    return {'id': ident, 'excerpt': excerpt, 'addressee': addressee, 'implementation': implementation,
-            'response': response or {'disposition': 'reply'}, **extra}
-
-
-def no_reply(reason, why='Not addressed to the PR author.'):
-    return {'disposition': 'no_reply', 'reason': reason, 'justification': why}
-
-
-def answered(kind, ident, why='The existing answer covers the concern.'):
-    return {'disposition': 'already_answered', 'reply': {'kind': kind, 'id': ident}, 'justification': why}
 
 
 class Feedback(unittest.TestCase):
@@ -122,15 +61,6 @@ class RejectedSuggestions(Feedback):
 
     def test_rejected_bot_and_style_suggestions_keep_their_response_obligation(self):
         view = self.view()
-        for key, excerpt, category in (('inline:100', 'static field', 'correctness'),
-                                       ('inline:200', 'rename `x`', 'style')):
-            for addressee, reason in (('author', 'no_author_reply_needed'), ('none', 'no_author_reply_needed'),
-                                      ('author', 'addressed_to_participant')):
-                self.rejects('author|addressee', view, key, request(
-                    'r1', excerpt, addressee, 'intentional' if category == 'correctness' else 'rejected',
-                    no_reply(reason, 'Bot style suggestion; the existing code is intentional.'), category=category))
-        self.assertEqual(self.ledger.history('inline:100'), [])
-
         self.assess(view, 'inline:100', request('r1', 'static field', implementation='intentional', category='correctness'))
         self.assess(view, 'inline:200', request('r1', 'rename `x`', implementation='rejected', category='style'))
         result = feedback.stage(self.ledger, view, BOTH)
@@ -145,14 +75,6 @@ class RejectedSuggestions(Feedback):
         result = feedback.stage(self.ledger, view, BOTH)
         self.assertEqual((result['status'], result['replies_needed'], result['unanswered']), ('complete', [], []))
 
-    def test_unauthorized_replies_block_without_removing_the_obligation(self):
-        view = self.view()
-        self.assess(view, 'inline:100', request('r1', 'static field', implementation='intentional'))
-        self.assess(view, 'inline:200', request('r1', 'rename `x`', implementation='fixed'))
-        for permissions in (NONE, {}, {'reply': {'enabled': True, 'effective': False}}):
-            result = feedback.stage(self.ledger, view, permissions)
-            self.assertEqual((result['status'], result['replies_needed']), ('blocked', ['inline:100', 'inline:200']))
-        self.assertEqual(self.github.calls, Counter(capture=1))
 
     def test_a_reassessment_cannot_drop_an_obligation(self):
         view = self.view()
@@ -167,22 +89,6 @@ class RejectedSuggestions(Feedback):
         self.assess(view, 'inline:100', *both, ledger=self.open())
         self.assertEqual(len(self.ledger.history('inline:100')), 2)
 
-    def test_replies_count_only_when_observed_from_a_responder_in_place(self):
-        self.github.inline(300, REVIEWER, 'Please also guard against null input.', 5)
-        self.github.comment(900, REVIEWER, 'Agreed with the bot.', 6)
-        view = self.view()
-        self.assess(view, 'inline:100', request('r1', 'static field', implementation='intentional'))
-        with self.assertRaisesRegex(feedback.FeedbackError, 'not observable'):
-            self.ledger.record_reply(view, 'inline:100', {'kind': 'inline', 'id': 101}, 'intent:uncertain')
-        self.github.inline(101, AUTHOR, 'Intentional.', 7, parent=300)  # Wrong thread.
-        self.github.inline(102, REVIEWER, 'I think it is fine.', 8, parent=100)  # Not a responder.
-        self.github.comment(901, AUTHOR, 'Intentional, see the field docs.', 9)  # Wrong location.
-        view = self.view()
-        for kind, ident in (('inline', 101), ('inline', 102), ('comment', 901)):
-            with self.assertRaisesRegex(feedback.FeedbackError, 'own location'):
-                self.ledger.record_reply(view, 'inline:100', {'kind': kind, 'id': ident}, 'intent:x')
-        with self.assertRaisesRegex(feedback.FeedbackError, 'no current response obligation'):
-            self.ledger.record_reply(view, 'inline:300', {'kind': 'inline', 'id': 101}, 'intent:x')
 
     def test_a_deleted_reply_reopens_the_obligation_and_keeps_its_record(self):
         view = self.view()
@@ -196,7 +102,7 @@ class RejectedSuggestions(Feedback):
         self.assertEqual(self.ledger.replies('inline:100', result['fingerprint']), ['inline:101'])
 
 
-class MixedThreads(Feedback):
+class MixedThreadWiring(Feedback):
     """Author requests and questions for other participants in one thread."""
 
     def setUp(self):
@@ -247,34 +153,6 @@ class MixedThreads(Feedback):
         self.assertEqual(feedback.resolution(self.ledger, view, 'T1', BOTH), {'thread': 'T1', 'allowed': True, 'blockers': []})
         self.assertEqual(self.github.calls, Counter(capture=4))
 
-    def test_a_question_only_for_another_participant_needs_no_reply_but_blocks_resolution(self):
-        self.github.inline(200, REVIEWER, '@bob can you confirm the retry budget?', 5, thread='T2')
-        view = self.view()
-        self.assess(view, 'inline:200', request('r1', '@bob can you confirm', 'participant', participant='bob',
-                                                response=no_reply('addressed_to_participant')))
-        self.mixed(view)
-        self.assertEqual(feedback.stage(self.ledger, view, BOTH)['sources']['inline:200']['status'], 'settled')
-        self.assertEqual(feedback.resolution(self.ledger, view, 'T2', BOTH)['blockers'], ['inline:200 awaits bob'])
-
-    def test_participant_claims_must_be_sourced(self):
-        view = self.view()
-        for participant, message in (('carol', 'neither mentioned'), ('author', 'someone other'),
-                                     ('reviewer', 'someone other'), ('not a login', 'account login')):
-            self.rejects(message, view, 'inline:100',
-                         request('r1', 'This leaks the handle on error.', implementation='fixed'),
-                         request('r2', 'does the pool rely on it?', 'participant', participant=participant,
-                                 response=no_reply('addressed_to_participant')))
-        self.rejects('reason must be addressed_to_participant', view, 'inline:100',
-                     request('r2', 'does the pool rely on it?', 'participant', participant='bob',
-                             response=no_reply('no_author_reply_needed')))
-        self.rejects('optional discussion stays optional', view, 'inline:100',
-                     request('r2', 'does the pool rely on it?', 'participant', participant='bob'))
-        self.rejects('not quoted', view, 'inline:100', request('r1', 'The handle is fine.', implementation='fixed'))
-        # An explicit user instruction to answer makes the question required.
-        self.assess(view, 'inline:100', request('r2', 'does the pool rely on it?', 'participant', participant='bob',
-                                                instructed=True))
-        self.assertEqual(feedback.stage(self.ledger, view, BOTH)['replies_needed'], ['inline:100'])
-
 
 class AnsweredAndOptional(Feedback):
     """Existing answers and genuinely optional discussion keep justified dispositions."""
@@ -285,9 +163,6 @@ class AnsweredAndOptional(Feedback):
         self.github.inline(100, REVIEWER, 'Is this lock needed?', 3)
         self.github.inline(101, AUTHOR, 'Yes, it guards the shared map.', 4, parent=100)
         view = self.view()
-        self.rejects('later reply', view, 'review:500',
-                     request('r1', 'cache the parsed config', implementation='rejected', response=answered('inline', 101)))
-        self.rejects('later reply', view, 'inline:100', request('r1', 'lock needed', response=answered('comment', 600)))
         self.assess(view, 'review:500', request('r1', 'cache the parsed config', implementation='rejected',
                                                 response=answered('comment', 600)))
         self.assess(view, 'inline:100', request('r1', 'lock needed', response=answered('inline', 101)))
@@ -299,20 +174,11 @@ class AnsweredAndOptional(Feedback):
         self.assess(view, 'inline:100', request('r1', 'lock needed', response=answered('inline', 101)), ledger=self.open())
         self.assertEqual(len(self.ledger.history('inline:100')), 1)
 
-    def test_an_answer_must_follow_the_source_and_come_from_someone_else(self):
-        self.github.inline(100, REVIEWER, 'Is this lock needed?', 3)
-        self.github.inline(99, REVIEWER, 'Also: same question as above.', 4, parent=100)
-        self.github.inline(98, AUTHOR, 'Earlier note.', 2, parent=100)
-        view = self.view()
-        for ident in (99, 98):
-            self.rejects('later reply', view, 'inline:100', request('r1', 'lock needed', response=answered('inline', ident)))
 
     def test_optional_discussion_and_changed_sources(self):
         source = self.github.comment(700, REVIEWER, 'Nice cleanup, thanks!', 1)
         self.github.comment(701, BOT, 'Coverage report: 91% (+0.2%).', 2)
         view = self.view()
-        self.rejects('author', view, 'comment:700', request('r1', 'Nice cleanup', 'none', 'rejected',
-                                                            no_reply('no_author_reply_needed')))
         self.assess(view, 'comment:700', request('r1', 'Nice cleanup', 'none',
                                                  response=no_reply('no_author_reply_needed', 'Praise; no request.')))
         self.assertEqual(feedback.stage(self.ledger, view, NONE)['unassessed'], ['comment:701'])
@@ -333,48 +199,10 @@ class AnsweredAndOptional(Feedback):
         self.assess(view, 'comment:700', request('r1', 'add a changelog entry', implementation='fixed'))
         self.assertEqual(feedback.stage(self.ledger, view, REPLY_ONLY)['replies_needed'], ['comment:700'])
 
-    def test_responders_and_empty_review_bodies_are_not_sources(self):
-        self.github.comment(800, AUTHOR, 'Rebased onto main.', 1)
-        self.github.review(801, REVIEWER, '', 2)
-        self.github.ev['viewer'] = {'id': 9, 'login': 'automation'}
-        self.github.comment(802, {'id': 9, 'login': 'automation', 'type': 'User'}, 'Published fixes.', 3)
-        view = self.view()
-        self.assertEqual(view.sources, {})
-        self.assertEqual(feedback.stage(self.ledger, view, NONE)['status'], 'complete')
-        self.assertEqual(view.responders, {1, 9})
-
 
 class ReviewRegressions(Feedback):
     """Review cycle 1 of PR #45."""
 
-    def test_a_link_to_another_comment_with_a_longer_id_does_not_answer(self):
-        self.github.comment(12, REVIEWER, 'Why does this leak the handle?', 1)
-        self.github.comment(123, BOB, 'Unrelated question', 2)
-        self.github.review(45, REVIEWER, 'Please split this method.', 3)
-        self.github.comment(500, AUTHOR, f'Re {URL}#issuecomment-123 and {URL}#pullrequestreview-456: done.', 4)
-        self.github.comment(501, AUTHOR, f'Reply to [comment]({URL}#issuecomment-12): fixed.', 5)
-        view = self.view()
-        self.assess(view, 'comment:12', request('q', 'leak the handle'))
-        for key, excerpt in (('comment:12', 'leak the handle'), ('review:45', 'split')):
-            self.rejects('later reply', view, key, request('q', excerpt, response=answered('comment', 500)))
-        with self.assertRaisesRegex(feedback.FeedbackError, 'own location'):
-            self.ledger.record_reply(view, 'comment:12', {'kind': 'comment', 'id': 500}, 'intent:x')
-        self.assertEqual(self.ledger.record_reply(view, 'comment:12', {'kind': 'comment', 'id': 501}, 'intent:1'),
-                         'comment:501')
-
-    def test_a_question_for_another_participant_cannot_be_reassessed_away(self):
-        self.github.inline(100, REVIEWER, '@bob did you benchmark this?', 1)
-        view = self.view()
-        self.assess(view, 'inline:100', request('q', '@bob did you benchmark this?', 'participant', participant='bob',
-                                                response=no_reply('addressed_to_participant')))
-        for ident in ('q', 'other'):
-            self.rejects('drops the question for bob', view, 'inline:100',
-                         request(ident, '@bob did you benchmark this?', 'none',
-                                 response=no_reply('no_author_reply_needed')))
-        self.assertEqual(feedback.resolution(self.ledger, view, 'T100', BOTH)['blockers'], ['inline:100 awaits bob'])
-        # Upgrading to a required answer is allowed.
-        self.assess(view, 'inline:100', request('q', '@bob did you benchmark this?', 'participant', participant='bob',
-                                                instructed=True))
 
     def test_an_edit_keeps_obligations_whose_text_remains(self):
         source = self.github.comment(10, REVIEWER, 'Please fix the leak.', 1)
@@ -410,25 +238,7 @@ class ReviewRegressions(Feedback):
 
 
 class Evidence(Feedback):
-    def test_incomplete_or_foreign_evidence_rejects(self):
-        cases = [lambda ev: ev.pop('threads'), lambda ev: ev['metadata'].update(number=8),
-                 lambda ev: ev['inline'].append({'id': 5, 'user': REVIEWER, 'body': 'x', 'in_reply_to_id': 4}),
-                 lambda ev: ev['comments'].extend([{'id': 5, 'user': REVIEWER}] * 2),
-                 # code-scan #5: malformed thread nodes reject instead of raising AttributeError.
-                 lambda ev: ev['threads'].append({'id': 'T5', 'comments': 'x'}),
-                 lambda ev: ev['threads'].append({'id': 'T5', 'comments': {'nodes': [5]}})]
-        for mutate in cases:
-            github = GitHub()
-            mutate(github.ev)
-            with self.assertRaises(feedback.FeedbackError):
-                feedback.observe(github, PR)
-            self.assertEqual(github.calls, Counter(capture=1))
 
-    def test_unhashable_assessment_source_rejects(self):
-        # code-scan #5: an agent report's source is untrusted shape.
-        for source in (['inline:1'], {'key': 'inline:1'}):
-            with self.subTest(source=source), self.assertRaisesRegex(feedback.FeedbackError, 'no current feedback source'):
-                feedback.validate(self.view(), {'source': source, 'fingerprint': '', 'requests': []})
 
     def test_ledger_binding_and_schema(self):
         self.assertEqual(self.path.parent, self.state / 'runs')
@@ -465,9 +275,64 @@ class Evidence(Feedback):
         view = self.view()
         self.assertEqual(feedback.stage(feedback.Unrecorded(), view, BOTH)['status'], 'complete')
 
-    def test_unconfigured_operations_fail_without_live_fallback(self):
-        with self.assertRaisesRegex(AssertionError, 'unconfigured fixture operation: request'):
-            self.github.request('POST', 'repos/owner/repo/issues/7/comments', {'body': 'x'})
+
+class MixedThreads(unittest.TestCase):
+    """Historical #244 acceptance identities execute the production rules without persistence."""
+
+    def setUp(self):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+            guard = patch(target, side_effect=AssertionError('feedback rule attempted I/O: ' + target))
+            guard.start()
+            self.addCleanup(guard.stop)
+        self.github = GitHub()
+
+    def view(self):
+        return feedback.observe(self.github, PR)
+
+    def assess(self, view, key, *requests):
+        return feedback.validate(view, assessment(view, key, *requests))
+
+    def test_mixed_thread_needs_an_answer_and_the_participant_before_resolution(self):
+        self.github.inline(100, REVIEWER, 'This leaks the handle on error. @bob, does the pool rely on it?', 1,
+                           thread='T1')
+        view = self.view()
+        value = self.assess(view, 'inline:100', request('r1', 'This leaks the handle on error.', implementation='fixed'),
+                           request('r2', '@bob, does the pool rely on it?', 'participant', participant='bob',
+                                   response=no_reply('addressed_to_participant')))
+        reader = records(value)
+        self.assertEqual(feedback.stage(reader, view, BOTH)['replies_needed'], ['inline:100'])
+        self.assertEqual(feedback.resolution(reader, view, 'T1', BOTH)['blockers'],
+                         ['inline:100 still needs an answer', 'inline:100 awaits bob'])
+        self.github.inline(101, AUTHOR, 'Fixed on every error path.', 2, parent=100)
+        reader = records(value, replies={('inline:100', value['fingerprint']): ['inline:101']})
+        self.assertEqual(feedback.stage(reader, self.view(), BOTH)['status'], 'complete')
+        self.assertEqual(feedback.resolution(reader, self.view(), 'T1', BOTH)['blockers'], ['inline:100 awaits bob'])
+        self.github.inline(102, BOB, 'No, the pool does not rely on it.', 3, parent=100)
+        view = self.view()
+        self.assertEqual(feedback.resolution(reader, view, 'T1', BOTH)['blockers'],
+                         ['inline:102 lacks a current assessment'])
+        answer = self.assess(view, 'inline:102', request('a', 'does not rely on it', 'none',
+                                                       response=no_reply('no_author_reply_needed')))
+        reader = records(value, answer, replies={('inline:100', value['fingerprint']): ['inline:101']})
+        self.assertEqual(feedback.resolution(reader, view, 'T1', BOTH), {'thread': 'T1', 'allowed': True, 'blockers': []})
+
+    def test_a_question_only_for_another_participant_needs_no_reply_but_blocks_resolution(self):
+        self.github.inline(200, REVIEWER, '@bob can you confirm the retry policy?', 5, thread='T2')
+        view = self.view()
+        value = self.assess(view, 'inline:200', request('r1', '@bob can you confirm', 'participant', participant='bob',
+                                                      response=no_reply('addressed_to_participant')))
+        reader = records(value)
+        self.assertEqual(feedback.stage(reader, view, BOTH)['sources']['inline:200']['status'], 'settled')
+        self.assertEqual(feedback.resolution(reader, view, 'T2', BOTH)['blockers'], ['inline:200 awaits bob'])
+        self.github.inline(201, BOB, 'Confirmed.', 6, parent=200)
+        # The participant's answer is itself feedback; assess that optional discussion separately.
+        view = self.view()
+        reply = self.assess(view, 'inline:201', request('a', 'Confirmed.', 'none',
+                                                       response=no_reply('no_author_reply_needed')))
+        reader = records(value, reply)
+        self.assertEqual(feedback.resolution(reader, view, 'T2', BOTH), {'thread': 'T2', 'allowed': True, 'blockers': []})
+        self.assertEqual(feedback.resolution(reader, view, 'T2', REPLY_ONLY)['blockers'],
+                         ['thread resolution lacks an effective permission and authorization'])
 
 
 if __name__ == '__main__':

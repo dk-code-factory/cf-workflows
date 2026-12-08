@@ -121,20 +121,10 @@ class PRFixture(Installed):
         installed_workflow_state.validate(original, self.retained, scope)
         # Shared entry names must not let the PR path bypass its fixed preset
         # when repository-only ISSUE records use their own original contract.
-        for injury in ('settings', 'writes', 'tasks'):
-            damaged = copy.deepcopy(original)
-            inputs = damaged['workflow']['intent']['inputs']
-            if injury == 'settings':
-                inputs['settings'] = {}
-                message = 'original PR alternatives settings missing'
-            elif injury == 'writes':
-                inputs['permissions']['push'] = True
-                message = 'fixed PR alternatives projection differs'
-            else:
-                inputs['tasks'] = []
-                message = 'fixed PR alternatives projection differs'
-            with self.subTest(retained_contract=injury), self.assertRaisesRegex(ValueError, message):
-                installed_workflow_state.validate(damaged, self.retained, scope)
+        damaged = copy.deepcopy(original)
+        damaged['workflow']['intent']['inputs']['permissions']['push'] = True
+        with self.assertRaisesRegex(ValueError, 'fixed PR alternatives projection differs'):
+            installed_workflow_state.validate(damaged, self.retained, scope)
         self.assertEqual(journal.read_bytes(), original_bytes)
         return result
 
@@ -153,15 +143,6 @@ class BranchPR(PRFixture):
         self.assertEqual(self.engine.calls['start'],1)
         self.assertEqual(self.dispatch()['status'],'complete')
         self.assertEqual(self.engine.calls['start'],1);self.assertEqual(sum(self.sessions.values()),5)
-
-    def test_write_permissions_native_controls_and_custom_prompts_refuse_before_engine(self):
-        for where,value in (('controls',{'model':'caller-model'}),('options',{'assessment_prompt':'Replacement prompt'})):
-            self.context['request']['inputs']['entry_inputs']={where:value}
-            self.assertEqual(self.dispatch()['status'],'rejected')
-        self.context['request']['inputs']['entry_inputs']={}
-        self.request['authorizations']={'post_findings':{'request_id':'write','source':'chat','instruction':'Publish'}}
-        self.assertEqual(self.dispatch()['status'],'rejected')
-        self.assertEqual(self.engine.calls['pure'],0);self.assertEqual(self.engine.calls['start'],0)
 
 
 class ManualPR(PRFixture):

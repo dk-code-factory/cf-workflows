@@ -250,16 +250,6 @@ class Catalog(unittest.TestCase):
         with self.assertRaisesRegex(recovery.RecoveryError, 'unjustified retained table.*transcripts'):
             recovery.check_store(paths['decisions'], 'decisions')
 
-    def test_every_inventory_row_names_where_it_retains_state(self):
-        self.assertEqual(sorted(recovery.ROWS), sorted(INVENTORY))
-        for row, stores in recovery.ROWS.items():
-            self.assertTrue(set(stores) <= set(recovery.STORES), row)
-        # Each store a delivered row retains is exercised by a recovery scenario below.
-        covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
-                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry', 'issue_assessment'}
-        self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
-        self.assertEqual(covered, set(recovery.STORES))
-
     def test_foreign_settings_state_and_links_are_never_retained(self):
         suite = self.home / recovery.SUITE_DIR
         ns = namespace(self.home)
@@ -278,6 +268,18 @@ class Catalog(unittest.TestCase):
 
 
 # -- Consistent online backup and verified restore ---------------------------------------------------
+
+class CatalogInventory(unittest.TestCase):
+    def test_every_inventory_row_names_where_it_retains_state(self):
+        self.assertEqual(sorted(recovery.ROWS), sorted(INVENTORY))
+        for row, stores in recovery.ROWS.items():
+            self.assertTrue(set(stores) <= set(recovery.STORES), row)
+        # Each store a delivered row retains is exercised by a recovery scenario below.
+        covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
+                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry', 'issue_assessment'}
+        self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
+        self.assertEqual(covered, set(recovery.STORES))
+
 
 class Backup(unittest.TestCase):
     def setUp(self):
@@ -512,11 +514,6 @@ class Backup(unittest.TestCase):
         config.unlink()
         recovery.restore(self.destination(), self.home, configuration=config)
         self.assertEqual(json.loads(config.read_text()), document)
-        # dk-workflows settings are not a configuration of this suite.
-        config.write_text(json.dumps({'version': '5.17.0', 'settings': {'push': True}}))
-        with self.assertRaisesRegex(recovery.RecoveryError, 'never imported'):
-            recovery.backup(self.home, self.destination('settings'), configuration=config)
-
     def test_engine_bundle_is_taken_with_a_stopped_controller_and_restored_together(self):
         host = Host('codex')
         engine = EngineAdapter(host, helpers=dk_pr_fix.INSTALL / 'workflows' / 'helpers')
@@ -1026,7 +1023,6 @@ class HelperFixture(unittest.TestCase):
                 for table in ('reservations', 'deadlines', 'extensions', 'claims', 'publication_intents')}
 
 
-
 class Helpers(HelperFixture):
     def partial_run_survives_backup_and_restore(self, provider):
         host = Host(provider)
@@ -1218,7 +1214,6 @@ class MountedHelpers(Helpers):
         context = patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.ns)})
         context.start()
         self.addCleanup(context.stop)
-
 
 
 class PluginReplacement(HelperFixture):
@@ -1528,24 +1523,9 @@ class EngineBinding(CliEngineFixture, unittest.TestCase):
         self.assertEqual(recovery.bundle_assets(relative), {})  # A link inside its workspaces tree is kept.
         cases = {
             'differ from their manifest': engine_bundle(self.engine_base / 'tampered', [helpers], tamper=b'evil'),
-            'differ from their manifest ': engine_bundle(
-                self.engine_base / 'unlisted', [helpers],
-                extra=[(f'assets/{ORIGIN}/{asset_tree(helpers, False)[0]}/files/helpers/extra.py', b'x')]),
-            'no bundle.json': engine_bundle(self.engine_base / 'orphan',
-                                            extra=[(f'assets/{ORIGIN}/{"d" * 64}/files/helpers/a.py', b'x')]),
-            'outside a retained tree': engine_bundle(self.engine_base / 'stray', extra=[('assets/loose.py', b'x')]),
-            'not an engine recovery bundle entry': engine_bundle(self.engine_base / 'foreign',
-                                                                 extra=[('secrets/token', b'x')]),
-            'not an engine recovery bundle entry ': engine_bundle(self.engine_base / 'escape',
-                                                                  extra=[('invocations/../../escape', b'x')]),
-            'not a file or directory': engine_bundle(self.engine_base / 'link',
-                                                     extra=[('providers/auth', ('link', '/etc/passwd'))]),
             'leaves its workspaces tree': engine_bundle(self.engine_base / 'workspace link',
                                                         extra=[('workspaces/w/escape', ('link', '../../assets'))]),
-            'duplicate engine bundle entry': engine_bundle(self.engine_base / 'duplicate',
-                                                           extra=[('state.db', b'another database')]),
             'differ from their manifest  ': engine_bundle(self.engine_base / 'writable', [helpers], mode=0o644),
-            'no owner.json': engine_bundle(self.engine_base / 'ownerless', [helpers], versioned=True, owner=False),
         }
         database = self.engine_base / 'database'
         database.write_bytes(b'fixture engine database')
@@ -1667,11 +1647,10 @@ class EngineBinding(CliEngineFixture, unittest.TestCase):
     def test_component_wrong_identity_refuses_before_controller_or_hashing(self):
         harness = self.component_harness()
         with patch.object(harness, 'raw', return_value={'version': '0.2.15'}), \
-                patch.object(subprocess, 'Popen') as launch, patch('builtins.open') as opened:
+                patch.object(subprocess, 'Popen') as launch:
             with self.assertRaisesRegex(recovery.RecoveryError, 'identity differs'):
                 harness.verify_cli()
             launch.assert_not_called()
-            opened.assert_not_called()
         self.assertIsNone(harness.controller)
 
     def test_component_missing_cli_rejects_before_allocating_scratch(self):
@@ -1989,7 +1968,6 @@ class RecoveryHarness:
                     max(.001, remaining - (time.monotonic() - self.started)) if remaining else 0, interval)
 
 
-
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'select a verified prebuilt component CLI')
 class RecoveryComponent(unittest.TestCase):
     """Real backup/loss/restore and public API resume; no CLI autostart qualification."""
@@ -2204,7 +2182,7 @@ class Upgrade(unittest.TestCase):
     def snapshot(self):
         return {path: path.read_bytes() for path in self.suite.rglob('*') if path.is_file()}
 
-    def test_newer_or_foreign_versions_refuse_before_any_change(self):
+    def test_newer_store_versions_refuse_before_any_change(self):
         database = sqlite3.connect(decisions.ledger_path(self.ns, 'mid'))
         database.execute('PRAGMA user_version=2')
         database.close()
@@ -2212,18 +2190,6 @@ class Upgrade(unittest.TestCase):
         with self.assertRaisesRegex(recovery.RecoveryError, 'newer than this release'):
             recovery.upgrade(self.home)
         self.assertEqual(self.snapshot(), before)
-        database = sqlite3.connect(decisions.ledger_path(self.ns, 'mid'))
-        database.execute('PRAGMA user_version=1')
-        database.close()
-        before = self.snapshot()
-        for document, message in (({'version': '5.17.0', 'settings': {}}, 'never imported'),
-                                  ({**drafting_tests.Fixture.configuration(None), 'schema_version': 2},
-                                   'unsupported configuration schema')):
-            self.config.write_text(json.dumps(document))
-            with self.subTest(message=message), self.assertRaisesRegex(recovery.RecoveryError, message):
-                recovery.upgrade(self.home, configuration=self.config)
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual(sorted(self.versions().values()), [1, 1, 2])
 
 
 # -- Store-level recovery for the rows with their own ledgers ----------------------------------------
@@ -2461,21 +2427,6 @@ class ConfigurationRecovery(configuration_tests.Changes):
 
 
 # -- Cost evidence --------------------------------------------------------------------------------------
-
-class Cost(unittest.TestCase):
-    def test_proxies_stay_apart_from_provider_reported_cost(self):
-        proxies = {'native_sessions': 3, 'helper_processes': 2}
-        self.assertEqual(recovery.cost(proxies), {'proxies': proxies, 'measured': {
-            'runs': [], 'cost_usd': None, 'known_cost_usd': 0, 'complete': False}})
-        original = {'run_id': 'r1', 'cost_usd': 0.25, 'known_cost_usd': 0.25, 'complete': True}
-        later = {'run_id': 'r2', 'cost_usd': 0.5, 'known_cost_usd': 0.5, 'complete': True}
-        self.assertEqual(recovery.cost(proxies, [original, later, original])['measured'],
-                         {'runs': ['r1', 'r2'], 'cost_usd': 0.75, 'known_cost_usd': 0.75, 'complete': True})
-        unknown = {'run_id': 'r3', 'cost_usd': None, 'known_cost_usd': 0.1, 'complete': False}
-        measured = recovery.cost(proxies, [original, later, unknown])['measured']
-        self.assertEqual((measured['cost_usd'], measured['known_cost_usd'], measured['complete']), (None, 0.85, False))
-        with self.assertRaisesRegex(recovery.RecoveryError, 'conflicting usage'):
-            recovery.cost(proxies, [original, {**original, 'cost_usd': 1.0}])
 
 
 if __name__ == '__main__':

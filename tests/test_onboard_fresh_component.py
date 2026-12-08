@@ -73,21 +73,6 @@ class FreshOnboardSourceControls(unittest.TestCase):
         observed=[{'task':{'context':{'configuration':actual}},'output':{'configuration':paths}}]
         report={'configuration':copy.deepcopy(paths)}
         self.assertEqual(source.check_effective_defaults(observed,report),paths)
-        for injury in ('missing-input-path','extra-input-path','foreign-value','saved-provenance',
-                'missing-output-path','wrong-public-status','empty-public-report','extra-record'):
-            with self.subTest(injury=injury):
-                records=copy.deepcopy(observed);changed=copy.deepcopy(report)
-                current=records[0]['task']['context']['configuration']
-                if injury=='missing-input-path':current['paths'].pop()
-                elif injury=='extra-input-path':current['paths'].append('permissions.foreign')
-                elif injury=='foreign-value':current['values']['permissions.push']['value']=True
-                elif injury=='saved-provenance':current['values']['options.turns']['source']='saved'
-                elif injury=='missing-output-path':records[0]['output']['configuration'].pop()
-                elif injury=='wrong-public-status':changed['configuration'][0]['status']='inactive'
-                elif injury=='empty-public-report':changed['configuration']=[]
-                else:records.append(copy.deepcopy(records[0]))
-                with self.assertRaises(AssertionError):source.check_effective_defaults(records,changed)
-
     def test_staging_changes_only_owned_engine_descriptor_and_source_record(self):
         with tempfile.TemporaryDirectory()as temp:
             staged=runtime_package.stage(Path(temp)/'staged');before=snapshot(staged)
@@ -100,25 +85,6 @@ class FreshOnboardSourceControls(unittest.TestCase):
             source_record=json.loads((staged/runtime_package.MODULES/'source-installation.json').read_bytes())
             self.assertEqual(source_record['descriptor'],(staged/'plugin.yaml').read_text())
 
-    def test_real_fresh_report_stays_incomplete_and_never_upgrades_uninspected_source(self):
-        # Use actual procedure's report merger with a fixed helper inventory;
-        # changes to business output cannot grant source inspection authority.
-        inventory={'sources':[{'path':'AGENTS.md','resolved':'AGENTS.md','status':'inspected','reason':None,'lines':1,'selection':'selected','scope':'.'},
-            {'path':'sub/AGENTS.md','resolved':'sub/AGENTS.md','status':'inspected','reason':None,'lines':1,'selection':'unselected','scope':'sub'}], 'gaps':[]}
-        output={'sources':[{'path':'AGENTS.md','status':'inspected'},{'path':'sub/AGENTS.md','status':'uninspected'}],
-            'rules':[{'text':'Preserve original intent.','source':'AGENTS.md','line':1,'scope':'.','authority':'selected repository rule'}],
-            'facts':[],'configuration':[],'conflicts':[],'gaps':[],'outcome':'Original sources inspected with one explicit gap.'}
-        current={'valid':True,'paths':[],'preferences':[]}
-        result=configuration.check_report(output,inventory,current)
-        self.assertEqual(result['status'],'incomplete');self.assertTrue(any(g['subject']=='sub/AGENTS.md'for g in result['gaps']))
-        for injury in ('foreign-config','uninspected-rule','governing-evidence','missing-source'):
-            with self.subTest(injury=injury):
-                changed=copy.deepcopy(output)
-                if injury=='foreign-config':changed['configuration']=[{'path':'foreign','status':'active'}]
-                elif injury=='uninspected-rule':changed['rules'][0].update(source='sub/AGENTS.md')
-                elif injury=='governing-evidence':changed['sources'][1]['status']='inspected';changed['rules'][0].update(source='sub/AGENTS.md')
-                else:changed['sources'].pop()
-                with self.assertRaises(ValueError):configuration.check_report(changed,inventory,current)
 
     def test_unchanged_scripted_provider_returns_exact_incomplete_source_report(self):
         manifest=source.source_manifest();sources=[
@@ -203,14 +169,17 @@ class FreshOnboardSourceControls(unittest.TestCase):
             return call
         names=[name for name in unittest.defaultTestLoader.getTestCaseNames(type(self))
             if name!='test_all_original_controls_run_with_historical_artifact_paths_forbidden']
-        self.assertEqual(len(names),6)
+        self.assertEqual(len(names),5)
         from tests.test_onboard_fresh_claude_component import FreshClaudeOnboardSource
         claude=unittest.defaultTestLoader.loadTestsFromTestCase(FreshClaudeOnboardSource)
-        suite=unittest.TestSuite([*(type(self)(name) for name in names),claude]);result=unittest.TestResult()
+        from tests import test_onboard_fresh_rules as rules
+        units=unittest.defaultTestLoader.loadTestsFromModule(rules)
+        expected_count=len(names)+claude.countTestCases()+units.countTestCases()
+        suite=unittest.TestSuite([*(type(self)(name) for name in names),claude,units]);result=unittest.TestResult()
         with ExitStack() as stack:
             for name in ('open','stat','lstat','resolve'):
                 stack.enter_context(patch.object(Path,name,guarded(getattr(Path,name))))
             suite.run(result)
-        self.assertEqual(result.testsRun,10)
+        self.assertEqual(result.testsRun,expected_count)
         self.assertEqual(result.errors,[]);self.assertEqual(result.failures,[])
         self.assertEqual(result.skipped,[])

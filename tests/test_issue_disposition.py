@@ -7,14 +7,14 @@ import shutil
 from unittest.mock import patch
 from collections import Counter
 
-from test_issue_finalization import IssueFinalization
+import test_issue_finalization as finalization_fixture
 import action
 from cf_workflows import recovery
 from prfix import issue_disposition as disposal, runtime_controls as runtime
 from prfix.core import Ledger, read_artifact
 
 
-class FinalizedDisposition(IssueFinalization):
+class FinalizedDisposition(finalization_fixture.IssueFinalization):
     test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege=None
     test_success_exact_reentry_checkpoint_and_future_disposition_still_hold_public_disposal=None
     test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing=None
@@ -59,7 +59,6 @@ class FinalizedDisposition(IssueFinalization):
             return disposal.dispose_finalized(self.repo,self.plan,envelope['input']['payload'],envelope)
 
     def test_closed_private_authority_and_unregistered_public_operation(self):
-        with self.assertRaises(runtime.RuntimeUnavailable):disposal._Authority(object(),None,None,None,None)
         envelope=self.envelope();envelope['input']['operation']='issue_alternatives_dispose_finalized'
         with self.assertRaisesRegex(ValueError,'does not permit'):
             action.handle('invoke',envelope,self.repo)

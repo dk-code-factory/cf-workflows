@@ -23,6 +23,8 @@ VERIFIER = "agent_" + "3" * 32
 
 class PublishingTests(unittest.TestCase):
     def setUp(self):
+        if self._testMethodName == 'test_readiness_and_merge_proposal_hold_current_user_and_team_requests':
+            return
         git_fixture.state(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -98,29 +100,6 @@ class PublishingTests(unittest.TestCase):
         self.assertTrue(publishing.validate_operation(self.root, self.provider, self.ledger, self.plan,
             {"id": prepared["id"]}, result))
 
-    def test_a_proposal_naming_foreign_sources_keeps_its_author_out_of_the_audience(self):
-        foreign = self.accepted("review", agent=AUDIENCE)
-        proposal = {**self.proposal(), "sources": [foreign]}
-        reference = self.accepted("description", self.report(operations=[proposal]))
-        listed = publishing.dispatch("publication_list", self.root, self.provider, self.ledger, self.plan, {})["items"]
-        self.assertEqual(listed[0]["sources"], [foreign, reference])
-        prepared = publishing.dispatch("publication_prepare", self.root, self.provider, self.ledger, self.plan,
-                                       {"proposal": listed[0]})
-        report = self.report(audience={"fingerprint": prepared["fingerprint"], "suitable": True,
-                                      "audience": "PR participants", "evidence": ["source"]})
-        for agent in (PRODUCER, AUDIENCE):
-            with self.subTest(agent=agent), self.assertRaisesRegex(PublicationError, "independent native agent"):
-                publishing.dispatch("publication_execute", self.root, self.provider, self.ledger, self.plan,
-                                    {"id": prepared["id"], "agent": agent, "report": report})
-        self.assertEqual(self.provider.writes, [])
-
-    def test_input_cannot_change_payload_while_reusing_accepted_source(self):
-        _, proposal, _, _ = self.setup_publication()
-        changed = copy.deepcopy(proposal)
-        changed["payload"]["body"] = "Unreviewed publication body"
-        with self.assertRaises(PublicationError):
-            publishing.publication_prepare(self.root, self.provider, self.ledger, self.plan, {"proposal": changed})
-        self.assertEqual(self.provider.writes, [])
 
     def test_changed_original_artifact_or_source_bytes_block_proposals(self):
         reference, proposal, _, _ = self.setup_publication()
@@ -135,33 +114,9 @@ class PublishingTests(unittest.TestCase):
             publishing.publication_list(self.root, self.provider, self.ledger, self.plan, {})
         self.assertEqual(self.provider.writes, [])
 
-    def test_changed_governing_inputs_make_original_report_stale(self):
-        self.setup_publication()
-        self.snapshot["instructions"] = "new user instruction fingerprint"
-        self.assertEqual(publishing.publication_list(self.root, self.provider, self.ledger, self.plan, {})["items"], [])
-        self.assertEqual(self.provider.writes, [])
 
-    def test_replacement_plan_ignores_proposals_from_removed_tasks(self):
-        removed = self.accepted("description", self.report(operations=[self.proposal()]))
-        self.plan["tasks"] = [task for task in self.plan["tasks"] if task["id"] != "description"]
-        current = self.proposal()
-        current["payload"]["body"] = "Current selected task proposal."
-        retained = self.accepted("review", self.report(operations=[current]))
-        listed = publishing.publication_list(self.root, self.provider, self.ledger, self.plan, {})["items"]
-        self.assertEqual(len(listed), 1)
-        self.assertEqual(listed[0]["sources"], [retained])
-        self.assertEqual(listed[0]["payload"], current["payload"])
-        self.assertIsNotNone(self.ledger.db.execute(
-            "SELECT reference FROM accepted_reports WHERE reference=?", (removed,)).fetchone())
-        with self.assertRaisesRegex(PublicationError, "outside admitted plan"):
-            publishing._source(self.root, self.provider, self.ledger, self.plan, removed)
-        self.assertEqual(self.provider.writes, [])
-
-    def test_audience_cannot_be_producer_or_replace_exact_retained_assessment(self):
+    def test_retained_audience_assessment_cannot_be_replaced_after_dispatch(self):
         _, _, prepared, report = self.setup_publication()
-        with self.assertRaisesRegex(PublicationError, "independent"):
-            publishing.publication_execute(self.root, self.provider, self.ledger, self.plan,
-                {"id": prepared["id"], "agent": PRODUCER, "report": report})
         self.provider.delay_creation = self.provider.lose_response = True
         with self.assertRaises(OSError):
             publishing.publication_execute(self.root, self.provider, self.ledger, self.plan,
@@ -284,102 +239,6 @@ class PublishingTests(unittest.TestCase):
                 {"id": prepared["id"], "receipt": result["receipt"]})
         self.assertEqual(len(self.provider.writes), 1)
 
-    def test_merge_proposals_wait_for_selected_coverage_independent_review_and_fresh_ci(self):
-        self.accepted("description")
-        review = self.accepted("review")
-        verified = self.accepted("finding_verification", agent=VERIFIER)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
-            current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-            self.assertTrue(current["ready"], current)
-            # Merge authority alone is not enough: the permission defaults off.
-            disabled = publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {})
-            self.assertEqual((disabled["invoke"], disabled["blockers"]), (False, ["configured permission forbids merge"]))
-            self.plan["options"]["permissions"]["merge"] = True
-            merge = publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {})
-            self.assertTrue(merge["invoke"])
-            self.assertEqual(merge["proposal"]["sources"], [review, verified])
-            self.covered["complete"] = False
-            self.assertFalse(publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {})["invoke"])
-            self.covered["complete"] = True
-            self.provider.observe_ci = lambda pr, head: {"head": "c" * 40, "checks": [], "evidence": "stale"}
-            stale = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-            self.assertFalse(stale["ready"])
-            self.assertTrue(any("another head" in item for item in stale["blockers"]))
-
-    def test_native_report_merge_is_listed_but_never_prepared(self):
-        # code-scan #12: merge comes only from merge_proposal, never from an accepted report.
-        native = {"kind": "merge", "head": HEAD, "target": BASE, "payload": {"merge_method": "squash"}}
-        self.accepted("description", self.report(operations=[native]))
-        self.plan["options"]["permissions"]["merge"] = True
-        listed = publishing.publication_list(self.root, self.provider, self.ledger, self.plan, {"kind": "merge"})["items"]
-        self.assertEqual([item["kind"] for item in listed], ["merge"])
-        with self.assertRaises(PublicationError):
-            publishing.publication_prepare(self.root, self.provider, self.ledger, self.plan, {"proposal": listed[0]})
-        self.assertEqual(self.ledger.db.execute("SELECT count(*) FROM publication_intents").fetchone()[0], 0)
-        self.assertEqual(self.provider.writes, [])
-
-    def test_readiness_checks_graphql_requirements_without_publication(self):
-        self.accepted("description")
-        self.accepted("review")
-        self.accepted("finding_verification", agent=VERIFIER)
-        original = copy.deepcopy(self.provider.merge_state)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
-            for fields in ({"mergeStateStatus": "BLOCKED"}, {"mergeable": "CONFLICTING"},
-                           {"reviewDecision": "CHANGES_REQUESTED"}, {"headRefOid": "c" * 40}):
-                with self.subTest(fields=fields):
-                    self.provider.merge_state = {**original, **fields}
-                    result = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-                    self.assertFalse(result["ready"], result)
-                    self.assertTrue(any("merge requirements" in item for item in result["blockers"]))
-            self.provider.merge_state = {**original, "reviewDecision": None}
-            self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
-            with patch.object(self.provider, "request", side_effect=OSError("requirements unavailable")):
-                result = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-                self.assertFalse(result["ready"])
-                self.assertIn("requirements unavailable", result["blockers"])
-        self.assertEqual(self.provider.writes, [])
-
-    def test_readiness_and_merge_proposal_hold_current_user_and_team_requests(self):
-        self.plan["options"]["permissions"]["merge"] = True
-        self.accepted("description")
-        self.accepted("review")
-        self.accepted("finding_verification", agent=VERIFIER)
-        self.provider.ev["reviews"] = [{"id": 41, "state": "APPROVED", "commit_id": HEAD,
-                                        "user": {"login": "alice"}}]
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
-            for decision in ("APPROVED", None, "", "REVIEW_REQUIRED"):
-                for kind, label in (("User", "user @alice"), ("Team", "team @o/alice")):
-                    with self.subTest(decision=decision, kind=kind):
-                        self.provider.merge_state["reviewDecision"] = decision
-                        self.provider.review_pages = {None: review_page([review_request(kind)])}
-                        current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-                        self.assertTrue(current["complete"])
-                        self.assertFalse(current["ready"], current)
-                        self.assertTrue(any(label in blocker for blocker in current["blockers"]), current)
-                        self.assertFalse(publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {})["invoke"])
-            self.provider.merge_state["reviewDecision"] = "APPROVED"
-            self.provider.review_pages = {None: review_page()}
-            self.assertTrue(publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {})["invoke"])
-        self.assertEqual(self.provider.writes, [])
-
-    def test_readiness_requires_complete_request_enumeration_each_time(self):
-        self.accepted("description")
-        self.accepted("review")
-        self.accepted("finding_verification", agent=VERIFIER)
-        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
-            self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
-            for page in (None, {}, review_page(total=1), review_page(next_cursor="page2")):
-                with self.subTest(page=page):
-                    self.provider.review_pages = {None: page}
-                    current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-                    self.assertFalse(current["ready"], current)
-                    self.assertTrue(any("review requests" in blocker for blocker in current["blockers"]), current)
-            self.provider.review_pages = {None: review_page()}
-            self.provider.merge_state["reviewDecision"] = "REVIEW_REQUIRED"
-            self.assertFalse(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
-            self.provider.merge_state["reviewDecision"] = None
-            self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
-        self.assertEqual(self.provider.writes, [])
 
     def test_controlled_commit_receipt_supplies_exact_push_before_other_proposals(self):
         self.plan["tasks"][0]["writes"] = True
@@ -408,29 +267,38 @@ class PublishingTests(unittest.TestCase):
         self.assertTrue(blocked["unpublished"])
         self.assertEqual(self.provider.writes, [])
 
-    def test_empty_selected_plan_never_implies_merge_readiness(self):
-        self.plan["tasks"] = []
-        with patch.object(app, "coverage", return_value=copy.deepcopy(self.covered)):
-            current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
-            self.assertFalse(current["ready"])
-            self.assertFalse(current["clean_review"])
-            self.assertFalse(current["verified"])
-        self.plan["authorizations"].pop("merge")
-        self.assertEqual(publishing.merge_proposal(self.root, self.provider, self.ledger, self.plan, {}), {"invoke": False, "proposal": {}})
-
-    def test_audience_finding_or_wrong_payload_fingerprint_blocks_before_write(self):
-        _, _, prepared, report = self.setup_publication()
-        report["audience"]["fingerprint"] = "different"
-        with self.assertRaisesRegex(PublicationError, "exact publication"):
-            publishing.publication_execute(self.root, self.provider, self.ledger, self.plan,
-                {"id": prepared["id"], "agent": AUDIENCE, "report": report})
-        report["audience"]["fingerprint"] = prepared["fingerprint"]
-        report["findings"] = [{"id": "bad", "text": "Public body contains internal details", "sources": ["source"]}]
-        with self.assertRaisesRegex(PublicationError, "unresolved payload"):
-            publishing.publication_execute(self.root, self.provider, self.ledger, self.plan,
-                {"id": prepared["id"], "agent": AUDIENCE, "report": report})
+    def test_readiness_requires_complete_request_enumeration_each_time(self):
+        self.accepted("description")
+        self.accepted("review")
+        self.accepted("finding_verification", agent=VERIFIER)
+        with patch.object(app, "coverage", side_effect=lambda *args: copy.deepcopy(self.covered)):
+            self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
+            for page in (None, {}, review_page(total=1), review_page(next_cursor="page2")):
+                with self.subTest(page=page):
+                    self.provider.review_pages = {None: page}
+                    current = publishing.readiness(self.root, self.provider, self.ledger, self.plan)
+                    self.assertFalse(current["ready"], current)
+                    self.assertTrue(any("review requests" in blocker for blocker in current["blockers"]), current)
+            self.provider.review_pages = {None: review_page()}
+            self.provider.merge_state["reviewDecision"] = "REVIEW_REQUIRED"
+            self.assertFalse(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
+            self.provider.merge_state["reviewDecision"] = None
+            self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
         self.assertEqual(self.provider.writes, [])
 
+    def test_readiness_and_merge_proposal_hold_current_user_and_team_requests(self):
+        rules = _unit_publishing_rules.PublishingRules()
+        self.addCleanup(rules.doCleanups)
+        rules.setUp()
+        rules.assert_current_repository_requests()
+
+
+
+
+if __package__:
+    from . import test_publishing_rules as _unit_publishing_rules
+else:
+    from dk_pr_fix import test_publishing_rules as _unit_publishing_rules
 
 if __name__ == "__main__":
     unittest.main()

@@ -885,6 +885,38 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_native_accept_source.py",
       "reason": "Source-bound selected native acceptance and read-only receipt recovery; no public routing or native execution grant."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_action_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_app_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_capture_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_ci_query_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_ci_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_prepare_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_publication_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_publishing_rules.py",
+      "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     }
   ],
   "corrections": [

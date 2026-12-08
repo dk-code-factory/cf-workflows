@@ -71,6 +71,22 @@ def workflow_files():
 
 
 class InstalledClosure(unittest.TestCase):
+    def test_installed_permission_inputs_match_the_publication_helpers(self):
+        body = (INSTALL / 'workflows' / 'main.yml').read_text()
+        block = body.split('      permissions:\n', 1)[1].split('      ci:\n', 1)[0]
+        declared = re.findall(r'^          ([a-z_]+): false$', block, re.M)
+        self.assertEqual(declared, list(dk_pr_fix.PERMISSION_INPUTS))
+        sys.path.insert(0, str(HELPERS))
+        try:
+            from prfix.publication import PERMISSION_INPUTS
+        finally:
+            sys.path.remove(str(HELPERS))
+        self.assertEqual(sorted(declared), PERMISSION_INPUTS)
+        self.assertLessEqual(set(dk_pr_fix.PUBLICATION_ACTIONS), set(admission.ACTIONS))
+        self.assertEqual(set(dk_pr_fix.PUBLICATION_ACTIONS), set(admission.ACTIONS))
+        self.assertLessEqual(set(dk_pr_fix.OWNED_ACTIONS), set(dk_pr_fix.PUBLICATION_ACTIONS))
+
+
     def test_installation_matches_its_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             install = clean_install(Path(temp) / 'install')
@@ -155,16 +171,6 @@ class InstalledClosure(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'])
             admission.role_definition(data, role)
             self.assertTrue(agent_definition(data)['instructions'].strip())
-        for invalid in (b'name = "toml"\n', b'name: "a"\ndescription: "b"\n', b'name: plain\n',
-                        b'name: "a"\ndescription: "b"\ninstructions: "c"\nname: "d"\n',
-                        b'name: "a"\ndescription: "b"\ninstructions: "c"\nhooks: "x"\n',
-                        b'name: "a"\ndescription: "b"\ninstructions: "\\u0063"\n',
-                        b'name: "a"\r\ndescription: "b"\r\ninstructions: "c"\r\n'):
-            with self.subTest(invalid=invalid):
-                with self.assertRaises(admission.AdmissionError):
-                    admission.role_definition(invalid, 'role')
-                with self.assertRaises(ValueError):
-                    agent_definition(invalid)
 
     def test_provenance_covers_the_extracted_closure(self):
         self.assertEqual(PROVENANCE['commit'], json.loads((ROOT / 'baselines/sources.json').read_text())
@@ -477,11 +483,6 @@ class Preflight(PreflightFixture):
         self.assertEqual(result['preflight'], 'admitted')
         self.assertFalse(any(result['inputs']['permissions'].values()))
         self.assertEqual(result['state']['request_document']['authorizations'], {})
-        # An authorization without the accepted permission rejects instead of silently dropping it.
-        result = self.preflight(request={**self.request, 'authorizations': {'push': grant}})
-        self.assertEqual((result['preflight'], result['structural']), ('rejected', 'accepted'))
-        self.assertEqual(result['error']['path'], 'request.authorizations.push')
-        self.assertNotIn('state', result)
         # Both together enable exactly the mapped inputs and stage exactly those grants.
         result = self.preflight(request={**self.request, 'authorizations': {'push': grant, 'reply': grant}},
                                 invocation={'permissions': {'push': True, 'reply': True, 'edit_pr': True}})
@@ -496,15 +497,14 @@ class Preflight(PreflightFixture):
         grant = {'request_id': 'r1', 'instruction': 'Do it.', 'source': 'chat:1'}
         offered = copy.deepcopy(CAPABILITIES)
         offered['providers']['fixture-provider'].append('merge_guard')
-        for action, owner in (('approve_pr', 'incoming review'), ('create_issue', '#32'),
-                              ('edit_issue', '#32'), ('approve_fork_ci', 'incoming review')):
-            with self.subTest(action=action):
-                result = self.preflight(request={**self.request, 'authorizations': {action: grant}},
-                                        invocation={'permissions': {action: True}}, transport=FakeTransport(offered))
-                self.assertEqual(result['preflight'], 'rejected')
-                self.assertEqual(result['error']['path'], 'request.authorizations.' + action)
-                self.assertIn(owner, result['error']['message'])
-                self.assertNotIn('state', result)
+        # One installed-entry rejection proves the policy is applied before staging.
+        # The complete action/owner matrix is exercised directly in test_fix_entry_rules.
+        result = self.preflight(request={**self.request, 'authorizations': {'approve_pr': grant}},
+                                invocation={'permissions': {'approve_pr': True}}, transport=FakeTransport(offered))
+        self.assertEqual(result['preflight'], 'rejected')
+        self.assertEqual(result['error']['path'], 'request.authorizations.approve_pr')
+        self.assertIn('incoming review', result['error']['message'])
+        self.assertNotIn('state', result)
 
     def test_merge_maps_only_with_its_own_grant_and_the_engine_merge_guard(self):
         grant = {'request_id': 'r1', 'instruction': 'Merge when ready.', 'source': 'chat:1'}
@@ -518,12 +518,6 @@ class Preflight(PreflightFixture):
         self.assertEqual(transport.calls['capabilities'], 1)
         offered = copy.deepcopy(CAPABILITIES)
         offered['providers']['fixture-provider'].append('merge_guard')
-        # Another action's grant never enables merge.
-        other = {**self.request, 'authorizations': {'push': grant}}
-        result = self.preflight(request=other, invocation={'permissions': {'push': True, 'merge': True}},
-                                transport=FakeTransport(offered))
-        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertFalse(result['inputs']['permissions']['merge'])
         transport = FakeTransport(offered)
         result = self.preflight(request=request, invocation={'permissions': {'merge': True}}, transport=transport)
         self.assertEqual(result['preflight'], 'admitted', result.get('error'))
@@ -531,20 +525,6 @@ class Preflight(PreflightFixture):
         self.assertEqual(result['state']['request_document']['authorizations'], {'merge': grant})
         self.assertEqual(transport.calls['capabilities'], 1)
 
-    def test_installed_permission_inputs_match_the_publication_helpers(self):
-        body = (INSTALL / 'workflows' / 'main.yml').read_text()
-        block = body.split('      permissions:\n', 1)[1].split('      ci:\n', 1)[0]
-        declared = re.findall(r'^          ([a-z_]+): false$', block, re.M)
-        self.assertEqual(declared, list(dk_pr_fix.PERMISSION_INPUTS))
-        sys.path.insert(0, str(HELPERS))
-        try:
-            from prfix.publication import PERMISSION_INPUTS
-        finally:
-            sys.path.remove(str(HELPERS))
-        self.assertEqual(sorted(declared), PERMISSION_INPUTS)
-        self.assertLessEqual(set(dk_pr_fix.PUBLICATION_ACTIONS), set(admission.ACTIONS))
-        self.assertEqual(set(dk_pr_fix.PUBLICATION_ACTIONS), set(admission.ACTIONS))
-        self.assertLessEqual(set(dk_pr_fix.OWNED_ACTIONS), set(dk_pr_fix.PUBLICATION_ACTIONS))
 
     def test_tampered_or_overlapping_installation_rejects_before_the_engine(self):
         copy_root = clean_install(self.base / 'install copy')
@@ -660,7 +640,7 @@ class Preflight(PreflightFixture):
         self.assertTrue((namespace / dk_pr_fix.STATE_MARKER).is_file())
 
 
-class SemanticPreflight(PreflightFixture):
+class SemanticFixture(PreflightFixture):
     """Custom inputs pass one engine validator task and durable gates before anything is mapped."""
 
     CUSTOM = {'prompts': [{'id': 'tone', 'slot': 'additional', 'text': 'Keep the diff small.'}],
@@ -699,6 +679,10 @@ class SemanticPreflight(PreflightFixture):
         self.assertFalse(self.home.exists(), 'preflight writes nothing')
         self.assertEqual(git(self.repo, 'status', '--porcelain', '--ignored'), '')
         return result
+
+
+class SemanticPreflight(SemanticFixture):
+    """One semantic admission and clarification boundary per custom proposal."""
 
     def test_default_plan_runs_no_validator_task(self):
         result = self.assess(invocation={})
@@ -770,56 +754,7 @@ class SemanticPreflight(PreflightFixture):
                 self.assertNotIn('inputs', result)
                 self.assertEqual(self.transport.calls['validator_session'], 1)
 
-    def test_installed_workflow_limits_reject_before_any_gate_read_or_session(self):
-        cases = [
-            ({'request': {'repository': 'github.com/owner/repo', 'instructions': 'Fix it.'}}, 'request.pr'),
-            ({'invocation': {**self.CUSTOM, 'prompts': [{'id': 'all', 'slot': 'behavior_replacement',
-                                                          'text': 'Do something else.'}]}}, 'prompts'),
-            ({'invocation': {**self.CUSTOM, 'options': {**self.CUSTOM['options'], 'tasks': ['draft-commit-message']}}},
-             'options.tasks'),
-        ]
-        for changes, path in cases:
-            with self.subTest(path=path):
-                result = self.assess(**changes)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path), result)
-                self.assertEqual(self.transport.calls, Counter(capabilities=1))
 
-    def test_resource_bearing_custom_inputs_reject_before_any_gate_read_or_session(self):
-        # The workflow carries no configured resource, so an adapter's resources or a prompt's
-        # files would reach no occurrence; they reject instead of running without them.
-        guidance = self.base / 'guidance'
-        (guidance / 'prompts').mkdir(parents=True)
-        files = {'guide.md': b'See [notes](prompts/notes.md).\n', 'prompts/notes.md': b'Prefer small diffs.\n'}
-        for rel, body in files.items():
-            (guidance / rel).write_bytes(body)
-        configuration = {'schema_version': 1, 'kind': 'configuration', 'suite': 'cf-workflows', 'revision': 'rev-1',
-                         'scopes': [], 'resources': [{'root': 'configuration', 'path': rel,
-                                                      'sha256': hashlib.sha256(body).hexdigest(),
-                                                      'purpose': 'Guidance.', 'owner': 'maintainers'}
-                                                     for rel, body in files.items()],
-                         'admission': {'structural': 'pending', 'semantic': None, 'request_id': None,
-                                       'context_digest': None, 'resource_digest': None,
-                                       'capability_digest': None, 'evidence_refs': []}}
-        adapter = self.CUSTOM['options']['adapters']['check-docs']
-        cases = [
-            ({**self.CUSTOM, 'options': {**self.CUSTOM['options'], 'adapters': {
-                'check-docs': {**adapter, 'resources': ['configuration:prompts/notes.md']}}}},
-             'options.adapters.check-docs.resources'),
-            ({**self.CUSTOM, 'prompts': [{**self.CUSTOM['prompts'][0], 'resources': ['configuration:prompts/notes.md']}]},
-             'invocation.prompts[0].resources'),
-            ({**self.CUSTOM, 'prompts': [{'id': 'tone', 'slot': 'additional', 'resource': 'configuration:guide.md'}]},
-             'invocation.prompts[0].resource'),
-            ({**self.CUSTOM, 'preferences': [{'id': 'small', 'text': 'Keep it small.',
-                                              'resources': ['configuration:prompts/notes.md']}]},
-             'invocation.preferences[0].resources'),
-        ]
-        for invocation, path in cases:
-            with self.subTest(path=path):
-                result = self.assess(invocation=invocation, configuration=configuration,
-                                     roots={'configuration': guidance})
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path), result)
-                self.assertNotIn('inputs', result)
-                self.assertEqual(self.transport.calls, Counter(capabilities=1))
 
     def test_preset_entries_keep_rejecting_custom_inputs_before_any_gate_read(self):
         self.transport = FakeTransport()
@@ -830,7 +765,7 @@ class SemanticPreflight(PreflightFixture):
         self.assertEqual(self.transport.calls, Counter(capabilities=1))
 
 
-class LedgeredPreflight(SemanticPreflight):
+class LedgeredPreflight(SemanticFixture):
     """Installed preflight with the suite's configuration ledger and store: reuse and write recovery."""
 
     INSTRUCTION = 'invocation.options.tasks[0].instructions'
@@ -1347,6 +1282,11 @@ class PreferenceHandoff(unittest.TestCase):
         self.addCleanup(sys.path.remove, str(HELPERS))
         from prfix import preferences, prepare
         self.preferences, self.prepare = preferences, prepare
+        if self._testMethodName != 'test_installed_selectors_are_the_library_selectors_verbatim':
+            for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+                guard = patch(target, side_effect=AssertionError('preference rule attempted I/O: ' + target))
+                guard.start()
+                self.addCleanup(guard.stop)
 
     def test_installed_selectors_are_the_library_selectors_verbatim(self):
         from cf_workflows import configuration

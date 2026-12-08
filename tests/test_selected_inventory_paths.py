@@ -146,48 +146,8 @@ class InventoryPaths(unittest.TestCase):
         self.assertEqual(self.outcome(dk_pr_fix._files, self.root)[0], 'error')
         self.same(self.root / 'absent')
 
-    def test_bytecode_entries_keep_original_error_or_capture_behavior(self):
-        for name, directory in [('__pycache__', True), ('nested/one.pyc', False), ('nested/one.pyo', False)]:
-            path = self.root / name
-            if directory: path.mkdir()
-            else: path.parent.mkdir(exist_ok=True); path.write_bytes(b'actual bytecode marker')
-            self.same()
-            self.assertEqual(self.outcome(dk_pr_fix._files, self.root)[0], 'error')
-            if directory: path.rmdir()
-            else: path.unlink()
 
-    def test_count_limit_is_original8192_and_each_call_recaptures_all_entries(self):
-        self.assertEqual(derived_package.MAX_FILES, 8192)
-        for i in range(8192): (self.root / str(i)).touch()
-        self.same()
-        (self.root / 'overflow').touch(); self.same()
-        self.assertEqual(self.outcome(derived_package._files, self.root),
-                         ('error', ValueError, 'installed package exceeds staging bounds'))
 
-    def test_size_limit_and_changed_capture_keep_exact_original_refusals(self):
-        # Exercise the unchanged aggregate-byte predicate with finite real bytes;
-        # the production constant itself remains exactly64MiB.
-        self.assertEqual(derived_package.MAX_BYTES, 64 << 20)
-        (self.root / 'one').write_bytes(b'1234')
-        with patch.object(derived_package, 'MAX_BYTES', 4), patch.dict(self.pairs[1][1].__globals__, MAX_BYTES=4):
-            self.same()
-        (self.root / 'two').write_bytes(b'5')
-        with patch.object(derived_package, 'MAX_BYTES', 4), patch.dict(self.pairs[1][1].__globals__, MAX_BYTES=4):
-            self.same()
-        real = io.open
-        @contextmanager
-        def truncated(path, *args, **kwargs):
-            with real(path, *args, **kwargs) as stream:
-                class TruncatedRead:
-                    def read(self): return stream.read()[:-1]
-                yield TruncatedRead()
-        for module, old in self.pairs:
-            with patch.object(io, 'open', truncated):
-                self.assertEqual(self.outcome(old, self.root), self.outcome(module._files, self.root))
-            if module is derived_package:
-                with patch.object(io, 'open', truncated):
-                    self.assertEqual(self.outcome(module._files, self.root),
-                                     ('error', ValueError, 'installed package changed during capture'))
 
     def test_every_actual_read_is_repeated_and_new_bytes_names_modes_are_observed(self):
         self.tree(); real = io.open

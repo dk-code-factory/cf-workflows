@@ -113,22 +113,6 @@ class PublicIssueExecution(IssuePublicCase):
             self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['start'],1)
 
-    def test_remote_authority_and_custom_controls_refuse_before_start(self):
-        original = copy.deepcopy(self.context['request']['inputs'])
-        cases = []
-        for key,value in [('pr','https://github.com/owner/repo/pull/7'),('authorizations',{})]:
-            item=copy.deepcopy(original); item['request'][key]=value; cases.append(item)
-        for change in ({'entry_inputs':{'options':{'labels':['bug']}}},
-                       {'entry_inputs':{'options':{'assignees':['owner']}}},
-                       {'invocation':{'permissions':{'create_issue':True}}},
-                       {'invocation':{'prompts':[{'text':'custom'}]}}):
-            cases.append({**copy.deepcopy(original),**change})
-        for value in cases:
-            self.context['request']['inputs'] = value
-            with self.subTest(inputs=value): self.refused(self.dispatch())
-        self.assertEqual(self.engine.calls['start'],0)
-        self.assertFalse(list(self.state.rglob('*.sqlite*')))
-
 
 class PublicIssueRecovery(IssuePublicCase):
     test_real_backup_restore_keeps_the_original_lookup_and_missing_evidence_holds = public_fixture.OriginalPublicRecovery.test_real_backup_restore_keeps_the_original_lookup_and_missing_evidence_holds

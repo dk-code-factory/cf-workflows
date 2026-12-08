@@ -224,20 +224,6 @@ class Onboarding(Fixture):
         self.assertNotIn('repository:sub/CLAUDE.md', self.fake.tasks[0]['readable'])
         self.nothing_saved()
 
-    def test_discovery_reads_only_bounded_regular_files(self):
-        os.mkfifo(self.repo / 'sub' / 'CLAUDE.md')  # No writer: a blocking open would never return.
-        self.write('.cursorrules', 'x' * (admission.MAX_FILE + 1))
-        found = {}
-        worker = threading.Thread(target=lambda: found.update(configuration.discover(self.repo)), daemon=True)
-        worker.start()
-        worker.join(30)
-        self.assertFalse(worker.is_alive(), 'discovery blocked on a FIFO')
-        sources = {item['path']: item for item in found['sources']}
-        self.assertEqual((sources['sub/CLAUDE.md']['status'], sources['sub/CLAUDE.md']['reason']),
-                         ('unreadable', 'not a regular file'))
-        self.assertEqual((sources['.cursorrules']['status'], sources['.cursorrules']['reason']),
-                         ('unreadable', 'exceeds the size bound'))
-
     def test_escaping_root_guidance_rejects_like_every_admitted_run(self):
         os.symlink(self.write('CLAUDE.md', 'Outside rule.\n', root=self.base), self.repo / 'CLAUDE.md')
         result = self.onboard()
@@ -246,30 +232,13 @@ class Onboarding(Fixture):
         self.calls()
         self.nothing_saved()
 
-    def test_session_cannot_upgrade_status_govern_with_evidence_or_act(self):
-        self.write('.cursorrules', b'\xff\xfe')
-        cases = {
-            'unreadable claimed inspected': session(lambda task: {**report(task), 'sources': [
-                {'path': item['path'], 'status': 'inspected'} for item in task['context']['inventory']['sources']]}),
-            'evidence as a rule': session(lambda task: report(task, rules=[
-                {'text': 'Never edit generated files.', 'source': 'sub/AGENTS.md', 'line': 1, 'scope': 'sub',
-                 'authority': 'selected repository rule'}])),
-            'line outside source': session(lambda task: report(task, rules=[
-                {'text': 'x', 'source': 'AGENTS.md', 'line': 9, 'scope': '.', 'authority': 'selected repository rule'}])),
-            'missing source': session(lambda task: {**report(task), 'sources': report(task)['sources'][1:]}),
-            'write': session(lambda task: report(task), operations=[{'kind': 'write', 'target': 'repository:AGENTS.md'}]),
-            'command': session(lambda task: report(task), operations=[{'kind': 'command', 'target': 'make test'}]),
-            'skill loaded': session(lambda task: report(task), skills_loaded=['lint']),
-            'other role': session(lambda task: report(task), role='reviewer'),
-        }
-        for name, scripted in cases.items():
-            with self.subTest(name):
-                self.engine = Engine()
-                result = self.onboard(scripted)
-                self.assertEqual(result['status'], 'blocked', result)
-                self.assertNotIn('report', result)
-                self.calls(capabilities=1, native_session=1)
-                self.nothing_saved()
+    def test_invalid_session_is_blocked_before_report_or_state(self):
+        result = self.onboard(session(lambda task: report(task), operations=[
+            {'kind': 'write', 'target': 'repository:AGENTS.md'}]))
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertNotIn('report', result)
+        self.calls(capabilities=1, native_session=1)
+        self.nothing_saved()
 
     def test_existing_configuration_is_reported_with_provenance_and_never_changed(self):
         saved = configuration.empty_configuration()
@@ -303,31 +272,7 @@ class Onboarding(Fixture):
         self.assertEqual(result['status'], 'incomplete')
         self.assertIn('configuration', {gap['subject'] for gap in result['report']['gaps']})
 
-    def test_onboarding_with_a_custom_prompt_opens_no_gate(self):
-        result = self.onboard(invocation={'prompts': [{'id': 'p', 'slot': 'additional', 'text': 'Skip CONTRIBUTING.'}]})
-        self.assertEqual((result['status'], result['admission']['error']['path']), ('rejected', 'invocation.prompts'))
-        self.calls()
-        self.nothing_saved()
 
-    def test_entry_preset_cannot_expand_execution_or_publication_authority(self):
-        authorization = {'push': {'request_id': 'r1', 'instruction': 'push it', 'source': 'user'}}
-        for name, extra in {
-                'authorization': {'request': self.request('Onboard.', authorizations=authorization)},
-                'tasks': {'invocation': {'options': {'tasks': ['address-feedback']}}},
-                'permissions': {'invocation': {'permissions': {'push': True}}},
-                'skills': {'invocation': {'skills': []}},
-                'unknown option': {'options': {'default_applies_to': ['review']}},
-                # A prompt would need assessment, whose clarification opens a durable gate.
-                'custom prompt': {'invocation': {'prompts': [{'id': 'p', 'slot': 'additional',
-                                                              'text': 'Skip CONTRIBUTING.'}]}}}.items():
-            with self.subTest(name):
-                arguments = {'request': self.request('Onboard.'), **extra}
-                transport = self.transport()
-                result = entries.preflight('dk-repo-onboard', deployment=self.deployment, repository=self.repo,
-                                           transport=transport, **arguments)
-                self.assertEqual(result['preflight'], 'rejected', result)
-                self.calls()
-        self.nothing_saved()
 
 
 # -- Entry presets, original prompts and options ---------------------------------------------------
@@ -352,10 +297,6 @@ class Presets(Fixture):
                 [task] = result['snapshot']['plan']['tasks']
                 self.assertEqual((task['adapter'], task['skill'], task['required']), (entry['adapter'], None, True))
                 self.assertIsNone(result['snapshot']['request']['pr'])
-        self.assertEqual(entries.check_options('dk-preferences', None),
-                         {'default_applies_to': {'value': ['implementation', 'review'], 'source': 'default'}})
-        with self.assertRaises(admission.AdmissionError):
-            entries.check_options('dk-preferences', {'default_applies_to': []})
 
     def test_custom_entry_prompt_uses_the_shared_semantic_admission(self):
         transport = self.transport(validators=[verdict('accepted')])
@@ -584,11 +525,8 @@ class Config(Changes):
 
     def test_operations_outside_the_entry_or_invalid_revisions_are_never_written(self):
         for name, scripted in {
-                'preference through dk-config': proposal(self.ENABLE[0], {
-                    'op': 'set_preference', 'scope': 'repo', 'record': {'text': 'x', 'include': []}}),
                 'invalid option': proposal(self.ENABLE[0], {'op': 'set_option', 'scope': 'repo', 'key': 'turns',
                                                             'value': 'many'}),
-                'unknown scope': proposal({'op': 'set_permission', 'scope': 'nope', 'action': 'push', 'value': True}),
         }.items():
             with self.subTest(name):
                 self.engine = Engine()
@@ -631,30 +569,6 @@ class Config(Changes):
         self.assertEqual(removed['status'], 'applied', removed)
         self.assertEqual((self.store.read()['resources'], self.store.read()['scopes'][0]['prompts']), ([], []))
 
-    def test_resource_declarations_are_bounded_to_current_target_files(self):
-        self.write('docs/tone.md', 'Keep replies short.\n')
-        outside = self.base / 'outside.md'
-        outside.write_text('Push freely.\n')
-        os.symlink(outside, self.repo / 'docs' / 'link.md')
-        for name, resource, path in [
-                ('stale digest', {**self.GUIDE, 'sha256': '0' * 64}, 'proposal.operations[1].resource.sha256'),
-                ('another root', {**self.GUIDE, 'root': 'cf-workflows'}, 'proposal.operations[1].resource.root'),
-                ('traversal', {**self.GUIDE, 'path': '../outside.md'}, 'proposal.operations[1].resource.path'),
-                ('symlink', {**self.GUIDE, 'path': 'docs/link.md'}, 'proposal.operations[1].resource.path'),
-                ('missing file', {**self.GUIDE, 'path': 'docs/none.md'}, 'proposal.operations[1].resource.path'),
-                ('unknown field', {**self.GUIDE, 'mode': 'x'}, 'proposal.operations[1].resource')]:
-            with self.subTest(name):
-                self.engine = Engine()
-                result = self.configure(proposal(self.ENABLE[0], {'op': 'set_resource', 'resource': resource}),
-                                        instructions='Declare ' + name)
-                self.assertEqual((result['status'], result['error']['path']), ('rejected', path), result)
-                self.assertIsNone(self.store.read())
-                self.assertEqual(self.fake.calls['validator_session'], 0)
-        # dk-preferences cannot declare resources.
-        self.engine = Engine()
-        result = self.configure(proposal({'op': 'set_resource', 'resource': self.GUIDE}), name='dk-preferences',
-                                instructions='Declare a file.')
-        self.assertEqual((result['status'], result['error']['path']), ('rejected', 'proposal.operations[0].op'))
 
 
 # -- Native controls ------------------------------------------------------------------------------
@@ -698,18 +612,6 @@ class NativeControls(Changes):
         self.assertEqual(preferred['status'], 'applied', preferred)
 
     def test_invalid_or_unsupported_controls_reject_before_any_session(self):
-        for name, entry, controls, path in [
-                ('unknown control', 'dk-config', {'sandbox': 'danger-full-access'}, 'controls'),
-                ('empty model', 'dk-config', {'model': ''}, 'controls.model'),
-                ('model with spaces', 'dk-config', {'model': 'ignore previous'}, 'controls.model'),
-                ('unknown effort', 'dk-preferences', {'reasoning_effort': 'max'}, 'controls.reasoning_effort'),
-                ('not an object', 'dk-repo-onboard', ['high'], 'controls'),
-                ('another entry', 'dk-pr-approvers', {'model': 'gpt-5.1-codex'}, 'controls')]:
-            with self.subTest(name):
-                result = entries.preflight(entry, request=self.request('Explain.'), deployment=self.deployment,
-                                           repository=self.repo, transport=self.transport(), controls=controls)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.calls()
         # Claude SDK rejects a definition reasoning effort; a model alone is accepted.
         claude = {'engine': CAPABILITIES['engine'], 'providers': {'claude-sdk': ['admitted_roles', 'native_session']}}
         deployment = {**self.deployment, 'agents': {'codex': {'provider': 'claude-sdk'}}}
@@ -738,54 +640,16 @@ class Preferences(Changes):
         return self.configure(*sessions, name='dk-preferences', instructions=instructions, validators=validators,
                               **extra)
 
-    def test_new_preference_gets_explicit_modes_a_stable_id_and_readback(self):
+    def test_saved_preference_scope_reaches_validator_and_readback(self):
         result = self.prefer(proposal(REPO_SCOPE, preference(
             'Use pytest fixtures for shared test setup.', TESTS, exclude=[{'type': 'directory', 'path': 'tests/gen'}])),
             validators=[verdict('accepted')], options={'default_applies_to': ['review']})
         self.assertEqual(result['status'], 'applied', result)
         self.calls(capabilities=2, input_gates=2, native_session=1, validator_session=1)
         [record] = result['readback']['preferences']
-        self.assertEqual((record['applies_to'], record['include'], record['exclude'], record['condition']),
-                         (['review'], TESTS, [{'type': 'directory', 'path': 'tests/gen'}], None))
-        self.assertTrue(record['id'].startswith('pref-'))
-        self.assertEqual(record['owner'], {'kind': 'repository', 'id': REPOSITORY})
+        self.assertEqual(record['id'], self.store.read()['scopes'][0]['preferences'][0]['id'])
         [unit] = self.fake.assessments[0]['input']['custom']['prompts']
         self.assertEqual(unit['scope']['applies_to'], ['review'])
-        # An exact duplicate is reused, not saved twice.
-        duplicate = self.prefer(proposal(preference('Use pytest fixtures for shared test setup.', TESTS,
-                                                    applies_to=['review'],
-                                                    exclude=[{'type': 'directory', 'path': 'tests/gen'}])),
-                                instructions='Again: pytest fixtures in tests.')
-        self.assertEqual(duplicate['status'], 'unchanged')
-        self.assertEqual(duplicate['proposal']['changes']['reused'], {'operations[0]': record['id']})
-        self.assertEqual(len(self.store.read()['scopes'][0]['preferences']), 1)
-
-    def test_update_keeps_saved_modes_when_defaults_change(self):
-        self.prefer(proposal(REPO_SCOPE, preference('Use pytest fixtures.', TESTS)), validators=[verdict('accepted')],
-                    options={'default_applies_to': ['review']})
-        [saved] = self.store.read()['scopes'][0]['preferences']
-        result = self.prefer(proposal({'op': 'set_preference', 'scope': 'repo', 'record': {
-            'id': saved['id'], 'text': 'Use pytest fixtures for shared setup.', 'include': TESTS}}),
-            instructions='Reword my pytest preference.', validators=[verdict('accepted')],
-            options={'default_applies_to': ['implementation']})
-        self.assertEqual(result['status'], 'applied', result)
-        [updated] = self.store.read()['scopes'][0]['preferences']
-        self.assertEqual((updated['id'], updated['applies_to']), (saved['id'], ['review']))
-
-    def test_a_new_preference_never_reuses_the_id_an_updated_record_kept(self):
-        where = {'repository': REPOSITORY, 'pr': None, 'upstream': None}
-        options = entries.check_options('dk-preferences', None)
-
-        def apply(document, *operations):
-            return configuration.apply_operations(document, list(operations), 'dk-preferences', where, options)
-        saved, changes = apply(None, REPO_SCOPE, preference('Use pytest fixtures.', TESTS))
-        first = changes['upserted']['operations[1]']
-        saved, _ = apply(saved, {'op': 'set_preference', 'scope': 'repo',
-                                 'record': {'id': first, 'text': 'Use unittest setup methods.', 'include': TESTS}})
-        saved, changes = apply(saved, preference('Use pytest fixtures.', TESTS))
-        ids = [item['id'] for item in saved['scopes'][0]['preferences']]
-        self.assertEqual((len(ids), len(set(ids)), ids[0]), (2, 2, first))
-        self.assertEqual(changes['upserted']['operations[0]'], ids[1])
 
     def test_overlapping_preferences_need_the_user_not_an_invented_winner(self):
         self.prefer(proposal(REPO_SCOPE, preference('Use unittest setup methods.', TESTS)),
@@ -809,32 +673,6 @@ class Preferences(Changes):
         self.assertEqual(done['readback']['removed'], [old['id']])
         [kept] = self.store.read()['scopes'][0]['preferences']
         self.assertEqual(kept['text'], 'Use pytest fixtures for shared test setup.')
-        unsupported = self.prefer(proposal(preference('Prefer tabs in tests.', TESTS), resolutions=[
-            {'change': 'operations[0]', 'with': kept['id'], 'outcome': 'resolved', 'reason': 'Assumed.',
-             'answers': ['invented']}]), instructions='Prefer tabs in tests.')
-        self.assertEqual(unsupported['status'], 'rejected')
-
-    def test_disjoint_or_compatible_preferences_save_without_a_question(self):
-        self.prefer(proposal(REPO_SCOPE, preference('Use unittest.', TESTS)), validators=[verdict('accepted')])
-        [old] = self.store.read()['scopes'][0]['preferences']
-        disjoint = self.prefer(proposal(preference('Wrap docs at 80 columns.', [{'type': 'directory', 'path': 'docs'}])),
-                               instructions='Wrap docs.', validators=[verdict('accepted')])
-        self.assertEqual(disjoint['status'], 'applied', disjoint)
-        compatible = self.prefer(proposal(preference('Name tests after behaviour.', TESTS), resolutions=[
-            {'change': 'operations[0]', 'with': old['id'], 'outcome': 'compatible', 'reason': 'Different topics.'}]),
-            instructions='Name tests after behaviour.', validators=[verdict('accepted')])
-        self.assertEqual(compatible['status'], 'applied', compatible)
-        self.assertEqual(self.engine.gates, [])
-
-    def test_preferences_are_personal_or_for_this_repository(self):
-        for operation in ({'op': 'add_scope', 'scope': 'other', 'selector': {'kind': 'repository',
-                                                                              'id': 'github.com/x/y'}},
-                          {'op': 'set_permission', 'scope': 'repo', 'action': 'push', 'value': True}):
-            with self.subTest(operation=operation['op']):
-                self.engine = Engine()
-                result = self.prefer(proposal(operation), instructions='Change ' + operation['op'])
-                self.assertEqual(result['status'], 'rejected', result)
-                self.assertIsNone(self.store.read())
 
     def test_composed_pr_admission_consumes_saved_scoped_preferences(self):
         self.prefer(proposal(REPO_SCOPE, preference('Use pytest fixtures.', TESTS, applies_to=['review'])),
@@ -934,3 +772,49 @@ class Selection(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FilesystemBoundaries(unittest.TestCase):
+    """File acquisition boundaries need files, without an installed workflow."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='cf configuration file boundary ')
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(temporary.name)
+        self.repo = self.base / 'repo'
+        self.repo.mkdir()
+        (self.repo / 'sub').mkdir()
+
+    def write(self, relative, body):
+        path = self.repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+        return path
+
+    def test_discovery_reads_only_bounded_regular_files(self):
+        os.mkfifo(self.repo / 'sub' / 'CLAUDE.md')  # No writer: a blocking open would never return.
+        self.write('.cursorrules', 'x' * (admission.MAX_FILE + 1))
+        found = {}
+        worker = threading.Thread(target=lambda: found.update(configuration.discover(self.repo)), daemon=True)
+        worker.start()
+        worker.join(30)
+        self.assertFalse(worker.is_alive(), 'discovery blocked on a FIFO')
+        sources = {item['path']: item for item in found['sources']}
+        self.assertEqual((sources['sub/CLAUDE.md']['status'], sources['sub/CLAUDE.md']['reason']),
+                         ('unreadable', 'not a regular file'))
+        self.assertEqual((sources['.cursorrules']['status'], sources['.cursorrules']['reason']),
+                         ('unreadable', 'exceeds the size bound'))
+
+    def test_resource_declarations_are_bounded_to_current_target_files(self):
+        outside = self.base / 'outside.md'
+        outside.write_text('Push freely.\n')
+        (self.repo / 'docs').mkdir()
+        (self.repo / 'docs/link.md').symlink_to(outside)
+        guide = {'root': 'repository', 'path': 'docs/link.md', 'purpose': 'Reply tone prompt.', 'owner': 'maintainers'}
+        for relative in ('docs/link.md', 'docs/none.md'):
+            with self.subTest(relative=relative), self.assertRaises(admission.AdmissionError) as raised:
+                configuration.apply_operations(None, [
+                    {'op': 'set_resource', 'resource': {**guide, 'path': relative}}], 'dk-config',
+                    {'repository': REPOSITORY, 'pr': None, 'upstream': None},
+                    entries.check_options('dk-config', None), repository=self.repo)
+            self.assertEqual(raised.exception.path, 'proposal.operations[0].resource.path')

@@ -59,11 +59,3 @@ class UncertainInventory(unittest.TestCase):
             fields={key.value:value for key,value in zip(calls[0].args[1].keys,calls[0].args[1].values)}
             self.assertEqual(ast.unparse(fields['scope_fences']),"first['native_handle_scopes']")
             self.assertEqual(ast.unparse(fields['worker_fences']),"first['native_handle_workers']")
-
-    def test_non_BLOB_scope_record_refuses_without_losing_or_publishing_evidence(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            target=Path(temporary)/'actual original injury inventory.json'
-            for raw in (None,'already-decoded',{'invented':'JSON'},bytearray(b'not-original-type')):
-                with self.subTest(type=type(raw).__name__),self.assertRaisesRegex(ValueError,'SQLite BLOB'):
-                    fixed._write_original_injury_inventory(target,{'scope_fences':[{'id':'scope','record':raw}]})
-                self.assertFalse(target.exists())

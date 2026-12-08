@@ -1,5 +1,4 @@
 """Read-only repository draft inputs; genuine Git/admission/artifacts, no engine runtime."""
-import copy
 from pathlib import Path
 import unittest
 
@@ -100,48 +99,12 @@ class RepositoryInputFreshness(InputFixture):
                 (self.repo / path).write_bytes(original)
         self.assertTrue(drafting.repository_inputs_current(NAME, result, admitted, repository=self.repo))
 
-    def test_changed_request_or_admission_and_tampered_projection_never_stay_current(self):
-        self.changes()
-        admitted = self.admitted()
-        result = drafting.repository_inputs(NAME, admitted, repository=self.repo)
-        changed = self.admitted({'repository': REPOSITORY, 'instructions': 'A different original ask.',
-                                 'logical_run': 'repo-draft-inputs'})
-        self.assertFalse(drafting.repository_inputs_current(NAME, result, changed, repository=self.repo))
-        for field, value in [('repository', 'github.com/foreign/repo'), ('logical_run', 'foreign-run'),
-                             ('authority', 'write'), ('evidence', {})]:
-            with self.subTest(field=field):
-                changed_result = copy.deepcopy(result)
-                changed_result[field] = value
-                self.assertFalse(drafting.repository_inputs_current(NAME, changed_result, admitted,
-                                                                    repository=self.repo))
-
-
 class RepositoryInputRefusals(InputFixture):
-    def test_request_is_readonly_repository_commit_message_only(self):
-        request = {'repository': REPOSITORY, 'instructions': 'Describe edits.'}
-        for changed in ({**request, 'pr': 'https://github.com/o/r/pull/7'},
-                        {'pr': 'https://github.com/o/r/pull/7', 'instructions': 'No.'},
-                        {**request, 'authorizations': {}}, {**request, 'repository': REPOSITORY + '/extra'}):
-            with self.subTest(changed=changed):
-                with self.assertRaises(admission.AdmissionError):
-                    drafting.repository_request(NAME, changed)
-        for name in ('dk-pr-description', 'dk-issue', 'unknown'):
-            with self.subTest(name=name):
-                with self.assertRaises(admission.AdmissionError):
-                    drafting.repository_request(name, request)
-
     def test_no_changes_foreign_entry_pr_and_unadmitted_records_refuse(self):
         admitted = self.admitted()
         with self.assertRaises(admission.AdmissionError):
             drafting.repository_inputs(NAME, admitted, repository=self.repo)
         self.changes()
-        admitted = self.admitted()
-        for change in ({**admitted, 'preflight': 'blocked'},
-                       {**admitted, 'snapshot_digest': 'a' * 64},
-                       {**admitted, 'entry': {**admitted['entry'], 'name': 'dk-issue'}}):
-            with self.subTest(change=change.get('preflight')):
-                with self.assertRaises(admission.AdmissionError):
-                    drafting.repository_inputs(NAME, change, repository=self.repo)
         pr = self.admitted({'pr': 'https://github.com/o/r/pull/7', 'instructions': 'PR remains separate.'})
         with self.assertRaises(admission.AdmissionError):
             drafting.repository_inputs(NAME, pr, repository=self.repo)

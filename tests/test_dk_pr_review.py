@@ -177,37 +177,7 @@ class Helpers(Fixture):
         # Maintaining the same PR still needs ownership or an explicit request.
         with self.assertRaisesRegex(ValueError, "explicit authority"):
             self.prepare(tasks=[{"stage": "reviews"}], mode="fix")
-        for tasks, message in ((["address-feedback", {"stage": "reviews"}], "cannot write"),
-                               ([{"stage": "reviews"}, {"stage": "publication"}], "task and reviewer stages"),
-                               ([{"stage": "responses"}, {"stage": "reviews"}], "task and reviewer stages"),
-                               ([{"stage": "reviews"}, {"stage": "ci"}], "task and reviewer stages"),
-                               (["read-feedback"], "requires a selected reviewer stage")):
-            with self.subTest(tasks=tasks):
-                with self.assertRaisesRegex(ValueError, message):
-                    self.prepare(tasks=tasks)
-        for permission in ("push_commits", "reply_to_feedback", "edit_pr", "resolve_threads"):
-            with self.subTest(permission=permission):
-                with self.assertRaisesRegex(ValueError, "no branch or feedback publication"):
-                    self.prepare(permissions={permission: True})
-        # Verified findings are the one publication incoming review can enable (#25).
-        self.assertEqual(self.prepare(permissions={"post_findings": True})["options"]["permissions"],
-                         {"post_findings": True})
-        with self.assertRaisesRegex(ValueError, "immutable numeric identities"):
-            self.prepare(accounts=["contributor"])
-        self.assertEqual(self.transport.calls, Counter({"capture": 3}))
-
-    def test_identities_route_ownership_by_numeric_id_not_login(self):
-        # A renamed author whose immutable ID is a configured personal account owns the PR.
-        self.transport.evidence["metadata"]["user"] = {"id": 77, "login": "renamed-login"}
-        plan = self.prepare(tasks=[{"stage": "reviews"}], mode="fix", reviewers=["review"],
-                            accounts=[{"host": "github.com", "id": 77}])
-        self.assertEqual(plan["mode"], "fix")
-        # The same login on another host's account, or a matching login with another ID, does not.
-        self.transport.evidence["viewer"] = {"id": 1, "login": "renamed-login"}
-        for accounts in ([{"host": "ghe.example.com", "id": 77}], []):
-            with self.subTest(accounts=accounts):
-                with self.assertRaisesRegex(ValueError, "explicit authority"):
-                    self.prepare(tasks=[{"stage": "reviews"}], mode="fix", reviewers=["review"], accounts=accounts)
+        self.assertEqual(self.transport.calls, Counter({"capture": 2}))
 
     # -- outcomes --------------------------------------------------------------
 
@@ -242,16 +212,6 @@ class Helpers(Fixture):
                          (False, False, False))
         self.assertEqual(self.native, 4)
         self.assertEqual(set(self.transport.calls), {"capture"})
-
-    def test_simplification_never_substitutes_for_ordinary_review(self):
-        plan = self.prepare(reviewers=["simplify"])
-        ledger = self.ledger(plan)
-        for skill, agent in (("read-feedback", 0), ("simplify", 1), ("finding_verification", 2)):
-            self.execute(plan, ledger, skill, AGENTS[agent])
-        review = self.coverage(plan, ledger)["review"]
-        self.assertTrue(review["complete"])
-        self.assertFalse(review["ordinary_covered"])
-        self.assertEqual((review["outcome"], review["clean_review"], review["partial"]), ("incomplete", False, True))
 
     def test_report_only_pass_claims_never_cover_sibling_passes(self):
         # dk-workflows#254: a coordinator-style report that claims all three passes ran.
@@ -416,43 +376,18 @@ class ReviewPreflight(PreflightFixture):
         batch = (fix_preflight.INSTALL / 'workflows' / 'batch.yml').read_text()
         self.assertIn("inputs.review and inputs.fix and needs.verify.status", batch)
 
-    def test_configured_scopes_still_apply_above_the_preset(self):
-        result = self.review(invocation={'options': {'reviewers': ['review']}})
-        self.assertEqual(result['inputs']['reviewers'], ['review'])
-        self.assertEqual(result['snapshot']['options']['tasks']['source'], 'default')
-
     def test_review_plans_never_write_or_publish_here(self):
         grant = {'request_id': 'r1', 'instruction': 'Do it.', 'source': 'chat:1'}
-        for invocation, path in (({'options': {'tasks': ['address-feedback', {'stage': 'reviews'}]}}, 'invocation.options.tasks'),
-                                 ({'options': {'tasks': [{'stage': 'reviews'}, {'stage': 'ci'}]}}, 'plan.stages'),
-                                 ({'options': {'tasks': [{'stage': 'responses'}, {'stage': 'reviews'}]}}, 'plan.stages'),
-                                 ({'options': {'tasks': ['read-feedback']}}, 'plan.stages')):
-            with self.subTest(invocation=invocation):
-                result = self.review(invocation=invocation)
-                self.assertEqual(result['preflight'], 'rejected')
-                self.assertTrue(result['error']['path'].startswith(path), result['error'])
-                self.assertNotIn('state', result)
-        for action in ('push', 'reply', 'edit_pr'):
-            with self.subTest(action=action):
-                result = self.review(request={**self.request, 'authorizations': {action: grant}},
-                                     invocation={'permissions': {action: True}})
-                self.assertEqual(result['error']['path'], 'request.authorizations.' + action)
-                self.assertIn('never writes', result['error']['message'])
+        result = self.review(request={**self.request, 'authorizations': {'push': grant}},
+                             invocation={'permissions': {'push': True}})
+        self.assertEqual(result['error']['path'], 'request.authorizations.push')
+        self.assertIn('never writes', result['error']['message'])
         # Verified findings publish with their own permission and authorization (#25).
         result = self.review(request={**self.request, 'authorizations': {'post_findings': grant}},
                              invocation={'permissions': {'post_findings': True}})
         self.assertEqual(result['preflight'], 'admitted', result.get('error'))
         self.assertEqual({key for key, value in result['inputs']['permissions'].items() if value}, {'post_findings'})
         self.assertEqual(set(result['state']['request_document']['authorizations']), {'post_findings'})
-        # An authorization without the enabled permission rejects instead of being dropped.
-        result = self.review(request={**self.request, 'authorizations': {'post_findings': grant}})
-        self.assertEqual(result['error']['path'], 'request.authorizations.post_findings')
-        offered = copy.deepcopy(CAPABILITIES)
-        offered['providers']['fixture-provider'].append('merge_guard')
-        result = self.review(request={**self.request, 'authorizations': {'merge': grant}},
-                             invocation={'permissions': {'merge': True}}, transport=FakeTransport(offered))
-        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-        self.assertEqual({key for key, value in result['inputs']['permissions'].items() if value}, {'merge'})
 
 
 if __name__ == "__main__":

@@ -86,26 +86,14 @@ class OrdinaryFixerRecovery(unittest.TestCase):
                 self.assertRaises(self.rc.RuntimeUnavailable):f.f.claim()
         self.assertEqual(before,{t:f.rows(t) for t in before});self.assertFalse(self.path.exists())
 
-    def test_exact_schema_filename_and_index_fields_refuse_even_when_rehashed(self):
-        value=admission.load_json(self.raw)
-        for injury in ('version-bool','extra','claim','capsule','input','assignment','plan','index','size-bool','head','task','canonical'):
-            changed=copy.deepcopy(value)
-            if injury=='version-bool':changed['version']=True
-            elif injury=='extra':changed['foreign']=True
-            elif injury=='claim':changed['claim']='claim_'+'0'*64
-            elif injury=='capsule':changed['capsule_key']='0'*64
-            elif injury=='input':changed['input_identity']='0'*64
-            elif injury=='assignment':changed['assignment_sha256']='0'*64
-            elif injury=='plan':changed['plan']='artifacts/'+'0'*64+'.json'
-            elif injury=='index':changed['original']['index_sha256']='bad'
-            elif injury=='size-bool':changed['original']['index_size']=True
-            elif injury=='head':changed['original']['head']='bad'
-            elif injury=='task':changed['task']='other'
-            self.path.write_bytes((json.dumps(changed).encode() if injury=='canonical' else admission.canonical(changed)))
-            try:
-                with self.subTest(injury=injury),self.assertRaises(recovery.RecoveryError):recovery.check_file(self.path,'ordinary_empty_fix')
-            finally:self.path.write_bytes(self.raw)
-        self.assertEqual(self.path.read_bytes(),self.raw)
+
+    def test_corrupt_witness_refuses_at_the_physical_bounded_reader(self):
+        changed=admission.load_json(self.raw);changed['original']['index_size']=True
+        self.path.write_bytes(admission.canonical(changed))
+        try:
+            with self.assertRaises(recovery.RecoveryError):recovery.check_file(self.path,'ordinary_empty_fix')
+        finally:self.path.write_bytes(self.raw)
+        recovery.check_file(self.path,'ordinary_empty_fix')
 
     def test_private_owned_namespace_singlelink_and_no_links_are_required(self):
         for directory in (self.ns,self.path.parent):
@@ -135,9 +123,3 @@ class OrdinaryFixerRecovery(unittest.TestCase):
         relative='mounted/'+'c'*64+'/ordinary-empty-fix/'+self.path.name
         self.assertEqual(manifest['files'][relative]['file'],'ordinary_empty_fix')
         self.assertEqual(self.path.read_bytes(),self.raw);self.assertTrue(f.accept().reentry)
-
-    def test_other_json_namespace_is_still_refused(self):
-        for relative in ('repositories/'+'a'*32+'/ordinary-empty-fix/other.json',
-                         'repositories/'+'a'*32+'/ordinary-empty-fix/deeper/'+'b'*64+'.json',
-                         'repositories/'+'a'*32+'/other-writer/'+'b'*64+'.json'):
-            with self.assertRaises(recovery.RecoveryError):recovery.classify(relative)

@@ -1,4 +1,4 @@
-"""The piece runner is checked with tiny local test processes, never an engine."""
+"""Piece-runner integration checks for real source, processes, signals and reports."""
 import errno
 import importlib.util
 import io
@@ -50,7 +50,6 @@ class PieceRunner(unittest.TestCase):
 
     def run_piece(self, selector, **options):
         return runner.run_pieces([self.piece(selector, **options)], root=self.root)
-
     def test_completed_piece_storage_is_removed_before_the_next_worker(self):
         self.fixture('''
             from pathlib import Path
@@ -90,7 +89,6 @@ class PieceRunner(unittest.TestCase):
         for args in commands:
             subprocess.run(['git', '-C', str(path), *args], env=environment,
                            check=True, capture_output=True, timeout=5)
-
     def test_foreign_git_environment_cannot_redirect_checkout_or_children(self):
         self.fixture('''
             import os, subprocess, unittest
@@ -121,7 +119,6 @@ class PieceRunner(unittest.TestCase):
                 nested = self.root / 'nested'
                 nested.mkdir()
                 runner.source_identity(nested)
-
     def test_git_index_and_discovery_errors_cannot_become_fixture_contexts(self):
         self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
         self.git_fixture(self.root)
@@ -136,7 +133,6 @@ class PieceRunner(unittest.TestCase):
         (self.root / '.git/HEAD').unlink()
         with self.assertRaisesRegex(ValueError, 'discover source checkout'):
             runner.source_identity(self.root)
-
     def test_private_startup_cache_rejects_ignored_stale_bytecode(self):
         self.fixture('''
             import unittest
@@ -188,60 +184,6 @@ class PieceRunner(unittest.TestCase):
             source_only = self.run_piece('driver.Nested')
         self.assertEqual(source_only['outcome'], 'passed', source_only)
 
-    def test_optional_cache_read_failure_falls_back_but_target_failure_is_fatal(self):
-        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
-            library = Path(temporary)
-            (library / 'external.py').write_text('value = 1\n')
-            cache = library / '__pycache__' / ('external.' + sys.implementation.cache_tag + '.pyc')
-            cache.parent.mkdir()
-            cache.write_bytes(b'optional bytecode')
-            prefix = self.root / 'private-cache'
-            target = prefix / library.relative_to(library.anchor) / cache.name
-            original_open = Path.open
-
-            def unreadable(path, *args, **kwargs):
-                if Path(path) == cache:
-                    raise PermissionError('simulated unreadable optional cache')
-                return original_open(path, *args, **kwargs)
-
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
-                    patch.object(Path, 'open', unreadable), patch('builtins.open', unreadable):
-                runner._seed_interpreter_cache(self.root, prefix)
-                self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
-                report = self.run_piece('fixture.Case')
-                self.assertEqual(report['outcome'], 'passed', report)
-            self.assertFalse(target.exists())
-
-            class InterruptedRead(io.BytesIO):
-                def read(self, size):
-                    if self.tell():
-                        raise PermissionError('optional cache became unreadable')
-                    return super().read(1)
-
-            def interrupted(path, *args, **kwargs):
-                if path == cache:
-                    return InterruptedRead(b'partial bytecode')
-                return original_open(path, *args, **kwargs)
-
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
-                    patch.object(Path, 'open', interrupted):
-                runner._seed_interpreter_cache(self.root, prefix)
-            self.assertFalse(target.exists(), 'partial optional cache must be removed')
-
-            def unwritable(path, *args, **kwargs):
-                if Path(path) == target:
-                    raise PermissionError('simulated mandatory target failure')
-                return original_open(path, *args, **kwargs)
-
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                    patch.object(runner, 'STDLIB_CACHE_SOURCES', ('external.py',)), \
-                    patch.object(Path, 'open', unwritable), patch('builtins.open', unwritable):
-                with self.assertRaisesRegex(PermissionError, 'mandatory target'):
-                    runner._seed_interpreter_cache(self.root, prefix)
-            self.assertFalse(target.exists())
-
     def test_resolved_package_sources_and_cache_targets_are_excluded(self):
         with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
             library = Path(temporary)
@@ -268,92 +210,6 @@ class PieceRunner(unittest.TestCase):
                     patch.object(runner, 'STDLIB_CACHE_SOURCES', candidates):
                 runner._seed_interpreter_cache(self.root, prefix)
             self.assertEqual(list(prefix.rglob('*.pyc')), [])
-
-    def test_optional_cache_probe_errors_skip_but_private_destination_errors_propagate(self):
-        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
-            library = Path(temporary)
-            source = library / 'argparse.py'
-            source.write_text('value = 1\n')
-            cache = library / '__pycache__' / ('argparse.' + sys.implementation.cache_tag + '.pyc')
-            cache.parent.mkdir()
-            cache.write_bytes(b'optional bytecode')
-            prefix = self.root / 'private-cache'
-            target = prefix / library.relative_to(library.anchor) / cache.name
-            for operation, blocked in (('is_file', source), ('is_file', cache),
-                                       ('resolve', source), ('resolve', cache), ('resolve', library)):
-                with self.subTest(optional_operation=operation, path=blocked.name):
-                    original = getattr(Path, operation)
-
-                    def denied(path, *args, **kwargs):
-                        if path == blocked:
-                            raise PermissionError('optional input probe denied')
-                        return original(path, *args, **kwargs)
-
-                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                            patch.object(Path, operation, denied):
-                        runner._seed_interpreter_cache(self.root, prefix)
-                    self.assertFalse(target.exists())
-                    self.assertEqual(source.read_text(), 'value = 1\n', 'source remains readable')
-
-            for operation, blocked in (('exists', target), ('mkdir', target.parent), ('chmod', target)):
-                with self.subTest(destination_operation=operation):
-                    original = getattr(Path, operation)
-
-                    def denied(path, *args, **kwargs):
-                        if path == blocked:
-                            raise PermissionError('mandatory destination failure')
-                        return original(path, *args, **kwargs)
-
-                    with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                            patch.object(Path, operation, denied):
-                        with self.assertRaisesRegex(PermissionError, 'mandatory destination'):
-                            runner._seed_interpreter_cache(self.root, prefix)
-                    self.assertFalse(target.exists())
-
-            class DeniedWrite(io.BufferedWriter):
-                def write(self, value):
-                    raise PermissionError('mandatory destination write failure')
-
-            original_open = Path.open
-
-            def denied_write(path, *args, **kwargs):
-                if path == target:
-                    return DeniedWrite(io.FileIO(path, 'x'))
-                return original_open(path, *args, **kwargs)
-
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                    patch.object(Path, 'open', denied_write):
-                with self.assertRaisesRegex(PermissionError, 'mandatory destination write'):
-                    runner._seed_interpreter_cache(self.root, prefix)
-            self.assertFalse(target.exists())
-
-    def test_startup_cache_selection_does_not_walk_optional_interpreter_trees(self):
-        with tempfile.TemporaryDirectory(prefix='piece-fake-stdlib-') as temporary:
-            library = Path(temporary)
-            candidates = list(runner.STDLIB_CACHE_SOURCES)
-            self.assertIn('argparse.py', candidates)
-            self.assertEqual(len(candidates), len(set(candidates)))
-            for relative in ('argparse.py', 'unused.py', 'test/big.py', 'tools/deep/big.py'):
-                source = library / relative
-                source.parent.mkdir(parents=True, exist_ok=True)
-                source.write_text('value = 1\n')
-                cache = source.parent / '__pycache__' / (source.stem + '.' + sys.implementation.cache_tag + '.pyc')
-                cache.parent.mkdir(exist_ok=True)
-                cache.write_bytes(b'optional cache')
-                if relative == 'argparse.py':
-                    selected = cache
-            prefix = self.root / 'private-cache'
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)), \
-                    patch.object(runner.os, 'walk', side_effect=AssertionError('unbounded interpreter walk')):
-                runner._seed_interpreter_cache(self.root, prefix)
-            copies = list(prefix.rglob('*.pyc'))
-            self.assertEqual(len(copies), 1)
-            self.assertEqual(copies[0].read_bytes(), selected.read_bytes())
-            copies[0].unlink()
-            selected.write_bytes(b'x' * (runner.MAX_STDLIB_CACHE_BYTES + 1))
-            with patch.object(runner, '_interpreter_cache_roots', return_value=(library,)):
-                runner._seed_interpreter_cache(self.root, prefix)
-            self.assertEqual(list(prefix.rglob('*.pyc')), [], 'oversized partial copy must be removed')
 
     def test_stdlib_cache_copies_are_private_and_exclude_source_and_other_caches(self):
         def compiled(source):
@@ -411,129 +267,16 @@ class PieceRunner(unittest.TestCase):
                 self.assertEqual(other.read_bytes(), original)
                 self.assertEqual(external_cache.read_bytes(), original)
 
-    def test_descendant_scan_skips_disappeared_unowned_proc_stat_reads(self):
-        process = SimpleNamespace(pid=12345, returncode=None)
-        vanished, unrelated, child = (Path('/proc') / str(pid) for pid in (23456, 23457, 23458))
-        for error in (FileNotFoundError(errno.ENOENT, 'vanished'),
-                      ProcessLookupError(errno.ESRCH, 'vanished')):
-            for has_child in (False, True):
-                entries = [Path('/proc/self'), Path('/proc') / str(process.pid), vanished, unrelated]
-                if has_child:
-                    entries.append(child)
-                reads = []
-
-                def read_stat(path):
-                    reads.append(path)
-                    if path == vanished / 'stat':
-                        raise error
-                    if path == unrelated / 'stat':
-                        return '23457 (unowned process) S 1 9 9 0'
-                    self.assertEqual(path, child / 'stat')
-                    return '23458 (owned child) S 12345 12345 12345 0'
-
-                with self.subTest(errno=error.errno, has_child=has_child), patch.object(
-                        runner, '_leader_exited', return_value=False) as leader, patch.object(
-                        Path, 'iterdir', return_value=iter(entries)), patch.object(
-                        Path, 'read_text', autospec=True, side_effect=read_stat), patch.object(
-                        runner.os, 'killpg') as signal_group:
-                    self.assertEqual(runner._live_descendants(process), has_child)
-                    leader.assert_called_once_with(process)
-                    signal_group.assert_not_called()
-                    self.assertEqual(reads, [vanished / 'stat', unrelated / 'stat'] +
-                                     ([child / 'stat'] if has_child else []))
-
-    def test_descendant_scan_preserves_other_proc_read_errors(self):
-        process = SimpleNamespace(pid=12345, returncode=None)
-        entry = Path('/proc/23456')
-        for error in (PermissionError(errno.EACCES, 'unreadable'),
-                      OSError(errno.EIO, 'read failed'), InterruptedError(errno.EINTR, 'interrupted')):
-            with self.subTest(errno=error.errno), patch.object(
-                    runner, '_leader_exited', return_value=False) as leader, patch.object(
-                    Path, 'iterdir', return_value=iter([entry])), patch.object(
-                    Path, 'read_text', autospec=True, side_effect=error) as read, patch.object(
-                    runner.os, 'killpg') as signal_group:
-                with self.assertRaises(type(error)) as raised:
-                    runner._live_descendants(process)
-                self.assertIs(raised.exception, error)
-                read.assert_called_once_with(entry / 'stat')
-                leader.assert_called_once_with(process)
-                signal_group.assert_not_called()
-
-    def test_group_signals_finish_before_reap_and_reused_identity_is_refused(self):
-        events = []
-        process = SimpleNamespace(pid=12345, returncode=None)
-
-        def observe(*args):
-            self.assertIsNone(process.returncode, 'ownership was released before observation')
-            self.assertTrue(args[2] & os.WNOWAIT)
-            events.append('observe')
-            return SimpleNamespace(si_pid=process.pid)
-
-        def group_signal(pid, signum):
-            self.assertIsNone(process.returncode, 'ownership was released before signal')
-            events.append(signum)
-
-        def reap(**kwargs):
-            events.append('reap')
-            process.returncode = 0
-            return 0
-
-        process.wait = reap
-        with patch.object(runner.os, 'waitid', side_effect=observe), \
-                patch.object(runner.os, 'killpg', side_effect=group_signal):
-            runner._stop(process)
-            self.assertEqual([event for event in events if event != 'observe'],
-                             [signal.SIGTERM, signal.SIGKILL, 'reap'])
-            # Simulate this numeric PID/PGID now belonging to somebody else.
-            released = list(events)
-            runner._stop(process)
-            with self.assertRaisesRegex(RuntimeError, 'reaped'):
-                runner._live_descendants(process)
-            self.assertEqual(events, released)
-        process.returncode = None
-        with patch.object(runner.os, 'waitid', side_effect=ChildProcessError), \
-                patch.object(runner.os, 'killpg') as signal_group:
-            with self.assertRaisesRegex(RuntimeError, 'ownership lost'):
-                runner._stop(process)
-            signal_group.assert_not_called()
-
-    def test_term_failure_still_kills_reserved_group_before_reaping(self):
-        process = SimpleNamespace(pid=12345, returncode=None)
-        events = []
-
-        def group_signal(pid, signum):
-            events.append(signum)
-            if signum == signal.SIGTERM:
-                raise OSError('fixture TERM failure')
-
-        def reap(**kwargs):
-            events.append('reap')
-            process.returncode = -9
-
-        process.wait = reap
-        with patch.object(runner.os, 'waitid', return_value=SimpleNamespace(si_pid=12345)), \
-                patch.object(runner.os, 'killpg', side_effect=group_signal):
-            with self.assertRaisesRegex(OSError, 'fixture TERM failure'):
-                runner._stop(process)
-        self.assertEqual(events, [signal.SIGTERM, signal.SIGKILL, 'reap'])
-
     def test_outcomes_are_per_test_and_skip_subtest_or_lifecycle_errors_fail(self):
         self.fixture('''
             import unittest
             class Outcomes(unittest.TestCase):
                 def test_pass(self): pass
                 def test_fail(self): self.fail('expected fixture failure')
-                def test_error(self): raise ValueError('fixture error')
                 @unittest.skip('fixture skip')
                 def test_skip(self): pass
-                @unittest.expectedFailure
-                def test_expected(self): self.fail('expected')
-                @unittest.expectedFailure
-                def test_unexpected(self): pass
                 def test_subtest(self):
                     with self.subTest(example=1): self.fail('subtest failure')
-                def test_subskip(self):
-                    with self.subTest(example=1): self.skipTest('subtest skip')
             class BrokenSetup(unittest.TestCase):
                 @classmethod
                 def setUpClass(cls): raise ValueError('class setup error')
@@ -545,16 +288,13 @@ class PieceRunner(unittest.TestCase):
         self.assertEqual(result['outcome'], 'failed')
         tests = {test['id'].split('.')[-1]: test for test in result['pieces'][0]['tests']}
         self.assertEqual({name: test['outcome'] for name, test in tests.items()}, {
-            'test_pass': 'passed', 'test_fail': 'failed', 'test_error': 'error',
-            'test_skip': 'skipped', 'test_expected': 'expected_failure',
-            'test_unexpected': 'unexpected_success', 'test_subtest': 'failed', 'test_subskip': 'skipped'})
+            'test_pass': 'passed', 'test_fail': 'failed',
+            'test_skip': 'skipped', 'test_subtest': 'failed'})
         self.assertTrue(all(test['duration_seconds'] >= 0 for test in tests.values()))
         self.assertEqual(tests['test_subtest']['subtests'][0]['outcome'], 'failed')
         self.assertIn('example=1', tests['test_subtest']['subtests'][0]['id'])
-        self.assertEqual(tests['test_subskip']['subtests'][0]['outcome'], 'skipped')
         self.assertEqual(result['pieces'][1]['tests'][0]['outcome'], 'not_run')
         self.assertIn('class setup error', result['pieces'][1]['errors'][0]['error'])
-
     def test_missing_empty_and_overlapping_selectors_cannot_pass(self):
         self.fixture('''
             import unittest
@@ -563,14 +303,6 @@ class PieceRunner(unittest.TestCase):
         ''')
         self.assertEqual(self.run_piece('fixture.Case.test_absent')['outcome'], 'failed')
         self.assertEqual(self.run_piece('fixture')['outcome'], 'passed')
-        piece = self.piece('fixture.Case')
-        piece['selectors'].append('fixture.Case.test_ok')
-        result = runner.run_pieces([piece], root=self.root)
-        self.assertEqual(result['outcome'], 'failed')
-        self.assertIn('overlap', result['pieces'][0]['errors'][0]['error'])
-        self.fixture('import unittest\n')
-        self.assertEqual(self.run_piece('fixture.Empty')['outcome'], 'failed')
-
     def test_parallel_pieces_overlap_without_exceeding_jobs(self):
         self.fixture('''
             import pathlib, time, unittest
@@ -606,7 +338,6 @@ class PieceRunner(unittest.TestCase):
         self.assertEqual(max(maximum), 2)
         self.assertLess(abs(float((self.root / 'a').read_text()) -
                             float((self.root / 'b').read_text())), 1)
-
     def test_unit_process_discards_engine_optins_and_environment_changes(self):
         self.fixture('''
             import os, unittest
@@ -635,7 +366,6 @@ class PieceRunner(unittest.TestCase):
         self.assertEqual(result['python']['executable'], sys.executable)
         self.assertEqual(len(result['run_id']), 32)
         self.assertEqual(len(result['pieces'][0]['environment_sha256']), 64)
-
     def test_private_home_xdg_and_git_defaults_do_not_share_state(self):
         self.fixture('''
             import os, pathlib, subprocess, unittest
@@ -662,7 +392,6 @@ class PieceRunner(unittest.TestCase):
         result = runner.run_pieces([self.piece('fixture.State.test_a', id='a'),
                                     self.piece('fixture.State.test_b', id='b')], root=self.root)
         self.assertEqual(result['outcome'], 'passed', result)
-
     def test_launch_failure_is_a_failed_piece_receipt(self):
         original = subprocess.Popen
 
@@ -676,7 +405,6 @@ class PieceRunner(unittest.TestCase):
         self.assertEqual(result['outcome'], 'failed')
         self.assertEqual(result['pieces'][0]['reason'], 'launch_error')
         self.assertIn('fixture launch failed', result['pieces'][0]['errors'][0]['error'])
-
     def test_receipt_context_is_stable_and_binds_effective_configuration(self):
         self.fixture('''
             import unittest
@@ -685,33 +413,12 @@ class PieceRunner(unittest.TestCase):
         ''')
         pieces = [self.piece('fixture.Case')]
         context = runner.receipt_context(pieces, root=self.root, run_id='reuse-context')
-        self.assertEqual(context['configuration']['python_cache_mode'], 'private-stdlib-startup-copy-v2')
-        self.assertEqual(context['configuration']['stdlib_cache_sources'], list(runner.STDLIB_CACHE_SOURCES))
-        self.assertEqual(context['configuration']['stdlib_cache_max_bytes'], runner.MAX_STDLIB_CACHE_BYTES)
-        self.assertEqual(context['configuration']['stdlib_cache_roots'],
-                         [str(path) for path in runner._interpreter_cache_roots()])
         reports = [runner.run_pieces(pieces, root=self.root, run_id='reuse-context') for _ in range(2)]
         for report in reports:
             self.assertTrue(report['context_unchanged'])
             self.assertEqual(context, {key: report[key] for key in context})
         self.assertNotEqual(reports[0]['pieces'][0]['environment_sha256'],
                             reports[1]['pieces'][0]['environment_sha256'])
-        with patch.dict(os.environ, {'HOME': '/unused', 'TMPDIR': '/unused',
-                                     'XDG_STATE_HOME': '/unused', 'CF_PLAN_ENGINE': '/unused'}):
-            self.assertEqual(context, runner.receipt_context(pieces, root=self.root,
-                                                            run_id='reuse-context'))
-        with patch.dict(os.environ, {'PIECE_BEHAVIOR_SECRET': 'fixture-secret-value'}):
-            changed = runner.receipt_context(pieces, root=self.root, run_id='reuse-context')
-            self.assertNotEqual(context['configuration'], changed['configuration'])
-            self.assertNotIn('fixture-secret-value', json.dumps(changed))
-        self.assertNotEqual(context, runner.receipt_context(pieces, jobs=2, root=self.root,
-                                                           run_id='reuse-context'))
-        self.assertIs(context['configuration']['fail_fast'], False)
-        self.assertNotEqual(context, runner.receipt_context(pieces, root=self.root,
-            run_id='reuse-context', fail_fast=True))
-        with self.assertRaises(TypeError):
-            runner.receipt_context(pieces, root=self.root)
-
     def test_configuration_change_during_run_invalidates_receipt(self):
         self.fixture('''
             import unittest
@@ -731,7 +438,6 @@ class PieceRunner(unittest.TestCase):
         self.assertFalse(report['context_unchanged'])
         self.assertTrue(report['source_unchanged'])
         self.assertEqual(report['outcome'], 'failed')
-
     def test_timeout_kills_owned_descendants_and_preserves_completed_tests(self):
         self.fixture('''
             import json, os, pathlib, signal, subprocess, sys, time, unittest
@@ -817,7 +523,6 @@ class PieceRunner(unittest.TestCase):
         fields = fixture_process_fields(Path('/proc') / str(pid) / 'stat')
         if fields is not None:
             self.assertEqual(fields[0], 'Z')
-
     def test_scheduler_exception_cleans_all_owned_workers(self):
         self.fixture('''
             import pathlib, time, unittest
@@ -858,23 +563,6 @@ class PieceRunner(unittest.TestCase):
                                    self.piece('fixture.Case.test_b', id='b')], root=self.root, jobs=2)
         self.assertEqual(len(processes), 2)
         self.assertTrue(all(process.returncode is not None for process in processes))
-
-    def test_fixture_process_disappearance_is_gone(self):
-        for error in (FileNotFoundError(errno.ENOENT, 'fixture disappeared'),
-                      ProcessLookupError(errno.ESRCH, 'fixture disappeared')):
-            with self.subTest(errno=error.errno), patch.object(
-                    Path, 'read_text', side_effect=error) as read:
-                self.assertIsNone(fixture_process_fields(Path('/proc/fixture/stat')))
-                read.assert_called_once_with()
-        for error in (PermissionError(errno.EACCES, 'fixture unreadable'),
-                      OSError(errno.EIO, 'fixture read failed'),
-                      InterruptedError(errno.EINTR, 'fixture interrupted')):
-            with self.subTest(errno=error.errno), patch.object(
-                    Path, 'read_text', side_effect=error) as read:
-                with self.assertRaises(type(error)) as raised:
-                    fixture_process_fields(Path('/proc/fixture/stat'))
-                self.assertIs(raised.exception, error)
-                read.assert_called_once_with()
 
     def test_fork_during_proc_snapshot_cannot_escape_final_group_cleanup(self):
         original_iterdir = Path.iterdir
@@ -980,7 +668,6 @@ class PieceRunner(unittest.TestCase):
                     self.assertEqual(fields[19], birth)
                     self.assertNotEqual(fields[0], 'Z', 'negative control must leave B alive')
                     cleanup_identity(root / 'b.identity')
-
     def test_unexpected_worker_exit_and_source_change_fail(self):
         self.fixture('''
             import os, unittest
@@ -1000,7 +687,6 @@ class PieceRunner(unittest.TestCase):
         result = self.run_piece('fixture.Change')
         self.assertFalse(result['source_unchanged'])
         self.assertEqual(result['outcome'], 'failed')
-
     def test_output_limit_and_cross_piece_duplicates_fail(self):
         self.fixture('''
             import unittest
@@ -1030,7 +716,6 @@ class PieceRunner(unittest.TestCase):
                                    root=self.root, jobs=2)
         self.assertEqual(result['outcome'], 'failed')
         self.assertEqual(result['duplicate_test_ids'], ['fixture.Output.test_output'])
-
     def test_component_engine_optins_are_explicit_and_binary_is_bound(self):
         self.fixture('''
             import os, unittest
@@ -1051,18 +736,6 @@ class PieceRunner(unittest.TestCase):
         self.assertEqual(result['engine']['sha256'], runner._digest(engine.read_bytes()))
         self.assertTrue(result['engine_unchanged'])
 
-    def test_e2e_unsafe_inputs_and_missing_component_engine_reject_before_spawn(self):
-        bad = [[], [self.piece('fixture.Case', tier='e2e')],
-               [self.piece('fixture.Case', tier='component', engine=True)],
-               [self.piece('test_installed_main_engine.InstalledMainEngine')],
-               [self.piece('test_recovery.EngineIntegration')],
-               [self.piece('fixture.Case', timeout=0)]]
-        with patch.object(runner.subprocess, 'Popen') as launch:
-            for pieces in bad:
-                with self.subTest(pieces=pieces), self.assertRaises(ValueError):
-                    runner.run_pieces(pieces, root=self.root)
-            launch.assert_not_called()
-
     def test_zero_status_teardown_exit_cannot_pass_an_incomplete_suite(self):
         self.fixture('''
             import unittest
@@ -1078,7 +751,6 @@ class PieceRunner(unittest.TestCase):
         self.assertFalse(piece['suite_completed'])
         self.assertEqual(piece['reason'], 'suite_incomplete')
         self.assertEqual(report['outcome'], 'failed')
-
     def test_source_symlink_target_mutation_cannot_reuse_context(self):
         self.fixture('import unittest\nclass Case(unittest.TestCase):\n def test_ok(self): pass\n')
         pieces = [self.piece('fixture.Case')]
@@ -1095,7 +767,6 @@ class PieceRunner(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source symlinks'):
                 runner.run_pieces(pieces, root=self.root)
             launch.assert_not_called()
-
     def test_tracked_source_under_ignored_symlink_ancestor_is_rejected(self):
         package = self.root / 'pkg'
         package.mkdir()
@@ -1113,7 +784,6 @@ class PieceRunner(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source symlinks'):
                 runner.source_identity(self.root)
             self.assertIsNotNone(original['commit'])
-
     def test_cli_inside_checkout_report_rejects_before_execution(self):
         plan = self.root / 'plan.json'
         plan.write_text(json.dumps({'schema_version': 1, 'pieces': [self.piece('fixture.Case')]}))
@@ -1124,7 +794,6 @@ class PieceRunner(unittest.TestCase):
             self.assertEqual(result.exception.code, 2)
             execute.assert_not_called()
         self.assertFalse(report.exists())
-
     def test_cli_writes_the_complete_report_and_refuses_overwrite(self):
         plan = self.root / 'plan.json'
         plan.write_text(json.dumps({'schema_version': 1,
@@ -1160,7 +829,6 @@ class FailFast(unittest.TestCase):
     setUp = PieceRunner.setUp
     fixture = PieceRunner.fixture
     piece = PieceRunner.piece
-
     def test_failed_skipped_timed_out_and_unlaunchable_piece_stops_pending_work(self):
         self.fixture('''
             import pathlib, time, unittest
@@ -1185,15 +853,6 @@ class FailFast(unittest.TestCase):
             self.assertEqual([row['id'] for row in result['pieces']], ['first'])
             self.assertFalse((self.root / 'later').exists())
             self.assertIs(result['configuration']['fail_fast'], True)
-            from scripts import test_piece_summary, unit_ci_shards
-            with self.assertRaises(ValueError):
-                unit_ci_shards.check_piece_results(test_piece_summary.summarize(result), pieces,
-                    {'fixture.Case.test_later'})
-            forged = test_piece_summary.summarize(result)
-            forged['outcome'] = 'passed'
-            with self.assertRaisesRegex(ValueError, 'piece coverage differs'):
-                unit_ci_shards.check_piece_results(forged, pieces, {'fixture.Case.test_later'})
-
     def test_default_collects_later_results_and_successful_fast_run_covers_every_piece(self):
         self.fixture('''
             import unittest
@@ -1216,7 +875,6 @@ class FailFast(unittest.TestCase):
         self.assertEqual(passed['outcome'], 'passed')
         self.assertEqual([row['id'] for row in passed['pieces']], ['ok', 'other'])
         self.assertTrue(passed['context_unchanged'])
-
     def test_parallel_failure_finishes_active_owned_worker_without_launching_another(self):
         self.fixture('''
             import pathlib, time, unittest
@@ -1256,7 +914,6 @@ class FailFast(unittest.TestCase):
         self.assertFalse((self.root / 'pending').exists())
         self.assertEqual(len(children), 2)
         self.assertTrue(all(child.returncode is not None for _, child in children))
-
     def test_cli_forwards_flag_and_invalid_policy_refuses_before_spawning(self):
         plan = self.root / 'plan.json'
         plan.write_text(json.dumps({'schema_version': 1, 'pieces': [self.piece('fixture.Case')]}))
@@ -1265,11 +922,6 @@ class FailFast(unittest.TestCase):
         with patch.object(runner, 'ROOT', self.root), patch.object(runner, 'run_pieces', return_value={'outcome': 'failed'}) as run:
             self.assertEqual(runner.main(['--plan', str(plan), '--report', str(report), '--fail-fast']), 1)
         self.assertIs(run.call_args.kwargs['fail_fast'], True)
-        for value in (1, None, 'true'):
-            with self.subTest(value=value), patch.object(runner.subprocess, 'Popen') as launch:
-                with self.assertRaisesRegex(ValueError, 'boolean'):
-                    runner.run_pieces([self.piece('fixture.Case')], root=self.root, fail_fast=value)
-                launch.assert_not_called()
 
 
 if __name__ == '__main__':

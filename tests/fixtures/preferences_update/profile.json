@@ -1,33 +1,5 @@
 {
-  "version": 1,
-  "kind": "preferences-exact-id-update-e613-v1",
-  "engine_commit": "e6130f84ef893bff105eed467641ff18b46e50af",
-  "engine_source_fingerprint": "dd287d8f114b29f004fe0724ca7c51f67b7b697adfdbd83dd067345d05f82127",
-  "source_files": {
-    "tests/preferences_update_component.py": "f5317d56a5e2705641da5c3dc4f078869794f747c1d00c72946aed196fa9246a",
-    "tests/test_preferences_update_source.py": "a24f3a62ca1508598cae2907b9c13afdc5b825f1161f33acb357b6c0b2c1e095",
-    "tests/test_preferences_update_engine.py": "16d06950626c4edbca7d8155df5c45a7d6611a1d591f0cc46131ed11618dd67a",
-    "tests/test_installed_preferences_engine.py": "ad102c54444ff85f9913b8de459f9151809070b112ee3fff2b4cd401818b0a3e",
-    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
-    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
-    "tests/test_installed_dispatch_engine.py": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
-    "cf_workflows/runtime_package.py": "053e16835d37de3623e7bf700f08a60150ed3d40baa446ea6312abf36b1ecb7e",
-    "cf_workflows/installed_configuration.py": "1c8f40450d175adabe349437b3e2b32f8c5ae27b553f1495c689f52fae904ebb",
-    "cf_workflows/configuration.py": "fcb2e3d259a2aba3a9ae9b6e02e7d7f51bfb11aa6cd3f8f66e0936d43147e1fd",
-    "cf_workflows/writes.py": "ba634141b5c1fd43bd3533dde68bcf1b76e28585c352c73aff2ec334189d5669",
-    "cf_workflows/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
-    "cf_workflows/installed_semantics.py": "b7c50a4cdde5831cb9ccf7cba8074d8554ad63a3b9c6b05a0c77bc513f9f3e24",
-    "cf_workflows/workflows/dk-pr-fix/closure.json": "29003533c93009e405e8ddb525fb5d1d51d5e332654d7213bf994f8e02ca22f6"
-  },
   "artifacts": {
-    "six_tuple": {
-      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/six-artifact-tuple.json",
-      "sha256": "064694ec4908904e8e325421f0f42f5018698a64b489bd1571421bf2e95e6bc6"
-    },
-    "tuple": {
-      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/tuple.json",
-      "sha256": "36f2de9611eb7c45f341cb04962621409b6d37a4388911e3adda8e7f0be2faa8"
-    },
     "cli": {
       "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/build/bin/agent-workflow",
       "sha256": "a0ab723a62f5994bfc6251d17cbd8ed63585e8a6bdcf7e829a330c94b0302d3e"
@@ -39,19 +11,47 @@
     "root_verification": {
       "path": "/tmp/cf-closeout-e613-six-output-root-verification-20261206.json",
       "sha256": "622bfbe83a309059d62541bb954899105db2739b87e609f009587719eae30d64"
+    },
+    "six_tuple": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/six-artifact-tuple.json",
+      "sha256": "064694ec4908904e8e325421f0f42f5018698a64b489bd1571421bf2e95e6bc6"
+    },
+    "tuple": {
+      "path": "/extra/dkropachev/tmp/cf-engine-prepared-components-six-build-proposal-20261206/tuple.json",
+      "sha256": "36f2de9611eb7c45f341cb04962621409b6d37a4388911e3adda8e7f0be2faa8"
     }
   },
   "bounds": {
     "catalog": 900,
-    "local_alarm": 300,
-    "initial_observation": 90,
-    "settle": 120,
-    "readiness": 30,
     "command": 30,
     "dispatch": 60,
+    "initial_observation": 90,
+    "local_alarm": 300,
     "plugin_build": 60,
+    "readiness": 30,
+    "settle": 120,
     "shutdown": 30
   },
+  "engine_commit": "e6130f84ef893bff105eed467641ff18b46e50af",
+  "engine_source_fingerprint": "dd287d8f114b29f004fe0724ca7c51f67b7b697adfdbd83dd067345d05f82127",
+  "kind": "preferences-exact-id-update-e613-v1",
+  "release_qualified": false,
   "runtime_approved": false,
-  "release_qualified": false
+  "source_files": {
+    "cf_workflows/configuration.py": "fcb2e3d259a2aba3a9ae9b6e02e7d7f51bfb11aa6cd3f8f66e0936d43147e1fd",
+    "cf_workflows/installed_configuration.py": "1c8f40450d175adabe349437b3e2b32f8c5ae27b553f1495c689f52fae904ebb",
+    "cf_workflows/installed_semantics.py": "b7c50a4cdde5831cb9ccf7cba8074d8554ad63a3b9c6b05a0c77bc513f9f3e24",
+    "cf_workflows/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
+    "cf_workflows/runtime_package.py": "053e16835d37de3623e7bf700f08a60150ed3d40baa446ea6312abf36b1ecb7e",
+    "cf_workflows/workflows/dk-pr-fix/closure.json": "29003533c93009e405e8ddb525fb5d1d51d5e332654d7213bf994f8e02ca22f6",
+    "cf_workflows/writes.py": "ba634141b5c1fd43bd3533dde68bcf1b76e28585c352c73aff2ec334189d5669",
+    "tests/preferences_update_component.py": "f5317d56a5e2705641da5c3dc4f078869794f747c1d00c72946aed196fa9246a",
+    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
+    "tests/test_installed_dispatch_engine.py": "066ea0b65334c18ed82d68d74819029652d3f33b0f4ef0cc615e5b701e96d320",
+    "tests/test_installed_preferences_engine.py": "ad102c54444ff85f9913b8de459f9151809070b112ee3fff2b4cd401818b0a3e",
+    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
+    "tests/test_preferences_update_engine.py": "16d06950626c4edbca7d8155df5c45a7d6611a1d591f0cc46131ed11618dd67a",
+    "tests/test_preferences_update_source.py": "a04908b25e9f4532a089aba2ba589a3e54c134969f4510a4ed431f34b240da65"
+  },
+  "version": 1
 }

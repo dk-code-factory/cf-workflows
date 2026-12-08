@@ -17,7 +17,6 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
-from types import SimpleNamespace
 import sys
 import unittest
 
@@ -256,70 +255,14 @@ class EngineBound(Binding):
         self.assertEqual(result['report']['outcome']['saved'], [])
         self.nothing_saved()
 
-    def test_unsupported_provider_blocks_before_native_dispatch(self):
-        self.deployment['agents']['codex']['provider'] = 'fixture-provider'
-        result = self.onboard(Port([onboarding], receipt=True, provider='fixture-provider'))
-        self.assertEqual((result['status'], result['error']['path']), ('blocked', 'session'), result)
-        self.assertEqual(self.port.runs, [])
-        self.nothing_saved()
 
-    def test_broad_malformed_and_foreign_controller_policies_cannot_authorize_reports_or_writes(self):
-        changes = [lambda value: value.clear(),
-                   lambda value: value.update(agent='foreign-agent'),
-                   lambda value: value.update(invocation_id=''),
-                   lambda value: value.update(task_attempt_id=''),
-                   lambda value: value.update(session_fingerprint='invalid'),
-                   lambda value: value.update(formatting_tool=False),
-                   lambda value: value['grant'].update(profile='unknown'),
-                   lambda value: value['grant'].update(profile='fixture-local-claude-read-only-v1'),
-                   lambda value: value['grant'].update(provider='codex-app-server'),
-                   lambda value: value['grant'].update(native_tools=['Read']),
-                   lambda value: value['grant'].update(native_tools=['Bash'])]
-        for number, mutate in enumerate(changes):
-            with self.subTest(case=number):
-                result = self.onboard(Port([onboarding], receipt=True, policy_change=mutate))
-                self.assertEqual(result['status'], 'blocked', result)
-                self.assertTrue(result['error']['path'].startswith('session.observation.tool_policy'), result)
-                self.assertEqual(len(self.port.sessions()), 1)
-                self.nothing_saved()
+    def test_invalid_controller_policy_blocks_the_host_configuration_write(self):
         result = self.configure(Port([change(*ENABLE)], receipt=True,
-                                     policy_change=lambda value: value['grant'].update(native_tools=['Read'])))
+            policy_change=lambda value: value['grant'].update(native_tools=['Read'])))
         self.assertEqual(result['status'], 'blocked', result)
+        self.assertTrue(result['error']['path'].startswith('session.observation.tool_policy'))
         self.assertFalse(self.paths['configuration'].exists())
-
-    def test_business_output_and_hypothetical_operations_cannot_attest_controller_policy(self):
-        for body in (lambda task: {**onboarding(task), 'tool_policy': policy_receipt()}, onboarding):
-            with self.subTest(body=body):
-                port = Port([body])
-                original = port.run
-                def spoof(workflow, inputs, key):
-                    result = original(workflow, inputs, key)
-                    result['outputs'][inputs['input']['assignment']['mode']]['operations'] = []
-                    return result
-                port.run = spoof
-                result = self.onboard(port)
-                self.assertEqual((result['status'], result['error']['path']),
-                                 ('blocked', 'session.observation.operations'), result)
-                self.nothing_saved()
-
-    def test_generic_policy_receipt_rejects_contradictory_observed_operations(self):
-        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
-                                     repository=self.repo, transport=self.transport(Port()))
-        task = configuration.assignment(admitted, mode='explain', claim='claim-1', context={}, readable={})
-        observation = {'session_id': 'agent-ref-1', 'agent': task['agent'], 'role': task['role'],
-                       'definition_sha256': task['definition_sha256'], 'skills_loaded': [],
-                       'operations': None, 'claim': task['claim'], 'tool_policy': policy_receipt()}
-        raw = {'result_ref': 'native-1', 'output': {}, 'observation': observation}
-        for operations in (None, []):
-            observation['operations'] = operations
-            self.assertEqual(configuration.run_session(SimpleNamespace(native_session=lambda task: raw), task),
-                             ('native-1', 'agent-ref-1', {}))
-        for operations in ([{'kind': 'read', 'target': 'repository:AGENTS.md'}],
-                           [{'kind': 'command', 'target': 'make'}], {}):
-            observation['operations'] = operations
-            with self.subTest(operations=operations):
-                with self.assertRaisesRegex(configuration.Blocked, 'contradicts'):
-                    configuration.run_session(SimpleNamespace(native_session=lambda task: raw), task)
+        self.assertEqual(len(self.port.sessions()), 1)
 
     def test_policy_definition_is_fixed_without_changing_the_writable_leaf(self):
         admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
@@ -337,16 +280,6 @@ class EngineBound(Binding):
             self.assertEqual(port.runs, [])
             self.assertEqual((root / configuration_binding.ADMITTED_DEFINITION).read_bytes(), original_leaf)
 
-    def test_retained_reference_binds_original_policy_attempt(self):
-        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
-                                     repository=self.repo, transport=self.transport(Port()))
-        task = configuration.assignment(admitted, mode='change', claim='claim-1', context={}, readable={})
-        step = {'agent': 'agent-ref-1', 'provider': task['provider'], 'structured': change(*ENABLE)(task),
-                'tool_policy': policy_receipt()}
-        outcome = {'run_id': 'run-1', 'status': 'succeeded', 'outputs': {'change': step}}
-        first = configuration_binding.session(task, outcome)['result_ref']
-        step['tool_policy']['task_attempt_id'] = 'another-original-attempt'
-        self.assertNotEqual(configuration_binding.session(task, outcome)['result_ref'], first)
 
     def test_saved_change_runs_one_session_and_writes_once_on_the_host(self):
         result = self.configure(Port([change(*ENABLE)], receipt=True))
@@ -455,61 +388,6 @@ class EngineBound(Binding):
         self.assertEqual(repeated['status'], 'applied', repeated)
         self.assertEqual(repeated['write']['intent_id'], applied['write']['intent_id'])
         self.assertEqual(self.port.runs, [])
-
-    def test_model_control_is_the_step_model_and_must_be_reported(self):
-        controls = {'model': 'gpt-5.1-codex'}
-        reported = self.onboard(Port([onboarding], receipt=True, model='gpt-5.1-codex'), controls=controls)
-        self.assertEqual(reported['status'], 'complete', reported)
-        self.assertEqual(self.port.runs[0]['inputs']['model'], 'gpt-5.1-codex')
-        for name, model in (('unreported', None), ('another model', 'gpt-5')):
-            with self.subTest(name):
-                result = self.onboard(Port([onboarding], receipt=True, model=model), controls=controls)
-                self.assertEqual((result['status'], result['error']['path']), ('blocked', 'session'), result)
-        # A per-run reasoning effort has no engine parameter: it blocks before any run.
-        effort = self.onboard(Port([onboarding], receipt=True), controls={'reasoning_effort': 'high'})
-        self.assertEqual((effort['status'], effort['admission']['error']['path']), ('rejected', 'controls.reasoning_effort'))
-        self.assertEqual(self.port.runs, [])
-        self.nothing_saved()
-
-    def test_definition_mode_mailbox_provider_and_output_checks_block(self):
-        admitted = entries.preflight('dk-config', request=self.request('Explain.'), deployment=self.deployment,
-                                     repository=self.repo, transport=self.transport(Port()))
-        task = configuration.assignment(admitted, mode='change', claim='claim-1', context={}, readable={})
-        binding = configuration_binding
-        self.assertEqual(task['definition_sha256'],
-                         hashlib.sha256((INSTALL / binding.ADMITTED_DEFINITION).read_bytes()).hexdigest())
-        cases = [
-            ('another definition', {**task, 'definition_sha256': '0' * 64}, 'leaf definition differs'),
-            ('another role', {**task, 'role': 'fixer'}, 'leaf role only'),
-            ('mode outside the entry', {**task, 'skill': 'cf-workflows:dk-preferences', 'mode': 'explain'},
-             'no installed configuration workflow'),
-            ('unknown entry', {**task, 'skill': 'cf-workflows:dk-pr-fix'}, 'no installed configuration workflow'),
-            ('oversized input', {**task, 'context': {'blob': 'x' * validator_binding.MAILBOX}}, 'mailbox'),
-            ('reasoning effort', {**task, 'native': {'reasoning_effort': 'low'}}, 'reasoning effort'),
-        ]
-        for name, changed, message in cases:
-            with self.subTest(name):
-                port = Port([change(*ENABLE)], receipt=True)
-                with self.assertRaisesRegex(validator_binding.BindingError, message):
-                    binding.EngineTransport(port, self.roots).native_session(changed)
-                self.assertEqual(port.runs, [])
-        outcome = {'run_id': 'run-1', 'status': 'succeeded',
-                   'outputs': {'change': {'agent': 'agent-1', 'provider': admission.CLAUDE_PROVIDER,
-                                          'structured': change(*ENABLE)(task)}}}
-        self.assertEqual(binding.session(task, outcome)['output']['operations'], list(ENABLE))
-        self.assertIsNone(binding.session(task, outcome)['observation']['operations'])
-        for name, broken, message in [
-                ('failed run', {**outcome, 'status': 'failed'}, 'did not succeed'),
-                ('another mode', {**outcome, 'outputs': {'explain': outcome['outputs']['change']}}, 'no agent'),
-                ('another provider', {**outcome, 'outputs': {'change': {**outcome['outputs']['change'],
-                                                                         'provider': 'other'}}}, 'another provider'),
-                ('object operations', {**outcome, 'outputs': {'change': {**outcome['outputs']['change'], 'structured': {
-                    **change()(task), 'operations': list(ENABLE)}}}}, 'JSON strings'),
-                ('invalid JSON', {**outcome, 'outputs': {'change': {**outcome['outputs']['change'], 'structured': {
-                    **change()(task), 'operations': ['{']}}}}, 'not JSON')]:
-            with self.subTest(name):
-                with self.assertRaisesRegex(validator_binding.BindingError, message):
-                    binding.session(task, broken)
 
 
 if __name__ == '__main__':

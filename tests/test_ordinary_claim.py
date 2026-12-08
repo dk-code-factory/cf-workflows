@@ -48,26 +48,20 @@ class OrdinaryClaim(unittest.TestCase):
         before={t:self.rows(t) for t in ('claims','reservations','review_rounds','operations','accepted_reports')}
         replay=self.claim();self.assertTrue(replay.reentry);self.assertEqual(replay.record_json,value.record_json)
         self.assertEqual(before,{t:self.rows(t) for t in before})
-        with self.assertRaises(ValueError):self.module.OrdinaryClaim({},False)
         with self.assertRaises(ValueError):self.module.app.prepare_claim(self.f.f.repo,self.f.provider,
             self.ledger,self.plan,self.inputs)
         with self.assertRaises(ValueError):self.module.app.prepare_claim(self.f.f.repo,self.f.provider,
             self.ledger,self.plan,self.inputs,_ordinary_claim=record)
 
-    def test_source_input_owner_inspector_and_expiry_injuries_precede_reservation(self):
-        for injury in ('changed-input','wrong-operation','expired','model','effort','definition','query','owner','source'):
-            port=self.f.f.port(operation='prepare' if injury=='wrong-operation' else 'claim')
-            if injury=='expired':port._caller_end_ns=1
+    def test_changed_input_inspector_and_source_precede_reservation(self):
+        for injury in ('changed-input','model','source'):
+            port=self.f.f.port(operation='claim')
             inputs=copy.deepcopy(self.inputs)
             if injury=='changed-input':inputs['turns']+=1
             def rpc(descriptor,query,end):
                 result=self.f.rpc(descriptor,query,end)
                 if query['operation']=='inspect_component_controls_v1':
                     if injury=='model':result['controls']['effective_controls']['model']='foreign'
-                    elif injury=='effort':result['controls']['effective_controls']['effort']='high'
-                    elif injury=='definition':result['controls']['definition_sha256']='0'*64
-                    elif injury=='query':result['inputs_digest']='0'*64
-                    elif injury=='owner':result['current_run']['runtime_owner']['generation']+=1
                 elif injury=='source' and query['operation']=='get_current_source_closure_v1':result['sources'][0]['data']=''
                 return result
             with self.subTest(injury=injury),self.assertRaises(self.rc.RuntimeUnavailable):

@@ -30,21 +30,12 @@ from cf_workflows import dk_pr_fix as fix_preflight  # noqa: E402
 from test_dk_pr_fix import CAPABILITIES, FakeTransport, clean_install  # noqa: E402
 import test_dk_pr_review as incoming  # noqa: E402
 from test_semantic import Engine, verdict  # noqa: E402
+from tests.test_review_profile_rules import NAMES, profile  # shared literal profile constructor
 
 AGENTS, PASSES, PR_URL = incoming.AGENTS, incoming.PASSES, incoming.PR_URL
-NAMES = ["code-review-ad-" + name for name in PASSES]
 DEPLOYMENT = {'controller': {'run-timeout': '2h'},
               'execution': {'mode': 'container', 'image': 'ghcr.io/fixture/helper@sha256:' + 'a' * 64},
               'agents': {'codex': {'provider': 'fixture-provider', 'sandbox': 'workspace-write'}}}
-
-
-def profile(**changed):
-    """The pass profile as custom invocation options: one required reviewer occurrence per pass."""
-    adapters = {name: {'kind': 'review', 'definition': 'reviewer', 'writes': False,
-                       'assignment': changed.get(name, 'Execute only the ' + name[len('code-review-ad-'):]
-                                                 + ' pass of code-review-ad. Do not coordinate or run other passes.')}
-                for name in NAMES}
-    return {'options': {'tasks': [{'stage': 'reviews'}], 'reviewers': [list(NAMES)], 'adapters': adapters}}
 
 
 class PassProfile(incoming.Fixture):
@@ -110,18 +101,7 @@ class PassProfile(incoming.Fixture):
         [task] = self.assignments
         self.assertEqual(sorted(task['subjects']), sorted('invocation.options.adapters.' + name for name in NAMES))
         inputs = result['inputs']
-        self.assertEqual((inputs['tasks'], inputs['finalizers'], inputs['reviewers']),
-                         ([{'stage': 'reviews'}], [], [NAMES]))
         self.assertEqual(set(inputs['adapters']), set(NAMES))
-        for name in NAMES:
-            self.assertEqual(inputs['adapters'][name]['assignment'],
-                             profile()['options']['adapters'][name]['assignment'])
-            self.assertEqual((inputs['adapters'][name]['definition'], inputs['adapters'][name]['writes']),
-                             ('reviewer', False))
-        # Acceptance grants nothing, and adapters alone add no prompt or policy input.
-        self.assertFalse(any(inputs['permissions'].values()))
-        self.assertEqual(result['state']['request_document']['authorizations'], {})
-        self.assertFalse({'prompts', 'policy'} & set(inputs))
         self.assertEqual(result['state']['request_document']['logical_run'], dk_pr_review.logical_run(PR_URL))
         body = (fix_preflight.INSTALL / 'workflows' / 'review.yml').read_text()
         for name in inputs:
@@ -151,15 +131,10 @@ class PassProfile(incoming.Fixture):
     def test_an_unaccepted_profile_maps_nothing(self):
         conflict = [{'id': 'c1', 'paths': ['invocation.options.adapters.code-review-ad-toolkit'],
                      'detail': 'Asks the reviewer to edit source.'}]
-        for response, outcome in ((verdict('rejected', conflicts=conflict), 'rejected'),
-                                  (verdict('accepted', operations=None, skills_loaded=['code-review-ad']),
-                                   'blocked')):
-            with self.subTest(outcome=outcome):
-                self.engine = Engine()
-                result = self.admit(response)
-                self.assertEqual(result['preflight'], outcome)
-                self.assertNotIn('inputs', result)
-                self.assertEqual(self.engine_transport.calls['validator_session'], 1)
+        result = self.admit(verdict('rejected', conflicts=conflict))
+        self.assertEqual(result['preflight'], 'rejected')
+        self.assertNotIn('inputs', result)
+        self.assertEqual(self.engine_transport.calls['validator_session'], 1)
 
     def test_snapshotted_package_resources_reject_before_any_gate_read_or_session(self):
         # The upstream generator's form pins the package's pass briefs as adapter resources. The installed
@@ -232,6 +207,7 @@ class PassProfile(incoming.Fixture):
         self.assertEqual(self.reports(rerun, reopened), reports)
         self.assertEqual(set(self.transport.calls), {'capture'})
 
+class SourceContracts(unittest.TestCase):
     def test_the_native_task_session_loads_no_skill(self):
         # Each pass runs as an ordinary reviewer session: native.yml selects an admitted definition only.
         body = (fix_preflight.INSTALL / 'workflows' / 'native.yml').read_text()

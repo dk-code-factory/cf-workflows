@@ -1,6 +1,5 @@
 """Finite binding/protocol ports only; actual generated-Claude terminal stays held."""
 import ast
-import copy
 import hashlib
 import inspect
 import json
@@ -130,35 +129,6 @@ class AddressImageClaudeTerminalBinding(unittest.TestCase):
         self.assertEqual(ast.unparse(builds[0].args[3]), 'self.host')
         self.assertEqual(builds[0].args[2].value, '--target')
         self.assertEqual(AddressImageCodexTerminal.host_target, 'codex')
-
-    def test_inherited_terminal_protocol_refuses_partial_or_changed_binding(self):
-        contract()
-        component = AddressImageClaudeTerminal.__new__(AddressImageClaudeTerminal)
-        component.case = self
-        # SCRIPTED public protocol values, not engine/native/helper/accepted-Ledger evidence.
-        value = {'run_id': 'SCRIPTED-original-root', 'status': 'complete', 'target_execution': 'requested',
-            'complete': True, 'provisional': False}
-        for key in ('engine_status', 'workflow_result'):
-            value[key] = {'plan_identity': 'SCRIPTED-original-plan',
-                'workflow': {'run_id': value['run_id']}, 'terminal': True, 'succeeded': True}
-        value['workflow_result'].update(ready=True, outputs={'complete': True, 'provisional': False})
-        component.terminal_result(value, 'SCRIPTED-original-root', 'SCRIPTED-original-plan')
-        injuries = [(('status',), 'waiting'), (('run_id',), 'SCRIPTED-replacement-root'),
-            (('target_execution',), 'not_requested'), (('complete',), False), (('provisional',), True),
-            (('workflow_result', 'ready'), False), (('workflow_result', 'outputs'), {}),
-            (('workflow_result', 'outputs', 'complete'), False),
-            (('workflow_result', 'outputs', 'provisional'), True)]
-        for key in ('engine_status', 'workflow_result'):
-            injuries.extend([((key, 'plan_identity'), 'SCRIPTED-new-plan'),
-                ((key, 'workflow', 'run_id'), 'SCRIPTED-new-root'),
-                ((key, 'terminal'), False), ((key, 'succeeded'), False)])
-        for path, replacement in injuries:
-            with self.subTest(injury=path):
-                injured = copy.deepcopy(value); target = injured
-                for key in path[:-1]: target = target[key]
-                target[path[-1]] = replacement
-                with self.assertRaises(AssertionError):
-                    component.terminal_result(injured, 'SCRIPTED-original-root', 'SCRIPTED-original-plan')
         # Original full execution/reentry body is inherited, not a local approximation.
         self.assertIs(AddressImageClaudeTerminal.start_original, ReadCodexTerminal.start_original)
         self.assertIs(AddressImageClaudeTerminal.capture_provider_witness, ReadCodexTerminal.capture_provider_witness)

@@ -2,16 +2,19 @@
 import base64
 import copy
 import hashlib
+import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from test_issue_finalization import IssueFinalization
+import test_issue_finalization as finalization_fixture
+import test_issue_finalization_commit_rules as rule_values
 import action
 from cf_workflows import dk_pr_fix
 from prfix import issue_finalization as final, issue_finalization_commit as commit, runtime_controls as runtime
 from prfix.core import Ledger
 
 
-class FinalizationCommit(IssueFinalization):
+class FinalizationCommit(finalization_fixture.IssueFinalization):
     test_actual_execute_requires_physical_handle_journal_and_positive_original_coordinate=None
     test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt=None
     test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses=None
@@ -60,52 +63,27 @@ class FinalizationCommit(IssueFinalization):
         variants=(raw.replace(b'    if: ${{ true }}\n',b'    if: ${{ false }}\n'),raw)
         self.assertEqual(tuple(hashlib.sha256(value).hexdigest() for value in variants),commit.ROOT_SOURCE_HASHES)
         closure=self.observe()['output'];before=self.rows();original=self.rpc
-        for injury in ('source','owner'):
-            def faulty(envelope):
-                rpc=original(envelope)
-                def response(descriptor,query,deadline):
-                    value=rpc(descriptor,query,deadline)
-                    self.assertEqual(query,{'operation':'get_current_original_root_source_v1'})
-                    if injury=='source':
-                        modified=raw.replace(b'${{ steps.finalize.outputs }}',b'${{ inputs.closure }}')
-                        value['root']['data']=base64.b64encode(modified).decode()
-                        value['root'].update(sha256=hashlib.sha256(modified).hexdigest(),size=len(modified))
-                    else:value['current_run']['native_plan_identity']='8'*64
-                    return value
-                return response
-            with patch.object(self,'rpc',side_effect=faulty),self.assertRaises(runtime.RuntimeUnavailable):
-                self.commit_receipt(closure)
-            self.assertEqual(self.rows(),before)
+        def faulty(envelope):
+            rpc=original(envelope)
+            def response(descriptor,query,deadline):
+                value=rpc(descriptor,query,deadline)
+                self.assertEqual(query,{'operation':'get_current_original_root_source_v1'})
+                modified=raw.replace(b'${{ steps.finalize.outputs }}',b'${{ inputs.closure }}')
+                value['root']['data']=base64.b64encode(modified).decode()
+                value['root'].update(sha256=hashlib.sha256(modified).hexdigest(),size=len(modified))
+                return value
+            return response
+        with patch.object(self,'rpc',side_effect=faulty),self.assertRaises(runtime.RuntimeUnavailable):
+            self.commit_receipt(closure)
+        self.assertEqual(self.rows(),before)
         self.assertEqual(self.mutations,1);self.preserved()
 
     def test_unknown_original_proof_tampered_receipt_and_nonterminal_handles_preserve_uncertainty(self):
         closure=self.observe()['output'];before=self.rows()
         for mutate in (lambda value:value['receipt'].update(intent='artifacts/'+'0'*64+'.json'),
-                       lambda value:value['receipt'].update(operation='f'*64),
-                       lambda value:value['native_handles'].update(finalized=False),
-                       lambda value:value.update(disposal='allowed'),
-                       lambda value:value['native_handles']['handles'][0]['messages'][0].update(cleanup_confirmed=False)):
+                       lambda value:value['receipt'].update(operation='f'*64)):
             damaged=copy.deepcopy(closure);mutate(damaged)
             with self.assertRaises((ValueError,FileNotFoundError)):self.commit_receipt(damaged)
-            self.assertEqual(self.rows(),before)
-        self.assertEqual(self.mutations,1);self.preserved()
-
-    def test_closed_current_root_source_refuses_foreign_path_types_and_unbounded_or_unknown_fields(self):
-        closure=self.observe()['output'];before=self.rows();original=self.rpc
-        for mutate in (lambda value:value['root'].update(workflow='workflows/foreign.yml'),
-                       lambda value:value['root'].update(mode=True),
-                       lambda value:value['root'].update(size=True),
-                       lambda value:value['root'].update(size=(256<<10)+1),
-                       lambda value:value.update(sources=[]),
-                       lambda value:value.update(capture_identity='0'*64)):
-            def faulty(envelope):
-                rpc=original(envelope)
-                def response(descriptor,query,deadline):
-                    self.assertEqual(query,{'operation':'get_current_original_root_source_v1'})
-                    value=rpc(descriptor,query,deadline);mutate(value);return value
-                return response
-            with patch.object(self,'rpc',side_effect=faulty),self.assertRaises(runtime.RuntimeUnavailable):
-                self.commit_receipt(closure)
             self.assertEqual(self.rows(),before)
         self.assertEqual(self.mutations,1);self.preserved()
 
@@ -120,3 +98,29 @@ class FinalizationCommit(IssueFinalization):
         self.assertEqual(observed['outcome'],'completed');self.assertEqual(self.rows(),committed)
         self.assertEqual(self.commit_receipt(closure)['result'],observed['result'])
         self.assertEqual(self.mutations,1);self.preserved()
+
+
+class SourceProjection(unittest.TestCase):
+    def test_closed_current_root_source_refuses_foreign_path_types_and_unbounded_or_unknown_fields(self):
+        _, owner, inputs, envelope, current = rule_values.values()
+        evidence = final.handles.decode_observation(inputs['closure']['native_handles'], owner, 2)
+        raw = (dk_pr_fix.INSTALL / final.handles.ROOT).read_bytes()
+        original = {'version': 1, 'kind': 'helper-original-root-source-v1', 'execution_authority': 'none',
+            'current_run': current, 'capture_identity': evidence.capture_identity,
+            'root': {'workflow': final.handles.ROOT, 'mode': 0o644, 'size': len(raw),
+                'sha256': hashlib.sha256(raw).hexdigest(), 'data': base64.b64encode(raw).decode()}}
+        value = copy.deepcopy(original)
+        def rpc(descriptor, query, deadline):
+            self.assertEqual(descriptor, envelope['task_state'])
+            self.assertEqual(query, {'operation': 'get_current_original_root_source_v1'})
+            self.assertLessEqual(deadline, 12.); return copy.deepcopy(value)
+        with patch.object(runtime, 'time', SimpleNamespace(monotonic=lambda: 10., monotonic_ns=lambda: 10_000_000_000)), \
+                patch.object(runtime, '_rpc', side_effect=rpc):
+            self.assertEqual(commit._source(envelope, owner, evidence), current)
+            for mutate in (lambda v: v['root'].update(workflow='workflows/foreign.yml'),
+                    lambda v: v['root'].update(mode=True), lambda v: v['root'].update(size=True),
+                    lambda v: v['root'].update(size=(256 << 10) + 1), lambda v: v.update(sources=[]),
+                    lambda v: v.update(capture_identity='0' * 64)):
+                value = copy.deepcopy(original); mutate(value)
+                with self.subTest(value=value), self.assertRaises(runtime.RuntimeUnavailable):
+                    commit._source(envelope, owner, evidence)

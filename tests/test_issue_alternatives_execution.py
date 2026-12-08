@@ -192,17 +192,12 @@ class IssueAuthority(RetainedFixture):
             self.invoke('alternatives_next')
         self.stage()
         original = copy.deepcopy(self.current)
-        variants = [('root_run_id', '0' * 32), ('native_plan_identity', '0' * 64),
-            ('package', {**original['package'], 'digest': '0' * 64}),
-            ('provenance', {**original['provenance'], 'source_digest': '0' * 64}),
-            ('version', 2), ('original_action', {**original['original_action'], 'step_id': 'foreign'}),
-            ('package', {**original['package'], 'name': 'foreign'}),
-            ('provenance', {**original['provenance'], 'request_id': 'other'})]
-        for key, value in variants:
-            self.current = {**copy.deepcopy(original), key: value}
-            with self.subTest(identity=key), self.assertRaises(ValueError):
-                self.invoke('alternatives_next')
-            self.assertFalse(self.scratch().exists())
+        # Keep a genuine runtime-owner refusal through the outer action route;
+        # field permutations call the original-owner rule directly in unit tests.
+        self.current = {**copy.deepcopy(original), 'root_run_id': '0' * 32}
+        with self.assertRaises(ValueError):
+            self.invoke('alternatives_next')
+        self.assertFalse(self.scratch().exists())
         self.current = original
         with Ledger(self.root, self.plan['logical_run'], None) as ledger:
             row = dict(ledger.db.execute("SELECT * FROM operations WHERE kind='issue_original_owner'").fetchone())
@@ -213,10 +208,9 @@ class IssueAuthority(RetainedFixture):
         with Ledger(self.root, self.plan['logical_run'], None) as ledger:
             with ledger.transaction():
                 ledger.db.execute("UPDATE operations SET state='complete' WHERE id=?", (row['id'],))
-        for operation in ('claim', 'native_accept', 'completion', 'ci', 'decisions_status', 'publication_execute', 'continue'):
-            with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, 'closed issue'):
-                self.invoke(operation)
-            self.assertFalse(self.scratch().exists())
+        with self.assertRaisesRegex(ValueError, 'closed issue'):
+            self.invoke('claim')
+        self.assertFalse(self.scratch().exists())
 
     def test_source_native_contract_and_unsafe_scratch_preserve_evidence(self):
         self.stage()

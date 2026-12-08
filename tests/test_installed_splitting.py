@@ -121,26 +121,6 @@ class PublicSplitting(SplittingFixture):
                 [request] = list(self.state.rglob(Path(captured['request']).name))
                 self.assertEqual(admission.load_json(request.read_bytes())['authorizations'], self.request['authorizations'])
 
-    def test_unknown_authority_invalid_local_parameters_and_unassessed_policy_refuse(self):
-        for entry in splitting.ENTRIES:
-            self.select(entry)
-            inputs = self.context['request']['inputs']
-            with self.subTest(entry=entry):
-                self.request['authorizations'] = {'merge': LOCAL}
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-                self.request['authorizations'] = {}
-                for value in ({'rewrite': {'source': 'chat:1'}}, {'owners': ['unknown']},
-                              {'validation_commands': [['python3', '']]},
-                              {'options': {'policy': {'skill': 'invented'}}},
-                              {'options': {'policy': {'prompt': 'Preserve all authors.'}}}):
-                    inputs['entry_inputs'] = value
-                    result = self.dispatch()
-                    self.assertIn(result['status'], ('rejected', 'blocked'), result)
-                inputs['entry_inputs'] = {'rewrite': LOCAL}
-                inputs['phase'] = 'inspect'
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-                self.assertEqual(self.engine.calls['start'], 0)
-
     def test_lost_start_and_restore_keep_each_original_while_manual_work_is_waiting(self):
         for entry in splitting.ENTRIES:
             self.select(entry)
@@ -166,31 +146,22 @@ class PublicSplitting(SplittingFixture):
                 self.assertEqual(self.engine.started, [original])
                 self.assertEqual(self.engine.calls['configured'], 1)
 
-    def test_local_parameters_are_not_authority_for_other_public_entries(self):
-        for entry in ('dk-pr-decisions', 'dk-plain-english', 'dk-pr-fix'):
-            self.context['skill'] = self.context['scope']['skill'] = entry
-            self.context['request']['inputs']['entry_inputs'] = {'rewrite': LOCAL}
-            refused = self.dispatch()
-            self.assertEqual((refused['status'], refused['error']['path']), ('rejected', 'entry_inputs'))
-            self.assertEqual(self.engine.calls['start'], 0)
-
-    def test_restored_foreign_preset_or_grant_refuses_before_lookup(self):
+    def test_foreign_retained_permission_refuses_before_lookup(self):
         self.assertEqual(self.default_dispatch()['status'], 'complete')
         [path] = list((self.retained / 'workflows').glob('*.json'))
         original = derived_package.read(path)
         before = self.engine.calls.copy()
-        for mutate in (lambda value: value['permissions'].update(edit_pr=True),
-                       lambda value: value['tasks'].append('fix'),
-                       lambda value: value['settings'].update(splitting={'dk-commit-split': {'rewrite': {'source': 'chat:1'}}})):
-            changed = copy.deepcopy(original)
-            mutate(changed['workflow']['intent']['inputs'])
-            mutate(changed['binding']['workflow']['intent']['inputs'])
-            changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(changed['workflow']['intent']['inputs'])
-            derived_package.write(path, changed)
-            self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
-            with self.assertRaises(recovery.RecoveryError):
-                recovery.audit(self.state / 'cf-workflows')
-            self.assertEqual(self.engine.calls, before)
+        changed = copy.deepcopy(original)
+        for workflow in (changed['workflow'], changed['binding']['workflow']):
+            workflow['intent']['inputs']['permissions']['edit_pr'] = True
+        changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(
+            changed['workflow']['intent']['inputs'])
+        derived_package.write(path, changed)
+        self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.audit(self.state / 'cf-workflows')
+        self.assertEqual(self.engine.calls, before)
+        self.assertEqual(derived_package.read(path), changed)
         derived_package.write(path, original)
         self.assertEqual(self.default_dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)

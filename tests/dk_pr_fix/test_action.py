@@ -26,41 +26,6 @@ class NativeResultTests(unittest.TestCase):
                                   "status": "succeeded"} if name == selected else {}}
                 for name in ("initial", "retry", "checklist")}
 
-    def test_each_turn_mode_selects_one_original_result_and_acceptance_boundary(self):
-        selections = [(mode, mode) for mode in ("initial", "retry", "checklist")]
-        for mode, selected in selections:
-            with self.subTest(mode=mode, selected=selected):
-                results = self.results(selected)
-                before = copy.deepcopy(results)
-                result = action.native_result({"mode": mode, "definition": selected, "results": results})
-                self.assertEqual(result, {**results[selected]["output"],
-                    "accept_operation": "accept" if mode == "checklist" else "turn_result"})
-                self.assertEqual(results, before)
-
-    def test_ambiguous_missing_and_failed_branches_never_supply_an_accepted_result(self):
-        valid = {"mode": "initial", "results": self.results("initial")}
-        invalid = [{**valid, "mode": "unknown"}]
-        for branch, status in (("initial", "skipped"), ("retry", "succeeded"),
-                               ("initial", "failed"), ("initial", "needs_attention"),
-                               ("initial", "canceled")):
-            value = copy.deepcopy(valid)
-            value["results"][branch]["status"] = status
-            invalid.append(value)
-        missing = copy.deepcopy(valid)
-        del missing["results"]["checklist"]
-        invalid.append(missing)
-        for value in invalid:
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                action.native_result(value)
-
-    def test_retry_preserves_engine_failure_metadata_for_original_session_classification(self):
-        results = self.results("retry")
-        results["retry"]["output"] = {"agent": REVIEWER, "status": "failed",
-            "failure_class": "provider_failure", "unsafe_failure_class": "permission_failure",
-            "error": "Original engine diagnostic", "report": None}
-        result = action.native_result({"mode": "retry", "results": results})
-        self.assertEqual(result, {**results["retry"]["output"], "accept_operation": "turn_result"})
-
 
 class ActionTests(unittest.TestCase):
     def setUp(self):
@@ -206,21 +171,6 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(dispatched.call_count, 1)
         with self.assertRaisesRegex(ValueError, "identity conflict"):
             wrapped("execute", {"extra": "changed"})
-        for inputs in ({"operation": "coverage", "payload": []},
-                       {"operation": "coverage", "payload": {}, "plan": "ambiguous"}):
-            request = self.request("bindings")
-            request["input"] = inputs
-            with self.subTest(inputs=inputs), self.assertRaisesRegex(ValueError, "one object payload"):
-                action.handle("invoke", request, self.root, self.provider)
-        for operation in (None, True, 3, "", " ", "coverage\0other"):
-            request = self.request("bindings")
-            request["input"] = {"operation": operation, "payload": {}}
-            with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, "nonempty string without NUL"):
-                action.handle("invoke", request, self.root, self.provider)
-        request = self.request("execute")
-        request["input"] = {"operation": "unknown_operation", "payload": request["input"]}
-        with self.assertRaisesRegex(ValueError, "unknown portable application operation"):
-            action.handle("invoke", request, self.root, self.provider)
 
     def test_uncommitted_local_action_effect_stays_unknown_and_cannot_reexecute(self):
         real_artifact = action.artifact
@@ -252,11 +202,6 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.handle("completion", "reconcile")["outcome"], "no_effect")
         self.assertTrue(self.handle("completion", "execute")["result"]["output"]["complete"])
 
-    def test_absent_original_operation_is_read_only_proof_of_no_effect(self):
-        before = self.state()
-        observation = self.handle("coverage", "reconcile", key="never-dispatched")
-        self.assertEqual(observation["outcome"], "no_effect")
-        self.assertEqual(before, self.state())
 
     def test_changed_input_under_original_engine_operation_conflicts(self):
         self.handle("coverage", "execute", {"request": "first"})
@@ -309,14 +254,8 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.handle("check_prepare", "reconcile", inputs, key="correct-report")["outcome"], "completed")
 
     def test_invalid_encoded_fields_reconcile_and_correct_in_original_session(self):
-        cases = [("deliverables", "[]"), ("deliverables", "{broken"),
-                 ("operations", ["null"]), ("operations", ["{broken"]),
-                 ("deliverables", '{"same":1,"same":2}'),
-                 ("deliverables", '{"value":1e400}'),
-                 ("operations", ['{"value":1e400}']),
-                 ("deliverables", json.dumps({"value": chr(0xD800)})),
-                 ("operations", [json.dumps({"value": chr(0xD800)})]),
-                 ("deliverables", "[" * 1500 + "]" * 1500)]
+        # Keep one real journal/correction lifecycle; decoder permutations are direct units.
+        cases = [("deliverables", "[]")]
         for field, value in cases:
             with self.subTest(field=field, value=str(value)[:50]):
                 request = copy.deepcopy(self.fixture.request)
@@ -351,27 +290,6 @@ class ActionTests(unittest.TestCase):
                     self.assertEqual(retained["deliverables"], {})
                     self.assertEqual(ledger.db.execute("SELECT count(*) FROM operations WHERE state!='complete'").fetchone()[0], 0)
 
-    def test_wire_error_does_not_hide_invalid_source_evidence(self):
-        claim = self.review_claim()
-        report = self.fixture.report(deliverables="[]")
-        report["evidence"][0]["sha256"] = "0" * 64
-        with self.assertRaisesRegex(ValueError, "changed source evidence"):
-            self.handle("turn_result", "execute", {"claim": claim, "agent": REVIEWER,
-                "status": "succeeded", "report": report})
-        with self.ledger(read_only=True) as ledger:
-            self.assertEqual(ledger.db.execute("SELECT count(*) FROM report_rejections").fetchone()[0], 0)
-
-    def test_report_limit_counts_decoded_values_instead_of_wire_escaping(self):
-        claim = self.review_claim()
-        deliverables = {"quoted": '"' * (160 << 10)}
-        report = self.fixture.report(deliverables=json.dumps(deliverables))
-        inputs = {"claim": claim, "agent": REVIEWER, "status": "succeeded", "report": report}
-        self.assertGreater(len(canonical(report)), 512 << 10)
-        self.assertLess(len(canonical(self.request("execute", inputs))), MAX_JSON)
-        self.assertTrue(self.handle("turn_result", "execute", inputs)["result"]["output"]["complete"])
-        with self.ledger(read_only=True) as ledger:
-            accepted = read_artifact(self.root, app._claim(ledger, claim)["report"])["report"]
-            self.assertEqual(accepted["deliverables"], deliverables)
 
     def test_wire_correction_preserves_fenced_writer_edits_until_valid_commit(self):
         request = copy.deepcopy(self.fixture.request)
@@ -528,13 +446,6 @@ class ActionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "writer ownership changed"):
             validate()
 
-    def test_selected_completion_is_distinct_from_merge_readiness(self):
-        completed = self.handle("completion", "execute")
-        self.assertTrue(completed["result"]["output"]["complete"])
-        self.assertFalse(completed["result"]["output"]["ready"])
-        before = self.state()
-        self.assertTrue(self.handle("completion", "validate_checkpoint", checkpoint=completed["result"])["valid"])
-        self.assertEqual(before, self.state())
 
     def test_completion_survives_authorized_merge_with_lost_response_before_reconciliation(self):
         request = copy.deepcopy(self.fixture.request)
@@ -572,17 +483,6 @@ class ActionTests(unittest.TestCase):
         self.provider.ev["metadata"]["merged_by"]["id"] = 999
         self.assertFalse(self.handle("completion", "validate_checkpoint", checkpoint=completion["result"])["valid"])
 
-    def test_publication_record_checkpoint_invokes_service_receipt_validator(self):
-        value = {"id": "fixture-publication", "receipt": {"id": "fixture-publication"}}
-        inputs = {"id": value["id"], "receipt": value["receipt"]}
-        with patch.object(action, "dispatch", return_value=value):
-            executed = self.handle("publication_record", "execute", inputs)
-        with patch.object(publishing, "validate_operation", return_value=False) as validate:
-            checkpoint = self.handle("publication_record", "validate_checkpoint", inputs, checkpoint=executed["result"])
-            self.assertFalse(checkpoint["valid"])
-            validate.assert_called_once()
-        with patch.object(publishing, "validate_operation", return_value=True):
-            self.assertTrue(self.handle("publication_record", "validate_checkpoint", inputs, checkpoint=executed["result"])["valid"])
 
     def test_real_publication_response_loss_reconciles_read_only_then_records_explicitly(self):
         request = copy.deepcopy(self.fixture.request)

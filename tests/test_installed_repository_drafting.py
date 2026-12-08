@@ -141,14 +141,7 @@ class PublicRepositoryCapture(MainCase):
                 context['request']['inputs'] = inputs
             return installed_dispatch.dispatch(context, self.engine)
         original = copy.deepcopy(self.context['request']['inputs'])
-        cases = []
-        for key,value in [('pr', 'https://github.com/owner/repo/pull/7'), ('authorizations', {}),
-                          ('continuations', []), ('assignment_contract', 'legacy')]:
-            inputs = copy.deepcopy(original); inputs['request'][key] = value; cases.append((key,inputs))
-        for name,patch_input in [('wrong_entry', {'entry_inputs': {'options': {'subject_target_length': True}}}),
-                                 ('invocation', {'invocation': {'prompts': []}}),
-                                 ('run_held', {'phase': 'run'})]:
-            inputs = copy.deepcopy(original);inputs.update(patch_input);cases.append((name,inputs))
+        cases = [('run_held', {**original, 'phase': 'run'})]
         with patch.object(installed_semantics.SemanticTransport, 'open_ledger',
                           side_effect=AssertionError('SQL acceptance forbidden')):
             for name,inputs in cases:
@@ -157,23 +150,13 @@ class PublicRepositoryCapture(MainCase):
                     self.assertIn(result['status'], ('rejected','blocked'), result)
                     self.assertEqual(self.engine.calls['pure'], count)
                     self.assertNotIn('local_draft', result)
-            for key in ('request_digest', 'inputs_digest', 'config_sha256', 'selected_runtime'):
+            for key in ('request_digest',):
                 with self.subTest(pure=key):
                     self.engine.pure_mutation=lambda report, k=key:report.update({k:'f'*64})
                     count=self.engine.calls['pure']
                     self.assertIn(dispatch()['status'], ('rejected','blocked'))
                     self.assertGreater(self.engine.calls['pure'], count, 'injury must reach the actual pure report')
             self.engine.pure_mutation=None
-            port=installed_plans.ProspectiveTransport(self.context,self.engine,
-                roots={'repository':self.repo,dk_pr_fix.INSTALL_ROOT:self.install},install=self.install,
-                inspect_only=True,retained_root=self.retained/'foreign-arguments')
-            count=self.engine.calls['pure']
-            different=drafting.installed(ENTRY,request=self.request,configuration=None,
-                deployment=self.deployment,repository=self.repo,transport=port,install=self.install,
-                options={'subject_target_length':65})
-            self.assertEqual(different['preflight'],'rejected',different)
-            self.assertEqual(different['error']['path'],'enclosing_request')
-            self.assertEqual(self.engine.calls['pure'],count)
             extra=self.install/'unknown-source.txt';extra.write_text('unbound extra source\n')
             try:
                 count=self.engine.calls['pure'];result=dispatch()
@@ -208,9 +191,7 @@ class PublicRepositoryCapture(MainCase):
         self.assertEqual(subprocess.check_output(['git', '-C', str(self.repo), 'rev-parse', 'HEAD']),
                          subprocess.check_output(['git', '-C', str(foreign_repo), 'rev-parse', 'HEAD']))
         self.assertEqual(derived_package._files(self.install), derived_package._files(foreign_install))
-        for name, repo, install in [('repository', foreign_repo, self.install),
-                                    ('installation', self.repo, foreign_install),
-                                    ('both', foreign_repo, foreign_install)]:
+        for name, repo, install in [('both', foreign_repo, foreign_install)]:
             with self.subTest(argument=name):
                 transport = installed_workflows.RepositoryDraftingTransport(self.context, self.engine,
                     roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install},
@@ -224,42 +205,5 @@ class PublicRepositoryCapture(MainCase):
                 self.assertEqual(result['error']['path'], 'enclosing_roots', result)
                 self.assertEqual(capture.call_count, 0)
                 self.assertEqual(self.engine.calls['pure'], count)
-        self.assertFalse(list(self.state.rglob('*.sqlite*')))
-        self.assertEqual(self.engine.started, [])
-
-    def test_direct_transport_coordinates_refuse_before_original_capture(self):
-        foreign_repo = self.base / 'foreign-checkout'
-        shutil.copytree(self.repo, foreign_repo)
-        foreign_install = self.base / 'foreign-installation'
-        shutil.copytree(self.install, foreign_install)
-        for name in ('repository_argument', 'install_argument', 'transport_repository_root',
-                     'transport_install_root', 'transport_install'):
-            with self.subTest(coordinate=name):
-                transport = installed_workflows.RepositoryDraftingTransport(self.context, self.engine,
-                    roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install},
-                    install=self.install, retained_root=self.retained / name)
-                repo, install = self.repo, self.install
-                if name == 'repository_argument':
-                    repo = foreign_repo
-                elif name == 'install_argument':
-                    install = foreign_install
-                elif name == 'transport_repository_root':
-                    transport.roots['repository'] = foreign_repo
-                elif name == 'transport_install_root':
-                    transport.roots[dk_pr_fix.INSTALL_ROOT] = foreign_install
-                else:
-                    transport.install = foreign_install
-                with patch('cf_workflows.admission.prepare', side_effect=AssertionError('original capture forbidden')), \
-                     patch('cf_workflows.derived_package.stage', side_effect=AssertionError('source staging forbidden')), \
-                     patch.object(self.engine, 'inspect_workflow_pure_v1',
-                                  side_effect=AssertionError('pure report forbidden')), \
-                     patch.object(installed_semantics.SemanticTransport, 'open_ledger',
-                                  side_effect=AssertionError('SQL acceptance forbidden')):
-                    result = drafting.installed(ENTRY, request=self.request, configuration=None,
-                        deployment=self.deployment, repository=repo, transport=transport,
-                        options=self.context['request']['inputs']['entry_inputs']['options'], install=install)
-                self.assertEqual(result['preflight'], 'rejected', result)
-                self.assertEqual(result['error']['path'], 'enclosing_roots', result)
-        self.assertFalse(self.retained.exists())
         self.assertFalse(list(self.state.rglob('*.sqlite*')))
         self.assertEqual(self.engine.started, [])

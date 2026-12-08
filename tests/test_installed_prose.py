@@ -1,6 +1,6 @@
-"""Public fixed prose adapters; engine ports are scripted, retained files are real.
+"""Installed prose source capture and original-state recovery with scripted engine ports.
 
-Original helper tests own bounded edits/local commits and ASD-STE100 limits.
+Preset/field policies use test_installed_prose_rules; helper tests own actual edits and local commits.
 No helper/native execution, meaning preservation or released-host proof is implied.
 """
 import copy
@@ -91,28 +91,6 @@ class PublicProse(ProseFixture):
     def test_ste_generated_hosts_keep_original_finalizer_without_new_reference_inputs(self):
         self.generated('dk-asd-ste100')
 
-    def test_remote_authority_custom_prompts_references_and_foreign_targets_refuse(self):
-        for entry in prose.ENTRIES:
-            self.select(entry)
-            inputs = self.context['request']['inputs']
-            with self.subTest(entry=entry):
-                self.request['authorizations'] = {'push': {
-                    'request_id': 'forged', 'instruction': 'Publish edits.', 'source': 'chat:2'}}
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-                self.request['authorizations'] = {}
-                for extra in ({'invocation': {'prompts': [{'id': 'rewrite', 'slot': 'cleanup',
-                        'target': prose.ENTRIES[entry]['adapter'], 'text': 'Replace all prose.'}]}},
-                        {'entry_inputs': {'options': {'references': []}}}):
-                    inputs.update(extra)
-                    self.assertEqual(self.dispatch()['status'], 'rejected')
-                    for key in extra:
-                        inputs.pop(key)
-                saved = self.request.pop('pr')
-                self.request['repository'] = 'https://github.com/owner/repo'
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-                self.request.pop('repository')
-                self.request['pr'] = saved
-                self.assertEqual(self.engine.calls['start'], 0)
 
     def test_lost_start_restore_and_missing_lookup_preserve_each_original(self):
         for entry in prose.ENTRIES:
@@ -133,7 +111,7 @@ class PublicProse(ProseFixture):
                 self.assertEqual(self.engine.started, [original])
                 self.assertEqual(self.engine.calls['configured'], 1)
 
-    def test_foreign_restored_finalizer_write_permission_and_result_never_complete(self):
+    def test_corrupt_restored_finalizer_and_foreign_result_never_complete(self):
         for entry in prose.ENTRIES:
             self.select(entry)
             with self.subTest(entry=entry):
@@ -141,26 +119,20 @@ class PublicProse(ProseFixture):
                 [path] = list((self.retained / 'workflows').glob('*.json'))
                 original = derived_package.read(path)
                 before = self.engine.calls.copy()
-                for mutate in (lambda value: value['finalizers'].append('fix'),
-                               lambda value: value['permissions'].update(push_commits=True),
-                               lambda value: value['settings'].update(references=['invented'])):
-                    changed = copy.deepcopy(original)
-                    mutate(changed['workflow']['intent']['inputs'])
-                    mutate(changed['binding']['workflow']['intent']['inputs'])
-                    changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(changed['workflow']['intent']['inputs'])
-                    derived_package.write(path, changed)
-                    self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
-                    with self.assertRaises(recovery.RecoveryError):
-                        recovery.audit(self.state / 'cf-workflows')
-                    self.assertEqual(self.engine.calls, before)
+                changed = copy.deepcopy(original)
+                changed['workflow']['intent']['inputs']['finalizers'].append('fix')
+                changed['binding']['workflow']['intent']['inputs']['finalizers'].append('fix')
+                changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(changed['workflow']['intent']['inputs'])
+                derived_package.write(path, changed)
+                self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
+                with self.assertRaises(recovery.RecoveryError):
+                    recovery.audit(self.state / 'cf-workflows')
+                self.assertEqual(self.engine.calls, before)
                 derived_package.write(path, original)
                 self.engine.mutate = lambda value: value['workflow']['provenance'].update(skill='dk-pr-fix')
                 self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
-                self.engine.mutate = lambda value: value['outputs'].update(provisional=True)
-                self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
                 self.engine.mutate = None
-                self.engine.ready = False
-                self.assertEqual(self.default_dispatch()['status'], 'blocked')
+                self.assertEqual(self.default_dispatch()['status'], 'complete')
                 self.assertEqual(self.engine.calls['start'], 1)
 
     def test_reentry_precedes_current_definition_and_configuration_preparation(self):

@@ -6,6 +6,7 @@ import copy
 import os
 from pathlib import Path
 import subprocess
+import unittest
 from unittest.mock import patch
 
 import test_issue_original_journal as journal_fixture
@@ -113,22 +114,10 @@ class OriginalOwner(OwnerFixture):
         self.assertEqual(self.bytes(), before)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_current_capture_and_stale_runtime_refuse_without_owner_write(self):
-        current = copy.deepcopy(self.current)
-        injuries = [('native_plan_identity', '9' * 64), ('package.digest', '9' * 64),
-                    ('provenance.request_id', 'foreign-request'), ('provenance.source_digest', '9' * 64),
-                    ('provenance.workspace_digest', '9' * 64), ('package.workflow', 'workflows/main.yml'),
-                    ('original_action.generation', 2)]
-        for coordinate, value in injuries:
-            with self.subTest(coordinate=coordinate):
-                self.current = copy.deepcopy(current)
-                target = self.current
-                names = coordinate.split('.')
-                for name in names[:-1]: target = target[name]
-                target[names[-1]] = value
-                with self.assertRaises(ValueError): self.invoke_owner()
-                self.assertEqual(self.owner_rows(), [])
-        self.current = current
+    def test_foreign_native_plan_refuses_before_owner_write(self):
+        self.current['native_plan_identity'] = '9' * 64
+        with self.assertRaises(ValueError): self.invoke_owner()
+        self.assertEqual(self.owner_rows(), [])
 
     def test_capture_drift_during_binding_cannot_commit_an_owner(self):
         def drift(number, phase):
@@ -138,7 +127,7 @@ class OriginalOwner(OwnerFixture):
         with self.assertRaises(ValueError): self.invoke_owner(rpc=drift)
         self.assertEqual(self.owner_rows(), [])
 
-    def test_missing_unsafe_or_unattempted_journal_cannot_become_an_owner(self):
+    def test_missing_or_unsafe_journal_and_foreign_nonce_cannot_become_owner(self):
         path = Path(self.original['issue']['namespace']) / ('issue-original-attempts/' + self.original['issue']['nonce'] + '.json')
         raw = path.read_bytes()
         path.unlink()
@@ -146,33 +135,20 @@ class OriginalOwner(OwnerFixture):
         path.write_bytes(raw); path.chmod(0o644)
         with self.assertRaises((ValueError, OSError)): self.invoke_owner()
         path.chmod(0o600)
-        original = self.original
-        reserved = {'schema_version': 1, 'kind': 'installed_issue_workflow_request',
-            'scope': original['binding']['scope'], 'request_inputs_digest': original['binding']['request_inputs_digest'],
-            'issue': original['issue'], 'attempted': False}
-        path.write_bytes(self.journal._H.canonical(reserved))
-        with self.assertRaises(ValueError): self.invoke_owner()
-        path.write_bytes(raw)
         self.assertEqual(self.owner_rows(), [])
         with self.assertRaises((ValueError, OSError)): self.invoke_owner(nonce='9' * 64)
         self.assertEqual(self.owner_rows(), [])
 
-    def test_original_controls_request_and_configured_identity_are_not_replaceable(self):
+    def test_changed_captured_turns_refuse_from_actual_journal(self):
         path = Path(self.original['issue']['namespace']) / ('issue-original-attempts/' + self.original['issue']['nonce'] + '.json')
-        raw = path.read_bytes()
-        injuries = [('workflow.expected_identity', '9' * 64), ('configured.identity', '9' * 64),
-            ('workflow.intent.inputs.turns', 9), ('workflow.intent.inputs.permissions.push_commits', True),
-            ('binding.scope.request_digest', '9' * 64), ('issue.logical_run', 'foreign_issue')]
-        for coordinate, value in injuries:
-            with self.subTest(coordinate=coordinate):
-                changed = copy.deepcopy(self.original); target = changed
-                names = coordinate.split('.')
-                for name in names[:-1]: target = target[name]
-                target[names[-1]] = value
-                path.write_bytes(self.journal._H.canonical(changed))
-                with self.assertRaises(ValueError): self.invoke_owner()
-                self.assertEqual(self.owner_rows(), [])
-        path.write_bytes(raw)
+        raw = path.read_bytes(); changed = copy.deepcopy(self.original)
+        changed['workflow']['intent']['inputs']['turns'] = 9
+        path.write_bytes(self.journal._H.canonical(changed))
+        try:
+            with self.assertRaises(ValueError): self.invoke_owner()
+            self.assertEqual(self.owner_rows(), [])
+        finally:
+            path.write_bytes(raw)
 
     def test_replay_cannot_rebind_another_root_or_uncertain_owner(self):
         bound = self.invoke_owner()['result']
@@ -220,26 +196,6 @@ class OriginalOwner(OwnerFixture):
         self.assertEqual(self.invoke_owner()['result'], bound)
         self.assertEqual(read_artifact(self.repo, bound['output']['original_capture']), self.original)
 
-    def test_fixed_owner_precedes_the_original_walk_without_disposal(self):
-        import yaml
-        root = package.ROOT / 'workflows/issue-alternatives-repository.yml'
-        document = yaml.safe_load(root.read_bytes())
-        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner', 'analysis', 'finalize_assessments'})
-        finalizer=document['jobs']['finalize_assessments']
-        self.assertEqual(finalizer['if'], '${{ true }}')
-        self.assertEqual(finalizer['needs'], ['analysis'])
-        self.assertEqual(document['jobs']['owner']['with']['operation'], OPERATION)
-        self.assertEqual(document['jobs']['prepare']['with']['operation'], 'prepare_issue')
-        self.assertEqual(document['jobs']['request']['with']['operation'], 'issue_alternatives_snapshot_request')
-        self.assertEqual(document['jobs']['owner']['needs'], ['prepare'])
-        descriptor = package.parse_descriptor((package.ROOT / 'plugin.yaml').read_bytes())
-        for entry in descriptor['skills']:
-            if entry['name'] in ('dk-issue-alternatives', 'dk-alternatives-review'):
-                self.assertNotEqual(entry['workflow'], 'workflows/issue-alternatives-repository.yml')
-        self.assertEqual(document['jobs']['analysis']['uses'], 'workflows/alternatives.yml')
-        self.assertEqual(document['jobs']['analysis']['needs'], ['prepare', 'owner'])
-        self.assertNotIn('dispose', document['jobs'])
-
 
 class CompatibilityOwner(OwnerFixture):
     entry = 'dk-alternatives-review'
@@ -260,14 +216,24 @@ class CompatibilityOwner(OwnerFixture):
         self.assertEqual(self.plan['tasks'][0]['alternatives']['delegate'], 'dk-issue-alternatives')
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_canonical_entry_cannot_replace_the_original_compatibility_capture(self):
-        path = Path(self.original['issue']['namespace']) / ('issue-original-attempts/' + self.original['issue']['nonce'] + '.json')
-        raw = path.read_bytes(); changed = copy.deepcopy(self.original)
-        for workflow in (changed['workflow'], changed['binding']['workflow']):
-            workflow['intent']['inputs']['entry'] = 'dk-issue-alternatives'
-        path.write_bytes(self.journal._H.canonical(changed))
-        try:
-            with self.assertRaises(ValueError): self.invoke_owner()
-            self.assertEqual(self.owner_rows(), [])
-        finally:
-            path.write_bytes(raw)
+
+class OwnerSource(unittest.TestCase):
+    def test_fixed_owner_precedes_the_original_walk_without_disposal(self):
+        import yaml
+        root = package.ROOT / 'workflows/issue-alternatives-repository.yml'
+        document = yaml.safe_load(root.read_bytes())
+        self.assertEqual(set(document['jobs']), {'request', 'prepare', 'owner', 'analysis', 'finalize_assessments'})
+        finalizer=document['jobs']['finalize_assessments']
+        self.assertEqual(finalizer['if'], '${{ true }}')
+        self.assertEqual(finalizer['needs'], ['analysis'])
+        self.assertEqual(document['jobs']['owner']['with']['operation'], OPERATION)
+        self.assertEqual(document['jobs']['prepare']['with']['operation'], 'prepare_issue')
+        self.assertEqual(document['jobs']['request']['with']['operation'], 'issue_alternatives_snapshot_request')
+        self.assertEqual(document['jobs']['owner']['needs'], ['prepare'])
+        descriptor = package.parse_descriptor((package.ROOT / 'plugin.yaml').read_bytes())
+        for entry in descriptor['skills']:
+            if entry['name'] in ('dk-issue-alternatives', 'dk-alternatives-review'):
+                self.assertNotEqual(entry['workflow'], 'workflows/issue-alternatives-repository.yml')
+        self.assertEqual(document['jobs']['analysis']['uses'], 'workflows/alternatives.yml')
+        self.assertEqual(document['jobs']['analysis']['needs'], ['prepare', 'owner'])
+        self.assertNotIn('dispose', document['jobs'])

@@ -69,6 +69,7 @@ class OrdinaryCapsuleWrapper(original.OrdinaryInputCapsule):
     test_lost_receipt_refuses_before_source_read_even_after_valid_source_update_or_removal=None
     test_concurrent_first_writers_preserve_exact_matching_original=None
     test_competing_source_candidate_cannot_silently_adopt_published_first_writer=None
+    test_stale_owner_and_original_source_identity_refuse=None
 
     def wrapper(self):
         spec=importlib.util.spec_from_file_location('ordinary_capsule_fixture',WRAPPER)

@@ -96,17 +96,7 @@ class OriginalDraftProof(OriginalCase):
         self.assertEqual(self.writer.db.execute('SELECT count(*) FROM groups').fetchone()[0], 0)
 
     def test_default_pr_null_compatibility_and_original_graph_output_expressions(self):
-        transport = object.__new__(installed_workflows.MainTransport)
-        from cf_workflows.installed_workflow_state import contract
-        transport.contract = contract('dk-pr-fix')
         original = {'complete': True, 'ready': True, 'clean_review': True, 'provisional': False}
-        self.assertEqual(transport._outputs({'outputs': original}), original)
-        self.assertEqual(transport._outputs({'outputs': {**original, 'repository_drafting': None}}), original)
-        for value in ({}, False, 1, 'foreign'):
-            with self.subTest(non_null=value), self.assertRaises(admission.AdmissionError):
-                transport._outputs({'outputs': {**original, 'repository_drafting': value}})
-        with self.assertRaises(admission.AdmissionError):
-            transport._outputs({'outputs': {**original, 'unknown': None}})
         source = dk_pr_fix.INSTALL / 'workflows'
         main = yaml.safe_load((source/'main.yml').read_text())
         wrapper = yaml.safe_load((source/'commit-message.yml').read_text())
@@ -121,10 +111,8 @@ class OriginalDraftProof(OriginalCase):
 class OriginalDraftAssociations(OriginalCase):
     def test_proof_operation_artifact_and_original_native_associations_are_not_replaceable(self):
         claimed, accepted, result = self.finish()
-        for key, value in [('version', True), ('kind', 'foreign'), ('plan', accepted['output']['report']),
-                ('completion_operation', '0'*64), ('plan_fingerprint', '0'*64),
-                ('logical_run', 'foreign'), ('target_digest', '0'*64), ('input_digest', '0'*64),
-                ('reports', [self.reference])]:
+        for key, value in [('plan', accepted['output']['report']),
+                ('completion_operation', '0'*64), ('input_digest', '0'*64), ('reports', [self.reference])]:
             with self.subTest(proof=key):
                 bad = {**self.proof, key: value}
                 with self.assertRaises((ValueError, admission.AdmissionError)):

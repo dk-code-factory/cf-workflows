@@ -35,25 +35,6 @@ class CurrentRepositorySource(unittest.TestCase):
                           'tests/test_ordinary_checklist_history.py', 'tests/test_unit_ci_shards.py'):
             self.assertNotIn(unrelated, value['sources'])
 
-    def test_inert_construction_and_setup_hold_precedes_parent_even_with_environment_optins(self):
-        from tests.test_repository_drafting_current_engine import CurrentRepositoryDraft
-        from tests.original_repository_git_fresh_engine import FreshRepositoryGit
-        for name in ('command', 'workspace', 'start_controller', 'stop_controller',
-                     'installed', 'dispatch', 'completed_git_fault'):
-            self.assertIs(getattr(CurrentRepositoryDraft, name), getattr(FreshRepositoryGit, name))
-        with patch.dict(os.environ, {'CF_REPOSITORY_CURRENT_COMPONENT': binding.PROFILE,
-                'CF_REPOSITORY_GIT_COMPONENT': 'codex-original-reader-git-f4-v1',
-                'CF_PLAN_ENGINE': '/untrusted/cli', 'CF_MAIN_CONTROLLER': '/untrusted/controller'}), \
-                patch.object(FreshRepositoryGit, 'setUp', side_effect=AssertionError('setup before HOLD')) as setup:
-            method = 'test_codex_current_original_root_reentry_restart_restore_and_git_end'
-            with patch.object(binding, 'require_runtime', wraps=binding.require_runtime) as gate:
-                case = CurrentRepositoryDraft(method)
-                self.assertIsInstance(case, unittest.TestCase)
-                self.assertEqual(case._testMethodName, method)
-                gate.assert_not_called()
-            with self.assertRaisesRegex(ValueError, 'runtime HOLD'):
-                case.setUp()
-        setup.assert_not_called()
 
     def test_manifest_mutation_and_foreign_runtime_tuple_cannot_lift_hold(self):
         original = binding.MANIFEST.read_bytes()

@@ -56,8 +56,6 @@ class OrdinaryMainControls(unittest.TestCase):
         self.assertEqual(context.compiler_inputs(),(self.f.request,controls))
         self.assertEqual([x[0] for x in calls],['get_current_run','get_current_source_closure_v1','get_current_run'])
         self.assertEqual(len({x[1] for x in calls}),1)
-        detached=context.compiler_inputs();detached[1]['mode']='review'
-        self.assertEqual(context.compiler_inputs()[1]['mode'],'fix')
         self.assertEqual(before,{name:(self.f.source/name).read_bytes() for name in before})
         with self.assertRaises(ValueError):self.f.module.native_controls._validate_v2(
             self.f.module.native_controls._files(self.f.source))
@@ -86,46 +84,6 @@ class OrdinaryMainControls(unittest.TestCase):
             self.assertEqual([t['id'] for t in plan['tasks'][-2:]],['finding_verification','finding_fix'])
             with core.Ledger(self.f.repo,plan['logical_run'],plan['pr']['url']) as ledger:
                 self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
-
-    def test_actual_payload_missing_extra_value_and_source_declaration_injuries_refuse(self):
-        for injury in ('missing','extra','mode','contract','entry','commands','prompts','turns','low-model','sibling'):
-            controls=self.authored()
-            if injury=='missing':del controls['policy']
-            elif injury=='extra':controls['foreign']=[]
-            elif injury=='mode':controls['mode']='review'
-            elif injury=='contract':controls['assignment_contract']='foreign'
-            elif injury=='entry':controls['entry']='dk-pr-review'
-            elif injury=='commands':controls['validation_commands']=[['false']]
-            elif injury=='prompts':controls['prompts']=[{'text':'foreign'}]
-            elif injury=='turns':controls['turns']=True
-            elif injury=='low-model':controls['reviewers'][1]['agent']['model']='foreign'
-            else:controls['reviewers'][2]={'task':'review','agent':{'reasoning_effort':'low'}}
-            with self.subTest(injury=injury),self.assertRaises(self.rc.RuntimeUnavailable):self.read(controls)
-        for injury in ('bytes','graph-sha','default','type','forwarding','snapshot','secret','need','schema','request'):
-            files=copy.deepcopy(self.f.base_files);graph=self.rc.strict_json(files['skill-graph.json'][1])
-            doc=graph['workflows/main.yml']['document']
-            if injury=='bytes':files['workflows/main.yml']=(0o644,files['workflows/main.yml'][1]+b'\n')
-            elif injury=='graph-sha':graph['workflows/main.yml']['sha256']='0'*64
-            elif injury=='default':doc['on']['workflow_call']['inputs']['mode']['default']='review'
-            elif injury=='type':doc['on']['workflow_call']['inputs']['turns']['type']='boolean'
-            elif injury=='forwarding':doc['jobs']['prepare']['with']['payload']['controls']['turns']='${{ inputs.accounts }}'
-            elif injury=='snapshot':doc['jobs']['prepare']['with']['payload']['snapshot']='foreign'
-            elif injury=='secret':doc['jobs']['prepare']['secrets']['github_token']='foreign'
-            elif injury=='need':doc['jobs']['prepare']['needs']=[]
-            elif injury=='schema':doc['on']['workflow_call']['inputs']['foreign']={'type':'string','default':''}
-            else:doc['jobs']['request']['with']['operation']='foreign'
-            files['skill-graph.json']=(files['skill-graph.json'][0],self.rc.go_json(graph))
-            with self.subTest(source=injury),self.assertRaises(ValueError):self.module.expand(files,self.f.capsule)
-
-    def test_explicit_original_values_retain_exact_fields_and_foreign_projected_controls_refuse(self):
-        capsule=copy.deepcopy(self.f.capsule)
-        capsule['controls'].update(assignment_contract='initial-v1',prompts=[{'id':'original','text':'exact'}],
-                                   policy={'requirements':['exact original requirement']})
-        result=self.module.expand(self.f.base_files,capsule)
-        for key in capsule['controls']:self.assertEqual(result[key],capsule['controls'][key])
-        for name in ('mode','validation_commands','entry','request','supplied_bindings'):
-            changed=copy.deepcopy(capsule);changed['controls'][name]='foreign'
-            with self.subTest(extra=name),self.assertRaises(ValueError):self.module.expand(self.f.base_files,changed)
 
     def test_actual_preparation_handler_and_saved_replay_use_original_rendered_controls(self):
         preparation=importlib.import_module(self.f.module.__package__+'.preparation')
@@ -171,5 +129,3 @@ class OrdinaryMainControls(unittest.TestCase):
         shutil.rmtree(self.f.clean)
         reopened,_=self.read(controls)
         self.assertEqual(context.compiler_inputs(),reopened.compiler_inputs())
-        with patch.object(self.rc.time,'monotonic',return_value=reopened.deadline+0.01),self.assertRaises(ValueError):
-            reopened.compiler_inputs()

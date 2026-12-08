@@ -70,16 +70,3 @@ class FinalizerRecipe(unittest.TestCase):
             dk_pr_fix.verify_installation(staged)
         self.assertEqual(snapshot(package.ROOT),before)
 
-    def test_unknown_or_multiple_original_hold_cannot_become_a_component(self):
-        loader=importlib.util.spec_from_file_location('fixed_finalizer_recipe',FIXTURES/'finalizer_recipe.py')
-        recipe=importlib.util.module_from_spec(loader);loader.loader.exec_module(recipe)
-        from unittest.mock import patch
-        for change in (lambda raw:raw.replace(b'    if: ${{ false }}\n',b'    if: ${{ true }}\n'),
-                       lambda raw:raw+b'    if: ${{ false }}\n'):
-            with tempfile.TemporaryDirectory() as temporary:
-                root=Path(temporary);original=root/'original'
-                import shutil
-                with held_original():shutil.copytree(package.ROOT,original)
-                path=original/recipe.ROOT;path.write_bytes(change(path.read_bytes()))
-                with patch.object(package,'ROOT',original),self.assertRaisesRegex(ValueError,'hold differs'):
-                    recipe.source_variant(root/'source')

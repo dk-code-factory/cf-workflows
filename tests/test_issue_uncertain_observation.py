@@ -79,26 +79,6 @@ class UncertainObservation(unittest.TestCase):
              self.assertRaisesRegex(admission.AdmissionError,'source changed'):
             fixed.engine(workspace,101.0)
         self.assertEqual(cuts,[1])
-        with patch.object(fixed,'observed_store',side_effect=AssertionError('already expired must not copy')),\
-             patch.object(fixed.time,'monotonic',return_value=102.0),\
-             self.assertRaisesRegex(TimeoutError,'same original observer end'):
-            fixed.engine(workspace,101.0)
-
-    def test_foreign_or_non_cut_exit_refusals_are_never_retried(self):
-        workspace,path,writer=self.source('WAL');real=fixed.store_observer._read_store
-        for error in (admission.AdmissionError('foreign_owner','disposition discovery source changed'),
-                      admission.AdmissionError('issue_assessment','foreign physical owner'),
-                      admission.AdmissionError('issue_assessment','disposition discovery requires regular unlinked source files'),
-                      OSError('actual query injury')):
-            calls=[]
-            @contextmanager
-            def refusal(original):
-                with real(original) as pair:
-                    calls.append(1);yield pair;raise error
-            with self.subTest(error=str(error)),patch.object(fixed.store_observer,'_read_store',side_effect=refusal),\
-                 self.assertRaises(type(error)) as caught:
-                fixed.engine(workspace,time.monotonic()+2)
-            self.assertIs(caught.exception,error);self.assertEqual(calls,[1])
 
     def test_no_original_end_refuses_actual_cut_change_without_retry(self):
         workspace,path,writer=self.source('WAL');real=fixed.store_observer._read_store;calls=[]

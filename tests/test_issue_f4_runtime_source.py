@@ -19,21 +19,6 @@ class F4RuntimeSource(unittest.TestCase):
                  self.assertRaisesRegex(ValueError,'artifacts are missing'):
                 fixed.compatibility(self,host)
 
-    def test_foreign_bounds_source_and_artifact_shape_fail_before_fixture_load(self):
-        original=json.loads(fixed.PROFILE.read_bytes())
-        for change in (lambda v:v.update(original_caller_seconds=True),
-                       lambda v:v.update(authenticated_read_seconds=3),
-                       lambda v:v.update(engine_commit='0'*40),
-                       lambda v:v.update(public_disposal='enabled'),
-                       lambda v:v['retained_sources'].update({'original_engine.py':'0'*64}),
-                       lambda v:v.update(common_artifacts={'cli':'caller-supplied'})):
-            damaged=json.loads(json.dumps(original));change(damaged)
-            with tempfile.TemporaryDirectory() as temporary:
-                path=Path(temporary)/'profile.json';path.write_text(json.dumps(damaged))
-                with patch.object(fixed,'PROFILE',path),\
-                     patch.object(fixed,'original_source',side_effect=AssertionError('no fixture load')),\
-                     self.assertRaises(ValueError):
-                    fixed.compatibility(self,'codex')
 
     def test_existing_original_exercise_keeps_strict_deadline_and_recovery_body(self):
         raw=(fixed.ROOT/'original_engine.py').read_bytes()

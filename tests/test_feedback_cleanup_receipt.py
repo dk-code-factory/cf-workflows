@@ -91,15 +91,6 @@ class CleanupReceipt(unittest.TestCase):
             self.assertIs(final['short_tmp']['removed'], True)
             self.assertEqual(final['cleanup']['leftover_pids'], [])
 
-    def test_default_leaf_marker_and_full_json_remain_exact(self):
-        leaf = Leaf.__new__(Leaf)
-        leaf.receipt = {'full': ['original', {'body': 'retained'}]}
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            leaf._emit_cleanup_receipt()
-        self.assertEqual(output.getvalue(),
-            'INSTALLED_LEAF_RECEIPT ' + json.dumps(leaf.receipt, sort_keys=True) + '\n')
-        self.assertEqual(json.loads(output.getvalue().split('INSTALLED_LEAF_RECEIPT ', 1)[1]), leaf.receipt)
 
     def test_existing_file_symlink_and_hardlink_targets_are_never_replaced(self):
         for kind in ('existing', 'symlink', 'hardlink'):

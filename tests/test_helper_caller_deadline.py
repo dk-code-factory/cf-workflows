@@ -1,13 +1,13 @@
 """Pure decoder checks for the engine-carried original helper deadline."""
 import copy
-import hashlib
 from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_runtime_component_controls import envelope, rc, current, evidence, native_inputs, WORKFLOWS
+from tests.test_runtime_contract_rules import (envelope, rc, current, component_evidence as evidence,
+    native_inputs, contract_values, DEFINITION, NATIVE, ROOT, RESOURCE)
 
 
 def carried(end=100_500_000_000):
@@ -19,6 +19,11 @@ def carried(end=100_500_000_000):
 
 
 class CallerDeadline(unittest.TestCase):
+    def setUp(self):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+            guard = patch(target, side_effect=AssertionError('deadline rule attempted I/O: ' + target))
+            guard.start(); self.addCleanup(guard.stop)
+
     def test_shared_helper_decoder_requires_only_original_carrier_and_reuses_clipped_end(self):
         value = carried(); value.pop('task_state')
         value['input']['operation'] = 'issue-private-procedure'
@@ -112,13 +117,16 @@ class CallerDeadline(unittest.TestCase):
         def read(descriptor, query, deadline):
             ends.append(deadline)
             return current() if query['operation'] == 'get_current_run' else evidence(query['component']['inputs'])
-        raw = (WORKFLOWS / 'agents/leaf.yaml').read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
-        bindings = rc.DefinitionBindings(sha, sha, sha)
+        contract, bindings = contract_values()
+        assets = {RESOURCE: rc.go_json(contract), 'native.yml': NATIVE, 'agents/leaf.yaml': DEFINITION}
+        def asset(root, relative):
+            self.assertEqual(root, ROOT)
+            return assets[relative]
         with patch.object(rc.time, 'monotonic_ns', return_value=100_000_000_000), \
-             patch.object(rc.time, 'monotonic', return_value=100.0), patch.object(rc, '_rpc', side_effect=read):
+             patch.object(rc.time, 'monotonic', return_value=100.0), patch.object(rc, '_rpc', side_effect=read), \
+             patch.object(rc, '_read_file', side_effect=asset):
             port = rc.RuntimeComponentPort.from_engine_envelope(carried())
-            port.inspect_initial(native_inputs(), bindings, _actions_root=WORKFLOWS)
+            port.inspect_initial(native_inputs(), bindings, _actions_root=ROOT)
         self.assertEqual(len(ends), 3)
         self.assertEqual(len(set(ends)), 1)
         self.assertLessEqual(ends[0], 100.5)

@@ -2,7 +2,6 @@
 import copy
 import importlib
 import unittest
-import time
 from unittest.mock import patch
 
 import test_ordinary_checklist_applied as applied_fixture
@@ -10,26 +9,6 @@ import test_retained_source as source_fixture
 
 
 class OriginalChecklistHistory(unittest.TestCase):
-    @classmethod
-    def native_fixture(cls):
-        """One genuine predecessor chain for the read-only field-validation cases.
-
-        Keep SQL, source-fence and formatter scenarios on their own fresh
-        fixtures. These cases only copy a native observation and call its
-        validator; they never share a mutable ledger with integration cases.
-        """
-        if not hasattr(cls, '_native_fixture'):
-            helper = cls('runTest')
-            cls.addClassCleanup(helper.doCleanups)
-            f,h,module,provider,envelope,rpc,calls,evidence,proof = helper.fixture()
-            port = module.source.CheckPreparePort.from_original_envelope(envelope)
-            with patch.object(f.rc, '_rpc', side_effect=rpc):
-                history = module.observe(port,h.repo,f.ledger,f.plan,_actions_root=h.actions)
-            facts = f.rc.strict_json(history.facts_json)
-            cls._native_fixture = (module, history.context, facts, h.repo, evidence)
-            cls.addClassCleanup(delattr, cls, '_native_fixture')
-        return cls._native_fixture
-
     def fixture(self,controlled=True,rejected=False):
         helper=applied_fixture.OriginalChecklistApplied('runTest');self.addCleanup(helper.doCleanups)
         f,h,applied,provider,envelope,rpc,calls,native,prepared=helper.fixture(controlled,rejected,True)
@@ -93,89 +72,6 @@ class OriginalChecklistHistory(unittest.TestCase):
     def test_round2_rejected_prior_history_formatter_and_remaining(self):
         self._formatter_case(False,True)
 
-    def _historical_case(self,path,value):
-        module,context,facts,root,evidence = self.native_fixture()
-        injured=copy.deepcopy(evidence);target=injured
-        for key in path[:-1]:target=target[key]
-        target[path[-1]]=value
-        # Keep explicit original/latest equality so a message injury really
-        # reaches the ALL historical message-owner/digest comparison.
-        injured['original']=copy.deepcopy(injured['messages'][0]);injured['latest']=copy.deepcopy(injured['messages'][-1])
-        # The unmodified observation must pass the same validator. No RPC,
-        # transaction or predecessor reconstruction belongs to a field check.
-        self.assertEqual(module._native(copy.deepcopy(evidence),context,facts,root),evidence)
-        with self.subTest(path=path), self.assertRaises(ValueError):
-            module._native(injured,context,facts,root)
-
-    def test_all_historical_messages_parent_child_controls_usage_and_uncertainty_injuries_refuse(self):
-        self._historical_case(('messages', 0, 'invocation_id'),'foreign-original')
-
-    def test_historical_messages_1_message_owner_attempt_id_2_refuses(self):
-        self._historical_case(('messages', 1, 'message_owner_attempt_id'),'foreign-owner')
-
-    def test_historical_messages_0_operation_digest_3_refuses(self):
-        self._historical_case(('messages', 0, 'operation_digest'),'0000000000000000000000000000000000000000000000000000000000000000')
-
-    def test_historical_messages_1_dispatch_input_digest_4_refuses(self):
-        self._historical_case(('messages', 1, 'dispatch_input_digest'),'0000000000000000000000000000000000000000000000000000000000000000')
-
-    def test_historical_messages_0_prompt_sha256_5_refuses(self):
-        self._historical_case(('messages', 0, 'prompt_sha256'),'0000000000000000000000000000000000000000000000000000000000000000')
-
-    def test_historical_messages_1_structured_sha256_6_refuses(self):
-        self._historical_case(('messages', 1, 'structured_sha256'),'0000000000000000000000000000000000000000000000000000000000000000')
-
-    def test_historical_messages_1_generation_7_refuses(self):
-        self._historical_case(('messages', 1, 'generation'),99)
-
-    def test_historical_messages_1_selected_attempt_id_8_refuses(self):
-        self._historical_case(('messages', 1, 'selected_attempt_id'),'')
-
-    def test_historical_parent_iteration_9_refuses(self):
-        self._historical_case(('parent', 'iteration'),3)
-
-    def test_historical_parent_run_id_10_refuses(self):
-        self._historical_case(('parent', 'run_id'),'foreign-parent')
-
-    def test_historical_producer_run_id_11_refuses(self):
-        self._historical_case(('producer', 'run_id'),'foreign-producer')
-
-    def test_historical_continuation_run_id_12_refuses(self):
-        self._historical_case(('continuation', 'run_id'),'foreign-child')
-
-    def test_historical_continuation_iteration_13_refuses(self):
-        self._historical_case(('continuation', 'iteration'),True)
-
-    def test_historical_role_14_refuses(self):
-        self._historical_case(('role',),'foreign')
-
-    def test_historical_definition_identity_15_refuses(self):
-        self._historical_case(('definition_identity',),'0000000000000000000000000000000000000000000000000000000000000000')
-
-    def test_historical_delivery_effort_16_refuses(self):
-        self._historical_case(('delivery', 'effort'),'foreign')
-
-    def test_historical_worker_remaining_turns_17_refuses(self):
-        self._historical_case(('worker', 'remaining_turns'),0)
-
-    def test_historical_worker_remaining_turns_18_refuses(self):
-        self._historical_case(('worker', 'remaining_turns'),9)
-
-    def test_historical_worker_status_19_refuses(self):
-        self._historical_case(('worker', 'status'),'closed')
-
-    def test_historical_uncertainty_uncertain_20_refuses(self):
-        self._historical_case(('uncertainty', 'uncertain'),True)
-
-    def test_historical_usage_invocations_21_refuses(self):
-        self._historical_case(('usage', 'invocations'),1)
-
-    def test_historical_usage_incomplete_invocations_22_refuses(self):
-        self._historical_case(('usage', 'incomplete_invocations'),3)
-
-    def test_historical_capture_identity_23_refuses(self):
-        self._historical_case(('capture_identity',),'0000000000000000000000000000000000000000000000000000000000000000')
-
     def _receipt_case(self,injury):
         f,h,module,provider,envelope,rpc,calls,evidence,proof=self.fixture()
         with f.ledger.transaction():
@@ -213,25 +109,6 @@ class OriginalChecklistHistory(unittest.TestCase):
     def test_round2_receipt_round_gap_refuses(self):
         self._receipt_case('round-gap')
 
-    def _round_case(self,injury):
-        f,h,module,provider,envelope,rpc,calls,evidence,proof=self.fixture()
-        changed=copy.deepcopy(envelope)
-        if injury=='round3':changed['input']['round']=3
-        elif injury=='round1':changed['input']['round']=1
-        else:changed['caller_deadline']['end_ns']=time.monotonic_ns()-1
-        with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc),self.assertRaises(f.rc.RuntimeUnavailable):
-            port=module.source.CheckPreparePort.from_original_envelope(changed)
-            module.observe(port,h.repo,f.ledger,f.plan,_actions_root=h.actions)
-        self.assertEqual(calls,[])
-
-    def test_round3_without_genuine_previous_producer_round1_and_expired_carrier_refuse_before_source(self):
-        self._round_case('round3')
-
-    def test_round2_round1_refuses_before_source(self):
-        self._round_case('round1')
-
-    def test_round2_expired_refuses_before_source(self):
-        self._round_case('expired')
 
     def _final_case(self,injury):
         f,h,module,provider,envelope,rpc,calls,evidence,proof=self.fixture()
@@ -280,3 +157,13 @@ class OriginalChecklistHistory(unittest.TestCase):
             f.ledger.db.execute("UPDATE claims SET state='superseded' WHERE id=?",(envelope['input']['claim'],))
             with self.assertRaises(f.rc.RuntimeUnavailable):history.recheck_sql(f.plan)
         self.assertEqual(len(calls),observed)
+
+    def test_invalid_native_history_refuses_before_formatter_and_preserves_rows(self):
+        f, h, module, provider, envelope, rpc, calls, evidence, proof = self.fixture()
+        evidence['messages'][0]['invocation_id'] = 'foreign-original'
+        evidence['original'] = copy.deepcopy(evidence['messages'][0])
+        port = module.source.CheckPreparePort.from_original_envelope(envelope)
+        before = self.snapshot(f)
+        with patch.object(f.rc, '_rpc', side_effect=rpc), self.assertRaises(f.rc.RuntimeUnavailable):
+            module.observe(port, h.repo, f.ledger, f.plan, _actions_root=h.actions)
+        self.assertEqual(self.snapshot(f), before)

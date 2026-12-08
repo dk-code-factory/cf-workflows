@@ -219,20 +219,11 @@ class OrdinaryActionRoute(unittest.TestCase):
         with self.assertRaises(ValueError):self.handle()
         self.assertEqual(before,{t:self.rows(t) for t in before})
 
-    def test_original_wire_payload_and_scope_injuries_refuse_without_claim_or_budget(self):
-        original=copy.deepcopy(self.envelope)
-        for injury in ('publication','cycle','turns','extra','missing'):
-            self.envelope=copy.deepcopy(original);inputs=self.envelope['input']['payload']
-            if injury=='publication':inputs['publication']='audience'
-            elif injury=='cycle':inputs['cycle']=0
-            elif injury=='turns':inputs['turns']=True
-            elif injury=='extra':inputs['payload']={}
-            else:inputs.pop('cycle')
-            with self.subTest(injury=injury),self.assertRaises(ValueError):self.handle()
-            self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[]);self.assertEqual(self.rows('operations'),[])
-        self.envelope=original
-        with self.assertRaises(ValueError):self.module.ActionBinding(None,None,None,None,None,None,None,None,None)
-        self.assertEqual(self.rows('operations'),[])
+
+    def test_invalid_claim_wire_refuses_at_dispatch_before_sql(self):
+        self.envelope['input']['payload']['publication']='audience'
+        with self.assertRaises(ValueError):self.handle()
+        for table in ('claims','reservations','operations'):self.assertEqual(self.rows(table),[])
 
     def test_recovery_source_owner_checkpoint_and_phase_injuries_never_validate(self):
         first=self.claim();original=copy.deepcopy(self.proof)
@@ -266,61 +257,29 @@ class OrdinaryActionRoute(unittest.TestCase):
         self.assertEqual(self.rows('accepted_reports'),[]);self.assertEqual(self.rows('submissions'),[])
         self.assertEqual(self.rows('claims')[0]['agent'],'');self.assertEqual(self.rows('claims')[0]['state'],'claimed')
 
-    def test_foreign_uncertain_outer_record_refuses_before_original_budget(self):
-        wire=self.envelope['input']['payload'];ident=self.core.digest([self.plan['logical_run'],'claim',self.envelope['context']['operation_key']])
-        fingerprint=self.core.digest([self.plan['fingerprint'],wire])
-        with self.ledger.transaction():
-            self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
-                (ident,'claim',fingerprint,'uncertain','artifacts/'+'0'*64+'.json'))
-        before=self.rows('operations')
-        with self.assertRaises(ValueError):self.handle()
-        self.assertEqual(self.rows('claims'),[]);self.assertEqual(self.rows('reservations'),[])
-        self.assertEqual(self.rows('operations'),before)
 
     def test_native_direct_wire_refuses_invoke_wrapping_and_wrong_command_without_sql(self):
         self.native();flat=copy.deepcopy(self.envelope['input'])
         before={t:self.rows(t) for t in ('claims','operations','reservations','submissions','accepted_reports')}
-        for command,payload in (('invoke',{'operation':'native_accept','payload':flat}),
-                                ('native_accept',{'operation':'native_accept','payload':flat}),
-                                ('claim',flat)):
-            self.command=command;self.envelope['input']=copy.deepcopy(payload)
-            with self.subTest(command=command),self.assertRaises(ValueError):self.handle()
-            self.assertEqual(before,{t:self.rows(t) for t in before})
+        self.command='invoke';self.envelope['input']={'operation':'native_accept','payload':copy.deepcopy(flat)}
+        with self.assertRaises(ValueError):self.handle()
+        self.assertEqual(before,{t:self.rows(t) for t in before})
         self.command='native_accept';self.envelope['input']=flat
         self.assertTrue(self.handle()['result']['output']['complete'])
 
     def test_direct_native_readonly_injuries_do_not_validate_or_repair(self):
         self.native();result=self.handle();original=copy.deepcopy(self.envelope)
         before={t:self.rows(t) for t in ('claims','operations','reservations','submissions','accepted_reports')}
-        for injury in ('wrapped','foreign-coordinate','deadline','payload','checkpoint'):
+        for injury in ('foreign-coordinate','payload','checkpoint'):
             self.envelope=copy.deepcopy(original)
-            if injury=='wrapped':self.envelope['input']={'operation':'native_accept','payload':copy.deepcopy(original['input'])}
-            elif injury=='foreign-coordinate':self.envelope['context']['step_id']='foreign'
+            if injury=='foreign-coordinate':self.envelope['context']['step_id']='foreign'
             elif injury=='payload':self.envelope['input']['claim']='claim_foreign'
             request=self.request('validate_checkpoint',result['result'])
-            if injury=='deadline':request.pop('caller_deadline')
-            elif injury=='checkpoint':request['checkpoint']['result']['output']['native_report']={}
+            if injury=='checkpoint':request['checkpoint']['result']['output']['native_report']={}
             with self.subTest(injury=injury),patch.object(self.rc,'_rpc',side_effect=self.rpc):
-                if injury in ('wrapped','payload'):
+                if injury=='payload':
                     with self.assertRaises(ValueError):action._handle(self.command,request,self.h.repo,self.f.provider)
                 else:self.assertFalse(action._handle(self.command,request,self.h.repo,self.f.provider)['valid'])
             self.assertEqual(before,{t:self.rows(t) for t in before})
         self.envelope=original
         self.assertTrue(self.handle('validate_checkpoint',result['result'])['valid'])
-
-    def test_separate_native_original_parser_preserves_private_wrapped_parser_strictness(self):
-        self.native();value=self.request();cls=self.module.native_accept_source.NativeAcceptPort
-        direct=cls.from_original_envelope(value)
-        self.assertEqual(direct._operation,'native_accept')
-        self.assertEqual(direct._caller_end_ns,self.end)
-        with self.assertRaises(ValueError):cls.from_engine_envelope(value)
-        wrapped=copy.deepcopy(value);wrapped['input']={'operation':'native_accept','payload':value['input']}
-        cls.from_engine_envelope(wrapped)
-        with self.assertRaises(ValueError):cls.from_original_envelope(wrapped)
-        for injury in ('missing','extra','coordinate','expired'):
-            changed=copy.deepcopy(value)
-            if injury=='missing':changed['input'].pop('results')
-            elif injury=='extra':changed['input']['operation']='native_accept'
-            elif injury=='coordinate':changed['context']['job_id']='foreign'
-            else:changed['caller_deadline']['end_ns']=1
-            with self.subTest(injury=injury),self.assertRaises(ValueError):cls.from_original_envelope(changed)

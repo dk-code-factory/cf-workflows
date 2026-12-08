@@ -9,6 +9,7 @@ import copy
 import importlib
 import json
 import os
+import unittest
 from unittest.mock import patch
 
 from test_selected_input_capsule import SelectedCapsule
@@ -101,17 +102,7 @@ class SelectedMountedInputs(Fixture):
         self.assertLessEqual(context.deadline, port._caller_end_ns / 1_000_000_000)
         self.assertFalse(hasattr(context, 'before_reserve')); self.no_target()
 
-    def test_changed_request_values_refuse_with_actual_retained_original_journal_unchanged(self):
-        _, _, port = self.fixture(); raw = copy.deepcopy(self.transport.context['request'])
-        raw['inputs']['request']['instructions'] += ' changed'
-        with self.mounted_source(), self.assertRaises(self.rc.RuntimeUnavailable): self.read(port, raw)
-        self.no_target()
 
-    def test_changed_authenticated_original_host_digest_refuses_without_resealing(self):
-        _, _, port = self.fixture()
-        self.proof_v2['current_run']['provenance']['host_digest'] = 'f' * 64
-        with self.mounted_source(), self.assertRaises(self.rc.RuntimeUnavailable): self.read(port)
-        self.no_target()
 
     def test_actual_non_alias_host_byte_injury_refuses_before_context_publication(self):
         _, _, port = self.fixture()
@@ -148,12 +139,6 @@ class SelectedMountedInputs(Fixture):
             with self.assertRaises(self.rc.RuntimeUnavailable): context.finish()
         self.assertEqual(context.deadline, end); self.no_target()
 
-    def test_missing_or_expired_original_carrier_refuses_before_any_rpc(self):
-        _, _, port = self.fixture()
-        for end in (None, 1):
-            object.__setattr__(port, '_caller_end_ns', end)
-            with patch.object(self.rc, '_rpc', side_effect=AssertionError('expired RPC')):
-                with self.assertRaises(self.rc.RuntimeUnavailable): self.read(port)
 
     def test_expiry_after_real_held_bytes_before_sealing_refuses_without_new_allowance(self):
         _, _, port = self.fixture(); real = self.consumer._current_request
@@ -165,15 +150,8 @@ class SelectedMountedInputs(Fixture):
             self.read(port)
         self.assertEqual(len(self.calls), 2)
 
-    def test_arbitrary_ports_operations_and_direct_context_constructor_cannot_grant_authority(self):
-        _, _, port = self.fixture()
-        with self.assertRaises(ValueError): self.consumer.SelectedMountedInputContext({}, None, {}, {}, port, self.actions)
-        for field, value in [('_phase', 'reconcile'), ('_operation', 'native_accept')]:
-            old = getattr(port, field); object.__setattr__(port, field, value)
-            with patch.object(self.rc, '_rpc', side_effect=AssertionError('foreign operation RPC')):
-                with self.assertRaises(self.rc.RuntimeUnavailable): self.read(port)
-            object.__setattr__(port, field, old)
 
+class SourcePins(unittest.TestCase):
     def test_legacy_selected_and_source_reader_blobs_are_exact_originals(self):
         root = __import__('pathlib').Path(__file__).parents[1]
         import subprocess

@@ -5,8 +5,6 @@ inspection method alone is patched; engine envelopes, controls and native report
 are synthetic. G2a's separate fake-socket/parser/golden suite is not repeated.
 """
 import copy
-import hashlib
-import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -191,33 +189,6 @@ class InitialRuntime(unittest.TestCase):
                 self.assertEqual(self.retained(hit), original_record)
                 self.assertEqual({table: self.count(table) for table in before}, before)
 
-    def test_unavailable_malformed_or_wrong_query_never_retains_admitted_metadata(self):
-        cases = ['unavailable', 'dictionary', 'wrong-query', 'wrong-source', 'unknown-field', 'bad-owner']
-        for number, case in enumerate(cases):
-            with self.subTest(case=case):
-                def refused(port, native, bindings):
-                    if case == 'unavailable':
-                        raise rc.RuntimeUnavailable('fixture refusal')
-                    if case == 'dictionary':
-                        return {'inputs_json': rc.go_json(native), 'evidence_json': b'{}'}
-                    evidence = port_fixture.evidence(native)
-                    raw = rc.go_json(native)
-                    if case == 'wrong-query':
-                        raw = rc.go_json({**native, 'claim': 'other'})
-                    elif case == 'wrong-source':
-                        evidence['component_file_sha256'] = '0' * 64
-                    elif case == 'unknown-field':
-                        evidence['controls']['unknown'] = True
-                    else:
-                        evidence['current_run']['runtime_owner']['generation'] += 1
-                    return rc.VerifiedInitialRuntime(raw, rc.go_json(evidence), _seal=rc._VALIDATED)
-                # Change semantic payload to require a genuine miss under the old global predicate.
-                with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=refused):
-                    claimed = self.handle(self.envelope('refusal-' + str(number), payload={'case': number}))
-                self.assertNotIn('runtime_component', self.retained(claimed))
-                self.accept(claimed)
-        self.assertEqual(self.count('claims'), len(cases))
-        self.assertEqual(self.count('reservations'), 0)
 
     def test_global_closure_and_operation_conflicts_precede_private_port(self):
         with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope', wraps=rc.RuntimeComponentPort.from_engine_envelope) as factory:
@@ -238,21 +209,6 @@ class InitialRuntime(unittest.TestCase):
         self.assertEqual(self.count('claims'), 1)
         self.assertTrue(replay['invoke'])
 
-    def test_turns_mismatch_and_unknown_routing_decline_before_claim_or_rpc(self):
-        for value in (True, 8.0, 7, 9):
-            envelope = self.envelope('bad-turns-' + str(value))
-            envelope['input']['payload']['turns'] = value
-            with self.subTest(value=value), patch.object(rc.RuntimeComponentPort, 'inspect_initial') as inspect:
-                with self.assertRaisesRegex(ValueError, 'turns differ'):
-                    self.handle(envelope)
-                inspect.assert_not_called()
-                self.assertEqual((self.count('claims'), self.count('reservations')), (0, 0))
-        with self.assertRaisesRegex(ValueError, 'unsupported strict initial'):
-            self.handle(self.envelope('unknown-route', runtime_component={'receipt': 'copied'}))
-        with patch.object(rc.RuntimeComponentPort, 'inspect_initial') as inspect:
-            claimed = self.handle(self.envelope('no-observed-turns', turns=False))
-            inspect.assert_not_called()
-        self.assertNotIn('runtime_component', self.retained(claimed))
 
     def test_missing_private_context_and_ordinary_payload_cannot_supply_port(self):
         envelope = self.envelope('ordinary-copy')
@@ -265,21 +221,13 @@ class InitialRuntime(unittest.TestCase):
         self.assertEqual(claimed['task_input']['payload']['task_state'], private,
                          'ordinary semantic payload is not silently filtered or promoted to transport')
 
-    def test_legacy_and_unsupported_strict_writer_do_not_inspect(self):
+    def test_legacy_delivery_does_not_construct_private_port(self):
         self.prepared('legacy')
         with patch.object(rc.RuntimeComponentPort, 'from_engine_envelope') as factory:
             claimed = self.handle(self.envelope('legacy'))
             factory.assert_not_called()
         self.assertEqual(claimed['task_input'], self.retained(claimed))
         self.assertNotIn('runtime_component', claimed['task_input'])
-        # G1 remains responsible for rejecting strict generated fixer/writer contexts.
-        self.plan['assignment_contract'] = initial_candidate.CONTRACT
-        for task in self.plan['tasks']:
-            task.update(assignment_contract=initial_candidate.CONTRACT, writes=True, definition='fixer')
-        self.plan['fingerprint'] = digest({key: value for key, value in self.plan.items() if key != 'fingerprint'})
-        self.reference = artifact(self.root, self.plan)
-        with self.assertRaisesRegex(ValueError, 'ordinary cacheable read-only'):
-            self.handle(self.envelope('strict-writer'))
 
     def test_count_change_during_read_has_no_receipt_claim_or_reservation(self):
         def changed(port, native, bindings):
@@ -312,34 +260,11 @@ class InitialRuntime(unittest.TestCase):
             inspect.assert_not_called()
         self.assertEqual((self.count('claims'), self.count('reservations')), (0, 0))
 
-    def test_original_artifact_schema_source_controls_and_routing_are_revalidated(self):
+    def test_persisted_wrong_native_claim_cannot_accept_report(self):
         with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
             claimed = self.handle(self.envelope('miss'))
         assignment = self.retained(claimed)
-        candidate = initial_candidate.render({key: value for key, value in assignment.items()
-                                             if key != 'initial_candidate'}, turns=self.plan['turns'])
         record = read_artifact(self.root, assignment['runtime_component']['reference'])
-        variants = []
-        for key, value in [('version', True), ('kind', 'foreign'), ('candidate_digest', '0' * 64),
-                           ('native_inputs_json', '{}'), ('runtime_evidence_json', '{}')]:
-            variants.append({**record, key: value})
-        variants.append({**record, 'unknown': True})
-        for path, value in [('component_file_sha256', '0' * 64), ('inputs_digest', '0' * 64),
-                            ('controls.output_digest', '0' * 64), ('controls.definition_sha256', '0' * 64),
-                            ('controls.scoped.version', True), ('controls.scoped.skill_status', 'selected'),
-                            ('controls.effective_controls.turns', True), ('current_run.version', True),
-                            ('current_run.original_action.attempt', True), ('current_run.provenance.host_digest', '0' * 64)]:
-            altered = rc.strict_json(record['runtime_evidence_json'].encode())
-            selected = altered
-            parts = path.split('.')
-            for key in parts[:-1]:
-                selected = selected[key]
-            selected[parts[-1]] = value
-            variants.append({**record, 'runtime_evidence_json': rc.go_json(altered).decode()})
-        for number, altered in enumerate(variants):
-            marker = {**assignment, 'runtime_component': {'version': 1, 'reference': artifact(self.root, altered)}}
-            with self.subTest(mutation=number), self.assertRaises((ValueError, KeyError)):
-                initial_runtime.validate(self.root, marker, candidate, self.plan)
         # Pointing the real retained claim at a source-mismatched record cannot accept a report.
         altered = {**record, 'native_inputs_json': rc.go_json({**self.queries[0][0], 'claim': 'other'}).decode()}
         wrong = {**assignment, 'runtime_component': {'version': 1, 'reference': artifact(self.root, altered)}}
@@ -348,47 +273,9 @@ class InitialRuntime(unittest.TestCase):
             self.accept(claimed)
         self.assertEqual((self.count('accepted_reports'), self.count('submissions')), (0, 0))
 
-    def test_renderer_removes_only_exact_internal_metadata_and_preserves_payload(self):
-        with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
-            claimed = self.handle(self.envelope('metadata', payload={'runtime_component': {'user': 'semantic'}}))
-        assignment = self.retained(claimed)
-        base = {key: value for key, value in assignment.items() if key != 'initial_candidate'}
-        rendered = initial_candidate.render(base, turns=self.plan['turns'])
-        self.assertEqual(rendered['task_input']['payload']['runtime_component'], {'user': 'semantic'})
-        self.assertNotIn('runtime_component', rendered['task_input'])
-        for value in (None, True, {}, {'version': True, 'reference': assignment['runtime_component']['reference']},
-                      {**assignment['runtime_component'], 'unknown': True}, {'version': 1, 'reference': 'outside.json'}):
-            with self.subTest(metadata=value):
-                self.assertIsNone(initial_candidate.render({**base, 'runtime_component': value}, turns=self.plan['turns']))
-        self.assertIsNone(initial_candidate.render({**base, 'future_metadata': {'unknown': True}}, turns=self.plan['turns']))
-
-    def test_captured_task_route_turns_defaults_and_unknown_native_route_are_checked(self):
-        self.assertEqual(contract_check.main([]), 0)
-        for before, after in [('turns: ${{ inputs.turns }}', 'turns: 9'),
-                              ('default: 8', 'default: 9'),
-                              ('      claim: ${{ needs.prepare.outputs.result.claim }}',
-                               '      claim: forged\n      unknown: true')]:
-            with self.subTest(before=before), tempfile.TemporaryDirectory() as directory:
-                destination = Path(directory) / 'actions'
-                shutil.copytree(port_fixture.WORKFLOWS, destination, ignore=shutil.ignore_patterns('__pycache__'))
-                path = destination / 'task.yml'
-                self.assertIn(before, path.read_text())
-                path.write_text(path.read_text().replace(before, after, 1))
-                with self.assertRaises(ValueError):
-                    contract_check.derive(destination)
 
 
-    def test_port_cannot_mutate_the_candidate_graph_delivered_to_native(self):
-        def changed(port, native, bindings):
-            verified = self.inspected(port, native, bindings)
-            native['task_input']['task']['assignment'] = 'Mutated private query graph'
-            return verified
-        with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=changed):
-            claimed = self.handle(self.envelope('mutated-query-graph'))
-        self.assertTrue(claimed['invoke'])
-        self.assertEqual(claimed['task_input']['task']['assignment'], self.task['assignment'])
-        self.assertNotIn('runtime_component', self.retained(claimed))
-        self.assertEqual((self.count('claims'), self.count('reservations')), (1, 0))
+
 
     def test_changed_global_without_original_runtime_keeps_original_coverage_predicate(self):
         with patch.object(rc.RuntimeComponentPort, 'inspect_initial', autospec=True, side_effect=self.inspected):
@@ -447,3 +334,20 @@ class InitialRuntime(unittest.TestCase):
         self.assertEqual({table: self.count(table) for table in before}, before)
         # The original plan is still independently readable and was never rewritten.
         self.assertEqual(read_artifact(self.root, original_plan_reference), original_plan)
+
+
+class InitialRuntimeSourceContract(unittest.TestCase):
+    def test_captured_task_route_turns_defaults_and_unknown_native_route_are_checked(self):
+        self.assertEqual(contract_check.main([]), 0)
+        for before, after in [('turns: ${{ inputs.turns }}', 'turns: 9'),
+                              ('default: 8', 'default: 9'),
+                              ('      claim: ${{ needs.prepare.outputs.result.claim }}',
+                               '      claim: forged\n      unknown: true')]:
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as directory:
+                destination = Path(directory) / 'actions'
+                shutil.copytree(port_fixture.WORKFLOWS, destination, ignore=shutil.ignore_patterns('__pycache__'))
+                path = destination / 'task.yml'
+                self.assertIn(before, path.read_text())
+                path.write_text(path.read_text().replace(before, after, 1))
+                with self.assertRaises(ValueError):
+                    contract_check.derive(destination)

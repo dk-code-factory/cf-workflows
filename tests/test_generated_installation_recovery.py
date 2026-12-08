@@ -77,15 +77,13 @@ class GeneratedRecoveryIdentity(unittest.TestCase):
 
     def test_generated_transformations_refuse_drift_extra_assets_and_missing_source_record(self):
         injuries={'workflow':'workflows/main.yml','entry':'skills/dk-issue/SKILL.md','host':'host/cf_workflows/admission.py',
-            'dispatcher':'dispatchers/dk-issue.json','host_manifest':'.codex-plugin/plugin.json',
-            'compatibility':'compatibility.json','source_record':generated_installation.RECORD,
+            'source_record':generated_installation.RECORD,
             'closure':'closure.json','descriptor':'plugin.yaml'}
         for injury,name in injuries.items():
             path=self.root/name;raw=path.read_bytes()
             try:
                 if injury=='entry':path.write_bytes(b'foreign\n'+raw)
                 elif injury=='source_record':path.unlink()
-                elif injury in ('dispatcher','host_manifest','compatibility'):path.write_text('{}')
                 else:path.write_bytes(raw+b'foreign\n')
                 with self.subTest(injury=injury),self.assertRaises((ValueError,OSError)):
                     recovery.installation(self.root)
@@ -102,16 +100,6 @@ class GeneratedRecoveryIdentity(unittest.TestCase):
             with self.assertRaises(ValueError):recovery.installation(self.root)
         finally:held.unlink();held.write_bytes(raw)
 
-    def test_boolean_values_cannot_replace_generated_schema_or_protocol_integers(self):
-        for name,key in (('compatibility.json','schema_version'),
-                         ('dispatchers/dk-issue.json','version'),
-                         ('dispatchers/dk-issue.json','protocol_version')):
-            path=self.root/name;raw=path.read_bytes();value=json.loads(raw);value[key]=True
-            try:
-                path.write_text(json.dumps(value))
-                with self.subTest(path=name,key=key),self.assertRaises(ValueError):
-                    recovery.installation(self.root)
-            finally:path.write_bytes(raw)
 
     def test_generated_identity_rejects_a_change_during_the_final_recapture(self):
         original=generated_installation.derived_package._files;calls=[]

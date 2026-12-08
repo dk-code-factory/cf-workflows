@@ -17,6 +17,8 @@ import time
 import shutil
 import shlex
 import sqlite3
+import tempfile
+import unittest
 from contextlib import closing
 from unittest.mock import patch
 
@@ -302,33 +304,6 @@ class PublicIssue(PublicFixture):
         self.assertEqual(self.native, native)
         self.assertEqual(self.original, original)
 
-    def test_relocated_host_imports_original_procedure_from_the_shipped_closure(self):
-        script = """import sys
-sys.dont_write_bytecode = True
-sys.path[:] = [sys.argv[1]] + [p for p in sys.path if 'cf-issue-' not in p and '/tests' not in p]
-from cf_workflows import installed_issue_alternatives, issue_assessment_recovery
-assert installed_issue_alternatives.WORKFLOW.endswith('issue-alternatives-repository.yml')
-assert issue_assessment_recovery._CODEC.PROOF == 'issue-assessment-restore-v1'
-"""
-        completed = subprocess.run([__import__('sys').executable, '-I', '-B', '-c', script,
-            str(self.install / 'host')], capture_output=True, timeout=5)
-        self.assertEqual(completed.returncode, 0, completed.stderr.decode())
-
-    def test_missing_requirements_custom_prompts_pr_and_write_requests_refuse_before_start(self):
-        baseline = copy.deepcopy(self.context)
-        mutations = [lambda v: v['entry_inputs'].pop('requirements'),
-            lambda v: v.update(invocation={'prompts': [{'id': 'custom'}]}),
-            lambda v: v['request'].update(pr='https://github.com/owner/repo/pull/7'),
-            lambda v: v['request'].update(authorizations={'reply': 'grant'}),
-            lambda v: v['entry_inputs'].update(options={'assessment_prompt': 'Replace the assessment.'})]
-        for mutate in mutations:
-            self.context = copy.deepcopy(baseline)
-            mutate(self.context['request']['inputs'])
-            result = self.dispatch()
-            self.assertEqual(result['status'], 'rejected', result)
-            self.assertEqual(self.engine.calls['start'], 0)
-        self.assertEqual(self.engine.calls['pure'], 0)
-
     def test_root_projects_the_genuine_terminal_object_through_the_original_child_output(self):
         import yaml
         root = package.ROOT / 'workflows'
@@ -348,12 +323,6 @@ assert issue_assessment_recovery._CODEC.PROOF == 'issue-assessment-restore-v1'
             self.assertEqual(observed[name], exposed['result'][field])
         self.assertIsInstance(exposed['status'], str)
 
-    def test_foreign_terminal_projection_cannot_complete_the_public_result(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        self.engine.outputs['analysis'] = 'invented-analysis'
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'rejected', result)
-
 
 class PublicCompatibility(PublicFixture):
     entry = 'dk-alternatives-review'
@@ -365,12 +334,6 @@ class PublicCompatibility(PublicFixture):
         self.assertEqual(self.plan['tasks'][0]['alternatives']['delegate'], 'dk-issue-alternatives')
         self.assertEqual(self.dispatch(), first)
         self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_branch_or_missing_route_is_not_inferred_as_whole_problem(self):
-        for route in ('branch', None):
-            self.context['request']['inputs']['entry_inputs']['route'] = route
-            self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.assertEqual(self.engine.calls['start'], 0)
 
 
 class PublicRecoveryAdmission(PublicFixture):
@@ -662,25 +625,6 @@ class IssueCallerDeadline(PublicFixture):
         self.assertIn('bindings', self.invoke('alternatives_status', key='terminal', phase='bindings'))
         self.assertFalse(self.invoke('alternatives_status', key='terminal', phase='validate_checkpoint')['valid'])
 
-    def test_expired_or_foreign_carrier_rejects_before_issue_scratch_or_rpc(self):
-        from prfix import issue_deadline
-        self.engine.pause_after = 1
-        self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
-        original = self.native
-        for mode in ('expired', 'foreign', 'bool-version', 'payload-only'):
-            self.caller_end_ns = time.monotonic_ns() + 1_000_000_000
-            def mutate(envelope):
-                if mode == 'expired': envelope['caller_deadline']['end_ns'] = time.monotonic_ns() - 1
-                elif mode == 'foreign': envelope['caller_deadline']['scope']['runtime_owner']['generation'] += 1
-                elif mode == 'bool-version': envelope['caller_deadline']['version'] = True
-                else:
-                    envelope['input']['payload']['caller_deadline'] = envelope.pop('caller_deadline')
-            self.mutate_envelope = mutate
-            with self.subTest(mode=mode), patch.object(runtime_controls, '_rpc', side_effect=AssertionError('invalid deadline reached RPC')):
-                with self.assertRaises((ValueError, TimeoutError)): self.invoke('alternatives_next')
-            self.assertIsNone(issue_deadline.end())
-        self.assertEqual(self.native, original)
-
     def test_git_descendants_are_terminated_within_the_existing_original_caller_end(self):
         from prfix import issue_deadline
         self.engine.pause_after = 1
@@ -729,6 +673,57 @@ class IssueCallerDeadline(PublicFixture):
         self.assertEqual(len(delayed), 1)
         self.assertGreaterEqual(delayed[0], 150_000_000)
 
+    def test_sqlite_wait_uses_original_end_and_cannot_renew_it(self):
+        self.engine.pause_after = 1
+        self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
+        namespace = Path(self.original['issue']['namespace'])
+        path = namespace / 'runs' / (hashlib.sha256(self.plan['logical_run'].encode()).hexdigest() + '.sqlite')
+        with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+            writer.execute('BEGIN IMMEDIATE')
+            self.caller_end_ns = time.monotonic_ns() + 100_000_000
+            started = time.monotonic()
+            with self.assertRaises((TimeoutError, sqlite3.OperationalError)):
+                self.invoke('alternatives_next')
+            self.assertLess(time.monotonic() - started, .8)
+            writer.rollback()
+        with self.assertRaises((TimeoutError, ValueError)):
+            self.invoke('alternatives_next')
+
+    def test_expiry_rolls_back_the_helper_result_and_retains_original_uncertainty(self):
+        self.engine.pause_after = 1
+        self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
+        self.caller_end_ns = time.monotonic_ns() + 180_000_000
+        original = alternatives.next_step
+        def delayed(*args, **kwargs):
+            value = original(*args, **kwargs)
+            time.sleep(.19)
+            return value
+        with patch.object(alternatives, 'next_step', side_effect=delayed):
+            with self.assertRaises((TimeoutError, runtime_controls.RuntimeUnavailable)):
+                self.invoke('alternatives_next', key='deadline-original-uncertainty')
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            rows = ledger.db.execute("SELECT state FROM operations WHERE kind='alternatives_next' ORDER BY rowid").fetchall()
+            self.assertEqual(rows[-1][0], 'uncertain')
+        # No second allowance or original start can be minted by this expiry.
+        self.assertEqual((self.native, self.engine.calls['start']), (1, 1))
+
+
+class RelocatedHost(unittest.TestCase):
+    def test_relocated_host_imports_original_procedure_from_the_shipped_closure(self):
+        self.install = runtime_package.stage(Path(self.enterContext(tempfile.TemporaryDirectory())) / 'installed')
+        script = """import sys
+sys.dont_write_bytecode = True
+sys.path[:] = [sys.argv[1]] + [p for p in sys.path if 'cf-issue-' not in p and '/tests' not in p]
+from cf_workflows import installed_issue_alternatives, issue_assessment_recovery
+assert installed_issue_alternatives.WORKFLOW.endswith('issue-alternatives-repository.yml')
+assert issue_assessment_recovery._CODEC.PROOF == 'issue-assessment-restore-v1'
+"""
+        completed = subprocess.run([__import__('sys').executable, '-I', '-B', '-c', script,
+            str(self.install / 'host')], capture_output=True, timeout=5)
+        self.assertEqual(completed.returncode, 0, completed.stderr.decode())
+
+
+class DescendantObservation(unittest.TestCase):
     def test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process(self):
         # Observe an actual live process before a separate owned thread sends
         # its one SIGKILL. No synthetic proc state or replacement Z is supplied.
@@ -771,37 +766,3 @@ class IssueCallerDeadline(PublicFixture):
             self.assertIsNone(child.poll())
         finally:
             child.kill(); child.wait(timeout=1)
-
-    def test_sqlite_wait_uses_original_end_and_cannot_renew_it(self):
-        self.engine.pause_after = 1
-        self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
-        namespace = Path(self.original['issue']['namespace'])
-        path = namespace / 'runs' / (hashlib.sha256(self.plan['logical_run'].encode()).hexdigest() + '.sqlite')
-        with closing(sqlite3.connect(path, isolation_level=None)) as writer:
-            writer.execute('BEGIN IMMEDIATE')
-            self.caller_end_ns = time.monotonic_ns() + 100_000_000
-            started = time.monotonic()
-            with self.assertRaises((TimeoutError, sqlite3.OperationalError)):
-                self.invoke('alternatives_next')
-            self.assertLess(time.monotonic() - started, .8)
-            writer.rollback()
-        with self.assertRaises((TimeoutError, ValueError)):
-            self.invoke('alternatives_next')
-
-    def test_expiry_rolls_back_the_helper_result_and_retains_original_uncertainty(self):
-        self.engine.pause_after = 1
-        self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
-        self.caller_end_ns = time.monotonic_ns() + 180_000_000
-        original = alternatives.next_step
-        def delayed(*args, **kwargs):
-            value = original(*args, **kwargs)
-            time.sleep(.19)
-            return value
-        with patch.object(alternatives, 'next_step', side_effect=delayed):
-            with self.assertRaises((TimeoutError, runtime_controls.RuntimeUnavailable)):
-                self.invoke('alternatives_next', key='deadline-original-uncertainty')
-        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
-            rows = ledger.db.execute("SELECT state FROM operations WHERE kind='alternatives_next' ORDER BY rowid").fetchall()
-            self.assertEqual(rows[-1][0], 'uncertain')
-        # No second allowance or original start can be minted by this expiry.
-        self.assertEqual((self.native, self.engine.calls['start']), (1, 1))

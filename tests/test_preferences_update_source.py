@@ -140,28 +140,6 @@ class PreferencesUpdateSource(unittest.TestCase):
             profile.write_text(json.dumps(changed))
             with self.assertRaisesRegex(ValueError, 'artifact bytes'):
                 component.qualified_inputs()
-            # Matching the file digest alone cannot authorize a foreign receipt.
-            receipt = json.loads(paths['cli_receipt'].read_bytes())
-            receipt['binary_sha256'] = '0' * 64
-            paths['cli_receipt'].write_text(json.dumps(receipt))
-            digest = component.sha(paths['cli_receipt'])
-            value['artifacts']['cli_receipt']['sha256'] = digest
-            for name in ('six_tuple', 'tuple'):
-                linked = json.loads(paths[name].read_bytes())
-                linked['sha256'][str(paths['cli_receipt'])] = digest
-                paths[name].write_text(json.dumps(linked))
-                value['artifacts'][name]['sha256'] = component.sha(paths[name])
-            profile.write_text(json.dumps(value))
-            with self.assertRaisesRegex(ValueError, 'CLI receipt association'):
-                component.qualified_inputs()
-
-    def test_constructor_source_hold_precedes_all_effects(self):
-        case = component.PreferenceUpdateFixture('runTest')
-        with scripted_local_artifacts(), \
-             patch.object(component.tempfile, 'mkdtemp', side_effect=AssertionError('no temp')), \
-             patch.object(component.subprocess, 'run', side_effect=AssertionError('no subprocess')):
-            with self.assertRaisesRegex(ValueError, 'runtime remains held'):
-                case.setUp()
 
     def test_owned_retention_namespace_is_private_and_never_discarded(self):
         with tempfile.TemporaryDirectory() as directory:

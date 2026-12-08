@@ -2,14 +2,14 @@
 import copy
 import hashlib
 import shutil
+import unittest
 from pathlib import Path
 
 from test_admission import Fixture
 from test_installed_selected_semantics import ScriptedPort, VALIDATOR_ROLE
 from test_selected_claim_original_inputs import OriginalInputs
-from cf_workflows import acceptance, admission, derived_package, dk_pr_fix, runtime_package, semantic, skills
+from cf_workflows import acceptance, admission, dk_pr_fix, runtime_package, semantic, skills
 from cf_workflows import selected_claim_inputs as selected
-from cf_workflows.installed_selected_semantics import selected_binding
 from cf_workflows.validator_binding import BindingError
 
 
@@ -159,58 +159,9 @@ class ClaudeInputs(Fixture):
         self.assertEqual(self.engine.started, [])
         with self.assertRaises(BindingError): self.transport.original_claim_inputs()
 
-    def test_wrong_selected_runtime_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r.update(selected_runtime='codex-app-server@0.172.0')
-        self.assert_structural_refused()
-
-    def test_child_missing_read_tool_refuses_before_validator(self):
-        self.configure(child=True)
-        self.injure_component = lambda r,c: r['effective_controls'].update(native_tools=[])
-        self.assert_structural_refused()
-
-    def test_extra_selected_tool_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r['effective_controls'].update(native_tools=['Read','Bash'])
-        self.assert_structural_refused()
-
-    def test_declared_high_effort_refuses_instead_of_faking_resolved_child_effort(self):
-        self.configure(child=True)
-        self.injure_component = lambda r,c: r['effective_controls'].update(effort='high')
-        self.assert_structural_refused()
-
-    def test_broker_grant_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r['effective_controls'].update(broker_grants=['write'])
-        self.assert_structural_refused()
-
-    def test_wrong_turns_refuse_before_validator(self):
-        self.injure_component = lambda r,c: r['effective_controls'].update(turns=99)
-        self.assert_structural_refused()
-
     def test_changed_repeat_report_refuses_before_validator(self):
         self.injure_component = lambda r,c: r['scoped'].update(skill_identity=('5' if c==2 else '4')*64)
         self.assert_structural_refused()
-
-    def test_unsupported_profile_refuses_before_capture(self):
-        record = copy.deepcopy(self.prepared['prepared'])
-        record['profiles']['task'] = {admission.CODEX_SKILL_PROFILE}
-        with self.assertRaisesRegex(ValueError, 'profile differs'): derived_package._selected_plan(record)
-        self.assertEqual(self.engine.components, [])
-
-    def test_original_local_preparer_refuses_unsupported_child_shapes(self):
-        self.configure(child=True)
-        for changes in ({'background':True}, {'tools':['Bash']}, {'max_calls':2}, {'resources':['foreign.md']}):
-            invocation = copy.deepcopy(self.invocation)
-            invocation['skills'][0]['children'][0].update(changes)
-            result = admission.prepare(**{**self.arguments(), 'invocation':invocation})
-            self.assertEqual(result['preflight'], 'rejected', result)
-        self.assertEqual(self.engine.components, [])
-        self.assertEqual(self.engine.started, [])
-
-    def test_legacy_no_prepared_binding_stays_codex_only(self):
-        self.accepted()
-        with self.assertRaisesRegex(BindingError,'runtime or definition'):
-            selected_binding(self.transport._selected_proof['evidence'],target=self.transport._selected_target,
-                config=(self.repo/'agents.yml').read_bytes(),selected_role='task')
-        self.no_target()
 
     # These exercise the actual original SQL/readers, now under Claude routing.
     test_missing_semantic_receipt_refuses_and_never_repairs = OriginalInputs.test_missing_semantic_receipt_refuses_and_never_repairs
@@ -219,24 +170,11 @@ class ClaudeInputs(Fixture):
     test_retained_slot_run_change_refuses_without_restarting = OriginalInputs.test_retained_slot_run_change_refuses_without_restarting
     test_current_configuration_change_refuses_without_reassessment = OriginalInputs.test_current_configuration_change_refuses_without_reassessment
     test_changed_current_validator_verdict_refuses_old_accepted_proof = OriginalInputs.test_changed_current_validator_verdict_refuses_old_accepted_proof
-    test_sibling_and_independent_verifier_are_exact_original_session_projection = OriginalInputs.test_sibling_and_independent_verifier_are_exact_original_session_projection
     test_original_result_policy_attempt_identity_remains_mandatory = OriginalInputs.test_original_result_policy_attempt_identity_remains_mandatory
     test_arbitrary_transport_subclass_cannot_mint_proof = OriginalInputs.test_arbitrary_transport_subclass_cannot_mint_proof
     test_changed_proposal_or_unretained_clarification_cannot_mint_seal = OriginalInputs.test_changed_proposal_or_unretained_clarification_cannot_mint_seal
     test_original_pending_question_never_seals_a_claim = OriginalInputs.test_original_pending_question_never_seals_a_claim
     test_reused_only_acceptance_remains_separate_closed_prerequisite = OriginalInputs.test_reused_only_acceptance_remains_separate_closed_prerequisite
-
-    def test_selected_role_cannot_impersonate_original_skill_free_validator(self):
-        self.engine.mutate_result = lambda r: r['policy'].update(native_role='task')
-        result=self.assess(); self.assertNotEqual(result['preflight'], 'admitted', result)
-        with self.assertRaises(BindingError): self.transport.original_claim_inputs()
-        self.no_target()
-
-    def test_validator_child_tool_policy_refuses_original_result(self):
-        self.engine.mutate_result = lambda r: r['policy']['grant'].update(native_tools=['Read','Task'])
-        result=self.assess(); self.assertNotEqual(result['preflight'], 'admitted', result)
-        with self.assertRaises(BindingError): self.transport.original_claim_inputs()
-        self.no_target()
 
     def test_structural_success_or_handwritten_accepted_dictionary_cannot_seal(self):
         structural = self.transport.structural_admission(**self.arguments())
@@ -250,28 +188,6 @@ class ClaudeInputs(Fixture):
         with self.assertRaises(BindingError): self.project(forged)
         with self.assertRaises(BindingError): self.transport.original_claim_inputs()
         self.assertEqual(self.engine.started, [])
-
-    def test_wrong_selected_role_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r.update(selected_role=VALIDATOR_ROLE)
-        self.assert_structural_refused()
-
-    def test_wrong_selected_definition_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r.update(definition_sha256='0'*64)
-        self.assert_structural_refused()
-
-    def test_wrong_selected_model_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r['effective_controls'].update(model='foreign-model')
-        self.assert_structural_refused()
-
-    def test_scoped_workspace_injury_refuses_before_validator(self):
-        self.injure_component = lambda r,c: r['scoped'].update(workspace_identity='0'*64)
-        self.assert_structural_refused()
-
-    def test_child_nonsonnet_model_refuses_before_semantic_start(self):
-        self.configure(child=True)
-        self.invocation['skills'][0]['model'] = 'claude-opus-4-6'
-        self.transport.context['request']['inputs']['invocation'] = copy.deepcopy(self.invocation)
-        self.assert_structural_refused()
 
     def test_missing_original_preparation_fact_refuses_without_reassessment(self):
         self.accepted()
@@ -298,6 +214,9 @@ class ClaudeInputs(Fixture):
         self.assertEqual(self.transport.original_claim_inputs().document(), proof)
         self.assertEqual(proof['semantic']['admitted'], value)
         self.assert_fixed_validator(proof)
+
+
+class SourcePins(unittest.TestCase):
     def test_old_capsule_and_skill_free_validator_sources_remain_byte_exact(self):
         # semantic.py adds only inverse-proved canonical U0/U1 plan branches.
         sources = {

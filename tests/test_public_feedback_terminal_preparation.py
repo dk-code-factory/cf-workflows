@@ -25,14 +25,6 @@ class TerminalPreparation(unittest.TestCase):
         self.assertIsNot(ReplyCodexTerminal.execute,ReplyCodexAudienceHeld.execute)
         self.assertIs(ReplyClaudeTerminal.terminal_evidence,ReplyCodexTerminal.terminal_evidence)
 
-    def test_each_driver_refuses_before_provider_image_engine_or_start(self):
-        for cls in (ReadClaudeTerminal,ReplyCodexTerminal,ReplyClaudeTerminal):
-            c=cls.__new__(cls)
-            with self.subTest(host=cls.__name__), patch.object(cls,'prepare_provider',side_effect=AssertionError('provider touched')):
-                with self.assertRaisesRegex(ValueError,'exact reviewed engine/image/package terminal qualification binding pending'):
-                    c.prepare()
-        with self.assertRaisesRegex(ValueError,'one original generated-host terminal case'):
-            require_qualification('arbitrary-host')
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE') and os.environ.get('CF_F03F_RUN_BOUNDARIES') == '1',

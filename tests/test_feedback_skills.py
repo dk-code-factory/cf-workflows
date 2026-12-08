@@ -5,8 +5,9 @@ engine transport answers only the capability query, and the GitHub transports
 answer only capture (and, for replies, the modeled publication routes); any
 other operation raises with no live fallback. A paginated transport drives the
 real gh-backed capture through fake REST pages and GraphQL thread pages. Native
-sessions are only the reports a test hands the installed helpers. Counts of
-native dispatches, captures, pages and writes are asserted. Nothing here starts
+sessions are only the reports a test hands the installed helpers. Pure entry,
+assessment and command-result permutations live in test_feedback_skill_rules.
+Counts of native dispatches, captures, pages and writes are asserted. Nothing here starts
 an engine, provider or host or contacts GitHub, so none of it certifies session
 adherence or GitHub conformance.
 """
@@ -280,6 +281,23 @@ class EntryPreflight(PreflightFixture):
                                     for task in snapshot["plan"]["tasks"]))
                 self.assertEqual(result["entry"]["adapters"], sorted(adapters))
 
+        # Entry-specific values reach the installed workflow inputs.
+        self.assertEqual(self.entry("dk-pr-feedback-reply", options={"reply_prompt": admission.REPLY_PROMPT})
+                         ["entry"]["options"]["reply_prompt"]["source"], "invocation")
+        result = self.entry("dk-pr-feedback-address", options={"additional_validation_commands": []})
+        self.assertEqual((result["preflight"], result["inputs"]["validation_commands"]), ("admitted", []))
+        commands = [["make", "check"], ["python3", "-m", "pytest", "-q", "tests/a b.py"]]
+        result = self.entry("dk-pr-feedback-address", options={"additional_validation_commands": commands})
+        self.assertEqual(result["preflight"], "admitted", result)
+        self.assertEqual(result["inputs"]["validation_commands"], commands)
+        self.assertEqual(result["entry"]["options"]["additional_validation_commands"],
+                         {"value": commands, "source": "invocation"})
+        # Only the address entry workflow declares the input.
+        self.assertNotIn("validation_commands", self.entry("dk-pr-feedback-read")["inputs"])
+        self.rejected(self.entry("dk-pr-feedback-read", request={"repository": "github.com/owner/repo",
+                                                                 "instructions": "Read it."}),
+                      "request.pr", "one pull request")
+
     def test_role_prompts_and_reply_prompt_match_the_baseline(self):
         digests = {resource["path"]: resource["sha256"] for row in INVENTORY["skills"]
                    for resource in row["baseline_resources"]}
@@ -297,11 +315,6 @@ class EntryPreflight(PreflightFixture):
                          ["assignment"])
 
     def test_the_preset_is_fixed_and_configuration_cannot_replace_it(self):
-        for invocation in ({"options": {"tasks": ["describe-pr"]}}, {"prompts": []}, {"skills": []},
-                           {"preferences": []}):
-            with self.subTest(invocation=invocation):
-                self.rejected(self.entry("dk-pr-feedback-read", invocation=invocation), "invocation", "preset")
-                self.assertEqual(self.transport.calls, Counter())
         scope = {"id": "repo", "selector": {"kind": "repository", "id": "github.com/owner/repo"},
                  "options": {"tasks": ["describe-pr"], "finalizers": ["inspect-commits"], "reviewers": ["simplify"]},
                  "permissions": {}, "prompts": [], "skills": [], "preferences": []}
@@ -322,18 +335,6 @@ class EntryPreflight(PreflightFixture):
         self.rejected(self.entry("dk-pr-feedback-read", configuration=configuration), "custom", "not supported")
 
     def test_each_entry_accepts_only_its_own_remote_writes(self):
-        for name in ("dk-pr-feedback-read", "dk-pr-feedback-address"):
-            for action in ("push", "reply", "resolve_thread"):
-                with self.subTest(name=name, action=action):
-                    request = {**self.request, "authorizations": {action: GRANT}}
-                    self.rejected(self.entry(name, request=request), "request.authorizations." + action,
-                                  "no remote writes")
-                    self.rejected(self.entry(name, invocation={"permissions": {action: True}}),
-                                  "invocation.permissions." + action, "not an action")
-                    self.assertEqual(self.transport.calls, Counter())
-        request = {**self.request, "authorizations": {"push": GRANT}}
-        self.rejected(self.entry("dk-pr-feedback-reply", request=request), "request.authorizations.push",
-                      "only ['reply', 'resolve_thread']")
         request = {**self.request, "authorizations": {"reply": GRANT, "resolve_thread": GRANT}}
         # An authorization without an enabled permission is rejected by the shared preflight.
         self.rejected(self.entry("dk-pr-feedback-reply", request=request), "request.authorizations.reply",
@@ -344,9 +345,6 @@ class EntryPreflight(PreflightFixture):
         self.assertEqual({key for key, value in result["inputs"]["permissions"].items() if value},
                          {"reply_to_feedback", "resolve_threads"})
         self.assertEqual(set(result["state"]["request_document"]["authorizations"]), {"reply", "resolve_thread"})
-        self.rejected(self.entry("dk-pr-feedback-reply", request=request, options={"resolve_answered_threads": False},
-                                 invocation={"permissions": {"reply": True, "resolve_thread": True}}),
-                      "request.authorizations.resolve_thread", "resolve_answered_threads is false")
         only_reply = {**self.request, "authorizations": {"reply": GRANT}}
         result = self.entry("dk-pr-feedback-reply", request=only_reply, options={"resolve_answered_threads": False},
                             invocation={"permissions": {"reply": True}})
@@ -380,50 +378,6 @@ class EntryPreflight(PreflightFixture):
                 text = (fix_preflight.INSTALL / "skills" / skill / "SKILL.md").read_text()
                 self.assertTrue(text.startswith(f"---\nname: {skill}\ndescription: "))
                 self.assertIn("This plugin version is not runnable.", text)
-
-    def test_options_follow_the_baseline_schemas_and_installed_support(self):
-        self.assertEqual(self.entry("dk-pr-feedback-reply", options={"reply_prompt": admission.REPLY_PROMPT})
-                         ["entry"]["options"]["reply_prompt"]["source"], "invocation")
-        result = self.entry("dk-pr-feedback-address", options={"additional_validation_commands": []})
-        self.assertEqual((result["preflight"], result["inputs"]["validation_commands"]), ("admitted", []))
-        commands = [["make", "check"], ["python3", "-m", "pytest", "-q", "tests/a b.py"]]
-        result = self.entry("dk-pr-feedback-address", options={"additional_validation_commands": commands})
-        self.assertEqual(result["preflight"], "admitted", result)
-        self.assertEqual(result["inputs"]["validation_commands"], commands)
-        self.assertEqual(result["entry"]["options"]["additional_validation_commands"],
-                         {"value": commands, "source": "invocation"})
-        # Only the address entry workflow declares the input.
-        self.assertNotIn("validation_commands", self.entry("dk-pr-feedback-read")["inputs"])
-        for name, options, path, fragment in (
-                ("dk-pr-feedback-read", {"additional_validation_commands": []}, "options.additional_validation_commands",
-                 "unsupported option"),
-                ("dk-pr-feedback-reply", {"reply_prompt": "Be terse."}, "options.reply_prompt", "custom reply prompt"),
-                ("dk-pr-feedback-reply", {"reply_prompt": " "}, "options.reply_prompt", "nonempty"),
-                ("dk-pr-feedback-reply", {"resolve_answered_threads": "yes"}, "options.resolve_answered_threads",
-                 "boolean"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [[]]},
-                 "options.additional_validation_commands", "nonempty argument strings"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": ["make check"]},
-                 "options.additional_validation_commands", "nonempty argument strings"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [["make", " "]]},
-                 "options.additional_validation_commands", "nonempty argument strings"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [["make"]] * 33},
-                 "options.additional_validation_commands", "at most 32"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [["x" * 70000]]},
-                 "options.additional_validation_commands", "64 KiB"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [["make"], ["/usr/bin/codex", "exec"]]},
-                 "options.additional_validation_commands[1]", "never launch Codex or Claude Code"),
-                ("dk-pr-feedback-address", {"additional_validation_commands": [["claude", "-p", "check"]]},
-                 "options.additional_validation_commands[0]", "never launch Codex or Claude Code"),
-                ("dk-pr-feedback-reply", [], "options", "object")):
-            with self.subTest(name=name, options=options):
-                self.rejected(self.entry(name, options=options), path, fragment)
-                self.assertEqual(self.transport.calls, Counter())
-        self.rejected(self.entry("dk-pr-feedback-other"), "entry", "unknown")
-        self.rejected(self.entry("dk-pr-feedback-read", request={"repository": "github.com/owner/repo",
-                                                                  "instructions": "Read it."}),
-                      "request.pr", "one pull request")
-
 
 class EntryRuns(unittest.TestCase):
     """The entries' inputs prepared and claimed by the installed helpers on one repository."""
@@ -532,14 +486,11 @@ class EntryRuns(unittest.TestCase):
                          ["comment:40", "comment:41", "inline:30", "inline:60", "review:50"])
         self.assertEqual({item["source"]: item["thread"] for item in sources if item["thread"]},
                          {"inline:30": "T30", "inline:60": "T60"})
-        # An incomplete read and a read that decides an implementation each get a bounded correction.
-        for round_number, value, error in (
-                (0, assessments(view)[:-1], "unassessed: inline:60"),
-                (1, assessments(view, constant="rejected"), "decides no implementation")):
-            result = self.accept(plan, ledger, read, self.feedback(value), round_number)
-            self.assertFalse(result["complete"])
-            self.assertIn(error, result["feedback"]["contract_error"])
-        self.assertTrue(self.accept(plan, ledger, read, self.feedback(assessments(view)), 2)["complete"])
+        # One invalid report exercises contract-failure propagation through acceptance.
+        result = self.accept(plan, ledger, read, self.feedback(assessments(view)[:-1]))
+        self.assertFalse(result["complete"])
+        self.assertIn("unassessed: inline:60", result["feedback"]["contract_error"])
+        self.assertTrue(self.accept(plan, ledger, read, self.feedback(assessments(view)), 1)["complete"])
         self.assertTrue(self.accept(plan, ledger, self.claim(plan, ledger, "reconcile-decisions"),
                                     self.decided())["complete"])
 
@@ -548,17 +499,8 @@ class EntryRuns(unittest.TestCase):
         self.assertEqual(retained["comment:40"]["requests"][0]["implementation"], "none")
         changes = self.change("code.py", "COUNT = 2\n")
         decided = assessments(view, rename="fixed", constant="rejected", migration="deferred")
-        declined = copy.deepcopy(decided)
-        declined[1]["requests"][0]["response"] = {"disposition": "no_reply", "reason": "no_author_reply_needed",
-                                                  "justification": "Style suggestion from a bot."}
         fix = {"changes": changes, "commit_message": "Rename value to count"}
-        for round_number, report, error in (
-                (0, {**self.feedback(declined), **fix}, "concrete author request"),
-                (1, self.feedback(decided), "must cite paths")):
-            result = self.accept(plan, ledger, address, report, round_number)
-            self.assertIn(error, result["feedback"]["contract_error"])
-        self.assertEqual(self.commits(), 1, "a rejected report commits nothing")
-        self.assertTrue(self.accept(plan, ledger, address, {**self.feedback(decided), **fix}, 2)["complete"])
+        self.assertTrue(self.accept(plan, ledger, address, {**self.feedback(decided), **fix})["complete"])
         self.assertEqual(self.commits(), 2)
         # The commit changes the diff, so the shared workflow's next cycle reads again; every
         # source is already assessed, so that read adds no assessment and the fix stays current.
@@ -639,16 +581,8 @@ class EntryRuns(unittest.TestCase):
         plan, ledger, view, address = self.addressed()
         before = git(self.root, "rev-parse", "HEAD")
         fix = {"changes": self.change("code.py", "COUNT = 2\n"), "commit_message": "Rename value to count"}
-        # Review cycle 1: one changed file backs no fix cited elsewhere, nor a fix that cites nothing.
-        elsewhere = assessments(view, rename="fixed", migration="fixed")
-        elsewhere[3]["requests"][0]["paths"] = ["migrations/0002.py"]
-        uncited = assessments(view, rename="fixed")
-        del uncited[0]["requests"][0]["paths"]
-        for round_number, value in enumerate((elsewhere, uncited)):
-            result = self.accept(plan, ledger, address, {**self.feedback(value), **fix}, round_number)
-            self.assertIn("must cite paths", result["feedback"]["contract_error"])
-        self.assertTrue(self.accept(plan, ledger, address, {**self.feedback(assessments(view, rename="fixed")), **fix},
-                                    2)["complete"])
+        self.assertTrue(self.accept(plan, ledger, address, {**self.feedback(assessments(view, rename="fixed")), **fix})
+                        ["complete"])
         self.assertEqual(app.feedback_fixes(self.root, ledger), {("inline:30", "rename"): {"code.py"}})
         # Review cycle 1: the fix is lost to a reset; a rerun must implement it again, not claim it.
         git(self.root, "reset", "--hard", before)
@@ -670,11 +604,9 @@ class EntryRuns(unittest.TestCase):
         result = self.accept(plan, ledger, address, self.report())
         self.assertIn("lost their controlled fix", result["feedback"]["contract_error"])
         self.assertIn("inline:30", result["feedback"]["contract_error"])
-        result = self.accept(plan, ledger, address, self.feedback(assessments(view, rename="fixed")), 1)
-        self.assertIn("must cite paths", result["feedback"]["contract_error"])
         fix = {"changes": self.change("code.py", "COUNT = 2\n"), "commit_message": "Rename value to count again"}
         self.assertTrue(self.accept(plan, ledger, address, {**self.feedback(assessments(view, rename="fixed")), **fix},
-                                    2)["complete"])
+                                    1)["complete"])
         self.assertEqual(self.commits(), 2)
         self.assertEqual(app.coverage(self.root, self.github, ledger, plan, {})["feedback"]["unbacked"], [])
 
@@ -769,28 +701,18 @@ class EntryRuns(unittest.TestCase):
                 value["deliverables"]["validation_commands"] = results
             return {**value, **fix}
         passed = [{"argv": command, "exit_code": 0} for command in commands]
-        for round_number, results, error in (
-                (0, None, "each of the 2 configured validation commands"),
-                (1, [passed[0], {"argv": ["make", "test"], "exit_code": 0}], "command 2 must run exactly"),
-                (2, [passed[0], {"argv": commands[1], "exit_code": 2}], "command 2 failed with exit code 2")):
-            result = self.accept(plan, ledger, address, report(results), round_number)
-            self.assertFalse(result["complete"])
-            self.assertIn(error, result["feedback"]["contract_error"])
+        result = self.accept(plan, ledger, address, report(None))
+        self.assertFalse(result["complete"])
+        self.assertIn("each of the 2 configured validation commands", result["feedback"]["contract_error"])
         self.assertEqual(self.commits(), 1, "a rejected report commits nothing")
         # A same-session correction that runs every command exactly and passes is accepted and committed.
-        self.assertTrue(self.accept(plan, ledger, address, report(passed), 3)["complete"])
+        self.assertTrue(self.accept(plan, ledger, address, report(passed), 1)["complete"])
         self.assertEqual(self.commits(), 2)
         self.assertEqual(self.native, 3, "one read, one reconciliation and one corrected address session")
 
-    def test_validation_commands_are_bounded_by_the_installed_helper(self):
+    def test_incoming_review_rejects_feedback_validation_before_capture(self):
         prepared = self.preflight("dk-pr-feedback-address")
         controls = entry_controls("dk-pr-feedback-address", prepared["inputs"])
-        for commands, error in (([["make", ""]], "nonempty argument"), ("make check", "nonempty argument"),
-                                ([["make"]] * 33, "at most 32")):
-            with self.subTest(commands=commands):
-                with self.assertRaisesRegex(ValueError, error):
-                    prepare(self.root, prepared["state"]["request_document"],
-                            {**controls, "validation_commands": commands}, "exec-1", self.github)
         # Incoming review addresses no feedback.
         review = {**controls, "tasks": ["read-feedback", {"stage": "reviews"}], "reviewers": ["review"],
                   "mode": "review", "validation_commands": [["make", "check"]]}
@@ -824,9 +746,7 @@ class EntryRuns(unittest.TestCase):
         ledger = self.ledger(plan)
         read = self.claim(plan, ledger, "read-feedback", paged)
         self.assertEqual(len(read["task_input"]["feedback"]["sources"]), 252)
-        result = self.accept(plan, ledger, read, self.feedback(value[1:]), provider=paged)
-        self.assertIn("unassessed: comment:1000", result["feedback"]["contract_error"])
-        self.assertTrue(self.accept(plan, ledger, read, self.feedback(value), 1, provider=paged)["complete"])
+        self.assertTrue(self.accept(plan, ledger, read, self.feedback(value), provider=paged)["complete"])
         covered = app.coverage(self.root, paged, ledger, plan, {})
         self.assertTrue(covered["complete"])
         self.assertEqual(len(covered["feedback"]["replies_needed"]), 252)
@@ -844,10 +764,6 @@ class EntryRuns(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     app.prepare_claim(self.root, broken, self.ledger(plan), plan,
                                       {"task": self.task(plan, "read-feedback")["id"]})
-        missing = copy.deepcopy(evidence)
-        missing["threads"].pop()
-        with self.assertRaisesRegex(feedback.FeedbackError, "no enumerated review thread"):
-            feedback.View(plan["pr"], PagedGitHub(self.root, missing).capture(plan["pr"]))
         with self.assertRaisesRegex(AssertionError, "unconfigured fixture route"):
             paged.pull_ref(plan["pr"])
         self.assertEqual(self.native, 1)

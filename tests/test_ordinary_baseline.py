@@ -69,20 +69,17 @@ class OrdinaryBaseline(unittest.TestCase):
         self.assertTrue(replay.reentry);self.assertEqual(replay.record_json,value.record_json)
         self.assertEqual(old,{t:self.rows(t) for t in old})
 
-    def test_source_compiler_task_owner_model_role_and_deadline_injuries_precede_reserve(self):
-        for injury in ('controlled','rehashed-plan','role','effort','source','owner','expired'):
+    def test_compiler_source_owner_and_inspector_refuse_before_reservation(self):
+        for injury in ('rehashed-plan','role','source','owner'):
             inputs=copy.deepcopy(self.inputs);original=self.plan
-            if injury=='controlled':inputs['task']=self.f.inputs['task']
-            elif injury=='rehashed-plan':
+            if injury=='rehashed-plan':
                 self.plan=copy.deepcopy(self.plan);self.plan['tasks'][-1]['assignment']+=' foreign'
                 inputs['plan']=self.core.artifact(self.h.repo,self.plan)
             port=self.h.port(operation='claim')
-            if injury=='expired':port._caller_end_ns=1
             def rpc(descriptor,query,end):
                 value=self.rpc(descriptor,query,end)
                 if query['operation']=='inspect_component_controls_v1':
                     if injury=='role':value['controls']['selected_role']='foreign'
-                    elif injury=='effort':value['controls']['effective_controls']['effort']='low'
                     elif injury=='owner':value['current_run']['runtime_owner']['generation']+=1
                 elif injury=='source' and query['operation']=='get_current_source_closure_v1':value['sources'][0]['data']=''
                 return value

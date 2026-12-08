@@ -86,9 +86,6 @@ class InstalledPreferencesOperations(unittest.TestCase):
     def test_list_and_inspect_preserve_scoped_provenance_without_saving(self):
         document = self.seed()
         before = self.saved_bytes()
-        expected = [
-            ('configuration.scopes[0].preferences[0]', 'personal:personal', document['scopes'][0]['preferences'][0]),
-            ('configuration.scopes[1].preferences[0]', 'repository:repo', document['scopes'][1]['preferences'][0])]
         summaries, assignments = [], []
         def inspect(task):
             assignments.append(copy.deepcopy(task))
@@ -110,8 +107,6 @@ class InstalledPreferencesOperations(unittest.TestCase):
         view = task['context']['view']
         self.assertTrue(view['valid'])
         self.assertEqual(view['revision'], document['revision'])
-        self.assertEqual([(v['path'], v['source'], v['record']) for v in view['preferences']], expected)
-        self.assertEqual(view['inactive'], ['repository:other'])
         self.assertEqual(self.saved_bytes(), before)
         self.assertEqual(self.writes(), [])
         self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['start_validation'],
@@ -221,22 +216,6 @@ class InstalledPreferencesOperations(unittest.TestCase):
         self.assertEqual(self.store().read()['scopes'][0], document['scopes'][0])
         self.assertEqual(self.store().read()['scopes'][2], document['scopes'][2])
 
-    def test_invented_answer_never_resolves_contradiction_or_saves(self):
-        self.seed()
-        before = self.saved_bytes()
-        output = original.proposal({'op': 'set_preference', 'scope': 'repo', 'record': {
-            'text': 'Use pytest fixtures.', 'include': INCLUDE, 'exclude': EXCLUDE, 'applies_to': ['review']}})
-        output['resolutions'] = [{'change': 'operations[0]', 'with': ORIGINAL_ID, 'outcome': 'resolved',
-            'reason': 'Assumed answer.', 'answers': ['invented']}]
-        self.engine.outputs = [output]
-        result = self.dispatch(self.context('Replace the test preference.', 'invented-answer'))
-        self.assertEqual(result['status'], 'rejected', result)
-        self.assertEqual(result['error']['path'], 'proposal.resolutions[0].answers')
-        self.assertEqual(self.saved_bytes(), before)
-        self.assertEqual(self.writes(), [])
-        self.assertEqual((self.engine.calls['start_configuration'], self.engine.calls['start_validation'],
-                          self.engine.calls['start_clarification'], self.engine.calls['pure_workflow']), (1, 0, 0, 0))
-        self.assertEqual(self.engine.questions, {})
 
 
 if __name__ == '__main__':

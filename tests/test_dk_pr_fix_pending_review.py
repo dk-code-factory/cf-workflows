@@ -1,19 +1,17 @@
 """Pending-review preflight and conclusive rejection recovery for dk-pr-fix (#18).
 
-Ports the dk-workflows#260 scenarios: conclusive rejection, ambiguous 422,
-timeout, missing current draft, unrelated draft and resumed recovery. Every case
-uses a fresh state namespace, a disposable ledger and the fail-closed counting
-fake GitHub transport of the #17 fixtures, which raises on any unmodeled route.
-Its review endpoint answers like GitHub: while the actor owns a pending review,
-creating another one fails with the exact HTTP 422. Nothing here starts an
-engine, provider or host, and nothing certifies GitHub conformance.
+Ports the dk-workflows#260 recovery scenarios against real application state.
+Representative HTTP, timeout and transport failures check that publication
+stays pending without a resend. Field permutations, retained-event rules and
+HTTP codecs live in test_pending_review_rules without Git or a ledger.
 """
 import copy
-import json
 from pathlib import Path
+import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 from prfix import capture
 from prfix.capture import CommandFailed, HTTPFailure
@@ -22,25 +20,10 @@ from prfix.publication import (PENDING_REVIEW_ERROR, PendingReview, Publication,
                                UncertainEffect, failure_record, pending_review_rejection)
 from test_dk_pr_fix_publication import REVIEW, Fixture, Transport
 from test_publication import HEAD
+from test_pending_review_rules import AMBIGUOUS, CONFLICT  # Preserve shared failure fixtures.
 
-CONFLICT = {"message": "Unprocessable Entity", "errors": [PENDING_REVIEW_ERROR], "status": "422"}
 DRAFT = {"id": 77, "user": {"id": 11, "login": "maintainer"}, "state": "PENDING",
          "body": "Unrelated draft", "commit_id": HEAD}
-# Each is uncertain: never proof that the original submission had no effect.
-AMBIGUOUS = {
-    "generic 422": HTTPFailure(422, {"message": "Validation Failed", "errors": [
-        {"resource": "PullRequestReview", "code": "custom", "message": "Line could not be resolved"}]}),
-    "pending error plus another": HTTPFailure(422, {**CONFLICT, "errors": [PENDING_REVIEW_ERROR, "Other"]}),
-    "pending error as object": HTTPFailure(422, {**CONFLICT, "errors": [{"message": PENDING_REVIEW_ERROR}]}),
-    "different message": HTTPFailure(422, {**CONFLICT, "message": "Validation Failed"}),
-    "created object": HTTPFailure(422, {**CONFLICT, "id": 501}),
-    "other status": HTTPFailure(400, CONFLICT),
-    "status disagrees": HTTPFailure(422, {**CONFLICT, "status": "400"}),
-    "malformed body": HTTPFailure(422, None),
-    "timeout": TimeoutError("fixture command deadline exceeded"),
-    "transport error": OSError("fixture connection reset"),
-    "unclassified command failure": CommandFailed("gh", 1, b""),
-}
 
 
 class GitHubReviews(Transport):
@@ -99,10 +82,6 @@ class PendingReviews(Fixture):
         self.assertEqual(self.intents(ledger), [])
         self.assertEqual(provider.writes, [])
         self.assertEqual(provider.ev["reviews"], [DRAFT])
-        # Another actor's draft is not the actor's pending review.
-        provider.ev["reviews"] = [{**DRAFT, "user": {"id": 21, "login": "other"}}]
-        self.assertEqual(publisher.prepare(self.submission())["state"], "prepared")
-        self.assertEqual(provider.writes, [])
 
     def test_draft_created_before_dispatch_blocks_without_writing(self):
         publisher, provider, ledger = self.world()
@@ -171,7 +150,8 @@ class PendingReviews(Fixture):
         self.assertEqual(provider.ev["reviews"][0], {**DRAFT, "state": "COMMENTED"})
 
     def test_ambiguous_failures_stay_pending_even_with_a_current_draft(self):
-        for name, failure in AMBIGUOUS.items():
+        for name in ("generic 422", "timeout", "transport error"):
+            failure = AMBIGUOUS[name]
             with self.subTest(failure=name):
                 publisher, provider, ledger = self.world()
                 prepared = publisher.prepare(self.submission())
@@ -243,79 +223,30 @@ class PendingReviews(Fixture):
         self.assertEqual(reopened.db.execute("SELECT count(*) FROM publication_effects").fetchone()[0], 0)
         self.assertEqual(len(provider.writes), 1)
 
-    def test_classifier_needs_exact_original_evidence(self):
-        intent = {"kind": "submit_review", "payload": REVIEW}
-        conclusive = failure_record(HTTPFailure(422, copy.deepcopy(CONFLICT)))
-        self.assertEqual(pending_review_rejection(intent, conclusive)["status"], 422)
-        # Without GitHub's optional status field it is the same refusal.
-        body = {key: value for key, value in CONFLICT.items() if key != "status"}
-        self.assertIsNotNone(pending_review_rejection(intent, failure_record(HTTPFailure(422, body))))
-        for name, failure in AMBIGUOUS.items():
-            with self.subTest(failure=name):
-                self.assertIsNone(pending_review_rejection(intent, failure_record(failure)))
-        self.assertIsNone(pending_review_rejection({"kind": "reply"}, conclusive))
-        self.assertIsNone(pending_review_rejection(intent, {**conclusive, "type": "OSError"}))
-        self.assertIsNone(pending_review_rejection(intent, None))
 
     def test_retained_evidence_requires_a_single_unacknowledged_dispatch(self):
         publisher, provider, ledger = self.world()
         prepared = publisher.prepare(self.submission())
-        provider.failure = OSError("fixture connection reset")
-        with self.assertRaises(OSError):
+        provider.failure = HTTPFailure(422, copy.deepcopy(CONFLICT))
+        with patch.object(Publication, "_not_applied", side_effect=SystemExit("stopped after error")), \
+                self.assertRaises(SystemExit):
             publisher.execute(prepared["id"], self.audience(prepared))
         provider.failure = None
-        conclusive = failure_record(HTTPFailure(422, copy.deepcopy(CONFLICT)))
-        # A second retained failure, or any acknowledged response, contradicts
-        # a single conclusive refusal; the intent stays pending.
-        for event, value in (("error", conclusive), ("response", {"id": 501})):
-            with ledger.transaction():
-                publisher._event("review", event, value)
-            self.assertIsNone(publisher._retained_rejection(publisher._load("review")))
-            self.assertEqual(publisher.reconcile("review")["outcome"], "unknown")
+        self.assertIsNotNone(publisher._retained_rejection(publisher._load("review")))
+        # Persisted contradictory response evidence must survive the journal
+        # read without becoming a conclusive refusal. Event-count permutations
+        # are covered directly by the rule tests.
+        with ledger.transaction():
+            publisher._event("review", "response", {"id": 501})
+        self.assertIsNone(publisher._retained_rejection(publisher._load("review")))
+        self.assertEqual(publisher.reconcile("review")["outcome"], "unknown")
         self.assertEqual(self.state(ledger, "review"), "pending")
         self.assertEqual(len(provider.writes), 1)
 
 
 class TransportFailures(unittest.TestCase):
-    """The gh transport keeps a write's exact status and JSON body, never stderr."""
+    """Keep one real command boundary check; HTTP codecs are unit tests."""
 
-    def setUp(self):
-        self.provider = capture.GitHub(Path.cwd())
-
-    def failing(self, stdout):
-        return patch.object(capture, "run", side_effect=CommandFailed("gh", 1, stdout))
-
-    def test_write_failure_keeps_status_and_body(self):
-        body = json.dumps(CONFLICT).encode()
-        for separator in (b"\r\n\r\n", b"\n\n"):
-            stdout = b"HTTP/2.0 422 Unprocessable Entity\r\nContent-Type: application/json" + separator + body
-            with self.subTest(separator=separator), self.failing(stdout) as transport, \
-                    self.assertRaises(HTTPFailure) as failed:
-                self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"})
-            self.assertEqual((failed.exception.status, failed.exception.body), (422, CONFLICT))
-            self.assertIn("--include", transport.call_args.args[1])
-        with self.failing(b"HTTP/2.0 422 Unprocessable Entity\r\n\r\nnot json"), \
-                self.assertRaises(HTTPFailure) as failed:
-            self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"})
-        self.assertEqual((failed.exception.status, failed.exception.body), (422, None))
-
-    def test_unparseable_or_read_failures_stay_unclassified(self):
-        for stdout in (b"", b"{\"message\": \"Unprocessable Entity\"}", b"HTTP/2.0 200 OK\r\n\r\n{}"):
-            with self.subTest(stdout=stdout), self.failing(stdout), self.assertRaises(CommandFailed):
-                self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"})
-        with self.failing(b"HTTP/2.0 404 Not Found\r\n\r\n{}") as transport, self.assertRaises(CommandFailed):
-            self.provider.request("GET", "repos/o/r/pulls/7")
-        self.assertNotIn("--include", transport.call_args.args[1])
-
-    def test_successful_write_returns_only_the_body(self):
-        stdout = b"HTTP/2.0 200 OK\r\nX-GitHub-Request-Id: 1\r\n\r\n{\"id\": 501}"
-        with patch.object(capture, "run", return_value=stdout):
-            self.assertEqual(self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"}), {"id": 501})
-        with patch.object(capture, "run", return_value=b"HTTP/2.0 204 No Content\r\nX-GitHub-Request-Id: 1\r\n"):
-            self.assertEqual(self.provider.request("DELETE", "repos/o/r/pulls/7/requested_reviewers"), {})
-        with patch.object(capture, "run", return_value=b"HTTP/2.0 422 Unprocessable Entity\r\n\r\n{}"), \
-                self.assertRaisesRegex(ValueError, "successful exit"):
-            self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"})
 
     def test_command_failure_keeps_stdout_but_not_stderr(self):
         import sys

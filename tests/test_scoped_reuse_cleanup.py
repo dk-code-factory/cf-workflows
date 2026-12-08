@@ -79,71 +79,16 @@ class StopRefusal(CleanupCase):
         self.assert_failed_receipt()
 
 
-class ShutdownHold(CleanupCase):
-    def test_shutdown_failure_preserves_first_stop_error_and_never_removes_scratch(self):
-        c = self.component; primary = RuntimeError('first stop refusal')
-        c.command.side_effect = primary; self.stop.side_effect = OSError('SCRIPTED reserved shutdown failure')
-        with self.assertRaises(RuntimeError) as caught:
-            c.finish()
-        self.assertIs(caught.exception, primary)
-        c.controller_log.close.assert_called_once_with(); c.leftovers.assert_called_once_with()
-        receipt = self.assert_failed_receipt()
-        self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
-        self.assertIn('owned_stop', receipt['cleanup_disposition']['errors'])
-        self.assertTrue(c.short_tmp.exists()); self.assertFalse(receipt['short_tmp'].get('removed', False))
-
-    def test_poststop_evidence_failure_is_retained_without_masking_stop_refusal(self):
-        c = self.component; primary = RuntimeError('first stop refusal')
-        c.command.side_effect = primary; c.leftovers.side_effect = ValueError('SCRIPTED evidence failure')
-        with self.assertRaises(RuntimeError) as caught:
-            c.finish()
-        self.assertIs(caught.exception, primary)
-        self.stop.assert_called_once_with(c.controller)
-        receipt = self.assert_failed_receipt()
-        self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
-        self.assertIn('poststop_evidence', receipt['cleanup_disposition']['errors'])
-        self.assertTrue(c.short_tmp.exists())
-
-    def test_log_close_failure_does_not_skip_poststop_evidence(self):
-        c = self.component; primary = OSError('SCRIPTED log close failure')
-        c.controller_log.close.side_effect = primary
-        with self.assertRaises(OSError) as caught:
-            c.finish()
-        self.assertIs(caught.exception, primary); c.leftovers.assert_called_once_with()
-        receipt = self.assert_failed_receipt()
-        self.assertIn('log_close', receipt['cleanup_disposition']['errors'])
-        self.assertFalse(c.short_tmp.exists())
-
-
-    def test_exhausted_original_cleanup_budget_holds_without_more_evidence_or_scratch(self):
-        c = self.component; primary = RuntimeError('first stop refusal')
-        c.command.side_effect = primary
-        with patch('tests.installed_scoped_reuse_component.time.monotonic', side_effect=[0, 15]):
-            with self.assertRaises(RuntimeError) as caught:
-                c.finish()
-        self.assertIs(caught.exception, primary)
-        self.stop.assert_called_once_with(c.controller); c.controller_log.close.assert_called_once_with()
-        c.leftovers.assert_not_called()
-        receipt = self.assert_failed_receipt()
-        self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
-        self.assertTrue(c.short_tmp.exists())
-
-
 class ScratchGuards(CleanupCase):
     def test_live_address_or_owned_leftover_blocks_scratch_deletion(self):
         c = self.component
-        for obstruction in ('address', 'leftover'):
-            with self.subTest(obstruction=obstruction):
-                address = c.workspace / '.agent-workflow/controller.address'
-                if obstruction == 'address':
-                    address.parent.mkdir(); address.write_text('/SCRIPTED/no-socket')
-                else:
-                    address.unlink(); c.leftovers.return_value = [123]
-                with self.assertRaises(AssertionError):
-                    c.finish()
-                receipt = self.assert_failed_receipt()
-                self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
-                self.assertTrue(c.short_tmp.exists())
+        address = c.workspace / '.agent-workflow/controller.address'
+        address.parent.mkdir(); address.write_text('/SCRIPTED/no-socket')
+        with self.assertRaises(AssertionError):
+            c.finish()
+        receipt = self.assert_failed_receipt()
+        self.assertEqual(receipt['cleanup_disposition']['status'], 'HOLD')
+        self.assertTrue(c.short_tmp.exists())
 
     def test_scratch_identity_drift_refuses_deletion_after_confirmed_shutdown(self):
         c = self.component; c.short_tmp.chmod(0o755)

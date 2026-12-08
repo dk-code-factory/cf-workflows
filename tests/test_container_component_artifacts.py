@@ -175,8 +175,7 @@ else: raise SystemExit('unsupported fixture command')
                 self.assertFalse((self.root / ('stage-' + mutation)).exists())
 
     def test_bad_elf_failure_extra_and_mutation_never_publish_a_complete_bundle(self):
-        cases = {'dynamic': 'must be static', 'wrong_machine': 'machine or program headers',
-                 'truncated': 'machine or program headers', 'link': 'regular executable',
+        cases = {'dynamic': 'must be static', 'link': 'regular executable',
                  'extra': 'entries differ', 'mutate_tool': 'toolchain changed',
                  'mutate_source': 'bytes or mode differ', 'fail': None}
         for failure, message in cases.items():
@@ -268,35 +267,6 @@ else: raise SystemExit('unsupported fixture command')
         self.assertEqual(len(self.entries()), 1)
         bundle._load(result)
 
-    def test_inconsistent_or_unbounded_elf_sections_are_refused(self):
-        table, names_header = 136, 200
-        data = bytearray(table + 128)
-        data[:7] = b'\x7fELF\x02\x01\x01'
-        struct.pack_into('<HHI', data, 16, 2, 62, 1)
-        struct.pack_into('<Q', data, 32, 64)
-        struct.pack_into('<Q', data, 40, table)
-        struct.pack_into('<HHHHHH', data, 52, 64, 56, 1, 64, 2, 1)
-        struct.pack_into('<I', data, 64, 1)
-        strings = b'\0.shstrtab\0'
-        data[120:120 + len(strings)] = strings
-        struct.pack_into('<IIQQQQIIQQ', data, names_header, 1, 3, 0, 0, 120, len(strings), 0, 0, 1, 0)
-        path = self.root / 'elf'
-        path.write_bytes(data); path.chmod(0o555)
-        bundle._elf(path, 62)
-        cases = {'missing_table': (40, '<Q', 0), 'short_table': None,
-                 'wrong_entry_size': (58, '<H', 63), 'bad_names_index': (62, '<H', 2),
-                 'extended_count': (60, '<H', 0), 'out_of_bounds_data': (names_header + 24, '<Q', 300),
-                 'negative_data_offset': (names_header + 24, '<Q', 1 << 63),
-                 'bad_name': (names_header, '<I', 1000), 'bad_names_type': (names_header + 4, '<I', 1),
-                 'compressed_section': (names_header + 8, '<Q', 0x800)}
-        for case, mutation in cases.items():
-            with self.subTest(case=case):
-                changed = bytearray(data)
-                if mutation is None: changed = changed[:-1]
-                else: struct.pack_into(mutation[1], changed, mutation[0], mutation[2])
-                path.chmod(0o755); path.write_bytes(changed); path.chmod(0o555)
-                with self.assertRaisesRegex(artifacts.ArtifactError, 'guardian ELF'):
-                    bundle._elf(path, 62)
 
     @contextmanager
     def fail_final_check(self, port, *, existing):

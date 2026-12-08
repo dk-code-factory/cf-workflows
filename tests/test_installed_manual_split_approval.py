@@ -8,16 +8,18 @@ import json
 import sqlite3
 from collections import Counter
 from unittest import mock
+import unittest
 
 import yaml
 
-from test_dk_pr_fix_splitting import Fixture, PrSplit, split, splitting, git, ROOT, PASS
+import test_dk_pr_fix_splitting as split_fixture
+from test_dk_pr_fix_splitting import Fixture, split, splitting, git, ROOT, PASS
 from prfix.core import read_artifact
 from prfix import app
 
 
 class Case(Fixture):
-    split_plan = PrSplit.split_plan
+    split_plan = split_fixture.PrSplit.split_plan
 
     def proposal(self, run='manual', **options):
         plan = self.split_plan(run=run, evacuate_unrelated='manual', **options)
@@ -94,17 +96,6 @@ class ApprovalCurrentness(Case):
         plan, ledger, first = self.proposal()
         baseline = self.effects()
         original = self.answer(first)
-        variants = []
-        for key, value in [('evidence_id', 'foreign'), ('gate_id', ''), ('answer_id', ''),
-                           ('proposal', 'artifacts/' + '0' * 64 + '.json'),
-                           ('answer', {'decision': 'approve', 'plan_digest': 'foreign'}),
-                           ('answer', {'decision': 'approve', 'plan_digest': first['plan_digest'], 'grant': True}),
-                           ('answer', {'decision': 'yes', 'plan_digest': first['plan_digest']})]:
-            v = copy.deepcopy(original); v[key] = value; variants.append(v)
-        for value in variants:
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                splitting.build(self.root, self.github, ledger, plan, value)
-            self.assertEqual(baseline, self.effects())
         for key in ('fingerprint', 'logical_run'):
             altered = copy.deepcopy(plan); altered[key] += '-foreign'
             refused = sqlite3.OperationalError if key == 'logical_run' else ValueError
@@ -136,29 +127,6 @@ class ApprovalCurrentness(Case):
         built = splitting.build(self.root, self.github, ledger, plan, original)
         self.assertEqual((built['status'], built['operation'], built['items']), ('no_current_result', None, []))
         self.assertEqual(injured, self.effects())
-
-    def test_graph_requires_successful_question_and_keeps_publication_barrier(self):
-        base = ROOT / 'cf_workflows/workflows/dk-pr-fix/workflows'
-        graph = yaml.safe_load((base / 'splitting.yml').read_text())['jobs']
-        self.assertEqual(graph['question']['steps'][0]['uses'], 'input/wait')
-        self.assertIn("needs.question.status == 'succeeded'", graph['approved']['if'])
-        self.assertNotIn('continue-on-error', graph['question'])
-        self.assertEqual(set(graph['validate']['needs']), {'build', 'question', 'approved'})
-        self.assertEqual(set(graph['validate_approved']['needs']), {'build', 'question', 'approved'})
-        self.assertEqual(set(graph['apply']['needs']), {'build', 'question', 'approved', 'validate', 'validate_approved'})
-        for job, source in (('validate', 'build'), ('validate_approved', 'approved')):
-            self.assertEqual(graph[job]['for-each']['items'], '${{ needs.' + source + '.outputs.result.items }}')
-            self.assertEqual(graph[job]['with']['payload']['operation'], '${{ needs.' + source + '.outputs.result.operation }}')
-            self.assertEqual(graph[job]['if'], '${{ needs.' + source + '.outputs.result.operation }}')
-        for status in ('failed', 'needs_attention', 'canceled'):
-            for job in ('validate', 'validate_approved'):
-                self.assertIn("needs." + job + ".status != '" + status + "'", graph['apply']['if'])
-        for status in ('failed', 'needs_attention', 'canceled'):
-            self.assertIn("needs.question.status != '" + status + "'", graph['apply']['if'])
-        stage = yaml.safe_load((base / 'stage.yml').read_text())['jobs']['publication']
-        self.assertEqual(stage['needs'], 'splitting')
-        for status in ('failed', 'needs_attention', 'canceled'):
-            self.assertIn("needs.splitting.status != '" + status + "'", stage['if'])
 
 
 class ApprovalRecovery(Case):
@@ -274,3 +242,28 @@ class ApprovalRecovery(Case):
                 self.assertTrue(fresh['ask'])
                 self.assertNotEqual(fresh['proposal'], first['proposal'])
                 self.assertEqual(before, self.effects())
+
+
+class GraphContract(unittest.TestCase):
+    def test_graph_requires_successful_question_and_keeps_publication_barrier(self):
+        base = ROOT / 'cf_workflows/workflows/dk-pr-fix/workflows'
+        graph = yaml.safe_load((base / 'splitting.yml').read_text())['jobs']
+        self.assertEqual(graph['question']['steps'][0]['uses'], 'input/wait')
+        self.assertIn("needs.question.status == 'succeeded'", graph['approved']['if'])
+        self.assertNotIn('continue-on-error', graph['question'])
+        self.assertEqual(set(graph['validate']['needs']), {'build', 'question', 'approved'})
+        self.assertEqual(set(graph['validate_approved']['needs']), {'build', 'question', 'approved'})
+        self.assertEqual(set(graph['apply']['needs']), {'build', 'question', 'approved', 'validate', 'validate_approved'})
+        for job, source in (('validate', 'build'), ('validate_approved', 'approved')):
+            self.assertEqual(graph[job]['for-each']['items'], '${{ needs.' + source + '.outputs.result.items }}')
+            self.assertEqual(graph[job]['with']['payload']['operation'], '${{ needs.' + source + '.outputs.result.operation }}')
+            self.assertEqual(graph[job]['if'], '${{ needs.' + source + '.outputs.result.operation }}')
+        for status in ('failed', 'needs_attention', 'canceled'):
+            for job in ('validate', 'validate_approved'):
+                self.assertIn("needs." + job + ".status != '" + status + "'", graph['apply']['if'])
+        for status in ('failed', 'needs_attention', 'canceled'):
+            self.assertIn("needs.question.status != '" + status + "'", graph['apply']['if'])
+        stage = yaml.safe_load((base / 'stage.yml').read_text())['jobs']['publication']
+        self.assertEqual(stage['needs'], 'splitting')
+        for status in ('failed', 'needs_attention', 'canceled'):
+            self.assertIn("needs.splitting.status != '" + status + "'", stage['if'])

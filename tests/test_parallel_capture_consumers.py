@@ -53,8 +53,8 @@ def forced_reverse_capture(case):
 class ParallelConsumers(unittest.TestCase):
     def test_actual_four_branch_barriers_and_reversed_original_full_CI_reply_consumers(self):
         cases=[(CIHelperComposition,'test_success_all_eight_helpers_and_sixty_four_commands',8,64),
-               (CIHelperComposition,'test_default_failure_all_five_cycles_and_original_incomplete_completion',24,216),
-               (CIHelperComposition,'test_configured_exception_preserves_failed_inventory_and_exact_verified_attempt',8,70),
+               # Failure and exception policies have direct CI rule coverage;
+               # one CI and one reply exercise the two real concurrent consumers.
                # CURRENT c153 shares the audience claim's one observation.
                # The inner consumer still verifies the exact91-call witness;
                # historical14-capture/98-call datasets remain unchanged.

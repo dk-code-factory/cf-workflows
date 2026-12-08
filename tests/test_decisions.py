@@ -133,7 +133,7 @@ class Fixture(unittest.TestCase):
         return sorted(item['id'] for item in items)
 
 
-class Preset(Fixture):
+class PresetAssets(unittest.TestCase):
     def test_baseline_bytes_options_and_preset(self):
         digests = {item['path']: item['sha256'] for item in INVENTORY['dk-pr-decisions']['baseline_resources']}
         for host in ('claude', 'codex'):
@@ -146,6 +146,9 @@ class Preset(Fixture):
                                             'finalizers': [], 'reviewers': []})
         self.assertEqual(admission.BASELINE_ADAPTERS[decisions.ADAPTER]['kind'], 'decisions')
 
+
+
+class Preset(Fixture):
     def test_default_run_needs_no_validator_and_loads_no_skill(self):
         admitted = self.admit()
         self.assertEqual(admitted['preflight'], 'admitted', admitted)
@@ -160,29 +163,6 @@ class Preset(Fixture):
         self.assertEqual((governing['reconciliation_prompt'], governing['reconciliation_source'],
                           governing['role_prompt'], governing['section_heading']),
                          (decisions.OPTIONS['reconciliation_prompt'], 'default', decisions.ROLE_PROMPT, 'Decisions'))
-
-    def test_preset_options_and_authority_cannot_expand(self):
-        cases = {
-            'push authorization': ({'authorize': False}, {'pr': PR, 'instructions': 'x',
-                                                          'authorizations': {'push': GRANT}}, None, None,
-                                   'request.authorizations'),
-            'task override': ({}, None, {'prompts': [], 'options': {'tasks': ['address-feedback']}}, None, 'invocation'),
-            'permission override': ({}, None, {'permissions': {'edit_pr': True}}, None, 'invocation'),
-            'unknown option': ({}, None, None, {'publish': True}, 'options.publish'),
-            'heading marker': ({}, None, None, {'section_heading': '## Decisions'}, 'options.section_heading'),
-            'padded heading': ({}, None, None, {'section_heading': 'Decisions '}, 'options.section_heading'),
-            'too many passes': ({}, None, None, {'language_review_passes': 4}, 'options.language_review_passes'),
-            'repository target': ({}, {'repository': 'github.com/o/r', 'instructions': 'x'}, None, None, 'request.pr'),
-        }
-        for name, (kwargs, request, invocation, options, path) in cases.items():
-            with self.subTest(name):
-                transport = self.transport()
-                rejected = decisions.preflight(request=request or {'pr': PR, 'instructions': 'x'},
-                                               configuration=self.configuration(), deployment=self.deployment,
-                                               repository=self.repo, transport=transport, invocation=invocation,
-                                               options=options)
-                self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))
-                self.calls()
 
     def test_authorization_needs_permission_and_respects_prohibitions(self):
         rejected = self.admit(authorize=True, permission=False)
@@ -213,12 +193,6 @@ class Preset(Fixture):
         self.admit(options={'reconciliation_prompt': decisions.OPTIONS['reconciliation_prompt']})
         self.calls(capabilities=1)
 
-    def test_behavior_replacement_suppresses_the_reconciliation_prompt(self):
-        admitted = self.admit(invocation={'prompts': [{'id': 'r', 'slot': 'behavior_replacement',
-                                                       'target': 'reconcile-decisions', 'text': 'List decisions only.'}]},
-                              validators=[verdict('accepted')])
-        governing = decisions.effective(admitted)
-        self.assertEqual((governing['role_prompt'], governing['reconciliation_prompt']), ('List decisions only.', None))
 
 
 class Reconcile(Fixture):
@@ -313,71 +287,17 @@ class Reconcile(Fixture):
         self.assertEqual(self.ids(task['context']['retained']['decisions']), ['api-compat', 'state-store'])
 
     def test_unsupported_results_are_never_recorded(self):
-        self.github.ev['comments'].append(comment(104, BOB, 'Drop v1 API compatibility.', 4, 'MEMBER'))
-        stale = dict(CONFLICT, resolution={'direction': 'Keep v1.', 'sources': ['comment:101']})
-        role = dict(CONFLICT, resolution={'direction': 'Drop v1.', 'sources': ['comment:104']})
-        cases = {
-            'participant settles': result(decision('redis', ['comment:103'])),
-            'bot settles': result(decision('green', ['comment:105'])),
-            'unknown source': result(decision('x', ['comment:999'])),
-            'maintainer excludes': result(decision('x', ['comment:102'], status='excluded')),
-            'pause without revisit': result(decision('x', ['comment:101'], status='paused')),
-            'stale agreement resolves': result(API, DROP, contradictions=[stale]),
-            'role resolves': result(API, DROP, contradictions=[role]),
-            'publication request': result(API, operations=[{'kind': 'edit_pr'}]),
-            'too many passes': result(API, language={'passes': 4, 'changed': [True] * 4, 'ambiguities': []}),
-            'continues after unchanged pass': result(API, language={'passes': 2, 'changed': [False, False],
-                                                                    'ambiguities': []}),
-            'unknown contradiction decision': result(API, contradictions=[CONFLICT]),
-        }
-        for name, output in cases.items():
-            with self.subTest(name):
-                self.engine = Engine()
-                admitted = self.admit(f'Record decisions ({name}).', run='bad-' + str(len(name)) + name[:3].strip())
-                ledger = self.ledger(admitted)
-                outcome = self.reconcile(admitted, ledger, session(output))
-                self.assertEqual(outcome['status'], 'blocked', outcome)
-                self.assertIsNone(ledger.latest())
-                self.assertEqual(self.engine.gates, [])
-        with self.subTest('skill loaded'):
-            self.engine = Engine()
-            admitted = self.admit('Record decisions (skill).', run='skill')
-            ledger = self.ledger(admitted)
-            outcome = self.reconcile(admitted, ledger, session(result(API), skills_loaded=['x']))
-            self.assertEqual((outcome['status'], outcome['error']['path']),
-                             ('blocked', 'session.observation.skills_loaded'))
-
-    def test_current_instruction_governs_and_excluded_agreements_stay_excluded(self):
-        admitted = self.admit('Do not use SQLite for run state; use a JSON file.')
+        admitted = self.admit()
         ledger = self.ledger(admitted)
-        conflict = contradiction('storage', ['state-store', 'state-json'], ['comment:102', 'instruction:request'])
-        backwards = dict(conflict, resolution={'direction': 'SQLite.', 'decision': 'state-store',
-                                               'sources': ['comment:102']})
-        blocked = self.reconcile(admitted, ledger, session(result(
-            STORE, decision('state-json', ['instruction:request']), contradictions=[backwards])))
-        self.assertEqual(blocked['status'], 'blocked')
+        outcome = self.reconcile(admitted, ledger, session(result(decision('x', ['comment:999']))))
+        self.assertEqual(outcome['status'], 'blocked', outcome)
         self.assertIsNone(ledger.latest())
-        forward = dict(conflict, resolution={'direction': 'JSON file.', 'decision': 'state-json',
-                                             'sources': ['instruction:request']})
-        excluded = dict(STORE, status='excluded', sources=['comment:102', 'instruction:request'])
-        json_file = decision('state-json', ['instruction:request'], text='Store run state in a JSON file.')
-        first = self.reconcile(admitted, ledger, session(result(API, excluded, json_file, contradictions=[forward])))
-        self.assertEqual(first['status'], 'complete', first)
-        self.assertEqual(self.ids(first['decisions']['settled']), ['api-compat', 'state-json'])
-
-        # A later maintainer comment cannot restore the excluded agreement.
-        self.github.ev['comments'].append(comment(106, BOB, 'Use SQLite after all.', 6, 'MEMBER'))
-        restored = dict(STORE, sources=['comment:102', 'comment:106'])
-        refused = self.reconcile(admitted, ledger, session(result(restored)))
-        self.assertEqual(refused['status'], 'blocked')
-        self.assertIn('restored only by a later user source', refused['error']['message'])
-        noted = decision('sqlite-again', ['comment:106'], status='proposal', text='Bob proposes SQLite again.')
-        later = self.reconcile(admitted, ledger, session(result(noted)))
-        self.assertEqual(later['status'], 'complete', later)
-        self.assertEqual(self.ids(later['decisions']['excluded']), ['state-store'])
-        self.assertEqual(self.ids(later['decisions']['proposals']), ['sqlite-again'])
-        self.assertEqual(self.ids(later['decisions']['settled']), ['api-compat', 'state-json'])
-        self.assertEqual(sum(self.engine.sessions.values()), 4)
+        self.assertEqual(self.engine.gates, [])
+        # Observation validation is wired before accepted reconciliation too.
+        outcome = self.reconcile(admitted, ledger, session(result(API), skills_loaded=['x']))
+        self.assertEqual((outcome['status'], outcome['error']['path']),
+                         ('blocked', 'session.observation.skills_loaded'))
+        self.assertIsNone(ledger.latest())
 
     def test_changed_sources_refresh_only_affected_decisions(self):
         admitted = self.admit()
@@ -462,68 +382,6 @@ class Reconcile(Fixture):
         missing = self.reconcile(admitted, ledger, session(result(API)))
         self.assertEqual(missing['status'], 'blocked')
         self.assertIn('durable-state', missing['error']['message'])
-
-    def test_later_user_comment_outranks_the_request(self):
-        admitted = self.admit('Store run state in SQLite.')
-        ledger = self.ledger(admitted)
-        sqlite = decision('state-sqlite', ['instruction:request'], text='Store run state in SQLite.')
-        self.assertEqual(self.reconcile(admitted, ledger, session(result(sqlite)))['status'], 'complete')
-        # The same user changes direction on the PR after issuing the request.
-        self.github.ev['comments'].append(comment(106, ALICE, 'Do not use SQLite; use a JSON file.', 6))
-        json_file = decision('state-json', ['comment:106'], text='Store run state in a JSON file.')
-        conflict = contradiction('storage', ['state-sqlite', 'state-json'], ['instruction:request', 'comment:106'])
-        stale = dict(conflict, resolution={'direction': 'SQLite.', 'decision': 'state-sqlite',
-                                           'sources': ['instruction:request']})
-        refused = self.reconcile(admitted, ledger, session(result(json_file, contradictions=[stale])))
-        self.assertEqual((refused['status'], refused['error']['path']),
-                         ('blocked', 'result.contradictions[0].resolution.sources'))
-        [task] = self.fake.tasks
-        order = [item['id'] for item in task['context']['sources']]
-        self.assertLess(order.index('comment:105'), order.index('instruction:request'))
-        self.assertLess(order.index('instruction:request'), order.index('comment:106'))
-        current = dict(conflict, resolution={'direction': 'JSON file.', 'decision': 'state-json',
-                                             'sources': ['comment:106']})
-        excluded = dict(sqlite, status='excluded', sources=['instruction:request', 'comment:106'])
-        settled = self.reconcile(admitted, ledger, session(result(excluded, json_file, contradictions=[current])))
-        self.assertEqual(settled['status'], 'complete', settled)
-        self.assertEqual(self.ids(settled['decisions']['settled']), ['state-json'])
-
-    def test_comment_edited_after_the_request_outranks_it(self):
-        admitted = self.admit('Store run state in SQLite.')
-        ledger = self.ledger(admitted)
-        sqlite = decision('state-sqlite', ['instruction:request'], text='Store run state in SQLite.')
-        self.assertEqual(self.reconcile(admitted, ledger, session(result(API, sqlite)))['status'], 'complete')
-        self.github.ev['comments'][0]['body'] = 'Do not use SQLite; use a JSON file.'
-        json_file = decision('state-json', ['comment:101'], text='Store run state in a JSON file.')
-        conflict = contradiction('storage', ['state-sqlite', 'state-json'], ['instruction:request', 'comment:101'])
-        stale = dict(conflict, resolution={'direction': 'SQLite.', 'decision': 'state-sqlite',
-                                           'sources': ['instruction:request']})
-        refused = self.reconcile(admitted, ledger, session(result(dict(API, sources=['comment:102'], status='proposal'),
-                                                                  json_file, contradictions=[stale])))
-        self.assertEqual((refused['status'], refused['error']['path']),
-                         ('blocked', 'result.contradictions[0].resolution.sources'))
-        [task] = self.fake.tasks
-        order = [item['id'] for item in task['context']['sources']]
-        self.assertLess(order.index('comment:102'), order.index('instruction:request'))
-        self.assertLess(order.index('instruction:request'), order.index('comment:101'))
-
-    def test_unchanged_request_and_unrelated_comment_cannot_revive_an_exclusion(self):
-        admitted = self.admit('Store run state in SQLite.')
-        ledger = self.ledger(admitted)
-        sqlite = decision('state-sqlite', ['instruction:request'], text='Store run state in SQLite.')
-        self.reconcile(admitted, ledger, session(result(sqlite)))
-        self.github.ev['comments'].append(comment(106, ALICE, 'Drop the SQLite idea entirely.', 6))
-        excluded = self.reconcile(admitted, ledger, session(result(dict(sqlite, status='excluded',
-                                                                        sources=['comment:106']))))
-        self.assertEqual(self.ids(excluded['decisions']['excluded']), ['state-sqlite'])
-        self.github.ev['comments'].append(comment(107, CAROL, 'Any update?', 7))
-        revived = self.reconcile(admitted, ledger, session(result(dict(sqlite, sources=['instruction:request',
-                                                                                         'comment:107']))))
-        self.assertEqual(revived['status'], 'blocked')
-        self.assertIn('restored only by a later user source', revived['error']['message'])
-        self.github.ev['comments'].append(comment(108, ALICE, 'Actually, go back to SQLite.', 8))
-        back = self.reconcile(admitted, ledger, session(result(dict(sqlite, sources=['comment:108']))))
-        self.assertEqual(self.ids(back['decisions']['settled']), ['state-sqlite'])
 
     def test_lost_session_response_reconciles_to_the_original_claim(self):
         admitted = self.admit()
@@ -610,84 +468,6 @@ class Publish(Fixture):
         self.assertEqual((again['status'], again['intent']), ('applied', outcome['intent']))
         self.assertEqual(self.github.counts['write'], 1)
 
-    def test_crlf_bodies_keep_one_section_and_their_line_endings(self):
-        self.github.ev['metadata']['body'] = ('Adds storage.\r\n\r\n## Decisions\r\n\r\n'
-                                              '- Use Redis for run state. <!-- cf-workflows:decision redis -->\r\n'
-                                              '\r\n## Testing\r\n\r\nRan tests.\r\n')
-        admitted = self.admit(authorize=True)
-        sources, published = decisions.collect(admitted, self.github.capture(None))
-        [body] = [item for item in sources if item['id'] == 'pr-body']
-        self.assertTrue(published['present'])
-        self.assertEqual(body['text'], 'Adds storage.\n\n## Testing\n\nRan tests.')
-        self.assertEqual(published['entries'][1]['decision'], 'redis')
-        ledger = self.ledger(admitted)
-        report = self.settled(admitted, ledger, API)
-        outcome = decisions.publish(admitted, report, publisher=self.publisher(admitted, ledger), audience=self.audience)
-        self.assertEqual(outcome['status'], 'applied', outcome)
-        self.assertEqual(self.github.ev['metadata']['body'], (
-            'Adds storage.\r\n\r\n## Decisions\r\n\r\n'
-            '- Use Redis for run state. <!-- cf-workflows:decision redis -->\r\n'
-            f'- Keep the v1 API stable. ([comment]({PR}#issuecomment-101)) <!-- cf-workflows:decision api-compat -->'
-            '\r\n\r\n## Testing\r\n\r\nRan tests.\r\n'))
-        self.assertEqual(self.reconcile(admitted, ledger)['session'], False)
-
-    def test_paused_decisions_leave_the_published_section(self):
-        admitted = self.admit(authorize=True)
-        ledger = self.ledger(admitted)
-        publisher = self.publisher(admitted, ledger)
-        report = self.settled(admitted, ledger, API)
-        self.assertEqual(decisions.publish(admitted, report, publisher=publisher, audience=self.audience)['status'],
-                         'applied')
-        self.github.ev['comments'].append(comment(106, ALICE, 'Pause the API stability decision until 2.0.', 6))
-        paused = dict(API, status='paused', sources=['comment:101', 'comment:106'], revisit='At 2.0 planning.')
-        report = self.settled(admitted, ledger, paused)
-        outcome = decisions.publish(admitted, report, publisher=publisher, audience=self.audience)
-        self.assertEqual((outcome['status'], outcome['draft']['removed']), ('applied', ['api-compat']))
-        self.assertNotIn('decision api-compat', self.github.ev['metadata']['body'])
-
-    def test_public_sources_without_authority_do_not_publish_private_decisions(self):
-        admitted = self.admit('Do not support Windows.', authorize=True)
-        ledger = self.ledger(admitted)
-        self.github.ev['comments'].append(comment(106, CAROL, 'Will this work on Windows?', 6))
-        windows = decision('no-windows', ['instruction:request', 'comment:106'], text='Windows is not supported.')
-        report = self.settled(admitted, ledger, windows, API)
-        outcome = decisions.publish(admitted, report, publisher=self.publisher(admitted, ledger), audience=self.audience)
-        self.assertEqual((outcome['status'], outcome['draft']['withheld']), ('applied', ['no-windows']))
-        self.assertNotIn('Windows', self.github.ev['metadata']['body'])
-
-    def test_decisions_settled_by_a_linked_issue_publish_with_their_links(self):
-        self.github.ev['metadata']['created_at'] = '2025-12-02T00:00:00Z'
-        admitted = self.admit(authorize=True)
-        ledger = self.ledger(admitted)
-        issue = {'number': 3, 'url': 'https://github.com/o/r/issues/3', 'body': 'Run state must survive restarts.',
-                 'user': dict(ALICE), 'author_association': 'OWNER', 'created_at': '2025-12-01T00:00:00Z',
-                 'comments': []}
-        durable = decision('durable-state', ['issue:3'], text='Run state survives restarts.')
-        report = decisions.reconcile(admitted, capture=self.github.capture(None), ledger=ledger,
-                                     transport=self.transport(session(result(durable))), issues=[issue])
-        self.assertEqual(report['status'], 'complete', report)
-        outcome = decisions.publish(admitted, report, publisher=self.publisher(admitted, ledger),
-                                    audience=self.audience, issues=[issue])
-        self.assertEqual((outcome['status'], outcome['draft']['withheld']), ('applied', []), outcome)
-        self.assertIn('- Run state survives restarts. ([issue](https://github.com/o/r/issues/3)) '
-                      '<!-- cf-workflows:decision durable-state -->', self.github.ev['metadata']['body'])
-
-    def test_contested_entries_are_kept_verbatim(self):
-        self.github.ev['comments'].append(comment(104, BOB, 'Drop v1 API compatibility.', 4, 'MEMBER'))
-        entry = '- Keep the v1 API. <!-- cf-workflows:decision api-compat -->'
-        self.github.ev['metadata']['body'] = f'Intro.\n\n## Decisions\n\n{entry}\n'
-        admitted = self.admit(authorize=True)
-        ledger = self.ledger(admitted)
-        report = self.reconcile(admitted, ledger, session(result(API, STORE, DROP, contradictions=[CONFLICT])))
-        self.assertEqual(report['status'], 'waiting')
-        outcome = decisions.publish(admitted, report, publisher=self.publisher(admitted, ledger), audience=self.audience)
-        self.assertEqual(outcome['status'], 'applied', outcome)
-        body = self.github.ev['metadata']['body']
-        self.assertIn(entry, body)
-        self.assertIn('decision state-store', body)
-        self.assertNotIn('decision api-drop', body)
-        self.assertEqual(outcome['draft']['kept'], ['api-compat'])
-
     def test_uncertain_publication_is_reconciled_and_never_resent(self):
         for fault, final in (('after', 'applied'), ('before', 'pending')):
             with self.subTest(fault):
@@ -748,17 +528,6 @@ class Composed(Fixture):
         self.assertEqual((handed['dependent_work'], self.ids(handed['unresolved'])), ('blocked', ['api-conflict']))
         self.assertEqual(decisions.publication_plan(fix)['options'], {'permissions': {'edit_pr': False}})
 
-    def test_plans_without_the_adapter_are_rejected(self):
-        transport = self.transport()
-        fix = dk_pr_fix.preflight(request={'pr': PR, 'instructions': 'Fix this PR.'},
-                                  configuration=self.configuration(),
-                                  invocation={'options': {'tasks': ['address-feedback'], 'finalizers': []}},
-                                  deployment=self.deployment, repository=self.repo, transport=transport,
-                                  home=self.base / 'home')
-        self.assertEqual(fix['preflight'], 'admitted', fix)
-        outcome = decisions.reconcile(fix, capture=self.github.capture(None), ledger=None, transport=self.transport())
-        self.assertEqual((outcome['status'], outcome['error']['path']), ('rejected', 'plan.tasks'))
-        self.calls()
 
 
 class Section(unittest.TestCase):

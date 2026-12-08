@@ -9,7 +9,6 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
 from types import SimpleNamespace
 import importlib.util
 
@@ -19,22 +18,6 @@ FIXTURE = controller_fixture.FIXTURE
 
 
 class PlaintextProbeContract(unittest.TestCase):
-    def test_full_health_identity_and_ready_schema_refuse_foreign_or_unready(self):
-        selected = dict(commit='a039ab9ab3115ba18822ecfed3f155339a53afff', source_fingerprint='a8d93dba9c7ed43ab06de6f76a73608aae822c4cdbb02a669fdd7b23a52f7fd3')
-        value = dict(version=1, engine_version='0.2.20', build=dict(version='0.2.20',
-            **selected, dirty='false', go='go1.27.3', os='linux', arch='amd64'),
-            capabilities=['structured-containers-v1'], roles_hash='a'*64, parallel=4)
-        self.assertEqual(controller_fixture.validate_health(value, selected), value)
-        for field, bad in [('commit', 'foreign'), ('source_fingerprint', 'f'*64), ('dirty', 'true')]:
-            injured = copy.deepcopy(value); injured['build'][field] = bad
-            with self.assertRaises(ValueError): controller_fixture.validate_health(injured, selected)
-        ready = dict(ready=True, checks={key:'ok' for key in ('storage','scheduler','cleanup',
-            'state_permissions','state_capacity','temporary_capacity','temporary_write')},
-            filesystems={'state':{},'temporary':{}})
-        self.assertEqual(controller_fixture.validate_ready(ready), ready)
-        for injury in (dict(ready, ready=False), dict(ready, checks=dict(ready['checks'], scheduler='stale'))):
-            with self.assertRaises(controller_fixture.ProbeNotReady): controller_fixture.validate_ready(injury)
-        with self.assertRaises(ValueError): controller_fixture.validate_ready({'ready':True})
 
     def test_actual_stage_frontmatter_descriptor_and_captured_dispatcher_manifest(self):
         from cf_workflows import package
@@ -74,13 +57,6 @@ class PlaintextProbeContract(unittest.TestCase):
         host = importlib.util.module_from_spec(spec); spec.loader.exec_module(host)
         from cf_workflows.installed_workflows import CIObservationTransport
         self.assertIs(host.CIObservationTransport, CIObservationTransport)
-        from cf_workflows import admission
-        port = host.CIObservationTransport.__new__(host.CIObservationTransport)
-        port.contract = SimpleNamespace(outputs=('complete', 'ready', 'provisional'))
-        value = dict(complete=True, ready=False, provisional=False)
-        self.assertEqual(port._outputs({'outputs': value}), value)
-        with self.assertRaises(admission.AdmissionError):
-            port._outputs({'outputs': dict(value, complete='forged')})
 
     def test_finite_real_loader_preflight_cannot_save_or_start_an_original(self):
         spec = importlib.util.spec_from_file_location('first_probe_preflight', FIXTURE / 'host.py')
@@ -96,7 +72,7 @@ class PlaintextProbeContract(unittest.TestCase):
                 configured_bound=True,attempted=False))
             self.assertFalse((root/'probe-original.json').exists())
 
-    def test_real_task_state_socket_path_fits_and_long_paths_refuse_before_launch(self):
+    def test_real_task_state_socket_path_fits_private_directory(self):
         with tempfile.TemporaryDirectory(prefix='cf-fo-', dir='/tmp') as directory:
             root = Path(directory)
             self.assertEqual(root.stat().st_mode & 0o777, 0o700)
@@ -106,39 +82,9 @@ class PlaintextProbeContract(unittest.TestCase):
                 server.bind(str(path))
                 self.assertTrue(path.is_socket())
             path.unlink(); path.parent.rmdir()
-            long = root / ('x' * 108)
-            with self.assertRaises(ValueError):
-                controller_fixture.validate_task_state_temp_path(long)
-            self.assertFalse(long.exists())
 
-    def test_independent_captures_may_shorten_differently_but_never_exceed_original(self):
-        check = controller_fixture.validate_deadline_captures
-        raw = 276056153930930
-        check(raw, 276056153929488, 276056153929648)
-        check(raw, 276056153929648, 276056153929488)
-        check(raw, raw, raw)
-        for host, retained in ((raw+1, raw), (raw, raw+1), (0, raw), (raw, True)):
-            with self.assertRaises(ValueError): check(raw, host, retained)
 
-    def test_scaled_original_end_is_reused_while_foreground_timer_stays_independent(self):
-        probe = controller_fixture.FirstObservationController(
-            'test_initial_pending_retains_same_original_work_end_through_cold_lookup')
-        probe.installed, probe.workspace, probe.request = Path('/installed'), Path('/workspace'), Path('/request')
-        probe.raw_end_ns = 20_000_000_000
-        probe.command = lambda *args: args
-        first = probe.dispatch(); second = probe.dispatch()
-        self.assertEqual(first, second)
-        index = first.index('--caller-end-monotonic-ns')
-        self.assertEqual(first[index+1], '20000000000')
-        probe.cli, probe.environment = '/fixed-cli', {}
-        probe.work_end = 20.0; probe.receipt = {'commands': []}
-        del probe.command
-        completed = SimpleNamespace(returncode=0, stdout=b'{}', stderr=b'')
-        with patch('tests.test_first_observation_controller.time.monotonic', side_effect=[1., 1., 1.5, 15., 15., 15.5]), \
-                patch('tests.test_first_observation_controller.subprocess.run', return_value=completed) as run:
-            probe.command('version'); probe.command('version')
-        self.assertEqual([call.kwargs['timeout'] for call in run.call_args_list], [12, 5.0])
-        self.assertEqual(probe.raw_end_ns, 20_000_000_000)
+
 
     def invoke(self, root, request):
         return subprocess.run([sys.executable, '-I', '-B', str(FIXTURE / 'helper.py'),

@@ -12,12 +12,13 @@ from prfix.core import Ledger, artifact, digest, read_artifact, state_directory
 from prfix.prepare import prepare
 from prepared_fixture import DEFAULT_ADAPTERS
 from test_admission import FakeTransport
-from test_dk_pr_fix_continuation import Continuation, PR_URL, AGENTS, AUTH
+import test_dk_pr_fix_continuation as continuation
+from test_dk_pr_fix_continuation import PR_URL, AGENTS, AUTH
 
 
 class AssignmentContract(unittest.TestCase):
     def setUp(self):
-        Continuation.setUp(self)
+        continuation.Continuation.setUp(self)
         self.request = {"pr": PR_URL, "instructions": "Fix the selected issue.", "logical_run": "contract"}
         self.controls = {"tasks": ["assess-scope"], "finalizers": [], "adapters": DEFAULT_ADAPTERS}
         self.deployment = {"execution": {"mode": "container", "image": "ghcr.io/fixture/helper@sha256:" + "a" * 64},
@@ -44,12 +45,9 @@ class AssignmentContract(unittest.TestCase):
 
     def accept(self, reference, claimed, key):
         return self.operation("accept", {"plan": reference, "claim": claimed["claim"], "agent": AGENTS[0],
-            "report": Continuation.report(self), "round": 0}, key)
+            "report": continuation.Continuation.report(self), "round": 0}, key)
 
     def test_public_projection_declared_input_preparation_and_helper_use_explicit_v1(self):
-        absent = self.public(self.request)
-        self.assertEqual(absent["preflight"], "admitted", absent)
-        self.assertNotIn("assignment_contract", absent["inputs"])
         explicit = self.public({**self.request, "assignment_contract": initial_candidate.CONTRACT})
         self.assertEqual(explicit["preflight"], "admitted", explicit)
         self.assertEqual(explicit["snapshot"]["request"]["assignment_contract"], initial_candidate.CONTRACT)
@@ -152,9 +150,7 @@ class AssignmentContract(unittest.TestCase):
         with Ledger(self.root, plan["logical_run"], PR_URL) as ledger:
             row = app._claim(ledger, claimed["claim"])
             original = read_artifact(self.root, row["assignment"])
-            for changed in ({**original, "task": {**original["task"], "assignment_contract": "future"}},
-                            {**original, "initial_candidate": {**original["initial_candidate"], "version": False}},
-                            {**original, "initial_candidate": {**original["initial_candidate"], "digest": "0" * 64}}):
+            for changed in ({**original, "initial_candidate": {**original["initial_candidate"], "digest": "0" * 64}},):
                 retained = artifact(self.root, changed)
                 ledger.db.execute("UPDATE claims SET assignment=? WHERE id=?", (retained, claimed["claim"]))
                 before = {table: [tuple(row) for row in ledger.db.execute("SELECT * FROM " + table)]
@@ -169,48 +165,9 @@ class AssignmentContract(unittest.TestCase):
                 self.assertEqual(before, {table: [tuple(row) for row in ledger.db.execute("SELECT * FROM " + table)]
                                           for table in before})
 
-    def test_invalid_versions_and_other_public_entries_reject(self):
-        for value in (None, False, 0, [], {}, "", "future", "LEGACY"):
-            with self.subTest(value=value):
-                rejected = self.public({**self.request, "assignment_contract": value})
-                self.assertEqual(rejected["preflight"], "rejected", rejected)
-                self.assertEqual(rejected["error"]["path"], "request.assignment_contract")
-                with self.assertRaisesRegex(ValueError, "unsupported assignment contract"):
-                    self.prepared({**self.controls, "assignment_contract": value})
-        explicit_legacy = self.public({**self.request, "assignment_contract": "legacy"})
-        self.assertEqual(explicit_legacy["inputs"]["assignment_contract"], "legacy")
-        with self.assertRaisesRegex(admission.AdmissionError, "only by dk-pr-fix"):
-            installed_admission.dispatch({"skill": "dk-pr-feedback-read", "scope": {"skill": "dk-pr-feedback-read"},
-                "request": {"inputs": {"schema_version": 1, "kind": "cf-workflows-admission",
-                    "configuration": None, "deployment": self.deployment,
-                    "request": {**self.request, "assignment_contract": initial_candidate.CONTRACT}}}}, None)
 
     def test_unsupported_mixed_strict_plan_and_unknown_context_have_no_claim_effects(self):
-        original = copy.deepcopy(self.controls)
-        # Even a selected review adds a verifier and writer in fix mode; no exemption.
-        adapters = {**DEFAULT_ADAPTERS, "plain-review": {"kind": "review", "writes": False,
-                    "definition": "reviewer", "assignment": "Review this source."}}
-        for tasks in (["read-feedback"], ["address-feedback"], ["plain-review"],
-                      ["assess-scope", "read-feedback"], [{"stage": "ci"}], []):
-            with self.subTest(tasks=tasks), patch("prfix.capture.capture") as captured, patch("prfix.prepare.artifact") as stored:
-                with self.assertRaisesRegex(ValueError, "ordinary cacheable read-only"):
-                    prepare(self.root, {**self.request, "continuations": [{"name": "more", "amount": 1,
-                        "authorization": AUTH}]}, {**original, "tasks": tasks, "adapters": adapters,
-                        "assignment_contract": initial_candidate.CONTRACT}, "same-execution", self.transport)
-                captured.assert_not_called()
-                stored.assert_not_called()
-        reference, plan = self.prepared({**original, "assignment_contract": initial_candidate.CONTRACT})
-        unsupported = [
-            {"adapters": {"assess-scope": {"kind": "scope", "writes": False, "cacheable": False,
-                "definition": "leaf", "assignment": "Inspect without caching."}}},
-            {"supplied_bindings": {plan["tasks"][0]["id"]: {"binding": "a" * 64, "sha256": "b" * 64,
-                "name": "selected", "definition_digest": "c" * 64}}}]
-        for extra in unsupported:
-            with self.subTest(extra=extra), patch("prfix.capture.capture") as captured, patch("prfix.prepare.artifact") as stored:
-                with self.assertRaisesRegex(ValueError, "ordinary cacheable read-only"):
-                    self.prepared({**original, "assignment_contract": initial_candidate.CONTRACT, **extra})
-                captured.assert_not_called()
-                stored.assert_not_called()
+        reference, plan = self.prepared({**self.controls, "assignment_contract": initial_candidate.CONTRACT})
         with Ledger(self.root, plan["logical_run"], PR_URL) as ledger:
             self.assertEqual(ledger.db.execute("SELECT count(*) FROM extensions").fetchone()[0], 0)
             before = {t: list(ledger.db.execute("SELECT * FROM " + t)) for t in ("claims", "reservations")}

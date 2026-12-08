@@ -86,15 +86,13 @@ class CanonicalEquivalence(Fixture):
                 public = admission.prepare(**arguments)
                 self.assertEqual(public['prepared'], captured['prepared'])
 
-    def test_original_exact_refusals_and_order_are_preserved(self):
-        for name, changes in self.error_cases().items():
-            with self.subTest(name=name):
-                args = self.arguments(); args.update(changes)
-                with self.assertRaises(admission.AdmissionError) as error:
-                    admission._prepare_with_facts(**args)
-                self.assertEqual((error.exception.path,error.exception.message), tuple(ERRORS[name]))
-                self.assertEqual(admission.prepare(**args)['error'],
-                                 {'path':ERRORS[name][0],'message':ERRORS[name][1]})
+    def test_missing_inactive_skill_and_duplicate_resource_read_order_are_preserved(self):
+        args = self.arguments(); args.update(self.error_cases()['inactive-skill'])
+        with self.assertRaises(admission.AdmissionError) as error:
+            admission._prepare_with_facts(**args)
+        self.assertEqual((error.exception.path,error.exception.message), tuple(ERRORS['inactive-skill']))
+        self.assertEqual(admission.prepare(**args)['error'],
+                         {'path':ERRORS['inactive-skill'][0],'message':ERRORS['inactive-skill'][1]})
         resource = self.resource('prompts/policy.md')
         args = self.arguments(); args['configuration'] = self.configuration(resources=[resource,resource])
         actual = admission.read_file; reads = []
@@ -167,42 +165,7 @@ class CanonicalFacts(Fixture):
              patch.object(admission,'inside',side_effect=AssertionError('filesystem resolution')):
             self.assertEqual(self.replay(arguments,captured['facts']), captured['prepared'])
 
-    def test_missing_extra_reordered_and_corrupt_facts_refuse(self):
-        arguments,captured = self.captured('complete')
-        original = captured['facts']
-        def cases():
-            facts=copy.deepcopy(original);facts['foreign']=[];yield facts
-            facts=copy.deepcopy(original);facts['skills'].pop();yield facts
-            facts=copy.deepcopy(original);facts['roles'].reverse();yield facts
-            facts=copy.deepcopy(original);facts['resources'][0]['read']['bytes']+=b'changed';yield facts
-            facts=copy.deepcopy(original);facts['guidance']['starts'][0]['present']=1;yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['walk'][0]['files'].append('unlisted');yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['closure'].append(copy.deepcopy(facts['skills'][0]['closure'][0]));yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['base_chain'][0]['symlink']=True;yield facts
-            facts=copy.deepcopy(original);facts['roles'][0]['read']['source_mode']=True;yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['walk'][0]['files'].append([]);yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['closure'][0]['kind']=[];yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['skipped_directories']=['unvisited'];yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['walk'].append(copy.deepcopy(facts['skills'][0]['walk'][0]));yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['base_chain'][0]['exists']=1;yield facts
-            facts=copy.deepcopy(original);facts['skills'][0]['base_is_directory']=1;yield facts
-        for number,facts in enumerate(cases()):
-            with self.subTest(number=number), self.assertRaises(admission.AdmissionError): self.replay(arguments,facts)
 
-    def test_closure_alias_directory_order_and_bounds_use_shared_reducer(self):
-        arguments,captured = self.captured('aliases'); original=captured['facts']
-        self.assertEqual(captured['prepared'],self.replay(arguments,original))
-        self.assertEqual(captured['prepared']['guidance']['symlinks'], {'folder':'docs','guide.md':'docs/guide.md'})
-        for change in ('order','missing','alias','start','kind'):
-            facts=copy.deepcopy(original); closure=facts['guidance']['closure']
-            if change=='order':closure.reverse()
-            elif change=='missing':closure.pop()
-            elif change=='alias':next(item for item in closure if item['kind']=='alias')['resolved']='../outside'
-            elif change=='start':facts['guidance']['starts'].pop()
-            else:closure[0]['kind']='unknown'
-            with self.subTest(change=change),self.assertRaises(admission.AdmissionError): self.replay(arguments,facts)
-        with patch.object(admission,'MAX_CLOSURE',1),self.assertRaisesRegex(admission.AdmissionError,'closure exceeds bound'):
-            self.replay(arguments,original)
 
     def test_bootstrap_asset_has_no_invented_source_mode_or_fallback(self):
         arguments = self.arguments('complete'); content = admission.bootstrap_bytes(); calls = []
@@ -212,33 +175,13 @@ class CanonicalFacts(Fixture):
         self.assertEqual(calls, ['bootstrap/configuration-validator.toml'])
         self.assertIsNone(captured['facts']['bootstrap']['read']['source_mode'])
         self.assertEqual(self.replay(arguments,captured['facts']), captured['prepared'])
-        facts = copy.deepcopy(captured['facts']); facts['roles'][0]['read']['source_mode'] = None
-        with self.assertRaises(admission.AdmissionError): self.replay(arguments,facts)
-        disk = admission._prepare_with_facts(**arguments)
-        disk['facts']['bootstrap']['read']['source_mode'] = None
-        with self.assertRaises(admission.AdmissionError): self.replay(arguments,disk['facts'])
         def missing(_): raise KeyError('missing original asset')
         with self.assertRaisesRegex(admission.AdmissionError,'cannot read declared asset'):
             admission._prepare_with_facts(**arguments,read_asset=missing)
 
-    def test_read_observation_is_owned_exact_and_reset_on_failure(self):
-        self.assertIsNone(admission._READ_OBSERVATION.get())
-        actual = admission.read_file
-        with patch.object(admission,'read_file',return_value=b'unobserved'), self.assertRaisesRegex(
-                admission.AdmissionError,'read observation differs'):
-            admission._read_fact(self.repo,'AGENTS.md','guidance')
+    def test_file_capture_read_observation_matches_actual_source_bytes(self):
         self.assertIsNone(admission._READ_OBSERVATION.get())
         fact = admission._read_fact(self.repo,'AGENTS.md','guidance')
-        self.assertEqual(fact['bytes'],actual(self.repo,'AGENTS.md','guidance'))
-        token = admission._READ_OBSERVATION.set([])
-        try:
-            with self.assertRaisesRegex(admission.AdmissionError,'nested preparation read observation'):
-                admission._read_fact(self.repo,'AGENTS.md','guidance')
-            self.assertEqual(admission._READ_OBSERVATION.get(), [])
-        finally: admission._READ_OBSERVATION.reset(token)
+        self.assertEqual(fact['bytes'],admission.read_file(self.repo,'AGENTS.md','guidance'))
+        self.assertIs(type(fact['source_mode']), int)
         self.assertIsNone(admission._READ_OBSERVATION.get())
-
-    def test_public_api_does_not_accept_facts_or_alternate_source_reader(self):
-        arguments,captured = self.captured()
-        for key,value in [('facts',captured['facts']),('reader',lambda *_:b'')]:
-            with self.subTest(key=key),self.assertRaises(TypeError): admission.prepare(**arguments,**{key:value})

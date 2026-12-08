@@ -17,19 +17,19 @@
       "documentation": "docs/review.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_routing.Routing.test_own_pr_routes_to_fixing_and_another_authors_to_review",
-        "test_routing.Routing.test_renamed_and_reused_logins_never_decide_ownership",
-        "test_routing.Routing.test_missing_or_inconsistent_identity_never_guesses_a_route",
+        "test_routing_rules.RouteRules.test_own_pr_routes_to_fixing_and_another_authors_to_review",
+        "test_routing_rules.RouteRules.test_renamed_and_reused_logins_never_decide_ownership",
+        "test_routing_rules.RouteRules.test_missing_or_inconsistent_identity_never_guesses_a_route",
         "test_routing.InstalledIter.test_preflight_readmits_the_routed_request_on_the_selected_entry"
       ],
       "composed": [
         "test_routing.RoutedPreflight.test_routed_requests_admit_on_their_entry_points",
-        "test_routing.InstalledIter.test_entry_is_listed_and_runs_exactly_one_routed_entry"
+        "test_routing.WorkflowAssets.test_entry_is_listed_and_runs_exactly_one_routed_entry"
       ],
       "recovery": [
         "test_routing.RoutedPreflight.test_analysis_only_routing_disables_every_enabled_write",
-        "test_routing.Routing.test_routing_preserves_the_exact_request_and_grants_nothing",
-        "test_routing.InstalledIter.test_installed_route_check_rejects_changed_identity_or_route",
+        "test_routing_rules.RouteRules.test_routing_preserves_the_exact_request_and_grants_nothing",
+        "test_routing_rules.InstalledRouteRules.test_installed_route_check_rejects_changed_identity_or_route",
         "test_routing.InstalledIter.test_routed_prohibitions_and_maintain_other_reach_the_staged_request"
       ],
       "status": {
@@ -60,11 +60,11 @@
       "direct": [
         "test_dk_pr_fix.RelocatedReadOnlyRun.test_preparation_and_first_claim_from_installed_resources",
         "test_dk_pr_fix.Preflight.test_default_plan_maps_admitted_options_to_declared_inputs",
-        "dk_pr_fix.test_app.AppTests.test_independent_verifier_must_account_for_every_original_finding",
+        "dk_pr_fix.test_app_rules.AppRules.test_independent_verifier_must_account_for_every_original_finding",
         "test_dk_pr_fix_continuation.Continuation.test_relevant_changes_refresh_only_affected_occurrences",
         "test_dk_pr_fix.PersistentState.test_every_helper_container_declares_the_same_resource",
         "test_dk_pr_fix.PersistentState.test_namespace_matches_engine_workspace_package_and_resource_contract",
-        "test_dk_pr_review_findings.EventsAndAuthority.test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers",
+        "test_review_finding_rules.ListingRules.test_engine_selected_host_state_paths_are_withheld_in_mounted_helpers",
         "test_skill_installation.Specialization.test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier",
         "test_skill_installation.Specialization.test_preflight_uses_the_same_builtin_roots_for_admission_and_capture",
         "test_skill_installation.Specialization.test_retained_manifest_requires_exact_v1_schema",
@@ -134,7 +134,7 @@
         "test_dk_pr_review_profile.PassProfile.test_each_admitted_pass_is_its_own_session_and_keeps_its_original_report"
       ],
       "composed": [
-        "test_dk_pr_review_findings.BodyAndInline.test_mixed_findings_keep_honest_anchors_and_never_duplicate",
+        "test_review_finding_rules.ListingRules.test_mixed_findings_keep_honest_anchors_and_never_duplicate",
         "test_publication_skills.ReviewPost.test_direct_post_reuses_composed_review_and_composed_rerun_adds_nothing",
         "test_dk_pr_fix_alignment.InstalledGate.test_dk_workflows_239_later_head_recovers_without_a_rejection_receipt",
         "test_dk_pr_fix_alternatives.Boundary.test_new_requirements_refresh_only_current_alignment_in_composed_review",
@@ -146,7 +146,7 @@
         "test_dk_pr_review_findings.RerunsAndRecovery.test_lost_response_after_the_effect_settles_by_reconciliation",
         "test_dk_pr_review.ReviewPreflight.test_review_plans_never_write_or_publish_here",
         "test_dk_pr_review_findings.RerunsAndRecovery.test_partial_findings_publish_after_identity_reconciliation_and_never_while_provisional",
-        "test_dk_pr_fix_alignment.InstalledGate.test_dk_workflows_241_new_evidence_refreshes_uncertain_alignment_before_a_clean_review",
+        "test_alignment_rules.GateRules.test_new_evidence_refreshes_uncertain_alignment_before_a_clean_review",
         "test_dk_pr_fix_alignment.InstalledGate.test_foreign_or_unsupported_records_stop_the_gate",
         "test_dk_pr_review_profile.PassProfile.test_unchanged_profile_reuses_its_acceptance_and_a_changed_pass_is_assessed_alone",
         "test_dk_pr_review_profile.PassProfile.test_snapshotted_package_resources_reject_before_any_gate_read_or_session"
@@ -192,11 +192,11 @@
         "test_configuration_binding.InstalledEntries.test_entries_are_listed_with_presets_over_the_shared_session_graph"
       ],
       "recovery": [
-        "test_configuration_skills.Onboarding.test_entry_preset_cannot_expand_execution_or_publication_authority",
-        "test_configuration_skills.Onboarding.test_session_cannot_upgrade_status_govern_with_evidence_or_act",
+        "test_configuration_rules.EntryRules.test_entry_preset_cannot_expand_execution_or_publication_authority",
+        "test_configuration_skills.Onboarding.test_invalid_session_is_blocked_before_report_or_state",
         "test_configuration_skills.NativeControls.test_invalid_or_unsupported_controls_reject_before_any_session",
         "test_configuration_binding.EngineBound.test_onboarding_blocks_without_an_operation_receipt_and_saves_nothing",
-        "test_configuration_binding.EngineBound.test_model_control_is_the_step_model_and_must_be_reported",
+        "test_configuration_binding_rules.BindingRules.test_model_control_is_the_step_model_and_must_be_reported",
         "test_installed_onboard.InstalledOnboard.test_backup_restore_pending_onboard_is_lookup_only_and_rejects_foreign_slots",
         "test_installed_onboard.InstalledOnboard.test_uncertain_start_pending_and_lost_result_reopen_original_only"
       ],
@@ -238,10 +238,10 @@
         "test_configuration_skills.Config.test_lost_write_response_is_settled_by_readback_not_retried",
         "test_configuration_skills.Config.test_concurrent_writer_rejects_the_stale_proposal_and_a_fresh_one_is_assessed",
         "test_recovery.ConfigurationRecovery.test_lost_write_response_is_settled_by_readback_after_restore",
-        "test_configuration_skills.Config.test_resource_declarations_are_bounded_to_current_target_files",
+        "test_configuration_skills.FilesystemBoundaries.test_resource_declarations_are_bounded_to_current_target_files",
         "test_configuration_binding.EngineBound.test_a_lost_response_reconciles_to_the_retained_run",
         "test_configuration_binding.EngineBound.test_questions_open_one_engine_gate_and_the_answer_resumes_with_a_new_claim",
-        "test_configuration_binding.EngineBound.test_definition_mode_mailbox_provider_and_output_checks_block"
+        "test_configuration_binding_rules.BindingRules.test_definition_mode_mailbox_provider_and_output_checks_block"
       ],
       "status": {
         "parity": "not_implemented",
@@ -267,7 +267,7 @@
       "documentation": "docs/configuration-skills.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_configuration_skills.Preferences.test_new_preference_gets_explicit_modes_a_stable_id_and_readback",
+        "test_configuration_rules.PreferenceRules.test_new_preference_gets_explicit_modes_a_stable_id_and_readback",
         "test_configuration_skills.Preferences.test_overlapping_preferences_need_the_user_not_an_invented_winner",
         "test_configuration_skills.NativeControls.test_controls_bind_the_saved_request_and_reach_both_writers",
         "test_configuration_binding.EngineBound.test_preferences_and_explanations_use_their_own_presets"
@@ -278,7 +278,7 @@
         "test_dk_pr_fix.PreferenceHandoff.test_handoff_selects_what_the_library_resolve_selects"
       ],
       "recovery": [
-        "test_configuration_skills.Preferences.test_preferences_are_personal_or_for_this_repository",
+        "test_configuration_rules.PreferenceRules.test_preferences_are_personal_or_for_this_repository",
         "test_configuration_skills.Selection.test_admission_rejects_malformed_preference_scopes_and_targets",
         "test_dk_pr_fix.PreferenceHandoff.test_prepared_occurrences_receive_only_their_modes",
         "test_dk_pr_fix.PreferenceHandoff.test_installed_selectors_are_the_library_selectors_verbatim"
@@ -320,7 +320,7 @@
       "recovery": [
         "test_alternatives.Scope.test_issue_only_rejection_is_retried_without_a_record",
         "test_alternatives.Presets.test_default_run_loads_no_skill_and_rejects_authority_expansion",
-        "test_alternatives.SavedOptions.test_invalid_saved_entry_options_reject_before_the_engine"
+        "test_alternatives_rules.Options.test_invalid_saved_entry_options_reject_before_the_engine"
       ],
       "status": {
         "parity": "not_implemented",
@@ -356,9 +356,9 @@
         "test_dk_pr_fix_alternatives.Selection.test_semi_manual_question_is_asked_once_and_its_answer_settles_the_choice"
       ],
       "composed": [
-        "test_alternatives.Composition.test_coordinators_compose_only_their_scope",
+        "test_alternatives_rules.EntryRules.test_coordinators_compose_only_their_scope",
         "test_alternatives.Scope.test_reconciled_decisions_feed_the_inventory_and_bind_current_alignment",
-        "test_dk_pr_fix_alternatives.Composition.test_coordinators_compose_only_their_scope"
+        "test_pr_alternatives_rules.PlanRules.test_coordinators_compose_only_their_scope"
       ],
       "recovery": [
         "test_alternatives.Boundary.test_interrupted_analysis_resumes_its_claim_without_a_second_session",
@@ -433,12 +433,12 @@
         "test_dk_pr_fix_alternatives.Boundary.test_manual_entry_refreshes_once_per_direct_request_and_stops_at_the_gate"
       ],
       "composed": [
-        "test_alternatives.Boundary.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison",
+        "test_alternatives_rules.EntryRules.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison",
         "test_dk_pr_fix_alternatives.Boundary.test_new_requirements_refresh_only_current_alignment_in_composed_review"
       ],
       "recovery": [
         "test_alternatives.Boundary.test_automatic_route_never_supersedes_an_interrupted_direct_request",
-        "test_alternatives.Boundary.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison"
+        "test_alternatives_rules.EntryRules.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison"
       ],
       "status": {
         "parity": "not_implemented",
@@ -471,7 +471,7 @@
       ],
       "composed": [
         "test_prose.Composed.test_composed_passes_run_in_order_through_the_same_procedure",
-        "test_prose.Composed.test_finalizer_order_replacement_and_explicit_empty_lists",
+        "test_prose_rules.EntryRules.test_finalizer_order_replacement_and_explicit_empty_lists",
         "test_prose_finalizer.Composed.test_composed_prose_finalizers_run_in_order_on_each_others_output",
         "test_prose.Composed.test_installed_dk_pr_fix_runs_prose_finalizers_in_plan_order"
       ],
@@ -505,7 +505,7 @@
       "composition": "shared_workflow",
       "direct": [
         "test_prose.SimplifiedTechnicalEnglish.test_unverified_pass_records_limits_and_never_claims_compliance",
-        "test_prose.SimplifiedTechnicalEnglish.test_certification_claims_and_invented_rules_are_rejected",
+        "test_prose_rules.ReportRules.test_certification_claims_and_invented_rules_are_rejected",
         "test_prose.SimplifiedTechnicalEnglish.test_supplied_reference_enables_checks_and_refreshes_the_full_pass",
         "test_prose_finalizer.SimplifiedTechnicalEnglish.test_limits_are_explicit_and_compliance_is_never_claimed",
         "test_installed_prose.PublicProse.test_ste_generated_hosts_keep_original_finalizer_without_new_reference_inputs"
@@ -515,7 +515,7 @@
         "test_prose_finalizer.Composed.test_composed_prose_finalizers_run_in_order_on_each_others_output"
       ],
       "recovery": [
-        "test_prose.Presets.test_preset_cannot_expand_authority_or_target",
+        "test_prose_rules.EntryRules.test_preset_cannot_expand_authority_or_target",
         "test_prose.Direct.test_lost_response_reconciles_the_original_claim",
         "test_prose.Installed.test_installed_entries_reject_authority_expansion_and_custom_inputs",
         "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original"
@@ -552,7 +552,7 @@
       ],
       "recovery": [
         "test_reviewer_skills.ReviewerHelpers.test_a_simplification_policy_change_refreshes_only_that_reviewer",
-        "test_reviewer_skills.ReviewerPreflight.test_unsupported_controls_and_authority_reject_before_the_engine",
+        "test_reviewer_rules.ReviewerOptions.test_unsupported_controls_and_authority_reject_before_admission",
         "test_reviewer_skills.InstalledReviewerShape.test_any_other_shape_rejects_before_any_session"
       ],
       "status": {
@@ -588,7 +588,7 @@
         "test_reviewer_skills.InstalledReviewerShape.test_the_entry_preset_is_incoming_reviews_plan"
       ],
       "recovery": [
-        "test_reviewer_skills.ReviewerPreflight.test_unsupported_controls_and_authority_reject_before_the_engine",
+        "test_reviewer_rules.ReviewerOptions.test_unsupported_controls_and_authority_reject_before_admission",
         "test_reviewer_skills.ReviewerPreflight.test_reviewers_need_an_explicit_selection",
         "test_reviewer_skills.InstalledReviewerShape.test_any_other_shape_rejects_before_any_session"
       ],
@@ -695,7 +695,7 @@
       ],
       "recovery": [
         "test_feedback_skills.EntryPreflight.test_each_entry_accepts_only_its_own_remote_writes",
-        "test_feedback.RejectedSuggestions.test_unauthorized_replies_block_without_removing_the_obligation"
+        "test_feedback_rules.StageRules.test_unauthorized_replies_keep_the_obligation_and_block_completion"
       ],
       "status": {
         "parity": "not_implemented",
@@ -759,9 +759,9 @@
         "test_publication_skills.ReviewPost.test_direct_post_reuses_composed_review_and_composed_rerun_adds_nothing"
       ],
       "recovery": [
-        "test_publication_skills.ReviewPost.test_approval_needs_its_own_grant_and_never_approves_own_pr",
+        "test_publication_skill_rules.ApprovalRules.test_own_pr_and_host_scoped_personal_accounts_cannot_approve",
         "test_publication_skills.ReviewPost.test_lost_approval_response_after_the_effect_settles_by_reconciliation",
-        "test_publication_skills.InstalledRouting.test_installed_routing_rejects_before_any_session_or_effect"
+        "test_publication_skill_rules.InstalledPreparation.test_installed_entry_modes_and_exact_task_shapes"
       ],
       "status": {
         "parity": "not_implemented",
@@ -788,7 +788,7 @@
         "test_drafting.Description.test_fallback_draft_is_private_without_authority_and_reused_unchanged",
         "test_drafting.Description.test_repository_template_governs_and_validation_needs_evidence",
         "test_dk_pr_fix_drafting.Description.test_draft_is_checked_private_without_authority_and_reused_unchanged",
-        "test_dk_pr_fix_drafting.Description.test_each_unsupported_draft_rejects",
+        "test_drafting_rules.DescriptionRules.test_fabricated_references_links_and_attribution_reject",
         "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
       ],
       "composed": [
@@ -964,7 +964,7 @@
       "recovery": [
         "test_publication_skills.Publish.test_denied_action_rejects_before_any_write",
         "test_publication_skills.Publish.test_lost_effects_are_reconciled_and_never_resent",
-        "test_publication_skills.InstalledRouting.test_installed_routing_rejects_before_any_session_or_effect"
+        "test_publication_skill_rules.InstalledPreparation.test_installed_entry_modes_and_exact_task_shapes"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1001,7 +1001,7 @@
         "test_ci_skills.ForkApproval.test_other_publication_or_merge_authority_never_implies_fork_approval",
         "test_ci_skills.Observation.test_merge_bridge_window_belongs_to_the_exact_head_of_each_merge_request",
         "test_ci_skills.InstalledRouting.test_dk_ci_approve_runs_exactly_its_fork_ci_preset",
-        "test_ci_skills.InstalledRouting.test_the_merge_bridge_routes_inside_the_package"
+        "test_ci_skill_rules.InstalledRouting.test_the_merge_bridge_routes_inside_the_package"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1027,9 +1027,9 @@
       "documentation": "docs/ci-skills.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_ci_skills.Observation.test_issue_backed_flake_accepts_only_its_exact_attempt",
+        "test_ci_skill_rules.IssueBackedFlakes.test_issue_backed_flake_accepts_only_its_exact_attempt",
         "test_ci_skills.Observation.test_pending_only_extension_is_granted_once_and_survives_resume",
-        "test_ci_skills.Observation.test_mismatched_issue_evidence_never_waives_the_failure",
+        "test_ci_skill_rules.IssueBackedFlakes.test_mismatched_issue_evidence_never_waives_the_failure",
         "test_ci_skills.Observation.test_fail_then_pass_at_one_commit_nominates_a_flake_for_another_pr",
         "test_ci_skills.Observation.test_poll_interval_comes_from_the_validated_plan",
         "test_ci_skills.Entries.test_installed_entries_declare_and_route_every_preflight_input",
@@ -1048,7 +1048,7 @@
         "test_ci_skills.Observation.test_absent_checks_become_no_checks_after_a_retained_grace",
         "test_ci_skills.Observation.test_classification_window_is_retained_per_failed_attempt",
         "test_ci_skills.Observation.test_readiness_keeps_an_exhausted_classification_window",
-        "test_ci_skills.Observation.test_unavailable_or_changed_history_leaves_the_failure",
+        "test_ci_skill_rules.History.test_unavailable_or_changed_history_leaves_the_failure",
         "test_ci_recovery.Recovery.test_the_session_is_held_to_the_handed_off_evidence",
         "test_ci_recovery.Recovery.test_a_newer_observation_or_head_makes_a_prepared_rerun_stale_before_dispatch",
         "test_ci_recovery.Recovery.test_lost_rerun_responses_are_reconciled_and_never_resent",
@@ -1078,13 +1078,13 @@
       "composition": "boundary",
       "direct": [
         "test_ci_skills.FlakeDiscovery.test_linked_and_candidate_contexts_come_only_from_verified_evidence",
-        "test_ci_skills.FlakeDiscovery.test_limits_targets_and_gaps_are_reported_never_coverage",
+        "test_ci_skill_rules.FlakeDiscovery.test_limits_targets_and_gaps_are_reported_never_coverage",
         "test_ci_skills.Observation.test_saved_observations_are_inspected_without_github_reads",
         "test_ci_skills.InstalledFlakes.test_installed_workflow_links_only_verified_contexts_and_checks_the_report",
         "test_ci_skills.InstalledFlakes.test_installed_preflight_declares_its_inputs_and_needs_a_pull_request"
       ],
       "composed": [
-        "test_ci_skills.Entries.test_flake_entry_options_and_adapter_stay_in_their_entry",
+        "test_ci_skill_rules.Entries.test_flake_entry_options_and_adapter_stay_in_their_entry",
         "test_ci_skills.InstalledFlakes.test_installed_checks_are_the_library_checks_verbatim"
       ],
       "recovery": [
@@ -1116,7 +1116,7 @@
       "composition": "shared_workflow",
       "direct": [
         "test_drafting.CommitMessage.test_draft_accounts_for_every_change_and_changes_no_git_state",
-        "test_drafting.CommitMessage.test_policy_replaces_fallbacks_and_validation_needs_evidence",
+        "test_drafting_rules.CommitMessageRules.test_policy_replaces_fallbacks_and_validation_needs_evidence",
         "test_dk_pr_fix_drafting.CommitMessage.test_entry_drafts_uncommitted_changes_and_changes_no_git_state",
         "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
       ],
@@ -1126,7 +1126,7 @@
       ],
       "recovery": [
         "test_drafting.CommitMessage.test_lost_session_response_reconciles_by_claim",
-        "test_drafting.CommitMessage.test_unsupported_messages_reject"
+        "test_drafting_rules.CommitMessageRules.test_unsupported_messages_reject"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1153,7 +1153,7 @@
         "test_drafting.Issue.test_fallback_draft_with_verified_metadata_and_no_write",
         "test_drafting.Issue.test_issue_form_template_and_reproduction_need_evidence",
         "test_dk_pr_fix_drafting.Issue.test_unauthorized_draft_stays_private",
-        "test_dk_pr_fix_drafting.Issue.test_missing_requested_metadata_blocks_before_any_session",
+        "test_installed_drafting_rules.SettingsRules.test_missing_requested_metadata_blocks_before_any_session",
         "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
       ],
       "composed": [
@@ -1404,8 +1404,8 @@
     {
       "case": "default_plan_loads_no_skills",
       "tests": [
-        "test_skills.Bindings.test_default_plan_loads_no_skills_and_needs_no_skill_profile",
-        "test_skills.Evidence.test_default_sessions_load_and_invoke_nothing"
+        "test_skill_rules.SessionPlanRules.test_default_plan_loads_no_skills_and_needs_no_skill_profile",
+        "test_skill_rules.EvidenceRules.test_default_sessions_load_and_invoke_nothing"
       ]
     },
     {
@@ -1419,12 +1419,12 @@
       "case": "semantic_verdicts",
       "tests": [
         "test_semantic.Verdicts.test_accepted_runs_one_fixed_role_session_without_skills",
-        "test_semantic.Verdicts.test_rejected_preserves_concrete_conflicts",
+        "test_semantic_rules.SemanticRules.test_rejected_preserves_concrete_conflicts",
         "test_semantic.Verdicts.test_needs_clarification_opens_one_durable_gate_with_the_verdict",
         "test_semantic.Verdicts.test_blocked_verdict_and_session_failure_block_preflight",
         "test_dk_pr_fix.SemanticPreflight.test_accepted_custom_inputs_reach_the_declared_inputs",
         "test_dk_pr_fix.SemanticPreflight.test_rejection_or_a_blocked_validator_maps_nothing",
-        "test_validator_binding.ValidatorTask.test_without_an_operation_receipt_the_session_blocks"
+        "test_validator_binding_rules.ValidatorTask.test_without_an_operation_receipt_the_session_blocks"
       ]
     },
     {
@@ -1442,15 +1442,15 @@
     {
       "case": "prohibitions_cannot_be_waived",
       "tests": [
-        "test_admission.Rejections.test_prohibition_contradicting_authorization_rejects",
-        "test_semantic.Authority.test_validator_cannot_waive_or_grant",
-        "test_semantic.Clarification.test_answers_cannot_weaken_prohibitions"
+        "test_admission_rules.PolicyRules.test_prohibition_contradicting_authorization_rejects",
+        "test_semantic_rules.SemanticRules.test_validator_cannot_waive_or_grant",
+        "test_semantic_rules.SemanticRules.test_answers_cannot_weaken_prohibitions"
       ]
     },
     {
       "case": "permission_denial",
       "tests": [
-        "test_admission.DefaultPlan.test_remote_writes_need_permission_and_authorization",
+        "test_admission_rules.PolicyRules.test_remote_writes_need_permission_and_authorization",
         "test_dk_pr_fix.Preflight.test_publication_needs_enabled_permission_and_explicit_authorization",
         "test_semantic.Authority.test_acceptance_grants_no_permission_or_capability"
       ]
@@ -1461,9 +1461,9 @@
         "test_admission.Rejections.test_unavailable_provider_rejects_after_one_probe",
         "test_admission.DefaultPlan.test_merge_grant_requires_engine_merge_guard",
         "test_dk_pr_fix.Preflight.test_unavailable_publication_actions_reject",
-        "test_validator_binding.Capabilities.test_engine_contract_names_map_to_suite_capabilities",
-        "test_validator_binding.Capabilities.test_engine_provider_record_maps_to_no_suite_capability",
-        "test_validator_binding.Capabilities.test_every_required_provider_capability_is_marked_unmapped"
+        "test_validator_binding_rules.Capabilities.test_engine_contract_names_map_to_suite_capabilities",
+        "test_validator_binding_rules.Capabilities.test_engine_provider_record_maps_to_no_suite_capability",
+        "test_validator_binding_rules.Capabilities.test_every_required_provider_capability_is_marked_unmapped"
       ]
     },
     {
@@ -1478,7 +1478,7 @@
       "case": "selective_acceptance_reuse",
       "tests": [
         "test_acceptance.Reuse.test_unchanged_fresh_session_reuses_original_evidence",
-        "test_acceptance.Reuse.test_each_relevant_input_invalidates_only_affected_units",
+        "test_acceptance_rules.BindingRules.test_each_relevant_input_invalidates_only_affected_units",
         "test_dk_pr_fix.LedgeredPreflight.test_unchanged_fresh_preflight_reuses_original_evidence_without_a_validator_task",
         "test_dk_pr_fix.LedgeredPreflight.test_each_changed_input_invalidates_only_its_units",
         "test_validator_binding.ValidatorTask.test_a_blocked_task_is_never_retained_so_each_fresh_preflight_runs_one"
@@ -1514,7 +1514,7 @@
     {
       "case": "unconfigured_fixture_fails_closed",
       "tests": [
-        "test_admission.Rejections.test_unconfigured_fixture_operation_fails_closed",
+        "test_admission.TransportRules.test_unconfigured_fixture_operation_fails_closed",
         "test_dk_pr_fix.RelocatedReadOnlyRun.test_unconfigured_github_operation_fails_without_fallback"
       ]
     }

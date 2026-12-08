@@ -70,48 +70,23 @@ class ParallelCI(unittest.TestCase):
             'path': '${{ runner.temp }}/stopped-witness.json',
             'if-no-files-found': 'error'})
 
-    def test_summary_retains_each_test_outcome_and_discards_diagnostic_values(self):
-        secret = 'fixture-secret-do-not-publish'
-        report = {
-            'run_id': 'fixture', 'context_unchanged': True, 'source_unchanged': True,
-            'duration_seconds': .2, 'outcome': 'failed',
-            'source': {'commit': 'a' * 40, 'fingerprint': 'b' * 64, 'extra': secret},
-            'python': {'executable': '/usr/bin/python3', 'version': 'fixture', 'extra': secret},
-            'configuration': {'environment_sha256': 'c' * 64, 'extra': secret},
-            'extra': secret, 'pieces': [{
-                'id': 'one', 'tier': 'unit', 'selectors': ['fixture.Case'],
-                'outcome': 'failed', 'exit_code': 0, 'duration_seconds': .1,
-                'stdout': secret, 'stderr': secret, 'reason': secret,
-                'errors': [{'error': secret}], 'tests': [
-                    {'id': 'fixture.Case.test_pass', 'outcome': 'passed', 'duration_seconds': .03},
-                    {'id': 'fixture.Case.test_fail', 'outcome': 'failed', 'duration_seconds': .04,
-                     'error': secret, 'reason': secret,
-                     'subtests': [{'id': secret, 'outcome': 'failed', 'error': secret}]}]}]}
-        before = json.dumps(report, sort_keys=True)
-        public = test_piece_summary.summarize(report)
-        self.assertEqual(public['format'], test_piece_summary.FORMAT)
-        self.assertEqual(public['outcome'], 'failed')
-        self.assertEqual(public['pieces'][0]['error_count'], 1)
-        self.assertEqual(public['pieces'][0]['tests'], [
-            {'id': 'fixture.Case.test_pass', 'outcome': 'passed', 'duration_seconds': .03},
-            {'id': 'fixture.Case.test_fail', 'outcome': 'failed', 'duration_seconds': .04}])
-        self.assertNotIn(secret, json.dumps(public))
-        self.assertEqual(len(public['configuration_sha256']), 64)
-        self.assertEqual(json.dumps(report, sort_keys=True), before)
 
-    def test_missing_or_invalid_report_is_retained_without_claiming_success(self):
+    def test_actual_summary_command_writes_public_receipts_for_present_and_missing_reports(self):
+        report = {'run_id': 'fixture', 'context_unchanged': True, 'source_unchanged': True,
+            'duration_seconds': .2, 'outcome': 'passed', 'source': {'commit': 'a' * 40, 'fingerprint': 'b' * 64},
+            'python': {'executable': '/usr/bin/python3', 'version': 'fixture'}, 'configuration': {}, 'pieces': []}
         with tempfile.TemporaryDirectory(prefix='parallel-ci-summary-') as directory:
             source, destination = Path(directory) / 'raw.json', Path(directory) / 'public.json'
-            for contents, outcome in ((None, 'missing'), ('{broken', 'invalid'), ('{}', 'invalid')):
-                with self.subTest(outcome=outcome, contents=contents):
-                    if contents is not None:
-                        source.write_text(contents)
+            for contents, outcome in ((None, 'missing'), (json.dumps(report), 'passed')):
+                with self.subTest(outcome=outcome):
+                    if contents is not None: source.write_text(contents)
                     self.assertEqual(test_piece_summary.main([
-                        '--report', str(source), '--output', str(destination)]), 1)
-                    self.assertEqual(json.loads(destination.read_text()), {
-                        'format': test_piece_summary.FORMAT, 'outcome': outcome, 'pieces': []})
+                        '--report', str(source), '--output', str(destination)]), int(outcome == 'missing'))
+                    public = json.loads(destination.read_text())
+                    self.assertEqual(public['format'], test_piece_summary.FORMAT)
+                    self.assertEqual(public['outcome'], outcome); self.assertEqual(public['pieces'], [])
 
-    def test_failure_locations_allow_only_owned_test_source_coordinates(self):
+    def test_actual_test_source_and_symlink_define_owned_failure_locations(self):
         with tempfile.TemporaryDirectory(prefix='parallel-ci-frames-') as directory:
             root = Path(directory)
             (root / 'tests').mkdir()
@@ -119,35 +94,10 @@ class ParallelCI(unittest.TestCase):
                       ' def test_failed(self):\n  self.fail("private assertion text")\n')
             (root / 'tests/test_fixture.py').write_text(source)
             frame = {'path': 'tests/test_fixture.py', 'line': 4}
-            test = {'id': 'test_fixture.Case.test_failed', 'outcome': 'failed',
-                    'failure_frames': [frame, frame]}
+            test = {'id': 'test_fixture.Case.test_failed', 'outcome': 'failed', 'failure_frames': [frame, frame]}
             with patch.object(test_piece_summary, 'ROOT', root):
                 self.assertEqual(test_piece_summary.failure_locations(test), [frame])
-                for path in ('/tmp/test_fixture.py', '/home/runner/test_fixture.py',
-                             '../tests/test_fixture.py', 'tests/../tests/test_fixture.py',
-                             'tests//test_fixture.py', 'tests\\test_fixture.py',
-                             'tests/test_other.py', 'tests/test_fixture.py\x1b[31m',
-                             'ｔests/test_fixture.py', 'tests/test_ﬁxture.py', None, ['secret']):
-                    with self.subTest(path=path):
-                        self.assertEqual(test_piece_summary.failure_locations(
-                            {**test, 'failure_frames': [{'path': path, 'line': 4}]}), [])
-                for line in (None, True, False, -1, 0, 5, 1.5, '4', 10 ** 100):
-                    with self.subTest(line=line):
-                        self.assertEqual(test_piece_summary.failure_locations(
-                            {**test, 'failure_frames': [{**frame, 'line': line}]}), [])
-                for frames in ('malicious traceback\x1b[31m', {}, None, [None],
-                               [{**frame, 'source': 'private source text'}]):
-                    with self.subTest(frames=frames):
-                        self.assertEqual(test_piece_summary.failure_locations(
-                            {**test, 'failure_frames': frames}), [])
-                for test_id in ('test_fixture.Other.test_failed', 'test_fixture.Case.test_absent',
-                                'test_fixture.Case.helper', 'test_fixture.Ｃase.test_failed',
-                                'test_fixture.Case.test_failed\x1b[31m', '../test_fixture.Case.test_failed'):
-                    with self.subTest(test_id=test_id):
-                        self.assertEqual(test_piece_summary.failure_locations({**test, 'id': test_id}), [])
-                self.assertEqual(test_piece_summary.failure_locations({**test, 'outcome': 'passed'}), [])
-                foreign = root / 'foreign.py'
-                foreign.write_text(source)
+                foreign = root / 'foreign.py'; foreign.write_text(source)
                 (root / 'tests/test_link.py').symlink_to(foreign)
                 self.assertEqual(test_piece_summary.failure_locations({
                     **test, 'id': 'test_link.Case.test_failed',

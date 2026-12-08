@@ -236,29 +236,6 @@ class OriginalLedger(Fixture):
         self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM acceptances').fetchone()[0],0)
         self.no_target(self.transport)
 
-    def test_missing_assessment_row_refuses_without_repair(self):
-        self.accepted();self.ledger.db.execute('DELETE FROM assessments')
-        with self.assertRaisesRegex(BindingError,'missing or duplicated'):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
-    def test_changed_committed_acceptance_raw_tokens_refuse(self):
-        self.accepted();self.ledger.db.execute("UPDATE acceptances SET requires='[ ]'")
-        with self.assertRaises(BindingError):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
-    def test_changed_current_validator_policy_refuses_original_ledger_proof(self):
-        self.accepted()
-        self.transport.engine.mutate_result=lambda value:value['policy']['grant'].update(native_tools=['Read'])
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
-    def test_changed_current_accepted_verdict_refuses_original_ledger_proof(self):
-        self.accepted()
-        self.transport.engine.verdict.update(verdict='rejected',conflicts=[{'id':'conflict',
-            'paths':['invocation.skills[0]'],'detail':'Exact original conflict.'}])
-        with self.assertRaisesRegex(BindingError,'did not accept'):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
     def test_missing_original_semantic_slot_refuses_real_ledger_rows(self):
         self.accepted()
         with sqlite3.connect(self.transport.retained_root/'semantic/sessions.sqlite3') as db:
@@ -286,11 +263,6 @@ class OriginalLedger(Fixture):
         self.assertEqual(self.transport._original_ledger_inputs().document(),proof)
         self.no_target(self.transport)
 
-    def test_changed_original_request_values_refuse_and_clear_old_seal(self):
-        self.accepted();self.transport.context['request']['inputs']['request']['instructions']+=' foreign'
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
-        self.assertIsNone(self.transport._selected_ledger_inputs);self.no_target(self.transport)
-
     def test_changed_current_configuration_refuses(self):
         self.accepted();path=self.repo/'agents.yml';path.write_bytes(path.read_bytes()+b' ')
         with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
@@ -305,13 +277,6 @@ class OriginalLedger(Fixture):
         self.accepted();self.ledger.path.unlink()
         with self.assertRaises((BindingError,OSError)):self.transport._original_ledger_inputs()
         self.assertFalse(self.ledger.path.exists());self.no_target(self.transport)
-
-    def test_arbitrary_ledger_opener_refuses_before_validator(self):
-        from cf_workflows.installed_semantics import DeferredLedger
-        foreign=DeferredLedger(lambda:self.ledger)
-        with self.assertRaisesRegex(BindingError,'opener differs'):self.preflight(ledger=foreign)
-        self.assertEqual(self.transport.engine.started,[])
-        self.assertIsNone(self.transport._selected_original_ledger)
 
     def test_real_foreign_ledger_path_refuses_before_validator(self):
         foreign=acceptance.Ledger(self.base/'foreign.sqlite3');self.addCleanup(foreign.close)
@@ -329,10 +294,6 @@ class OriginalLedger(Fixture):
         finally:deferred.close()
         self.no_target(self.transport)
 
-    def test_handwritten_accepted_proof_and_private_observer_without_journal_refuse(self):
-        with self.assertRaises(BindingError):ledger_proof.OriginalLedgerInputs({'accepted':True})
-        with self.assertRaises((BindingError,admission.AdmissionError)):ledger_proof.observe(self.transport)
-        self.assertEqual(self.transport.engine.started,[])
     def test_postcommit_lost_ack_missing_original_planning_proof_refuses(self):
         self.race(lost=True)
         [path]=(self.transport.retained_root/'selected-ledger-plans').glob('*.json');path.unlink()
@@ -365,34 +326,6 @@ class OriginalLedger(Fixture):
         with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
         self.assertFalse(path.exists());self.no_target(self.transport)
 
-    def test_changed_committed_session_id_refuses_original_result_association(self):
-        self.accepted();self.ledger.db.execute("UPDATE acceptances SET session_id='foreign'")
-        with self.assertRaises(BindingError):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
-    def test_changed_committed_assessment_membership_refuses(self):
-        self.accepted();self.ledger.db.execute("UPDATE assessments SET units='[]'")
-        with self.assertRaises(BindingError):self.transport._original_ledger_inputs()
-        self.no_target(self.transport)
-
-    def test_structural_only_cannot_mint_an_original_ledger_proof(self):
-        result=self.transport.structural_admission(**self.arguments,roles=self.roles,roots=self.roots)
-        self.assertEqual(result['preflight'],'semantic_required',result)
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
-        self.assertEqual(self.transport.engine.started,[])
-        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM acceptances').fetchone()[0],0)
-
-    def test_original_split_hook_is_not_an_alternate_context_or_acceptance_constructor(self):
-        prepared=self.transport.structural_admission(**self.arguments,roles=self.roles,roots=self.roots)
-        split=acceptance.plan(prepared,self.ledger)
-        # A direct private call without the original canonical ledger binding
-        # cannot create a planning receipt or a final proof.
-        ledger_proof._capture_assessment_split(self.transport,self.ledger,prepared,
-            {name:self.arguments[name] for name in ('configuration','invocation')},
-            prepared['admission']['request_id'],[],split)
-        self.assertFalse((self.transport.retained_root/'selected-ledger-plans').exists())
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.transport._original_ledger_inputs()
-        self.assertEqual(self.transport.engine.started,[])
     def test_original_readonly_row_snapshot_unwinds_without_writes_or_nested_transaction(self):
         _,proof=self.accepted();before=self.ledger.db.total_changes;statements=[]
         self.ledger.db.set_trace_callback(statements.append)

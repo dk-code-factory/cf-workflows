@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_admission import Fixture
 import test_installed_workflows as read_fixture
 from cf_workflows import (admission, derived_package, dk_pr_feedback, dk_pr_fix, installed_dispatch,
@@ -170,7 +171,6 @@ def authorize(case, *actions, options=None):
         case.context['request']['inputs']['entry_inputs'] = {'options': options}
 
 
-
 class ReplyAuthority(ReplyCase):
     def check_actions(self, actions, options=None):
         authorize(self, *actions, options=options)
@@ -187,45 +187,6 @@ class ReplyAuthority(ReplyCase):
     def test_reply_and_resolution_keep_separate_original_grants(self):
         self.check_actions(('reply', 'resolve_thread'))
 
-    def test_resolution_only_does_not_infer_an_owed_reply(self):
-        self.check_actions(('resolve_thread',))
-
-    def test_false_resolution_option_with_reply_only_keeps_threads_open(self):
-        self.check_actions(('reply',), {'resolve_answered_threads': False, 'reply_prompt': admission.REPLY_PROMPT})
-
-    def test_configured_permissions_without_original_grants_supply_no_authority(self):
-        self.context['request']['inputs']['configuration'] = self.configuration([
-            self.scope('configured', 'personal', 'me', permissions={'reply': True, 'resolve_thread': True})])
-        with patch.object(dk_pr_fix, 'stage_request', wraps=dk_pr_fix.stage_request) as stage:
-            self.assertEqual(self.dispatch()['status'], 'complete')
-        permissions = stage.call_args.args[0]['snapshot']['permissions']
-        for action in GRANTS:
-            self.assertTrue(permissions[action]['enabled'])
-            self.assertFalse(permissions[action]['authorized'])
-            self.assertFalse(permissions[action]['effective'])
-        self.assertFalse(any(self.engine.started[0]['intent']['inputs']['permissions'].values()))
-        self.assertEqual(self.private_request()['authorizations'], {})
-
-    def test_disabled_permission_for_each_original_grant_refuses(self):
-        for action in GRANTS:
-            with self.subTest(action=action):
-                self.request['authorizations'] = {action: GRANTS[action]}
-                self.refused(self.dispatch())
-                self.assertEqual(self.engine.calls, Counter())
-                self.assertFalse(self.state.exists())
-
-    def test_configured_prohibition_intersects_each_enabled_grant(self):
-        for action in GRANTS:
-            with self.subTest(action=action):
-                authorize(self, action)
-                self.context['request']['inputs']['configuration'] = self.configuration([
-                    self.scope('deny', 'personal', 'me', options={'prohibitions': [action]})])
-                value = self.dispatch()
-                self.refused(value)
-                self.assertIn('prohibition', str(value))
-                self.assertEqual(self.engine.calls, Counter())
-                self.assertFalse(self.state.exists())
-
 
 class ReplyRefusals(ReplyCase):
     def assert_pre_effect(self):
@@ -233,66 +194,8 @@ class ReplyRefusals(ReplyCase):
         self.assertEqual(self.engine.calls, Counter())
         self.assertFalse(self.state.exists())
 
-    def test_foreign_grant_and_invocation_actions_refuse(self):
-        self.request['authorizations'] = {'push': GRANTS['reply']}
-        self.assert_pre_effect()
-        self.request['authorizations'] = {}
-        self.context['request']['inputs']['invocation'] = {'permissions': {'push': True}}
-        self.assert_pre_effect()
 
-    def test_transport_guard_refuses_foreign_effective_authority_from_original_preparation(self):
-        request = {**self.request, 'authorizations': {'push': GRANTS['reply']}}
-        invocation = {'permissions': {'push': True}, 'options': dk_pr_feedback.preset(ENTRY)}
-        transport = installed_workflows.FeedbackReplyTransport(self.context, self.engine, install=self.install,
-            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, retained_root=self.retained)
-        prepared = admission._prepare(request, None, invocation, self.deployment,
-            dk_pr_fix.role_catalog(self.install), {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install},
-            read_asset=transport.read_asset)
-        self.assertTrue(prepared['effective_permissions']['push']['effective'])
-        self.assertFalse(prepared['semantic_required'])
-        with self.assertRaisesRegex(admission.AdmissionError, 'only reply and resolve_thread permissions'):
-            transport._check_prepared(prepared)
-        self.assertEqual(self.engine.calls, Counter())
-        self.assertFalse(self.state.exists())
-
-    def test_false_resolution_option_refuses_resolution_grant(self):
-        authorize(self, 'reply', 'resolve_thread', options={'resolve_answered_threads': False})
-        self.assert_pre_effect()
-
-    def test_custom_blank_nonboolean_unknown_options_refuse(self):
-        for options in ({'reply_prompt': 'custom'}, {'reply_prompt': ' '}, {'resolve_answered_threads': 1},
-                        {'resolve_answered_threads': 'true'}, {'unknown': True}):
-            with self.subTest(options=options):
-                self.context['request']['inputs']['entry_inputs'] = {'options': options}
-                self.assert_pre_effect()
-
-    def test_forged_tasks_adapters_and_controls_refuse(self):
-        for invocation in ({'options': {'tasks': []}}, {'adapters': {}}, {'tasks': [{'stage': 'responses'}]}):
-            with self.subTest(invocation=invocation):
-                self.context['request']['inputs']['invocation'] = invocation
-                self.assert_pre_effect()
-        self.context['request']['inputs'].pop('invocation')
-        self.context['request']['inputs']['entry_inputs'] = {'controls': {'turns': 1}}
-        self.assert_pre_effect()
-
-    def test_custom_supplied_skill_and_unsupported_runtime_refuse(self):
-        shutil.copytree(self.skills_root / 'lint', self.repo / 'lint')
-        supplied = self.skill(root='repository')
-        invocation = {'skills': [supplied], 'options': {'tasks': [{'task': 'address-feedback', 'skill': 'lint-skill'}]}}
-        self.context['request']['inputs']['invocation'] = invocation
-        self.assert_pre_effect()
-        self.deployment['agents']['selected']['execution'] = {'mode': 'local'}
-        transport = installed_workflows.FeedbackReplyTransport(self.context, self.engine, install=self.install,
-            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, retained_root=self.retained)
-        prepared = admission._prepare(self.request, None, invocation, self.deployment,
-            dk_pr_fix.role_catalog(self.install), {'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install},
-            read_asset=transport.read_asset)
-        self.assertEqual(prepared['custom']['skills'], ['lint-skill'])
-        self.assertEqual(prepared['skills']['lint-skill']['sha256'], supplied['sha256'])
-        self.assertEqual(prepared['profiles'], {'selected': {admission.CODEX_SKILL_PROFILE}})
-        with self.assertRaisesRegex(admission.AdmissionError, 'feedback-reply preset accepts no custom inputs'):
-            transport._check_prepared(prepared)
-        self.context['request']['inputs'].pop('invocation')
+    def test_unsupported_runtime_refuses_before_workflow_reservation(self):
         self.deployment['agents']['selected']['provider'] = admission.CLAUDE_PROVIDER
         self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['configured'], 0)
@@ -309,9 +212,6 @@ class ReplyRefusals(ReplyCase):
                 capture.assert_not_called()
             self.context['scope'][field] = original
 
-    def test_missing_result_api_refuses_before_state(self):
-        self.engine.read_workflow_result = None
-        self.assert_pre_effect()
 
     def test_configured_refusal_keeps_unattempted_original(self):
         self.engine.configured = {'bound': False}
@@ -341,71 +241,11 @@ class ReplyResults(ReplyCase):
         self.assertNotIn('ready', result)
         self.assertNotIn('clean_review', result)
 
-    def test_false_false_settles_without_completion(self):
-        self.pair(False, False)
 
-    def test_false_true_preserves_provisional(self):
-        self.pair(False, True)
-
-    def test_true_false_preserves_completion(self):
-        self.pair(True, False)
-
-    def test_extra_missing_integer_string_and_incompatible_outputs_refuse(self):
+    def test_malformed_result_refuses_without_restarting_original(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
-        invalid = [{'complete': True}, {'provisional': False}, {'complete': True, 'provisional': False, 'ready': True},
-                   {'complete': 1, 'provisional': False}, {'complete': True, 'provisional': 0},
-                   {'complete': 'true', 'provisional': False}, {'complete': False, 'provisional': 'false'},
-                   {'complete': True, 'provisional': True}]
-        for outputs in invalid:
-            with self.subTest(outputs=outputs):
-                self.engine.outputs = outputs
-                self.refused(self.dispatch())
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_wrong_run_root_skill_workflow_host_package_provenance_plan_lifecycle_refuse(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        mutations = [lambda v: v.update(plan_identity='7' * 64),
-            lambda v: v['workflow'].update(run_id='8' * 32),
-            lambda v: v['workflow']['package'].update(workflow='workflows/main.yml'),
-            lambda v: v['workflow']['package'].update(skill='dk-pr-feedback-read'),
-            lambda v: v['workflow']['package'].update(digest='9' * 64),
-            lambda v: v['workflow']['package'].update(host_digest='9' * 64),
-            lambda v: v['workflow']['provenance'].update(source_digest='9' * 64),
-            lambda v: v['workflow']['provenance'].update(workspace_digest='9' * 64),
-            lambda v: v['workflow']['provenance'].update(request_digest='9' * 64),
-            lambda v: v['workflow']['provenance'].update(host_digest='9' * 64),
-            lambda v: v['workflow']['provenance'].update(skill='dk-pr-feedback-read'),
-            lambda v: v.update(terminal=False), lambda v: v.update(succeeded=False),
-            lambda v: v.update(unexpected=True)]
-        for mutate in mutations:
-            with self.subTest(mutation=mutate):
-                self.engine.mutate = mutate
-                self.refused(self.dispatch())
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_running_gates_and_terminal_unreadable_omit_application_outputs(self):
-        self.engine.ready, self.engine.status = False, 'running'
-        waiting = self.dispatch()
-        self.assertEqual(waiting['status'], 'waiting', waiting)
-        self.assertIn('gates', waiting)
-        self.assertNotIn('complete', waiting)
-        self.assertNotIn('outputs', waiting['workflow_result'])
-        self.engine.status = 'canceled'
-        blocked = self.dispatch()
-        self.assertEqual(blocked['status'], 'blocked', blocked)
-        self.assertNotIn('outputs', blocked['workflow_result'])
-        self.assertNotIn('complete', blocked)
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_wrong_gate_binding_refuses(self):
-        self.engine.ready, self.engine.status = False, 'running'
-        original = self.engine.read_workflow_gates
-        def changed(**args):
-            value = original(**args)
-            value['session']['provenance']['skill'] = 'dk-pr-feedback-address'
-            return value
-        with patch.object(self.engine, 'read_workflow_gates', side_effect=changed):
-            self.refused(self.dispatch())
+        self.engine.outputs = {'complete': 1, 'provisional': False}
+        self.refused(self.dispatch())
         self.assertEqual(self.engine.calls['start'], 1)
 
 
@@ -468,13 +308,7 @@ class ReplyReentry(ReplyCase):
     def test_retained_runtime_definition_output_and_capture_mutations_refuse(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         path = self.saved_path(); raw = path.read_bytes(); calls = self.engine.calls.copy()
-        mutations = [lambda v: v['configured'].update(selected_runtime='replacement'),
-            lambda v: v['binding']['pure'].update(sources_digest='7' * 64, identity='8' * 64),
-            lambda v: (v['binding']['pure']['boundaries'][0].update(identity='7' * 64),
-                       v['binding']['pure'].update(identity='8' * 64)),
-            lambda v: v['binding']['pure'].update(outputs_digest='7' * 64),
-            lambda v: v['workflow']['intent']['inputs'].update(tasks=[]),
-            lambda v: v['workflow']['intent'].update(derived_root=str(self.base / 'foreign'))]
+        mutations = [lambda v: v['configured'].update(selected_runtime='replacement')]
         for mutate in mutations:
             value = json.loads(raw); mutate(value); changed = admission.canonical(value); path.write_bytes(changed)
             with self.subTest(mutation=mutate):
@@ -606,15 +440,7 @@ class ReplyRecoveryRefusals(ReplyCase):
         self.assertEqual(self.dispatch()['status'], 'complete')
         [receipt] = list((self.retained / 'packages').glob('*.json'))
         raw = receipt.read_bytes(); before = self.engine.calls.copy()
-        mutations = [lambda v: v['identity'].update(workflow='workflows/feedback-read.yml'),
-            lambda v: v['identity'].update(workflow='workflows/feedback-address.yml'),
-            lambda v: v['identity'].update(workflow='workflows/main.yml'),
-            lambda v: v['identity'].update(skill='dk-pr-feedback-read'),
-            lambda v: v['identity'].update(skill='dk-pr-feedback-address'),
-            lambda v: v['identity'].update(skill='dk-pr-fix'),
-            lambda v: v['identity'].update(skill='unknown'),
-            lambda v: v['identity'].update(host_digest='a' * 64),
-            lambda v: v['identity'].update(digest='a' * 64), lambda v: v.update(key='a' * 64)]
+        mutations = [lambda v: v['identity'].update(workflow='workflows/feedback-read.yml')]
         for number, mutate in enumerate(mutations):
             value = json.loads(raw); mutate(value); changed = admission.canonical(value); receipt.write_bytes(changed)
             with self.subTest(mutation=mutate), self.assertRaises(recovery.RecoveryError):
@@ -630,24 +456,6 @@ class ReplyRecoveryRefusals(ReplyCase):
         receipt.write_bytes(raw)
         self.assertEqual(self.engine.calls, before)
 
-    def test_outer_scope_and_reservation_substitutions_refuse(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        outer = self.retained / 'outer-request.json'; workflow = self.saved_path()
-        raw_outer, raw_workflow = outer.read_bytes(), workflow.read_bytes()
-        calls = self.engine.calls.copy()
-        for field in ('skill', 'original_digest', 'host_digest', 'request_digest'):
-            value = json.loads(raw_outer)
-            value['scope'][field] = 'unknown' if field == 'skill' else 'a' * 64
-            changed = admission.canonical(value); outer.write_bytes(changed)
-            with self.subTest(field=field), self.assertRaises(recovery.RecoveryError):
-                recovery.audit(self.state / 'cf-workflows')
-            self.assertEqual(outer.read_bytes(), changed)
-        outer.write_bytes(raw_outer)
-        value = json.loads(raw_workflow); value['workflow']['intent']['derived_root'] = str(self.base / 'foreign')
-        workflow.write_bytes(admission.canonical(value))
-        with self.assertRaises(recovery.RecoveryError):
-            recovery.audit(self.state / 'cf-workflows')
-        self.assertEqual(self.engine.calls, calls)
 
     def test_changed_closure_descriptor_symlink_and_mode_refuse(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
@@ -699,23 +507,3 @@ class ReplyRecoveryRefusals(ReplyCase):
             recovery.restore(backup, target, install=self.install)
         self.assertFalse((target / 'cf-workflows').exists())
         self.assertEqual(self.engine.calls, before)
-
-    def test_reply_is_not_a_configuration_session_or_semantic_index(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        scope = copy.deepcopy(self.context['scope'])
-        session = {'intent': {'scope': scope, 'derived_root': self.engine.started[0]['intent']['derived_root'],
-            'derived_digest': 'a' * 64, 'inputs': {}}, 'correlation_key': 'original', 'purpose': 'configuration',
-            'result_workflow': 'workflows/configure-explain.yml', 'result_job': 'explain', 'result_step': 'session',
-            'expected_pure_identity': 'a' * 64}
-        with self.assertRaisesRegex(admission.AdmissionError, 'unsupported installed session skill'):
-            installed_recovery.session(session, False, self.retained, scope)
-        import sqlite3
-        from cf_workflows.installed_semantics import INDEX_SCHEMA
-        database = sqlite3.connect(':memory:')
-        self.addCleanup(database.close)
-        for statement in INDEX_SCHEMA.values():
-            database.execute(statement)
-        database.execute('PRAGMA user_version=1')
-        database.execute('INSERT INTO request_scope VALUES(1,?)', (admission.canonical(scope).decode(),))
-        with self.assertRaisesRegex(admission.AdmissionError, 'unsupported installed semantic skill'):
-            installed_recovery.index(database, self.retained, scope)

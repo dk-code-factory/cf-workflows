@@ -3,9 +3,18 @@
   "pieces": [
     {
       "id": "selected-stock-native-consumed-effect-gates",
-      "tier": "unit",
+      "tier": "integration",
       "selectors": [
         "test_selected_stock_native_uncertainty_contract.ConsumedEffectContract"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-stock-native-consumed-effect-rules",
+      "tier": "unit",
+      "selectors": [
+        "test_stock_uncertainty_rules.UncertaintyRules"
       ],
       "timeout_seconds": 10,
       "requires_engine": false

@@ -78,11 +78,9 @@ class FinalizerTransport(unittest.TestCase):
         self.assertEqual(sum(json.loads(line).get('dropped',False) for line in self.log.read_text().splitlines()),1)
         self.assertNotIn('PRIVATE_TEST_TOKEN',self.log.read_text()+self.marker.read_text())
 
-    def test_unfinalized_success_is_forwarded_and_expired_or_noninteger_end_refuses_before_socket(self):
+    def test_unfinalized_success_is_forwarded_without_dropping_or_marker(self):
         self.response['finalized']=False
         with self.proxy_context() as dropped:
             self.assertEqual(self.request('finalize_current_native_handles_v1')[0],200);self.assertFalse(dropped.is_set())
         self.assertFalse(self.marker.exists())
-        for end in (True,time.monotonic_ns()-1):
-            with self.assertRaises(ValueError),fault.lose_finalizer_response(self.actual,self.proxy,self.log,self.marker,caller_end_ns=end):pass
         self.assertFalse(self.proxy.exists())

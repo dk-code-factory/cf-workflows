@@ -75,42 +75,13 @@ class OriginalChecklistApplied(unittest.TestCase):
             table='report_rejections' if rejected else 'submissions'
             self.assertEqual([r['round'] for r in f.rows(table) if r['round']==1],[1])
 
-    def test_flat_original_wire_refuses_wrappers_wrong_modes_rounds_and_noncanonical_branches_before_source_read(self):
-        f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture()
-        before={t:f.rows(t) for t in ('claims','operations','reservations','submissions')}
-        for injury in ('wrapped','mode','round0','round2','round-bool','publication','extra','initial-active','retry-active','status','error'):
-            value=copy.deepcopy(envelope)
-            if injury=='wrapped':value['input']={'operation':'native_accept','payload':value['input']}
-            elif injury=='mode':value['input']['mode']='retry'
-            elif injury=='round0':value['input']['round']=0
-            elif injury=='round2':value['input']['round']=2
-            elif injury=='round-bool':value['input']['round']=True
-            elif injury=='publication':value['input']['publication']='foreign'
-            elif injury=='extra':value['input']['selector']='foreign'
-            elif injury=='initial-active':value['input']['results']['initial']['status']='succeeded'
-            elif injury=='retry-active':value['input']['results']['retry']['status']='succeeded'
-            elif injury=='status':value['input']['results']['checklist']['output']['status']='failed'
-            else:value['input']['results']['checklist']['output']['error']='unknown'
-            with self.subTest(injury=injury),patch.object(f.rc,'_rpc',side_effect=rpc),self.assertRaises(f.rc.RuntimeUnavailable):
-                module.accept(value,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions)
-        self.assertEqual(calls,[]);self.assertEqual(before,{t:f.rows(t) for t in before})
 
-    def test_native_identity_prompt_contract_scope_and_current_worker_injuries_refuse_before_report_sql(self):
+    def test_invalid_checklist_native_message_refuses_before_report_sql(self):
         f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture()
         before={t:f.rows(t) for t in ('claims','operations','reservations','submissions')}
-        for path,value in ((('coordinate',),'workflows/native.yml/jobs/initial/steps/task'),(('current_run','runtime_owner','generation'),99),
-                (('agent',),'agent_'+'0'*32),(('session_fingerprint',),'0'*64),(('definition_identity',),'0'*64),
-                (('delivery','effort'),'foreign'),(('delivery','turns'),True),(('message','sequence'),1),
-                (('message','generation'),False),(('message','status'),'failed'),(('worker','status'),'closed'),
-                (('worker','remaining_turns'),9),(('prompt_sha256',),'0'*64),(('input_sha256',),'0'*64),
-                (('output_sha256',),'0'*64),(('structured_sha256',),'0'*64),(('skill_identity',),'foreign')):
-            injured=copy.deepcopy(native);target=injured
-            for k in path[:-1]:target=target[k]
-            target[path[-1]]=value
-            def read(descriptor,query,end):
-                return copy.deepcopy(injured) if query['operation']=='get_current_native_dependency_v2' else rpc(descriptor,query,end)
-            with self.subTest(path=path),patch.object(f.rc,'_rpc',side_effect=read),self.assertRaises(f.rc.RuntimeUnavailable):
-                module.accept(envelope,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions)
+        native['message']['sequence']=1
+        with patch.object(f.rc,'_rpc',side_effect=rpc),self.assertRaises(f.rc.RuntimeUnavailable):
+            module.accept(envelope,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions)
         self.assertEqual(before,{t:f.rows(t) for t in before})
 
     def test_real_report_transaction_interruption_rolls_back_original_rows_and_both_receipts(self):
@@ -142,12 +113,8 @@ class OriginalChecklistApplied(unittest.TestCase):
         import action
         self.assertIn('ordinary checklist continuation remains HOLD',__import__('pathlib').Path(action.__file__).read_text())
 
-    def test_missing_preparation_and_unsealed_or_combined_permits_never_enter_report_transaction(self):
+    def test_missing_preparation_never_enters_report_transaction(self):
         f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture()
-        wire,inputs=module._wire(envelope)
-        for kwargs in ({'_ordinary_checklist':object()}, {'_ordinary_checklist':object(),'_ordinary_applied':object()},
-                       {'_ordinary_checklist':object(),'_ordinary_source':object()}):
-            with self.assertRaises(ValueError):module.app.accept(h.repo,provider,f.ledger,f.plan,inputs,**kwargs)
         with f.ledger.transaction():f.ledger.db.execute('DELETE FROM operations WHERE kind=?',(module.checkpoint._KIND,))
         before={t:f.rows(t) for t in ('claims','operations','reservations','submissions')}
         with patch.object(f.rc,'_rpc',side_effect=rpc),self.assertRaises(f.rc.RuntimeUnavailable):
@@ -231,12 +198,3 @@ class OriginalChecklistApplied(unittest.TestCase):
         self.assertEqual(actual,report);self.assertIs(type(actual['foreign_numeric_contract_field']['fraction']),float)
         saved=f.core.read_artifact(h.repo,result['output']['report'])
         self.assertEqual(saved['report'],report)
-
-    def test_original_app_parser_must_preserve_every_authenticated_numeric_token(self):
-        f,h,module,provider,envelope,rpc,calls,native,prepared=self.fixture()
-        for raw in (b'{"value":0.1}',b'{"value":1.0}',b'{"value":9007199254740993}'):
-            self.assertEqual(f.rc.go_json(module._application_json(raw)),raw)
-        for raw in (b'{"value":1e3}',b'{"value":9007199254740993.0}',b'{"value":-0}',
-                    b'{"value":0.10000000000000001}',b'{"value":1,"value":2}',b'{"value":NaN}'):
-            with self.subTest(raw=raw),self.assertRaises((ValueError,f.rc.RuntimeUnavailable)):
-                module._application_json(raw)

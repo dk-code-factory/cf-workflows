@@ -1,5 +1,7 @@
-"""Fixed unit CI partition and provenance controls; no engine or provider."""
-import copy
+"""Real CI source, private diagnostic files, original runner and shell wiring.
+
+Partition/receipt/value permutations run directly in test_ci_shard_rules.
+"""
 import hashlib
 import json
 import os
@@ -31,12 +33,6 @@ class UnitCIShards(unittest.TestCase):
             root = Path(temporary); path = root / unit.PROC_FILE; value = self.proc_record(unit)
             unit.write(path, value)
             self.assertEqual(unit.read_proc_diagnostic(path, value['run_id'])[0], value)
-            for field, bad in [('selector', 'foreign'), ('run_id', 'foreign'), ('source_sha256', 'f' * 64),
-                ('ownership_before', 'arbitrary-secret'), ('error_categories', ['private /workspace/token']),
-                ('stages', ['unbounded']), ('victim_reaped', 1), ('extra', 'private')]:
-                changed = copy.deepcopy(value); changed[field] = bad
-                with self.subTest(field=field), self.assertRaises(ValueError):
-                    unit.proc_diagnostic(changed, value['run_id'], value['source_sha256'])
             for mode in (0o644, 0o666, 0o700):
                 path.chmod(mode)
                 with self.subTest(mode=mode), self.assertRaises(ValueError):
@@ -70,17 +66,6 @@ class UnitCIShards(unittest.TestCase):
             self.assertEqual(public['outcome'], 'failed')
             target.chmod(0o644)  # Exact artifact-service public extraction mode.
             unit.verify_proc_diagnostic(target, item, pieces, public)
-            for injury in ('source', 'run_id', 'shard', 'plan', 'foreign_piece', 'skip'):
-                changed = copy.deepcopy(item); selection = pieces; observation = copy.deepcopy(public)
-                if injury == 'source': changed['source']['fingerprint'] = 'd' * 64
-                elif injury == 'run_id': changed['run_id'] = 'foreign'
-                elif injury == 'shard': changed['shard'] = 1
-                elif injury == 'plan': changed['shard_plan_sha256'] = 'd' * 64
-                elif injury == 'foreign_piece': selection = [{'selectors': ['test_other.Case']}]
-                else: observation['pieces'][0]['tests'][0]['outcome'] = 'skipped'
-                with self.subTest(injury=injury), self.assertRaises(ValueError):
-                    if injury == 'skip': unit.retain_proc_diagnostic(path, pieces, observation, item['run_id'])
-                    else: unit.verify_proc_diagnostic(target, changed, selection, observation)
             target.chmod(0o666)
             with self.assertRaises(ValueError): unit.verify_proc_diagnostic(target, item, pieces, public)
             # Even when publication rejects the actual failed test outcome,
@@ -183,59 +168,6 @@ class UnitCIShards(unittest.TestCase):
         return [{'id': 'p' + str(n), 'tier': 'unit', 'selectors': ['test_finite.Case.test_' + str(n)],
                  'timeout_seconds': 30, 'requires_engine': False} for n in range(count)]
 
-    def test_fixed_partitions_preserve_all_original_fields_and_refuse_bad_selection(self):
-        from scripts import unit_ci_shards as unit
-        for count in (4, 5, 8):
-            pieces = self.pieces(count); before = copy.deepcopy(pieces)
-            parts = unit.partition(pieces)
-            self.assertEqual(parts, [pieces[i::4] for i in range(4)])
-            self.assertEqual(pieces, before)
-            self.assertEqual(sorted(p['id'] for part in parts for p in part), sorted(p['id'] for p in pieces))
-        for injury in ('empty', 'duplicate', 'engine', 'component'):
-            pieces = self.pieces()
-            if injury == 'empty': pieces = pieces[:3]
-            elif injury == 'duplicate': pieces[-1] = copy.deepcopy(pieces[0])
-            elif injury == 'engine': pieces[0]['requires_engine'] = True
-            else: pieces[0]['tier'] = 'component'
-            with self.subTest(injury=injury), self.assertRaises(ValueError): unit.partition(pieces)
-
-    def test_expected_tests_matches_dotted_boundaries_and_concrete_inherited_ids(self):
-        from scripts import unit_ci_shards as unit
-        index = {'test_finite.Case.test_one', 'test_finite.Case.test_one_more',
-            'test_finite.CaseExtra.test_one', 'test_finite.Case.test_two',
-            'nested.test_finite.Child.test_inherited', 'nested.test_finite.ChildExtra.test_inherited'}
-        for selectors in (['tests.test_finite.Case'], ['test_finite.Case.test_one'],
-                          ['tests.nested.test_finite.Child'], ['test_missing.Case'],
-                          ['tests.test_finite.Case', 'test_finite.Case.test_one',
-                           'nested.test_finite.Child.test_inherited']):
-            with self.subTest(selectors=selectors):
-                expected = {test for test in index for selector in selectors
-                    if test == selector.removeprefix('tests.') or
-                    test.startswith(selector.removeprefix('tests.') + '.')}
-                self.assertEqual(unit.expected_tests([{'selectors': selectors}], index), expected)
-                self.assertEqual(unit.expected_tests([{'selectors': selectors}], dict.fromkeys(index)), expected)
-        self.assertEqual(unit.expected_tests([], index), set())
-        self.assertEqual(unit.expected_tests([{'selectors': ['test_finite.Case']}], set()), set())
-
-    def test_budget_partition_is_deterministic_complete_and_balances_large_pieces(self):
-        from scripts import unit_ci_shards as unit
-        pieces = self.pieces(12)
-        for index, piece in enumerate(pieces):
-            piece['timeout_seconds'] = 300 if index % 4 == 0 else 30
-        before = copy.deepcopy(pieces)
-        parts = unit.partition(pieces)
-        self.assertEqual(parts, unit.partition(copy.deepcopy(pieces)))
-        self.assertEqual(pieces, before)
-        self.assertTrue(all(parts))
-        self.assertEqual(sorted(piece['id'] for part in parts for piece in part),
-                         sorted(piece['id'] for piece in pieces))
-        old_max = max(sum(piece['timeout_seconds'] for piece in pieces[index::unit.COUNT])
-                      for index in range(unit.COUNT))
-        new_max = max(sum(piece['timeout_seconds'] for piece in part) for part in parts)
-        self.assertLess(new_max, old_max)
-        for part in parts:
-            for piece in part:
-                self.assertEqual(piece, before[int(piece['id'][1:])])
 
     def test_real_runner_failure_and_public_sanitizer_remain_truthful(self):
         from scripts import run_test_pieces as runner
@@ -343,50 +275,3 @@ class UnitCIShards(unittest.TestCase):
                              'actual shell plan/runner context must be identical before publication')
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
             self.assertEqual(json.loads((outputs / f'{tier}-shard-public/assignment.json').read_text())['outcome'], 'passed')
-
-    def test_full_union_rejects_foreign_missing_duplicate_or_changed_receipts(self):
-        from scripts import unit_ci_shards as unit
-        pieces = self.pieces(); parts = unit.partition(pieces)
-        source = {'commit': 'a' * 40, 'fingerprint': 'b' * 64}
-        original = []
-        for shard, part in enumerate(parts):
-            assignment = unit.assignment(pieces, shard, '3.11', '123', '1', source, 'c' * 64)
-            public = {'format': 'cf-test-piece-outcomes-v1', 'run_id': assignment['run_id'],
-                'context_unchanged': True, 'source_unchanged': True, 'duration_seconds': .1,
-                'outcome': 'passed', 'source': source,
-                'python': {'executable': '/fixture/python3', 'version': '3.11.fixture'},
-                'configuration_sha256': 'd' * 64,
-                'pieces': [{'id': p['id'], 'tier': 'unit', 'selectors': p['selectors'],
-                    'outcome': 'passed', 'exit_code': 0, 'duration_seconds': .01, 'error_count': 0,
-                    'tests': [{'id': p['selectors'][0], 'outcome': 'passed', 'duration_seconds': .01}]}
-                    for p in part]}
-            envelope = {**assignment, 'configuration_sha256': 'd' * 64,
-                'outcomes_sha256': unit.digest(public), 'outcome': 'passed'}
-            original.append((envelope, public))
-        expected = {p['selectors'][0] for p in pieces}
-        good = unit.verify_union(original, pieces, expected, '3.11', '123', '1', source, 'c' * 64)
-        self.assertEqual(good['format'], 'cf-unit-shard-outcomes-v1')
-        self.assertEqual(len(good['shards']), 4)
-        self.assertEqual(len(good['pieces']), len(pieces))
-        self.assertNotIn('configuration_sha256', good)  # no fabricated one-run context
-        for injury in ('missing', 'duplicate', 'source', 'run', 'plan', 'python', 'engine',
-                       'context', 'piece', 'selector', 'test', 'skip', 'errors', 'outcome'):
-            changed = copy.deepcopy(original)
-            envelope, public = changed[0]
-            if injury == 'missing': changed.pop()
-            elif injury == 'duplicate': changed[1] = copy.deepcopy(changed[0])
-            elif injury == 'source': envelope['source']['fingerprint'] = 'e' * 64
-            elif injury == 'run': envelope['run_id'] = 'foreign'
-            elif injury == 'plan': envelope['shard_plan_sha256'] = 'e' * 64
-            elif injury == 'python': envelope['python_minor'] = '3.13'
-            elif injury == 'engine': envelope['engine'] = {'sha256': 'e' * 64}
-            elif injury == 'context': public['context_unchanged'] = False
-            elif injury == 'piece': public['pieces'][0]['id'] = 'foreign'
-            elif injury == 'selector': public['pieces'][0]['selectors'] = ['test_finite.Foreign.test_bad']
-            elif injury == 'test': public['pieces'][0]['tests'][0]['id'] = 'test_finite.Foreign.test_bad'
-            elif injury == 'skip': public['pieces'][0]['tests'][0]['outcome'] = 'skipped'
-            elif injury == 'errors': public['pieces'][0]['error_count'] = 1
-            else: public['outcome'] = 'failed'
-            envelope['outcomes_sha256'] = unit.digest(public)
-            with self.subTest(injury=injury), self.assertRaises(ValueError):
-                unit.verify_union(changed, pieces, expected, '3.11', '123', '1', source, 'c' * 64)

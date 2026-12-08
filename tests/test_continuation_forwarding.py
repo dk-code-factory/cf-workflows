@@ -1,6 +1,8 @@
 """Public continuation plumbing with local Git, immutable requests and SQLite only."""
 import copy
 import hashlib
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from tests.test_admission import Fixture
@@ -23,40 +25,7 @@ def grant(name, ident, amount=1):
 
 
 class PublicContinuations(Fixture):
-    def test_public_admission_and_projection_forward_only_explicit_grants(self):
-        baseline = self.admit()
-        default = dk_pr_fix.workflow_projection(baseline["snapshot"])
-        self.assertNotIn("continuations", baseline["snapshot"]["request"])
-        self.assertNotIn("continuations", default["request_document"])
-        grants = [grant("review_cycles", "more-review"), grant("ci-rerun:head", "more-ci", 2)]
-        grants.append(copy.deepcopy(grants[0]))
-        result = self.admit(request={**self.request, "continuations": grants})
-        self.assertEqual(result["preflight"], "admitted", result)
-        projection = dk_pr_fix.workflow_projection(result["snapshot"])
-        self.assertEqual(result["snapshot"]["request"]["continuations"], grants)
-        self.assertEqual(projection["request_document"]["continuations"], grants)
-        self.assertEqual({key: value for key, value in projection["request_document"].items()
-                          if key != "continuations"}, default["request_document"])
-        self.assertEqual({key: value for key, value in projection["inputs"].items() if key != "request"},
-                         {key: value for key, value in default["inputs"].items() if key != "request"})
-        self.assertEqual(projection["request_reference"], "requests/" + hashlib.sha256(
-            admission.canonical(projection["request_document"])).hexdigest() + ".json")
-        self.assertNotEqual(result["snapshot_digest"], baseline["snapshot_digest"])
-        empty = self.admit(request={**self.request, "continuations": []})
-        self.assertEqual(dk_pr_fix.workflow_projection(empty["snapshot"])["request_document"]["continuations"], [])
-
-    def test_public_malformed_later_grant_is_rejected_before_capabilities(self):
-        valid = grant("review_cycles", "first")
-        malformed = [None, False, {}, [valid] * 65]
-        for last in ({**grant("review_cycles", "second"), "amount": True},
-                     {**grant("review_cycles", "second"), "authorization": {**AUTH, "source": ""}},
-                     {**grant("review_cycles", "second"), "extra": "unknown"},
-                     grant("different-name", "first")):
-            malformed.append([valid, last])
-        for values in malformed:
-            with self.subTest(continuations=values):
-                result = self.admit(request={**self.request, "continuations": values})
-                self.assertRejected(result, "request.continuations", probed=False)
+    """Public fixture API; isolated request/projection cases live in the rules module."""
 
 
 class PublicPreflightContinuations(PreflightFixture):
@@ -72,6 +41,11 @@ class PublicPreflightContinuations(PreflightFixture):
         self.assertEqual(rejected["error"]["path"], "request.continuations[1].amount")
         self.assertNotIn("state", rejected)
         self.assertEqual(self.transport.calls["capabilities"], 0)
+        reference = dk_pr_fix.stage_request(result)
+        retained = Path(result["state"]["namespace"]) / reference
+        self.assertEqual(json.loads(retained.read_bytes())["continuations"], grants)
+        self.assertEqual(retained.read_bytes(), admission.canonical(result["state"]["request_document"]))
+        self.assertEqual(dk_pr_fix.stage_request(result), reference)
 
 
 class PreparedContinuations(unittest.TestCase):
@@ -162,9 +136,6 @@ class PreparedContinuations(unittest.TestCase):
             self.operation("prepare", {"snapshot": artifact(self.root, malformed), "controls": self.controls()}, "malformed-prepare")
         with self.assertRaisesRegex(ValueError, "continuation amount out of bounds"):
             prepare(self.root, malformed, self.controls(), "direct-execution", self.transport)
-        for invalid in (None, False, {}, [grant("x", "x")] * 65):
-            with self.subTest(continuations=invalid), self.assertRaisesRegex(ValueError, "continuations must be an array"):
-                prepare(self.root, {**self.request(), "continuations": invalid}, self.controls(), "direct-execution", self.transport)
         self.assertEqual(self.retained(), before)
         # A well-formed later conflict must also roll back the earlier new grant.
         conflicting = self.request([grant("new", "new"), grant("different", "retained")])

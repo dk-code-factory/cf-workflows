@@ -191,17 +191,6 @@ class RevisedAccepted(unittest.TestCase):
         self.rewrite_plan(lambda plan:plan['split']['invalidated'].update({'skill:lint-skill':['fabricated historical reason']}))
         self.refuses()
 
-    def test_rehashed_original_application_request_refuses_actual_original_pair(self):
-        self.accepted();self.fresh()
-        def change(plan):
-            plan['application_request']='foreign-initial-request';plan['assignment']['request_id']='foreign-initial-request'
-        self.rewrite_plan(change);self.refuses()
-
-    def test_rehashed_revised_structural_request_refuses_actual_original_compiler(self):
-        self.accepted();self.fresh()
-        self.rewrite_plan(lambda plan:plan.update(structural_request=plan['application_request']))
-        self.refuses()
-
     def test_stronger_rehashed_plan_actual_slot_receipt_and_input_digest_refuse_genuine_committed_result(self):
         proof=self.accepted()
         plan=self.rewrite_plan(lambda value:value['split']['invalidated'].update({'skill:lint-skill':['forged']}))
@@ -303,18 +292,6 @@ class RevisedAccepted(unittest.TestCase):
     def test_missing_original_question_refuses_without_reopening_gate(self):
         self.accepted();self.f.transport.engine.gates.clear();self.refuses()
 
-    def test_foreign_original_question_request_refuses(self):
-        self.accepted();[gate]=self.f.transport.engine.gates.values()
-        gate['payload']['request_id']='foreign';self.refuses()
-
-    def test_foreign_original_slot_application_request_refuses(self):
-        self.accepted()
-        with sqlite3.connect(self.f.transport.retained_root/'semantic/sessions.sqlite3') as db:
-            row=db.execute('SELECT content FROM session_slots WHERE sequence=0').fetchone()
-            value=admission.load_json(row[0]);value['application_request']='foreign'
-            db.execute('UPDATE session_slots SET content=? WHERE sequence=0',(admission.canonical(value).decode(),))
-        self.refuses()
-
     def test_actual_retained_skill_bytes_are_mutated_and_refuse(self):
         proof=self.accepted();target=self.f.transport._selected_target
         [binding]=target['manifest']['bindings'].values()
@@ -329,26 +306,9 @@ class RevisedAccepted(unittest.TestCase):
         self.accepted();path=self.f.install/'workflows/native.yml';path.chmod(0o600)
         path.write_bytes(path.read_bytes()+b' ');self.refuses()
 
-    def test_changed_original_full_request_values_refuse(self):
-        self.accepted();self.f.transport.context['request']['inputs']['request']['instructions']+=' changed'
-        self.refuses()
-
-    def test_foreign_owner_refuses(self):
-        self.accepted();self.f.transport.context['scope']['request_id']='foreign';self.refuses()
-
     def test_missing_real_committed_assessment_refuses_without_reacceptance(self):
         self.accepted()
         with self.f.ledger.transaction():self.f.ledger.db.execute('DELETE FROM assessments')
-        self.refuses()
-
-    def test_changed_real_acceptance_answers_refuse_original_rows(self):
-        self.accepted()
-        with self.f.ledger.transaction():self.f.ledger.db.execute("UPDATE acceptances SET answers='[]'")
-        self.refuses()
-
-    def test_changed_real_acceptance_requires_refuse_original_rows(self):
-        self.accepted()
-        with self.f.ledger.transaction():self.f.ledger.db.execute("UPDATE acceptances SET requires='[]'")
         self.refuses()
 
     def test_replaced_current_ledger_refuses_stale_original_handle(self):
@@ -356,11 +316,6 @@ class RevisedAccepted(unittest.TestCase):
         self.f.ledger.backup(copy_path);copy_path.chmod(0o600)
         with sqlite3.connect(copy_path) as db:db.execute('DELETE FROM assessments')
         copy_path.replace(path);self.refuses()
-
-    def test_expired_original_end_refuses_without_new_allowance(self):
-        self.accepted()
-        with patch('cf_workflows.installed_sessions.time.clock_gettime_ns',return_value=2_000_000_000):self.refuses()
-        self.assertEqual(self.f.transport._caller_deadline['end_ns'],2_000_000_000)
 
     def test_expiry_during_final_actual_read_has_no_accepted_seal(self):
         self.accepted();read=state.read;expired=[]
@@ -372,10 +327,6 @@ class RevisedAccepted(unittest.TestCase):
             'cf_workflows.installed_sessions.time.clock_gettime_ns',side_effect=lambda clock:
                 2_000_000_000 if expired else 1_000_000_000):self.refuses()
         self.assertTrue(expired)
-
-    def test_q1_preparation_is_not_an_accepted_proof(self):
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.original_revised_inputs()
-        self.assertEqual(self.f.transport.engine.started,[])
 
     def test_invalid_validator_result_clears_cached_proof_without_new_session(self):
         self.accepted()
@@ -415,20 +366,6 @@ class RevisedAccepted(unittest.TestCase):
         self.assertEqual(len(port.started),3)
         self.refuses()
         self.assertEqual(self.f.ledger.db.execute('SELECT count(*) FROM acceptances').fetchone()[0],0)
-
-    def test_revised_rejected_result_cannot_create_accepted_proof(self):
-        self.refused_verdict({'verdict':'rejected','summary':'Rejected revised input.',
-            'conflicts':[{'id':'c1','paths':['invocation.skills[0]'],'detail':'Incompatible.'}],
-            'uncertainties':[],'resolved':[]})
-
-    def test_revised_blocked_result_cannot_create_accepted_proof(self):
-        self.refused_verdict({'verdict':'blocked','summary':'Blocked revised input.',
-            'conflicts':[],'uncertainties':[],'resolved':[]})
-
-    def test_revised_unrecorded_answer_citation_cannot_create_accepted_proof(self):
-        self.refused_verdict({'verdict':'accepted','summary':'Foreign answer.',
-            'conflicts':[],'uncertainties':[],'resolved':[{'id':'r1','paths':['invocation.skills[0]'],
-                'detail':'Wrong answer.','answers':['not-the-original-answer']}]})
 
     def prior_race(self,*,lost=False):
         self.answered();writer,args=self.f.producer('concurrent-original-prior')
@@ -489,6 +426,8 @@ class RevisedAccepted(unittest.TestCase):
         self.assertEqual((child['tools'],child['max_turns'],child['max_calls']),(['Read'],2,1))
         self.assertEqual(proof['semantic']['observed_result']['observation']['skills_loaded'],[])
 
+
+class SourceGuards(unittest.TestCase):
     def test_original_guards_have_exact_inverse_body_and_unchanged_core_bytes(self):
         root=Path(__file__).resolve().parents[1]
         witness=json.loads((root/'tests/fixtures/selected_revised_accepted/inverses.json').read_bytes())

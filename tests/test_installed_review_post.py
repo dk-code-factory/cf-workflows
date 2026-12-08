@@ -1,4 +1,4 @@
-"""Public original review-post boundaries; engine reports alone are scripted."""
+"""Public original review-post boundaries; field policies live in review-post rule tests."""
 from collections import Counter
 import copy
 from pathlib import Path
@@ -63,24 +63,6 @@ class PublicReviewPost(ReviewPostFixture):
         self.assertEqual(self.dispatch(), result)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_missing_authorization_and_foreign_actions_or_custom_presets_refuse(self):
-        original = copy.deepcopy(self.context['request']['inputs'])
-        for mutation in ('missing', 'foreign', 'custom', 'option'):
-            self.context['request']['inputs'] = copy.deepcopy(original)
-            inputs = self.context['request']['inputs']
-            if mutation == 'missing':
-                inputs['request']['authorizations'] = {}
-            elif mutation == 'foreign':
-                inputs['request']['authorizations'] = {'merge': {
-                    'request_id': 'foreign', 'instruction': 'Merge it.', 'source': 'chat:2'}}
-            elif mutation == 'custom':
-                inputs['invocation'] = {'options': {'tasks': ['fix']}}
-            else:
-                inputs['entry_inputs'] = {'options': {'nonblocking_event': 'APPROVE'}}
-            with self.subTest(mutation=mutation):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.assertEqual(self.engine.calls['start'], 0)
-
     def test_lost_ack_and_restored_original_never_reprepare_or_resend(self):
         self.engine.raise_start = True
         self.assertTrue(self.default_dispatch()['uncertain'])
@@ -96,22 +78,17 @@ class PublicReviewPost(ReviewPostFixture):
             self.assertEqual(self.default_dispatch()['status'], 'complete')
         self.assertEqual(self.engine.started, [original])
 
-    def test_restored_foreign_authority_settings_and_application_results_refuse(self):
+    def test_foreign_retained_permission_and_invalid_original_result_refuse(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         path = self.retained / 'workflows' / (installed_recovery.request_key(self.context['scope']) + '.json')
         original = derived_package.read(path)
-        for mutation in ('permission', 'preset', 'setting'):
-            saved = copy.deepcopy(original)
-            inputs = saved['workflow']['intent']['inputs']
-            if mutation == 'permission':
-                inputs['permissions']['merge'] = True
-            elif mutation == 'preset':
-                inputs['reviewers'] = ['review']
-            else:
-                inputs['settings']['include_summary'] = 1
-            derived_package.write(path, saved)
-            with self.subTest(mutation=mutation):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
+        saved = copy.deepcopy(original)
+        saved['workflow']['intent']['inputs']['permissions']['merge'] = True
+        derived_package.write(path, saved)
+        calls = self.engine.calls.copy()
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls, calls)
+        self.assertEqual(derived_package.read(path), saved)
         derived_package.write(path, original)
         self.engine.outputs['complete'] = 1
         self.assertEqual(self.dispatch()['status'], 'rejected')

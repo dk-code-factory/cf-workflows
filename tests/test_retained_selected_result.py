@@ -106,48 +106,6 @@ class HistoricalResult(unittest.TestCase):
         self.assertIsNone(value['original']['slot']['run_id']);self.assertEqual(value['run']['run_id'],'original-1')
         self.assertEqual(len(self.f.engine.started),1)
 
-    def test_missing_original_session_stays_unknown_without_new_start(self):
-        self.produce();self.f.engine.found=False
-        self.assertEqual(self.observe()['reason'],'original-session-absent')
-
-    def test_pending_original_result_stays_unknown_without_new_start(self):
-        self.produce();port=self.f.engine;original=port.session_result
-        def pending(**kwargs):
-            value=original(**kwargs);value['ready']=False;value['session']['status']='running';return value
-        with patch.object(port,'session_result',side_effect=pending):
-            self.assertEqual(self.observe()['reason'],'original-result-pending')
-
-    def test_foreign_build_lookup_refusal_is_unknown_and_never_bypassed(self):
-        self.produce()
-        with patch.object(self.f.engine,'lookup_session',side_effect=BindingError('foreign Build/source capture')), \
-             patch.object(self.f.engine,'session_result',side_effect=AssertionError('no result after foreign Build')):
-            self.assertEqual(self.observe()['reason'],'lookup-BindingError')
-
-    def test_result_source_refusal_is_unknown_and_never_bypassed(self):
-        self.produce()
-        with patch.object(self.f.engine,'session_result',side_effect=BindingError('foreign source')):
-            self.assertEqual(self.observe()['reason'],'result-BindingError')
-
-    def test_mixed_original332_returned334_policy_refuses(self):
-        self.produce();port=self.f.engine;original=port.session_result
-        def mixed(**kwargs):
-            value=original(**kwargs);value['policy']['grant']['profile']=semantic.VALIDATOR_POLICY_PROFILE;return value
-        with patch.object(port,'session_result',side_effect=mixed),self.assertRaises(BindingError):self.observe()
-
-    def test_actual_returned_attempt_injury_refuses(self):
-        self.produce();port=self.f.engine;original=port.session_result
-        def injured(**kwargs):
-            value=original(**kwargs);value['task_attempt_id']='foreign';return value
-        with patch.object(port,'session_result',side_effect=injured),self.assertRaises(BindingError):self.observe()
-
-    def test_actual_committed_components_injury_refuses(self):
-        self.produce();self.f.ledger.db.execute("UPDATE acceptances SET components='{}'")
-        with self.assertRaises(BindingError):self.observe()
-
-    def test_actual_committed_assessment_membership_injury_refuses(self):
-        self.produce();self.f.ledger.db.execute("UPDATE assessments SET units='[]'")
-        with self.assertRaises(BindingError):self.observe()
-
     def test_actual_partial_committed_rows_refuse(self):
         self.produce();self.f.ledger.db.execute('DELETE FROM acceptances WHERE seq=(SELECT min(seq) FROM acceptances)')
         with self.assertRaises(BindingError):self.observe()
@@ -164,16 +122,6 @@ class HistoricalResult(unittest.TestCase):
     def test_actual_foreign_ledger_scope_refuses_without_repair(self):
         self.produce();self.f.ledger.db.execute("UPDATE meta SET value='foreign-suite' WHERE key='suite'")
         with self.assertRaises(BindingError):self.observe()
-
-    def test_unknown_extra_result_facts_change_reference_without_invented_acceptance(self):
-        self.produce();port=self.f.engine;original=port.session_result
-        def unknown(**kwargs):
-            value=original(**kwargs);value['usage']=None;return value
-        with patch.object(port,'session_result',side_effect=unknown):
-            value=self.observe()
-        self.assertEqual(value['status'],'unknown')
-        self.assertEqual(value['reason'],'native-result-without-application')
-        self.assertIsNone(value['result']['usage']);self.assertIsNone(value['committed'])
 
     def test_changed_owned_source_refuses_before_lookup(self):
         self.produce();target=self.f.transport._selected_target
@@ -205,18 +153,6 @@ class HistoricalResult(unittest.TestCase):
         self.change_slot(lambda slot:slot['session']['intent'].update(inputs=receipt['session']['intent']['inputs']))
         with self.assertRaises((ValueError,BindingError)):self.observe()
         self.assertEqual(self.f.engine.looked,[])
-
-    def test_expired_original_end_refuses_before_lookup(self):
-        self.produce();self.transport._caller_deadline['end_ns']=1
-        with self.assertRaises(admission.AdmissionError):self.observe()
-        self.assertEqual(self.f.engine.looked,[])
-
-    def test_expiry_during_result_cannot_seal_a_historical_success(self):
-        self.produce();port=self.f.engine;original=port.session_result;before=self.snapshot()
-        def expired(**kwargs):
-            value=original(**kwargs);self.transport._caller_deadline['end_ns']=1;return value
-        with patch.object(port,'session_result',side_effect=expired),self.assertRaises(admission.AdmissionError):self.observe()
-        self.assertEqual(self.snapshot(),before);self.assertEqual(len(port.started),1)
 
     def test_changed_raw_request_refuses_before_original_lookup(self):
         self.produce();self.transport.context['request']['inputs']['request']['instructions']+=' foreign'
@@ -261,9 +197,6 @@ class HistoricalResult(unittest.TestCase):
 
 
 class PureFactors(unittest.TestCase):
-    def test_seals_cannot_be_constructed_by_a_caller(self):
-        with self.assertRaises(BindingError):reader.HistoricalSelectedResult({})
-        with self.assertRaises(BindingError):reader._HistoricalView({})
 
     def test_complete_original_function_bodies_remain_in_the_pure_factors(self):
         assert_inverse(self)

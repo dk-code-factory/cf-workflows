@@ -270,34 +270,6 @@ class SelectedChecks:
             self.transport.native_session({})
         self.assert_no_target_effect()
 
-    def test_component_malformed_foreign_or_unadmitted_blocks_before_finish(self):
-        self.setup_transport()
-        mutations = [((), 'version', True), ((), 'kind', 'dispatcher-plan-pure-v1'), ((), 'extra', 1),
-            ((), 'execution_authority', 'start'), ((), 'task_payload', 'validated'), ((), 'status', 'pending'),
-            ((), 'identity', ''), ((), 'selected_role', VALIDATOR_ROLE), ((), 'selected_runtime', 'claude-sdk@0.3.332'),
-            ((), 'definition_sha256', '0' * 64), (('scoped',), 'skill_status', 'none'),
-            (('scoped',), 'skill_identity', ''), (('scoped',), 'identity', '0' * 64),
-            (('scoped',), 'workspace_identity', '0' * 64), (('scoped',), 'reason', False),
-            (('effective_controls',), 'model', 'wrong'), (('effective_controls',), 'effort', 'high'),
-            (('effective_controls',), 'effort_profile', 'high'), (('effective_controls',), 'native_tools', ['Read']),
-            (('effective_controls',), 'broker_grants', ['remote']), (('effective_controls',), 'turns', True)]
-        mutations += [(('provenance',), key, '0' * 64) for key in
-            ('caller_digest', 'original_package_digest', 'derived_package_digest', 'host_digest', 'request_digest',
-             'workspace_digest', 'component', 'coordinate', 'config_sha256', 'inputs_digest',
-             'original_component_file_sha256', 'derived_component_file_sha256')]
-        for path, key, value in mutations:
-            def mutate(report, call, path=path, key=key, value=value):
-                for part in path:
-                    report = report[part]
-                report[key] = value
-            self.engine.mutate_component = mutate
-            with self.subTest(path=path, key=key), patch.object(admission, '_finish', wraps=admission._finish) as finish:
-                self.assertEqual(self.structural()['preflight'], 'blocked')
-                finish.assert_not_called()
-                self.assertEqual(self.engine.pures, [])
-                self.assertEqual(self.engine.started, [])
-        self.assert_no_target_effect()
-
     def test_repeat_config_source_and_retained_tree_drift_never_finish(self):
         self.setup_transport()
         self.engine.mutate_component = lambda report, call: report.update(output_digest='9' * 64) if call == 2 else None
@@ -347,26 +319,17 @@ class SelectedChecks:
             finish.assert_not_called()
         self.assertTrue(all(item['native_role'] == VALIDATOR_ROLE for item in self.engine.pures))
         (self.repo / 'agents.yml').write_bytes(config)
-        for field in ('role', 'runtime', 'inputs', 'config', 'definition', 'ceiling', 'tools', 'policy', 'question'):
-            def mutate(report, session, field=field):
-                if field == 'role': report['selected_role'] = 'task'
-                elif field == 'runtime': report['selected_runtime'] = 'codex-app-server@0.172.0'
-                elif field == 'inputs': report['inputs_digest'] = '0' * 64
-                elif field == 'config': report['config_sha256'] = '0' * 64
-                elif session['purpose'] == 'validation':
-                    occurrence = report['occurrences'][0]
-                    if field == 'definition': occurrence['definition_sha256'] = '0' * 64
-                    elif field == 'ceiling': occurrence['effective_controls']['turn_ceiling'] = 32
-                    elif field == 'tools': occurrence['effective_controls']['native_tools'] = ['Read']
-                    elif field == 'policy': occurrence['runtime_policy']['mode'] = 'workspace-write'
-                elif field == 'question': report['boundaries'][0]['coordinate'] = 'foreign'
-            self.engine.mutate_pure = mutate
-            with self.subTest(field=field), patch.object(admission, '_finish', wraps=admission._finish) as finish:
-                expected = 'rejected' if field in ('role', 'runtime', 'definition', 'tools', 'policy') else 'blocked'
-                self.assertEqual(self.structural()['preflight'], expected)
-                finish.assert_not_called()
-                self.assertIsNone(self.transport._validator_binding)
-                self.assertIsNone(self.transport._question_binding)
+        # Missing configured role and a foreign question coordinate exercise
+        # actual refusal propagation; report field permutations are unit rules.
+        def mutate(report, session):
+            if session['purpose'] == 'clarification':
+                report['boundaries'][0]['coordinate'] = 'foreign'
+        self.engine.mutate_pure = mutate
+        with patch.object(admission, '_finish', wraps=admission._finish) as finish:
+            self.assertEqual(self.structural()['preflight'], 'blocked')
+            finish.assert_not_called()
+            self.assertIsNone(self.transport._validator_binding)
+            self.assertIsNone(self.transport._question_binding)
         self.assertEqual(self.engine.started, [])
 
     def test_inherited_validator_results_reuse_and_foreign_original_request_refuses(self):
@@ -459,19 +422,6 @@ class SelectedChecks:
                     'detail': 'The exact selected skill conflicts with the requested review.'}]
             result = self.assess()
             self.assertEqual(result['preflight'], verdict, result)
-            self.assertEqual(len(self.engine.started), 1)
-            self.assert_no_target_effect()
-        for field in ('grant', 'plan', 'role', 'attempt', 'authority'):
-            self.setup_transport('result-' + field)
-            def change(result, field=field):
-                if field == 'grant': result['policy']['grant']['native_tools'] = ['Read']
-                elif field == 'plan': result['plan_identity'] = '0' * 64
-                elif field == 'role': result['selected_role'] = 'task'
-                elif field == 'attempt': result['task_attempt_id'] = 'another-attempt'
-                else: result['structured']['execution_authority'] = 'target'
-            self.engine.mutate_result = change
-            result = self.assess()
-            self.assertNotEqual(result['preflight'], 'admitted', result)
             self.assertEqual(len(self.engine.started), 1)
             self.assert_no_target_effect()
 
@@ -578,31 +528,14 @@ class CanonicalCoordinates(Fixture):
         self.assertEqual(self.engine.started, [])
         self.assertEqual(self.engine.configured, [])
         self.assert_no_target_effect()
-        sessions = {item['purpose']: copy.deepcopy(item) for item in self.engine.pures}
-        structural = self.transport._selected_record['structural']
-        reports = {'validation': structural['validator_probe_report'],
-                   'clarification': structural['question_probe_report']}
+        # One refused capture per semantic path checks the installed wiring.
+        # Coordinate and ceiling permutations use direct retained-binding rules.
         alterations = [
             ('validation', 'zero', canonical['validation'][:-1] + '0'),
-            ('validation', 'foreign-workflow', 'workflows/foreign.yml/jobs/validate/steps/1'),
-            ('validation', 'foreign-job', 'workflows/assess-validate.yml/jobs/foreign/steps/1'),
-            ('validation', 'reordered', canonical['validation'][:-1] + '2'),
-            ('validation', 'ceiling', 9),
-            ('clarification', 'zero', canonical['clarification'][:-1] + '0'),
-            ('clarification', 'foreign-workflow', 'workflows/foreign.yml/jobs/clarify/steps/1'),
-            ('clarification', 'foreign-job', 'workflows/assess-clarify.yml/jobs/foreign/steps/1'),
-            ('clarification', 'reordered', canonical['clarification'][:-1] + '2')]
+            ('clarification', 'zero', canonical['clarification'][:-1] + '0')]
         def injure(report, purpose, field, value):
             if field == 'ceiling': report['occurrences'][0]['effective_controls']['turn_ceiling'] = value
             else: coordinate(report, purpose)['coordinate'] = value
-        for purpose, field, value in alterations:
-            with self.subTest(channel='retained', purpose=purpose, field=field):
-                bad = copy.deepcopy(reports[purpose]); injure(bad, purpose, field, value)
-                message = 'validator coordinates differ' if purpose == 'validation' else 'question coordinates differ'
-                with self.assertRaisesRegex(admission.AdmissionError, message):
-                    self.transport._checked_pure(sessions[purpose], bad)
-                self.assertEqual(self.engine.started, [])
-                self.assertEqual(self.engine.configured, [])
         for number, (purpose, field, value) in enumerate(alterations):
             with self.subTest(channel='fresh', purpose=purpose, field=field):
                 self.setup_transport('refused-' + str(number))

@@ -2,6 +2,7 @@
 
 Generated-host cases build source only with CF_PLAN_ENGINE; all plan, controller,
 policy and native results remain explicitly scripted and confer no qualification.
+Field-policy permutations run without installations or sessions in test_installed_onboard_rules.
 """
 import copy
 import hashlib
@@ -179,17 +180,6 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
         self.assertTrue(any(g['subject'] == 'configuration' for g in result['report']['gaps']))
         self.assertEqual(self.store.path.read_bytes(), before)
 
-    def test_incomplete_report_preserves_uninspected_source(self):
-        def incomplete(task):
-            output = checked_report(task)
-            output['sources'][1]['status'] = 'uninspected'
-            output['rules'] = [r for r in output['rules'] if r['source'] != output['sources'][1]['path']]
-            return output
-        self.engine.outputs = [incomplete]
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'incomplete', result)
-        self.assertTrue(result['report']['gaps'])
-
     def test_inspect_is_pure_and_retains_no_request_or_report(self):
         context = self.context()
         context['request']['inputs']['input']['phase'] = 'inspect'
@@ -200,74 +190,20 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
         self.assertEqual(self.engine.calls['configured_configuration'], 0)
         self.assertNotIn('report', result)
 
-    def test_invalid_envelopes_reject_before_engine_or_state_effects(self):
-        for mutate in (
-            lambda c: c.update(version=True), lambda c: c.update(skill='other'),
-            lambda c: c['scope'].update(skill='dk-config'),
-            lambda c: c['request']['inputs'].update(mode='explain'),
-            lambda c: c['request']['inputs'].update(prompt='Changed.'),
-            lambda c: c['request']['inputs'].update(turns=9),
-            lambda c: c['request']['inputs'].update(model=None),
-            lambda c: c['request']['inputs'].update(model='not a model'),
-            lambda c: c['request']['inputs'].update(effort='high'),
-            lambda c: c['request']['inputs']['input'].update(configuration={}),
-            lambda c: c['request']['inputs']['input'].update(configuration_path='/secret'),
-            lambda c: c['request']['inputs']['input'].update(invocation={'options': {}}),
-            lambda c: c['request']['inputs']['input'].update(invocation={'prompts': [{'text': 'custom'}]}),
-            lambda c: c['request']['inputs']['input']['request'].update(authorizations={'push': {'request_id': 'grant', 'instruction': 'Push explicitly.', 'source': 'user'}}),
-        ):
-            context = self.context()
-            mutate(context)
-            result = installed_dispatch.dispatch(context, ClosedEngine())
-            self.assertEqual(result['status'], 'rejected', result)
-            self.assertFalse((self.base / 'state').exists())
-
     def test_pure_coordinate_policy_controls_and_role_are_bound(self):
-        mutations = (
-            lambda r: r['occurrences'][0].update(coordinate='workflows/configure-explain.yml/jobs/explain/steps/1'),
-            lambda r: r['occurrences'][0].update(definition_sha256='f' * 64),
-            lambda r: r['occurrences'][0]['effective_controls'].update(turns=9),
-            lambda r: r['occurrences'][0]['effective_controls'].update(model='foreign'),
-            lambda r: r['occurrences'][0]['effective_controls'].update(native_tools=['Read']),
-            lambda r: r['occurrences'][0]['effective_controls'].update(broker_grants=['shell']),
-            lambda r: r['occurrences'][0]['runtime_policy'].update(mode='write'),
-            lambda r: r.update(selected_role='other'), lambda r: r.update(selected_runtime='foreign'))
-        for index, mutate in enumerate(mutations):
-            self.engine.pure_mutation = mutate
-            result = self.dispatch(self.context('pure-' + str(index)))
-            self.assertIn(result['status'], ('rejected', 'blocked'), result)
-            self.assertEqual(self.engine.calls['start_configuration'], 0)
+        # A representative wrong occurrence exercises the actual installed
+        # capture boundary; the full control/policy matrix is checked as units.
+        self.engine.pure_mutation = lambda r: r['occurrences'][0].update(
+            coordinate='workflows/configure-explain.yml/jobs/explain/steps/1')
+        result = self.dispatch()
+        self.assertIn(result['status'], ('rejected', 'blocked'), result)
+        self.assertEqual(self.engine.calls['start_configuration'], 0)
 
     def test_foreign_result_identity_policy_or_runtime_never_becomes_report(self):
-        mutations = (
-            lambda r: r.update(plan_identity='f' * 64), lambda r: r['session'].update(run_id='foreign'),
-            lambda r: r.update(selected_role='other'), lambda r: r.update(definition_sha256='f' * 64),
-            lambda r: r.update(model='foreign'), lambda r: r.update(task_attempt_id='foreign'),
-            lambda r: r.update(invocation_id='foreign'), lambda r: r.update(agent='foreign'),
-            lambda r: r['policy'].update(native_role='other'), lambda r: r.pop('policy'),
-            lambda r: r['policy']['grant'].update(native_tools=['Read']))
-        for index, mutate in enumerate(mutations):
-            self.engine = OnboardEngine(self.install)
-            self.engine.result_mutation = mutate
-            result = self.dispatch(self.context('result-' + str(index)))
-            self.assertEqual(result['status'], 'blocked', result)
-            self.assertNotIn('report', result)
-
-    def test_fabricated_authority_source_upgrade_and_citation_are_rejected(self):
-        for index, mutate in enumerate((
-            lambda o: o['rules'][-1].update(authority='selected repository rule'),
-            lambda o: o['rules'][0].update(line=999),
-            lambda o: o['configuration'].append({'path': '/unknown', 'status': 'active'}),
-            lambda o: o['sources'].append({'path': 'unknown', 'status': 'inspected'}))):
-            def output(task, mutate=mutate):
-                report = checked_report(task)
-                mutate(report)
-                return report
-            self.engine = OnboardEngine(self.install)
-            self.engine.outputs = [output]
-            result = self.dispatch(self.context('report-' + str(index)))
-            self.assertEqual(result['status'], 'blocked', result)
-            self.assertNotIn('report', result)
+        self.engine.result_mutation = lambda r: r.update(plan_identity='f' * 64)
+        result = self.dispatch()
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertNotIn('report', result)
 
     def test_uncertain_start_pending_and_lost_result_reopen_original_only(self):
         context = self.context()
@@ -335,56 +271,56 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
         self.assertFalse((self.workspace / 'config').exists())
 
     def late_unsafe_state(self, stage):
-        for subject in ('configuration', 'sidecar'):
-            for kind in ('symlink', 'directory', 'hardlink'):
-                with self.subTest(stage=stage, subject=subject, kind=kind):
-                    path = self.store.path if subject == 'configuration' else self.store.path.with_name(
-                        self.store.path.name + '.lock')
-                    outside = self.base / ('late-' + stage + '-' + subject + '-' + kind)
-                    outside.write_bytes(self.original)
-                    self.engine = OnboardEngine(self.install)
-                    mutated = False
-                    def make_unsafe(*args):
-                        nonlocal mutated
-                        if mutated:
-                            return
-                        mutated = True
-                        path.unlink(missing_ok=True)
-                        if kind == 'symlink':
-                            path.symlink_to(outside)
-                        elif kind == 'directory':
-                            path.mkdir()
-                        else:
-                            os.link(outside, path)
-                    context = self.context('late-' + stage + '-' + subject + '-' + kind)
-                    try:
-                        if stage == 'preflight':
-                            self.engine.pure_mutation = make_unsafe
+        cases = (("configuration", "symlink"),) if stage == "preflight" else (("sidecar", "hardlink"),)
+        for subject, kind in cases:
+            with self.subTest(stage=stage, subject=subject, kind=kind):
+                path = self.store.path if subject == 'configuration' else self.store.path.with_name(
+                    self.store.path.name + '.lock')
+                outside = self.base / ('late-' + stage + '-' + subject + '-' + kind)
+                outside.write_bytes(self.original)
+                self.engine = OnboardEngine(self.install)
+                mutated = False
+                def make_unsafe(*args):
+                    nonlocal mutated
+                    if mutated:
+                        return
+                    mutated = True
+                    path.unlink(missing_ok=True)
+                    if kind == 'symlink':
+                        path.symlink_to(outside)
+                    elif kind == 'directory':
+                        path.mkdir()
+                    else:
+                        os.link(outside, path)
+                context = self.context('late-' + stage + '-' + subject + '-' + kind)
+                try:
+                    if stage == 'preflight':
+                        self.engine.pure_mutation = make_unsafe
+                        result = self.dispatch(context)
+                    else:
+                        original_discover = configuration.discover
+                        def discover(*args, **kwargs):
+                            inventory = original_discover(*args, **kwargs)
+                            make_unsafe()
+                            return inventory
+                        with patch.object(configuration, 'discover', side_effect=discover):
                             result = self.dispatch(context)
-                        else:
-                            original_discover = configuration.discover
-                            def discover(*args, **kwargs):
-                                inventory = original_discover(*args, **kwargs)
-                                make_unsafe()
-                                return inventory
-                            with patch.object(configuration, 'discover', side_effect=discover):
-                                result = self.dispatch(context)
-                        self.assertTrue(mutated)
-                        self.assertEqual(self.engine.calls['start_configuration'], 0)
-                        self.assertEqual(self.engine.calls['configured_configuration'], 0)
-                        self.assertEqual(result['status'], 'blocked', result)
-                        self.assertNotIn('report', result)
-                        self.assertEqual(self.engine.calls['start_validation'], 0)
-                        self.assertEqual(self.engine.calls['start_clarification'], 0)
-                        self.assertEqual(outside.read_bytes(), self.original)
-                    finally:
-                        if path.is_dir() and not path.is_symlink():
-                            path.rmdir()
-                        else:
-                            path.unlink(missing_ok=True)
-                        if subject == 'configuration':
-                            path.write_bytes(self.original)
-                        outside.unlink()
+                    self.assertTrue(mutated)
+                    self.assertEqual(self.engine.calls['start_configuration'], 0)
+                    self.assertEqual(self.engine.calls['configured_configuration'], 0)
+                    self.assertEqual(result['status'], 'blocked', result)
+                    self.assertNotIn('report', result)
+                    self.assertEqual(self.engine.calls['start_validation'], 0)
+                    self.assertEqual(self.engine.calls['start_clarification'], 0)
+                    self.assertEqual(outside.read_bytes(), self.original)
+                finally:
+                    if path.is_dir() and not path.is_symlink():
+                        path.rmdir()
+                    else:
+                        path.unlink(missing_ok=True)
+                    if subject == 'configuration':
+                        path.write_bytes(self.original)
+                    outside.unlink()
 
     def test_unsafe_canonical_state_introduced_during_preflight_blocks_before_start(self):
         self.late_unsafe_state('preflight')
@@ -392,7 +328,7 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
     def test_unsafe_canonical_state_introduced_during_discovery_blocks_before_start(self):
         self.late_unsafe_state('discovery')
 
-    def test_changed_source_and_oversized_mailbox_stop_before_configured_start(self):
+    def test_changed_source_stops_before_configured_start(self):
         original = configuration_binding.session_inputs
         def changed(task, roots):
             (self.workspace / 'AGENTS.md').write_text('Changed after discovery.\n')
@@ -401,11 +337,6 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
             result = self.dispatch()
         self.assertEqual(result['status'], 'blocked', result)
         self.assertEqual(self.engine.calls['configured_configuration'], 0)
-        (self.workspace / 'AGENTS.md').write_text('x' * (1 << 20))
-        result = self.dispatch(self.context('mailbox'))
-        self.assertEqual(result['status'], 'blocked', result)
-        self.assertEqual(self.engine.calls['configured_configuration'], 0)
-        self.assertEqual(self.engine.calls['start_configuration'], 0)
 
     def test_unsafe_source_cannot_be_upgraded_and_installation_definition_is_exact(self):
         outside = self.base / 'outside'
@@ -464,15 +395,10 @@ class InstalledOnboard(OnboardFixture, unittest.TestCase):
         self.assertEqual(self.dispatch(context)['status'], 'complete')
         self.assertEqual(self.engine.calls['start_configuration'], 1)
         record = derived_package.read(next((self.retained() / 'sessions').glob('*.json')))
-        for purpose, workflow, job, step in (
-                ('configuration', 'workflows/configure-explain.yml', 'explain', 'session'),
-                ('configuration', 'workflows/configure-change.yml', 'change', 'session'),
-                ('validation', 'workflows/assess-validate.yml', 'validate', 'validator'),
-                ('clarification', 'workflows/assess-clarify.yml', 'clarify', 'question')):
-            forged = {**record['session'], 'purpose': purpose, 'result_workflow': workflow,
-                      'result_job': job, 'result_step': step}
-            with self.assertRaises((ValueError, admission.AdmissionError)):
-                installed_recovery.session(forged, True, self.retained())
+        forged = {**record['session'], 'purpose': 'configuration',
+                  'result_workflow': 'workflows/configure-change.yml', 'result_job': 'change', 'result_step': 'session'}
+        with self.assertRaises((ValueError, admission.AdmissionError)):
+            installed_recovery.session(forged, True, self.retained())
 
 
 @unittest.skipUnless(os.environ.get('CF_PLAN_ENGINE'), 'source-only generated fixture needs pinned CLI')

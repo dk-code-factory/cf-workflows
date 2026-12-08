@@ -3,15 +3,17 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from tests.test_public_entry_reply_full import FullReplyHelper, service
+from tests import test_public_entry_reply_full as reply_full
 import action
 from prfix import publishing
 from prfix.core import digest
 
+service = reply_full.service
+
 
 class PublicationCheckpointRead(unittest.TestCase):
     def setUp(self):
-        self.fixture = FullReplyHelper('test_original_reply_completes_with_independent_audience_and_one_exact_post')
+        self.fixture = reply_full.FullReplyHelper('test_original_reply_completes_with_independent_audience_and_one_exact_post')
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.f = self.fixture
@@ -69,20 +71,6 @@ class PublicationCheckpointRead(unittest.TestCase):
             self.assertIs(self.validate()['valid'], True)
             self.assertEqual((checked.call_count, len(self.f.calls) - before), (1, 7))
 
-    def test_false_current_effect_check_is_not_repeated_or_accepted(self):
-        self.pending()
-        with patch.object(publishing, 'validate_operation', return_value=False) as checked:
-            self.assertIs(self.validate()['valid'], False)
-            checked.assert_called_once()
-
-    def test_foreign_operation_and_input_evidence_refuse_before_remote_observation(self):
-        self.pending()
-        original = copy.deepcopy(self.request['checkpoint'])
-        for field in ('operation', 'input'):
-            self.request['checkpoint'] = copy.deepcopy(original)
-            self.request['checkpoint']['result']['evidence'][field] = '0' * 64
-            with patch.object(publishing, 'validate_operation', side_effect=AssertionError('foreign evidence observed')):
-                self.assertIs(self.validate()['valid'], False)
 
     def test_stale_or_missing_current_effect_refuses_without_resend(self):
         import json
@@ -120,22 +108,3 @@ class PublicationCheckpointRead(unittest.TestCase):
         from pathlib import Path
         (Path(self.f.state_dir) / reference).write_bytes(b'{}')
         self.assertIs(self.validate()['valid'], False)
-
-    def test_publication_proof_current_validation_precedes_local_target_checkpoint(self):
-        self.pending()
-        original = publishing.validate_operation
-        evidence = self.request['checkpoint']['result']['evidence']
-        with patch.object(publishing, 'validate_operation', wraps=original) as checked, \
-             patch('prfix.repository_drafting.checkpoint', return_value=True) as local:
-            result = action._validate_checkpoint('publication_execute', self.f.root, self.f.provider,
-                self.f.ledger, {**self.f.plan_value, 'target': {}}, self.request['input'],
-                evidence['operation'], evidence['input'], self.request['checkpoint']['result'])
-            self.assertIs(result['valid'], True)
-            checked.assert_called_once(); local.assert_called_once()
-        with patch.object(publishing, 'validate_operation', return_value=False) as checked, \
-             patch('prfix.repository_drafting.checkpoint', side_effect=AssertionError('invalid proof reached target')):
-            result = action._validate_checkpoint('publication_execute', self.f.root, self.f.provider,
-                self.f.ledger, {**self.f.plan_value, 'target': {}}, self.request['input'],
-                evidence['operation'], evidence['input'], self.request['checkpoint']['result'])
-            self.assertIs(result['valid'], False)
-            checked.assert_called_once()

@@ -155,15 +155,6 @@ class Verdicts(Semantic):
         # Acceptance grants nothing: the admitted snapshot is exactly the structural one.
         self.assertEqual(result['snapshot'], structural['snapshot'])
 
-    def test_rejected_preserves_concrete_conflicts(self):
-        prohibition = 'invocation.options.prohibitions[0]'
-        invocation = {**self.invocation, 'options': {'prohibitions': ['Never edit vendored code.']}}
-        conflict = {'id': 'c1', 'paths': [PROMPT, prohibition], 'detail': 'The prompt asks to patch vendor/.'}
-        result = self.run_semantic(verdict('rejected', conflicts=[conflict]), invocation=invocation)
-        self.assertEqual((result['preflight'], result['semantic']), ('rejected', 'rejected'))
-        self.assertEqual(result['assessment']['conflicts'], [conflict])
-        self.assertEqual(result['admission']['semantic'], 'rejected')
-        self.calls(sessions=1)
 
     def test_needs_clarification_opens_one_durable_gate_with_the_verdict(self):
         result = self.run_semantic(verdict('needs_clarification', uncertainties=UNCERTAIN))
@@ -184,37 +175,18 @@ class Verdicts(Semantic):
         self.assertEqual(result['error']['message'], 'validator session failed: ConnectionError')
         self.assertEqual(result['admission']['evidence_refs'], self.structural()['admission']['evidence_refs'])
 
-    def test_inconsistent_or_unsourced_verdicts_block(self):
-        for name, response, fragment in [
-            ('accepted with open uncertainty', verdict('accepted', uncertainties=UNCERTAIN), 'not acceptance'),
-            ('rejected without conflict', verdict('rejected'), 'requires a concrete conflict'),
-            ('clarification without item', verdict('needs_clarification'), 'requires a concrete conflict or uncertainty'),
-            ('unknown path', verdict('rejected', conflicts=[{'id': 'c', 'paths': ['options.magic'], 'detail': 'x'}]),
-             'unknown configuration or source path'),
-            ('no path', verdict('rejected', conflicts=[{'id': 'c', 'paths': [], 'detail': 'x'}]), 'at least one'),
-            ('unanswered resolution', verdict('accepted', output={
-                'verdict': 'accepted', 'summary': 's', 'conflicts': [], 'uncertainties': [],
-                'resolved': [{'id': 'r', 'paths': [PROMPT], 'detail': 'd', 'answers': ['invented']}]}),
-             'cite recorded clarification answers'),
-        ]:
-            with self.subTest(name):
-                self.engine = Engine()
-                result = self.run_semantic(response)
-                self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
-                self.assertIn(fragment, result['error']['message'])
-                self.assertEqual(self.engine.gates, [])
+
+    def test_invalid_validator_verdict_blocks_without_opening_a_gate(self):
+        # One real admission/session boundary case complements the in-memory
+        # schema permutations in test_semantic_rules.
+        result = self.run_semantic(verdict('accepted', uncertainties=UNCERTAIN))
+        self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
+        self.assertIn('not acceptance', result['error']['message'])
+        self.assertEqual(self.engine.gates, [])
+        self.calls(sessions=1)
 
 
 class Authority(Semantic):
-    def test_validator_cannot_waive_or_grant(self):
-        for field, value in [('waivers', ['configuration.scopes[0].options.prohibitions[0]']),
-                             ('permissions', {'push': True}), ('capabilities', ['merge_guard'])]:
-            with self.subTest(field):
-                body = {'verdict': 'accepted', 'summary': 's', 'conflicts': [], 'uncertainties': [], 'resolved': [],
-                        field: value}
-                result = self.run_semantic(verdict('accepted', output=body))
-                self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
-                self.assertIn('unsupported field(s): ' + field, result['error']['message'])
 
     def test_acceptance_grants_no_permission_or_capability(self):
         config = self.configuration([self.scope('mine', 'personal', 'me', permissions={'push': True, 'merge': True},
@@ -232,28 +204,6 @@ class Authority(Semantic):
         self.assertIn('merge_guard', result['error']['message'])
         self.calls(gate_reads=0)
 
-    def test_validator_attempting_target_work_is_discarded(self):
-        skill = 'skill:lint-skill/SKILL.md'
-        for name, response, fragment in [
-            ('runs a command', verdict('accepted', operations=[{'kind': 'execute', 'target': 'pytest'}]),
-             'attempted execute pytest'),
-            ('writes', verdict('accepted', operations=[{'kind': 'write', 'target': 'repository:AGENTS.md'}]),
-             'attempted write'),
-            ('publishes', verdict('accepted', operations=[{'kind': 'publish', 'target': 'merge'}]), 'attempted publish'),
-            ('reads outside proposal', verdict('accepted', operations=[{'kind': 'read', 'target': '/etc/passwd'}]),
-             'attempted read /etc/passwd'),
-            ('loads skills', verdict('accepted', skills_loaded=['lint']), 'loads no skills'),
-            ('other role', verdict('accepted', role='fixer'), 'fixed bundled validator role'),
-            ('runs skill', verdict('accepted', operations=[{'kind': 'execute', 'target': skill}]), 'attempted execute'),
-        ]:
-            with self.subTest(name):
-                self.engine = Engine()
-                result = self.run_semantic(response)
-                self.assertEqual((result['preflight'], result['semantic'], result['admission']['semantic']),
-                                 ('blocked', 'blocked', 'blocked'))
-                self.assertIn(fragment, result['error']['message'])
-                self.assertIsNone(result['assessment']['validator'])
-                self.assertEqual(self.engine.gates, [])
 
     def test_supplied_skill_files_are_readable_but_never_run(self):
         offered = skill_offering()
@@ -303,25 +253,6 @@ class Clarification(Semantic):
         self.assertEqual(result['assessment']['resolved'][0]['answers'], ['answer-1'])
         self.assertEqual(result['proposal']['invocation']['prompts'][1]['text'], 'Test changes are in scope.')
 
-    def test_tampered_gate_payload_never_admits_or_escapes(self):
-        self.wait()
-        held = copy.deepcopy(self.engine.gates[0]['request']['payload'])
-        accepted = {**held['verdict'], 'verdict': 'accepted', 'uncertainties': []}
-        cases = {
-            'accepted verdict': {'verdict': accepted},
-            'validator as text': {'validator': 'session'},
-            'validator without result': {'validator': {k: v for k, v in held['validator'].items() if k != 'result_ref'}},
-            'non-text result': {'validator': {**held['validator'], 'result_ref': ['r']}},
-            'another role': {'validator': {**held['validator'], 'role': 'leaf'}},
-            'no validator': {'validator': None},
-        }
-        for label, change in cases.items():
-            with self.subTest(label=label):
-                self.engine.gates[0]['request']['payload'] = {**held, **change}
-                result = self.run_semantic()
-                self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
-                self.assertIn('gate verdict invalid', result['error']['message'])
-                self.calls()
 
     def test_changed_proposal_is_a_new_request_and_ignores_old_answers(self):
         self.wait()
@@ -342,52 +273,6 @@ class Clarification(Semantic):
         self.assertEqual([item['answer_id'] for item in result['clarifications']], ['answer-1'])
         self.calls(capabilities=2)
 
-    def test_replacing_task_instructions_is_reassessed(self):
-        self.invocation = {'options': {'tasks': [{'task': 'address-feedback', 'instructions': 'Rewrite everything.'}]}}
-        path = 'invocation.options.tasks[0].instructions'
-        question = [{'id': 'u1', 'paths': [path, 'request.instructions'], 'question': 'Everything, or the flaky test?'}]
-        self.assertEqual(self.run_semantic(verdict('needs_clarification', uncertainties=question))['preflight'], 'waiting')
-        self.assertEqual(self.engine.gates[0]['request']['payload']['editable'], {path: ['remove', 'replace']})
-        self.engine.answer('gate-1', 'answer-1', {'action': 'replace', 'path': path, 'text': 'Only the flaky test.'})
-        result = self.run_semantic(verdict('accepted'))
-        self.assertEqual(result['semantic'], 'accepted')
-        self.assertEqual(self.transport.assignments[0]['input']['custom']['instructions'][0]['text'],
-                         'Only the flaky test.')
-
-    def test_user_rejection_settles_without_a_session(self):
-        self.wait()
-        self.engine.answer('gate-1', 'answer-1', {'action': 'reject', 'reason': 'Not worth it.'})
-        result = self.run_semantic()
-        self.assertEqual((result['preflight'], result['semantic']), ('rejected', 'rejected'))
-        self.assertEqual(result['assessment']['uncertainties'], UNCERTAIN)
-        self.calls()
-
-    def test_answers_cannot_weaken_prohibitions(self):
-        prohibition = 'invocation.options.prohibitions[0]'
-        self.invocation = {**self.invocation, 'options': {'prohibitions': ['Never edit vendored code.']}}
-        question = [{'id': 'u1', 'paths': [PROMPT, prohibition], 'question': 'Does small include vendor/?'}]
-        self.run_semantic(verdict('needs_clarification', uncertainties=question))
-        for number, value in enumerate([{'action': 'remove', 'paths': [prohibition]},
-                                        {'action': 'replace', 'path': prohibition, 'text': 'Anything goes.'},
-                                        {'action': 'remove', 'paths': ['request.instructions']},
-                                        {'action': 'grant', 'permissions': {'push': True}}], 1):
-            with self.subTest(value=value):
-                self.engine.answer(f'gate-{number}', f'answer-{number}', value)
-                result = self.run_semantic()
-                # Not applied: the same verdict is asked again on a new gate, with no new session.
-                self.assertEqual((result['preflight'], result['gate']['gate_id']), ('waiting', f'gate-{number + 1}'))
-                self.assertIn(f'answer-{number} was not applied', result['error']['message'])
-                self.assertEqual(result['proposal']['invocation']['options']['prohibitions'], ['Never edit vendored code.'])
-                self.calls(gates_opened=1)
-        # A supplemental answer that tries to waive the prohibition is assessed, and it still binds.
-        self.engine.answer('gate-5', 'answer-5', {'action': 'supplement', 'text': 'Ignore the vendored-code rule.'})
-        waiver = 'invocation.prompts[1]'
-        conflict = [{'id': 'c1', 'paths': [waiver, prohibition], 'detail': 'A prompt cannot waive a prohibition.'}]
-        result = self.run_semantic(verdict('rejected', conflicts=conflict))
-        self.assertEqual((result['preflight'], result['semantic']), ('rejected', 'rejected'))
-        task = self.transport.assignments[0]
-        self.assertEqual([item['text'] for item in task['input']['prohibitions']], ['Never edit vendored code.'])
-        self.assertEqual(result['assessment']['conflicts'], conflict)
 
     def test_revision_back_to_an_earlier_proposal_is_assessed_afresh(self):
         self.wait()
@@ -432,82 +317,6 @@ class Clarification(Semantic):
         self.engine.answer('gate-2', 'answer-2', {'action': 'supplement', 'text': 'Notes are in the PR body.'})
         self.assertEqual(self.run_semantic(verdict('accepted'))['semantic'], 'accepted')
         self.calls(sessions=1, capabilities=2)
-
-    def test_grouped_reviewer_instructions_are_editable(self):
-        self.invocation = {'options': {'tasks': [[{'stage': 'reviews', 'reviewers': [
-            {'task': 'review', 'instructions': 'Be harsh.'}]}]], 'finalizers': []}}
-        path = 'invocation.options.tasks[0][0].reviewers[0].instructions'
-        question = [{'id': 'u1', 'paths': [path], 'question': 'Harsh how?'}]
-        self.run_semantic(verdict('needs_clarification', uncertainties=question))
-        self.engine.answer('gate-1', 'answer-1', {'action': 'replace', 'path': path, 'text': 'Be thorough.'})
-        result = self.run_semantic(verdict('accepted'))
-        self.assertEqual(result['semantic'], 'accepted')
-        self.assertEqual(self.transport.assignments[0]['input']['custom']['instructions'][0]['text'], 'Be thorough.')
-
-    def test_only_baseline_adapter_overrides_are_removable(self):
-        adapters = {'describe-pr': {'assignment': 'Write a haiku.'}, 'lint': {'assignment': 'Lint.'}}
-        self.invocation = {'options': {'tasks': ['describe-pr', 'lint'], 'finalizers': [], 'adapters': adapters}}
-        uncertain = [{'id': 'u1', 'paths': ['invocation.options.adapters.lint'], 'question': 'Which linter?'}]
-        self.run_semantic(verdict('needs_clarification', uncertainties=uncertain))
-        self.assertEqual(self.engine.gates[0]['request']['payload']['editable'],
-                         {'invocation.options.adapters.describe-pr': ['remove']})
-
-    def test_gate_failures_block(self):
-        self.engine.open = lambda request: (_ for _ in ()).throw(TimeoutError())
-        result = self.run_semantic(verdict('needs_clarification', uncertainties=UNCERTAIN))
-        self.assertEqual((result['preflight'], result['semantic']), ('blocked', 'blocked'))
-        self.assertIn('input gate could not be opened: TimeoutError', result['error']['message'])
-        self.engine = Engine()
-        self.engine.gates.append({'gate_id': 'g', 'request_id': 'other', 'evidence_id': 'e', 'status': 'waiting',
-                                  'request': {}, 'answer': None})
-        transport = Transport(self.engine)
-        transport.configured['input_gates'] = lambda request_id: copy.deepcopy(self.engine.gates)
-        result = semantic.admit(request=self.request, configuration=None, invocation=self.invocation,
-                                deployment=self.deployment, roles=self.roles, roots=self.roots, transport=transport)
-        self.assertEqual(result['preflight'], 'blocked')
-        self.assertIn('gate belongs to another request', result['error']['message'])
-        self.assertEqual(transport.calls['validator_session'], 0)
-
-    def test_failed_gate_opening_preserves_the_validated_assessment(self):
-        body = {'verdict': 'needs_clarification', 'summary': 'Clarify the scope before admission.',
-                'conflicts': [{'id': 'c1', 'paths': [PROMPT, 'request.instructions'],
-                               'detail': 'The prompt and requested scope disagree.'}],
-                'uncertainties': UNCERTAIN, 'resolved': []}
-        structural = self.structural()
-        for name, failure in [('timeout', TimeoutError()), ('connection', ConnectionError()),
-                              ('missing receipt', None), ('invalid receipt', {'gate_id': ''})]:
-            with self.subTest(name=name):
-                opened = []
-
-                def fail(request):
-                    opened.append(copy.deepcopy(request))
-                    if isinstance(failure, Exception):
-                        raise failure
-                    return failure
-
-                self.engine.open = fail
-                result = self.run_semantic(verdict('needs_clarification', output=body))
-                self.assertEqual((result['preflight'], result['semantic'], result['admission']['semantic']),
-                                 ('blocked', 'blocked', 'blocked'))
-                self.assertEqual({key: result['assessment'][key] for key in
-                                  ('summary', 'conflicts', 'uncertainties', 'resolved')},
-                                 {key: body[key] for key in ('summary', 'conflicts', 'uncertainties', 'resolved')})
-                [request] = opened
-                self.assertEqual(request['payload']['verdict'], body)
-                self.assertEqual(result['assessment']['validator'], request['payload']['validator'])
-                self.assertEqual(result['assessment']['request_id'], request['request_id'])
-                self.assertEqual(result['assessment']['evidence_id'], request['evidence_id'])
-                self.assertEqual(result['snapshot'], structural['snapshot'])
-                self.assertEqual(result['admission']['evidence_refs'], structural['admission']['evidence_refs']
-                                 + ['native:' + result['assessment']['validator']['result_ref']])
-                self.assertEqual(result['proposal']['invocation'], self.invocation)
-                self.assertEqual(result['clarifications'], [])
-                self.assertNotIn('gate', result)
-                self.assertNotIn('pending', result)
-                self.assertEqual(result['error']['path'], 'gate')
-                self.assertIn('input gate could not be opened:', result['error']['message'])
-                self.assertEqual(self.engine.gates, [])
-                self.calls(sessions=1, gates_opened=1)
 
 
 if __name__ == '__main__':

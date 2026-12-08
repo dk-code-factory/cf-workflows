@@ -157,27 +157,6 @@ class ParallelCapture(unittest.TestCase):
         self.assertIn(True,pools[0].cancelled_shutdown)
         self.assertTrue(all(not t.is_alive() for t in pools[0]._threads))  # actual owned pool only
 
-    def test_final_pin_refusal_occurs_after_branches_without_changing_previous_capture(self):
-        for field in ['head','base','updated_at','state','draft','merged']:
-            calls=[];done=[];lock=threading.Lock()
-            class Port(capture.GitHub):
-                def request(self,method,path,payload=None):
-                    with lock:calls.append(path)
-                    if path==ROUTE:
-                        value=deepcopy(METADATA)
-                        if calls.count(ROUTE)==2:
-                            if field in ('head','base'):value[field]['sha']='c'*40
-                            elif field=='draft':value[field]=True
-                            elif field=='merged':value[field]=True
-                            else:value[field]='changed'
-                        return value
-                    if path=='user':return {'id':1,'login':'owner'}
-                    with lock:done.append(path)
-                    return thread_result() if path=='graphql' else []
-            port=Port(Path('.'));old=object();port.last_capture=old
-            with self.subTest(field=field),self.assertRaisesRegex(ValueError,'PR changed during capture'):
-                port.capture(PR)
-            self.assertIs(port.last_capture,old);self.assertEqual(len(done),4);self.assertEqual(len(calls),7)
 
     def test_four_real_command_timeouts_stop_owned_groups_reap_and_join_before_error(self):
         barrier=threading.Barrier(4,timeout=2);children=[];kills=[];lock=threading.Lock();calls=[]

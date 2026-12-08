@@ -214,8 +214,9 @@ class RawRetention(unittest.TestCase):
         # Ordinary owned files and a finite child exercise the genuine collector
         # and durable disposal; no accepted graph or engine output is supplied.
         unit = 1 << 20
-        modes = ('duplicates', 'unique-overflow', 'logical-overflow', 'entry-overflow',
-                 'exact-unique-bound', 'exact-logical-bound', 'hardlink')
+        # Numeric/content permutations run on acquired records in rule units;
+        # keep real copy/disposal and real hardlink ownership at this boundary.
+        modes = ('duplicates', 'hardlink')
         for mode in modes:
             with self.subTest(mode=mode):
                 parent = Path(tempfile.mkdtemp(prefix='A-lossless-', dir=self.witness_root))
@@ -241,20 +242,6 @@ class RawRetention(unittest.TestCase):
                             for name in ('installed', 'derived', 'workspace', 'retained'):
                                 original(roots[name] / 'original', raw, 0o640 if name == 'workspace' else 0o600)
                             owned['command']([sys.executable, '-c', "print('complete finite original output')"], base, 1)
-                        elif mode == 'unique-overflow':
-                            original(roots['installed'] / 'original', b'x' * (8 * unit))
-                            original(roots['workspace'] / 'different', b'y')
-                        elif mode == 'logical-overflow':
-                            for name in ('installed', 'derived', 'workspace'):
-                                original(roots[name] / 'original', b'x' * (8 * unit))
-                        elif mode == 'entry-overflow':
-                            for number in range(4097): original(roots['installed'] / str(number), b'')
-                        elif mode == 'exact-unique-bound':
-                            original(roots['installed'] / 'original', b'x' * (8 * unit))
-                            original(roots['workspace'] / 'empty', b'')
-                        elif mode == 'exact-logical-bound':
-                            original(roots['installed'] / 'original', b'x' * (8 * unit))
-                            original(roots['workspace'] / 'same', b'x' * (8 * unit), 0o640)
                         else:
                             original(roots['installed'] / 'original', b'original hardlinked bytes')
                             os.link(roots['installed'] / 'original', roots['workspace'] / 'hardlink')
@@ -266,17 +253,17 @@ class RawRetention(unittest.TestCase):
                     if base is None: raise
                     self.assertTrue(base.is_dir(), 'capture refusal must preserve original base')
                     self.assertTrue(journal.is_file())
-                    if mode in ('duplicates', 'exact-unique-bound', 'exact-logical-bound'):
+                    if mode == 'duplicates':
                         # On the old collector this is the genuine aggregate-byte
                         # guard, after actual owned-file reads, not fixture setup.
                         self.assertEqual(str(error), 'cold capture exceeds byte bound')
                         raise AssertionError('lossless required original bytes must fit the bounded deduplicated receipt; '
                                              'original collector refused: ' + str(error)) from error
-                    self.assertIn({'unique-overflow': 'unique byte bound', 'logical-overflow': 'logical byte bound',
-                                   'entry-overflow': 'file bound', 'hardlink': 'regular files'}[mode], str(error))
+                    self.assertEqual(mode, 'hardlink')
+                    self.assertIn('regular files', str(error))
                     self.assertFalse(receipt.get('success', False))
                 else:
-                    self.assertIn(mode, ('duplicates', 'exact-unique-bound', 'exact-logical-bound'))
+                    self.assertEqual(mode, 'duplicates')
                     self.assertFalse(base.exists(), 'only a durable lossless receipt permits original disposal')
                     saved = json.loads(destination.read_bytes())
                     entries = saved['retained_source_bytes']

@@ -28,20 +28,18 @@ class CanonicalDraftJournal(proof_fixture.OriginalCase):
         import repository_drafting_read as reader
         self.closed()
         original=self.database.read_bytes()
-        for injury in ('wal','shm','journal','mixed','unknown'):
-            path=None
+        # Header-format permutations run directly on literal bytes in unit
+        # tests; retain the actual auxiliary files and no-SQLite boundary.
+        for injury in ('wal','shm','journal'):
+            path=Path(str(self.database)+'-'+injury)
             try:
-                if injury in ('wal','shm','journal'):
-                    path=Path(str(self.database)+'-'+injury);path.write_bytes(b'foreign');path.chmod(0o600)
-                else:
-                    value=bytearray(original);value[18:20]=b'\x01\x02' if injury=='mixed' else b'\x03\x03'
-                    self.database.write_bytes(value)
+                path.write_bytes(b'foreign');path.chmod(0o600)
                 with self.subTest(injury=injury),patch.object(reader.core,'Ledger',side_effect=AssertionError('unsafe journal reached SQLite')):
                     with self.assertRaisesRegex(ValueError,'journal state'):
                         reader.read(self.root,self.request_ref,self.proof)
             finally:
-                if path:path.unlink()
-                self.database.write_bytes(original)
+                path.unlink()
+            self.assertEqual(self.database.read_bytes(),original)
 
     def test_new_journal_during_read_refuses_without_deleting_original_evidence(self):
         import repository_drafting_read as reader

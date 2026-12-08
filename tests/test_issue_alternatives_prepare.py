@@ -97,28 +97,6 @@ class IssueCompiler(Fixture):
         print('ISSUE_COMPILER_CAUSAL ' + json.dumps({'kind': plan['kind'], 'pr': plan['pr'], 'opened': opened,
             'target': capture['target'], 'scope': 'compiler-only; no native/public dispatch'}), flush=True)
 
-    def test_closed_controls_and_subject_refuse_before_ledger(self):
-        from prfix import issue_alternatives as issue
-        request = self.request(); controls = self.controls()
-        cases = []
-        for key, value in [('entry', 'dk-pr-alternatives'), ('mode', 'fix'), ('finalizers', ['issue-alternatives']),
-                ('reviewers', ['review']), ('permissions', {'merge': True}), ('tasks', ['issue-alternatives', 'issue-alternatives']),
-                ('assignment_contract', 'cf-initial-assignment-v1'), ('prompts', [{'id': 'x'}]),
-                ('policy', {'requirements': ['changed']})]:
-            cases.append({**controls, key: value})
-        cases.append({**controls, 'settings': {'alternatives': {'requirements': controls['settings']['alternatives']['requirements'], 'route': 'branch'}}})
-        with patch.object(compiler, 'Ledger', side_effect=AssertionError('Ledger opened before validation')):
-            for number, bad in enumerate(cases):
-                with self.subTest(control=number), self.assertRaises(ValueError):
-                    self.call(self.snapshot(request), bad, key='bad-' + str(number))
-            subject = issue.subject(self.root, request, controls, 'exec-issue')
-            for changes in [{'repository': 'github.com/other/repo'}, {'execution_fingerprint': 'foreign'}, {'extra': True}]:
-                with self.subTest(subject=changes), self.assertRaisesRegex(ValueError, 'issue subject'):
-                    compiler.prepare(self.root, request, controls, 'exec-issue', definitions=self.definitions,
-                                     issue_subject={**subject, **changes})
-        for bad in [self.request(continuations=[]), self.request(pr=PR_URL), self.request(logical_run='a.b')]:
-            with self.subTest(request=bad), self.assertRaises(ValueError):
-                issue.subject(self.root, bad, controls, 'exec-issue')
 
     def test_request_execution_and_current_plan_inputs_cannot_share_state(self):
         from prfix import issue_alternatives as issue
@@ -132,11 +110,6 @@ class IssueCompiler(Fixture):
         self.call(self.snapshot(explicit), key='explicit')
         with self.assertRaisesRegex(ValueError, 'already initialized'):
             self.call(self.snapshot({**explicit, 'instructions': 'Other.'}), key='collision')
-        for key in ['issue_request', 'settings', 'definitions', 'helper_manifest', 'snapshot']:
-            bad = copy.deepcopy(plan); bad[key] = {}
-            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            with self.subTest(plan=key), self.assertRaises(ValueError):
-                issue.validate_plan(self.root, bad, 'exec-issue')
         git(self.root, 'commit', '--allow-empty', '-m', 'New target')
         with self.assertRaisesRegex(ValueError, 'local issue capture changed'):
             self.call(self.snapshot(self.request()), phase='reconcile')

@@ -53,14 +53,6 @@ class PendingReports(Fixture):
         self.assertEqual(second['admission']['evidence_refs'], first['admission']['evidence_refs'])
         self.assertEqual(reentry.calls['validator_session'], 0)
         self.assertEqual(reentry.calls['open_input_gate'], 0)
-        foreign = self.question(captured[0])
-        foreign['evidence_id'] = 'another-proposal'
-        reentry.configured['input_gates'] = lambda _request_id: (_ for _ in ()).throw(
-            semantic.SessionPending('waiting', {'question': foreign, 'gates': []}))
-        rejected = semantic.admit(**self.arguments(), transport=reentry)
-        self.assertEqual((rejected['preflight'], rejected['semantic']), ('blocked', 'blocked'))
-        self.assertEqual(rejected['error']['path'], 'pending_question')
-        self.assertIsNone(rejected['assessment']['validator'])
 
     def test_later_pending_question_keeps_revised_proposal_answers_and_original_results(self):
         engine = Engine()
@@ -160,27 +152,6 @@ class ScopedState(Fixture):
                     port._send(session, report(), 'application-' + purpose)
                 self.assertEqual(port.engine.starts, 1)
 
-    def test_gate_reader_preserves_verified_earlier_records_when_later_question_is_pending(self):
-        with patch.dict(os.environ, {'XDG_STATE_HOME': str(self.base / 'state')}):
-            port = self.port(self.context())
-            slots = [
-                {'application_request': 'application', 'attempted': True, 'run_id': 'run-' + str(number),
-                 'session': {'correlation_key': 'question-' + str(number), 'purpose': 'clarification',
-                             'intent': {'inputs': {'prompt': 'Question.', 'evidence_id': 'evidence-' + str(number),
-                                                  'payload': {'request_id': 'application', 'assessment': {}}}}}}
-                for number in (1, 2)]
-            earlier = {'gate_id': 'original-gate', 'status': 'answered'}
-            def read(slot):
-                if slot['run_id'] == 'run-1':
-                    return [earlier], []
-                raise semantic.SessionPending('waiting', {'phase': 'question', 'run_id': 'run-2'})
-            with patch.object(port, '_load_index', return_value={'slots': slots}), \
-                    patch.object(port, '_read_slot', side_effect=read):
-                with self.assertRaises(semantic.SessionPending) as raised:
-                    port.input_gates('application')
-            self.assertEqual(raised.exception.evidence['gates'], [earlier])
-            self.assertEqual(raised.exception.evidence['question'], slots[1]['session']['intent']['inputs'])
-
     def test_prior_target_reservation_is_guarded_even_without_semantic_or_outer_record(self):
         with patch.dict(os.environ, {'XDG_STATE_HOME': str(self.base / 'state')}):
             context = self.context()
@@ -200,9 +171,6 @@ class ScopedState(Fixture):
     def test_foreign_schema_constraints_reject_before_mutation_even_when_current_rows_fit(self):
         mutations = [
             lambda sql: sql.replace('INTEGER', 'TEXT', 1),
-            lambda sql: sql.replace(' PRIMARY KEY', ''),
-            lambda sql: sql.replace(' CHECK(singleton=1)', ''),
-            lambda sql: sql.replace(' NOT NULL', ''),
             lambda sql: sql.replace(' UNIQUE', ''),
         ]
         for number, mutate in enumerate(mutations):

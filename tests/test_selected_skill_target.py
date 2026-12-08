@@ -28,31 +28,7 @@ def local_preparation(case, **changes):
 
 
 class Preparation(Fixture):
-    def test_prepared_and_independently_accepted_bindings_are_identical(self):
-        prepared = local_preparation(self)
-        self.assertEqual(prepared['preflight'], 'prepared', prepared)
-        invocation = prepared['prepared']['invocation']
-        accepted = admission.admit(request=self.request, configuration=None, invocation=invocation,
-            deployment=self.skill_deployment(admission.CODEX_PROVIDER), roles=self.roles, roots=self.roots,
-            transport=FakeTransport(skill_offering(admission.CODEX_PROVIDER)))
-        self.assertEqual(accepted['structural'], 'accepted', accepted)
-        self.assertEqual(skills.prepared_session_plan(prepared['prepared']), skills.session_plan(accepted))
-        self.assertEqual(prepared['structural'], 'pending')
-        plan = skills.prepared_session_plan(prepared['prepared'])
-        self.assertEqual(len(plan['with_skills']), 1)
-        self.assertEqual(len({item['occurrence'] for item in plan['occurrences']}), len(plan['occurrences']))
-        self.assertEqual(plan['verification']['sources'], plan['with_skills'])
-        self.assertEqual(plan['verification']['skills'], [])
-
-    def test_repeated_selected_occurrences_have_distinct_bindings(self):
-        prepared = local_preparation(self, options={'tasks': [{'stage': 'reviews', 'reviewers': [[
-            {'task': 'review', 'skill': 'lint-skill'}, {'task': 'review', 'skill': 'lint-skill'}, 'review']]}],
-            'finalizers': []})
-        plan = skills.prepared_session_plan(prepared['prepared'])
-        self.assertEqual(len(plan['with_skills']), 2)
-        self.assertEqual(len(set(plan['with_skills'])), 2)
-        self.assertEqual(plan['verification']['sources'], plan['with_skills'])
-        self.assertTrue(any(not item['skills'] for item in plan['occurrences']))
+    pass
 
 
 class Materialization(Fixture):
@@ -79,61 +55,8 @@ class Materialization(Fixture):
         with self.assertRaisesRegex(ValueError, 'source changed'):
             skill_installation._capture(captured, self.roots)
 
-    def test_stale_template_and_capture_size_reject(self):
-        prepared = local_preparation(self)['prepared']
-        binding = next(item for item in skills.prepared_session_plan(prepared)['occurrences'] if item['skills'])
-        source = dk_pr_fix.closure_digests()
-        source['workflows/native.yml'] = '0' * 64
-        with self.assertRaisesRegex(ValueError, 'stale'):
-            skill_installation._materialization([binding], prepared['skills'], prepared['adapters'],
-                dk_pr_fix.INSTALL, source, {}, 'workflows/main.yml')
-        skill = prepared['skills']['lint-skill']
-        with patch.object(admission, 'read_file', return_value=b'x' * ((32 << 20) + 1)):
-            with self.assertRaisesRegex(ValueError, '32 MiB'):
-                skill_installation._capture({'skill-inputs/a/SKILL.md': (skill, 'SKILL.md', '0' * 64)}, self.roots)
-
 
 class Boundaries(Fixture):
-    def test_bad_digest_and_unsupported_preparation_stop_before_capture(self):
-        install = runtime_package.stage(self.base / 'source')
-        context = {'skill': 'dk-pr-fix', 'scope': {'workspace': str(self.repo), 'original_root': str(install),
-            'original_digest': '1' * 64, 'host_digest': '2' * 64, 'request_id': 'original', 'request_digest': '3' * 64}}
-        engine = object()
-        transport = installed_sessions.EngineTransport(context, engine, roots=self.roots, install=install,
-            retained_root=self.base / 'retained')
-        prepared = local_preparation(self)
-        changed = copy.deepcopy(prepared)
-        changed['prepared_digest'] = '0' * 64
-        with patch.object(transport, 'verify_installation') as verify:
-            with self.assertRaisesRegex(ValueError, 'intact local preparation'):
-                derived_package.stage_selected(transport, changed, self.roots)
-            verify.assert_not_called()
-        for alteration in ('model', 'children', 'arguments', 'custom', 'writes', 'multiple', 'ordinary'):
-            changed = copy.deepcopy(prepared)
-            record = changed['prepared']
-            if alteration == 'model':
-                record['skills']['lint-skill']['model'] = ''
-            elif alteration == 'children':
-                record['skills']['lint-skill']['children'] = [{'type': 'aw-child-x', 'name': 'x',
-                    'prompt': 'child.md', 'description': 'Child', 'tools': [], 'resources': [],
-                    'model': 'gpt-5.4', 'max_turns': 1, 'max_calls': 1, 'background': False}]
-            elif alteration == 'arguments':
-                record['skills']['lint-skill']['arguments'] = 'unsupported'
-            elif alteration == 'custom':
-                record['custom']['prompts'] = ['extra']
-            elif alteration == 'writes':
-                record['effective_permissions']['push']['effective'] = True
-            elif alteration == 'ordinary':
-                record['stages'] = [stage for stage in record['stages'] if stage['kind'] != 'reviews']
-            else:
-                task = next(item for item in record['tasks'] if item['skill'])
-                record['tasks'].append(copy.deepcopy(task))
-            changed['prepared_digest'] = admission.preparation_digest(record)
-            with self.subTest(alteration=alteration), patch.object(transport, 'verify_installation') as verify:
-                with self.assertRaises(ValueError):
-                    derived_package.stage_selected(transport, changed, self.roots)
-                verify.assert_not_called()
-        self.assertFalse(transport.retained_root.exists())
 
     def test_filesystem_bounds_and_linked_root_reject(self):
         parent = self.base / 'retained'

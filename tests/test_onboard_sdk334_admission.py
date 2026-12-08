@@ -1,12 +1,19 @@
 """Current stock SDK pair admission; reports are SCRIPTED pure evidence."""
 import copy
 import unittest
+from unittest.mock import patch
 
 from cf_workflows import admission, scoped_admission, semantic
 from tests.test_scoped_admission import report
 
 
 class OnboardSDK334Admission(unittest.TestCase):
+    def setUp(self):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+            guard = patch(target, side_effect=AssertionError('SDK admission rule attempted I/O: ' + target))
+            guard.start()
+            self.addCleanup(guard.stop)
+
     def current(self):
         evidence = report()
         evidence['selected_runtime'] = 'claude-sdk@0.3.334'

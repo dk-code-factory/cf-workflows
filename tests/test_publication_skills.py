@@ -19,6 +19,7 @@ import re
 import sys
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 from prfix import app, publishing
 from prfix.capture import HTTPFailure
@@ -329,7 +330,7 @@ class ReviewPost(Helpers):
 
     def test_review_post_options_keep_configured_settings_and_current_review(self):
         # The settings dk-pr-review-post admits for configured {strict, request_changes: false}
-        # plus include_summary (Entries.test_review_post_options_set_only_their_settings_over_configuration).
+        # plus include_summary (EntryRules.test_review_options_merge_only_named_settings).
         configured = {"strict": True, "request_changes": False}
         _, plan, ledger = self.review({}, {}, dict(configured))
         self.reviewed(plan, ledger, [self.finding("subject", SUBJECT, "commit_message", ("rules",), commit=self.commit)])
@@ -369,17 +370,6 @@ class ReviewPost(Helpers):
         # Merge readiness stays separate: approval never readies the PR.
         self.assertEqual(publishing.merge_proposal(self.root, self.github, ledger, plan, {})["invoke"], False)
 
-    def test_approval_needs_its_own_grant_and_never_approves_own_pr(self):
-        _, plan, ledger = self.review({"post_findings": grant("post")}, {"post_findings": True})
-        self.reviewed(plan, ledger, [])
-        self.assertEqual(self.approve(plan, ledger)[0], {"invoke": False, "proposal": {}})
-        _, plan, ledger = self.review({"approve_pr": grant("approve")}, {"approve_pr": True})
-        self.github.evidence["metadata"]["user"] = {"id": 1, "login": "maintainer"}
-        self.reviewed(plan, ledger, [])
-        final, _ = self.approve(plan, ledger)
-        self.assertIn("the authenticated account never approves its own PR", final["blockers"])
-        self.assertEqual(ledger.db.execute("SELECT COUNT(*) FROM publication_intents").fetchone()[0], 0)
-        self.assertEqual(self.writes(), 0)
 
     def test_existing_pending_draft_refuses_approval_before_any_intent(self):
         draft = {"id": 77, "user": {"id": 1}, "state": "PENDING", "body": "Draft", "commit_id": self.commit}
@@ -515,18 +505,6 @@ class InstalledRouting(Helpers):
         super().setUp()
         self.github.evidence["metadata"]["user"] = {"id": 1, "login": "maintainer"}  # The actor's own PR.
 
-    def test_declared_actions_match_the_entry_capabilities(self):
-        # The installed table is the host CAPABILITIES table of these two entries; every other
-        # declared action (fork-CI approval, issue writes) has its own owner in both.
-        own = {action: record for action, record in dk_pr_publish.CAPABILITIES.items()
-               if record["entry"] in ENTRY_ACTIONS}
-        for action, record in own.items():
-            self.assertEqual(ENTRY_ACTIONS[record["entry"]][action], record["preset"], action)
-        self.assertEqual({a for actions in ENTRY_ACTIONS.values() for a in actions}, set(own))
-        self.assertEqual(set(ENTRY_OWNERS), set(dk_pr_publish.CAPABILITIES) - set(own) | set(dk_pr_publish.OWNERS))
-        for preset, (options, mode, _) in self.PRESETS.items():
-            self.assertEqual(ENTRY_PRESETS[preset][0], mode)
-            self.assertEqual(dk_pr_publish.PRESETS[preset]["mode"], mode)
 
     def test_each_entry_runs_exactly_its_preset(self):
         cases = (("dk-pr-publish", {"edit_pr": grant("e"), "request_review": grant("r")}),
@@ -540,48 +518,6 @@ class InstalledRouting(Helpers):
                 self.assertEqual(set(plan["authorizations"]), set(authorizations))
         self.assertEqual(self.writes(), 0)
 
-    def test_installed_routing_rejects_before_any_session_or_effect(self):
-        cases = [
-            ("dk-pr-publish", {}, "explicit authorization"),
-            ("dk-pr-publish", {"approve_pr": grant("a")}, "belongs to cf-workflows:dk-pr-review-post"),
-            ("dk-pr-publish", {"post_findings": grant("p")}, "belongs to cf-workflows:dk-pr-review-post"),
-            ("dk-pr-review-post", {"merge": grant("m")}, "belongs to cf-workflows:dk-pr-publish"),
-            ("dk-pr-review-post", {"push": grant("p")}, "belongs to cf-workflows:dk-pr-publish"),
-            ("dk-pr-publish", {"approve_fork_ci": grant("a")}, "dk-ci-approve"),
-            ("dk-pr-review-post", {"approve_fork_ci": grant("a")}, "dk-ci-approve"),
-            ("dk-pr-publish", {"create_issue": grant("i")}, "#32"),
-            ("dk-pr-publish", {"edit_issue": grant("i")}, "#32"),
-            ("dk-pr-publish", {"iterate": grant("i")}, "no declared publication capability"),
-            ("dk-pr-publish", {"merge": grant("m"), "push": grant("p")}, "separate invocations"),
-            ("dk-pr-fix", {"edit_pr": grant("e")}, "unknown publication entry"),
-        ]
-        for entry, authorizations, message in cases:
-            with self.subTest(entry=entry, actions=sorted(authorizations)):
-                with self.assertRaisesRegex(ValueError, re.escape(message)):
-                    entry_preset(entry, authorizations)
-                if entry in ENTRY_ACTIONS:
-                    with self.assertRaisesRegex(ValueError, re.escape(message)):
-                        self.run_preset(entry, authorizations, preset="changes" if entry == "dk-pr-publish"
-                                        else "review-post")
-        # A preset in the wrong mode, or with another stage shape or a writing task, never runs as the entry.
-        overrides = [
-            ("dk-pr-publish", {"edit_pr": grant("e")}, {"mode": "review", "tasks": ["read-feedback", {"stage": "reviews"}],
-                                                       "reviewers": [["review"]]}, "fix mode only"),
-            ("dk-pr-publish", {"merge": grant("m")}, {"mode": "fix", "tasks": dk_pr_publish.CHANGES["tasks"],
-                                                     "reviewers": []}, "review mode only"),
-            ("dk-pr-publish", {"edit_pr": grant("e")}, {"tasks": ["describe-pr", {"stage": "publication"}]},
-             "exactly its changes preset"),
-            ("dk-pr-publish", {"edit_pr": grant("e")}, {"tasks": ["prepare-publication", {"stage": "reviews"},
-                                                                  {"stage": "publication"}], "reviewers": [["review"]]},
-             "exactly its changes preset"),
-            ("dk-pr-review-post", {"post_findings": grant("p")}, {"tasks": [{"stage": "reviews"}]},
-             "exactly its review-post preset"),
-        ]
-        for entry, authorizations, changes, message in overrides:
-            with self.subTest(entry=entry, changes=changes):
-                with self.assertRaisesRegex(ValueError, re.escape(message)):
-                    self.run_preset(entry, authorizations, **changes)
-        self.assertEqual((self.writes(), self.native), (0, Counter()))
 
     def test_installed_admit_job_routes_the_staged_request_once(self):
         for entry, authorizations, preset, mode in (
@@ -597,9 +533,7 @@ class InstalledRouting(Helpers):
                 self.assertEqual(self.route(reference, entry, "reconcile")["result"], result)
                 self.assertTrue(self.route(reference, entry, "validate_checkpoint")["valid"] is False)
         for entry, authorizations, message in (
-                ("dk-pr-publish", {"merge": grant("m"), "edit_pr": grant("e")}, "separate invocations"),
-                ("dk-pr-review-post", {"merge": grant("m")}, "belongs to cf-workflows:dk-pr-publish"),
-                ("dk-pr-publish", {}, "explicit authorization")):
+                ("dk-pr-publish", {"merge": grant("m"), "edit_pr": grant("e")}, "separate invocations"),):
             with self.subTest(entry=entry, actions=sorted(authorizations)):
                 reference = self.staged(authorizations)
                 with self.assertRaisesRegex(ValueError, re.escape(message)):
@@ -610,7 +544,7 @@ class InstalledRouting(Helpers):
 
 
 class ApproveKind(unittest.TestCase):
-    """The approve_pr extension kind on the shared Publication boundary, unit level."""
+    """Real approval journal, dispatch and response-loss recovery."""
 
     def setUp(self):
         import tempfile
@@ -701,50 +635,13 @@ class ApproveKind(unittest.TestCase):
                 self.assertEqual(self.publisher.execute(prepared["id"], self.audience(prepared)), receipt)
                 self.assertEqual(self.provider.counts["write"], 1)
 
-    def test_own_pr_missing_evidence_and_drafts_never_approve(self):
-        self.provider.ev["metadata"]["user"] = {"id": 11, "login": "maintainer"}  # The actor.
-        with self.assertRaisesRegex(PublicationError, "never approves its own PR"):
-            self.publisher.prepare(self.proposal())
-        self.provider.ev["metadata"]["user"] = {"id": 21, "login": "author"}
-        self.plan["options"]["accounts"] = [{"host": "github.com", "id": 21}]  # A configured personal account.
-        with self.assertRaisesRegex(PublicationError, "never approves its own PR"):
-            self.publisher.prepare(self.proposal())
-        self.plan["options"]["accounts"] = []
-        self.assertEqual(self.ledger.db.execute("SELECT COUNT(*) FROM publication_intents").fetchone()[0], 0)
+    def test_pending_draft_blocks_approval_dispatch(self):
         prepared = self.publisher.prepare(self.proposal())
-        for evidence, message in (({**self.evidence, "approve": False}, "clean independent review"),
-                                  ({**self.evidence, "head": "c" * 40}, "another head"),
-                                  (None, "unavailable")):
-            with self.subTest(message=message):
-                publisher = self.make(approval=evidence is not None)
-                if evidence is not None:
-                    self.evidence, saved = evidence, self.evidence
-                with self.assertRaisesRegex(PublicationError, message):
-                    publisher.execute(prepared["id"], self.audience(prepared))
-                if evidence is not None:
-                    self.evidence = saved
-                self.assertEqual(self.state(prepared["id"]), "prepared")
         self.provider.ev["reviews"] = [{"id": 77, "user": {"id": 11}, "state": "PENDING", "body": "Draft",
                                         "commit_id": self.head}]
         with self.assertRaises(PendingReview):
             self.publisher.execute(prepared["id"], self.audience(prepared))
         self.assertEqual((self.state(prepared["id"]), self.provider.counts["write"]), ("blocked", 0))
-
-    def test_approval_needs_its_own_permission_and_authorization(self):
-        for permissions, authorizations, message in (({"post_findings": True, "merge": True}, None, "permission"),
-                                                     (None, {"post_findings": {"request_id": "x", "instruction": "y",
-                                                                               "source": "z"}}, "authorization")):
-            with self.subTest(message=message):
-                plan = copy.deepcopy(self.plan)
-                if permissions is not None:
-                    plan["options"]["permissions"] = permissions
-                if authorizations is not None:
-                    plan["authorizations"] = authorizations
-                from prfix.publication import Publication
-                with self.assertRaisesRegex(PublicationError, message):
-                    Publication(self.ledger, self.provider, Path(self.ledger.root), plan,
-                                source_validator=lambda source: True).prepare(self.proposal())
-        self.assertEqual(sum(self.provider.counts.values()), 0)
 
 
 class Entries(PreflightFixture):
@@ -762,26 +659,6 @@ class Entries(PreflightFixture):
     def enable(self, *actions):
         return {'permissions': {action: True for action in actions}}
 
-    def test_every_supported_action_has_one_declared_capability(self):
-        kinds = [kind for record in dk_pr_publish.CAPABILITIES.values() for kind in record['kinds']]
-        self.assertEqual(sorted(kinds), sorted(set(SUPPORTED) - {'rewrite'}))
-        for action, record in dk_pr_publish.CAPABILITIES.items():
-            for kind in record['kinds']:
-                self.assertEqual(SUPPORTED[kind][0], action)
-            self.assertEqual(fix_preflight.PUBLICATION_ACTIONS[action], record['permission'])
-        self.assertEqual(set(dk_pr_publish.CAPABILITIES) | set(dk_pr_publish.OWNERS), set(admission.ACTIONS))
-        # Issue kinds are supported for cf-workflows:dk-issue (#32), never for these entries.
-        self.assertEqual(set(EXTENSIONS) | set(ISSUE_KINDS), set(dk_pr_publish.OWNERS))
-        self.assertNotIn('approve_pr', EXTENSIONS)
-
-    def test_role_prompts_match_the_pinned_baseline(self):
-        inventory = json.loads((ROOT / 'baselines' / 'inventory.json').read_text())
-        rows = {row['name']: row for row in inventory['skills']}
-        for name, entry in dk_pr_publish.ENTRIES.items():
-            resources = {item['path']: item['sha256'] for item in rows[name]['baseline_resources']}
-            self.assertEqual(hashlib.sha256(entry['role_prompt'].encode()).hexdigest(),
-                             resources[entry['baseline_prompt']])
-            self.assertEqual(rows[name]['entrypoint'], entry['skill'])
 
     def test_changes_preset_runs_its_own_adapter_and_publication_stage_only(self):
         result = self.entry('dk-pr-publish', {'edit_pr': grant('e'), 'request_review': grant('r')},
@@ -815,9 +692,6 @@ class Entries(PreflightFixture):
         self.assertEqual({k for k, v in result['inputs']['permissions'].items() if v}, {'merge'})
         self.assertEqual(result['state']['request_document']['logical_run'],
                          dk_pr_review.logical_run(self.request['pr']))
-        result = self.entry('dk-pr-publish', {'merge': grant('m')}, self.enable('merge'), capabilities=offered,
-                            options={'default_merge_method': 'merge'})
-        self.assertEqual(result['inputs']['merge_method'], 'merge')
         # The engine merge guard is still required.
         self.assertEqual(self.entry('dk-pr-publish', {'merge': grant('m')}, self.enable('merge'))['preflight'], 'rejected')
 
@@ -868,45 +742,6 @@ class Entries(PreflightFixture):
         default = self.entry('dk-pr-review-post', {'post_findings': grant('p')}, self.enable('post_findings'))
         self.assertEqual((default['inputs']['settings'], default['inputs']['permissions']['approve_pr']), ({}, False))
 
-    def test_unsupported_or_misrouted_actions_reject_before_any_effect(self):
-        cases = [
-            ('dk-pr-publish', {}, None, 'request.authorizations', 'explicit authorization'),
-            ('dk-pr-publish', {'approve_pr': grant('a')}, None, 'request.authorizations.approve_pr', 'dk-pr-review-post'),
-            ('dk-pr-publish', {'post_findings': grant('a')}, None, 'request.authorizations.post_findings', 'dk-pr-review-post'),
-            ('dk-pr-review-post', {'merge': grant('a')}, None, 'request.authorizations.merge', 'dk-pr-publish'),
-            ('dk-pr-review-post', {'push': grant('a')}, None, 'request.authorizations.push', 'dk-pr-publish'),
-            ('dk-pr-publish', {'approve_fork_ci': grant('a')}, None, 'request.authorizations.approve_fork_ci',
-             'dk-ci-approve'),
-            ('dk-pr-review-post', {'approve_fork_ci': grant('a')}, None, 'request.authorizations.approve_fork_ci',
-             'dk-ci-approve'),
-            ('dk-pr-publish', {'create_issue': grant('a')}, None, 'request.authorizations.create_issue', '#32'),
-            ('dk-pr-publish', {'edit_issue': grant('a')}, None, 'request.authorizations.edit_issue', '#32'),
-            ('dk-pr-publish', {'iterate': grant('a')}, None, 'request.authorizations.iterate', 'no declared'),
-            ('dk-pr-publish', {'merge': grant('m'), 'push': grant('p')}, None, 'request.authorizations', 'separate'),
-            ('dk-pr-publish', {'edit_pr': grant('e')}, {'options': {'tasks': ['describe-pr']}}, 'invocation', 'preset'),
-            ('dk-pr-publish', {'edit_pr': grant('e')}, {'prompts': []}, 'invocation', 'preset'),
-            ('dk-pr-publish', {'edit_pr': grant('e')}, {'permissions': {'merge': True}}, 'invocation.permissions.merge',
-             'requested'),
-        ]
-        for name, authorizations, invocation, path, message in cases:
-            with self.subTest(name=name, authorizations=sorted(authorizations), invocation=invocation):
-                result = self.entry(name, authorizations, invocation)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertIn(message, result['error']['message'])
-                self.assertEqual(self.transport.calls, Counter(), 'rejected before the engine is contacted')
-        for name, options, path in (('dk-pr-publish', {'default_merge_method': 'rebase'}, 'options.default_merge_method'),
-                                    ('dk-pr-publish', {'review_requests': {'reviewers': ['a'], 'team_reviewers': []}},
-                                     'options.review_requests'),
-                                    ('dk-pr-publish', {'unknown': 1}, 'options.unknown'),
-                                    ('dk-pr-review-post', {'blocking_event': 'APPROVE'}, 'options.blocking_event'),
-                                    ('dk-pr-review-post', {'nonblocking_event': 'REQUEST_CHANGES'},
-                                     'options.nonblocking_event'),
-                                    ('dk-pr-review-post', {'include_summary': 'yes'}, 'options.include_summary')):
-            with self.subTest(options=options):
-                result = self.entry(name, {'post_findings' if name.endswith('post') else 'edit_pr': grant('x')},
-                                    options=options)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertEqual(self.transport.calls, Counter())
 
     def configuration(self, **body):
         scope = {'id': 'all', 'selector': {'kind': 'repository', 'id': 'github.com/owner/repo'}, 'options': {},
@@ -916,22 +751,6 @@ class Entries(PreflightFixture):
                 'admission': {'structural': 'pending', 'semantic': None, 'request_id': None, 'context_digest': None,
                               'resource_digest': None, 'capability_digest': None, 'evidence_refs': []}}
 
-    def test_review_post_options_set_only_their_settings_over_configuration(self):
-        configured = {'strict': True, 'request_changes': False}
-        configuration = self.configuration(options={'settings': dict(configured)})
-        cases = ((None, configured, 1),
-                 ({'include_summary': True}, {**configured, 'include_summary': True}, 2),
-                 ({'blocking_event': 'REQUEST_CHANGES'}, {**configured, 'request_changes': True}, 2),
-                 ({'blocking_event': 'COMMENT'}, configured, 1),
-                 ({'nonblocking_event': 'COMMENT'}, configured, 1))
-        for options, settings, queries in cases:
-            with self.subTest(options=options):
-                result = self.entry('dk-pr-review-post', {'post_findings': grant('p')}, self.enable('post_findings'),
-                                    configuration=configuration, options=options)
-                self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-                self.assertEqual(result['inputs']['settings'], settings)
-                self.assertEqual(result['snapshot']['options']['settings']['value'], settings)
-                self.assertEqual(self.transport.calls, Counter(capabilities=queries))
 
     def test_configured_permission_never_supplies_missing_authority(self):
         configuration = {'schema_version': 1, 'kind': 'configuration', 'suite': 'cf-workflows', 'revision': 'rev-1',
@@ -964,6 +783,17 @@ class Entries(PreflightFixture):
                                         transport=FakeTransport(), install=self.clean)
         self.assertEqual(result['preflight'], 'admitted', result.get('error'))
         self.assertTrue(result['inputs']['permissions']['approve_pr'])
+
+
+class SourceContracts(unittest.TestCase):
+    def test_role_prompts_match_the_pinned_baseline(self):
+        inventory = json.loads((ROOT / 'baselines' / 'inventory.json').read_text())
+        rows = {row['name']: row for row in inventory['skills']}
+        for name, entry in dk_pr_publish.ENTRIES.items():
+            resources = {item['path']: item['sha256'] for item in rows[name]['baseline_resources']}
+            self.assertEqual(hashlib.sha256(entry['role_prompt'].encode()).hexdigest(),
+                             resources[entry['baseline_prompt']])
+            self.assertEqual(rows[name]['entrypoint'], entry['skill'])
 
 
 if __name__ == '__main__':

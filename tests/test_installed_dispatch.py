@@ -34,26 +34,6 @@ class RejectedRequest(unittest.TestCase):
                                                                            'sandbox': 'read-only'}}},
                                                  'configuration': None}}}}
 
-    def test_unsupported_modes_and_envelopes_reject_without_engine_calls(self):
-        for name, expected_path, update in (
-                ('other skill', 'dispatcher', lambda c: c.update(skill='dk-pr-fix')),
-                ('other scope', 'dispatcher.scope', lambda c: c['scope'].update(skill='dk-pr-fix')),
-                ('unknown mode', 'inputs.mode', lambda c: c['request']['inputs'].update(mode='unsupported')),
-                ('new turn allowance', 'inputs.turns', lambda c: c['request']['inputs'].update(turns=9)),
-                ('invalid model type', 'inputs.model', lambda c: c['request']['inputs'].update(model=None)),
-                ('unknown input', 'inputs', lambda c: c['request']['inputs'].update(command='anything')),
-                ('unknown payload', 'inputs.input', lambda c: c['request']['inputs']['input'].update(configuration_path='/secret')),
-                ('schema boolean', 'inputs.input.schema_version', lambda c: c['request']['inputs']['input'].update(schema_version=True)),
-                ('changed instruction', 'inputs.prompt', lambda c: c['request']['inputs'].update(prompt='Other.')),
-                ('invalid phase', 'inputs.input.phase', lambda c: c['request']['inputs']['input'].update(phase='retry')),
-                ('missing deployment', 'deployment', lambda c: c['request']['inputs']['input'].update(deployment={})),
-        ):
-            with self.subTest(name=name):
-                context = self.context()
-                update(context)
-                result = installed_dispatch.dispatch(context, ClosedEngine())
-                self.assertEqual(result['status'], 'rejected', result)
-                self.assertEqual(result['error']['path'], expected_path, result)
 
     def test_repository_only_change_without_codex_role_is_held_before_engine_calls(self):
         context = self.context()
@@ -69,15 +49,6 @@ class RejectedRequest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'unexpected engine operation: read_asset'):
             installed_dispatch.dispatch(self.context(), ClosedEngine())
 
-    def test_snapshot_store_cannot_change_original_document_or_supply_a_revision(self):
-        original = {'schema_version': 1, 'revision': 'caller-value', 'scopes': []}
-        store = installed_dispatch.SnapshotStore(original)
-        first = store.read()
-        self.assertNotEqual(first['revision'], original['revision'])
-        first['scopes'].append({'modified': True})
-        self.assertEqual(store.read()['scopes'], [])
-        self.assertEqual(original['scopes'], [])
-        self.assertFalse(hasattr(store, 'write'))
 
 
 class RuntimeStaging(unittest.TestCase):

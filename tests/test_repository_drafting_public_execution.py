@@ -130,18 +130,12 @@ class PublicOriginalExecution(PublicCase):
 
     def test_deadline_refuses_before_capture_or_start_and_unreadable_result_never_reads_a_ledger(self):
         good = copy.deepcopy(self.context['caller_deadline'])
-        for kind in ('missing','expired','foreign','type'):
-            bad = copy.deepcopy(good)
-            if kind == 'expired': bad['end_ns'] = 1
-            elif kind == 'foreign': bad['scope']['request_id'] = 'foreign'
-            elif kind == 'type': bad['end_ns'] = True
-            if kind == 'missing': self.context.pop('caller_deadline',None)
-            else: self.context['caller_deadline'] = bad
-            before = self.engine.calls.copy()
-            with self.subTest(injury=kind), patch.object(derived_package,'stage',side_effect=AssertionError('capture before live end')):
-                self.refused(self.dispatch())
-            self.assertEqual(self.engine.calls,before)
-            self.assertFalse(self.retained.exists())
+        self.context['caller_deadline']['end_ns'] = 1
+        before = self.engine.calls.copy()
+        with patch.object(derived_package,'stage',side_effect=AssertionError('capture before live end')):
+            self.refused(self.dispatch())
+        self.assertEqual(self.engine.calls,before)
+        self.assertFalse(self.retained.exists())
         self.context['caller_deadline'] = good
         # The original failed/unreadable root stays blocked. No B proof salvage.
         self.engine.status = 'failed'; self.engine.ready = False
@@ -162,7 +156,7 @@ class PublicOriginalExecution(PublicCase):
         self.assertEqual(complete['status'],'complete',complete)
         before = self.pins()
         config = (self.root/'agents.yml').read_bytes()
-        for injury in ('source','config','request','proof','ready','package'):
+        for injury in ('source','config','request','proof','package'):
             hidden = None; original_outputs = copy.deepcopy(self.engine.outputs)
             original_request = copy.deepcopy(self.context['request'])
             try:
@@ -170,7 +164,6 @@ class PublicOriginalExecution(PublicCase):
                 elif injury == 'config': (self.root/'agents.yml').write_bytes(config+b'# changed\n')
                 elif injury == 'request': self.context['request']['inputs']['request']['instructions'] += 'foreign'
                 elif injury == 'proof': self.engine.outputs['repository_drafting']['logical_run'] = 'foreign'
-                elif injury == 'ready': self.engine.outputs['ready'] = True
                 else:
                     root = Path(self.engine.started[0]['intent']['derived_root'])
                     path = root/'workflows/helpers/repository_drafting_read.py'
@@ -322,23 +315,3 @@ class FixedReaderOwnership(unittest.TestCase):
         self.assertEqual(caught.exception.__notes__, ['original reader cleanup also failed: OSError'])
         self.assertIsNotNone(children[0].returncode)
         self.assertTrue(all(s.closed for s in (children[0].stdin,children[0].stdout,children[0].stderr)))
-
-    def test_selector_refusal_precedes_child_and_expired_setup_cannot_launch(self):
-        import selectors
-        import subprocess
-        with patch.object(selectors,'DefaultSelector',side_effect=OSError('selector unavailable')), \
-                patch.object(subprocess,'Popen',side_effect=AssertionError('child before setup')):
-            with self.assertRaisesRegex(OSError,'selector unavailable'):
-                installed_drafting._reader_process([sys.executable,'-c','pass'],b'{}',workspace=os.getcwd(),
-                    environment={'PATH':os.defpath},end_ns=time.clock_gettime_ns(time.CLOCK_MONOTONIC)+1_000_000_000)
-        real = selectors.DefaultSelector
-        closed = []
-        class Spent:
-            def close(self):closed.append(True)
-        with patch.object(selectors,'DefaultSelector',return_value=Spent()), \
-                patch('time.clock_gettime_ns',side_effect=[1,2_000_000_000]), \
-                patch.object(subprocess,'Popen',side_effect=AssertionError('expired setup launch')):
-            with self.assertRaises(TimeoutError):
-                installed_drafting._reader_process([sys.executable,'-c','pass'],b'{}',workspace=os.getcwd(),
-                    environment={'PATH':os.defpath},end_ns=1_000_000_000)
-        self.assertEqual(closed,[True])

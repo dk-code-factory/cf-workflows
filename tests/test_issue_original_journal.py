@@ -8,6 +8,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import unittest
 from unittest.mock import patch
 
 from test_admission import Fixture
@@ -153,7 +154,7 @@ class JournalFixture(Fixture):
             self.journal._H.content(self.port.retained_root, self.journal._index_relative(self.port))
 
 
-class OriginalJournal(JournalFixture):
+class ReplyContractSource(unittest.TestCase):
     def test_reply_contract_tracks_the_canonical_helper_implementation(self):
         import json
         import dk_pr_fix  # Installed helper import setup, shared with the original reply fixture.
@@ -167,7 +168,9 @@ class OriginalJournal(JournalFixture):
         self.assertEqual(contract['implementation'],
                          digest(_helper_manifest(package.ROOT / 'workflows/helpers')))
         self.assertEqual(manifest['files']['contract.json'], hashlib.sha256(contract_bytes).hexdigest())
-        self.assertEqual(self.engine.calls, Counter())
+
+
+class OriginalJournal(JournalFixture):
 
     def test_original_is_durable_before_one_send_and_lost_ack_is_lookup_only(self):
         self.bind_scripted_metadata()
@@ -223,15 +226,14 @@ class OriginalHolds(JournalFixture):
         self.assertEqual(self.port.resume()['status'], 'settled')
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_partial_pair_foreign_input_and_unsafe_record_never_remint(self):
+    def test_partial_pair_and_unsafe_record_never_remint(self):
         self.reserve(); pointer, original, raw, index = self.bytes()
         path = self.port.retained_root / self.journal._index_relative(self.port)
-        for injury in ('missing', 'mode', 'hardlink', 'foreign_input'):
+        for injury in ('missing', 'mode', 'hardlink'):
             with self.subTest(injury=injury):
                 if injury == 'missing': path.unlink()
                 elif injury == 'mode': path.chmod(0o644)
                 elif injury == 'hardlink': os.link(path, self.base / 'index-link')
-                else: self.port.context['request']['inputs']['phase'] = 'foreign'
                 before = self.engine.calls.copy()
                 with self.assertRaises((ValueError, OSError)):
                     self.journal.reserve(self.port, self.projection)
@@ -240,23 +242,17 @@ class OriginalHolds(JournalFixture):
                 if injury == 'missing': path.write_bytes(index); path.chmod(0o600)
                 elif injury == 'mode': path.chmod(0o600)
                 elif injury == 'hardlink': (self.base / 'index-link').unlink()
-                else: self.port.context['request']['inputs']['phase'] = 'run'
         self.assertEqual(self.reserve(), original)
         self.assertEqual(self.engine.calls, Counter())
 
 
-    def test_closed_reader_refuses_unsafe_bytes_types_and_paths_without_ports(self):
+    def test_closed_physical_reader_refuses_oversized_linked_fifo_and_unsafe_directory(self):
         self.reserve(); pointer, original, raw, index = self.bytes()
         path = self.port.retained_root / self.journal._index_relative(self.port)
         foreign = self.base / 'foreign-record'; foreign.write_bytes(index)
-        for injury in ('duplicate_json', 'noncanonical', 'unknown_field', 'bool_version',
-                       'oversized', 'linked', 'fifo', 'directory_mode'):
+        for injury in ('oversized', 'linked', 'fifo', 'directory_mode'):
             with self.subTest(injury=injury):
-                if injury == 'duplicate_json': path.write_bytes(b'{"schema_version":1,"schema_version":1}')
-                elif injury == 'noncanonical': path.write_bytes(index + b'\n')
-                elif injury == 'unknown_field': path.write_bytes(self.journal._H.canonical({**pointer, 'foreign': True}))
-                elif injury == 'bool_version': path.write_bytes(self.journal._H.canonical({**pointer, 'schema_version': True}))
-                elif injury == 'oversized': path.write_bytes(b'x' * ((1 << 20) + 1))
+                if injury == 'oversized': path.write_bytes(b'x' * ((1 << 20) + 1))
                 elif injury == 'linked': path.unlink(); path.symlink_to(foreign)
                 elif injury == 'fifo': path.unlink(); os.mkfifo(path, 0o600)
                 else: self.port.retained_root.chmod(0o755)
@@ -315,7 +311,7 @@ class OriginalRecovery(JournalFixture):
             recovery.backup(self.home, self.base / 'no-attempted-package', install=self.install)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_symbolic_graph_rejects_orphan_and_foreign_index_without_engine_ports(self):
+    def test_symbolic_graph_rejects_orphan_without_engine_ports(self):
         self.reserve(); pointer, original, raw, index = self.bytes()
         namespace = Path(pointer['namespace']); workspace = hashlib.sha256(str(self.repo).encode()).hexdigest()
         path = self.port.retained_root / self.journal._index_relative(self.port)
@@ -323,7 +319,5 @@ class OriginalRecovery(JournalFixture):
         with self.assertRaises(ValueError):
             self.journal.audit_graph(self.home / 'cf-workflows/installed-sessions', {workspace: namespace})
         path.write_bytes(index); path.chmod(0o600)
-        with self.assertRaises(ValueError):
-            self.journal.audit_graph(self.home / 'cf-workflows/installed-sessions', {'0' * 64: namespace})
         self.assertEqual(self.engine.calls, before)
         self.assertEqual(self.bytes()[2:], (raw, index))

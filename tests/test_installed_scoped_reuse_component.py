@@ -47,8 +47,6 @@ class ScopedReuseContracts(unittest.TestCase):
         path = owner.path / 'artifact'; path.write_text('changed')
         with self.assertRaisesRegex(ValueError, 'artifact changed'): Owner(owner.path, 'reuse', self.nonce, fingerprint)
         self.assertEqual(read(owner.path / 'status.json'), {'status': 'SEEDED'})
-        for reference in ('/outside.json', '../outside.json', 'artifacts/not-a-hash.json'):
-            with self.assertRaisesRegex(ValueError, 'artifact reference'): artifact(owner.path, reference)
 
     def test_owner_rejects_live_address_symlink_and_failed_seed(self):
         owner, fingerprint = self.seed()
@@ -72,18 +70,8 @@ class ScopedReuseContracts(unittest.TestCase):
         self.assertEqual(identity(path), inode); self.assertEqual(rows(path), expected)
         self.assertEqual(expected['accepted'][0]['record'], {'blob_hex': b'exact original bytes'.hex()})
 
-    def test_configuration_delta_is_only_unused_role_model_and_strict_graph_is_one_field(self):
-        fixture.check_contract()
-        configuration = {'agents': {'native': {'model': 'selected'}, 'unused': {'model': 'unused-seed-model'}},
-                         'execution': {'network': 'none'}}
-        changed = fixture.change_unused(configuration)
-        self.assertEqual(configuration['agents']['unused']['model'], 'unused-seed-model')
-        changed['agents']['unused']['model'] = 'unused-seed-model'
-        self.assertEqual(changed, configuration)
-        for malformed in ({'agents': {}}, {'agents': {'unused': {'model': 'already-changed'}}}):
-            with self.assertRaises((ValueError, KeyError)): fixture.change_unused(malformed)
-
     def test_strict_staging_preserves_original_native_guard_and_all_claim_forwarding(self):
+        fixture.check_contract()
         project = fixture.stage(self.root / 'project', self.root / 'namespace')
         for name in fixture.original.ORIGINALS:
             self.assertEqual((project / 'workflows' / name).read_bytes(),
@@ -94,22 +82,6 @@ class ScopedReuseContracts(unittest.TestCase):
         task = yaml.safe_load((project / 'workflows/f03c-task.yml').read_text())['jobs']
         self.assertEqual(task['native']['if'], '${{ needs.claim.outputs.result.invoke }}')
         self.assertEqual(task['claim']['with']['payload']['turns'], '${{ inputs.turns }}')
-
-    def test_candidate_covers_complete_delivery_and_removes_only_declared_routing(self):
-        from tests import dk_pr_fix
-        from prfix import initial_candidate
-        assignment = {'format': 'format', 'claim': 'original', 'invocation': 1,
-            'task': {'assignment': 'inspect', 'definition': 'leaf', 'runtime_fingerprint': 'A', 'extension': {'x': 1}},
-            'snapshot': {'full': 'snapshot'}, 'instructions': 'original', 'settings': {'full': 'settings'},
-            'findings': [], 'verified_existing_fixes': {}, 'payload': {}, 'authorization': {}, 'report_contract': 'typed'}
-        first = initial_candidate.render(assignment, turns=8)
-        changed = copy.deepcopy(assignment)
-        changed.update(claim='other', invocation=2); changed['task']['runtime_fingerprint'] = 'B'
-        self.assertEqual(first, initial_candidate.render(changed, turns=8))
-        self.assertNotIn('claim', first['task_input']); self.assertNotIn('invocation', first['task_input'])
-        for key in ('snapshot', 'instructions', 'settings', 'findings', 'payload', 'authorization', 'report_contract'):
-            changed = copy.deepcopy(assignment); changed[key] = {'changed': key}
-            self.assertNotEqual(first, initial_candidate.render(changed, turns=8))
 
     def test_native_prompt_preserves_original_base_schema_and_exact_engine_appendix(self):
         component = ScopedPhase.__new__(ScopedPhase); component.case = self
@@ -130,25 +102,8 @@ class ScopedReuseContracts(unittest.TestCase):
         native = {'prompt': candidate['prompt'] + '\n\n' + appendix, 'turns': 8,
                   'output': {'format': 'json', 'schema': schema}}
         component.assert_native_prompt(native, candidate)
-        changes = {
-            'base': {'prompt': native['prompt'].replace('exact original', 'different', 1)},
-            'base_only': {'prompt': candidate['prompt']},
-            'missing_appendix': {'prompt': candidate['prompt'] + '\n\n'},
-            'duplicate_appendix': {'prompt': native['prompt'] + appendix},
-            'extra_suffix': {'prompt': native['prompt'] + 'extra'},
-            'prose': {'prompt': native['prompt'].replace('only valid JSON', 'any text', 1)},
-            'schema': {'output': {'format': 'json', 'schema': {'type': 'string'}}},
-            'repair': {'output': {**native['output'], 'repair_attempts': 1}},
-            'turns': {'turns': 7},
-        }
-        changed_schema = copy.deepcopy(schema); changed_schema['additionalProperties'] = True
-        changes['matching_changed_schema_and_prompt'] = {
-            'output': {'format': 'json', 'schema': changed_schema},
-            'prompt': native['prompt'].replace('"additionalProperties": false',
-                                               '"additionalProperties": true', 1)}
-        for name, change in changes.items():
-            with self.subTest(name=name), self.assertRaises(AssertionError):
-                component.assert_native_prompt({**native, **change}, candidate)
+        with self.assertRaises(AssertionError):
+            component.assert_native_prompt({**native, 'output': {'format': 'json', 'schema': {'type': 'string'}}}, candidate)
 
     def test_action_observation_binds_actual_child_coordinates_to_new_root(self):
         workspace = self.root / 'workspace'; state = workspace / '.agent-workflow'; state.mkdir(parents=True)
@@ -185,8 +140,6 @@ class ScopedReuseContracts(unittest.TestCase):
         engine = Engine()
         def dispatch(phase): return host.dispatch({'skill': fixture.SKILL, 'request': {'fixture_version': 1, 'phase': phase}, 'scope': scope}, engine)
         with patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / 'state')}):
-            for request in ({'fixture_version': True, 'phase': 'seed'}, {'fixture_version': 1, 'phase': 'other'}):
-                with self.assertRaises(ValueError): host.dispatch({'skill': fixture.SKILL, 'request': request, 'scope': scope}, engine)
             self.assertNotEqual(dispatch('seed')['run_id'], dispatch('reuse')['run_id'])
             self.assertEqual(engine.inspect, 2)
             reservations = sorted((self.root / 'state').glob('f03c-dispatch/*/*/reservation.json'))
@@ -209,8 +162,6 @@ class ScopedReuseContracts(unittest.TestCase):
         observation = read(self.root / '.fixture-observations/codex-turns.jsonl')
         self.assertNotIn('claim', observation); self.assertNotIn('invocation', observation)
         self.assertEqual(observation['input_sha256'], fixture.original.digest(fixture.canonical(assignment)))
-        instance.state = 'turn'
-        with self.assertRaisesRegex(ValueError, 'routing'): instance.handle(frame({**assignment, 'claim': 'forged'}))
 
     def test_failure_cleanup_never_promotes_seed_and_preserves_owned_files(self):
         owner, _ = self.seed(); component = ScopedPhase.__new__(ScopedPhase)

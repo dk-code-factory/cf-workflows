@@ -46,49 +46,26 @@ class ReplySchedule(Fixture):
                          __import__('hashlib').sha256(admission.canonical(SCHEDULE)).hexdigest())
 
     def test_all_original_reply_helper_spans_and_fixed_brackets_are_preserved(self):
+        from tests.test_reply_schedule_rules import CAPTURE
         schedule=fixture.witness_schedule();commands=fixture.expected_commands()
         self.assertEqual(schedule,SCHEDULE);self.assertEqual(len(commands),98)
         self.assertEqual(len(schedule),14);closed_schedule(commands,commands,schedule)
-        for epoch in schedule:
-            start=epoch['capture']['prefix'][0]
-            for permutation in itertools.permutations(range(start+2,start+6)):
-                order=list(range(98));order[start+2:start+6]=permutation
-                closed_schedule([commands[i] for i in order],list(commands),schedule)
-            changed=list(commands);changed[start],changed[start+1]=changed[start+1],changed[start]
-            with self.assertRaises(ValueError):closed_schedule(changed,list(commands),schedule)
-            changed=list(commands);changed[start+5],changed[start+6]=changed[start+6],changed[start+5]
-            with self.assertRaises(ValueError):closed_schedule(changed,list(commands),schedule)
         data=json.loads((fixture.ROOT/'expected-gh.json').read_bytes())
         self.assertEqual([row['operation'] for row in data['phases']],fixture.OPERATIONS)
         self.assertEqual([row['captures'] for row in data['phases']],[0,1,1,2,2,0,2,4,2])
+        observed=[(row['argv'],None if row['body'] is None else fixture.canonical(row['body']))
+                  for row in data['capture']]
+        self.assertEqual(observed,CAPTURE)
+        self.assertEqual(list(commands),[tuple(argv) for argv,_ in CAPTURE] * 14)
 
     def test_reply_schemas_reject_every_bad_index_and_default_witness_stays_serial(self):
-        commands=list(fixture.expected_commands())
-        for e in range(14):
-            for field,branch in [('prefix',None),('suffix',None),* [('branches',b) for b in range(4)]]:
-                for bad in [False,True,-1,98,99,'0',0.0,None]:
-                    changed=deepcopy(SCHEDULE);target=changed[e]['capture'][field]
-                    if branch is not None:target=target[branch]
-                    target[0]=bad
-                    with self.subTest(epoch=e,field=field,branch=branch,bad=bad),self.assertRaises(ValueError):
-                        closed_schedule(commands,commands,changed)
         c=self.make_reply(WitnessBoundary);self.assertNotIn('schedule',c.reservation)
         self.emit_reply(c,[0,1,5,4,3,2,6,*range(7,98)])
         with self.assertRaisesRegex(ValueError,'^closed witness transcript differs$'):
             c.verdict(c.snapshot_witness('live'))
 
-    def test_full_argv_and_graphql_body_recorder_rows_remain_closed(self):
-        data=json.loads((fixture.ROOT/'expected-gh.json').read_bytes())
-        expected=[(row['argv'],None if row['body'] is None else fixture.canonical(row['body']))
-            for phase in data['phases'] for _ in range(phase['captures']) for row in data['capture']]
-        order=[0,1,5,4,3,2,6,*range(7,98)];rows=[expected[i] for i in order]
-        closed_schedule(rows,expected,fixture.witness_schedule())
-        for index in [0,1,2,3,4,5,6,97]:
-            changed=deepcopy(rows);argv,body=changed[index]
-            changed[index]=(argv,b'foreign body')
-            with self.assertRaises(ValueError):closed_schedule(changed,expected,SCHEDULE)
-        with self.assertRaises(ValueError):closed_schedule(rows[:-1],expected,SCHEDULE)
-        with self.assertRaises(ValueError):closed_schedule(rows+[rows[-1]],expected,SCHEDULE)
+
+
 
 
 if __name__=='__main__':unittest.main()

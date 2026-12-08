@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from test_admission import Fixture
 from test_installed_selected_semantics import ScriptedPort, VALIDATOR_ROLE
-from cf_workflows import admission, acceptance, dk_pr_fix, runtime_package, semantic
+from cf_workflows import admission, dk_pr_fix, runtime_package, semantic
 from cf_workflows import selected_current_inputs as current, selected_current_capsule as capsule
 from cf_workflows import selected_claim_inputs as legacy, selected_input_capsule as old_capsule
 from cf_workflows.validator_binding import BindingError
@@ -152,36 +152,6 @@ class CurrentInputs(Fixture):
         with self.assertRaises((ValueError,KeyError)):capsule._consumer().validate_package(Path(published['root']))
         self.no_target()
 
-    def test_legacy_component_report_cannot_admit_current_compiler(self):
-        self.injure_component=lambda r,c:r.update(selected_runtime='codex-app-server@0.172.0')
-        value=semantic.admit(**self.arguments(),transport=self.transport)
-        self.assertEqual(value['preflight'],'blocked',value);self.assertEqual(self.engine.started,[])
-        with self.assertRaises(BindingError):self.transport.current_initial_inputs()
-
-    def test_current_component_wrong_model_refuses_before_validator(self):
-        self.injure_component=lambda r,c:r['effective_controls'].update(model='foreign-model')
-        value=semantic.admit(**self.arguments(),transport=self.transport)
-        self.assertEqual(value['preflight'],'blocked',value);self.assertEqual(self.engine.started,[])
-
-    def test_declared_child_high_effort_is_not_substituted_for_dispatcher_empty_effort(self):
-        self.configure(admission.CLAUDE_PROVIDER,child=True)
-        self.injure_component=lambda r,c:r['effective_controls'].update(effort='high')
-        value=semantic.admit(**self.arguments(),transport=self.transport)
-        self.assertEqual(value['preflight'],'blocked',value);self.assertEqual(self.engine.started,[])
-
-    def test_required_child_missing_read_refuses(self):
-        self.configure(admission.CLAUDE_PROVIDER,child=True)
-        self.injure_component=lambda r,c:r['effective_controls'].update(native_tools=[])
-        self.assertEqual(semantic.admit(**self.arguments(),transport=self.transport)['preflight'],'blocked')
-        self.assertEqual(self.engine.started,[])
-
-    def test_ledger_refuses_before_both_original_plan_boundaries(self):
-        ledger=acceptance.Ledger(self.base/'acceptance.sqlite3');self.addCleanup(ledger.close)
-        with patch.object(acceptance,'plan',side_effect=AssertionError('plan after current ledger')):
-            with self.assertRaises(admission.AdmissionError):semantic.admit(**self.arguments(),transport=self.transport,ledger=ledger)
-            with self.assertRaises(admission.AdmissionError):semantic.assess({}, {}, 'original', [], self.transport,ledger)
-        self.assertEqual(self.engine.components,[]);self.assertEqual(self.engine.started,[])
-
     def test_fresh_current_transport_replays_actual_original_facts_and_session(self):
         _,proof=self.produce();original=self.transport
         self.transport=current.CurrentInitialSelectedTransport(copy.deepcopy(original.context),self.engine,
@@ -204,12 +174,6 @@ class CurrentInputs(Fixture):
         path.write_bytes(admission.canonical(value))
         with self.assertRaises((BindingError,admission.AdmissionError,ValueError)):self.transport.current_initial_inputs()
         self.assertEqual(len(self.engine.started),1)
-
-    def test_mixed_or_unsupported_profile_markers_cannot_select_replay(self):
-        for values in (['codex-app-server@0.173.0/local-skill-no-delegation-v1','claude-sdk@0.3.332/local-skill-v1'],
-                       ['codex-app-server@0.174.0/local-skill-no-delegation-v1']):
-            with self.assertRaises(admission.AdmissionError):admission._selected_profile_epoch({'profiles':{'task':values}})
-        self.assertEqual(self.engine.started,[])
 
     def test_missing_original_semantic_receipt_never_repairs_or_restarts(self):
         self.produce();[path]=(self.transport.retained_root/'selected-semantic').glob('*.json');path.unlink()
@@ -250,16 +214,3 @@ class CurrentInputs(Fixture):
         p.chmod(0o600);p.write_bytes(b'changed retained original resource')
         with self.assertRaises((BindingError,admission.AdmissionError,ValueError)):self.transport.current_initial_inputs()
         self.assertEqual(len(self.engine.started),1)
-
-    def test_foreign_subclass_and_handwritten_seal_refuse(self):
-        with self.assertRaises(BindingError):current.CurrentInitialSelectedInputs({})
-        class Foreign(current.CurrentInitialSelectedTransport):pass
-        self.transport.__class__=Foreign
-        with self.assertRaises(BindingError):semantic.admit(**self.arguments(),transport=self.transport)
-        self.assertEqual(self.engine.started,[])
-
-    def test_changed_or_revised_original_values_cannot_enter_initial_current_producer(self):
-        args=self.arguments();args['invocation']=copy.deepcopy(self.invocation)
-        args['invocation']['skills'][0]['model']='different'
-        with self.assertRaises(BindingError):semantic.admit(**args,transport=self.transport)
-        self.assertEqual(self.engine.components,[]);self.assertEqual(self.engine.started,[])

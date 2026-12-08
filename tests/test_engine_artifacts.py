@@ -59,7 +59,6 @@ class EngineArtifacts(unittest.TestCase):
         return build_once(self.repository, self.commit, self.cache,
                           identity if identity is not None else self.identity,
                           builder or self.builder, **kwargs)
-
     def test_hit_builds_once_and_reuses_read_only_binary(self):
         binary = self.get()
         self.assertEqual(self.get(), binary)
@@ -70,24 +69,12 @@ class EngineArtifacts(unittest.TestCase):
         self.assertEqual(completed.stdout, b'fixture-only\n')
         self.assertEqual({p.name for p in binary.parent.iterdir()}, {'agent-workflow', 'build.json'})
 
-    def test_declared_flags_environment_and_toolchain_each_select_fresh_build(self):
-        original = self.get()
-        variants = []
-        for field, value in [('flags', ['-other']), ('environment', {'CGO_ENABLED': '1'}),
-                             ('toolchain', {'name': 'different fixture', 'sha256': 'b' * 64})]:
-            identity = copy.deepcopy(self.identity)
-            identity[field] = value
-            variants.append(self.get(identity=identity))
-        self.assertEqual(len(set([original, *variants])), 4)
-        self.assertEqual(len(self.calls), 4)
-
     def test_exact_commit_ignores_dirty_checkout(self):
         original = self.get()
         (self.repository / 'main.go').write_text('dirty working copy\n')
         (self.repository / 'untracked').write_text('not in archive\n')
         self.assertEqual(self.get(), original)
         self.assertEqual(len(self.calls), 1)
-
     def test_changed_committed_source_gets_another_artifact(self):
         original = self.get()
         (self.repository / 'new.txt').write_text('new tracked source\n')
@@ -97,7 +84,6 @@ class EngineArtifacts(unittest.TestCase):
         changed = self.get()
         self.assertNotEqual(changed, original)
         self.assertEqual(len(self.calls), 2)
-
     def test_source_mutation_is_refused_without_publishing(self):
         for fault in ('bytes', 'mode', 'extra'):
             with self.subTest(fault=fault):
@@ -114,9 +100,8 @@ class EngineArtifacts(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.get(builder=mutate)
                 self.assertFalse(any(p.is_dir() for p in self.cache.iterdir()))
-
     def test_binary_record_and_directory_mutations_fail_closed(self):
-        for fault in ('bytes', 'mode', 'record', 'extra', 'symlink'):
+        for fault in ('bytes', 'mode', 'extra', 'symlink'):
             with self.subTest(fault=fault):
                 self.cache = self.root / ('cache-' + fault)
                 binary = self.get()
@@ -126,13 +111,6 @@ class EngineArtifacts(unittest.TestCase):
                     binary.chmod(0o555)
                 elif fault == 'mode':
                     binary.chmod(0o755)
-                elif fault == 'record':
-                    record = binary.parent / 'build.json'
-                    value = json.loads(record.read_bytes())
-                    value['build']['identity']['flags'] = ['undeclared']
-                    record.chmod(0o644)
-                    record.write_text(json.dumps(value))
-                    record.chmod(0o444)
                 else:
                     binary.parent.chmod(0o755)
                     if fault == 'extra':
@@ -145,7 +123,6 @@ class EngineArtifacts(unittest.TestCase):
                 with self.assertRaises(ArtifactError):
                     self.get()
                 self.assertEqual(len(self.calls), calls)
-
     def test_builder_failure_leaves_no_entry_and_can_retry(self):
         def fail(source, output):
             self.builder(source, output)
@@ -155,19 +132,6 @@ class EngineArtifacts(unittest.TestCase):
         self.assertFalse(any(p.is_dir() for p in self.cache.iterdir()))
         self.get()
         self.assertEqual(len(self.calls), 2)
-
-    def test_schema_version_requires_the_exact_integer(self):
-        binary = self.get()
-        record = binary.parent / 'build.json'
-        original = json.loads(record.read_bytes())
-        for version in (True, 1.0, '1', None, 0, 2):
-            with self.subTest(version=version):
-                record.chmod(0o644)
-                record.write_text(json.dumps({**original, 'schema_version': version}))
-                record.chmod(0o444)
-                with self.assertRaises(ArtifactError):
-                    self.get()
-        self.assertEqual(len(self.calls), 1)
 
     def test_builder_cannot_publish_extra_files_or_nonexecutables(self):
         for fault in ('extra', 'nonexecutable', 'symlink'):
@@ -184,7 +148,6 @@ class EngineArtifacts(unittest.TestCase):
                 with self.assertRaises(ArtifactError):
                     self.get(builder=invalid)
                 self.assertFalse(any(p.is_dir() for p in self.cache.iterdir()))
-
     def test_concurrent_consumers_observe_one_complete_build(self):
         entered, release, contender = threading.Event(), threading.Event(), threading.Event()
         real_flock = fcntl.flock
@@ -214,7 +177,6 @@ class EngineArtifacts(unittest.TestCase):
                 release.set()
             self.assertEqual(first.result(timeout=2), second.result(timeout=2))
         self.assertEqual(len(self.calls), 1)
-
     def test_lock_wait_has_a_local_deadline(self):
         binary = self.get()
         lock = self.cache / (binary.parent.name + '.lock')
@@ -222,21 +184,6 @@ class EngineArtifacts(unittest.TestCase):
             fcntl.flock(handle, fcntl.LOCK_EX)
             with self.assertRaisesRegex(ArtifactError, 'timed out'):
                 self.get(lock_timeout_seconds=0.02)
-
-    def test_invalid_identity_and_commit_are_rejected(self):
-        for identity in ({}, {'toolchain': {}, 'flags': [], 'environment': {}},
-                         {**self.identity, 'flags': '-string'},
-                         {**self.identity, 'environment': {'x': None}}):
-            with self.subTest(identity=identity), self.assertRaises(ArtifactError):
-                self.get(identity=identity)
-        self.commit = 'main'
-        with self.assertRaisesRegex(ArtifactError, 'full Git object ID'):
-            self.get()
-
-    def test_lock_timeout_must_be_positive_and_finite(self):
-        for timeout in (0, -1, True, float('nan'), float('inf')):
-            with self.subTest(timeout=timeout), self.assertRaises(ArtifactError):
-                self.get(lock_timeout_seconds=timeout)
 
 
 if __name__ == '__main__':

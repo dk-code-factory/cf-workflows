@@ -1,7 +1,8 @@
 """Plugin descriptor, declared resource closure, package build comparison and honest inventory status.
 
-Every case checks disposable copies of the plugin root, including read-only
-copies under paths with spaces. The build comparison runs against a scripted
+Filesystem and build checks use disposable copies of the plugin root, including
+read-only copies under paths with spaces. Parser, graph-value and gate-result
+permutations run directly in test_package_rules. The build comparison uses a scripted
 fake toolchain whose unconfigured commands fail; with CF_AGENT_WORKFLOW set to
 a local agent-workflow clone it also builds the real CLI from the pinned,
 unreleased source commit. Its opt-in full-main gate executes real Python helpers
@@ -90,127 +91,8 @@ class Descriptor(unittest.TestCase):
         # Plugin and engine versions are independent bindings.
         self.assertNotEqual(descriptor['version'], descriptor['engine-version'])
 
-    def test_invalid_descriptors_reject(self):
-        cases = {
-            'unknown field': DESCRIPTOR + 'launcher: scripts/run\n',
-            'duplicate key': DESCRIPTOR + 'name: other\n',
-            'version range': DESCRIPTOR.replace('engine-version: 0.2.15', 'engine-version: ^0.2.15'),
-            'v prefix': DESCRIPTOR.replace('engine-version: 0.2.15', 'engine-version: v0.2.15'),
-            'leading zero prerelease': DESCRIPTOR.replace('version: 0.1.1', 'version: 0.1.0-01'),
-            'one host': DESCRIPTOR.replace('[codex, claude]', '[codex]'),
-            'unknown host': DESCRIPTOR.replace('[codex, claude]', '[codex, claude, cursor]'),
-            'duplicate host': DESCRIPTOR.replace('[codex, claude]', '[codex, codex]'),
-            'integer host': DESCRIPTOR.replace('[codex, claude]', '[codex, 1]'),
-            'escaping workflow': DESCRIPTOR.replace('workflow: workflows/main.yml', 'workflow: ../main.yml'),
-            'remote workflow': DESCRIPTOR.replace('workflow: workflows/main.yml', 'workflow: o/r/main.yml@v1'),
-            'skill path': DESCRIPTOR.replace('skills/dk-pr-fix/SKILL.md', 'skills/dk-pr-fix/README.md'),
-            'absolute resource': DESCRIPTOR + '  - /etc/passwd\n',
-            'whole root': DESCRIPTOR + '  - .\n',
-            'expression': DESCRIPTOR + '  - ${{ inputs.x }}\n',
-            'anchor': DESCRIPTOR.replace('name: cf-workflows', 'name: &n cf-workflows'),
-            'tab': DESCRIPTOR.replace('  - LICENSE', '\t- LICENSE'),
-            'extra skill field': DESCRIPTOR.replace('    workflow: workflows/main.yml',
-                                                    '    workflow: workflows/main.yml\n    host: codex'),
-            'schema': DESCRIPTOR.replace('schema-version: 1', 'schema-version: 2'),
-            'root workflow': DESCRIPTOR.replace('workflow: workflows/main.yml', 'workflow: main.yml'),
-            'empty component': DESCRIPTOR.replace('workflow: workflows/main.yml', 'workflow: workflows//main.yml'),
-            'duplicate skill': DESCRIPTOR.replace('resources:', '  - name: dk-pr-fix\n    path: skills/x/SKILL.md\n'
-                                                  '    workflow: workflows/x.yml\nresources:'),
-        }
-        for name, text in cases.items():
-            with self.subTest(name), self.assertRaises(package.PackageError):
-                package.validate_descriptor(package.parse_descriptor(text.encode()))
 
 
-class HostDispatcherDescriptor(unittest.TestCase):
-    def descriptor(self, declaration):
-        return DESCRIPTOR.replace('    workflow: workflows/config.yml\n',
-                                  '    workflow: workflows/config.yml\n' + declaration)
-
-    def test_optional_protocol_one_flow_and_block_dependencies(self):
-        for dependencies in ('      dependencies: [host/library, host/data/settings.json]\n',
-                             '      dependencies:\n        - host/library\n        - host/data/settings.json\n'):
-            text = self.descriptor('    host-dispatcher:\n      protocol-version: 1\n'
-                                   '      entrypoint: host/main.py\n' + dependencies)
-            parsed = package.validate_descriptor(package.parse_descriptor(text.encode()))
-            selected = next(skill for skill in parsed['skills'] if skill['name'] == 'dk-config')
-            self.assertEqual(selected['host-dispatcher'], {
-                'protocol-version': 1, 'entrypoint': 'host/main.py',
-                'dependencies': ['host/library', 'host/data/settings.json']})
-            self.assertTrue(all('host-dispatcher' not in skill for skill in parsed['skills']
-                                if skill['name'] != 'dk-config'))
-        text = self.descriptor('    host-dispatcher:\n      protocol-version: 1\n'
-                               '      entrypoint: host/main.py\n')
-        parsed = package.validate_descriptor(package.parse_descriptor(text.encode()))
-        self.assertNotIn('dependencies', next(skill for skill in parsed['skills']
-                                             if skill['name'] == 'dk-config')['host-dispatcher'])
-
-    def test_shared_builder_four_space_sequences_and_nested_host_mapping(self):
-        # Exact yaml.v3 indentation emitted by the recorded upstream builder.
-        text = b'''schema-version: 1
-name: cf-workflows
-version: 0.1.1
-engine-version: 0.2.15
-hosts:
-    - codex
-    - claude
-skills:
-    - name: dk-config
-      path: skills/dk-config/SKILL.md
-      workflow: workflows/config.yml
-      host-dispatcher:
-        protocol-version: 1
-        entrypoint: host/main.py
-        dependencies:
-            - host/cf_workflows
-resources:
-    - LICENSE
-'''
-        descriptor = package.validate_descriptor(package.parse_descriptor(text))
-        self.assertEqual(descriptor['skills'][0]['host-dispatcher'], {
-            'protocol-version': 1, 'entrypoint': 'host/main.py', 'dependencies': ['host/cf_workflows']})
-        self.assertEqual(descriptor['hosts'], ['codex', 'claude'])
-        self.assertEqual(descriptor['resources'], ['LICENSE'])
-        for altered in (text.replace(b'    - claude', b'  - claude'),
-                        text.replace(b'            - host/cf_workflows', b'          - host/cf_workflows')):
-            with self.subTest(altered=altered), self.assertRaises(package.PackageError):
-                package.parse_descriptor(altered)
-
-    def test_invalid_protocol_declarations_reject(self):
-        valid = {'protocol-version': 1, 'entrypoint': 'host/main.py', 'dependencies': ['host/library']}
-        cases = {
-            'protocol': {**valid, 'protocol-version': 2},
-            'bool protocol': {**valid, 'protocol-version': True},
-            'missing protocol': {'entrypoint': 'host/main.py'},
-            'missing entry': {'protocol-version': 1},
-            'unknown field': {**valid, 'command': 'python3'},
-            'invented module root': {**valid, 'module-root': 'host'},
-            'absolute entry': {**valid, 'entrypoint': '/host/main.py'},
-            'alias entry': {**valid, 'entrypoint': './host/main.py'},
-            'empty component': {**valid, 'entrypoint': 'host//main.py'},
-            'traversal': {**valid, 'dependencies': ['host/../library']},
-            'expression': {**valid, 'entrypoint': '${{ inputs.path }}.py'},
-            'shell entry': {**valid, 'entrypoint': 'host/main.sh'},
-            'root dependency': {**valid, 'dependencies': ['.']},
-            'descriptor dependency': {**valid, 'dependencies': ['plugin.yaml']},
-            'duplicate entry': {**valid, 'dependencies': ['host/main.py']},
-            'duplicate dependency': {**valid, 'dependencies': ['host/library', 'host/library']},
-            'mapping dependencies': {**valid, 'dependencies': {'host/library': True}},
-            'numeric dependency': {**valid, 'dependencies': [1]},
-        }
-        for name, value in cases.items():
-            with self.subTest(name), self.assertRaises(package.PackageError):
-                descriptor = package.parse_descriptor(DESCRIPTOR.encode())
-                descriptor['skills'][0]['host-dispatcher'] = value
-                package.validate_descriptor(descriptor)
-
-    def test_duplicate_nested_fields_reject(self):
-        for declaration in ('    host-dispatcher:\n      protocol-version: 1\n      protocol-version: 1\n'
-                            '      entrypoint: host/main.py\n',
-                            '    host-dispatcher:\n      protocol-version: 1\n      entrypoint: host/main.py\n'
-                            '    host-dispatcher:\n      protocol-version: 1\n      entrypoint: host/main.py\n'):
-            with self.subTest(declaration), self.assertRaises(package.PackageError):
-                package.parse_descriptor(self.descriptor(declaration).encode())
 
 
 class HostDispatcherClosure(unittest.TestCase):
@@ -375,32 +257,15 @@ class Closure(unittest.TestCase):
             text = (root / 'skills/dk-pr-fix/SKILL.md').read_text().replace('name: dk-pr-fix', 'name: dk-pr-review')
             (root / 'skills/dk-pr-fix/SKILL.md').write_text(text)
 
-        def remote(root):
-            text = (root / 'workflows/main.yml').read_text().replace('uses: workflows/cycle.yml', 'uses: o/r/x.yml@v1')
-            (root / 'workflows/main.yml').write_text(text)
 
-        def escaping(root):
-            text = (root / 'workflows/helper.yml').read_text().replace('- helpers/', '- ../helpers/')
-            (root / 'workflows/helper.yml').write_text(text)
 
         def cycle(root):
             text = (root / 'workflows/cycle.yml').read_text().replace('uses: workflows/stage.yml',
                                                                       'uses: workflows/main.yml')
             (root / 'workflows/cycle.yml').write_text(text)
 
-        def native_agent(root):
-            text = (root / 'workflows/native.yml').read_text().replace('agents/leaf.yaml', 'agents/leaf.toml')
-            (root / 'workflows/native.yml').write_text(text)
 
-        def flow_files(root):
-            text = (root / 'workflows/ci-poll.yml').read_text().replace(
-                '      files:\n      - helpers/\n      - agents/\n', '      files: [helpers/, agents/, helpers/absent.py]\n')
-            (root / 'workflows/ci-poll.yml').write_text(text)
 
-        def flow_definitions(root):
-            text = (root / 'workflows/native.yml').read_text().replace(
-                'definitions:\n', 'definitions: {leaf: agents/absent.yaml}\n          x-definitions:\n')
-            (root / 'workflows/native.yml').write_text(text)
 
         def not_reusable(root):
             text = (root / 'workflows/helper.yml').read_text().replace('  workflow_call:', '  workflow_dispatch:')
@@ -421,12 +286,7 @@ class Closure(unittest.TestCase):
             (root / 'workflows/helper.yml').mkdir()
             (root / 'workflows/helper.yml/x').write_text('x')
 
-        def invalid_utf8(root):
-            (root / 'skills/dk-pr-fix/SKILL.md').write_bytes(b'---\nname: dk-pr-fix\ndescription: \xff\n---\nx\n')
 
-        def invalid_workflow_utf8(root):
-            with (root / 'workflows/helper.yml').open('ab') as stream:
-                stream.write(b'# \xff\n')
 
         def commented_files(root):
             text = (root / 'workflows/ci-poll.yml').read_text().replace(
@@ -449,15 +309,13 @@ class Closure(unittest.TestCase):
             text = (root / 'plugin.yaml').read_text().replace('  - LICENSE', '  - LICENSE\n  - extra')
             (root / 'plugin.yaml').write_text(text)
 
-        cases = {'flow files': (flow_files, 'files must be a block list'),
-                 'flow definitions': (flow_definitions, 'definitions must be a block list'),
-                 'not reusable': (not_reusable, 'workflows/helper.yml: a called plugin workflow requires'),
+        # Filesystem/source wiring stays here; parser/reference value permutations
+        # run directly in test_package_rules.SkillAndGraphRules.
+        cases = {'not reusable': (not_reusable, 'workflows/helper.yml: a called plugin workflow requires'),
                  'not reusable but bound first': (first_binding,
                                                   'workflows/helper.yml: a called plugin workflow requires'),
                  'skill directory': (skill_directory, 'SKILL.md: requires a regular file'),
                  'workflow directory': (workflow_directory, 'helper.yml: requires a regular file'),
-                 'invalid UTF-8 skill': (invalid_utf8, 'SKILL.md: must be UTF-8'),
-                 'invalid UTF-8 workflow': (invalid_workflow_utf8, 'helper.yml: must be UTF-8'),
                  'normalization collision': (normalization, 'normalizing hosts'),
                  'helper after a comment': (commented_files, 'helpers/absent.py'),
                  'agent after a comment': (commented_definitions, 'agents/absent.yaml'),
@@ -466,9 +324,7 @@ class Closure(unittest.TestCase):
                  'missing resource': (missing, 'request.example.json'), 'symlink': (link, 'skills/dk-pr-fix/SKILL.md'),
                  'hand-maintained manifest': (manifest, '.codex-plugin'), 'case collision': (collision, 'license'),
                  'bytecode': (bytecode, 'workflows/helpers/__pycache__'),
-                 'skill name': (mismatch, 'skills/dk-pr-fix/SKILL.md'), 'remote reference': (remote, 'workflows/main.yml'),
-                 'helper traversal': (escaping, 'workflows/helper.yml'), 'native agent': (native_agent, 'leaf.toml'),
-                 'cycle': (cycle, 'dependency cycle')}
+                 'skill name': (mismatch, 'skills/dk-pr-fix/SKILL.md'), 'cycle': (cycle, 'dependency cycle')}
         for name, (change, path) in cases.items():
             with self.subTest(name):
                 root = copy_root(self.base / name)
@@ -479,8 +335,6 @@ class Closure(unittest.TestCase):
                 with self.assertRaises(package.PackageError) as raised:
                     package.check(root)
                 self.assertIn(path, str(raised.exception))
-                if name == 'flow files':
-                    self.assertRegex(str(raised.exception), r'^workflows/ci-poll\.yml:[0-9]+: ')
 
     def test_a_comment_between_on_and_workflow_call_keeps_a_workflow_reusable(self):
         root = copy_root(self.base / 'root')
@@ -551,41 +405,6 @@ def policy_report_cases():
     return cases
 
 
-class PolicyFixtureEvidence(unittest.TestCase):
-    def test_recovered_receipts_bind_original_controller_turns_and_business_output(self):
-        evidence = build_check.policy_fixture_evidence(policy_report_cases())
-        self.assertEqual([item['case'] for item in evidence], list(build_check.POLICY_CASES))
-        self.assertTrue(all(item['receipt_verified'] for item in evidence))
-
-    def test_missing_replayed_broader_and_business_only_receipts_reject(self):
-        def change_receipt(cases, field, value):
-            cases[0]['outputs']['explain']['tool_policy'][field] = value
-        mutations = [
-            lambda c: c.pop(0),
-            lambda c: c.append(copy.deepcopy(c[0])),
-            lambda c: c[0].update({'invocation-count': 2}),
-            lambda c: c[0]['invocations'][0].update({'requested-session': 'new-session'}),
-            lambda c: change_receipt(c, 'agent', 'foreign-worker'),
-            lambda c: change_receipt(c, 'invocation_id', 'foreign-message'),
-            lambda c: change_receipt(c, 'task_attempt_id', ''),
-            lambda c: change_receipt(c, 'session_fingerprint', '0' * 64),
-            lambda c: change_receipt(c, 'formatting_tool', False),
-            lambda c: c[0]['outputs']['explain']['tool_policy']['grant'].update({'native_tools': ['Read']}),
-            lambda c: c[0]['outputs']['explain']['tool_policy']['grant'].update(
-                {'profile': 'claude-sdk@0.3.322/native-task-read-only-v1'}),
-            lambda c: c[0]['outputs']['explain'].update({'tool_policy': None}),
-            lambda c: c[0]['outputs']['explain']['structured'].update({'tool_policy': {'grant': 'forged'}}),
-            lambda c: c[0]['outputs'].update({'change': {'structured': {}}}),
-            lambda c: c[0]['outputs']['explain'].update({'schema_repair_count': 1}),
-            lambda c: c[0]['outputs']['explain'].update({'text': '{}'}),
-            lambda c: c[-1].update({'outputs': {'explain': {'tool_policy': {'grant': 'forged'}}}}),
-        ]
-        for index, mutate in enumerate(mutations):
-            with self.subTest(index=index):
-                cases = policy_report_cases()
-                mutate(cases)
-                with self.assertRaises(build_check.BuildCheckError):
-                    build_check.policy_fixture_evidence(cases)
 
 
 # A scripted stand-in for `agent-workflow plugin check|test|build`: it records every
@@ -792,15 +611,11 @@ class PackageBuild(unittest.TestCase):
 
     def test_changed_package_closure_and_guidance_reject(self):
         self.assert_package_faults_reject({
-            'undeclared': ("undeclared ['notes.txt']", 2, 2),
-            'dropped': ("missing ['request.example.json']", 2, 2),
             'altered': ('LICENSE: shipped bytes differ', 2, 2),
-            'guidance': ('drops the developer instructions', 2, 2),
         })
 
     def test_generated_package_descriptor_and_dispatchers_reject(self):
         self.assert_package_faults_reject({
-            'descriptor': ('generated resources differ', 2, 2),
             'dispatcher': ('generated dispatcher record differs', 2, 2),
             'missing dispatcher': ('generated assets missing from the payload:', 2, 2),
         })
@@ -918,169 +733,169 @@ class PackageBuild(unittest.TestCase):
             self.assertEqual(build_check.tree(destination), before)
 
     def test_internal_assessment_gate_must_pass_before_output_is_retained(self):
-        for fault in ('failure', 'timeout'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' assessment output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_assessment_engine.'):
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 2)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' assessment output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_assessment_engine.'):
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
+                return subprocess.CompletedProcess(argv, 0, b'', b'')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 2)
+            self.assertFalse(destination.exists())
 
     def test_internal_configuration_gate_must_pass_before_output_is_retained(self):
-        for fault in ('failure', 'timeout'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' configuration output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_configuration_engine.'):
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 3)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' configuration output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_configuration_engine.'):
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    return subprocess.CompletedProcess(argv, 1, b'', b'internal graph fixture failure')
+                return subprocess.CompletedProcess(argv, 0, b'', b'')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 3)
+            self.assertFalse(destination.exists())
 
     def test_incoming_review_skill_gate_must_pass_before_output_is_retained(self):
-        for fault in ('failure', 'timeout'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' incoming review output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_review_skill_installation.'):
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        return subprocess.CompletedProcess(argv, 1, b'', b'incoming review fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 4)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' incoming review output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_review_skill_installation.'):
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    return subprocess.CompletedProcess(argv, 1, b'', b'incoming review fixture failure')
+                return subprocess.CompletedProcess(argv, 0, b'', b'')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 4)
+            self.assertFalse(destination.exists())
 
     def test_native_plan_gate_must_pass_before_output_is_retained(self):
-        for fault in ('failure', 'timeout'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' captured plan output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_plan_admission_engine.'):
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        return subprocess.CompletedProcess(argv, 1, b'', b'captured plan fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 5)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' captured plan output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_plan_admission_engine.'):
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    return subprocess.CompletedProcess(argv, 1, b'', b'captured plan fixture failure')
+                return subprocess.CompletedProcess(argv, 0, b'', b'')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 5)
+            self.assertFalse(destination.exists())
 
     def test_installed_pure_entry_gate_must_pass_before_output_is_retained(self):
-        for fault in ('failure', 'timeout', 'skipped'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' installed entry output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_installed_dispatch_engine.'):
-                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        if fault == 'skipped':
-                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK (skipped=2)\n')
-                        return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
-                    return subprocess.CompletedProcess(argv, 0, b'', b'')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 6)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' installed entry output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_installed_dispatch_engine.'):
+                    self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    if fault == 'skipped':
+                        return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK (skipped=2)\n')
+                    return subprocess.CompletedProcess(argv, 1, b'', b'installed pure-entry fixture failure')
+                return subprocess.CompletedProcess(argv, 0, b'', b'')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 6)
+            self.assertFalse(destination.exists())
 
     def test_installed_prospective_gate_requires_both_tests_without_skips_before_retaining_output(self):
-        for fault in ('failure', 'timeout', 'skipped', 'missing'):
-            with self.subTest(fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (fault + ' prospective output')
-                real_run = subprocess.run
-                gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_installed_plans_engine.'):
-                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
-                        self.assertEqual(kwargs['timeout'], 180)
-                        if fault == 'timeout':
-                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        evidence = {'failure': b'prospective fixture failed',
-                                    'skipped': b'Ran 2 tests in 0.01s\n\nOK (skipped=1)\n',
-                                    'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
-                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', evidence)
-                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK\n')
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 7)
-                self.assertTrue(gates[-1].startswith('test_installed_plans_engine.'))
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (fault + ' prospective output')
+            real_run = subprocess.run
+            gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_installed_plans_engine.'):
+                    self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                    self.assertEqual(kwargs['timeout'], 180)
+                    if fault == 'timeout':
+                        raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                    evidence = {'failure': b'prospective fixture failed',
+                                'skipped': b'Ran 2 tests in 0.01s\n\nOK (skipped=1)\n',
+                                'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
+                    return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', evidence)
+                return subprocess.CompletedProcess(argv, 0, b'', b'Ran 4 tests in 0.01s\n\nOK\n')
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 7)
+            self.assertTrue(gates[-1].startswith('test_installed_plans_engine.'))
+            self.assertFalse(destination.exists())
 
     def test_installed_session_gate_must_pass_without_skips_before_retaining_output(self):
         self.assert_installed_session_gate_must_pass_without_skips_before_retaining_output(0)
@@ -1089,43 +904,43 @@ class PackageBuild(unittest.TestCase):
         self.assert_installed_session_gate_must_pass_without_skips_before_retaining_output(1)
 
     def assert_installed_session_gate_must_pass_without_skips_before_retaining_output(self, target):
-        for fault in ('failure', 'timeout', 'skipped', 'missing'):
-            with self.subTest(target=target, fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (str(target) + fault + ' installed session output')
-                real_run = subprocess.run
-                gates, sessions = [], []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    gates.append(argv[-1])
-                    if argv[-1].startswith('test_installed_session_engine.'):
-                        self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
-                        self.assertEqual(kwargs['timeout'], 480)
-                        self.assertNotIn(argv[-1], sessions)
-                        sessions.append(argv[-1])
-                        if len(sessions) - 1 == target:
-                            if fault == 'timeout':
-                                raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                            if fault == 'skipped':
-                                return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n')
-                            if fault == 'missing':
-                                return subprocess.CompletedProcess(argv, 0, b'', b'Ran 0 tests in 0.01s\n\nOK\n')
-                            return subprocess.CompletedProcess(argv, 1, b'', b'installed session fixture failure')
-                        return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK\n')
-                    report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
-                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.') else b'')
-                    return subprocess.CompletedProcess(argv, 0, b'', report)
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                     patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(gates), 8 + target)
-                self.assertEqual(len(sessions), target + 1)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(target=target, fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (str(target) + fault + ' installed session output')
+            real_run = subprocess.run
+            gates, sessions = [], []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                gates.append(argv[-1])
+                if argv[-1].startswith('test_installed_session_engine.'):
+                    self.assertEqual(kwargs['env']['CF_PLAN_ENGINE'], str(cli))
+                    self.assertEqual(kwargs['timeout'], 480)
+                    self.assertNotIn(argv[-1], sessions)
+                    sessions.append(argv[-1])
+                    if len(sessions) - 1 == target:
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        if fault == 'skipped':
+                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n')
+                        if fault == 'missing':
+                            return subprocess.CompletedProcess(argv, 0, b'', b'Ran 0 tests in 0.01s\n\nOK\n')
+                        return subprocess.CompletedProcess(argv, 1, b'', b'installed session fixture failure')
+                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0.01s\n\nOK\n')
+                report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                          else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.') else b'')
+                return subprocess.CompletedProcess(argv, 0, b'', report)
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                 patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(gates), 8 + target)
+            self.assertEqual(len(sessions), target + 1)
+            self.assertFalse(destination.exists())
 
     def test_installed_semantic_acceptance_gate_is_required_and_independently_bounded(self):
         self.assert_installed_semantic_gate_is_required_and_independently_bounded(0)
@@ -1137,39 +952,39 @@ class PackageBuild(unittest.TestCase):
         self.assert_installed_semantic_gate_is_required_and_independently_bounded(2)
 
     def assert_installed_semantic_gate_is_required_and_independently_bounded(self, target):
-        for fault in ('failure', 'timeout', 'skipped', 'missing'):
-            with self.subTest(target=target, fault=fault):
-                cli, _ = self.toolchain()
-                destination = self.base / (str(target) + fault + ' installed semantic output')
-                real_run = subprocess.run
-                semantic_gates = []
-                def gate(argv, **kwargs):
-                    if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
-                        return real_run(argv, **kwargs)
-                    self.assertFalse(destination.exists())
-                    if argv[-1].startswith('test_installed_semantic_engine.'):
-                        self.assertEqual(kwargs['timeout'], 480)
-                        self.assertNotIn(argv[-1], semantic_gates)
-                        semantic_gates.append(argv[-1])
-                        if len(semantic_gates) - 1 == target:
-                            if fault == 'timeout':
-                                raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                            report = {'failure': b'synthetic semantic failure',
-                                      'skipped': b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n',
-                                      'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
-                            return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', report)
-                    report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
-                              else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
-                              else b'Ran 1 test in 0.01s\n\nOK\n')
-                    return subprocess.CompletedProcess(argv, 0, b'', report)
-                with self.staged_gate_inputs(), \
-                     patch.object(build_check, 'build_cli', return_value=cli), \
-                        patch.object(build_check.subprocess, 'run', side_effect=gate):
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error):
-                        build_check.main(self.base / 'unused source', output=destination)
-                self.assertEqual(len(semantic_gates), target + 1)
+        fault = 'failure'  # Other outcomes are direct rule tests.
+        with self.subTest(target=target, fault=fault):
+            cli, _ = self.toolchain()
+            destination = self.base / (str(target) + fault + ' installed semantic output')
+            real_run = subprocess.run
+            semantic_gates = []
+            def gate(argv, **kwargs):
+                if argv[:4] != [sys.executable, '-B', '-m', 'unittest']:
+                    return real_run(argv, **kwargs)
                 self.assertFalse(destination.exists())
+                if argv[-1].startswith('test_installed_semantic_engine.'):
+                    self.assertEqual(kwargs['timeout'], 480)
+                    self.assertNotIn(argv[-1], semantic_gates)
+                    semantic_gates.append(argv[-1])
+                    if len(semantic_gates) - 1 == target:
+                        if fault == 'timeout':
+                            raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
+                        report = {'failure': b'synthetic semantic failure',
+                                  'skipped': b'Ran 1 test in 0.01s\n\nOK (skipped=1)\n',
+                                  'missing': b'Ran 0 tests in 0.01s\n\nOK\n'}[fault]
+                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', report)
+                report = (b'Ran 4 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_dispatch_engine.')
+                          else b'Ran 2 tests in 0.01s\n\nOK\n' if argv[-1].startswith('test_installed_plans_engine.')
+                          else b'Ran 1 test in 0.01s\n\nOK\n')
+                return subprocess.CompletedProcess(argv, 0, b'', report)
+            with self.staged_gate_inputs(), \
+                 patch.object(build_check, 'build_cli', return_value=cli), \
+                    patch.object(build_check.subprocess, 'run', side_effect=gate):
+                error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
+                with self.assertRaises(error):
+                    build_check.main(self.base / 'unused source', output=destination)
+            self.assertEqual(len(semantic_gates), target + 1)
+            self.assertFalse(destination.exists())
 
     @unittest.skipUnless(os.environ.get('CF_AGENT_WORKFLOW'),
                          'set CF_AGENT_WORKFLOW to a local agent-workflow clone with the pinned toolchain commit')
@@ -1244,14 +1059,6 @@ class InventoryStatus(unittest.TestCase):
                          'live acceptance: live_provider', 'live acceptance: github_publication',
                          'compatibility', 'acceptance matrix'} <= missing)
 
-    def test_unknown_rows_and_foreign_identities_reject(self):
-        for change in ({'skills': [{'name': 'dk-everything', 'path': 'skills/x/SKILL.md',
-                                    'workflow': 'workflows/main.yml'}]},
-                       {'version': '5.17.0'}, {'name': 'dk-workflows'}):
-            with self.subTest(change):
-                descriptor = {**copy.deepcopy(self.descriptor()), **change}
-                with self.assertRaises(package.PackageError):
-                    package.inventory_status(descriptor)
 
     def test_status_cannot_become_releasable_by_editing_the_descriptor(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -1278,30 +1085,6 @@ class InventoryStatus(unittest.TestCase):
 
 
 class MainGate(unittest.TestCase):
-    def test_report_and_each_host_are_fail_fast_independently_bounded_and_never_skipped(self):
-        from tests import test_installed_main_engine as fixture
-        for target in range(3):
-            for fault in ('failure', 'timeout', 'skipped', 'missing'):
-                calls = []
-                def run(argv, **kwargs):
-                    self.assertEqual(kwargs['timeout'], 60 if not calls else 3780)
-                    calls.append(argv[-1])
-                    if len(calls) - 1 == target:
-                        if fault == 'timeout': raise subprocess.TimeoutExpired(argv, kwargs['timeout'])
-                        message = {'failure': b'failed', 'skipped': b'Ran 1 test in 0s\nOK (skipped=1)\n',
-                                   'missing': b'Ran 0 tests in 0s\nOK\n'}[fault]
-                        return subprocess.CompletedProcess(argv, int(fault == 'failure'), b'', message)
-                    return subprocess.CompletedProcess(argv, 0, b'', b'Ran 1 test in 0s\nOK\n')
-                with tempfile.TemporaryDirectory() as directory, \
-                     patch.object(build_check.subprocess, 'run', side_effect=run), \
-                     patch.object(fixture, 'build_controller', return_value=('/cli', Path(directory) / 'controller')) as build, \
-                     self.subTest(target=target, fault=fault):
-                    (Path(directory) / 'controller.json').write_bytes(b'fresh trusted build receipt')
-                    error = subprocess.TimeoutExpired if fault == 'timeout' else build_check.BuildCheckError
-                    with self.assertRaises(error): build_check.installed_main_gate({}, Path('/engine'), Path(directory), '/cli')
-                    self.assertEqual(len(calls), target + 1)
-                    self.assertEqual(build.call_count, int(target > 0))
-                    if target < 2: self.assertFalse(any('claude_full_default' in call for call in calls))
 
     def test_gate_supplies_fresh_whole_receipt_pin_to_both_host_processes(self):
         from tests import test_installed_main_engine as fixture
@@ -1392,20 +1175,6 @@ print('Ran 1 test in 0s\\nOK', file=sys.stderr)
             self.assertEqual(len(pids), 2); self.assertNotIn(os.getpid(), pids)
             self.assertEqual({path.stem for path in root.glob('*.done')}, {'codex', 'claude'})
 
-    def test_invalid_host_jobs_refuse_before_build_or_any_process(self):
-        from tests import test_installed_main_engine as fixture
-        for value in ('', '0', '3', '02', 'two', None, 2):
-            with patch.object(build_check.subprocess, 'run') as run, \
-                 patch.object(fixture, 'build_controller') as build, \
-                 self.subTest(value=value), self.assertRaisesRegex(build_check.BuildCheckError, 'CF_MAIN_HOST_JOBS'):
-                try:
-                    build_check.installed_main_gate({'CF_MAIN_HOST_JOBS': value}, Path('/engine'), Path('/work'), '/cli')
-                finally:
-                    run.assert_not_called(); build.assert_not_called()
-        with patch.dict(os.environ, {'CF_MAIN_HOST_JOBS': '3'}), patch.object(build_check, 'build_cli') as build:
-            with self.assertRaisesRegex(build_check.BuildCheckError, 'CF_MAIN_HOST_JOBS'):
-                build_check.main(Path('/engine'))
-            build.assert_not_called()
 
     def test_package_entry_forwards_parallel_jobs_to_the_full_gate(self):
         def existing_gates(argv, **kwargs):

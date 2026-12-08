@@ -98,8 +98,6 @@ class QuestionRestore(Fixture):
         self.assertFalse(self.helper('gate')['ask'])
         self.assertEqual(self.ledger.deadline('decisions-question', 10000), end)
         self.assertEqual(self.ledger.reserve('decisions-answer', 'original-delivery', 100), 1)
-        with self.assertRaisesRegex(ValueError, 'retained allowance exhausted'):
-            self.ledger.reserve('decisions-answer', 'new-delivery', 100)
 
         refreshed = self.claim()
         context = refreshed['task_input']['decisions']

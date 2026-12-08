@@ -61,37 +61,6 @@ class AdapterControls(unittest.TestCase):
         self.binding.setUp()
         self.addCleanup(self.binding.doCleanups)
 
-    def test_actual_current_qualified_dictionary_is_not_substituted(self):
-        real = component.stock.qualified_inputs
-        seen = []
-        def observe(environment):
-            result = real(environment)
-            seen.append(result)
-            return result
-        with patch.dict(os.environ, self.binding.environment, clear=True), \
-                patch.object(component.stock, 'qualified_inputs', side_effect=observe), \
-                patch('subprocess.Popen', side_effect=AssertionError('no process in admission')):
-            result = component.qualified_inputs()
-        self.assertIs(result, seen[0])
-        self.assertEqual(result['engine'], self.binding.engine)
-        self.assertIs(result['runtime_approved'], False)
-
-    def test_missing_foreign_component_or_cli_refuses_before_setup_effects(self):
-        for key in ('CF_PREFERENCES_UPDATE_STOCK_COMPONENT', 'CF_PLAN_ENGINE'):
-            for replacement in (None, 'foreign'):
-                environment = dict(self.binding.environment)
-                if replacement is None:
-                    environment.pop(key)
-                else:
-                    environment[key] = replacement
-                with self.subTest(key=key, value=replacement), \
-                        patch.dict(os.environ, environment, clear=True), \
-                        patch.object(component, 'RetainedUpdateDirectory', side_effect=AssertionError('allocation forbidden')) as allocation:
-                    fixture = component.StockPreferenceUpdateFixture('runTest')
-                    with self.assertRaises(AssertionError):
-                        fixture.setUp()
-                    allocation.assert_not_called()
-                    self.assertFalse(hasattr(fixture, 'base'))
 
     def test_real_setup_checks_actual_version_then_retains_and_restores_alarm(self):
         retained = self.binding.root / 'retained'

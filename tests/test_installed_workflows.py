@@ -1,4 +1,8 @@
-"""Scripted engine-port tests; no controller, helper, container or native runs."""
+"""Public source capture, original reservation persistence and recovery wiring.
+
+Preset/report/retained-field permutations are in test_installed_workflow_rules.
+No controller, helper, container or native runtime runs in these integrations.
+"""
 from collections import Counter
 import copy
 import fcntl
@@ -251,17 +255,11 @@ class FeedbackRead(Fixture):
         self.assertEqual({name: value for name, value in before.items() if name.startswith('workflows/')},
                          {name: value for name, value in derived.items() if name.startswith('workflows/')})
         self.assertEqual(derived_package._files(self.install)[0], before)
-
-    def test_success_is_independent_of_false_or_provisional_application_result(self):
-        self.engine.outputs = {'complete': False, 'provisional': True}
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'settled', result)
-        self.assertFalse(result['complete'])
-        self.assertTrue(result['provisional'])
-        self.engine.ready = False
-        result = self.dispatch()
-        self.assertEqual(result['status'], 'blocked', result)
-        self.assertNotIn('complete', result)
+        self.engine.mutate = lambda value: value.update(version=True)
+        refused = self.dispatch()
+        self.assertIn(refused['status'], ('rejected', 'blocked'), refused)
+        self.assertNotIn('complete', refused)
+        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_running_and_failed_roots_never_invent_application_completion(self):
         self.engine.status, self.engine.ready = 'running', False
@@ -284,27 +282,6 @@ class FeedbackRead(Fixture):
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
         self.assertEqual(self.engine.calls['configured'], 1)
-
-    def test_wrong_root_capture_plan_lifecycle_and_untyped_outputs_refuse(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        for mutation in (
-            lambda v: v.update(version=True),
-            lambda v: v.update(plan_identity='7' * 64),
-            lambda v: v['workflow'].update(run_id='8' * 32),
-            lambda v: v['workflow']['package'].update(workflow='workflows/main.yml'),
-            lambda v: v['workflow']['provenance'].update(request_digest='9' * 64),
-            lambda v: v.update(terminal=False),
-            lambda v: v.update(succeeded=False),
-            lambda v: v.update(outputs={}),
-            lambda v: v['outputs'].update(complete='true'),
-            lambda v: v['outputs'].update(provisional=True),
-        ):
-            self.engine.mutate = mutation
-            with self.subTest(mutation=mutation):
-                result = self.dispatch()
-                self.assertIn(result['status'], ('rejected', 'blocked'), result)
-                self.assertNotIn('complete', result)
-        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_reentry_observes_original_capture_without_current_config_or_source_admission(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
@@ -335,8 +312,7 @@ class FeedbackRead(Fixture):
         self.assertIn(result['status'], ('blocked', 'rejected'), result)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_other_routes_options_writes_and_unsupported_runtime_refuse_before_start(self):
-        inputs = self.context['request']['inputs']
+    def test_other_routes_and_unsupported_runtime_refuse_before_start(self):
         for skill in ('dk-pr-fix', 'dk-pr-feedback-address', 'dk-pr-feedback-reply'):
             self.context['skill'] = self.context['scope']['skill'] = skill
             # Address and reply are supported, but this port supplies the read-only package identity.
@@ -344,12 +320,6 @@ class FeedbackRead(Fixture):
             self.assertEqual(self.dispatch()['status'], expected)
             self.assertEqual(self.engine.calls['configured'], 0)
         self.context['skill'] = self.context['scope']['skill'] = installed_workflows.ENTRY
-        inputs['entry_inputs'] = {'options': {'invented': True}}
-        self.assertEqual(self.dispatch()['status'], 'rejected')
-        inputs.pop('entry_inputs')
-        inputs['request']['authorizations'] = {'reply': {'request_id': 'forged'}}
-        self.assertEqual(self.dispatch()['status'], 'rejected')
-        inputs['request']['authorizations'] = {}
         self.deployment['agents']['selected']['provider'] = admission.CLAUDE_PROVIDER
         result = self.dispatch()
         self.assertEqual(result['status'], 'rejected', result)
@@ -424,31 +394,12 @@ class FeedbackRead(Fixture):
             with self.assertRaisesRegex(recovery.RecoveryError, 'stop installed dispatcher'):
                 recovery.backup(self.state, backup, install=self.install)
         saved = derived_package.read(path)
-        mutations = (
-            lambda v: v.update(schema_version=True),
-            lambda v: v.update(schema_version='1'),
-            lambda v: v.update(schema_version=2),
-            lambda v: v.update(kind='installed_session_request'),
-            lambda v: v.pop('kind'),
-            lambda v: (v.pop('kind'), v.update(version=v.pop('schema_version'))),
-            lambda v: v.update(unexpected=True),
-            lambda v: v.update(attempted=1),
-            lambda v: v['binding'].update(request_inputs_digest='wrong'),
-            lambda v: v['binding']['pure'].update(inputs_digest='a' * 64),
-            lambda v: v['binding']['pure'].update(request_digest='a' * 64),
-            lambda v: v['binding']['identity'].update(version='99.0.0'),
-            lambda v: v['configured'].update(selected_role='replacement'),
-            lambda v: v['workflow']['intent'].update(derived_root='/outside/captured/tree'),
-            lambda v: v['binding'].update(unexpected=True),
-        )
-        for mutate in mutations:
-            changed = copy.deepcopy(saved)
-            mutate(changed)
-            derived_package.write(path, changed)
-            with self.subTest(mutate=mutate), self.assertRaises(recovery.RecoveryError):
-                recovery.audit(self.state / 'cf-workflows')
-            with self.subTest(mutate=mutate):
-                self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
+        changed = copy.deepcopy(saved)
+        changed['schema_version'] = True
+        derived_package.write(path, changed)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.audit(self.state / 'cf-workflows')
+        self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
         derived_package.write(path, saved)
         staging = path.parent / '.pending-abandoned'
         staging.write_bytes(b'incomplete workflow reservation')

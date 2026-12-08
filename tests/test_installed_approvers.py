@@ -1,4 +1,7 @@
-"""Original public approver selection; engine selection ports are scripted."""
+"""Original approver request capture, helper execution and recovery wiring.
+
+Field/preset/result permutations are in test_installed_approver_rules.
+"""
 from collections import Counter
 import copy
 import os
@@ -73,13 +76,10 @@ class PublicApprovers(ApproversFixture):
         self.assertEqual(document['pr'], self.request['pr'].lower())
         self.assertEqual(self.dispatch(), result)
         self.assertEqual(self.engine.calls['start'], 1)
+        self.engine.outputs['selection']['head'] = 'b' * 40
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_explicit_empty_override_stays_empty_and_discovery_is_distinct(self):
-        self.context['request']['inputs']['entry_inputs']['override'] = {'reviewers': [], 'team_reviewers': []}
-        self.engine.outputs['selection'].update(reviewers=[], team_reviewers=[])
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        [workflow] = self.engine.started
-        self.assertEqual(workflow['intent']['inputs']['override'], {'reviewers': [], 'team_reviewers': []})
 
     def test_discovery_does_not_fabricate_an_override_or_request_reviews(self):
         self.context['request']['inputs']['entry_inputs'].pop('override')
@@ -90,23 +90,6 @@ class PublicApprovers(ApproversFixture):
         self.assertEqual(workflow['intent']['inputs']['override'], {})
         self.assertFalse(result['selection']['requested'])
 
-    def test_default_missing_head_foreign_options_controls_or_authority_refuse(self):
-        original = copy.deepcopy(self.context['request']['inputs'])
-        for mutation in ('head', 'override', 'controls', 'options', 'authorization'):
-            self.context['request']['inputs'] = copy.deepcopy(original)
-            inputs = self.context['request']['inputs']
-            if mutation == 'head':
-                inputs['entry_inputs'].pop('head')
-            elif mutation == 'override':
-                inputs['entry_inputs']['override'] = {'reviewers': ['@not-a-login'], 'team_reviewers': []}
-            elif mutation in ('controls', 'options'):
-                inputs['entry_inputs'][mutation] = {'model': 'ignored'}
-            else:
-                inputs['request']['authorizations'] = {'request_review': {
-                    'request_id': 'foreign', 'instruction': 'Request reviews.', 'source': 'chat:2'}}
-            with self.subTest(mutation=mutation):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.assertEqual(self.engine.calls['start'], 0)
 
     def test_lost_start_and_restore_use_original_before_current_definition(self):
         self.engine.raise_start = True
@@ -124,17 +107,6 @@ class PublicApprovers(ApproversFixture):
             self.assertEqual(self.default_dispatch()['status'], 'complete')
         self.assertEqual(self.engine.started, [original])
 
-    def test_foreign_selection_identity_or_authority_never_becomes_result(self):
-        self.assertEqual(self.dispatch()['status'], 'complete')
-        original = copy.deepcopy(self.engine.outputs)
-        for key, value in (('head', 'b' * 40), ('pr', 'https://github.com/foreign/repo/pull/8'),
-                           ('requested', True), ('authority', 'request_review'),
-                           ('reviewers', ['ReplacementUser']), ('complete', 1), ('source', 'automatic')):
-            self.engine.outputs = copy.deepcopy(original)
-            self.engine.outputs['selection'][key] = value
-            with self.subTest(key=key):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_public_explicit_override_runs_actual_helper_procedure_without_identity_reads_or_native(self):
         import dk_pr_fix  # noqa: F401 (loads the installed helper entrypoint)

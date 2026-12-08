@@ -68,13 +68,8 @@ class RepositoryIssueLifecycle(Fixture):
                 self.invoke('publication_list',{'kind':'ordinary'})
         self.assertEqual(self.invoke('publication_list',{'kind':'ordinary'},phase='reconcile')['outcome'],'no_effect')
         self.assertEqual(self.invoke('publication_list',{'kind':'ordinary'})['result']['output'],{'items':[]})
-        for operation,payload in [('publication_list',{'kind':'all'}),('publication_prepare',{}),
-                ('publication_execute',{}),('publication_record',{}),('publication_recover',{}),
-                ('claim',{'task':self.task_id,'publication':'invented'})]:
-            for phase in ('bindings','execute','validate_checkpoint','reconcile'):
-                with self.subTest(operation=operation,phase=phase),patch.object(action,'Ledger',
-                        side_effect=AssertionError('write reached repository issue Ledger')):
-                    with self.assertRaises(ValueError):self.invoke(operation,payload,phase=phase)
+        # Operation/phase rejection permutations run against the real guard in
+        # test_repository_issue_lifecycle_rules without rebuilding this lifecycle.
         (self.root/'.github/issue_template.md').write_text('Changed original template\n')
         with self.assertRaisesRegex(ValueError,'local drafting inputs changed'):
             self.invoke('publication_list',{'kind':'ordinary'},key='fresh-after-change')

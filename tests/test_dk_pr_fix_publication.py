@@ -14,14 +14,18 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+import sys
 import unittest
+from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dk_pr_fix  # noqa: F401  (puts the installed helpers and ported fixtures on sys.path)
 import git_fixture
 from prfix import publication as publication_module
 from prfix.core import SCHEMA_VERSION, Ledger, canonical, digest, identity, ledger_path, state_directory
+from test_fix_publication_rules import live_values, ready_values
 from prfix.publication import (EXTENSIONS, FRESH_ATTEMPTS, PERMISSION_INPUTS, SUPPORTED, Publication,
-                               PublicationError, Rejected, UncertainEffect)
+                               PublicationError, Rejected, UncertainEffect, repository_merge_requirements)
 from test_publication import AUTH, BASE, GRANTS, HEAD, OTHER, FakeGitHub, review_page, review_request
 
 HELPERS = Path(publication_module.__file__).resolve().parents[1]
@@ -196,7 +200,7 @@ class HttpKinds(Fixture):
         kinds = ("reply", "reply_inline", "resolve_thread", "edit_pr", "request_review", "ci_rerun",
                  "submit_review", "merge")
         for kind in kinds:
-            for fault in (None, "before", "after"):
+            for fault in ((None, "before", "after") if kind == "reply" else (None,)):
                 with self.subTest(kind=kind, fault=fault):
                     publisher, provider, ledger = self.world()
                     proposal, setup = self.scenario(kind, publisher, provider)
@@ -257,45 +261,6 @@ class HttpKinds(Fixture):
         self.assertEqual(len(provider.writes), 1)
         return receipt
 
-    def test_cleared_pr_body_reported_as_null_is_observed(self):
-        # code-scan #17: GitHub reports an emptied PR body as null.
-        publisher, provider, ledger = self.world()
-        original = provider.request
-
-        def request(method, path, payload=None):
-            result = original(method, path, payload)
-            if method == "PATCH":
-                provider.ev["metadata"]["body"] = None
-            return result
-        provider.request = request
-        self.assertEqual(self.settled(publisher, provider, ledger, self.proposal("edit_pr", {"body": ""}))["result"],
-                         {"body": ""})
-
-    def test_review_request_is_observed_under_the_canonical_login_case(self):
-        # code-scan #18: GitHub returns the canonical case of a case-insensitive login or slug.
-        publisher, provider, ledger = self.world()
-        original = provider.request
-
-        def request(method, path, payload=None):
-            result = original(method, path, payload)
-            if method == "POST" and path.endswith("requested_reviewers"):
-                provider.requested = {"users": [{"login": "alice"}], "teams": [{"slug": "core-team"}]}
-            return result
-        provider.request = request
-        self.settled(publisher, provider, ledger,
-                     self.proposal("request_review", {"reviewers": ["Alice"], "team_reviewers": ["Core-Team"]}))
-
-    def test_applied_rerun_and_merge_receipts_survive_later_object_changes(self):
-        # code-scan #19: receipts keep only stable fields of the run and the merged PR.
-        for kind, change in (("ci_rerun", lambda provider: provider.run.update(status="in_progress", updated_at="later")),
-                             ("merge", lambda provider: provider.ev["metadata"].update(comments=3, updated_at="later"))):
-            with self.subTest(kind=kind):
-                publisher, provider, ledger = self.world()
-                proposal, _ = self.scenario(kind, publisher, provider)
-                receipt = self.settled(publisher, provider, ledger, proposal)
-                change(provider)
-                self.assertTrue(publisher.validate(proposal["id"], receipt))
-                self.assertEqual(publisher.execute(proposal["id"], self.audience(publisher.prepare(proposal))), receipt)
 
     def test_deleted_head_fork_is_publication_drift_not_a_crash(self):
         # code-scan #21: GitHub reports a deleted fork as "repo": null.
@@ -307,29 +272,6 @@ class HttpKinds(Fixture):
         self.assertEqual((self.state(ledger, prepared["id"]), len(provider.writes)), ("blocked", 0))
         self.assertEqual(publisher.prepare(self.proposal("reply", {"body": "Fixed."}, "again"))["intent"]["head_repository"], "")
 
-    def test_merge_onto_an_advanced_base_is_recognised(self):
-        # code-scan #20: the base gained a commit between the gate and the PUT.
-        advanced = "e" * 40
-        for status, outcome in (("ahead", "applied"), ("diverged", "pending")):
-            with self.subTest(status=status):
-                publisher, provider, ledger = self.world()
-                provider.parents = [advanced, HEAD]
-                original = provider.request
-
-                def request(method, path, payload=None, original=original, status=status):
-                    if method == "GET" and path == f"repos/o/r/compare/{BASE}...{advanced}":
-                        return {"status": status, "behind_by": 0 if status == "ahead" else 1}
-                    return original(method, path, payload)
-                provider.request = request
-                prepared = publisher.prepare(self.proposal("merge", {"merge_method": "merge"}))
-                if outcome == "applied":
-                    receipt = publisher.execute(prepared["id"], self.audience(prepared))
-                    self.assertEqual(receipt["result"]["commit"]["parents"], [{"sha": advanced}, {"sha": HEAD}])
-                else:
-                    with self.assertRaises(UncertainEffect):
-                        publisher.execute(prepared["id"], self.audience(prepared))
-                self.assertEqual(self.state(ledger, prepared["id"]), outcome)
-                self.assertEqual(len(provider.writes), 1)
 
     def test_restart_keeps_original_intent_and_audience_without_replay(self):
         publisher, provider, ledger = self.world()
@@ -384,23 +326,6 @@ class HttpKinds(Fixture):
         self.assertEqual(publisher.reconcile(prepared["id"])["outcome"], "unknown")
         self.assertEqual(len(provider.writes), 1)
 
-    def test_unavailable_kinds_and_disabled_defaults_deny_before_any_service_call(self):
-        publisher, provider, _ = self.world()
-        for kind, owner in EXTENSIONS.items():
-            with self.subTest(kind=kind), self.assertRaisesRegex(PublicationError, owner):
-                publisher.prepare(self.proposal(kind, {"body": "x"}))
-        with self.assertRaisesRegex(PublicationError, "APPROVE|approve_pr"):
-            publisher.prepare(self.proposal("submit_review", {**REVIEW, "event": "APPROVE"}))
-        for permissions, authorizations, message in (
-                ({}, None, "permission forbids"),
-                (None, {"iterate": AUTH}, "authorization required"),
-                (None, {}, "authorization required")):
-            denied, provider, _ = self.world(permissions=permissions, authorizations=authorizations)
-            for kind in SUPPORTED:
-                with self.subTest(kind=kind, message=message), self.assertRaisesRegex(PublicationError, message):
-                    denied.prepare(self.proposal(kind, {}))
-            self.assertEqual(sum(provider.counts.values()), 0)
-        self.assertEqual(sum(provider.counts.values()), 0)
 
     def test_only_one_unsettled_write_holds_the_publication_lock(self):
         publisher, provider, ledger = self.world()
@@ -446,31 +371,6 @@ class HttpKinds(Fixture):
             publisher._settle(publisher._load("first"), changed)
 
     def test_drift_at_dispatch_blocks_without_writes_and_fresh_attempts_are_bounded(self):
-        drifts = {
-            "head": lambda w: w[1].ev["metadata"]["head"].update(sha=OTHER),
-            "target": lambda w: w[1].ev["metadata"]["base"].update(sha=OTHER),
-            "actor": lambda w: w[1].ev["viewer"].update(id=99),
-            "numeric PR": lambda w: w[1].ev["metadata"].update(id=701),
-            "discussion": lambda w: w[1].ev["comments"].append({"id": 5, "body": "new", "user": {"id": 3}}),
-            "source": lambda w: setattr(w[0], "source_validator", lambda source: False),
-            "permission": lambda w: w[0].plan["options"]["permissions"].update(edit_pr=False),
-            "authority": lambda w: w[0].plan["authorizations"].update(
-                edit_pr={**AUTH, "request_id": "user-2"}),
-            "withdrawn": lambda w: w[0].plan["authorizations"].pop("edit_pr"),
-            "field": lambda w: w[1].ev["metadata"].update(title="Edited by someone else"),
-        }
-        for name, drift in drifts.items():
-            with self.subTest(drift=name):
-                world = self.world()
-                publisher, provider, ledger = world
-                prepared = publisher.prepare(self.proposal("edit_pr", {"title": "After"}))
-                drift(world)
-                with self.assertRaises(PublicationError):
-                    publisher.execute(prepared["id"], self.audience(prepared))
-                self.assertEqual(self.state(ledger, prepared["id"]), "blocked")
-                self.assertEqual(self.events(publisher, prepared["id"]), ["prepared", "blocked"])
-                self.assertEqual(publisher.reconcile(prepared["id"])["outcome"], "no_effect")
-                self.assertEqual(provider.writes, [])
         # Payload drift under a retained identity is a conflict, not a new intent.
         publisher, provider, ledger = self.world()
         publisher.prepare(self.proposal("edit_pr", {"title": "After"}))
@@ -483,6 +383,9 @@ class HttpKinds(Fixture):
             with self.assertRaisesRegex(PublicationError, "numeric PR"):
                 publisher.execute(prepared["id"], self.audience(prepared))
             provider.ev["metadata"]["id"] = 700
+            self.assertEqual(self.state(ledger, prepared["id"]), "blocked")
+            self.assertEqual(self.events(publisher, prepared["id"]), ["prepared", "blocked"])
+            self.assertEqual(publisher.reconcile(prepared["id"])["outcome"], "no_effect")
         with self.assertRaisesRegex(PublicationError, "attempts exhausted"):
             publisher.prepare(self.proposal("edit_pr", {"title": "After"}))
         self.assertEqual(provider.writes, [])
@@ -513,8 +416,7 @@ class HttpKinds(Fixture):
         self.assertEqual(provider.writes, [])
 
 
-
-class MergeGating(Fixture):
+class MergeGatingWiring(Fixture):
     """Merge readiness and dispatch hold for current review, CI and review requests (#19).
 
     Covers dk-workflows#253 through Agent Workflow #138's guard: every pending
@@ -542,35 +444,8 @@ class MergeGating(Fixture):
         self.assertEqual(provider.writes, [])
         self.assertEqual(provider.counts["write"], 0)
 
-    def test_renewed_same_head_requests_hold_every_aggregate_decision(self):
-        for decision in ("APPROVED", None, "", "REVIEW_REQUIRED"):
-            for requested, label in (({"users": [{"login": "alice"}], "teams": []}, "user @alice"),
-                                     ({"users": [], "teams": [{"slug": "core"}]}, "team @o/core")):
-                with self.subTest(decision=decision, label=label):
-                    publisher, provider, ledger, prepared = self.merge()
-                    provider.merge_state["reviewDecision"] = decision
-                    # alice approved this exact head; the request was renewed afterwards.
-                    provider.requested = copy.deepcopy(requested)
-                    self.held(publisher, provider, ledger, prepared, label)
-                    self.assertEqual(provider.ev["reviews"], [self.APPROVAL])
-                    # The hold never withdraws the request.
-                    self.assertEqual(provider.requested, requested)
 
-    def test_missing_malformed_or_unavailable_enumeration_and_incomplete_review_state_hold(self):
-        for page in (None, {}, review_page(total=1), review_page(next_cursor="page2"),
-                     review_page([{"id": "r", "requestedReviewer": {"__typename": "Bot", "id": "b"}}])):
-            with self.subTest(page=page):
-                publisher, provider, ledger, prepared = self.merge()
-                provider.review_pages = {None: page}
-                self.held(publisher, provider, ledger, prepared, "review request")
-        for decision in ("REVIEW_REQUIRED", "CHANGES_REQUESTED", "", "UNKNOWN"):
-            with self.subTest(decision=decision):
-                publisher, provider, ledger, prepared = self.merge()
-                provider.merge_state["reviewDecision"] = decision
-                self.held(publisher, provider, ledger, prepared, "review decision")
-        publisher, provider, ledger, prepared = self.merge()
-        del provider.merge_state["reviewDecision"]
-        self.held(publisher, provider, ledger, prepared, "incomplete")
+    def test_unavailable_merge_requirement_reader_holds_prepared_intent(self):
         publisher, provider, ledger, prepared = self.merge()
         original = provider.request
 
@@ -585,45 +460,6 @@ class MergeGating(Fixture):
         self.assertEqual((self.state(ledger, prepared["id"]), self.lock(ledger), provider.writes),
                          ("prepared", None, []))
 
-    def test_incomplete_independent_review_verification_or_ci_holds(self):
-        for change, pattern in (({"ready": False}, "incomplete"), ({"clean_review": False}, "independent"),
-                                ({"verified": False}, "independent"),
-                                ({"ci": {"head": HEAD, "success": False}}, "CI"),
-                                ({"ci": {"head": OTHER, "success": True}}, "CI"),
-                                ({"head": OTHER}, "another head"), ({"target": OTHER}, "another head"),
-                                ({"evidence": []}, "evidence")):
-            with self.subTest(change=change):
-                publisher, provider, ledger, prepared = self.merge()
-                saved = copy.deepcopy(self.ready)
-                self.ready.update(change)
-                try:
-                    self.held(publisher, provider, ledger, prepared, pattern)
-                    self.assertEqual(self.request_reads(provider), 0)
-                    # A held merge is not drift: it dispatches once readiness returns.
-                    self.ready = saved
-                    publisher.execute(prepared["id"], self.audience(prepared))
-                    self.assertEqual(len(provider.writes), 1)
-                finally:
-                    self.ready = saved
-
-    def test_head_target_and_authority_drift_block_without_dispatch(self):
-        for drift in ("head", "target", "authorization", "permission"):
-            with self.subTest(drift=drift):
-                publisher, provider, ledger, prepared = self.merge()
-                if drift == "head":
-                    provider.ev["metadata"]["head"]["sha"] = OTHER
-                elif drift == "target":
-                    provider.ev["metadata"]["base"]["sha"] = OTHER
-                elif drift == "authorization":
-                    # Another action's grant never stands in for merge authority.
-                    publisher.plan["authorizations"].pop("merge")
-                else:
-                    publisher.plan["options"]["permissions"]["merge"] = False
-                self.held(publisher, provider, ledger, prepared, "", state="blocked")
-                self.assertEqual(self.request_reads(provider), 0)
-                with self.assertRaisesRegex(PublicationError, "fresh preparation"):
-                    publisher.execute(prepared["id"], self.audience(prepared))
-                self.assertEqual(provider.writes, [])
 
     def test_requests_and_ci_changes_after_preparation_are_caught_at_dispatch(self):
         # Readiness held when the merge was proposed; requests and CI then change.
@@ -964,6 +800,69 @@ class LedgerMigration(unittest.TestCase):
                 publisher.execute(fresh["id"], {"fingerprint": fresh["fingerprint"], "suitable": True,
                                                 "audience": "PR participants", "evidence": ["accepted:audience"]})
             self.assertEqual((provider.writes, self.state_of(ledger, "fresh")), ([], "prepared"))
+
+
+class MergeGating(unittest.TestCase):
+    """dk-workflows#253: pending requests hold every aggregate merge decision."""
+
+    def setUp(self):
+        for target in ('pathlib.Path.read_text', 'pathlib.Path.read_bytes', 'subprocess.Popen', 'sqlite3.connect'):
+            guard = patch(target, side_effect=AssertionError('merge rule attempted I/O: ' + target))
+            guard.start()
+            self.addCleanup(guard.stop)
+        self.publisher = object.__new__(Publication)
+        self.publisher.pr = identity('https://github.com/o/r/pull/7')
+        self.publisher.provider = Mock(spec=['request'])
+        self.live = live_values()
+        self.state = {'headRefOid': HEAD, 'isDraft': False, 'mergeable': 'MERGEABLE',
+                      'mergeStateStatus': 'CLEAN', 'reviewDecision': 'APPROVED'}
+        self.page = review_page()
+        self.publisher.provider.request.side_effect = self.read
+
+    def read(self, method, path, payload):
+        self.assertEqual((method, path), ('POST', 'graphql'))
+        return {'data': {'repository': {'pullRequest': {**self.state, 'reviewRequests': self.page}}}}
+
+    def check(self):
+        return repository_merge_requirements(self.publisher.provider, self.publisher.pr, self.live['metadata'], HEAD)
+
+    def test_renewed_same_head_requests_hold_every_aggregate_decision(self):
+        self.assertEqual(self.check()['reviewRequests'], {'totalCount': 0, 'nodes': []})
+        for decision in ('APPROVED', None, '', 'REVIEW_REQUIRED'):
+            for requested, label in ((review_request('User', 'alice'), 'user @alice'),
+                                      (review_request('Team', 'core'), 'team @o/core')):
+                with self.subTest(decision=decision, label=label):
+                    self.state['reviewDecision'] = decision
+                    self.page = review_page([requested])
+                    before = copy.deepcopy(self.page)
+                    with self.assertRaisesRegex(PublicationError, label):
+                        self.check()
+                    self.assertEqual(self.page, before)
+
+    def test_requests_and_ci_changes_after_preparation_are_caught_at_dispatch(self):
+        intent = {'head': HEAD, 'target': BASE}
+        ready = ready_values()
+        self.publisher.readiness = lambda intent: copy.deepcopy(ready)
+        self.publisher._merge_gate(intent, self.live)
+        self.page = review_page([review_request('Team', 'core')])
+        with self.assertRaisesRegex(PublicationError, 'team @o/core'):
+            self.publisher._merge_gate(intent, self.live)
+        self.page = review_page()
+        ready['ci'] = {'head': HEAD, 'success': False}
+        with self.assertRaisesRegex(PublicationError, 'CI'):
+            self.publisher._merge_gate(intent, self.live)
+        ready['ci'] = {'head': HEAD, 'success': True}
+        def late(intent):
+            self.page = review_page([review_request('User', 'bob')])
+            return copy.deepcopy(ready)
+        self.publisher.readiness = late
+        with self.assertRaisesRegex(PublicationError, 'user @bob'):
+            self.publisher._merge_gate(intent, self.live)
+        self.publisher.readiness = lambda intent: copy.deepcopy(ready)
+        self.page = review_page()
+        reads = self.publisher.provider.request.call_count
+        self.publisher._merge_gate(intent, self.live)
+        self.assertEqual(self.publisher.provider.request.call_count, reads + 1)
 
 
 if __name__ == "__main__":

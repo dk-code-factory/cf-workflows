@@ -99,42 +99,21 @@ class RoundTrip(RepositoryFixture):
 
 class Refusals(RepositoryFixture):
     def test_owner_and_complete_plan_associations_refuse_corruption(self):
-        for changes in [{'id': 'foreign'}, {'input': 'foreign'}, {'kind': 'drafting_prepare_binding'},
-                        {'state': 'uncertain'}, {'result': '/outside/plan.json'}, {'result': '../plan.json'}]:
-            original = self.marker(**changes)
-            with self.subTest(marker=changes), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            # Restore only our compiler-created ownership row after each negative corruption.
-            with Ledger(self.root, self.plan['logical_run'], None) as ledger:
-                with ledger.transaction():
-                    ledger.db.execute('DELETE FROM operations')
-                    ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', tuple(original.values()))
-        variants = []
-        for key, value in [('repository', 'github.com/foreign/repo'), ('logical_run', 'foreign'),
-                           ('pr', {'url': 'https://github.com/o/r/pull/7'}), ('kind', 'future-issue'),
-                           ('runtime', {'execution_fingerprint': 'foreign'}), ('helper_manifest', {})]:
-            variants.append((key, value))
-        for key, value in variants:
-            bad = {**self.plan, key: value}
-            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            ref = artifact(self.root, bad)
-            original = self.marker(input=bad['fingerprint'], result=ref)
-            with self.subTest(plan=key), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            self.marker(**original)
-        for label, mutate in [
-            ('entry', lambda p: p['issue_subject']['controls'].update(entry='dk-commit-message')),
-            ('request', lambda p: p['issue_subject']['request'].update(instructions='foreign')),
-            ('capture', lambda p: p['issue_subject']['capture'].update(dirty=True)),
-            ('pins', lambda p: p['snapshot']['pins'].update(head='f' * 40)),
-            ('missing', lambda p: p.pop('definitions')),
-        ]:
-            bad = copy.deepcopy(self.plan); mutate(bad)
-            bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
-            with self.subTest(plan=label), self.assertRaises(recovery.RecoveryError):
-                self.check()
-            self.marker(**original)
+        # Keep actual marker corruption and a rehashed stored plan substitution.
+        # Field/constructor permutations run directly in test_issue_recovery_rules.
+        original = self.marker(id='foreign')
+        with self.assertRaises(recovery.RecoveryError):
+            self.check()
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            with ledger.transaction():
+                ledger.db.execute('DELETE FROM operations')
+                ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)', tuple(original.values()))
+        bad = {**self.plan, 'repository': 'github.com/foreign/repo'}
+        bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
+        original = self.marker(input=bad['fingerprint'], result=artifact(self.root, bad))
+        with self.assertRaises(recovery.RecoveryError):
+            self.check()
+        self.marker(**original)
 
     def test_missing_noncanonical_linked_and_unsafe_plan_files_refuse(self):
         path = self.namespace / self.reference

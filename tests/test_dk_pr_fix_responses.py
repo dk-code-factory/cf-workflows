@@ -6,6 +6,7 @@ any route it does not model raises instead of reaching a live service. The
 installed helpers run in-process; the responder and audience sessions are
 represented only by the reports a test feeds them. Nothing here starts an
 engine, provider or host, runs the YAML graph, or certifies GitHub conformance.
+Pure report, authority, source-link and selection rules live in test_response_rules.
 """
 from collections import Counter
 import copy
@@ -241,6 +242,13 @@ class BeforeReview(Fixture):
             self.assertEqual(resumed["status"], "complete")
         self.assertEqual(self.github.counts["write"], 3)
 
+        # Overall coverage may finish without a selected response stage, while
+        # honestly reporting that the plan does not settle feedback replies.
+        empty = {**self.plan, "tasks": [], "stages": []}
+        covered = app.coverage(self.root, self.github, self.ledger, empty, {})
+        self.assertTrue(covered["complete"])
+        self.assertEqual(covered["responses"]["status"], "not_selected")
+
     def test_lost_reply_response_is_reconciled_never_resent(self):
         for fault in ("after", "before"):
             with self.subTest(fault=fault):
@@ -298,19 +306,6 @@ class BeforeReview(Fixture):
         for _ in range(2):
             self.assertEqual(self.stage(self.open())["status"], "complete")
         self.assertEqual(self.github.counts["write"], 3, "two replies and one resolution, nothing resent")
-
-    def test_an_id_prefix_link_does_not_stand_in_for_the_source_link(self):
-        # Review cycle 1: #issuecomment-401 contains #issuecomment-40 as a substring only.
-        value = self.drafts()
-        value["replies"][1]["body"] = "Kept the literal; see " + URL + "#issuecomment-401 for the protocol."
-        self.respond(value)
-        self.assertEqual(self.stage()["status"], "complete")
-        posted = [call for call in self.github.writes if call[1].endswith("/comments")]
-        self.assertTrue(posted[0][2]["body"].startswith(URL + "#issuecomment-40\n\n"))
-        self.assertEqual(self.stage(self.open())["status"], "complete")
-        self.assertEqual(self.github.counts["write"], 3)
-        self.assertFalse(feedback.links("see " + URL + "#issuecomment-401", URL + "#issuecomment-40"))
-        self.assertTrue(feedback.links("see " + URL + "#issuecomment-40.", URL + "#issuecomment-40"))
 
     def test_an_applied_reply_that_cannot_be_recorded_is_a_visible_blocker(self):
         self.respond()
@@ -388,66 +383,17 @@ class BeforeReview(Fixture):
         self.assertEqual(self.stage()["status"], "complete")
         self.assertEqual(self.github.counts["write"], 2)
         self.assertFalse(self.github.ev["threads"][0]["isResolved"])
-        self.plan["options"]["permissions"]["resolve_threads"] = True
-        del self.plan["authorizations"]["resolve_thread"]
-        self.assertEqual(self.stage()["status"], "complete")
-        self.assertEqual(self.github.counts["write"], 2)
-
 
 class HonestStatus(Fixture):
     def test_denied_reply_authority_blocks_without_claiming_completion(self):
-        for denial in ("permission", "authorization"):
-            with self.subTest(denial=denial):
-                self.setUp()
-                if denial == "permission":
-                    self.plan["options"]["permissions"]["reply_to_feedback"] = False
-                else:
-                    del self.plan["authorizations"]["reply"]
-                self.respond()
-                result = self.stage()
-                self.assertEqual(result["status"], "blocked")
-                self.assertEqual(result["replies_needed"], ["comment:40", "inline:30"])
-                self.assertEqual(self.github.counts["write"], 0)
-                covered = app.coverage(self.root, self.github, self.ledger, self.plan, {})
-                self.assertIn("feedback_responses", covered["missing"])
-
-    def test_responder_must_assess_everything_and_draft_every_owed_reply(self):
-        view = self.view()
-        missing = self.drafts(view)
-        missing["assessments"].pop()
-        undrafted = self.drafts(view)
-        undrafted["replies"].pop()
-        declined = self.drafts(view)
-        declined["assessments"][1] = assessment(view, "comment:40", request(
-            "constant", "named constant", "rejected", response={
-                "disposition": "no_reply", "reason": "no_author_reply_needed", "justification": "Bot noise."}))
-        for value, message in ((missing, "unassessed: comment:41"), (undrafted, "drafted no reply for: comment:40"),
-                               (declined, "concrete author request needs a reply")):
-            with self.subTest(message=message):
-                with self.assertRaisesRegex(feedback.FeedbackError, message):
-                    responses.accept(self.root, self.github, self.plan,
-                                     self.report(deliverables={"feedback": value}))
+        self.plan["options"]["permissions"]["reply_to_feedback"] = False
+        self.respond()
+        result = self.stage()
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["replies_needed"], ["comment:40", "inline:30"])
         self.assertEqual(self.github.counts["write"], 0)
-
-    def test_a_rejected_responder_report_retains_nothing_and_binds_no_correction(self):
-        view = self.view()
-        missing = self.drafts(view)
-        missing["assessments"].pop()
-        with self.assertRaisesRegex(feedback.FeedbackError, "unassessed: comment:41"):
-            responses.accept(self.root, self.github, self.plan, self.report(deliverables={"feedback": missing}))
-        record = responses._record(self.root, self.plan, read_only=True)
-        try:
-            self.assertEqual({key: record.history(key) for key in view.sources}, {key: [] for key in view.sources})
-        finally:
-            record.close()
-        # The same-session correction may decide the rename differently: nothing was retained.
-        corrected = self.drafts(view)
-        corrected["assessments"][0] = assessment(view, "inline:30",
-                                                 request("rename", "rename `value` to `count`", "rejected"))
-        corrected["replies"][0]["body"] = "Kept `value`: it is the public field name."
-        _, assessments = responses.accept(self.root, self.github, self.plan,
-                                          self.report(deliverables={"feedback": corrected}))
-        self.assertEqual(assessments, corrected["assessments"])
+        covered = app.coverage(self.root, self.github, self.ledger, self.plan, {})
+        self.assertIn("feedback_responses", covered["missing"])
 
     def test_provisional_analysis_withholds_replies(self):
         self.respond()
@@ -455,23 +401,6 @@ class HonestStatus(Fixture):
         withheld = self.listed()
         self.assertEqual(withheld["items"], [])
         self.assertIn("publication is withheld while analysis is provisional", withheld["blockers"])
-        self.assertEqual(self.github.counts["write"], 0)
-
-    def test_unselected_or_empty_plans_report_not_selected(self):
-        for tasks in ([], [self.task("review", "review")]):
-            with self.subTest(tasks=len(tasks)):
-                plan = {**self.plan, "tasks": tasks, "stages": []}
-                before = self.github.counts["capture"]
-                result = responses.status(self.root, self.github, self.ledger, plan)
-                self.assertEqual((result["selected"], result["status"]), (False, "not_selected"))
-                self.assertTrue(result["blockers"])
-                self.assertEqual(self.github.counts["capture"], before)
-                self.assertEqual(publishing.publication_list(self.root, self.github, self.ledger, plan,
-                                                             {"kind": "responses"})["items"], [])
-                if not tasks:
-                    covered = app.coverage(self.root, self.github, self.ledger, plan, {})
-                    self.assertTrue(covered["complete"])
-                    self.assertEqual(covered["responses"]["status"], "not_selected")
         self.assertEqual(self.github.counts["write"], 0)
 
     def test_native_reply_proposals_to_feedback_belong_to_the_response_stage(self):
@@ -511,22 +440,6 @@ class Selection(unittest.TestCase):
         self.assertEqual({stage["task"] for stage in plan["stages"] if stage["kind"] == "responses"},
                          {responders[0]["id"]})
         self.assertIs(responses.responder(plan), responders[0])
-        with self.assertRaisesRegex(ValueError, "only inside the response stage"):
-            harness.prepare(tasks=["reply-feedback"])
-
-    def test_admission_rejects_a_plain_responder_task(self):
-        from cf_workflows import admission
-        self.assertIn({"stage": "responses"}, admission.DEFAULTS["tasks"])
-        self.assertLess(admission.DEFAULTS["tasks"].index({"stage": "responses"}),
-                        admission.DEFAULTS["tasks"].index({"stage": "reviews"}))
-        adapters = {name: admission.check_adapter(name, value, name)
-                    for name, value in admission.BASELINE_ADAPTERS.items()}
-        roles = {role: {"sha256": "0" * 64} for role in admission.ADMITTED_ROLES}
-        options = {"tasks": {"value": ["reply-feedback"], "source": "default"},
-                   "finalizers": {"value": [], "source": "default"},
-                   "reviewers": {"value": [], "source": "default"}}
-        with self.assertRaisesRegex(admission.AdmissionError, "only inside the response stage"):
-            admission.build_plan(options, adapters, roles, {}, {}, {"default": "default"})
 
 
 if __name__ == "__main__":

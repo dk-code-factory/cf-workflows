@@ -5,7 +5,6 @@ are used. A transparent test caller supplies the already-existing Ledger kwarg
 at the public reviewer wrapper's original dk_pr_fix boundary; no result is faked.
 """
 import copy
-import json
 from pathlib import Path
 import sys
 import unittest
@@ -75,22 +74,6 @@ class Controls(PreflightFixture):
         self.assertFalse(assignment['publication'])
         self.assertEqual(result['admission']['semantic'], 'accepted')
 
-    def test_empty_agent_and_absence_preserve_independence_and_default_shape(self):
-        default, plain = self.direct(['review'])
-        self.assertEqual((default['preflight'], default['semantic']), ('admitted', None))
-        self.assertEqual(set(default['snapshot']['custom']), {'prompts','policy_text','instructions','adapters','skills'})
-        self.assertNotIn('native_controls', default['admission_input']['custom'])
-        self.assertTrue(all('agent' not in t for t in default['snapshot']['plan']['tasks']))
-        self.assertEqual(plain.calls['validator_session'], 0)
-        empty, calls = self.direct([{'task':'review','agent':{}}], verdict('accepted'))
-        self.held(empty)
-        self.assertEqual(empty['snapshot']['plan']['tasks'][0]['id'], default['snapshot']['plan']['tasks'][0]['id'])
-        self.assertEqual(empty['admission_input']['custom']['native_controls'][0]['requested'], {})
-        self.assertEqual(len(acceptance.units(empty)), 1)
-        self.assertEqual(calls.calls['validator_session'], 1)
-        again, transport = self.direct(['review'])
-        self.assertEqual(again, default)
-        self.assertEqual(transport.calls, plain.calls)
 
     def test_reused_acceptance_keeps_original_evidence_and_execution_hold(self):
         selected = [{'task':'review','agent':{'model':'same-model'}}]
@@ -138,7 +121,7 @@ class Controls(PreflightFixture):
         self.assertEqual(len(final['clarifications']), 1)
         self.assertEqual([t['id'] for t in final['snapshot']['plan']['tasks']], ['task_1', 'task_2'])
 
-    def test_current_tuple_role_request_and_siblings_are_independently_bound(self):
+    def test_changed_control_reassesses_only_current_ledger_subjects(self):
         selection = [[{'task':'review','agent':{'model':'one'}}, {'task':'review','agent':{'model':'two'}}]]
         first, _ = self.direct(selection, verdict('accepted'))
         self.held(first)
@@ -153,13 +136,6 @@ class Controls(PreflightFixture):
         self.assertEqual(len(changed['reuse']['reused']), 1)
         self.assertEqual([t['id'] for t in first['snapshot']['plan']['tasks']],
                          [t['id'] for t in changed['snapshot']['plan']['tasks']])
-        altered = copy.deepcopy(changed)
-        altered['admission_input']['custom']['native_controls'][0]['definition_sha256'] = '0'*64
-        self.assertNotEqual(acceptance.units(altered)[0]['key'], new[0]['key'])
-        self.request['instructions'] += ' New independent requirement.'
-        moved, _ = self.direct(selection, verdict('accepted'))
-        self.held(moved)
-        self.assertTrue(all(x['key'] != y['key'] for x,y in zip(acceptance.units(moved), new)))
         self.assertEqual(transport.calls['validator_session'], 1)
 
     def test_composed_original_review_uses_same_closed_units_and_hold(self):
@@ -183,66 +159,6 @@ class Controls(PreflightFixture):
         self.assertEqual(transport.calls['validator_session'], 1)
         self.assertLessEqual(set(transport.calls), {'capabilities','input_gates','validator_session'})
         self.assertFalse(self.home.exists())
-
-    def test_model_control_characters_refuse_before_assessment_without_changing_valid_defaults(self):
-        # DEL/C1 first: OLD admits these literals and reaches semantic acceptance.
-        for code in [127, *range(128, 160), *range(32)]:
-            with self.subTest(code=code):
-                result, calls = self.direct([{'task':'review','agent':{'model':'m'+chr(code)+'x'}}],
-                                            verdict('accepted'))
-                self.assertEqual(result['preflight'], 'rejected', result)
-                self.assertEqual(result['error']['path'], 'options.reviewers[0].agent.model')
-                self.assertEqual(calls.calls['validator_session'], 0)
-                self.assertEqual(calls.calls['input_gates'], 0)
-        valid, calls = self.direct([{'task':'review','agent':{'model':'valid-model_1.2'}}], verdict('accepted'))
-        self.held(valid)
-        self.assertEqual(valid['admission_input']['custom']['native_controls'][0]['requested'],
-                         {'model':'valid-model_1.2'})
-        self.assertEqual(calls.calls['validator_session'], 1)
-        empty, _ = self.direct([{'task':'review','agent':{}}], verdict('accepted'))
-        self.held(empty)
-        self.assertEqual(empty['admission_input']['custom']['native_controls'][0]['requested'], {})
-        default, calls = self.direct(['review'])
-        self.assertEqual((default['preflight'], default['semantic']), ('admitted', None))
-        self.assertNotIn('native_controls', default['admission_input']['custom'])
-        self.assertEqual(calls.calls['validator_session'], 0)
-
-    def test_closed_shapes_other_custom_inputs_and_nonreview_refuse_before_session(self):
-        for agent in [None, [], {'provider':'claude'}, {'model':''}, {'model':'${{ inputs.model }}'},
-                      {'reasoning_effort':'invented'}, {'model':'ok','temperature':0}]:
-            with self.subTest(agent=agent):
-                result, calls = self.direct([{'task':'review','agent':agent}])
-                self.assertEqual(result['preflight'], 'rejected')
-                self.assertEqual(calls.calls['validator_session'], 0)
-        for invocation in [
-            {'prompts':[{'id':'extra','slot':'additional','text':'Unrelated custom text.'}]},
-            {'options':{'requirements':['Additional free-text policy.']}}]:
-            with self.subTest(invocation=invocation):
-                result, calls = self.direct([{'task':'review','agent':{}}], invocation=invocation)
-                self.assertEqual((result['preflight'],result['error']['path']), ('rejected','custom'))
-                self.assertEqual(calls.calls['input_gates'], 0)
-                self.assertEqual(calls.calls['validator_session'], 0)
-        for call in [{'task':'address-feedback','agent':{}}, {'stage':'reviews','agent':{}},
-                     {'task':'review','native_controls':[]}]:
-            with self.subTest(call=call):
-                result, calls = self.direct([call])
-                self.assertEqual(result['preflight'], 'rejected')
-                self.assertEqual(calls.calls['validator_session'], 0)
-
-    def test_nested_qf_replace_or_authority_edits_cannot_change_requested_controls(self):
-        selected = [{'task':'review','agent':{'model':'one'}}]
-        path = 'invocation.options.reviewers[0].agent'
-        uncertain = [{'id':'u','paths':[path],'question':'Remove only?'}]
-        first, _ = self.direct(selected, verdict('needs_clarification', uncertainties=uncertain))
-        [gate] = self.engine.gates
-        self.engine.answer(gate['gate_id'], 'bad-replacement',
-                           {'action':'replace','path':path+'.model','text':'another'})
-        second, calls = self.direct(selected)
-        self.assertEqual(second['preflight'], 'waiting')
-        self.assertIn('not a supported change', second['error']['message'])
-        self.assertEqual(second['snapshot']['plan']['tasks'][0]['agent'], {'model':'one'})
-        self.assertEqual(calls.calls['validator_session'], 0)
-        self.assertEqual(len(self.engine.gates), 2)
 
 
 if __name__ == '__main__':
