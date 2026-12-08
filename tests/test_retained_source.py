@@ -89,58 +89,13 @@ class RetainedReader(ContractFixture):
         with self.assertRaises(TypeError):
             self.module.inspect_retained(port, *self.args, **self.kwargs)
 
-    def test_closed_inventory_alias_complement_and_owner_injuries_refuse(self):
-        self.fixture(); source, proof, mounted = self.proof()
-        for injury in ('version', 'kind', 'authority', 'current', 'capture', 'manifest-id', 'manifest-version',
-                       'manifest-owner', 'entry-mode', 'entry-bool', 'entry-kind', 'entry-size', 'entry-order',
-                       'directory-sha', 'bundle-id', 'bundle-owner', 'bundle-mode', 'alias-order', 'alias-source',
-                       'alias-mount', 'alias-duplicate', 'source-order', 'source-missing', 'source-bytes', 'source-null'):
-            changed = copy.deepcopy(proof)
-            entry = changed['source_manifest']['entries'][-1]
-            bundle = changed['helper_capture']['bundle']; aliases = changed['helper_capture']['aliases']
-            if injury == 'version': changed['version'] = True
-            elif injury == 'kind': changed['kind'] = 'foreign'
-            elif injury == 'authority': changed['execution_authority'] = 'execute'
-            elif injury == 'current': changed['current_run']['runtime_owner']['generation'] += 1
-            elif injury == 'capture': changed['capture_identity'] = 'foreign'
-            elif injury == 'manifest-id': changed['source_manifest']['id'] = '0' * 64
-            elif injury == 'manifest-version': changed['source_manifest']['version'] = True
-            elif injury == 'manifest-owner': changed['source_manifest']['origin_run_id'] = 'a' * 32
-            elif injury == 'entry-mode': entry['mode'] = 0o1000
-            elif injury == 'entry-bool': entry['mode'] = True
-            elif injury == 'entry-kind': entry['kind'] = 'symlink'
-            elif injury == 'entry-size': entry['size'] = 33 << 20
-            elif injury == 'entry-order': changed['source_manifest']['entries'].reverse()
-            elif injury == 'directory-sha': next(row for row in changed['source_manifest']['entries']
-                                                if row['kind'] == 'directory')['sha256'] = '0' * 64
-            elif injury == 'bundle-id': bundle['id'] = '0' * 64
-            elif injury == 'bundle-owner': bundle['origin_run_id'] = 'a' * 32
-            elif injury == 'bundle-mode': bundle['files'][0]['mode'] = 0o644
-            elif injury == 'alias-order': aliases.reverse()
-            elif injury == 'alias-source': aliases[0]['source_path'] = 'foreign'
-            elif injury == 'alias-mount': aliases[0]['mount_path'] = '../foreign'
-            elif injury == 'alias-duplicate': aliases[-1] = aliases[0]
-            elif injury == 'source-order': changed['sources'].reverse()
-            elif injury == 'source-missing': changed['sources'].pop()
-            elif injury == 'source-bytes': changed['sources'][0]['data'] = 'Zm9yZWlnbg=='
-            else: changed['sources'][0]['data'] = None
-            # Rehash semantic injuries so a mere stale manifest/bundle identity
-            # cannot account for the refusal under test.
-            if injury not in ('manifest-id', 'entry-order'):
-                changed['source_manifest']['id'] = typed_hash({'version': 1,
-                    'entries': changed['source_manifest']['entries']})
-            if injury != 'bundle-id': bundle['id'] = typed_hash(bundle['files'])
-            with self.subTest(injury=injury), self.assertRaises((ValueError, TypeError)):
-                source._decode(changed, proof['current_run'], self.port(), mounted)
 
-    def test_original_expiry_stale_owner_and_mount_drift_never_return_evidence(self):
+    def test_stale_owner_and_actual_mount_drift_never_return_evidence(self):
         self.fixture(); source, proof, mounted = self.proof()
-        for injury in ('no-deadline', 'expired', 'stale-owner', 'mounted-drift'):
-            port = self.port(carried=injury != 'no-deadline'); calls = []
+        for injury in ('stale-owner', 'mounted-drift'):
+            port = self.port(); calls = []
             def rpc(descriptor, query, deadline):
                 calls.append(query)
-                if injury in ('no-deadline', 'expired'):
-                    raise AssertionError('RPC after missing or expired original deadline')
                 if query['operation'] == 'get_current_source_closure_v1': return copy.deepcopy(proof)
                 if query['operation'] == 'inspect_component_controls_v1': return self.evidence(query)
                 result = current()
@@ -148,7 +103,6 @@ class RetainedReader(ContractFixture):
                     if injury == 'stale-owner': result['runtime_owner']['generation'] += 1
                     else: (self.actions / 'native.yml').chmod(0o644)
                 return result
-            if injury == 'expired': port._caller_end_ns = 1
             try:
                 with self.subTest(injury=injury), patch.object(self.rc, '_rpc', side_effect=rpc), \
                         self.assertRaises(self.rc.RuntimeUnavailable):

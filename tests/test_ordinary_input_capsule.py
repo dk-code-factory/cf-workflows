@@ -74,10 +74,6 @@ class OrdinaryInputCapsule(PreflightFixture):
         self.assertEqual(context.bound_inputs(),(self.request,self.controls))
         for row in self.capsule['occurrences']:
             self.assertEqual(context.occurrence(row['occurrence']),row)
-        with self.assertRaises(ValueError):context.occurrence('foreign')
-        detached=context.bound_inputs();detached[1]['turns']+=1
-        self.assertEqual(context.bound_inputs(),(self.request,self.controls))
-        with self.assertRaises(ValueError):self.module.OrdinaryInputContext(None,{}, {},{},None,Path('/actions'),0)
 
     def test_foreign_request_or_control_values_refuse_under_original_source_identity(self):
         for injury in ('instructions','request-pr','request-logical-run','model','effort','turns','sibling','extra-control'):
@@ -110,11 +106,10 @@ class OrdinaryInputCapsule(PreflightFixture):
             with self.assertRaises(self.rc.RuntimeUnavailable):self.checked(request=changed['request'])
         finally:path.write_bytes(original);(self.source/'closure.json').write_bytes(closure)
 
-    def test_missing_deadline_expiry_stale_owner_and_prepare_operation_refuse(self):
-        for injury in ('missing','expired','wrong-operation','stale-owner','wrong-original-input-hash','wrong-request-id',
+    def test_stale_owner_and_original_source_identity_refuse(self):
+        for injury in ('stale-owner','wrong-original-input-hash','wrong-request-id',
                        'wrong-source','wrong-host','wrong-workspace','wrong-physical-occurrence'):
-            port=self.port(carried=injury!='missing',operation='claim' if injury=='wrong-operation' else 'prepare')
-            if injury=='expired':port._caller_end_ns=time.monotonic_ns()-1
+            port=self.port()
             after=copy.deepcopy(self.proof['current_run'])
             proof=copy.deepcopy(self.proof)
             if injury=='stale-owner':after['runtime_owner']['generation']+=1
@@ -178,13 +173,9 @@ class OrdinaryInputCapsule(PreflightFixture):
         self.assertNotEqual(another['root'],self.staged['root'])
         self.assertEqual(another['capsule']['controls'],self.capsule['controls'])
         self.assertEqual(another['capsule']['provenance']['request_digest'],'6'*64)
-        for injury in ('version','skill','request-id','digest','root','workspace','extra'):
+        for injury in ('root','workspace','extra'):
             scope=copy.deepcopy(self.scope)
-            if injury=='version':scope['version']=True
-            elif injury=='skill':scope['skill']='dk-config'
-            elif injury=='request-id':scope['request_id']='bad\nrequest'
-            elif injury=='digest':scope['request_digest']='arbitrary'
-            elif injury=='root':scope['original_root']=str(self.home)
+            if injury=='root':scope['original_root']=str(self.home)
             elif injury=='workspace':scope['workspace']=str(self.repo)+'/../foreign'
             else:scope['extra']=True
             with self.subTest(injury=injury),self.assertRaises(ValueError):

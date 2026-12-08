@@ -103,35 +103,6 @@ class MountedReader(ContractFixture):
                 self.assertEqual(full['captured-original-host/' + name], host[name])
             self.assertEqual(len(full), len(self.full)); check()
 
-    def test_strict_v2_missing_foreign_unmapped_and_noninteger_owner_evidence_refuses(self):
-        self.setup_source()
-        for injury in ('v1', 'kind', 'authority', 'current', 'capture', 'mount-version', 'mount-root', 'origin',
-                       'bundle', 'mapping', 'missing-owner', 'owner-kind', 'owner-version', 'uid-bool',
-                       'uid-zero', 'uid-overflow', 'foreign-uid', 'foreign-gid', 'extra-owner', 'extra-top'):
-            proof = copy.deepcopy(self.proof_v2); mount = proof['source_mount']; owner = mount['owner_mapping']
-            if injury == 'v1': proof['version'] = 1
-            elif injury == 'kind': proof['kind'] = 'helper-source-mount-v1'
-            elif injury == 'authority': proof['execution_authority'] = 'execute'
-            elif injury == 'current': proof['current_run']['runtime_owner']['generation'] += 1
-            elif injury == 'capture': proof['capture_identity'] = 'foreign'
-            elif injury == 'mount-version': mount['version'] = True
-            elif injury == 'mount-root': mount['mount_root'] = '/foreign'
-            elif injury == 'origin': mount['origin_run_id'] = 'f' * 32
-            elif injury == 'bundle': mount['bundle_id'] = '0' * 64
-            elif injury == 'mapping': mount['mapping'] = 'relocated'
-            elif injury == 'missing-owner': mount.pop('owner_mapping')
-            elif injury == 'owner-kind': owner['kind'] = 'any-owner'
-            elif injury == 'owner-version': owner['version'] = True
-            elif injury == 'uid-bool': owner['uid'] = True
-            elif injury == 'uid-zero': owner['uid'] = 0
-            elif injury == 'uid-overflow': owner['uid'] = (1 << 32) - 1
-            elif injury == 'foreign-uid': owner['uid'] += 1
-            elif injury == 'foreign-gid': owner['gid'] += 1
-            elif injury == 'extra-owner': owner['transport'] = 'podman'
-            else: proof['sources'] = []
-            with self.subTest(injury=injury), self.assertRaises((ValueError, KeyError)):
-                self.reader._metadata(proof, self.before, self.port_value)
-
     def test_actual_real_effective_owner_mismatch_and_foreign_held_gid_refuse(self):
         inventory, prefix, owner = self.setup_source(); root = self.tree()
         for function in ('geteuid', 'getegid'):
@@ -175,19 +146,6 @@ class MountedReader(ContractFixture):
                 check()
         self.assertEqual(set(os.listdir('/proc/self/fd')), before)
 
-    def test_alias_bytes_order_source_identity_and_complete_capture_omission_refuse(self):
-        inventory, prefix, owner = self.setup_source()
-        for injury in ('alias-source', 'alias-order', 'bundle', 'mount-bytes', 'full-missing', 'closure'):
-            proof, mounted, full = copy.deepcopy((self.proof_v2, self.mounted, self.full))
-            if injury == 'alias-source': proof['helper_capture']['aliases'][0]['source_path'] = 'foreign'
-            elif injury == 'alias-order': proof['helper_capture']['aliases'].reverse()
-            elif injury == 'bundle': proof['helper_capture']['bundle']['id'] = '0' * 64
-            elif injury == 'mount-bytes': mounted[next(iter(mounted))] = (0o444, b'foreign')
-            elif injury == 'full-missing': full.pop('workspace-agents.yml')
-            else: full[prefix + 'closure.json'] = (0o644, b'{}')
-            with self.subTest(injury=injury), self.assertRaises((ValueError, KeyError)):
-                self.reader._decode(proof, self.before, mounted, full, prefix)
-
     def test_scripted_capability_handoff_uses_same_end_and_fresh_source_twice_without_v1(self):
         inventory, prefix, owner = self.setup_source(); root = self.tree(); queries = []
         @contextmanager
@@ -229,24 +187,6 @@ class MountedReader(ContractFixture):
                      patch.object(self.reader, '_capture', capture), self.assertRaises(self.rc.RuntimeUnavailable):
                     self.reader.read(self.port_value, _actions_root=self.actions)
             finally: (self.actions / 'native.yml').chmod(0o444)
-
-    def test_missing_original_end_refuses_before_rpc_or_physical_read(self):
-        self.setup_source()
-        with patch.object(self.rc, '_rpc', side_effect=AssertionError('RPC before carried end')), \
-             self.assertRaises(self.rc.RuntimeUnavailable):
-            self.reader.read(self.port(carried=False), _actions_root=self.actions)
-
-    def test_kernel_mountinfo_shape_limits_overmount_rw_and_changed_device_refuse(self):
-        self.setup_source(); info = self.source.stat(); device = str(os.major(info.st_dev)) + ':' + str(os.minor(info.st_dev))
-        good = ('1 0 ' + device + ' / /engine-captured-source ro - tmpfs tmpfs ro\n').encode()
-        # Parsing only: this is not a kernel read-only positive.
-        from io import BytesIO
-        with patch('builtins.open', side_effect=lambda *a, **k: BytesIO(good)):
-            self.assertEqual(self.reader._mountinfo(info, time.monotonic() + 2), good)
-        for raw in (good.replace(b' ro -', b' rw -'), good + good, good.replace(b' /engine-', b' /engine-captured-source/child/engine-'),
-                    good.replace(device.encode(), b'999:999'), good[:-1], b'x' * ((64 << 10) + 1)):
-            with self.subTest(raw=raw[:80]), patch('builtins.open', side_effect=lambda *a, **k: BytesIO(raw)), \
-                 self.assertRaises(ValueError): self.reader._mountinfo(info, time.monotonic() + 2)
 
     def test_actual_writable_filesystem_refuses_even_with_readonly_file_permissions(self):
         inventory, prefix, owner = self.setup_source(); root = self.tree()

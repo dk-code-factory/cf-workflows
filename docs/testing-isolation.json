@@ -201,12 +201,14 @@
     {
       "module": "test_ci_witness_schedule",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The original schedule tests are themselves pinned byte-for-byte by the immutable public CI contract. Their historical source and real authenticated transcript checks remain; finite transcript grammar now also has direct fixture-free unit coverage."
     },
     {
       "module": "test_cold_outer_runner_retention",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases execute the actual nested piece runner and verify durable HOST request/response frames, primary failure, owned temporary cleanup, receipt-write refusal and safe filesystem root rejection."
     },
     {
       "module": "test_component_controls",
@@ -266,7 +268,8 @@
     {
       "module": "test_default_preflight_raw_retention",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases execute the actual embedded HOST caller and verify exact persisted journal frames survive first/repeated/later calls, interrupted I/O, primary exceptions and exclusive file creation."
     },
     {
       "module": "test_definition_assets",
@@ -276,7 +279,7 @@
     {
       "module": "test_dk_pr_fix",
       "original_integration_tests": 57,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_alignment",
@@ -341,7 +344,7 @@
     {
       "module": "test_dk_pr_review",
       "original_integration_tests": 12,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_review_findings",
@@ -351,7 +354,7 @@
     {
       "module": "test_dk_pr_review_profile",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_drafting",
@@ -371,12 +374,13 @@
     {
       "module": "test_feedback_cleanup_receipt",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_feedback_explicit_tmp",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The sole case verifies actual private scratch allocation, AF_UNIX path limits, a one-megabyte SQLite write, held-directory identity and cleanup ownership."
     },
     {
       "module": "test_feedback_skills",
@@ -407,7 +411,7 @@
     {
       "module": "test_initial_candidate",
       "original_integration_tests": 12,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_initial_reuse",
@@ -417,7 +421,7 @@
     {
       "module": "test_initial_runtime",
       "original_integration_tests": 19,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_approvers",
@@ -657,7 +661,7 @@
     {
       "module": "test_installed_workflows",
       "original_integration_tests": 19,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_absence_readonly",
@@ -863,7 +867,7 @@
     {
       "module": "test_ordinary_baseline",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_baseline_applied",
@@ -948,7 +952,7 @@
     {
       "module": "test_ordinary_input_capsule",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_input_capsule_component_source",
@@ -1053,7 +1057,8 @@
     {
       "module": "test_profile_cold_raw_retention",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases verify actual profile HOST journal bytes, modes, exclusive creation and completed request/response frames surviving interruption and assertion failure."
     },
     {
       "module": "test_prose",
@@ -1241,7 +1246,8 @@
     {
       "module": "test_repository_drafting_runtime_reports",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Both cases join the actual produced drafting report to the original persisted native acceptance through the helper action and real claim state."
     },
     {
       "module": "test_repository_drafting_staged_request",
@@ -1286,12 +1292,12 @@
     {
       "module": "test_retained_source",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_source_mount",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_retained_workflow_epoch",
