@@ -2,6 +2,17 @@
   "schema_version": 1,
   "pieces": [
     {
+      "id": "native-plan-qualification-projection",
+      "tier": "integration",
+      "selectors": [
+        "test_native_plan_qualification.SourceProjection",
+        "test_native_plan_qualification.ConsumerIdentity",
+        "test_native_plan_qualification.EngineIdentity"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
       "id": "installed-session-expired-work-alarm",
       "tier": "integration",
       "selectors": [
