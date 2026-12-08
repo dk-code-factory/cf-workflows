@@ -1,15 +1,16 @@
-"""Acceptance CI wiring and a tiny Git-bound producer/consumer pipeline."""
+"""Acceptance consumes exact unit-shard evidence without executing tests again."""
+import copy
+import hashlib
 import json
-import os
 from pathlib import Path
-import shutil
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,136 +22,113 @@ class AcceptanceCI(unittest.TestCase):
         self.steps = {step.get('name'): step for step in self.job['steps']}
 
     def test_static_validation_precedes_exact_catalog_planning(self):
+        self.assertEqual(self.job['needs'], ['unit_313'])
         names = [step.get('name') for step in self.job['steps']]
-        self.assertLess(names.index('Acceptance matrix'), names.index('Plan acceptance pieces'))
-        self.assertLess(names.index('Plan acceptance pieces'),
-                        names.index('Run acceptance pieces and verify each row'))
-        self.assertEqual(self.steps['Acceptance matrix']['run'],
-                         'python3 -B scripts/check_acceptance.py')
-        self.assertEqual(self.steps['Plan acceptance pieces']['run'],
-                         'python3 -B scripts/plan_acceptance_pieces.py > '
-                         '"$RUNNER_TEMP/acceptance-pieces.json"')
-        python = [step['with']['python-version'] for step in self.job['steps']
-                  if step.get('uses') == 'actions/setup-python@v7']
-        self.assertEqual(python, ['3.12'])
+        self.assertLess(names.index('Download verified unit receipts'),
+                        names.index('Verify each acceptance row from original unit results'))
+        setup = next(step for step in self.job['steps']
+                     if step.get('uses', '').startswith('actions/setup-python@'))
+        self.assertEqual(setup['with'], {'python-version': '3.13'})
+        self.assertEqual(self.steps['Download verified unit receipts']['with'], {
+            'name': 'unit-piece-receipts-py-3.13', 'path': '${{ runner.temp }}/unit-receipts'})
 
     def test_production_and_consumption_share_one_explicit_shell_environment(self):
-        step = self.steps['Run acceptance pieces and verify each row']
-        self.assertEqual(step['shell'], 'bash')
-        self.assertEqual(step['env'], {
-            'CF_ACCEPTANCE_RUN_ID': 'acceptance-${{ github.run_id }}-${{ github.run_attempt }}',
-            'CF_ACCEPTANCE_JOBS': '4'})
-        producer, consumer = step['run'].strip().splitlines()
-        self.assertEqual(producer,
-                         'python3 -B scripts/run_test_pieces.py --plan '
-                         '"$RUNNER_TEMP/acceptance-pieces.json" --jobs "$CF_ACCEPTANCE_JOBS" '
-                         '--run-id "$CF_ACCEPTANCE_RUN_ID" --report '
-                         '"$RUNNER_TEMP/acceptance-piece-report.json"')
-        self.assertEqual(consumer,
-                         'python3 -B scripts/check_acceptance.py --run --receipts '
-                         '"$RUNNER_TEMP/acceptance-piece-report.json" --receipt-plan '
-                         '"$RUNNER_TEMP/acceptance-pieces.json" --run-id "$CF_ACCEPTANCE_RUN_ID" '
-                         '--jobs "$CF_ACCEPTANCE_JOBS"')
+        step = self.steps['Verify each acceptance row from original unit results']
+        command = step['run']
+        for required in ('scripts/check_acceptance.py --run', '--unit-receipts',
+                         '--python-minor 3.13', '--ci-run ${{ github.run_id }}',
+                         '--ci-attempt ${{ github.run_attempt }}'):
+            self.assertIn(required, command)
         self.assertNotIn('continue-on-error', step)
         commands = '\n'.join(item.get('run', '') for item in self.job['steps'])
-        self.assertEqual(commands.count('scripts/run_test_pieces.py'), 1)
-        self.assertEqual(commands.count('scripts/check_acceptance.py --run'), 1)
-        for forbidden in ('--missing-plan', '--engine', '--allow-components', 'CF_AGENT_WORKFLOW'):
+        for forbidden in ('run_test_pieces.py', '--missing-plan', '--engine', '--allow-components',
+                          'CF_AGENT_WORKFLOW', 'pip install'):
             self.assertNotIn(forbidden, commands)
 
     def test_only_whitelisted_outcomes_are_uploaded_even_after_failure(self):
-        prepare = self.steps['Prepare public acceptance receipts']
         retain = self.steps['Retain acceptance outcomes']
-        self.assertEqual(prepare['if'], '${{ always() }}')
         self.assertEqual(retain['if'], '${{ always() }}')
-        self.assertEqual(prepare['run'].strip(),
-                         'python3 -B scripts/test_piece_summary.py --report '
-                         '"$RUNNER_TEMP/acceptance-piece-report.json" --output '
-                         '"$RUNNER_TEMP/acceptance-piece-receipts.json"')
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
         self.assertEqual(retain['with'], {
-            'name': 'acceptance-piece-receipts-py-3.12',
+            'name': 'acceptance-piece-receipts-py-3.13',
             'path': '${{ runner.temp }}/acceptance-piece-receipts.json',
             'if-no-files-found': 'error'})
         self.assertEqual([step for step in self.job['steps']
                           if step.get('uses', '').startswith('actions/upload-artifact@')], [retain])
 
     def test_git_fixture_pipeline_reuses_each_actual_pass_without_reexecution(self):
+        from scripts import check_acceptance as checker, run_test_pieces as runner
+        from scripts import test_piece_catalog as catalog, test_piece_summary as summary, unit_ci_shards as unit
         with tempfile.TemporaryDirectory(prefix='acceptance-ci-') as temporary:
-            area = Path(temporary)
-            root, receipts = area / 'repo', area / 'receipts'
+            root = Path(temporary) / 'repo'
             (root / 'tests').mkdir(parents=True)
-            (root / 'scripts').mkdir()
-            receipts.mkdir()
-            marker = area / 'executions'
-            secret = 'fixture-private-diagnostic'
-            (root / 'tests/test_fixture.py').write_text(
-                'from pathlib import Path\nimport unittest\n'
-                'class Cases(unittest.TestCase):\n'
-                ' def test_first(self):\n'
-                f'  print({secret!r})\n'
-                f'  with Path({str(marker)!r}).open("a") as stream: stream.write("first\\n")\n'
-                ' def test_second(self):\n'
-                f'  with Path({str(marker)!r}).open("a") as stream: stream.write("second\\n")\n')
-            refs = ['test_fixture.Cases.test_first', 'test_fixture.Cases.test_second']
-            (root / 'tests/pieces.json').write_text(json.dumps({'schema_version': 1, 'pieces': [{
-                'id': 'fixture', 'tier': 'unit', 'selectors': ['test_fixture.Cases'],
-                'timeout_seconds': 5, 'requires_engine': False}]}))
-            matrix = {'rows': [{'skill': 'alpha', 'direct': refs[:1],
-                                'composed': refs[1:], 'recovery': refs[:1]}],
-                      'defects': [], 'configuration_admission': []}
-            (root / 'matrix.json').write_text(json.dumps(matrix))
-            shutil.copyfile(ROOT / 'scripts/run_test_pieces.py', root / 'scripts/run_test_pieces.py')
-            # The fixture omits the production 29-row package. This command adapter
-            # calls the real consumer API; static validation is checked separately.
-            (root / 'scripts/check_acceptance.py').write_text(
-                'import argparse,json,sys\nfrom pathlib import Path\n'
-                f'sys.path.insert(0, {str(ROOT)!r})\n'
-                'from scripts import check_acceptance as checker\n'
-                'p=argparse.ArgumentParser()\n'
-                'p.add_argument("--run", action="store_true", required=True)\n'
-                'for flag in ("--receipts", "--receipt-plan", "--run-id", "--jobs"):\n'
-                ' p.add_argument(flag, required=True)\n'
-                'a=p.parse_args()\nchecker.ROOT=Path.cwd()\n'
-                'refs=checker.qualification.references(json.loads(Path("matrix.json").read_text()))\n'
-                'outcomes,reused=checker.run_with_receipt(refs, '
-                'json.loads(Path(a.receipts).read_text()), checker.load_piece_plan(Path(a.receipt_plan)), '
-                'run_id=a.run_id, jobs=int(a.jobs))\n'
-                'print(json.dumps({"outcomes":outcomes,"reused":reused}))\n')
-            env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', RUNNER_TEMP=str(receipts),
-                       CF_ACCEPTANCE_RUN_ID='acceptance-fixture', CF_ACCEPTANCE_JOBS='4')
-
-            def command(args, **kwargs):
-                result = subprocess.run(args, cwd=root, env=env, capture_output=True,
-                                        text=True, timeout=15, **kwargs)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                return result
-
-            command(['git', 'init', '-q'])
-            command(['git', 'add', '.'])
-            command(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost',
-                     '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture'])
-            plan = command([sys.executable, '-B', str(ROOT / 'scripts/plan_acceptance_pieces.py'),
-                            '--root', str(root), '--matrix', str(root / 'matrix.json')])
-            (receipts / 'acceptance-pieces.json').write_text(plan.stdout)
-            shell = self.steps['Run acceptance pieces and verify each row']['run']
-            # Actions invokes a script file. Bash -c can exec its last command
-            # with a different SHLVL, which would correctly invalidate reuse.
-            shell_file = area / 'acceptance-step.sh'
-            shell_file.write_text(shell)
-            consumed = command(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell_file)])
-            result = json.loads(consumed.stdout)
-            self.assertEqual(result, {'outcomes': dict.fromkeys(refs, 'passed'), 'reused': refs})
-            self.assertCountEqual(marker.read_text().splitlines(), ['first', 'second'])
-            report = json.loads((receipts / 'acceptance-piece-report.json').read_text())
-            self.assertTrue(report['context_unchanged'])
-            self.assertIsNotNone(report['source']['commit'])
-            self.assertEqual(report['configuration']['jobs'], 4)
-            public = receipts / 'acceptance-piece-receipts.json'
-            command([sys.executable, '-B', str(ROOT / 'scripts/test_piece_summary.py'),
-                     '--report', str(receipts / 'acceptance-piece-report.json'), '--output', str(public)])
-            self.assertNotIn(secret, public.read_text())
-            self.assertEqual([t['id'] for t in json.loads(public.read_text())['pieces'][0]['tests']], refs)
+            marker = Path(temporary) / 'executions'
+            source = 'from pathlib import Path\nimport unittest\nclass Cases(unittest.TestCase):\n'
+            refs = [f'test_fixture.Cases.test_{i}' for i in range(4)]
+            for i in range(4):
+                source += (f' def test_{i}(self):\n'
+                           f'  with Path({str(marker)!r}).open("a") as stream: stream.write("{i}\\n")\n')
+            (root / 'tests/test_fixture.py').write_text(source)
+            pieces = [{'id': f'fixture-{i}', 'tier': 'unit', 'selectors': [ref],
+                       'timeout_seconds': 5, 'requires_engine': False} for i, ref in enumerate(refs)]
+            document = {'schema_version': 1, 'pieces': pieces}
+            (root / 'tests/pieces.json').write_text(json.dumps(document))
+            env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+            env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+            for args in [('init', '-q'), ('add', '.'), ('-c', 'user.name=Fixture',
+                         '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+                         'commit', '-qm', 'Fixture')]:
+                subprocess.run(['git', '-C', str(root), *args], env=env, check=True,
+                               capture_output=True, timeout=10)
+            identity = runner.source_identity(root)
+            sha = hashlib.sha256((root / 'tests/pieces.json').read_bytes()).hexdigest()
+            minor = f'{sys.version_info.major}.{sys.version_info.minor}'
+            if minor not in ('3.11', '3.13'):
+                with self.assertRaisesRegex(ValueError, 'fixed CI coordinates required'):
+                    unit.assignment(pieces, 0, minor, '123', '1', identity, sha)
+                return
+            receipts = []
+            for shard, part in enumerate(unit.partition(pieces)):
+                assignment = unit.assignment(pieces, shard, minor, '123', '1', identity, sha)
+                raw = runner.run_pieces(part, unit.WORKERS, root=root,
+                                        run_id=assignment['run_id'], fail_fast=unit.FAIL_FAST)
+                public = summary.summarize(raw)
+                envelope = {**assignment, 'configuration_sha256': public['configuration_sha256'],
+                            'outcomes_sha256': unit.digest(public), 'outcome': 'passed'}
+                receipts.append((envelope, public))
+            good = unit.verify_union(receipts, pieces, set(refs), minor, '123', '1', identity, sha)
+            self.assertCountEqual(marker.read_text().splitlines(), ['0', '1', '2', '3'])
+            with patch.object(checker, 'ROOT', root), \
+                    patch.object(runner, 'run_pieces', side_effect=AssertionError('acceptance reran tests')):
+                self.assertEqual(checker.unit_receipt_outcomes(refs, good, minor=minor, run='123', attempt='1'),
+                                 (dict.fromkeys(refs, 'passed'), sorted(refs)))
+                for injury in ('missing', 'duplicate', 'skip', 'aggregate', 'source', 'catalog', 'run',
+                               'attempt', 'interpreter', 'unknown-reference'):
+                    changed = copy.deepcopy(good)
+                    required = refs
+                    run, attempt = '123', '1'
+                    if injury == 'missing': changed['shards'].pop()
+                    elif injury == 'duplicate': changed['shards'][1] = copy.deepcopy(changed['shards'][0])
+                    elif injury == 'skip':
+                        row = changed['shards'][0]
+                        row['outcomes']['pieces'][0]['tests'][0]['outcome'] = 'skipped'
+                        row['assignment']['outcomes_sha256'] = unit.digest(row['outcomes'])
+                    elif injury == 'aggregate': changed['pieces'].pop()
+                    elif injury == 'source': changed['source']['fingerprint'] = '0' * 64
+                    elif injury == 'catalog': changed['catalog_sha256'] = '0' * 64
+                    elif injury == 'run': run = '124'
+                    elif injury == 'attempt': attempt = '2'
+                    elif injury == 'interpreter':
+                        for row in changed['shards']:
+                            row['outcomes']['python']['version'] = minor + '.foreign'
+                            row['assignment']['outcomes_sha256'] = unit.digest(row['outcomes'])
+                    else: required = refs + ['test_fixture.Cases.test_absent']
+                    with self.subTest(injury=injury), self.assertRaises(ValueError):
+                        checker.unit_receipt_outcomes(required, changed, minor=minor, run=run, attempt=attempt)
+                (root / 'tests/test_fixture.py').write_text(source + '# changed source\n')
+                with self.assertRaises(ValueError):
+                    checker.unit_receipt_outcomes(refs, good, minor=minor, run='123', attempt='1')
+            self.assertCountEqual(marker.read_text().splitlines(), ['0', '1', '2', '3'])
 
 
 if __name__ == '__main__':

@@ -45,9 +45,12 @@ python3 -B -m unittest -v tests.test_ci_test_tiers
 ```
 
 Python 3.11 and 3.13 each use four runner shards. Each shard uses one worker
-to reduce contention within the original piece timeouts. Independent methods in
-the affected baseline, checklist predecessor and disposition groups have their
-own catalog pieces; their test identities, assertions and limits are preserved.
+to reduce contention within the original piece timeouts. Compatible, unreferenced method groups from the same class share a piece up to
+30 seconds, using the sum of their existing budgets. Each piece still has a
+fresh interpreter and private state. Named groups, engine boundaries and
+individual test identities are preserved. The read-only checklist history
+permutations share one genuine predecessor fixture; SQL, source-fence and
+formatter integration scenarios continue to use fresh state.
 The complete default unit selection is partitioned by placing the largest declared
 timeout budgets first on the least-loaded shard. Catalog order breaks equal-budget
 ties, and shard index breaks equal-load ties. The planner uses no saved timings
@@ -80,19 +83,20 @@ The aggregators and baseline verifier use only the Python standard library, so
 those jobs omit pip caching and dependency installation. Jobs that execute tests
 still install the pinned test requirements.
 
-The Python 3.12 acceptance job validates the matrix, then plans the catalog groups
-that own its exact test references. It executes those groups once with four
-workers and their existing timeouts. The per-row checker consumes the resulting
-receipt with the same plan, run ID, worker count and interpreter. Production and
-consumption run in one shell step with explicit shared settings because Actions
-provides different environment values to separate steps. Missing coverage,
-skips, failed suites, timeouts or changed receipt context fail acceptance. No
-fallback or additional missing-test plan is enabled in CI.
+The acceptance job waits for the Python 3.13 unit aggregate and consumes its
+original four shard contexts. It independently validates the matrix, current
+source/catalog, CI run and attempt, exact interpreter version, full unit union
+and each referenced test outcome. It never synthesizes a single runner context
+or executes the tests again. Missing references, skipped/failed tests, altered
+aggregates or stale source/run/attempt/interpreter evidence fail acceptance.
+Both Python 3.11 and 3.13 still execute the complete unit selection.
 
-Acceptance plans and raw reports stay under `RUNNER_TEMP`. An always-run step
-uses the same whitelist summary helper as unit CI, and retains only the public
-outcome artifact, including after failure. Acceptance cannot reuse the Python
-3.11 or 3.13 unit receipts. Catalog groups may include supplemental methods;
-each acceptance row still depends on its own exact references passing. Shared
-verified builds and final host/repeat lanes remain separate changes. No unit
-or acceptance piece starts the whole package gate or final E2E.
+Only the per-row acceptance summary is uploaded. The original sanitized shard
+outcomes and assignments remain in the unit artifact. The standalone acceptance
+planner and piece-receipt path remain available for explicit local selections;
+CI does not use a missing-test fallback or start components/E2E.
+
+The current repository drafting fixture pins the complete product plus its
+runtime drivers, imported helpers and fixture assets. Its source-only manifest
+no longer pins unrelated test modules, the test catalog or CI runner scripts.
+Product drift still refuses and the intrinsic runtime HOLD remains in place.

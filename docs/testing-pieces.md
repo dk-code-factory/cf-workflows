@@ -192,6 +192,27 @@ engine checks tens of seconds. Record actual test IDs, outcomes and durations;
 split slow cases instead of treating a larger timeout as a speed improvement.
 Skipped, absent, timed-out or failing required tests do not establish success.
 
+## Unit grouping and fixture boundaries
+
+Cheap method groups from one class are combined within a 30-second piece by
+adding their existing timeout budgets. Explicitly referenced group names and
+component/E2E selectors remain separate. Every concrete test ID still appears
+exactly once in the catalog. Individual methods remain selectable directly
+through unittest; new inexpensive checks should normally use a class selector
+instead of introducing another process per field permutation.
+
+Native checklist history field checks build one genuine predecessor chain per
+class, validate the unchanged observation, then copy and injure that observation
+at the native validator boundary. They share no mutable ledger with integration
+cases. Fresh-state formatter, transaction, source-fence and recovery scenarios
+continue to exercise the complete operation.
+
+Completed workers release their private caches and temporary fixtures as soon
+as the owned process group has stopped and their test outcomes and bounded logs
+have been copied into the report. Launch failures release their private work
+directories too. Disk use therefore tracks active workers rather than the
+number of completed pieces.
+
 ## Private Python caches
 
 Each runner piece starts with its own `PYTHONPYCACHEPREFIX`; nested Python helpers

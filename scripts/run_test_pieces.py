@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -525,6 +526,7 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None, fail_fast
                             'tests': [], 'errors': [{'error': str(error)}],
                             'environment_sha256': _digest(json.dumps(environment, sort_keys=True).encode()),
                             'stdout': '', 'stderr': ''}
+                        shutil.rmtree(work)
                         stop_pending(piece)
                         continue
                     active.append({'piece': piece, 'process': process, 'started': time.monotonic(),
@@ -575,6 +577,11 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None, fail_fast
                         'tests': data['tests'], 'errors': data['errors'],
                         'environment_sha256': item['environment_sha256'],
                         'stdout': _read_log(item['stdout']), 'stderr': _read_log(item['stderr'])}
+                    # Outcomes and bounded logs are now in the result. The
+                    # owned group has stopped; keeping its private caches and
+                    # fixtures until the full catalog ends grows disk use with
+                    # every completed piece instead of the active worker count.
+                    shutil.rmtree(item['report'].parent)
                     active.remove(item)
                     if not passed:
                         stop_pending(piece)

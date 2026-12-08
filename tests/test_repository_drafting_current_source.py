@@ -28,6 +28,12 @@ class CurrentRepositorySource(unittest.TestCase):
         self.assertIn('cf_workflows/installed_drafting.py', value['sources'])
         self.assertIn('cf_workflows/installed_workflows.py', value['sources'])
         self.assertIn('cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_drafting_read.py', value['sources'])
+        self.assertIn('tests/original_repository_git_fresh_engine.py', value['sources'])
+        self.assertIn('tests/test_installed_main_engine.py', value['sources'])
+        for unrelated in ('scripts/run_test_pieces.py', 'scripts/test_piece_catalog.py',
+                          'scripts/unit_ci_shards.py', 'tests/pieces.json',
+                          'tests/test_ordinary_checklist_history.py', 'tests/test_unit_ci_shards.py'):
+            self.assertNotIn(unrelated, value['sources'])
 
     def test_inert_construction_and_setup_hold_precedes_parent_even_with_environment_optins(self):
         from tests.test_repository_drafting_current_engine import CurrentRepositoryDraft
@@ -75,6 +81,12 @@ class CurrentRepositorySource(unittest.TestCase):
             path.write_bytes(path.read_bytes() + b'\n# changed source\n')
             with self.assertRaisesRegex(ValueError, 'consumed source differs'):
                 binding.check_source(root)
+            shutil.copyfile(binding.ROOT / 'cf_workflows/installed_drafting.py', path)
+            for unrelated in ('scripts/run_test_pieces.py', 'tests/pieces.json'):
+                target = root / unrelated
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text('unrelated test infrastructure changed\n')
+            self.assertEqual(binding.check_source(root), binding.source_manifest())
 
     def test_missing_and_actual_symlink_source_are_refused(self):
         with tempfile.TemporaryDirectory() as directory:

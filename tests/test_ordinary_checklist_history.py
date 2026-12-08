@@ -10,6 +10,26 @@ import test_retained_source as source_fixture
 
 
 class OriginalChecklistHistory(unittest.TestCase):
+    @classmethod
+    def native_fixture(cls):
+        """One genuine predecessor chain for the read-only field-validation cases.
+
+        Keep SQL, source-fence and formatter scenarios on their own fresh
+        fixtures. These cases only copy a native observation and call its
+        validator; they never share a mutable ledger with integration cases.
+        """
+        if not hasattr(cls, '_native_fixture'):
+            helper = cls('runTest')
+            cls.addClassCleanup(helper.doCleanups)
+            f,h,module,provider,envelope,rpc,calls,evidence,proof = helper.fixture()
+            port = module.source.CheckPreparePort.from_original_envelope(envelope)
+            with patch.object(f.rc, '_rpc', side_effect=rpc):
+                history = module.observe(port,h.repo,f.ledger,f.plan,_actions_root=h.actions)
+            facts = f.rc.strict_json(history.facts_json)
+            cls._native_fixture = (module, history.context, facts, h.repo, evidence)
+            cls.addClassCleanup(delattr, cls, '_native_fixture')
+        return cls._native_fixture
+
     def fixture(self,controlled=True,rejected=False):
         helper=applied_fixture.OriginalChecklistApplied('runTest');self.addCleanup(helper.doCleanups)
         f,h,applied,provider,envelope,rpc,calls,native,prepared=helper.fixture(controlled,rejected,True)
@@ -74,19 +94,18 @@ class OriginalChecklistHistory(unittest.TestCase):
         self._formatter_case(False,True)
 
     def _historical_case(self,path,value):
-        f,h,module,provider,envelope,rpc,calls,evidence,proof=self.fixture()
-        port=module.source.CheckPreparePort.from_original_envelope(envelope);before=self.snapshot(f)
+        module,context,facts,root,evidence = self.native_fixture()
         injured=copy.deepcopy(evidence);target=injured
         for key in path[:-1]:target=target[key]
         target[path[-1]]=value
         # Keep explicit original/latest equality so a message injury really
         # reaches the ALL historical message-owner/digest comparison.
         injured['original']=copy.deepcopy(injured['messages'][0]);injured['latest']=copy.deepcopy(injured['messages'][-1])
-        def read(descriptor,query,end):
-            return copy.deepcopy(injured) if query['operation']=='get_current_native_continuation_v1' else rpc(descriptor,query,end)
-        with self.subTest(path=path),patch.object(f.rc,'_rpc',side_effect=read),self.assertRaises(f.rc.RuntimeUnavailable):
-            module.observe(port,h.repo,f.ledger,f.plan,_actions_root=h.actions)
-        self.assertEqual(before,self.snapshot(f))
+        # The unmodified observation must pass the same validator. No RPC,
+        # transaction or predecessor reconstruction belongs to a field check.
+        self.assertEqual(module._native(copy.deepcopy(evidence),context,facts,root),evidence)
+        with self.subTest(path=path), self.assertRaises(ValueError):
+            module._native(injured,context,facts,root)
 
     def test_all_historical_messages_parent_child_controls_usage_and_uncertainty_injuries_refuse(self):
         self._historical_case(('messages', 0, 'invocation_id'),'foreign-original')

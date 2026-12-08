@@ -51,6 +51,35 @@ class PieceRunner(unittest.TestCase):
     def run_piece(self, selector, **options):
         return runner.run_pieces([self.piece(selector, **options)], root=self.root)
 
+    def test_completed_piece_storage_is_removed_before_the_next_worker(self):
+        self.fixture('''
+            from pathlib import Path
+            import os, unittest
+            class Case(unittest.TestCase):
+                def test_ok(self):
+                    Path(os.environ['TMPDIR'], 'private-fixture').write_bytes(b'x' * 65536)
+                    print('retained output')
+        ''')
+        environment = runner._environment
+        workdirs = []
+        def observed(root, work, piece, engine, run_id):
+            self.assertTrue(all(not path.exists() for path in workdirs))
+            workdirs.append(work)
+            return environment(root, work, piece, engine, run_id)
+        pieces = [self.piece('fixture.Case', id=name) for name in ('first', 'second')]
+        # Distinct modules keep the test IDs unique while exercising identical
+        # storage, logging and cleanup behavior in sequential fresh workers.
+        (self.root / 'other.py').write_bytes((self.root / 'fixture.py').read_bytes())
+        pieces[1]['selectors'] = ['other.Case']
+        with patch.object(runner, '_environment', side_effect=observed):
+            result = runner.run_pieces(pieces, root=self.root)
+        self.assertEqual(result['outcome'], 'passed')
+        self.assertEqual(len(result['pieces']), 2)
+        self.assertTrue(all(not path.exists() for path in workdirs))
+        for piece in result['pieces']:
+            self.assertIn('retained output', piece['stdout'])
+            self.assertEqual(piece['tests'][0]['outcome'], 'passed')
+
     def git_fixture(self, path):
         path.mkdir(exist_ok=True)
         environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
