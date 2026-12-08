@@ -138,6 +138,7 @@ class UnitCIShards(unittest.TestCase):
     def test_required_checks_use_independent_complete_four_shard_jobs(self):
         from scripts import unit_ci_shards as unit
         self.assertEqual(unit.WORKERS, 1)
+        self.assertIs(unit.FAIL_FAST, True)
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         for minor, suffix in [('3.11', '311'), ('3.13', '313')]:
             with self.subTest(python=minor):
@@ -153,6 +154,7 @@ class UnitCIShards(unittest.TestCase):
                 run = next(s['run'] for s in shard['steps'] if s.get('name') == 'Unit tests')
                 self.assertIn('scripts/run_test_pieces.py', run)
                 self.assertIn('--jobs 1', run)
+                self.assertIn('--fail-fast', run)
                 self.assertNotIn('--jobs 2', run)
                 self.assertEqual(shard['timeout-minutes'], 30)
                 self.assertNotIn('--engine', run)
@@ -193,6 +195,24 @@ class UnitCIShards(unittest.TestCase):
             elif injury == 'engine': pieces[0]['requires_engine'] = True
             else: pieces[0]['tier'] = 'component'
             with self.subTest(injury=injury), self.assertRaises(ValueError): unit.partition(pieces)
+
+    def test_expected_tests_matches_dotted_boundaries_and_concrete_inherited_ids(self):
+        from scripts import unit_ci_shards as unit
+        index = {'test_finite.Case.test_one', 'test_finite.Case.test_one_more',
+            'test_finite.CaseExtra.test_one', 'test_finite.Case.test_two',
+            'nested.test_finite.Child.test_inherited', 'nested.test_finite.ChildExtra.test_inherited'}
+        for selectors in (['tests.test_finite.Case'], ['test_finite.Case.test_one'],
+                          ['tests.nested.test_finite.Child'], ['test_missing.Case'],
+                          ['tests.test_finite.Case', 'test_finite.Case.test_one',
+                           'nested.test_finite.Child.test_inherited']):
+            with self.subTest(selectors=selectors):
+                expected = {test for test in index for selector in selectors
+                    if test == selector.removeprefix('tests.') or
+                    test.startswith(selector.removeprefix('tests.') + '.')}
+                self.assertEqual(unit.expected_tests([{'selectors': selectors}], index), expected)
+                self.assertEqual(unit.expected_tests([{'selectors': selectors}], dict.fromkeys(index)), expected)
+        self.assertEqual(unit.expected_tests([], index), set())
+        self.assertEqual(unit.expected_tests([{'selectors': ['test_finite.Case']}], set()), set())
 
     def test_budget_partition_is_deterministic_complete_and_balances_large_pieces(self):
         from scripts import unit_ci_shards as unit
@@ -282,12 +302,24 @@ class UnitCIShards(unittest.TestCase):
             command = command.replace('${{ github.run_attempt }}', '1')
             command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', executable)
             shell = area / 'step.sh'; shell.write_text(command)
+            # The planner is the sole catalog gate in the actual CI shell. A
+            # missing test must stop it before any plan or worker is produced.
+            catalog_path = root / 'tests/pieces.json'
+            catalog_path.write_text(json.dumps({'schema_version': 1, 'pieces': pieces[:-1]}))
+            refused = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
+                cwd=root, env=env, capture_output=True, timeout=15)
+            self.assertNotEqual(refused.returncode, 0)
+            for name in ('unit-pieces.json', 'unit-shard-private.json', 'unit-piece-report.json'):
+                self.assertFalse((outputs / name).exists(), name)
+            catalog_path.write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
             result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=env, capture_output=True, timeout=15)
             private = json.loads((outputs / 'unit-shard-private.json').read_text())
             raw = json.loads((outputs / 'unit-piece-report.json').read_text())
             self.assertEqual(private['context']['configuration']['jobs'], 1)
             self.assertEqual(raw['configuration']['jobs'], 1)
+            self.assertIs(private['context']['configuration']['fail_fast'], True)
+            self.assertIs(raw['configuration']['fail_fast'], True)
             retained = os.environ.get('CF_UNIT_SHARD_PIPELINE_EVIDENCE')
             if retained:
                 destination = Path(retained); destination.mkdir(mode=0o700)

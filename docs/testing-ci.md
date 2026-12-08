@@ -46,7 +46,10 @@ The complete default unit selection is partitioned by placing the largest declar
 timeout budgets first on the least-loaded shard. Catalog order breaks equal-budget
 ties, and shard index breaks equal-load ties. The planner uses no saved timings
 and does not skip or split catalog pieces. Package validation and static acceptance validation run once
-per Python version on shard zero. Plans and raw reports remain under
+per Python version on shard zero. The shard planner validates the complete
+catalog against a fresh source index before writing its plan; shards do not run
+a separate duplicate catalog check. Invalid coverage stops the shell before the
+test runner starts. Plans and raw reports remain under
 `RUNNER_TEMP`, outside the source checkout.
 
 The required `Unit tests (Python 3.11)` and `Unit tests (Python 3.13)` checks are
@@ -66,6 +69,10 @@ Missing or invalid reports are explicit failures, never empty successful shards.
 For failed or errored tests, it can also include validated test-file paths and
 line numbers from structured worker frames. Only the test's own source file
 is allowed; exception messages, source lines and traceback text remain private.
+
+The aggregators and baseline verifier use only the Python standard library, so
+those jobs omit pip caching and dependency installation. Jobs that execute tests
+still install the pinned test requirements.
 
 The Python 3.12 acceptance job validates the matrix, then plans the catalog groups
 that own its exact test references. It executes those groups once with four
