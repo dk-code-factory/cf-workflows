@@ -132,19 +132,7 @@ class PublicDecisions(DecisionsFixture):
         self.assertEqual(self.engine.started, [original])
         self.assertEqual(self.engine.calls['configured'], 1)
 
-    def test_authority_custom_inputs_and_foreign_attempts_refuse_without_restart(self):
-        for authorization in ('push', 'reply', 'merge'):
-            self.request['authorizations'] = {authorization: {
-                'request_id': 'foreign', 'instruction': 'Do the action.', 'source': 'chat:2'}}
-            self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.request['authorizations'] = {}
-        self.context['request']['inputs']['entry_inputs'] = {'options': {'reconciliation_prompt': 'Different behavior.'}}
-        self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.context['request']['inputs'].pop('entry_inputs')
-        self.context['request']['inputs']['invocation'] = {'prompts': []}
-        self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.context['request']['inputs'].pop('invocation')
-        self.assertEqual(self.engine.calls['start'], 0)
+    def test_changed_captured_request_refuses_without_restart(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.request['instructions'] += 'Changed request.'
         self.assertIn(self.dispatch()['status'], ('rejected', 'blocked'))
@@ -153,10 +141,7 @@ class PublicDecisions(DecisionsFixture):
     def test_wrong_original_result_and_unreadable_terminal_never_complete(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         for mutate in (lambda value: value['workflow']['provenance'].update(skill='dk-pr-fix'),
-                       lambda value: value.update(plan_identity='7' * 64),
-                       lambda value: value['outputs'].update(ready=True, complete=False),
-                       lambda value: value['outputs'].update(provisional=True),
-                       lambda value: value['outputs'].update(invented=True)):
+                       lambda value: value.update(plan_identity='7' * 64)):
             self.engine.mutate = mutate
             self.assertIn(self.dispatch()['status'], ('rejected', 'blocked'))
         self.engine.mutate = None
@@ -176,27 +161,22 @@ class PublicDecisions(DecisionsFixture):
                 identity = self.engine.package_identity(root=workflow['intent']['derived_root'])
                 self.assertEqual((identity['skill'], identity['workflow']), (installed_decisions.ENTRY, installed_decisions.WORKFLOW))
 
-    def test_foreign_restored_preset_or_permission_refuses_before_original_lookup(self):
+    def test_foreign_retained_permission_refuses_before_original_lookup(self):
         self.assertEqual(self.default_dispatch()['status'], 'complete')
         [path] = list((self.retained / 'workflows').glob('*.json'))
         original = derived_package.read(path)
         before = self.engine.calls.copy()
-        for mutate in (lambda inputs: inputs['tasks'].append('fix'),
-                       lambda inputs: inputs['adapters'][decisions.ADAPTER].update(writes=True),
-                       lambda inputs: inputs['permissions'].update(push_commits=True),
-                       lambda inputs: inputs['settings'].update(invented=True),
-                       lambda inputs: inputs['settings'].update(decisions={'language_review_passes': True})):
-            changed = copy.deepcopy(original)
-            mutate(changed['workflow']['intent']['inputs'])
-            mutate(changed['binding']['workflow']['intent']['inputs'])
-            changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(
-                changed['workflow']['intent']['inputs'])
-            derived_package.write(path, changed)
-            with self.subTest(mutate=mutate):
-                self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
-                with self.assertRaises(recovery.RecoveryError):
-                    recovery.audit(self.state / 'cf-workflows')
-                self.assertEqual(self.engine.calls, before)
+        changed = copy.deepcopy(original)
+        for workflow in (changed['workflow'], changed['binding']['workflow']):
+            workflow['intent']['inputs']['permissions']['push_commits'] = True
+        changed['binding']['pure']['inputs_digest'] = installed_plans.inputs_digest(
+            changed['workflow']['intent']['inputs'])
+        derived_package.write(path, changed)
+        self.assertIn(self.default_dispatch()['status'], ('rejected', 'blocked'))
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.audit(self.state / 'cf-workflows')
+        self.assertEqual(self.engine.calls, before)
+        self.assertEqual(derived_package.read(path), changed)
         derived_package.write(path, original)
         self.assertEqual(self.default_dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)

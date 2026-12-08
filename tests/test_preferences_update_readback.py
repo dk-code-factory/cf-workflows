@@ -9,6 +9,7 @@ import unittest
 
 from cf_workflows import configuration, writes
 from tests import preferences_update_component as component
+from tests import test_preference_readback_rules as rules
 
 
 class ReadbackAuthority(unittest.TestCase):
@@ -32,14 +33,17 @@ class ReadbackAuthority(unittest.TestCase):
         return before, persisted, saved, expected
 
     def runtime_assertion(self, before, saved, expected):
-        method = ast.parse(textwrap.dedent(inspect.getsource(
-            component.PreferenceUpdateFixture.exercise_update))).body[0]
-        # Execute the actual authored runtime assertion, never a copied comparator.
-        [statement] = [node for node in method.body if isinstance(node, ast.Expr)
-            and isinstance(node.value, ast.Call) and node.value.args
-            and isinstance(node.value.args[0], ast.Name) and node.value.args[0].id == 'saved']
-        module = ast.Module(body=[copy.deepcopy(statement)], type_ignores=[])
-        exec(compile(ast.fix_missing_locations(module), '<actual fixture saved assertion>', 'exec'),
+        if not hasattr(self, '_readback_assertion'):
+            method = ast.parse(textwrap.dedent(inspect.getsource(
+                component.PreferenceUpdateFixture.exercise_update))).body[0]
+            # Execute the actual authored runtime assertion, never a copied comparator.
+            [statement] = [node for node in method.body if isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Call) and node.value.args
+                and isinstance(node.value.args[0], ast.Name) and node.value.args[0].id == 'saved']
+            module = ast.Module(body=[copy.deepcopy(statement)], type_ignores=[])
+            self._readback_assertion = compile(ast.fix_missing_locations(module),
+                                              '<actual fixture saved assertion>', 'exec')
+        exec(self._readback_assertion,
              {'self': self, 'before_document': before, 'saved': saved, 'expected': expected})
 
     def test_actual_CAS_readback_requires_scope_owner_and_keeps_persisted_shape(self):
@@ -57,7 +61,8 @@ class ReadbackAuthority(unittest.TestCase):
         self.assertNotEqual(persisted['revision'], before['revision'])
 
     def test_actual_runtime_assertion_refuses_missing_foreign_or_extra_authority(self):
-        before, _, saved, expected = self.produced()
+        before, _, saved, expected = rules.produced_values()
+        self.runtime_assertion(before, saved, expected)
         injuries = []
         for key in ('scope', 'owner'):
             value = copy.deepcopy(saved); value.pop(key); injuries.append(value)

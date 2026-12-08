@@ -52,19 +52,3 @@ class StagedRepositoryRequest(MainCase):
         self.assertEqual((namespace/reference).read_bytes(),admission.canonical(self.request))
         self.assertEqual(self.engine.started,[])
         self.assertFalse(list(namespace.rglob('*.sqlite*')))
-
-    def test_nonempty_authorization_and_effective_writes_refuse_before_projection(self):
-        result = installed_dispatch.dispatch(self.context,self.engine)
-        self.assertEqual(result['status'],'admitted',result)
-        snapshot = result['admission']['snapshot']
-        for injury in ('authorization','effective_write'):
-            changed = copy.deepcopy(snapshot)
-            if injury == 'authorization':
-                changed['request']['authorizations']={'push':{'request_id':'foreign','instruction':'push','source':'fixture'}}
-            else:
-                changed['permissions']['push']['effective']=True
-            with self.subTest(injury=injury),self.assertRaises(admission.AdmissionError):
-                drafting._repository_projection(changed)
-        original = dk_pr_fix.workflow_projection(snapshot,repository_only=True)
-        self.assertEqual(original['request_document']['authorizations'],{})
-        self.assertEqual(original['inputs']['request'],original['request_reference'])

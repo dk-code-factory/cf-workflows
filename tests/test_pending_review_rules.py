@@ -149,3 +149,149 @@ class TransportFailures(IsolatedRules):
         with patch.object(capture, "run", return_value=b"HTTP/2.0 422 Unprocessable Entity\r\n\r\n{}"), \
                 self.assertRaisesRegex(ValueError, "successful exit"):
             self.provider.request("POST", "repos/o/r/pulls/7/reviews", {"body": "x"})
+
+
+class PendingReviewRecoveryRules(unittest.TestCase):
+    """Recovery decisions run the real journal join and service observation rules."""
+
+    def setUp(self):
+        from prfix.core import digest
+        for target in ('subprocess.run', 'subprocess.Popen', 'sqlite3.connect',
+                       'pathlib.Path.read_bytes', 'pathlib.Path.read_text', 'pathlib.Path.mkdir'):
+            guard = patch(target, side_effect=AssertionError('review recovery rule attempted I/O: ' + target))
+            guard.start()
+            self.addCleanup(guard.stop)
+        self.root, self.provider, self.ledger = Path('/unit/workspace'), object(), object()
+        self.plan = {'logical_run': 'review-recovery'}
+        intent = {**review_intent(), 'actor_id': 11, 'head': 'a' * 40,
+                  'run': 'review-recovery', 'before': {'review_ids': []}}
+        self.saved = {'id': 'review', 'state': 'pending', 'intent': intent,
+                      'fingerprint': digest(intent), 'receipt': None, 'response': None}
+        self.events = [{'event': 'prepared', 'value': {}}, {'event': 'dispatch', 'value': {}},
+                       {'event': 'error', 'value': failure_record(AMBIGUOUS['generic 422'])}]
+        self.evidence = {'metadata': {}, 'viewer': {'id': 11}, 'reviews': [
+            {'id': 77, 'user': {'id': 11}, 'state': 'PENDING',
+             'body': 'Unrelated draft', 'commit_id': 'a' * 40}]}
+        self.publisher = object.__new__(Publication)
+        self.publisher.pr = {'url': 'https://github.com/o/r/pull/7'}
+        self.publisher.pr_path = 'repos/o/r/pulls/7'
+        self.publisher._load = Mock(side_effect=self.load)
+        self.publisher.events = Mock(side_effect=lambda ident: copy.deepcopy(self.events))
+        self.publisher._current = Mock(side_effect=self.current)
+        self.publisher._request = Mock(side_effect=AssertionError('unexpected provider request'))
+        self.publisher._not_applied = Mock()
+
+    def load(self, ident):
+        self.assertEqual(ident, 'review')
+        return copy.deepcopy(self.saved)
+
+    def current(self, intent):
+        self.assertEqual(intent, self.saved['intent'])
+        return copy.deepcopy(self.evidence)
+
+    def recover(self):
+        from prfix import publishing
+        return publishing.publication_recover(self.root, self.provider, self.ledger, self.plan, {'id': 'review'})
+
+    def test_ambiguous_error_and_current_draft_remain_pending_in_fresh_helpers(self):
+        from prfix import publishing
+        before = copy.deepcopy(self.saved)
+        draft_reviews = copy.deepcopy(self.evidence['reviews'])
+        with patch.object(publishing, '_publication', return_value=self.publisher) as factory, \
+             patch.object(publishing, '_retained_audience', return_value={'agent': 'independent'}) as audience:
+            for name in ('generic 422', 'timeout', 'transport error'):
+                self.events[-1]['value'] = failure_record(AMBIGUOUS[name])
+                for reviews in (copy.deepcopy(draft_reviews), []):
+                    self.evidence['reviews'] = reviews
+                    with self.subTest(failure=name, reviews=reviews):
+                        observed = self.publisher.reconcile('review')
+                        self.assertEqual(observed['outcome'], 'unknown')
+                        with self.assertRaisesRegex(publishing.PublicationError, 'remains unresolved'):
+                            self.recover()
+                        self.assertEqual(self.saved, before)
+            self.assertEqual(factory.call_count, 6)
+            factory.assert_called_with(self.root, self.provider, self.ledger, self.plan)
+            self.assertEqual(audience.call_count, 6)
+            audience.assert_called_with(self.root, self.ledger, self.saved)
+        self.publisher._request.assert_not_called()
+        self.publisher._not_applied.assert_not_called()
+
+    def test_blocked_before_dispatch_is_not_a_successful_recovered_publication(self):
+        from prfix import publishing
+        with patch.object(publishing, '_publication', return_value=self.publisher), \
+             patch.object(publishing, '_retained_audience', return_value={'agent': 'independent'}) as audience:
+            for state in ('prepared', 'blocked', 'not_applied'):
+                self.saved['state'] = state
+                before = copy.deepcopy(self.saved)
+                with self.subTest(state=state):
+                    self.assertEqual(self.publisher.reconcile('review'), {'outcome': 'no_effect',
+                        'proof': {'intent': self.saved['fingerprint'], 'state': state}})
+                    with self.assertRaisesRegex(publishing.PublicationError, 'remains unresolved'):
+                        self.recover()
+                    self.assertEqual(self.saved, before)
+                audience.assert_called_with(self.root, self.ledger, self.saved)
+        self.publisher._current.assert_not_called()
+        self.publisher._request.assert_not_called()
+        self.publisher._not_applied.assert_not_called()
+
+    def test_original_refusal_precedes_later_identical_service_observation(self):
+        from prfix import publishing
+        self.events[-1]['value'] = failure_record(HTTPFailure(422, copy.deepcopy(CONFLICT)))
+        self.evidence['reviews'] = [{'id': 640, 'user': {'id': 11}, 'state': 'COMMENTED',
+            'body': self.saved['intent']['payload']['body'], 'commit_id': self.saved['intent']['head']}]
+        proof = pending_review_rejection(self.saved['intent'], self.events[-1]['value'])
+        self.assertEqual(self.publisher.reconcile('review'), {'outcome': 'no_effect',
+            'proof': {'intent': self.saved['fingerprint'], 'state': 'pending', 'rejection': proof}})
+        with patch.object(publishing, '_publication', return_value=self.publisher), \
+             patch.object(publishing, '_retained_audience', return_value={'agent': 'independent'}), \
+             self.assertRaisesRegex(publishing.PublicationError, 'not_applied'):
+            self.recover()
+        self.publisher._not_applied.assert_called_once_with(self.saved, proof)
+        self.publisher._current.assert_not_called()
+        self.publisher._request.assert_not_called()
+
+    def test_recovery_records_only_an_exact_completed_service_observation(self):
+        from prfix import publishing
+        review = {'id': 640, 'user': {'id': 11}, 'state': 'COMMENTED',
+                  'body': self.saved['intent']['payload']['body'], 'commit_id': self.saved['intent']['head']}
+        self.evidence['reviews'] = [review]
+        self.publisher._request.side_effect = None
+        self.publisher._request.return_value = []
+        expected = self.publisher._receipt(self.saved, {'review': review, 'comments': []})
+        with patch.object(publishing, '_publication', return_value=self.publisher) as factory, \
+             patch.object(publishing, '_retained_audience', return_value={'agent': 'independent'}) as audience, \
+             patch.object(publishing, 'publication_record', return_value={'id': 'review', 'receipt': expected}) as record:
+            self.assertEqual(self.recover(), {'id': 'review', 'receipt': expected})
+        factory.assert_called_once_with(self.root, self.provider, self.ledger, self.plan)
+        audience.assert_called_once_with(self.root, self.ledger, self.saved)
+        record.assert_called_once_with(self.root, self.provider, self.ledger, self.plan,
+                                       {'id': 'review', 'receipt': expected})
+        self.publisher._request.assert_called_once_with('GET', 'repos/o/r/pulls/7/reviews/640/comments?per_page=100')
+        self.publisher._not_applied.assert_not_called()
+
+    def test_action_reconciliation_forwards_rejection_without_creating_a_receipt(self):
+        import action
+        from prfix import publishing
+        self.events[-1]['value'] = failure_record(HTTPFailure(422, copy.deepcopy(CONFLICT)))
+        with patch.object(publishing, '_publication', return_value=self.publisher) as factory:
+            observed = action._reconcile('publication_execute', self.root, self.provider,
+                self.ledger, self.plan, {'id': 'review'}, 'original-execute', 'input-fingerprint', {'state': 'pending'})
+        self.assertEqual(observed, self.publisher.reconcile('review'))
+        self.assertEqual(observed['outcome'], 'no_effect')
+        self.assertNotIn('result', observed)
+        factory.assert_called_once_with(self.root, self.provider, self.ledger, self.plan)
+        self.publisher._current.assert_not_called()
+        self.publisher._not_applied.assert_not_called()
+
+    def test_action_reconciliation_wraps_only_completed_receipts(self):
+        import action
+        from prfix import publishing
+        observed = {'outcome': 'completed', 'proof': {'intent': 'original'},
+                    'result': {'id': 'review', 'result': {'review': {'id': 640}}}}
+        with patch.object(publishing, 'reconcile_operation', return_value=observed) as reconcile:
+            result = action._reconcile('publication_recover', self.root, self.provider,
+                self.ledger, self.plan, {'id': 'review'}, 'recovery-call', 'input-fingerprint', {'state': 'pending'})
+        self.assertEqual(result, {'outcome': 'completed', 'proof': observed['proof'],
+            'result': {'output': {'id': 'review', 'receipt': observed['result']},
+                'evidence': {'operation': 'recovery-call', 'input': 'input-fingerprint', 'publication_proof': observed['proof']}}})
+        reconcile.assert_called_once_with(self.root, self.provider, self.ledger, self.plan, {'id': 'review'})

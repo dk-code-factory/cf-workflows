@@ -6,12 +6,12 @@
     {
       "module": "dk_pr_fix.test_action",
       "original_integration_tests": 26,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_app",
       "original_integration_tests": 42,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "dk_pr_fix.test_capture",
@@ -46,7 +46,7 @@
     {
       "module": "dk_pr_fix.test_publishing",
       "original_integration_tests": 20,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_acceptance",
@@ -56,7 +56,7 @@
     {
       "module": "test_acceptance_ci",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_acceptance_piece_plan",
@@ -66,7 +66,7 @@
     {
       "module": "test_acceptance_receipt_reuse",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_address_parallel_compat",
@@ -101,7 +101,7 @@
     {
       "module": "test_alternatives_stage_agents",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_assessment_component",
@@ -116,17 +116,17 @@
     {
       "module": "test_audience_checkpoint_current",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_audience_current_witness",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_audience_operation_current",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_captured_helper_sources",
@@ -249,7 +249,7 @@
     {
       "module": "test_controlled_runtime",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_current_ci_image",
@@ -320,7 +320,7 @@
     {
       "module": "test_dk_pr_fix_pending_review_helpers",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_dk_pr_fix_provisional",
@@ -452,7 +452,7 @@
     {
       "module": "test_installed_decisions",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_decisions_engine",
@@ -467,7 +467,7 @@
     {
       "module": "test_installed_description",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_description_engine",
@@ -582,7 +582,7 @@
     {
       "module": "test_installed_review",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_review_engine",
@@ -597,7 +597,7 @@
     {
       "module": "test_installed_review_post",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_scoped_reuse_component",
@@ -642,7 +642,7 @@
     {
       "module": "test_installed_splitting",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_splitting_policy",
@@ -793,7 +793,7 @@
     {
       "module": "test_iter_identity",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_main_fixture_reports",
@@ -813,12 +813,12 @@
     {
       "module": "test_native_control_delivery",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_control_materialization",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_native_control_projection",
@@ -988,7 +988,7 @@
     {
       "module": "test_ordinary_process_pin",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_read_deadline",
@@ -1008,12 +1008,13 @@
     {
       "module": "test_parallel_capture",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_parallel_capture_consumers",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Reduced four full workflow walks to one CI and one reply consumer under real four-thread barriers and reversed completion order. Failure and configured-exception policies have direct CI unit coverage; their standalone integration tests remain. This test now covers only the concurrent consumer boundary."
     },
     {
       "module": "test_parallel_ci",
@@ -1033,7 +1034,7 @@
     {
       "module": "test_preferences_update_readback",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_preferences_update_source",
@@ -1149,12 +1150,13 @@
     {
       "module": "test_public_read_source_proof",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "All methods exercise actual held file descriptors and source/manifest metadata transitions (inode, ctime, mode, links, ancestors), descriptor closure, or complete SQLite/artifact capture equivalence. Their purpose requires the real filesystem; no agent-workflow process runs."
     },
     {
       "module": "test_publication_checkpoint_read",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_publication_skills",
@@ -1253,7 +1255,7 @@
     {
       "module": "test_repository_drafting_staged_request",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_issue_drafting_lifecycle",
@@ -1424,7 +1426,8 @@
     {
       "module": "test_selected_projection_association",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Three representative boundaries verify exact authored projection/transport source bytes, the original accepted SQL proof through both actual observers, and a real configuration-byte change between observation and projection. Value and record validation matrices are covered by direct selected projection rules."
     },
     {
       "module": "test_selected_relative_prefix",
@@ -1439,7 +1442,7 @@
     {
       "module": "test_selected_session_verification",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_selected_skill_target",
@@ -1504,7 +1507,7 @@
     {
       "module": "test_test_piece_catalog",
       "original_integration_tests": 31,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_test_piece_runner",
@@ -1520,7 +1523,7 @@
     {
       "module": "test_unit_ci_shards",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_validator_binding",

@@ -1,9 +1,7 @@
 """Exact CURRENT witness derivative; no engine, provider, image or workflow."""
-import copy
 import hashlib
 import json
 import unittest
-from unittest.mock import patch
 
 from tests import audience_current_witness as current
 from tests import public_entry_reply_fixture as historical
@@ -45,40 +43,6 @@ class AudienceCurrentWitness(unittest.TestCase):
         self.assertEqual(sum(row['captures'] for row in json.loads(prefix.read_bytes())['phases']), 14)
         self.assertEqual(current.full('success')['post_count'], 1)
         self.assertEqual(current.full('lost-ack')['original_obligations'], ['comment:400'])
-
-    def test_missing_extra_changed_and_reordered_current_requests_refuse(self):
-        expected, schedule = current.prefix()
-        injuries = [expected[:-1], expected + expected[-1:], copy.deepcopy(expected), copy.deepcopy(expected)]
-        injuries[2][0] = (['api', '--method', 'DELETE', 'foreign'], None)
-        injuries[3][0], injuries[3][1] = injuries[3][1], injuries[3][0]
-        for rows in injuries:
-            with self.subTest(rows=len(rows)), self.assertRaises(ValueError):
-                closed_schedule(rows, expected, schedule)
-
-    def test_changed_designated_duplicate_cannot_be_discarded(self):
-        old = self.original_prefix()
-        old[91] = (['foreign'], None)
-        with self.assertRaisesRegex(ValueError, 'same-operation duplicate'):
-            current._derive(old, historical.witness_schedule(), full=False)
-
-    def test_serial_or_partial_replacement_of_designated_epoch_refuses(self):
-        old = self.original_prefix()
-        schedule = historical.witness_schedule()
-        schedule[-1] = {'serial': list(range(91, 98))}
-        with self.assertRaisesRegex(ValueError, 'designated complete capture'):
-            current._derive(old, schedule, full=False)
-
-    def test_wrong_count_case_and_nonboolean_selection_refuse(self):
-        with self.assertRaisesRegex(ValueError, 'fixed original Reply case'):
-            current.full('other')
-        for old, selected in [(self.original_prefix()[:-1], False), (self.original_prefix(), 0)]:
-            with self.subTest(selected=selected), self.assertRaisesRegex(ValueError, 'fixed historical'):
-                current._derive(old, historical.witness_schedule(), full=selected)
-
-    def test_changed_historical_bytes_refuse_before_derivative(self):
-        with patch.object(current.Path, 'read_bytes', return_value=b'{}'):
-            with self.assertRaisesRegex(ValueError, 'unchanged historical'):
-                current.full('success')
 
 
 if __name__ == '__main__':

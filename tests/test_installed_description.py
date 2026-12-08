@@ -1,6 +1,7 @@
 """Fixed public PR-description routing; only engine reports are scripted.
 
 Real admission, request staging, retained packages and recovery are exercised.
+Field/preset/result rules are in test_installed_description_rules.
 Native drafting, GitHub edits and released-host qualification remain separate.
 """
 import copy
@@ -75,6 +76,9 @@ class PublicDescription(DescriptionFixture):
         self.assertNotIn('repository', staged)
         self.assertEqual(self.dispatch(), result)
         self.assertEqual((self.engine.calls['start'], self.engine.calls['configured']), (1, 1))
+        self.engine.outputs['draft'] = 'unverified'
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_existing_options_and_only_authorized_edit_permission_reach_original_graph(self):
         self.context['request']['inputs']['configuration'] = self.configuration([
@@ -91,27 +95,6 @@ class PublicDescription(DescriptionFixture):
             'update_title': False, 'fallback_sections': ['Problem', 'Result']}}})
         installed_description.check_inputs(inputs)
 
-    def test_foreign_targets_authority_options_and_custom_prompts_refuse_before_start(self):
-        original = copy.deepcopy(self.context['request']['inputs'])
-        for mutation in ('repository', 'merge', 'task', 'prompt', 'option'):
-            self.context['request']['inputs'] = copy.deepcopy(original)
-            inputs = self.context['request']['inputs']
-            if mutation == 'repository':
-                inputs['request'].pop('pr')
-                inputs['request']['repository'] = 'github.com/owner/repo'
-            elif mutation == 'merge':
-                inputs['request']['authorizations'] = {'merge': {
-                    'request_id': 'foreign', 'instruction': 'Merge it.', 'source': 'chat:2'}}
-            elif mutation == 'task':
-                inputs['invocation'] = {'tasks': ['fix']}
-            elif mutation == 'prompt':
-                inputs['invocation'] = {'prompts': []}
-            else:
-                inputs['entry_inputs'] = {'options': {'metadata': {}}}
-            with self.subTest(mutation=mutation):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
-        self.assertEqual(self.engine.calls['start'], 0)
-        self.assertFalse(list(self.retained.rglob('workflows/*.json')))
 
     def test_lost_ack_restored_original_is_lookup_only_without_current_sources(self):
         self.engine.raise_start = True
@@ -131,36 +114,19 @@ class PublicDescription(DescriptionFixture):
         self.assertEqual(self.engine.started, [original])
         self.assertEqual(self.engine.calls['configured'], 1)
 
-    def test_retained_preset_option_and_permission_injuries_refuse(self):
+    def test_corrupt_retained_preset_refuses_before_original_lookup(self):
         self.assertEqual(self.dispatch()['status'], 'complete')
         path = self.retained / 'workflows' / (installed_recovery.request_key(self.context['scope']) + '.json')
         saved = derived_package.read(path)
-        for mutation in ('tasks', 'permissions', 'settings', 'boolean'):
-            record = copy.deepcopy(saved)
-            inputs = record['workflow']['intent']['inputs']
-            if mutation == 'tasks':
-                inputs['tasks'] = ['fix', {'stage': 'publication'}]
-            elif mutation == 'permissions':
-                inputs['permissions']['push'] = True
-            elif mutation == 'settings':
-                inputs['settings'] = {'drafting': {'dk-issue': {}}}
-            else:
-                inputs['settings'] = {'drafting': {'dk-pr-description': {'update_title': 1}}}
-            derived_package.write(path, record)
-            with self.subTest(mutation=mutation):
-                self.assertEqual(self.dispatch()['status'], 'rejected')
+        record = copy.deepcopy(saved)
+        record['workflow']['intent']['inputs']['tasks'] = ['fix', {'stage': 'publication'}]
+        derived_package.write(path, record)
+        before = self.engine.calls.copy()
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls, before)
+        self.assertEqual(derived_package.read(path), record)
         derived_package.write(path, saved)
-        self.assertEqual(self.engine.calls['start'], 1)
-
-    def test_application_outputs_remain_exact_typed_declared_values(self):
-        self.engine.outputs = {'complete': True, 'ready': True, 'provisional': False}
-        self.assertTrue(self.dispatch()['ready'])
-        for outputs in ({'complete': True, 'ready': True, 'provisional': True},
-                        {'complete': 1, 'ready': False, 'provisional': False},
-                        {'complete': True, 'ready': False, 'provisional': False, 'draft': 'unverified'},
-                        {'complete': False, 'ready': True, 'provisional': False}):
-            self.engine.outputs = outputs
-            self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertEqual(self.engine.calls['start'], 1)
 
 

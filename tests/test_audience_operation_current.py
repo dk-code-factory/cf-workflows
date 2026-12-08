@@ -4,8 +4,6 @@ import unittest
 from unittest.mock import patch
 from tests import test_public_entry_reply_full as original
 from prfix import app,publishing
-from prfix.core import digest
-from prfix.publication import PublicationError
 
 
 class AudienceOperationCurrent(unittest.TestCase):
@@ -48,40 +46,12 @@ class AudienceOperationCurrent(unittest.TestCase):
         self.assertEqual(len(self.f.calls)-before,14)
         self.assertEqual(app._claim(self.f.ledger,self.held['claim'])['state'],'complete')
 
-    def test_next_native_callback_observes_changed_source_and_refuses(self):
-        self.claim();real=app._snapshot
-        def stale(*args):
-            value=real(*args);return {**value,'discussion':'changed original feedback'}
-        with patch.object(app,'_snapshot',side_effect=stale) as captured:
-            with self.assertRaisesRegex(PublicationError,'source no longer covers'):
-                self.f.finish_audience(self.held)
-            captured.assert_called_once()
-        self.assertNotEqual(app._claim(self.f.ledger,self.held['claim'])['state'],'complete')
 
     def test_changed_local_source_before_next_callback_refuses_original_native_report(self):
         self.claim();(self.f.root/'source.txt').write_text('changed evidence\n')
         with self.assertRaises(ValueError):self.f.finish_audience(self.held)
         self.assertNotEqual(app._claim(self.f.ledger,self.held['claim'])['state'],'complete')
 
-    def test_foreign_source_and_original_intent_identity_are_still_checked(self):
-        with patch.object(publishing,'_source',side_effect=PublicationError('foreign source')):
-            with self.assertRaisesRegex(PublicationError,'foreign source'):self.claim()
-        with self.assertRaises(PublicationError):
-            self.f.op('claim',{'publication':'response_'+'0'*48,'task':'publication_audience'})
-
-    def test_wrong_native_agent_and_forged_report_never_gain_coverage(self):
-        self.claim();report=self.f.audience_result()
-        def accept(agent, value):
-            return self.f.op('native_accept',{'publication':self.f.prepared['id'],
-                'claim':self.held['claim'],'round':0,'results':{
-                    'initial':{'status':'succeeded','output':{'agent':agent,'report':value,'status':'succeeded'}},
-                    'retry':{'status':'skipped'},'checklist':{'status':'skipped'}}})
-        with self.assertRaisesRegex(ValueError,'native agent|native session'):
-            accept('not-an-engine-agent',report)
-        bad=copy.deepcopy(report);bad['evidence'][0]['sha256']='0'*64
-        with self.assertRaisesRegex(ValueError,'source evidence'):
-            accept(original.AUDIENCE,bad)
-        self.assertNotEqual(app._claim(self.f.ledger,self.held['claim'])['state'],'complete')
 
     def test_task_dependent_snapshot_context_keeps_separate_fresh_captures(self):
         from prfix import decisions
@@ -101,11 +71,6 @@ class AudienceOperationCurrent(unittest.TestCase):
         self.assertNotIn('decision_issues',snapshots[1])
         self.assertEqual(self.f.audience['snapshot'],snapshots[1])
 
-    def test_plain_task_cannot_consume_internal_audience_observation(self):
-        task=self.f.plan_value['tasks'][0]
-        with self.assertRaisesRegex(ValueError,'exact read-only publication task'):
-            app.prepare_claim(self.f.root,self.f.provider,self.f.ledger,self.f.plan_value,
-                {'task':task['id']},_audience_snapshot={})
 
     def test_non_audience_and_default_direct_audience_calls_remain_fresh(self):
         real=app._snapshot

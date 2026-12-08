@@ -184,8 +184,6 @@ class PendingReviewHelpers(unittest.TestCase):
         self.helper('publication_record', {'id': original['id'], 'receipt': result['receipt']},
                     error='only a dispatched publication')
 
-    def test_ambiguous_error_and_current_draft_remain_pending_in_fresh_helpers(self):
-        self.uncertain_recovery('generic 422', keep_draft=True)
 
     def test_timeout_and_missing_current_draft_remain_pending_in_fresh_helpers(self):
         self.uncertain_recovery('timeout', keep_draft=False)
@@ -246,21 +244,6 @@ class PendingReviewHelpers(unittest.TestCase):
         self.assertEqual((row['state'], row['receipt'], lock, effects), ('not_applied', '', None, 0))
         self.assertEqual(self.state()['provider']['counts']['write'], 1)
 
-    def test_blocked_before_dispatch_is_not_a_successful_recovered_publication(self):
-        _, original = self.publication()
-        saved = self.state()
-        saved['provider']['ev']['reviews'] = [{**DRAFT, 'commit_id': self.fixture.head}]
-        self.transport.write_text(json.dumps(saved))
-        self.helper('publication_execute', {'id': original['id'], 'agent': VERIFIER,
-            'report': self.audience(original)}, error='stale or unaccepted')
-        # If governing evidence changed, execution cannot dispatch at all. Its
-        # retained audience does not turn a prepared/blocked no-effect state
-        # into a successful publication during recovery.
-        before = self.journal(original['id'])
-        self.assertEqual(before[0]['state'], 'blocked')
-        self.helper('publication_recover', {'id': original['id']}, error='remains unresolved')
-        self.assertEqual(self.journal(original['id']), before)
-        self.assertEqual(self.state()['provider']['counts'].get('write', 0), 0)
 
 
 if __name__ == '__main__':

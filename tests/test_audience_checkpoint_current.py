@@ -5,7 +5,6 @@ from unittest.mock import patch
 from tests import test_public_entry_reply_full as original
 from prfix import app, publishing
 from prfix.core import digest
-from prfix.publication import PublicationError
 import action
 
 
@@ -44,22 +43,6 @@ class AudienceCheckpointCurrent(unittest.TestCase):
         self.assertEqual(self.f.ledger.db.execute('SELECT state FROM claims WHERE id=?',
             (self.held['claim'],)).fetchone()[0], 'claimed')
 
-    def test_other_audience_scope_calls_keep_default_fresh_capture(self):
-        real = app._snapshot
-        inputs = {'publication':self.f.prepared['id'], 'task':'publication_audience'}
-        with patch.object(app, '_snapshot', wraps=real) as captured:
-            for count in (1,2):
-                publishing.audience_scope(self.f.root,self.f.provider,self.f.ledger,self.f.plan_value,'claim',inputs)
-                self.assertEqual(captured.call_count,count)
-
-    def test_changed_current_source_is_refused_from_the_one_fresh_snapshot(self):
-        real = app._snapshot
-        def stale(*args):
-            value=real(*args)
-            return {**value,'discussion':'changed original feedback body'}
-        with patch.object(app, '_snapshot', side_effect=stale) as captured:
-            self.assertIs(self.validate()['valid'], False)
-            captured.assert_called_once()
 
     def test_original_publication_source_checks_still_run_and_refuse_changed_coverage(self):
         real=app._snapshot
@@ -74,27 +57,10 @@ class AudienceCheckpointCurrent(unittest.TestCase):
             self.assertIs(self.validate()['valid'],False)
             captured.assert_called_once();checked.assert_called_once()
 
-    def test_foreign_checkpoint_input_and_payload_do_not_gain_coverage(self):
-        original=copy.deepcopy(self.request)
-        self.request['checkpoint']['result']['evidence']['input']='0'*64
-        with patch.object(app,'_snapshot',side_effect=AssertionError('foreign evidence observed')):
-            self.assertIs(self.validate()['valid'],False)
-        self.request=original
+    def test_foreign_publication_payload_conflicts_with_real_operation_journal(self):
         self.request['input']['publication']='response_'+'0'*48
         with self.assertRaisesRegex(ValueError,'helper operation identity conflict'):
             self.validate()
-
-    def test_completed_claim_keeps_original_historical_reuse_branch(self):
-        self.f.finish_audience(self.held)
-        with patch.object(app,'_snapshot',side_effect=AssertionError('completed claim recaptured')):
-            self.assertIs(self.validate()['valid'],True)
-
-    def test_original_claim_and_publication_task_identity_guards_remain_effective(self):
-        self.f.ledger.db.execute("UPDATE claims SET state='superseded' WHERE id=?",(self.held['claim'],))
-        self.assertIs(self.validate()['valid'],False)
-        self.f.ledger.db.execute("UPDATE claims SET state='running' WHERE id=?",(self.held['claim'],))
-        with patch.object(publishing,'_source',side_effect=PublicationError('foreign original source')):
-            self.assertIs(self.validate()['valid'],False)
 
 
 if __name__=='__main__':

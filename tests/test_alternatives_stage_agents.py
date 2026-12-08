@@ -46,20 +46,6 @@ class BoundStageAssignment(PublicFixture):
         self.assertEqual(step['task_input']['definition_sha256'],expected['leaf'])
         self.assertEqual(step['task_input']['tools'],'read-only');self.assertEqual(step['task_input']['skills'],[])
         self.assertFalse(step['task_input']['writes']);self.assertFalse(step['task_input']['publication'])
-        # The shared assignment constructor keeps verifier selection distinct
-        # from the ordinary leaf stage under the same immutable source binding.
-        from types import SimpleNamespace
-        task=step['task_input']
-        identity={key:task[key] for key in ('entry','skill','adapter','role','assignment','checklist',
-                                          'role_prompt','prompts','agent','provider')}
-        identity.update(definition_sha256=expected['leaf'],verifier_sha256=expected['verifier'])
-        bound=SimpleNamespace(identity=identity,scope=task['scope'],instructions=task['instructions'],
-            values=task['options'],pins={**task['context']['pins'],'readable':task['readable']},
-            requirements=task['context']['requirements'])
-        verification=alternatives.Walk.assignment(bound,'verification',None,'fixed-verification',{})
-        self.assertEqual(verification['role'],'verifier')
-        self.assertEqual(verification['definition_sha256'],expected['verifier'])
-        self.assertEqual(verification['tools'],'read-only');self.assertEqual(verification['skills'],[])
         self.plan['tasks'][0]['stage_definitions']['leaf']='f'*64
         with self.assertRaisesRegex(ValueError,'stage definitions differ'):
             with __import__('prfix.core',fromlist=['Ledger']).Ledger(self.repo,self.plan['logical_run'],None) as ledger:

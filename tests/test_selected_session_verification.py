@@ -1,6 +1,5 @@
 """Untrusted intent construction never replaces fresh package/binding checks."""
 import hashlib
-import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -109,13 +108,6 @@ class SessionVerification(unittest.TestCase):
                 self.source.unlink(missing_ok=True); self.source.write_bytes(b'original')
                 (self.package / 'extra').unlink(missing_ok=True)
 
-    def test_replaced_package_receipt_cannot_rebind_old_template(self):
-        value = self.template()
-        receipt = json.loads(self.receipt.read_bytes()); receipt['identity']['digest'] = '0' * 64
-        self.receipt.unlink(); state.publish(self.root, 'packages/' + self.key + '.json', receipt)
-        with patch.object(state.scoped_admission, 'question_binding') as binding:
-            with self.assertRaises(admission.AdmissionError): self.bind(value)
-            binding.assert_not_called()
 
     def test_standalone_session_still_verifies_each_call(self):
         state.session(self.root, self.scope, self.inputs, 'original', 'clarification')

@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from tests import dk_pr_fix as _helpers  # noqa: F401 (installed production import path)
+from cf_workflows import admission, installed_decisions, installed_workflow_state
 from cf_workflows import decisions as library
 from prfix import decisions, prepare as compiler
 
@@ -210,9 +211,11 @@ class EntryRules(RuleCase):
     def test_direct_entry_rejects_foreign_authority_custom_prompts_and_preset_overrides(self):
         grant = {'request_id': 'r1', 'instruction': 'Publish the decisions.', 'source': 'chat:1'}
         request = {'pr': URL, 'instructions': 'Reconcile decisions.'}
-        cases = [({'request': {**request, 'authorizations': {'push': grant}}}, 'request.authorizations'),
+        cases = [({'request': {**request, 'authorizations': {action: grant}}}, 'request.authorizations')
+                 for action in ('push', 'reply', 'merge')] + [
                  ({'options': {'reconciliation_prompt': 'Prefer my prompt.'}}, 'options.reconciliation_prompt'),
-                 ({'invocation': {'options': {'tasks': []}}}, 'invocation')]
+                 ({'invocation': {'options': {'tasks': []}}}, 'invocation'),
+                 ({'invocation': {'prompts': []}}, 'invocation')]
         closed = Mock(side_effect=AssertionError('invalid entry reached shared preflight'))
         with patch.object(library.dk_pr_fix, 'preflight', closed):
             for changes, path in cases:
@@ -222,3 +225,104 @@ class EntryRules(RuleCase):
                     rejected = library.installed(**args)
                     self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))
         closed.assert_not_called()
+        valid = {'preflight': 'admitted', 'inputs': {'settings': {}}}
+        with patch.object(library.dk_pr_fix, 'preflight', return_value=valid) as admission_port:
+            admitted = library.installed(request=request, configuration=None, deployment={},
+                repository=Path('/unit/repository'), transport=Mock(spec=[]),
+                options={'section_heading': 'Agreed decisions', 'language_review_passes': 2})
+        self.assertEqual(admitted['inputs']['settings'],
+                         {'decisions': {'section_heading': 'Agreed decisions', 'language_review_passes': 2}})
+        self.assertEqual(admission_port.call_args.kwargs['defaults'], library.PRESET)
+
+
+def installed_record():
+    options = copy.deepcopy(admission.DEFAULTS)
+    options.update(copy.deepcopy(library.PRESET))
+    adapter = admission.check_adapter(library.ADAPTER, admission.BUNDLED_ADAPTERS[library.ADAPTER], 'unit')
+    return {'original': {'pr': admission.pr_identity(URL, 'request.pr'), 'logical_run': 'decisions-unit',
+                         'original_instructions': 'Reconcile decisions.', 'authorizations': {}},
+            'semantic_required': False, 'custom': {'skills': [], 'prompts': [], 'preferences': []},
+            'tasks': [{'id': 'reconcile', 'adapter': library.ADAPTER, 'kind': adapter['kind'],
+                       'writes': False, 'resources': [], 'path': 'tasks.reconcile'}],
+            'stages': [{'kind': 'tasks', 'phase': 'tasks', 'groups': [['reconcile']]},
+                       {'kind': 'publication', 'phase': 'tasks'}],
+            'adapters': {library.ADAPTER: adapter}, 'prompts': [], 'preferences': [],
+            'effective_permissions': {name: {'effective': False} for name in admission.ACTIONS},
+            'limits': copy.deepcopy(options['limits']),
+            'options': {key: {'value': value, 'source': 'default'} for key, value in options.items()}}
+
+
+def installed_port(options=None):
+    port = object.__new__(installed_decisions.DecisionsTransport)
+    port.context = {'request': {'inputs': {'entry_inputs': {'options': options}}}}
+    port.contract = installed_workflow_state.contract(installed_decisions.ENTRY)
+    return port
+
+
+class InstalledPresetRules(RuleCase):
+    def test_prepared_custom_semantic_and_resource_inputs_refuse(self):
+        record, port = installed_record(), installed_port()
+        self.assertIsNone(port._check_prepared(record))
+        mutations = [lambda v: v.update(semantic_required=True),
+            lambda v: v['custom'].update(skills=['other']), lambda v: v['custom'].update(prompts=['other']),
+            lambda v: v['custom'].update(preferences=['other']), lambda v: v['tasks'][0].update(resources=['other']),
+            lambda v: v['original'].update(pr=None)]
+        for mutate in mutations:
+            changed = copy.deepcopy(record)
+            mutate(changed)
+            with self.subTest(record=changed), self.assertRaises(admission.AdmissionError):
+                port._check_prepared(changed)
+
+    def test_projection_keeps_fixed_graph_authority_and_explicit_section_options(self):
+        record = installed_record()
+        record['original']['authorizations']['edit_pr'] = {
+            'request_id': 'edit-1', 'instruction': 'Publish decisions.', 'source': 'chat:1'}
+        record['effective_permissions']['edit_pr']['effective'] = True
+        for options, expected in ((None, {}), ({'section_heading': 'Agreed decisions', 'language_review_passes': 2},
+                {'decisions': {'section_heading': 'Agreed decisions', 'language_review_passes': 2}})):
+            with self.subTest(options=options):
+                port = installed_port(options)
+                self.assertIsNone(port._check_prepared(record))
+                projected = port._prepared_projection(record)
+                inputs = projected['inputs']
+                self.assertEqual(inputs['tasks'], library.PRESET['tasks'])
+                self.assertEqual(inputs['reviewers'], [])
+                self.assertEqual(inputs['finalizers'], [])
+                self.assertEqual(inputs['settings'], expected)
+                self.assertEqual(set(inputs['adapters']), {library.ADAPTER})
+                self.assertEqual({key for key, value in inputs['permissions'].items() if value}, {'edit_pr'})
+        self.assertEqual(record['options']['settings']['value'], {})
+
+    def test_retained_preset_controls_and_settings_are_validated_directly(self):
+        valid = installed_port()._prepared_projection(installed_record())['inputs']
+        self.assertIsNone(installed_decisions.check_inputs(valid))
+        mutations = [lambda v: v['tasks'].append('fix'),
+            lambda v: v['adapters'][library.ADAPTER].update(writes=True),
+            lambda v: v['permissions'].update(push_commits=True), lambda v: v['permissions'].update(edit_pr=1),
+            lambda v: v['permissions'].pop('merge'), lambda v: v['finalizers'].append('review'),
+            lambda v: v['settings'].update(invented=True),
+            lambda v: v['settings'].update(decisions={'language_review_passes': True}),
+            lambda v: v['settings'].update(decisions={'reconciliation_prompt': 'Custom'}),
+            lambda v: v.update(resources=['other']), lambda v: v.update(accounts='other'),
+            lambda v: v.update(turns=True), lambda v: v.update(turns=0), lambda v: v.update(limits=[]),
+            lambda v: v.update(ci=[]), lambda v: v.update(merge_method=None)]
+        for mutate in mutations:
+            changed = copy.deepcopy(valid)
+            mutate(changed)
+            with self.subTest(inputs=changed), self.assertRaises(admission.AdmissionError):
+                installed_decisions.check_inputs(changed)
+
+
+class InstalledResultRules(RuleCase):
+    def test_result_requires_exact_booleans_and_coherent_readiness(self):
+        port = installed_port()
+        valid = {'complete': True, 'ready': False, 'provisional': False}
+        for outputs in (valid, {**valid, 'ready': True}, {**valid, 'complete': False},
+                        {**valid, 'complete': False, 'provisional': True}):
+            with self.subTest(outputs=outputs):
+                self.assertEqual(port._outputs({'outputs': outputs}), outputs)
+        for outputs in ({**valid, 'complete': 1}, {**valid, 'complete': False, 'ready': True},
+                        {**valid, 'provisional': True}, {**valid, 'invented': True},
+                        {key: value for key, value in valid.items() if key != 'ready'}, None):
+            with self.subTest(outputs=outputs), self.assertRaises(admission.AdmissionError):
+                port._outputs({'outputs': outputs})

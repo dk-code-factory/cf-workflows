@@ -1,5 +1,4 @@
 """Acceptance consumes exact unit and integration evidence without executing tests again."""
-import copy
 import hashlib
 import json
 from pathlib import Path
@@ -57,6 +56,9 @@ class AcceptanceCI(unittest.TestCase):
                           if step.get('uses', '').startswith('actions/upload-artifact@')], [retain])
 
     def test_git_fixture_pipeline_reuses_each_actual_pass_without_reexecution(self):
+        minor = f'{sys.version_info.major}.{sys.version_info.minor}'
+        if minor not in ('3.11', '3.13'):
+            self.skipTest('receipt CI integration requires Python 3.11 or 3.13')
         from scripts import check_acceptance as checker, run_test_pieces as runner
         from scripts import test_piece_catalog as catalog, test_piece_summary as summary, unit_ci_shards as unit
         with tempfile.TemporaryDirectory(prefix='acceptance-ci-') as temporary:
@@ -85,11 +87,6 @@ class AcceptanceCI(unittest.TestCase):
                                capture_output=True, timeout=10)
             identity = runner.source_identity(root)
             sha = hashlib.sha256((root / 'tests/pieces.json').read_bytes()).hexdigest()
-            minor = f'{sys.version_info.major}.{sys.version_info.minor}'
-            if minor not in ('3.11', '3.13'):
-                with self.assertRaisesRegex(ValueError, 'fixed CI coordinates required'):
-                    unit.assignment(pieces, 0, minor, '123', '1', identity, sha)
-                return
             reports = {}
             for tier in ('unit', 'integration'):
                 selected = [piece for piece in pieces if piece['tier'] == tier]
@@ -113,35 +110,9 @@ class AcceptanceCI(unittest.TestCase):
                 self.assertEqual(checker.unit_receipt_outcomes(all_refs, good,
                     integration_report=reports['integration'], minor=minor, run='123', attempt='1'),
                     (dict.fromkeys(all_refs, 'passed'), sorted(all_refs)))
-                with self.assertRaises(ValueError):
-                    checker.unit_receipt_outcomes(all_refs, good, minor=minor, run='123', attempt='1')
-                for bad in (good, {**reports['integration'], 'run': '124'}):
-                    with self.subTest(integration=bad['format']), self.assertRaises(ValueError):
-                        checker.unit_receipt_outcomes(all_refs, good, integration_report=bad,
-                            minor=minor, run='123', attempt='1')
-                for injury in ('missing', 'duplicate', 'skip', 'aggregate', 'source', 'catalog', 'run',
-                               'attempt', 'interpreter', 'unknown-reference'):
-                    changed = copy.deepcopy(good)
-                    required = refs
-                    run, attempt = '123', '1'
-                    if injury == 'missing': changed['shards'].pop()
-                    elif injury == 'duplicate': changed['shards'][1] = copy.deepcopy(changed['shards'][0])
-                    elif injury == 'skip':
-                        row = changed['shards'][0]
-                        row['outcomes']['pieces'][0]['tests'][0]['outcome'] = 'skipped'
-                        row['assignment']['outcomes_sha256'] = unit.digest(row['outcomes'])
-                    elif injury == 'aggregate': changed['pieces'].pop()
-                    elif injury == 'source': changed['source']['fingerprint'] = '0' * 64
-                    elif injury == 'catalog': changed['catalog_sha256'] = '0' * 64
-                    elif injury == 'run': run = '124'
-                    elif injury == 'attempt': attempt = '2'
-                    elif injury == 'interpreter':
-                        for row in changed['shards']:
-                            row['outcomes']['python']['version'] = minor + '.foreign'
-                            row['assignment']['outcomes_sha256'] = unit.digest(row['outcomes'])
-                    else: required = refs + ['test_fixture.Cases.test_absent']
-                    with self.subTest(injury=injury), self.assertRaises(ValueError):
-                        checker.unit_receipt_outcomes(required, changed, minor=minor, run=run, attempt=attempt)
+                # Receipt field/ownership/interpreter permutations run directly in
+                # test_acceptance_ci_rules; this boundary retains real process output
+                # and a real Git fingerprint change after the original passes.
                 (root / 'tests/test_fixture.py').write_text(source + '# changed source\n')
                 with self.assertRaises(ValueError):
                     checker.unit_receipt_outcomes(refs, good, minor=minor, run='123', attempt='1')

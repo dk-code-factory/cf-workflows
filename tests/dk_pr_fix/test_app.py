@@ -220,25 +220,6 @@ class AppTests(unittest.TestCase):
         self.assertEqual(git(self.root, "show", "HEAD:renamed.py"), "value = 2")
         self.assertEqual(self.ledger.db.execute("SELECT state FROM local_commits").fetchone()[0], "completed")
 
-    def test_empty_and_forged_evidence_checklists_cannot_complete(self):
-        task = self.review
-        report = self.fixture.report()
-        self.assertTrue(app.verify_report(self.root, task, report))
-        for mutate in (
-            lambda r: r.update(evidence=[]),
-            lambda r: r["evidence"][0].update(sha256="0" * 64),
-            lambda r: r.update(checklist=[]),
-            lambda r: r["checklist"][0].update(evidence=["forged"]),
-            lambda r: r["checklist"].append(copy.deepcopy(r["checklist"][0])),
-            lambda r: r.update(complete="true"),
-        ):
-            changed = copy.deepcopy(report)
-            mutate(changed)
-            with self.subTest(report=changed), self.assertRaises(ValueError):
-                app.verify_report(self.root, task, changed)
-        report["complete"] = False
-        report["checklist"][-1]["status"] = "incomplete"
-        self.assertFalse(app.verify_report(self.root, task, report))
 
     def test_retained_capture_is_context_and_cannot_replace_source_evidence(self):
         reference = artifact(self.root, {"discussion": [], "source": "GitHub"})
@@ -271,27 +252,6 @@ class AppTests(unittest.TestCase):
         self.assertTrue(self.accept(claim, corrected, round=1)["complete"])
         self.assertEqual(app.candidates(self.root, self.ledger, self.plan)[0]["original_id"], "R1")
 
-    def test_wire_errors_do_not_retain_invalid_findings(self):
-        claim = self.claim()
-        original = {"id": "R1", "text": "Original defect", "sources": ["source"]}
-        invalid = [
-            [original, {**original, "text": "Different defect with the same ID"}],
-            [{**original, "sources": ["unknown"]}],
-        ]
-        for findings in invalid:
-            for fields in ({"deliverables": "[]"}, {"operations": ["null"]}):
-                with self.subTest(findings=findings, fields=fields):
-                    report = self.fixture.report(findings=findings, **fields)
-                    with self.assertRaisesRegex(ValueError, "finding sources"):
-                        self.accept(claim, report)
-                    self.assertEqual(self.ledger.db.execute(
-                        "SELECT count(*) FROM report_rejections").fetchone()[0], 0)
-                    self.assertEqual(self.ledger.db.execute(
-                        "SELECT count(*) FROM accepted_reports").fetchone()[0], 0)
-                    self.assertEqual(app._claim(self.ledger, claim["claim"])["state"], "claimed")
-        corrected = self.fixture.report(findings=[original], deliverables="{}")
-        self.assertTrue(self.accept(claim, corrected)["complete"])
-        self.assertEqual(app.candidates(self.root, self.ledger, self.plan)[0]["original_id"], "R1")
 
     def test_rejected_writer_report_keeps_patch_until_same_session_correction(self):
         claim = self.claim("finding_fix")
@@ -444,22 +404,6 @@ class AppTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "retained allowance exhausted"):
                 self.claim(task["id"])
 
-    def test_fresh_review_assignments_do_not_receive_prior_reviewer_hypotheses(self):
-        original = self.original_finding()
-        second = copy.deepcopy(self.review)
-        second["id"] += "_independent"
-        self.plan["tasks"].append(second)
-        review = self.claim(second["id"])
-        self.assertEqual(review["task_input"]["findings"], [])
-        self.assertEqual(app.candidates(self.root, self.ledger, self.plan)[0]["id"], original["id"])
-        self.accept(review, self.fixture.report(), agent=FIXER)
-        verification = self.claim("finding_verification")
-        self.assertEqual([v["id"] for v in verification["task_input"]["findings"]], [original["id"]])
-        disposition = {"finding_id": original["id"], "status": "confirmed", "sources": ["source"],
-                       "reason": "Verified independently against source"}
-        self.accept(verification, self.fixture.report(dispositions=[disposition]), agent=VERIFIER)
-        fix = self.claim("finding_fix")
-        self.assertEqual([v["id"] for v in fix["task_input"]["findings"]], [original["id"]])
 
     def test_empty_verification_preserves_completed_fix_without_original_findings(self):
         self.accept(self.claim())
@@ -521,17 +465,6 @@ class AppTests(unittest.TestCase):
         self.assertTrue(fix["invoke"])
         self.assertEqual(fix["task_input"]["findings"], verification["task_input"]["findings"])
 
-    def test_independent_verifier_must_account_for_every_original_finding(self):
-        finding = self.original_finding()
-        claim = self.claim("finding_verification")
-        disposition = {"finding_id": finding["id"], "status": "confirmed", "sources": ["source"], "reason": "Verified against the original source"}
-        report = self.fixture.report(dispositions=[disposition])
-        with self.assertRaisesRegex(ValueError, "independent native"):
-            self.accept(claim, report, agent=REVIEWER)
-        rejected = self.accept(claim, self.fixture.report(dispositions=[]), agent=VERIFIER)
-        self.assertFalse(rejected["complete"])
-        accepted = self.accept(claim, report, agent=VERIFIER, round=1)
-        self.assertTrue(accepted["complete"])
 
     def test_later_confirmation_overrides_an_original_rejection_for_completion(self):
         first = self.original_finding()
@@ -556,16 +489,6 @@ class AppTests(unittest.TestCase):
         self.assertFalse(observed["complete"])
         self.assertEqual(observed["unresolved"], [first["id"]])
 
-    def test_forged_disposition_sources_are_not_evidence(self):
-        finding = self.original_finding()
-        claim = self.claim("finding_verification")
-        report = self.fixture.report(dispositions=[{"finding_id": finding["id"], "status": "rejected",
-            "sources": ["forged"], "reason": "Unsupported purported counterexample"}])
-        rejected = self.accept(claim, report, agent=VERIFIER)
-        self.assertFalse(rejected["complete"])
-        self.assertEqual(self.ledger.db.execute("SELECT count(*) FROM accepted_reports WHERE task=?", ("finding_verification",)).fetchone()[0], 0)
-        report["dispositions"][0]["sources"] = ["source"]
-        self.assertTrue(self.accept(claim, report, agent=VERIFIER, round=1)["complete"])
 
     def test_mixed_original_and_current_disposition_sources_need_same_session_correction(self):
         finding = self.original_finding()
@@ -647,24 +570,6 @@ class AppTests(unittest.TestCase):
         git(self.root, "commit", "-m", "Unretained alternative with identical bytes")
         self.assertIsNone(app._retained_fix(self.root, self.ledger, finding["id"]))
 
-    def test_accepted_and_deferred_findings_require_exact_bound_user_authority(self):
-        finding = self.original_finding()
-        verification = self.claim("finding_verification")
-        self.accept(verification, self.fixture.report(dispositions=[{"finding_id": finding["id"],
-            "status": "confirmed", "sources": ["source"], "reason": "Independent source verification"}]), agent=VERIFIER)
-        claim = self.claim("finding_fix")
-        disposition = {"finding_id": finding["id"], "status": "deferred", "sources": ["source"],
-                       "reason": "Exact user-authorized follow-up", "authorization": AUTH}
-        report = self.fixture.report(dispositions=[disposition])
-        with self.assertRaisesRegex(ValueError, "exact retained user authority"):
-            self.accept(claim, report, agent=FIXER)
-        self.plan["authorizations"]["finding:" + finding["id"]] = AUTH
-        accepted = self.accept(claim, report, agent=FIXER)
-        self.assertTrue(accepted["complete"])
-        changed = copy.deepcopy(report)
-        changed["dispositions"][0]["authorization"]["source"] = "different source"
-        with self.assertRaisesRegex(ValueError, "exact retained user authority"):
-            self.accept(claim, changed, agent=FIXER, round=1)
 
     def test_controlled_commit_requires_exact_manifest_and_preserves_literal_paths(self):
         claim = self.claim("finding_fix")

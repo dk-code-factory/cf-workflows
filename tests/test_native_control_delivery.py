@@ -57,8 +57,7 @@ class DeliveryFixture(PreflightFixture):
 
 class Carrier(DeliveryFixture):
     def test_genuine_legacy_projection_preserves_complete_call(self):
-        agents = [{}, {'model': 'requested-model'}, {'reasoning_effort': 'low'},
-                  {'model': 'requested-model', 'reasoning_effort': 'medium'}]
+        agents = [{}, {'model': 'requested-model', 'reasoning_effort': 'medium'}]
         staged, app, controls, initial, core, plan, result, ledger = self.compiled(agents)
         for task in [t for t in plan['tasks'] if t['kind'] == 'review']:
             with self.subTest(agent=task['agent']):
@@ -84,68 +83,19 @@ class Carrier(DeliveryFixture):
 
 
 class Refusals(DeliveryFixture):
-    def test_same_id_input_injuries_refuse_before_binding(self):
-        _, app, controls, _, core, plan, result, ledger = self.compiled([{'reasoning_effort': 'low'}])
-        task = next(t for t in plan['tasks'] if t['kind'] == 'review')
-        assignment, inputs, original = self.delivery(app, core, plan, result, ledger, task)
-        controls.project_call(plan, task, assignment, original, original_inputs=inputs)
-        for injury in ('prompt', 'assignment', 'options', 'checklist', 'required', 'extra-task',
-                       'settings', 'snapshot', 'report-contract', 'payload', 'claim', 'plan',
-                       'turns', 'bool-turns', 'round', 'agent', 'publication', 'extra-call',
-                       'legacy-metadata', 'oversize'):
-            call = copy.deepcopy(original)
-            if injury == 'prompt': call['prompt'] = 'foreign prompt'
-            elif injury in ('assignment', 'options', 'checklist', 'required', 'extra-task'):
-                nested = call['task_input']['task']
-                if injury == 'assignment': nested['assignment'] += '\nforeign'
-                elif injury == 'options': nested['options']['foreign'] = True
-                elif injury == 'checklist': nested['checklist'] = []
-                elif injury == 'required': nested['required'] = not nested['required']
-                else: nested['foreign'] = True
-                self.assertEqual(nested['id'], task['id'])
-            elif injury == 'settings': call['task_input']['settings']['foreign'] = True
-            elif injury == 'snapshot': call['task_input']['snapshot']['head'] = '0' * 40
-            elif injury == 'report-contract': call['task_input']['report_contract'] += ' foreign'
-            elif injury == 'payload': call['task_input']['payload']['foreign'] = True
-            elif injury == 'claim': call['claim'] += 'foreign'
-            elif injury == 'plan': call['plan'] = 'artifacts/' + '0' * 64 + '.json'
-            elif injury == 'turns': call['turns'] += 1
-            elif injury == 'bool-turns': call['turns'] = True
-            elif injury == 'round': call['round'] = True
-            elif injury == 'agent': call['agent'] = 'foreign-agent'
-            elif injury == 'publication': call['publication'] = 'foreign'
-            elif injury == 'extra-call': call['extra'] = None
-            elif injury == 'legacy-metadata': call['task_input']['task'].pop('runtime_fingerprint')
-            else: call['prompt'] = 'x' * (900 << 10)
-            with self.subTest(injury=injury), self.assertRaises(ValueError):
-                controls.project_call(plan, task, assignment, call, original_inputs=inputs)
-        self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 0)
 
-    def test_source_and_original_task_associations_refuse(self):
+    def test_actual_changed_definition_refuses_original_delivery(self):
         staged, app, controls, _, core, plan, result, ledger = self.compiled([{'model': 'requested'}])
         task = next(t for t in plan['tasks'] if t['kind'] == 'review')
         assignment, inputs, call = self.delivery(app, core, plan, result, ledger, task)
-        for injury in ('assignment-task', 'duplicate-plan-task', 'foreign-plan-task', 'plan-settings',
-                       'inputs-task', 'inputs-turns', 'inputs-plan', 'joint-plan-reference', 'marker', 'source'):
-            p, t, a, i, c = copy.deepcopy((plan, task, assignment, inputs, call))
-            source = Path(staged['root']) / task['native_control']['definition_path']
-            raw = source.read_bytes()
-            try:
-                if injury == 'assignment-task': a['task']['options']['foreign'] = True
-                elif injury == 'duplicate-plan-task': p['tasks'].append(copy.deepcopy(t))
-                elif injury == 'foreign-plan-task': p['tasks'][p['tasks'].index(t)]['checklist'] = []
-                elif injury == 'plan-settings': p['settings']['foreign'] = True
-                elif injury == 'inputs-task': i['task'] = 'foreign'
-                elif injury == 'inputs-turns': i['turns'] = True
-                elif injury == 'inputs-plan': i['plan'] = 'artifacts/' + '0' * 64 + '.json'
-                elif injury == 'joint-plan-reference':
-                    i['plan'] = c['plan'] = 'artifacts/' + '0' * 64 + '.json'
-                elif injury == 'marker': t['native_control']['manifest'] = '0' * 64
-                else: source.write_bytes(raw + b'\n')
-                with self.subTest(injury=injury), self.assertRaises(ValueError):
-                    controls.project_call(p, t, a, c, original_inputs=i)
-            finally:
-                source.write_bytes(raw)
+        source = Path(staged['root']) / task['native_control']['definition_path']
+        raw = source.read_bytes()
+        try:
+            source.write_bytes(raw + b'\n')
+            with self.assertRaises(ValueError):
+                controls.project_call(plan, task, assignment, call, original_inputs=inputs)
+        finally:
+            source.write_bytes(raw)
 
 
 class Boundary(DeliveryFixture):
@@ -166,15 +116,6 @@ class Boundary(DeliveryFixture):
                          strict_fixture.initial_candidate.CONTRACT)
         self.assertNotIn('runtime_fingerprint', call['task_input']['task'])
         self.assertIn('runtime_fingerprint', assignment['task'])
-        for injury in ('prompt', 'checklist', 'payload', 'metadata-add', 'metadata-delete'):
-            bad = copy.deepcopy(call)
-            if injury == 'prompt': bad['prompt'] += 'foreign'
-            elif injury == 'checklist': bad['task_input']['task']['checklist'] = []
-            elif injury == 'payload': bad['task_input']['payload']['foreign'] = True
-            elif injury == 'metadata-add': bad['task_input']['task']['runtime_fingerprint'] = 'foreign'
-            else: bad['task_input'].pop('payload_contract')
-            with self.subTest(injury=injury), self.assertRaises(ValueError):
-                native_controls._associate_call(case.plan, case.review, assignment, bad, inputs)
         self.assertEqual(case.ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0], 0)
 
     def test_genuine_drafting_legacy_procedure_input_is_whole(self):
@@ -196,33 +137,5 @@ class Boundary(DeliveryFixture):
                 'turns': plan['turns']}
         self.assertIn('drafting', assignment)
         self.assertEqual(native_controls._associate_call(plan, task, assignment, call, inputs), 'legacy')
-        for injury in ('missing', 'changed'):
-            bad = copy.deepcopy(call)
-            if injury == 'missing': bad['task_input'].pop('drafting')
-            else: bad['task_input']['drafting']['foreign'] = True
-            with self.subTest(injury=injury), self.assertRaises(ValueError):
-                native_controls._associate_call(plan, task, assignment, bad, inputs)
         self.assertEqual(ledger.db.execute('SELECT count(*) FROM accepted_reports').fetchone()[0], 0)
         self.assertEqual(case.github.calls['write'], 0)
-
-    def test_shared_prompt_defaults_and_absolute_preclaim_hold(self):
-        _, app, controls, initial, core, plan, result, ledger = self.compiled([{'reasoning_effort': 'low'}])
-        task = next(t for t in plan['tasks'] if t['kind'] == 'review')
-        assignment, _, _ = self.delivery(app, core, plan, result, ledger, task)
-        for text in ('', 'Original prompt', 'Exact café\n\nTrailing\n'):
-            altered = copy.deepcopy(assignment); altered['task']['assignment'] = text
-            expected = text + '\nReturn the exact structured report contract and checklist.'
-            self.assertEqual(initial.original_prompt(altered['task']), expected)
-            self.assertEqual(initial.render(altered, turns=plan['turns'])['prompt'], expected)
-        class Forbidden:
-            def __getattr__(self, name):
-                raise AssertionError('effect before HOLD: ' + name)
-        with patch.object(app, '_snapshot', side_effect=AssertionError('snapshot before HOLD')):
-            for member in plan['tasks']:
-                with self.subTest(task=member['id']), self.assertRaisesRegex(ValueError, 'controlled execution remains HOLD'):
-                    app.prepare_claim(self.repo, Forbidden(), Forbidden(), plan, {'task': member['id']})
-            removed = copy.deepcopy(task); removed.pop('agent'); removed.pop('native_control')
-            changed = copy.deepcopy(plan); changed['tasks'] = [removed]
-            with self.assertRaisesRegex(ValueError, 'controlled execution remains HOLD'):
-                app.prepare_claim(self.repo, Forbidden(), Forbidden(), changed, {'task': removed['id']})
-        self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 0)
