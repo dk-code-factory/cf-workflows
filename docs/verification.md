@@ -498,7 +498,12 @@ The unchanged scenario requires57 distinct helper executes,11 native turns and
 accepted agents, original discovery isolation, independent review/verification,
 full default controls, actual complete AND ready, original-root public reentry
 and completed-controller restart with no replay. Typed declared-result readback
-must agree with the independently accepted completion artifact's four outputs.
+must agree with the independently accepted completion artifact's four public
+booleans and the declared nullable `repository_drafting` output. Ordinary main
+requires that proof to be null and excludes it from the public response. The
+fast report-acceptance preflight checks the shipped YAML declarations against
+the fixture projection before either full root starts, so a changed output
+contract fails without waiting for a complete workflow.
 Default assignment remains legacy; strict initial read-only components cannot
 substitute for the complete publication/CI graph or supply routing authority.
 
@@ -512,6 +517,13 @@ not validation. The full receipt binding covers compiler settings/tool hashes,
 flags and environment hash; the core source/CLI/binary identity checks remain.
 These checks bind the trusted producer's provenance, without independently
 proving that a compiler with merely well-formed metadata was trustworthy.
+
+Each ordinary CI unit shard first runs `Fast fixture contracts`: the report
+acceptance/output-declaration check and the current repository source controls,
+under a one-minute step limit. Stale output expectations and source records fail
+before catalog planning and the full shard. These same pieces remain in the
+complete unit suite; this early check does not replace their coverage receipts
+or select a reduced suite. It requires no engine build or provider access.
 
 Pure report, observation, cleanup and package-gate contracts are separate catalog
 pieces. The exact Codex and Claude full-main selectors each retain3780-second

@@ -34,6 +34,18 @@ class NativeReports(unittest.TestCase):
     plan_ref = continuation.Continuation.plan_ref
 
     def test_full_default_reports_finish_and_invalidate_only_on_real_findings(self):
+        # Check the shipped declaration before the package gate starts either
+        # hour-long root. Synthetic public frames alone can repeat a stale schema.
+        declared = yaml.safe_load((main_harness.dk_pr_fix.INSTALL / 'workflows/main.yml').read_text())['on']['workflow_call']['outputs']
+        paths = {'complete': 'complete', 'ready': 'ready', 'provisional': 'provisional.provisional',
+                 'clean_review': 'clean_review', 'repository_drafting': 'repository_drafting'}
+        self.assertEqual(declared, {name: {'value': '${{ jobs.completion.outputs.result.' + path + ' }}'}
+                                    for name, path in paths.items()})
+        projected = main_harness.declared_outputs({'complete': True, 'ready': True,
+            'provisional': {'provisional': False}, 'clean_review': True})
+        self.assertEqual(set(projected), set(declared))
+        self.assertEqual(projected, {'complete': True, 'ready': True, 'provisional': False,
+                                     'clean_review': True, 'repository_drafting': None})
         evidence = self.transport.evidence
         evidence['metadata'].update(mergeable=True, mergeable_state='clean')
         self.transport = GitHub({'pr': continuation.PR_URL, 'head': evidence['metadata']['head']['sha'],
@@ -158,6 +170,7 @@ class RootObservation(unittest.TestCase):
         if not running:
             result['outputs'] = {'complete': True, 'ready': True, 'provisional': False, 'clean_review': True}
             value.update(result['outputs'])
+            result['outputs']['repository_drafting'] = None
         return value
 
     def test_first_dispatch_may_already_be_complete_without_another_poll(self):
@@ -196,7 +209,8 @@ class RootObservation(unittest.TestCase):
                 main_harness.observe_value(self, value, self.binding, 'c' * 32)
 
     def test_unreadable_failed_unready_or_malformed_outputs_do_not_qualify(self):
-        for fault in ('unreadable', 'failed', 'app-unready', 'missing', 'extra', 'nonbool'):
+        for fault in ('unreadable', 'failed', 'app-unready', 'missing', 'extra', 'nonbool',
+                      'drafting-proof', 'drafting-leak', 'missing-drafting'):
             value = self.frame(); result = value['workflow_result']
             if fault == 'unreadable': result['ready'] = False; result.pop('outputs'); value['status'] = 'blocked'
             if fault == 'failed': result.update(succeeded=False); result['workflow']['status'] = 'failed'
@@ -204,6 +218,9 @@ class RootObservation(unittest.TestCase):
             if fault == 'missing': result['outputs'].pop('clean_review')
             if fault == 'extra': result['outputs']['invented'] = True
             if fault == 'nonbool': result['outputs']['ready'] = 1
+            if fault == 'drafting-proof': result['outputs']['repository_drafting'] = {'proof': 'foreign'}
+            if fault == 'drafting-leak': value['repository_drafting'] = None
+            if fault == 'missing-drafting': result['outputs'].pop('repository_drafting')
             with self.subTest(fault=fault), self.assertRaises(AssertionError):
                 main_harness.observe_value(self, value, self.binding, 'c' * 32)
 
@@ -303,7 +320,7 @@ class FixtureBindings(unittest.TestCase):
                     db.execute('INSERT INTO operations VALUES (?,?,?)', ('completion', 'complete', 'artifacts/' + name))
             retain_completion()
             outputs = {'complete': True, 'ready': True, 'provisional': False, 'clean_review': True}
-            public = {**outputs, 'workflow_result': {'outputs': outputs.copy()}}
+            public = {**outputs, 'workflow_result': {'outputs': {**outputs, 'repository_drafting': None}}}
             self.base = base
             qualify = main_harness.InstalledMainEngine.qualify
             qualify(self, 'codex', workspace, spec, 'c' * 32, public)

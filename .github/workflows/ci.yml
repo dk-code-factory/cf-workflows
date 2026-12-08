@@ -60,6 +60,12 @@ jobs:
       - name: Acceptance matrix
         if: ${{ matrix.shard == 0 }}
         run: python3 -B scripts/check_acceptance.py
+      - name: Fast fixture contracts
+        timeout-minutes: 1
+        run: >-
+          python3 -B -m unittest
+          tests.test_main_fixture_reports.NativeReports
+          tests.test_repository_drafting_current_source.CurrentRepositorySource
       - name: Plan unit pieces
         run: python3 -B scripts/test_piece_catalog.py --check
       - name: Unit tests
@@ -166,6 +172,12 @@ jobs:
       - name: Acceptance matrix
         if: ${{ matrix.shard == 0 }}
         run: python3 -B scripts/check_acceptance.py
+      - name: Fast fixture contracts
+        timeout-minutes: 1
+        run: >-
+          python3 -B -m unittest
+          tests.test_main_fixture_reports.NativeReports
+          tests.test_repository_drafting_current_source.CurrentRepositorySource
       - name: Plan unit pieces
         run: python3 -B scripts/test_piece_catalog.py --check
       - name: Unit tests
