@@ -46,7 +46,7 @@ class CITestTiers(unittest.TestCase):
             self.assertEqual(self.jobs[job]['if'], '${{ always() }}')
         unit_steps = self.jobs['unit_shards_311']['steps']
         commands = {step.get('name'): step.get('run') for step in unit_steps}
-        self.assertIn('scripts/test_piece_catalog.py --check', commands['Plan unit pieces'])
+        self.assertIn('scripts/unit_ci_shards.py plan', commands['Unit tests'])
         self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
@@ -62,7 +62,6 @@ class CITestTiers(unittest.TestCase):
                 position = names.index('Fast fixture contracts')
                 self.assertLess(names.index('Install test dependencies'), position)
                 self.assertLess(names.index('Git identity for disposable test repositories'), position)
-                self.assertLess(position, names.index('Plan unit pieces'))
                 self.assertLess(position, names.index('Unit tests'))
                 step = steps[position]
                 self.assertEqual(step['timeout-minutes'], 1)
@@ -71,6 +70,19 @@ class CITestTiers(unittest.TestCase):
                 self.assertEqual(shlex.split(step['run']), ['python3', '-B', '-m', 'unittest',
                     'tests.test_main_fixture_reports.NativeReports',
                     'tests.test_repository_drafting_current_source.CurrentRepositorySource'])
+
+    def test_only_test_execution_jobs_install_test_dependencies(self):
+        for name in ('unit_311', 'unit_313', 'baselines'):
+            with self.subTest(job=name):
+                steps = self.jobs[name]['steps']
+                setup = next(step for step in steps if step.get('uses', '').startswith('actions/setup-python@'))
+                self.assertEqual(set(setup['with']), {'python-version'})
+                self.assertFalse(any('pip install' in step.get('run', '') for step in steps))
+        for name in ('unit_shards_311', 'unit_shards_313', 'acceptance', 'engine'):
+            with self.subTest(job=name):
+                steps = self.jobs[name]['steps']
+                self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')
+                                    for step in steps))
 
     def test_long_gate_retains_its_complete_commands_and_budget(self):
         engine = self.jobs['engine']

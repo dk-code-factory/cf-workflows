@@ -1146,8 +1146,8 @@
       "size": 3893
     },
     "scripts/unit_ci_shards.py": {
-      "sha256": "bb48078e33f72dcaa0c01997d5428210e17162712de0784a972c26214887b812",
-      "size": 22587
+      "sha256": "ee23202a3db33314c85444679a21390334d76939682d569155abd235d348f3fc",
+      "size": 22671
     },
     "scripts/update_skill_graph.py": {
       "sha256": "1b65e23b5da051f20d36436c74827ff6e6185dd648ae5ee280eddb647f1def5f",
@@ -2442,8 +2442,8 @@
       "size": 108341
     },
     "tests/test_ci_test_tiers.py": {
-      "sha256": "695acd7a1332619e194137fa8dc4c06deb5c8a49c4b70bf0ab292046081871bc",
-      "size": 5602
+      "sha256": "9b1c94b4e0dd23e6768f177a55bbe7b8f3b6060e0f653c529dcbe32d5c108380",
+      "size": 6343
     },
     "tests/test_ci_witness_schedule.py": {
       "sha256": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
@@ -3178,8 +3178,8 @@
       "size": 3726
     },
     "tests/test_parallel_ci.py": {
-      "sha256": "cb1ea51caefc8e3b16ffcab6e70a7e432348c7ace979949d118ea15b1d93acdd",
-      "size": 9641
+      "sha256": "c6bae9ef3e2409e9429343dd6258ba9c64782113b02197b63035179fc9bdd480",
+      "size": 9699
     },
     "tests/test_plan_admission_engine.py": {
       "sha256": "ab0ac0c630b9abbf755e22fbe96a5f0f287c6bb8d6d03a45cb00f3f88e9a9baa",
@@ -3538,8 +3538,8 @@
       "size": 69146
     },
     "tests/test_unit_ci_shards.py": {
-      "sha256": "57760b7d83ee0b8df8f00bba75244e040768e4f088063adcb61f98897b49bcb4",
-      "size": 24431
+      "sha256": "885469124c19c050c42c2866bf5e9412e55e8a1bddc0835a7e747fa2129eb70c",
+      "size": 26589
     },
     "tests/test_validator_binding.py": {
       "sha256": "e36e4aa631d2e6d64270816c78e14b274e1f48548dae46231a3f98c9aa342868",
