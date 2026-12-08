@@ -22,6 +22,7 @@ Passing establishes no released engine, supported host or certification. With
 is installed and no live operation runs.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import io
 import json
@@ -516,8 +517,15 @@ def installed_configuration_gate(environment):
             'installed_configuration_cases': list(CONFIGURATION_METHODS)}
 
 
+def main_host_jobs(environment):
+    value = environment.get('CF_MAIN_HOST_JOBS', '1')
+    require(value in ('1', '2'), 'CF_MAIN_HOST_JOBS must be 1 or 2')
+    return int(value)
+
+
 def installed_main_gate(environment, engine, work, cli):
     """Each generated host executes the full default root with its own 3600s bound."""
+    jobs = main_host_jobs(environment)
     completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
         'tests.test_main_fixture_reports.NativeReports.test_full_default_reports_finish_and_invalidate_only_on_real_findings'],
         cwd=ROOT, env=environment, capture_output=True, timeout=60)
@@ -533,7 +541,7 @@ def installed_main_gate(environment, engine, work, cli):
         artifacts.mkdir(parents=True, exist_ok=True)
         fixture_environment['CF_MAIN_ARTIFACTS'] = str(artifacts)
     methods = ('test_codex_full_default_main_original_root', 'test_claude_full_default_main_original_root')
-    for method in methods:
+    def run_host(method):
         completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
             'tests.test_installed_main_engine.InstalledMainEngine.' + method],
             cwd=ROOT, env=fixture_environment, capture_output=True, timeout=3780)
@@ -541,11 +549,23 @@ def installed_main_gate(environment, engine, work, cli):
         require(completed.returncode == 0, 'installed full main fixture failed: ' + evidence)
         require(re.search(r'^Ran 1 test in ', evidence, re.M) and 'skipped' not in evidence,
                 'installed full main fixture must execute without skips: ' + evidence)
+    if jobs == 1:
+        for method in methods:
+            run_host(method)
+    else:
+        # Only subprocess waits share threads. Each unittest process owns its
+        # workspace, root deadline and controller cleanup. Join both bounded
+        # workers on failure rather than abandoning a running controller.
+        with ThreadPoolExecutor(max_workers=jobs) as executor:
+            pending = [executor.submit(run_host, method) for method in methods]
+            for finished in as_completed(pending):
+                finished.result()
     return {'installed_main_tests': len(methods), 'installed_main_cases': list(methods),
-            'installed_main_report_tests': 1}
+            'installed_main_report_tests': 1, 'installed_main_host_jobs': jobs}
 
 
 def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
+    jobs = main_host_jobs(os.environ)
     if output is not None:
         output = Path(output).absolute()
         require(not output.exists(), f'{output}: output must not exist')
@@ -559,7 +579,8 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             # are added only to disposable copies, never release payloads.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
                            'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
-                           'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli), 'CF_PLAN_ENGINE': str(cli)}
+                           'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli), 'CF_PLAN_ENGINE': str(cli),
+                           'CF_MAIN_HOST_JOBS': str(jobs)}
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
                 'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],

@@ -4,6 +4,12 @@ Ordinary pushes and pull requests run the unit, per-row acceptance and baseline
 jobs. They do not start the long package/engine gate. Small pieces can therefore
 be checked and repaired without waiting for whole-workflow qualification.
 
+New pull request revisions and ordinary pushes to `main` cancel an older CI run
+for the same ref and event. Only the newest main commit needs the push checks.
+The event and E2E selection have separate concurrency groups, so an ordinary push
+cannot cancel a manual check or an explicit package/engine run. Tag/release runs
+retain their non-canceling behavior.
+
 The `engine` job is the final tier. Both manual and reusable CI invocations
 declare the boolean `run_e2e` input, which defaults to `false`. Selecting it waits
 for the unit, acceptance and baseline jobs before starting the existing complete

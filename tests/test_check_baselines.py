@@ -49,6 +49,30 @@ class UpstreamCorrections(unittest.TestCase):
         self.run_git(engine, 'commit', '-qm', 'guard')
         return self.run_git(engine, 'rev-parse', 'HEAD')
 
+    def test_pinned_blob_reuse_keeps_repository_commit_and_path_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = Path(tmp) / 'engine'
+            engine.mkdir()
+            self.run_git(engine, 'init', '-q')
+            first = self.commit(engine, 'first\n')
+            (engine / 'other.py').write_text('other\n')
+            self.run_git(engine, 'add', 'other.py')
+            second = self.commit(engine, 'second\n')
+            clone = Path(tmp) / 'clone'
+            self.run_git(engine, 'clone', '-q', str(engine), str(clone))
+            with patch.object(checker, 'git', wraps=checker.git) as git:
+                read = checker.blob_reader()
+                self.assertEqual(read(engine, first, 'guard.py'), b'first\n')
+                self.assertEqual(read(engine, first, 'guard.py'), b'first\n')
+                git.assert_called_once()
+                self.assertEqual(read(engine, second, 'guard.py'), b'second\n')
+                self.assertEqual(read(engine, second, 'other.py'), b'other\n')
+                self.assertEqual(read(clone, first, 'guard.py'), b'first\n')
+                self.assertEqual(git.call_count, 4)
+                # A new verification takes fresh Git observations.
+                self.assertEqual(checker.blob_reader()(engine, first, 'guard.py'), b'first\n')
+                self.assertEqual(git.call_count, 5)
+
     def test_tampered_guard_or_unrelated_commit_rejects(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, engine = Path(tmp) / 'suite', Path(tmp) / 'engine'
@@ -65,10 +89,11 @@ class UpstreamCorrections(unittest.TestCase):
             provenance = {'files': [{'path': 'guard.py', 'upstream': 'guard.py', 'change': 'adapted'}],
                           'corrections': [{'commit': fix, 'files': [entry]}]}
             with patch.object(checker, 'ROOT', root):
-                checker.check_corrections(engine, pin, provenance)
+                read = checker.blob_reader()
+                checker.check_corrections(engine, pin, provenance, read=read)
                 (root / 'guard.py').write_text('def guard():\n    return True\n\n\ndef other():\n    pass\n')
                 with self.assertRaisesRegex(ValueError, 'guard differs from correction'):
-                    checker.check_corrections(engine, pin, provenance)
+                    checker.check_corrections(engine, pin, provenance, read=read)
                 with self.assertRaisesRegex(ValueError, 'does not descend'):
                     checker.check_corrections(engine, fix, {**provenance, 'corrections': [{'commit': pin, 'files': [entry]}]})
                 # A decorator is part of the definition the correction fixed.

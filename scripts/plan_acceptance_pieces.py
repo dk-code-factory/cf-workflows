@@ -56,11 +56,16 @@ def build_plan(document, tests, references, *, allow_components=False, engine=No
     require(len(refs) == len(set(refs)), 'duplicate acceptance test reference')
     missing = sorted(set(refs) - tests.keys())
     require(not missing, 'unknown acceptance test references: ' + ', '.join(missing))
+    # Validated catalog selectors name concrete methods or their immediate
+    # classes. Index only those two names, preserving reference order for errors.
+    by_selector = {}
+    for position, ref in enumerate(refs):
+        for selector in (ref, ref.rsplit('.', 1)[0]):
+            by_selector.setdefault(selector, []).append((position, ref))
     selected = []
     for piece in document['pieces']:
-        selectors = [selector.removeprefix('tests.') for selector in piece['selectors']]
-        owned = [ref for ref in refs if any(ref == selector or ref.startswith(selector + '.')
-                                          for selector in selectors)]
+        owned = [ref for _, ref in sorted({item for selector in piece['selectors']
+                    for item in by_selector.get(selector.removeprefix('tests.'), ())})]
         if not owned:
             continue
         require(piece['tier'] != 'e2e', 'E2E acceptance references are deferred: ' + ', '.join(owned))
