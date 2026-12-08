@@ -562,7 +562,50 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
-        self.assertEqual(len(binding['staged_source']['files']), 259)
+        # This current-source projection is expected DATA, never an engine
+        # execution result. Its exact inverse preserves the whole original
+        # 259-file binding, including unchanged engine/image identities.
+        projection = binding['staged_source']
+        changes = {
+            'host/cf_workflows/source-installation.json': (
+                ('110805b19a95bd584656d4ea8127498a14d19fd269714f9fd5d60e4cd8f5fc8d', 74063),
+                ('d82166ed6b41ed96838e7f80fd357127608fa7ff7e9d53526a661d1232e7ec45', 73680)),
+            'workflows/helpers/prfix/selected_applied_data.py': (
+                ('566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a', 13990),
+                None),
+            'workflows/helpers/prfix/selected_claim.py': (
+                ('451e3753c9620d5b6244cc4f4220051c4f7312b2fe1a476849641fac09e05e32', 18124),
+                ('d0ba0604fdb802c22b6f6b6fccb920be5efd513bd14ba75b44fb1ff54b8c1afa', 16157)),
+            'workflows/helpers/prfix/selected_current_claim.py': (
+                ('1d1bd7232cb534473dd0a9accba0990d51d49fac6fbe9d8c8d6d01bee890420b', 1945),
+                None),
+            'workflows/helpers/prfix/selected_current_mounted_inputs.py': (
+                ('b16be63fe3f1f76c1a5b32f1999e7b744fda7e20152667236fc7c95302a2f1dc', 1719),
+                None),
+            'workflows/helpers/prfix/selected_mounted_inputs.py': (
+                ('f79c854adbcd95f5b3a36b1ba5d72b9cc3481cc0dcf62c21f66df251ce7611a8', 8881),
+                ('aaf33b2b6bad9907eeb67efbab2d32654af9775a3eb6e8840ad9eb5b1c1182a2', 7824)),
+            'workflows/helpers/prfix/selected_runtime.py': (
+                ('f52e315d9764c1fc78346eedc708cda90edd1a8a832b04fb3cfd045574e2e19d', 16712),
+                ('79b15443d1ab1074fa6cb51d20406e39c57f57bf92add32a7eca715767cbcbc6', 15164)),
+        }
+        historical = copy.deepcopy(binding)
+        for name, (current, previous) in changes.items():
+            self.assertEqual(projection['files'][name], {'sha256': current[0],
+                'bytes': current[1], 'executable': False})
+            if previous is None:
+                del historical['staged_source']['files'][name]
+            else:
+                historical['staged_source']['files'][name] = {'sha256': previous[0],
+                    'bytes': previous[1], 'executable': False}
+        self.assertEqual((projection['closure_bytes'], projection['closure_sha256']), (29252,
+            '9cb08fb89a1116a1efd508d50b42ac71a73a3e67b6d7b62abd22bbc2e562f5fe'))
+        historical['staged_source']['closure_bytes'] = 28869
+        historical['staged_source']['closure_sha256'] = '84f627d883ae09ac12c218f6002e9d9993de460692308c86be2130fdf8cff12e'
+        self.assertEqual(len(historical['staged_source']['files']), 259)
+        self.assertEqual(cert.sha(admission.canonical(historical)),
+            '030b930860be929cb4a7256ea84347f3ccf0328ff4f6013b4f3fa2a350073a20')
+        self.assertEqual(len(binding['staged_source']['files']), 262)
         self.assertIsNone(contract()['native_plan_identity']); self.assertIsNone(contract()['distribution_identity'])
         for value in (True, {}, {**binding, 'unknown': True}):
             with self.subTest(shape=value), self.assertRaises(ValueError): phase.runtime_contract(value)

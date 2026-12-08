@@ -1742,8 +1742,8 @@
       "size": 1708
     },
     "tests/fixtures/public_entry_address_phase_terminal/manifest.json": {
-      "sha256": "8ff37e72a5bf723aac90ae880cb7b2075b66435f565db57a253b8e2a29528bb0",
-      "size": 64786
+      "sha256": "bdd33a5640280233251bdf4eb80ef08fc75f71d516797eadc029b3a208ed5474",
+      "size": 65446
     },
     "tests/fixtures/public_entry_address_phase_terminal/replay-v1.json": {
       "sha256": "e925284959540b2727fadcb909f220a0810c7cdad32d7d968dc3f35da52f985e",
@@ -2290,7 +2290,7 @@
       "size": 40776
     },
     "tests/public_entry_address_phase_component.py": {
-      "sha256": "9079202d0a41b589ac8ca6cc85e583574eee212b4a87c8776171c50d2dd9a218",
+      "sha256": "a1cef9ffb6d09efda8a330647faf70033716c371b3ce37e91e6a335a69994914",
       "size": 33438
     },
     "tests/public_entry_address_phase_fixture.py": {
@@ -3246,8 +3246,8 @@
       "size": 34108
     },
     "tests/test_public_entry_address_phase_terminal.py": {
-      "sha256": "31222c6999a3088442dd6479608b98c752dad1bd3eaea738c7f59b17f5ed4f63",
-      "size": 54703
+      "sha256": "3289f195a15f73e2c11d927641f1a6215a28accda2c64f8afea42e606e15a79a",
+      "size": 57633
     },
     "tests/test_public_entry_address_runtime.py": {
       "sha256": "84543b220930777d3041b663932b8fa2b91317ec4b471b78efe9212bbfce09f9",
