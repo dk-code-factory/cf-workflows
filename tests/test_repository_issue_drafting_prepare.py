@@ -85,22 +85,11 @@ class RepositoryIssueCompiler(Fixture):
         self.assertEqual(self.call(request)['result'],result)
         with self.assertRaisesRegex(ValueError,'another drafting plan'):
             self.call(request,RepositoryCompiler.controls(self),key='foreign-entry')
-        injured = copy.deepcopy(plan)
-        injured['options']['permissions']['create_issue'] = 0
-        injured['fingerprint'] = digest({k:v for k,v in injured.items() if k != 'fingerprint'})
-        with self.assertRaisesRegex(ValueError,'repository issue drafting preset'):
-            app.load_plan(self.root,artifact(self.root,injured))
         # Typed recovery admits the original preparation without execution authority.
         database = ledger_path(state_directory(self.root),plan['logical_run'])
         self.assertEqual(recovery.check_store(database,'run'),3)
-        for phase in ('bindings','execute','validate_checkpoint','reconcile'):
-            for operation in ('publication_prepare','publication_execute','publication_record','publication_recover'):
-                envelope = {'protocol':'action-v1','phase':phase,'input':{'plan':reference},
-                    'context':{'operation_key':'held','execution_fingerprint':'exec-repository'}}
-                with self.subTest(phase=phase,operation=operation), patch.object(action,'Ledger',
-                        side_effect=AssertionError('issue execution must hold before Ledger')):
-                    with self.assertRaisesRegex(ValueError,'closed repository drafting lifecycle'):
-                        action.handle(operation,envelope,self.root)
+        # Publication/phase refusals are direct guard tests in
+        # test_repository_issue_lifecycle_rules; keep real source drift here.
         template = self.root/'.github/issue_template.md'
         template.write_text(template.read_text()+'Changed original template\n')
         for phase in ('bindings','execute','validate_checkpoint','reconcile'):
@@ -125,20 +114,8 @@ class RepositoryIssueCompiler(Fixture):
         self.template()
         request = self.snapshot(self.request(logical_run='refused_repository_issue'))
         original = self.controls()
-        cases = [
-            {**original,'permissions':{'create_issue':True}},
-            {**original,'permissions':{'create_issue':0}},
-            {**original,'prompts':[{'text':'custom'}]},
-            {**original,'settings':{'drafting':{'dk-issue':{'labels':['bug']}}}},
-            {**original,'settings':{'drafting':{'dk-issue':{'metadata':{'assignees':['owner']}}}}},
-            {**original,'settings':{'drafting':{'dk-issue':{'issue':17}}}},
-            {**original,'entry':'dk-pr-description'},
-            {**original,'tasks':[{'task':'draft-issue','instructions':'replacement'},{'stage':'publication'}]},
-            {**original,'adapters':{'draft-issue':{**original['adapters']['draft-issue'],'history':0}}},
-            {**original,'adapters':{'draft-issue':{**original['adapters']['draft-issue'],'assignment':'replacement'}}},
-        ]
-        for controls in cases:
-            with self.subTest(controls=controls),self.assertRaises(ValueError):
-                self.call(request,controls)
-        with self.assertRaises(ValueError):repository_drafting.target(self.request(),entry='dk-pr-description')
+        # Keep actual no-owner creation for a typed permission refusal;
+        # metadata, adapter, entry and preset permutations run as direct rules.
+        with self.assertRaises(ValueError):
+            self.call(request,{**original,'permissions':{'create_issue':0}})
         self.assertFalse(ledger_path(state_directory(self.root),'refused_repository_issue').exists())

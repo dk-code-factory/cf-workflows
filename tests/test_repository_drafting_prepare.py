@@ -118,12 +118,6 @@ class RepositoryCompiler(Fixture):
             value = self.call(self.snapshot(request), phase=phase, checkpoint={'result': result})
             if phase == 'validate_checkpoint':
                 self.assertTrue(value['valid'])
-        with patch.object(action, 'Ledger', side_effect=AssertionError('generic Ledger forbidden')):
-            for phase in ['bindings', 'execute', 'reconcile', 'validate_checkpoint']:
-                with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, '^repository drafting claim differs from fixed task$'):
-                    action.handle('invoke', {'protocol': 'action-v1', 'phase': phase,
-                        'input': {'operation': 'claim', 'payload': {'plan': result['output']['plan']}},
-                        'context': {'operation_key': 'claim', 'execution_fingerprint': 'exec-repository'}}, self.root)
         (self.root / 'new.txt').write_bytes(b'changed after immutable preparation\n')
         (self.root / 'new.txt').unlink()
         saved = read_artifact(self.root, result['output']['plan'])
@@ -216,31 +210,6 @@ class RepositoryCompiler(Fixture):
             with self.assertRaisesRegex(ValueError, 'raw evidence exceeds artifact byte limit'):
                 self.call(self.snapshot(self.request()))
 
-    def test_closed_subject_controls_and_context_refuse_before_ledger(self):
-        from prfix import repository_drafting as local
-        self.changes(); request = self.request(); controls = self.controls()
-        bad = [(key, value) for key, value in [('entry', 'dk-issue'), ('mode', 'review'),
-            ('tasks', ['draft-commit-message', 'draft-commit-message']), ('permissions', {'push_commits': True}),
-            ('finalizers', ['draft-commit-message']), ('reviewers', ['review']),
-            ('assignment_contract', 'cf-initial-assignment-v1'), ('prompts', [{'id': 'custom'}]),
-            ('supplied_bindings', {'foreign': {}})]]
-        with patch.object(compiler, 'Ledger', side_effect=AssertionError('opened before validation')):
-            for key, value in bad:
-                with self.subTest(control=key), self.assertRaises(ValueError):
-                    self.call(self.snapshot(request), {**controls, key: value}, key='bad-' + key)
-            subject = local.subject(self.root, request, controls, 'exec-repository')
-            for change in [{'execution_fingerprint': 'foreign'}, {'root': '/foreign'}, {'extra': True}]:
-                with self.subTest(subject=change), self.assertRaises(ValueError):
-                    compiler.prepare(self.root, request, controls, 'exec-repository', drafting_subject={**subject, **change})
-            with self.assertRaisesRegex(ValueError, 'exclusive'):
-                compiler.prepare(self.root, request, controls, 'exec-repository', issue_subject={}, drafting_subject=subject)
-        for change in [{'authorizations': {}}, {'pr': PR_URL}, {'logical_run': 'not.allowed'}, {'continuations': []}]:
-            with self.subTest(request=change), self.assertRaises(ValueError):
-                local.subject(self.root, {**request, **change}, controls, 'exec-repository')
-        for change in [{'entry': 'dk-issue'}, {'request_digest': 'foreign'}, {'extra': True}]:
-            plan = {'pr': None, 'target': {**self.local_target(request), **change}, 'instructions': request['instructions'], 'settings': {}}
-            with self.subTest(target=change), self.assertRaises(ValueError):
-                drafting.context(self.root, None, plan, {'skill': 'draft-commit-message'}, {'paths': []})
 
     def test_current_inputs_and_foreign_run_refuse_retained_replay(self):
         from prfix import repository_drafting as local
@@ -252,10 +221,6 @@ class RepositoryCompiler(Fixture):
             pass
         with self.assertRaisesRegex(ValueError, 'unbound'):
             self.call(self.snapshot(self.request(logical_run='existing_unbound')), key='unbound')
-        for field in ['target', 'settings', 'definitions', 'helper_manifest', 'snapshot']:
-            bad = copy.deepcopy(plan); bad[field] = {}; bad['fingerprint'] = digest({k: v for k, v in bad.items() if k != 'fingerprint'})
-            with self.subTest(plan=field), self.assertRaises(ValueError):
-                local.validate_plan(self.root, bad, 'exec-repository')
         changes = [('code.py', 'changed current input\n'), ('new.txt', 'changed untracked input\n'), ('AGENTS.md', 'different guidance\n')]
         for path, body in changes:
             f = self.root / path; old = f.read_bytes(); f.write_text(body)
@@ -324,15 +289,10 @@ class RepositoryCompiler(Fixture):
         result = self.call(reference)['result']
         ident = digest(['drafting_prepare_binding', 'owner_negative'])
         with Ledger(self.root, 'owner_negative', None) as ledger:
-            original = dict(ledger.db.execute('SELECT * FROM operations WHERE id=?', (ident,)).fetchone())
-            # Negative damage to the helper-created ownership row, never positive accepted SQL.
-            for field, value in [('kind', 'issue_prepare_binding'), ('input', 'foreign'),
-                                  ('state', 'uncertain'), ('result', '')]:
-                with ledger.transaction():
-                    ledger.db.execute('UPDATE operations SET ' + field + '=? WHERE id=?', (value, ident))
-                for phase in ['bindings', 'reconcile', 'validate_checkpoint']:
-                    with self.subTest(field=field, phase=phase), self.assertRaises(ValueError):
-                        self.call(reference, phase=phase, checkpoint={'result': result})
-                with ledger.transaction():
-                    ledger.db.execute('UPDATE operations SET kind=?,input=?,state=?,result=? WHERE id=?',
-                        (original['kind'], original['input'], original['state'], original['result'], ident))
+            # Keep one genuine SQL corruption in all readonly helper phases;
+            # complete row-field permutations are direct ownership rule tests.
+            with ledger.transaction():
+                ledger.db.execute('UPDATE operations SET state=? WHERE id=?', ('uncertain', ident))
+            for phase in ['bindings', 'reconcile', 'validate_checkpoint']:
+                with self.subTest(phase=phase), self.assertRaises(ValueError):
+                    self.call(reference, phase=phase, checkpoint={'result': result})

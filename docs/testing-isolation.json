@@ -158,7 +158,7 @@
     {
       "module": "test_ci_grant_image_prerequisite",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_grant_journal",
@@ -245,7 +245,7 @@
     {
       "module": "test_continuation_forwarding",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_controlled_runtime",
@@ -475,7 +475,7 @@
     {
       "module": "test_installed_description_engine",
       "original_integration_tests": 3,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_dispatch",
@@ -731,7 +731,7 @@
     {
       "module": "test_issue_finalization",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_finalization_commit",
@@ -988,7 +988,7 @@
     {
       "module": "test_ordinary_process_boundary",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ordinary_process_pin",
@@ -1198,7 +1198,7 @@
     {
       "module": "test_reply_witness_schedule",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_current_source",
@@ -1239,7 +1239,7 @@
     {
       "module": "test_repository_drafting_prepare",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_public_execution",
@@ -1270,7 +1270,7 @@
     {
       "module": "test_repository_issue_drafting_prepare",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_issue_drafting_public",

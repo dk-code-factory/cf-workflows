@@ -1947,9 +1947,8 @@
       "id": "continuation-forwarding",
       "tier": "integration",
       "selectors": [
-        "test_continuation_forwarding.PublicContinuations",
-        "test_continuation_forwarding.PublicPreflightContinuations",
-        "test_continuation_forwarding.PreparedContinuations"
+        "test_continuation_forwarding.PreparedContinuations",
+        "test_continuation_forwarding.PublicPreflightContinuations"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -6264,7 +6263,6 @@
       "tier": "integration",
       "selectors": [
         "test_issue_finalization.IssueFinalization.test_failed_close_retains_scratch_and_writer_fence_and_owner_change_refuses",
-        "test_issue_finalization.IssueFinalization.test_generic_helper_context_and_caller_selected_handle_inputs_refuse_before_rpc",
         "test_issue_finalization.IssueFinalization.test_lost_response_keeps_intent_history_and_reconciles_read_only_before_capturing"
       ],
       "timeout_seconds": 30,
@@ -11577,6 +11575,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-ci-image-prerequisite-rules-ciimageprerequisiterules",
+      "tier": "unit",
+      "selectors": [
+        "test_ci_image_prerequisite_rules.CIImagePrerequisiteRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-ci-journal-rules-journalrules",
       "tier": "unit",
       "selectors": [
@@ -11820,6 +11827,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-continuation-forwarding-rules-privaterequestrules",
+      "tier": "unit",
+      "selectors": [
+        "test_continuation_forwarding_rules.PrivateRequestRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-continuation-forwarding-rules-publiccontinuationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_continuation_forwarding_rules.PublicContinuationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-continuation-rules-continuationrules",
       "tier": "unit",
       "selectors": [
@@ -11932,6 +11957,15 @@
       "tier": "unit",
       "selectors": [
         "test_definition_asset_rules.DefinitionAssetRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-description-boundary-rules-descriptionboundaryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_description_boundary_rules.DescriptionBoundaryRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13262,6 +13296,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-finalization-rules-issuefinalizationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_rules.IssueFinalizationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-finalization-rules-terminalpolicyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_finalization_rules.TerminalPolicyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-journal-rules-issuejournalrules",
       "tier": "unit",
       "selectors": [
@@ -13573,6 +13625,15 @@
       "tier": "unit",
       "selectors": [
         "test_ordinary_preparation_rules.OrdinaryPreparationRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-ordinary-process-rules-ordinaryprocessrules",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_process_rules.OrdinaryProcessRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14267,6 +14328,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-reply-schedule-rules-replyschedulerules",
+      "tier": "unit",
+      "selectors": [
+        "test_reply_schedule_rules.ReplyScheduleRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-issue-lifecycle-rules-repositoryissuelifecyclerules",
       "tier": "unit",
       "selectors": [
@@ -14276,10 +14346,28 @@
       "requires_engine": false
     },
     {
+      "id": "test-repository-issue-prepare-rules-repositoryissuepreparerules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_prepare_rules.RepositoryIssuePrepareRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-repository-lifecycle-rules-repositorylifecyclerules",
       "tier": "unit",
       "selectors": [
         "test_repository_lifecycle_rules.RepositoryLifecycleRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-repository-prepare-rules-repositorypreparerules",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_prepare_rules.RepositoryPrepareRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
