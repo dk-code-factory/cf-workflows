@@ -1078,8 +1078,8 @@
       "size": 2025
     },
     "scripts/check_baselines.py": {
-      "sha256": "76c6e5b2a6ba8016f0103f979df6a4093f8db5ac93191ae905d3f86bfe74a4bd",
-      "size": 11413
+      "size": 11691,
+      "sha256": "9d6c49c8afaaff7c9dcd951e520ec3ef2063cc139fd6ab23983e29c153e36bca"
     },
     "scripts/check_controlled_component_contract.py": {
       "sha256": "549c26df527bf4feaa0311be1c956ce23436c31bbdde3cc999bc1599c646ed87",
@@ -2398,8 +2398,8 @@
       "size": 2097
     },
     "tests/test_check_baselines.py": {
-      "sha256": "e78606ae8c5236aa9a3fcd1d10f63cbafc9288e3b0a3efb6fdac7dab2f84fe2a",
-      "size": 4737
+      "size": 6194,
+      "sha256": "4313d079a3d9f4d1f82657c0e189ae3dfc202061a5c5cdc9e74b918e50c2f8d6"
     },
     "tests/test_ci_direct_stub_deadline.py": {
       "sha256": "2b0726ce88698cbd51fb8b20128b0b14877c0970ed0738ef7cf3077b074d90b1",
