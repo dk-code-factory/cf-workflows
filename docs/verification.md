@@ -537,10 +537,24 @@ Pure report, observation, cleanup and package-gate contracts are separate catalo
 pieces. The exact Codex and Claude full-main selectors each retain3780-second
 outer bounds,3600-second root work and5-second polling; those catalog selectors
 are diagnostic seams. Final qualification requires the ordinary package script
-running both hosts sequentially, then the separately authorized source-enabled
+running both hosts, then the separately authorized source-enabled
 package test plus validator/recovery/dk-pr-fix modules using genuinely fresh
 packages and roots. An earlier lane failure stops the gate. The existing5400s
 package-catalog aggregate cap stays unchanged; hitting it is a failure.
+
+On a machine with capacity for two independent controllers, set
+`CF_MAIN_HOST_JOBS=2` for the package script or source-enabled package test to run
+Codex and Claude in separate processes at the same time. The default is `1`,
+which retains sequential fail-fast execution for small runners. Only immutable
+CLI/controller artifacts are shared; both hosts still create fresh installed
+packages, workspaces and roots. The fast report preflight and controller build
+finish before either host starts. Each host keeps its own original deadline,
+restart checks, exact test count and no-skip requirement. A parallel failure
+joins the other bounded worker so its controller cleanup can finish, then fails
+the gate; output is retained only after both pass. The returned
+`installed_main_host_jobs` records the selected concurrency. This overlaps host
+execution without changing the independent source-enabled repeat or increasing
+any test or aggregate time limit.
 
 This restoration is prepared against a signed main-adapter candidate. Its pure
 evidence does not qualify the final merged main or authorize a controller build
