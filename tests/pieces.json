@@ -14598,6 +14598,96 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-current-source-and-four-original-scenarios-remain-closed-and-held",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_current_source_and_four_original_scenarios_remain_closed_and_held"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-constructor-and-prepare-refuse-before-all-parent-artifact-or-image-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_constructor_and_prepare_refuse_before_all_parent_artifact_or_image_effects"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-all-original-execution-evidence-permissions-and-cleanup-methods-are-inherited",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_all_original_execution_evidence_permissions_and_cleanup_methods_are_inherited"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-exact-qualified-carrier-keeps-work-end-separate-from-foreground-and-refuses-expiry",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_exact_qualified_carrier_keeps_work_end_separate_from_foreground_and_refuses_expiry"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-current-source-drift-missing-and-links-refuse-without-runtime",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_current_source_drift_missing_and_links_refuse_without_runtime"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-caller-manifest-or-foreign-tuple-cannot-lift-intrinsic-hold",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_caller_manifest_or_foreign_tuple_cannot_lift_intrinsic_hold"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-source-staged-scripted-hold-changes-only-version-and-keeps-original-scenario-bytes",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCISource.test_staged_scripted_hold_changes_only_version_and_keeps_original_scenario_bytes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-materials-real-saved-173-materials-pass-while-historical-172-assertion-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCIMaterials.test_real_saved_173_materials_pass_while_historical_172_assertion_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-materials-historical-172-pair-stays-retained-but-current-assertion-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCIMaterials.test_historical_172_pair_stays_retained_but_current_assertion_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-ci-current-materials-original-scope-shape-package-private-input-and-capture-fences-remain-strict",
+      "tier": "unit",
+      "selectors": [
+        "test_public_ci_current.CurrentCIMaterials.test_original_scope_shape_package_private_input_and_capture_fences_remain_strict"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

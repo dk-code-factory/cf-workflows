@@ -1078,8 +1078,8 @@
       "size": 2025
     },
     "scripts/check_baselines.py": {
-      "size": 11691,
-      "sha256": "9d6c49c8afaaff7c9dcd951e520ec3ef2063cc139fd6ab23983e29c153e36bca"
+      "sha256": "9d6c49c8afaaff7c9dcd951e520ec3ef2063cc139fd6ab23983e29c153e36bca",
+      "size": 11691
     },
     "scripts/check_controlled_component_contract.py": {
       "sha256": "549c26df527bf4feaa0311be1c956ce23436c31bbdde3cc999bc1599c646ed87",
@@ -1118,8 +1118,8 @@
       "size": 7666
     },
     "scripts/plan_acceptance_pieces.py": {
-      "size": 5076,
-      "sha256": "5dd31d83d6cf829ca676ed03c6764f4eeecf2103f0322e13e7d57fbc69961841"
+      "sha256": "5dd31d83d6cf829ca676ed03c6764f4eeecf2103f0322e13e7d57fbc69961841",
+      "size": 5076
     },
     "scripts/public_reply_image.py": {
       "sha256": "470343856965e364889f5233efa4af874082c42f1f161a953e1018d99444de13",
@@ -2238,8 +2238,8 @@
       "size": 13797
     },
     "tests/pieces.json": {
-      "sha256": "69e620c28b37c0b61d8d178b58b3844d794d473107e085538feffeaceb5b14e6",
-      "size": 507490
+      "sha256": "f05451621e364f2a1a12371cd92aad6d48b2d5a63d2c8a8cd507b33c33f95e91",
+      "size": 511118
     },
     "tests/public_entry_address_component.py": {
       "sha256": "b9d5b0ff119fbe8a90286701e71f8d3fd5b400e959cc70e5a6a2026e05a63147",
@@ -2330,8 +2330,8 @@
       "size": 9356
     },
     "tests/test_acceptance_piece_plan.py": {
-      "size": 11291,
-      "sha256": "36a8cb925d62b6cdb2f8b8903d24e7b1eb95d476e97dd32b1ec384c7713b7568"
+      "sha256": "36a8cb925d62b6cdb2f8b8903d24e7b1eb95d476e97dd32b1ec384c7713b7568",
+      "size": 11291
     },
     "tests/test_acceptance_receipt_reuse.py": {
       "sha256": "c4bff8770b7a0a3e48b90ed0e8041d5ff434fe1b8185e77d73fe6661f1039369",
@@ -2398,8 +2398,8 @@
       "size": 2097
     },
     "tests/test_check_baselines.py": {
-      "size": 6194,
-      "sha256": "4313d079a3d9f4d1f82657c0e189ae3dfc202061a5c5cdc9e74b918e50c2f8d6"
+      "sha256": "4313d079a3d9f4d1f82657c0e189ae3dfc202061a5c5cdc9e74b918e50c2f8d6",
+      "size": 6194
     },
     "tests/test_ci_direct_stub_deadline.py": {
       "sha256": "2b0726ce88698cbd51fb8b20128b0b14877c0970ed0738ef7cf3077b074d90b1",
@@ -2418,8 +2418,8 @@
       "size": 9594
     },
     "tests/test_ci_grant_witness.py": {
-      "sha256": "d7cfd24eb0d178c467bee68cf058624bdb7a40ca0d7d0c2326a74de0f753b4a8",
-      "size": 38650
+      "sha256": "b2dc7839aeaa3e0c820242bb60c6ac7a5f91cb56dcd76153b9af6e3f6decc611",
+      "size": 40816
     },
     "tests/test_ci_public_policy.py": {
       "sha256": "4517efede7efb97c0d8a369247e91dda1dccbb44815cbb67f2303f142b397613",
@@ -2442,8 +2442,8 @@
       "size": 108341
     },
     "tests/test_ci_test_tiers.py": {
-      "size": 6967,
-      "sha256": "60f9577287a6883a48b19c09eb0cb70ab4f9e419486d8976d6cbf7d3b3e5d6a2"
+      "sha256": "60f9577287a6883a48b19c09eb0cb70ab4f9e419486d8976d6cbf7d3b3e5d6a2",
+      "size": 6967
     },
     "tests/test_ci_witness_schedule.py": {
       "sha256": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
