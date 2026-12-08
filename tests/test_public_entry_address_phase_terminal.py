@@ -562,7 +562,31 @@ class PhaseRetention(unittest.TestCase):
 
     def test_static_binding_and_actual_original_stager_bytes_are_closed(self):
         binding = phase.runtime_contract()
-        self.assertEqual(len(binding['staged_source']['files']), 259)
+        # The current stager adds DATA only. Restore its exact three-record
+        # projection before checking the complete historical 259-file binding;
+        # original engine/image identities and NULL runtime authority stay exact.
+        projection = binding['staged_source']
+        helper = 'workflows/helpers/prfix/selected_applied_data.py'
+        installation = 'host/cf_workflows/source-installation.json'
+        self.assertEqual(projection['files'][helper], {'sha256':
+            '566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a',
+            'bytes': 13990, 'executable': False})
+        self.assertEqual(projection['files'][installation], {'sha256':
+            '93c24eb15d323c244d9a547866a0ab65895d9479c71f9a326dc54061d4aaa63e',
+            'bytes': 73804, 'executable': False})
+        self.assertEqual((projection['closure_bytes'], projection['closure_sha256']), (28993,
+            '9b5531c7a4e524ab933428667fcf4ec223b113280c85e42a56b7d1ce0ce2bff9'))
+        historical = copy.deepcopy(binding)
+        del historical['staged_source']['files'][helper]
+        historical['staged_source']['files'][installation] = {'sha256':
+            'd82166ed6b41ed96838e7f80fd357127608fa7ff7e9d53526a661d1232e7ec45',
+            'bytes': 73680, 'executable': False}
+        historical['staged_source']['closure_bytes'] = 28869
+        historical['staged_source']['closure_sha256'] = '84f627d883ae09ac12c218f6002e9d9993de460692308c86be2130fdf8cff12e'
+        self.assertEqual(len(historical['staged_source']['files']), 259)
+        self.assertEqual(cert.sha(admission.canonical(historical)),
+            '030b930860be929cb4a7256ea84347f3ccf0328ff4f6013b4f3fa2a350073a20')
+        self.assertEqual(len(binding['staged_source']['files']), 260)
         self.assertIsNone(contract()['native_plan_identity']); self.assertIsNone(contract()['distribution_identity'])
         for value in (True, {}, {**binding, 'unknown': True}):
             with self.subTest(shape=value), self.assertRaises(ValueError): phase.runtime_contract(value)

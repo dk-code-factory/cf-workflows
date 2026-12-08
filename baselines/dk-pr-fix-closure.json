@@ -861,6 +861,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim_inputs.py",
       "reason": "Decode only the separate fixed-current canonical initial selected capsule without widening historical parsers or granting execution."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_data.py",
+      "reason": "Validate selected native applied-result data without granting execution or acceptance authority."
     }
   ],
   "corrections": [

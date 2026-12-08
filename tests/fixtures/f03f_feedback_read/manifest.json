@@ -25,7 +25,7 @@
   "original_sources": {
     "project/LICENSE": "c9c1a0955ab365663dce7d5911c1d9e5aa13a1f497cebd5bbacc15bb353a1beb",
     "project/agents.yml": "1b908fef92164ebc47556ebd12ee5490ccb46893c2363d402cf4456a46384929",
-    "project/closure.json": "03ab86d4de011a38ab4713048c65782c1b7bc06d0526a9c38ade8521c3c9471a",
+    "project/closure.json": "6164e90953ed22709373a83ae5b25d944bfb1d42692b7b2650be7a5c960e4ac2",
     "project/fixtures/smoke.yaml": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
     "project/native-control-specialization.yaml": "40e7553997ff80516fdba9cfa2f009de937c2817a4205e0a36e8c08219bdae65",
     "project/plugin.yaml": "a85fddeb9c2ea12c6e044bd5ebeb58306818242f0e8de622e6d4ea6c5c06e86e",
@@ -166,6 +166,7 @@
     "project/workflows/helpers/prfix/retained_source.py": "051916f07a0d2500e17cf04c0688e12401957d20566db08be79cd53e74865eac",
     "project/workflows/helpers/prfix/retained_source_mount.py": "f6e9fae1986bfd0ee58a50d9f2b8f7450150f5096f9be4ad6dfdbcbe7bd79691",
     "project/workflows/helpers/prfix/runtime_controls.py": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717",
+    "project/workflows/helpers/prfix/selected_applied_data.py": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
     "project/workflows/helpers/prfix/selected_claim.py": "d0ba0604fdb802c22b6f6b6fccb920be5efd513bd14ba75b44fb1ff54b8c1afa",
     "project/workflows/helpers/prfix/selected_claim_inputs.py": "0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375",
     "project/workflows/helpers/prfix/selected_current_claim_inputs.py": "a6c8104aa17fd2618cdaab2d972273c27ac9be4348eebcc88eb841512256979c",
