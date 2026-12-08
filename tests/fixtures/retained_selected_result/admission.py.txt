@@ -117,3 +117,215 @@ def _finish(prepared, capability_record):
     return result
 
 
+
+
+def skill_profiles(agent, selected, path):
+    """The Agent Workflow #139 capability profiles a runtime needs to run the selected skills.
+
+    Only the Claude SDK and Codex app-server runtimes admit supplied skills,
+    and only with an explicit `execution: {mode: local}`: an agent without
+    its own execution inherits the deployment's container execution upstream. Codex disables native delegation and
+    typed skill arguments and needs a read-only (or unset) sandbox, so a child
+    declaration, nonempty arguments or a writable sandbox reject there before
+    any claim.
+    """
+    provider = agent['provider']
+    require(provider in SKILL_PROVIDERS, path + '.provider',
+            'unsupported supplied-skill provider; use ' + ' or '.join(SKILL_PROVIDERS))
+    # An agent without its own execution inherits the deployment's (container) execution upstream,
+    # so a skill runtime must state local execution explicitly.
+    require(agent.get('execution', {}).get('mode') == 'local', path + '.execution.mode',
+            'supplied skills need explicit local execution; an agent without one inherits the container execution')
+    if provider == CODEX_PROVIDER:
+        require(agent.get('sandbox', 'read-only') == 'read-only', path + '.sandbox',
+                'Codex supplied skills need a read-only sandbox')
+        for skill in selected:
+            require(not skill['children'], path + '.provider', f'Codex native children are not supported (skill {skill["id"]})')
+            require(skill['arguments'] == '', path + '.provider', f'Codex skill arguments must be empty (skill {skill["id"]})')
+        return {CODEX_SKILL_PROFILE}
+    return {CLAUDE_CHILD_PROFILE if skill['children'] else CLAUDE_SKILL_PROFILE for skill in selected}
+
+
+def _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults):
+    original = resolve_request(request)
+    config = check_configuration(configuration)
+    runtime = resolve_deployment(deployment)
+    catalog = yield ('roles', roles, 'roles')
+    resources, contents = yield ('resources', config['resources'], 'configuration.resources')
+    options, permissions, records, scopes, inactive, locations = effective(config['scopes'], original, invocation,
+                                                                          resources, defaults)
+
+    adapters = {name: check_adapter(name, value, 'baseline.' + name) for name, value in {**BASELINE_ADAPTERS, **ENTRY_ADAPTERS}.items()}
+    custom_adapters = []
+    for name, value in options['adapters']['value'].items():
+        checked = check_adapter(name, value, 'options.adapters.' + str(name))
+        if adapters.get(name) != checked:
+            custom_adapters.append(name)
+        adapters[name] = checked
+
+    limits = {**DEFAULTS['limits'], **options['limits']['value']}
+    skills = {}
+    for where, source, record in records['skills']:
+        skill = yield ('skill', record, where, source, True)
+        require(skill['id'] not in skills, where + '.id', 'duplicate supplied skill id')
+        skills[skill['id']] = {**skill, 'source': source, 'path_ref': where}
+    tasks, stages = build_plan(options, adapters, catalog, skills, resources, locations)
+    selected = {entry['adapter'] for entry in tasks}
+    prompts = resolve_prompts(records['prompts'], adapters, resources, contents, selected, 'prompts')
+    preferences = resolve_prompts(records['preferences'], adapters, resources, contents, selected, 'preferences',
+                                  task_modes(tasks))
+    # Non-matching scopes do not apply, but their records must still be structurally valid.
+    for source, where, scope in inactive:
+        names = set(adapters) | set(scope['options'].get('adapters', {}))
+        for kind in ('prompts', 'preferences'):
+            resolve_prompts([(f'{where}.{kind}[{index}]', source, record) for index, record in enumerate(scope[kind])],
+                            names, resources, contents, set(), kind)
+        for index, record in enumerate(scope['skills']):
+            yield ('skill', record, f'{where}.skills[{index}]', source, False)
+    guidance = yield ('guidance',)
+
+    prohibited = {item['text'] for item in options['prohibitions']['value'] if item['text'] in ACTIONS}
+    for action in original['authorizations']:
+        require(action not in prohibited, 'request.authorizations.' + action,
+                'authorization contradicts a configured prohibition; resolve before admission')
+    effective_permissions = {
+        action: {'enabled': permissions[action]['value'], 'source': permissions[action]['source'],
+                 'prohibited': action in prohibited, 'authorized': action in original['authorizations'],
+                 'effective': (permissions[action]['value'] and action in original['authorizations']
+                               and action not in prohibited)}
+        for action in ACTIONS}
+
+    free_text = [item for item in options['requirements']['value'] + options['prohibitions']['value']
+                 if item['text'] not in ACTIONS]
+    custom = {
+        'prompts': [entry['id'] for entry in prompts + preferences if entry['applicable']],
+        'policy_text': sorted({item['source'] for item in free_text}),
+        'instructions': [entry['id'] for entry in tasks if entry['instructions'] is not None],
+        'adapters': sorted(name for name in custom_adapters if name in selected),
+        'skills': sorted({entry['skill'] for entry in tasks if entry['skill'] is not None}),
+    }
+    controlled = [entry for entry in tasks if 'agent' in entry]
+    if controlled:
+        custom['native_controls'] = [entry['id'] for entry in controlled]
+    required = set(BASE_CAPABILITIES)
+    if effective_permissions['merge']['effective']:
+        required.add(MERGE_CAPABILITY)
+    # Any deployed runtime may run a selected occurrence, so each must admit every selected skill.
+    profiles = {name: skill_profiles(agent, [skills[key] for key in custom['skills']], f'deployment.agents.{name}')
+                for name, agent in sorted(deployment['agents'].items())} if custom['skills'] else {}
+    semantic_required = any(custom.values())
+    engine_required = {INPUT_CAPABILITY} if semantic_required else set()
+    # The bundled validator check is local and structural, so it also precedes the engine query.
+    validator = (yield ('bootstrap',)) if semantic_required else None
+
+    return {
+        'original': original,
+        'config': config,
+        'runtime': runtime,
+        'catalog': catalog,
+        'resources': resources,
+        'options': options,
+        'effective_permissions': effective_permissions,
+        'tasks': tasks,
+        'stages': stages,
+        'prompts': prompts,
+        'preferences': preferences,
+        'custom_adapters': custom_adapters,
+        'adapters': adapters,
+        'limits': limits,
+        'custom': custom,
+        'profiles': profiles,
+        'validator': validator,
+        'invocation': invocation,
+        'locations': locations,
+        'guidance': guidance,
+        'skills': skills,
+        'semantic_required': semantic_required,
+        'scopes': scopes,
+        'required': sorted(required), 'engine_required': sorted(engine_required),
+    }
+
+
+def _prepare_with_facts(request, configuration, invocation, deployment, roles, roots, defaults=None, *, read_asset=None):
+    require(isinstance(roots, dict) and 'repository' in roots, 'roots', 'repository root required')
+    for name, path in roots.items():
+        require(isinstance(name, str) and Path(path).is_dir(), 'roots.' + str(name), 'must be an existing directory')
+        require(name and ':' not in name and name != 'skill', 'roots.' + name,
+                "root names are nonempty, without ':' and not the reserved name skill")
+    roots = {name: Path(path).resolve() for name, path in roots.items()}
+    facts = {'roots': [{'name': name, 'path': str(path), 'kind': 'directory'} for name,path in roots.items()],
+             'roles': None, 'resources': None, 'skills': [], 'guidance': None, 'bootstrap': None}
+    checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    try:
+        demand = next(checks)
+        while True:
+            kind = demand[0]
+            if kind == 'roles':
+                result, facts['roles'] = _roles_with_facts(demand[1], roots, demand[2])
+            elif kind == 'resources':
+                result, facts['resources'] = _resources_with_facts(demand[1], roots, demand[2])
+            elif kind == 'skill':
+                _, record, path, source, active = demand
+                result, fact = _skill_with_facts(record, roots, path)
+                facts['skills'].append({'path_ref': path, 'source': source, 'active': active,
+                                        'raw_digest': digest(record), **fact})
+            elif kind == 'guidance':
+                starts = [{'path': name, 'present': os.path.lexists(roots['repository'] / name)} for name in GUIDANCE]
+                aliases = {}
+                files, closure = _follow_with_facts(roots['repository'],
+                    [item['path'] for item in starts if item['present']], 'guidance', aliases=aliases)
+                result = {'files': files, 'symlinks': dict(sorted(aliases.items()))}
+                facts['guidance'] = {'starts': starts, 'closure': closure}
+            else:
+                assert kind == 'bootstrap'
+                result, facts['bootstrap'] = _bootstrap_with_fact(read_asset)
+            demand = checks.send(result)
+    except StopIteration as result:
+        return {'prepared': result.value, 'facts': facts}
+
+
+def _prepare_from_facts(request, configuration, invocation, deployment, roles, root_facts, defaults=None, *, facts):
+    fields(facts, 'preparation.facts', ('roots', 'roles', 'resources', 'skills', 'guidance', 'bootstrap'))
+    require(facts['roots'] == root_facts and isinstance(facts['skills'], list),
+            'preparation.facts', 'preparation root or skill facts differ')
+    roots = _root_names(root_facts)
+    checks = _prepare_checks(request, configuration, invocation, deployment, roles, roots, defaults)
+    position, bootstrap = 0, False
+    try:
+        demand = next(checks)
+        while True:
+            kind = demand[0]
+            if kind == 'roles':
+                result = _checked_roles(demand[1], roots, facts['roles'], demand[2])
+            elif kind == 'resources':
+                result = _checked_resources(demand[1], roots, facts['resources'], demand[2])
+            elif kind == 'skill':
+                _, record, path, source, active = demand
+                require(position < len(facts['skills']), path, 'missing preparation skill fact')
+                fact = facts['skills'][position]; position += 1
+                fields(fact, path, ('path_ref', 'source', 'active', 'raw_digest', 'root', 'base',
+                                    'base_chain', 'base_is_directory', 'walk', 'skipped_directories', 'closure', 'reads'))
+                require(fact['path_ref'] == path and fact['source'] == source and type(fact['active']) is bool and
+                        fact['active'] == active and fact['raw_digest'] == digest(record), path, 'skill fact differs')
+                result = _checked_skill(record, roots, {key: value for key,value in fact.items()
+                    if key not in ('path_ref','source','active','raw_digest')}, path)
+            elif kind == 'guidance':
+                fact = facts['guidance']; fields(fact, 'guidance', ('starts', 'closure'))
+                require(isinstance(fact['starts'], list) and len(fact['starts']) == len(GUIDANCE),
+                        'guidance', 'guidance start facts differ')
+                for name, item in zip(GUIDANCE, fact['starts']):
+                    fields(item, 'guidance', ('path', 'present'))
+                    require(item['path'] == name and type(item['present']) is bool, 'guidance', 'guidance start fact differs')
+                aliases = {}
+                files = _checked_follow([item['path'] for item in fact['starts'] if item['present']],
+                                        'guidance', fact['closure'], aliases=aliases)
+                result = {'files': files, 'symlinks': dict(sorted(aliases.items()))}
+            else:
+                assert kind == 'bootstrap'
+                bootstrap = True
+                result = _checked_bootstrap(facts['bootstrap'])
+            demand = checks.send(result)
+    except StopIteration as result:
+        require(position == len(facts['skills']) and (bootstrap or facts['bootstrap'] is None),
+                'preparation.facts', 'extra preparation fact')
+        return result.value

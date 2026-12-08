@@ -324,6 +324,8 @@ def assert_inverse(case, original_semantic=None):
         current_tree=ast.parse(Path(semantic.__file__).read_bytes())
         originals={n.name:n for n in original_tree.body if isinstance(n,ast.FunctionDef)}
         current={n.name:n for n in current_tree.body if isinstance(n,ast.FunctionDef)}
+        from test_selected_current_capsule import restore_current_semantic_guards
+        current=restore_current_semantic_guards(case,current)
         factored={'readable','locations','validator_agent','assignment','check_tool_policy','check_session'}
         for name in set(originals)-factored:case.assertEqual(ast.dump(originals[name]),ast.dump(current[name]),name)
         case.assertEqual(dump([n for n in original_tree.body if not isinstance(n,ast.FunctionDef)]),

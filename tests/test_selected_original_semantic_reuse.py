@@ -428,7 +428,16 @@ class OriginalReuse(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
         before=ast.parse((root/'tests/fixtures/selected_original_reuse/original-admit.py.txt').read_bytes())
         current=ast.parse((root/'cf_workflows/semantic.py').read_bytes())
-        fn=next(x for x in current.body if isinstance(x,ast.FunctionDef) and x.name=='admit')
+        from test_selected_current_capsule import restore_current_semantic_guards
+        functions={node.name:node for node in current.body if isinstance(node,ast.FunctionDef)}
+        restored=restore_current_semantic_guards(self,functions)
+        for name in ('assess','admit'):
+            changed=copy.deepcopy(functions)
+            changed[name].body[2].body.append(ast.Pass())
+            with self.assertRaises(AssertionError):restore_current_semantic_guards(self,changed)
+        changed=copy.deepcopy(functions);changed['admit'].body.append(ast.Pass())
+        with self.assertRaises(AssertionError):restore_current_semantic_guards(self,changed)
+        fn=restored['admit']
         # Delete exactly the new static branch; every original statement remains.
         branch=next(x for x in ast.walk(fn) if isinstance(x,ast.If) and isinstance(x.test,ast.UnaryOp)
             and isinstance(x.test.operand,ast.Subscript) and ast.unparse(x.test.operand)=="split['subjects']")

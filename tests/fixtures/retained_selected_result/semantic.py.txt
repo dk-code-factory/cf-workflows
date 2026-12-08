@@ -138,3 +138,166 @@ def check_session(session, task, answers):
     return reference, observed['session_id'], verdict
 
 
+
+
+def assess(admitted, proposal, request_id, clarifications, transport, ledger=None):
+    """Run one engine-managed validator session for the exact proposal and interpret it.
+
+    With a ledger, current acceptances are reused, a retained unasked question is
+    asked without a new session, and an acceptance is retained per subject unit.
+    """
+    split = acceptance.plan(admitted, ledger)
+    if ledger is not None:
+        from .selected_claim_inputs import SelectedClaimTransport
+        if type(transport) is SelectedClaimTransport:
+            if transport._selected_supplement is not None:
+                from .selected_semantic_revised import capture_original_split
+                capture_original_split(transport, ledger, admitted, proposal,
+                                       request_id, clarifications, split)
+            else:
+                from .selected_semantic_ledger import _capture_assessment_split
+                _capture_assessment_split(transport, ledger, admitted, proposal,
+                                         request_id, clarifications, split)
+    if not split['subjects']:
+        return outcome(admitted, proposal, request_id, REUSED, clarifications, split=split)
+    answers = {item['answer_id'] for item in clarifications}
+    identity = evidence_id(admitted)
+    stored = ledger.question(identity) if ledger is not None else None
+    if stored is not None and stored['gate_id'] is None:
+        # The session ran but its gate never opened: ask the retained question, run nothing new.
+        try:
+            verdict = check_verdict(stored['verdict'], set(locations(admitted)), answers)
+        except (AdmissionError, TypeError, KeyError):
+            verdict = None
+        if verdict is not None:
+            return ask(admitted, proposal, request_id, verdict, stored['validator'], clarifications, transport,
+                       ledger=ledger, split=split)
+    task = assignment(admitted, request_id, clarifications, split)
+    try:
+        session = transport.validator_session(copy.deepcopy(task))
+    except SessionPending as failure:
+        return pending(outcome(admitted, proposal, request_id, None, clarifications, split=split), failure)
+    except Exception as failure:
+        error = {'path': 'validator', 'message': 'validator session failed: ' + type(failure).__name__}
+        return outcome(admitted, proposal, request_id, None, clarifications, error=error, split=split)
+    try:
+        reference, session_id, verdict = check_session(session, task, answers)
+    except (AdmissionError, TypeError, KeyError, AttributeError, ValueError) as failure:
+        message = failure.message if isinstance(failure, AdmissionError) else 'malformed session result'
+        path = failure.path if isinstance(failure, AdmissionError) else 'validator'
+        return outcome(admitted, proposal, request_id, None, clarifications, error={'path': path, 'message': message},
+                       split=split)
+    validator = {'role': task['role'], 'definition_sha256': task['definition_sha256'], 'agent': task['agent'],
+                 'session_id': session_id, 'result_ref': reference, 'claim': task['claim']}
+    if verdict['verdict'] == 'needs_clarification':
+        if ledger is not None:
+            ledger.ask(identity, request_id, verdict, validator)
+        return ask(admitted, proposal, request_id, verdict, validator, clarifications, transport, ledger=ledger,
+                   split=split)
+    if verdict['verdict'] == 'accepted' and ledger is not None:
+        ledger.accept(split['subjects'], split['reused'], evidence_id=identity, request_id=request_id, validator=validator,
+                      clarifications=clarifications)
+    return outcome(admitted, proposal, request_id, verdict, clarifications, validator, split=split)
+
+
+def admit(*, request, configuration, invocation, deployment, roles, roots, transport, ledger=None, defaults=None,
+          check=None, structural_admission=None):
+    """Structural admission followed, for custom inputs only, by semantic assessment.
+
+    transport offers capabilities(), validator_session(assignment), input_gates(request_id)
+    and open_input_gate(request). The default plan calls only capabilities().
+    ledger, an acceptance.Ledger, enables reuse of current acceptances; a fully
+    current proposal also calls only capabilities(). defaults is admission's
+    preset defaults. check(admitted) returns (path, message) when a structurally
+    admitted proposal cannot run where it is headed (such as the installed
+    workflow); it applies before any gate read or session, and to every revision.
+    """
+    if structural_admission is None and callable(getattr(type(transport), 'structural_admission', None)):
+        structural_admission = transport.structural_admission
+    fixed = {'request': request, 'deployment': deployment, 'roles': roles, 'roots': roots}
+
+    def structural(proposal):
+        arguments = copy.deepcopy(fixed | proposal)
+        if structural_admission is None:
+            result = admission.admit(**arguments, transport=transport, defaults=defaults)
+        else:
+            result = structural_admission(**arguments, defaults=defaults)
+        failure = check(result) if check is not None and result['preflight'] == 'semantic_required' else None
+        if failure:
+            result = {**result, 'preflight': 'rejected', 'error': {'path': failure[0], 'message': failure[1]}}
+        return result
+    proposal = {'configuration': copy.deepcopy(configuration), 'invocation': copy.deepcopy(invocation)}
+    admitted = structural(proposal)
+    if admitted['preflight'] != 'semantic_required':
+        return admitted  # Default plan, structural rejection, blocked engine or unsupported supplied skill.
+    request_id = admitted['admission']['request_id']
+    if ledger is not None:
+        split = acceptance.plan(admitted, ledger)
+        if not split['subjects']:
+            from .selected_claim_inputs import SelectedClaimTransport
+            if type(transport) is SelectedClaimTransport:
+                from .selected_semantic_reuse import _capture_reused_split
+                _capture_reused_split(transport, ledger, admitted, proposal, request_id, split)
+            return outcome(admitted, proposal, request_id, REUSED, [], split=split)
+    gate_pending = None
+    try:
+        try:
+            raw_gates = transport.input_gates(request_id)
+        except SessionPending as failure:
+            gate_pending = failure
+            raw_gates = failure.evidence.get('gates', [])
+        gates = check_gates(raw_gates, request_id)
+    except Exception as failure:
+        message = failure.message if isinstance(failure, AdmissionError) else type(failure).__name__
+        return outcome(admitted, proposal, request_id, None, [],
+                       error={'path': 'gates', 'message': 'input gates unavailable: ' + message})
+    clarifications = []
+    cursor = 0  # Gates are consumed once each, in creation order; every round consumes one.
+    while True:
+        identity = evidence_id(admitted)
+        position = next((number for number in range(cursor, len(gates))
+                         if gates[number]['evidence_id'] == identity), None)
+        if position is None:
+            if gate_pending is not None:
+                return pending_question(admitted, proposal, request_id, clarifications, gate_pending, ledger)
+            # Nothing unconsumed asks about this proposal, including one that a revision returned to.
+            return assess(admitted, proposal, request_id, clarifications, transport, ledger)
+        gate, cursor = gates[position], position + 1
+        later = any(item['evidence_id'] == identity for item in gates[cursor:])
+        payload = gate['request']['payload']
+        answers = {item['answer_id'] for item in clarifications}
+        try:
+            verdict = check_verdict(payload['verdict'], set(locations(admitted)), answers)
+            # Only a clarification is ever held by a gate; a gate payload never admits or settles a proposal.
+            require(verdict['verdict'] == 'needs_clarification', 'validator.output.verdict',
+                    'a gate holds only a clarification verdict')
+            validator = check_validator(payload['validator'], 'validator')
+        except (AdmissionError, TypeError, KeyError) as failure:
+            return outcome(admitted, proposal, request_id, None, clarifications,
+                           error={'path': f"gates.{gate['gate_id']}", 'message': 'gate verdict invalid: ' + str(failure)})
+        if gate['status'] == 'waiting':  # Interrupted clarification resumes without a new session or gate.
+            return outcome(admitted, proposal, request_id, verdict, clarifications, validator,
+                           gate={'gate_id': gate['gate_id'], 'evidence_id': identity, 'status': 'waiting'})
+        try:
+            revised = reconcile(proposal, admitted, gate)
+            retried = structural(revised) if revised is not None else None
+        except (AdmissionError, TypeError, KeyError, IndexError) as failure:
+            message = failure.message if isinstance(failure, AdmissionError) else 'path does not exist'
+            retried = {'preflight': 'rejected', 'error': {'path': 'answer', 'message': message}}
+        if retried is not None and retried['preflight'] == 'rejected':
+            # Not applied: the proposal and verdict stand, and the user is asked again exactly once.
+            if later:
+                continue
+            error = retried['error']
+            return ask(admitted, proposal, request_id, verdict, validator, clarifications, transport,
+                       retry=f"answer {gate['answer']['answer_id']} was not applied: {error['path']}: {error['message']}")
+        clarifications.append({'gate_id': gate['gate_id'], 'evidence_id': identity,
+                               'answer_id': gate['answer']['answer_id'], 'value': gate['answer']['value'],
+                               'conflicts': verdict['conflicts'], 'uncertainties': verdict['uncertainties']})
+        if revised is None:
+            rejected = {**verdict, 'verdict': 'rejected', 'summary': 'The user rejected the proposal.'}
+            return outcome(admitted, proposal, request_id, rejected, clarifications, validator)
+        proposal, admitted = revised, retried
+        if admitted['preflight'] != 'semantic_required':
+            # Removing every custom input leaves the default path; a failed engine query stays blocked.
+            return {**admitted, 'clarifications': clarifications, 'proposal': copy.deepcopy(proposal)}

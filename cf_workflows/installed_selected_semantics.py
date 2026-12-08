@@ -202,6 +202,86 @@ def selected_binding(report, *, target, config, selected_role, _config_sha256=No
     return copy.deepcopy(report)
 
 
+def current_selected_binding(report, *, target, config, selected_role, _config_sha256=None, _definition_sha256=None,
+                     _prepared=None):
+    """Check a trusted port response against independently retained source/intent.
+
+    Full receipt identity binds the outer intent in the engine; the repeat query
+    requires that identity. Opaque closure/definition/output/skill digests remain
+    engine attestations, not a reconstructed profile or payload validation.
+    """
+    _fields(report, component_controls.FIELDS, ('reason',))
+    _require(type(report['version']) is int and report['version'] == 1 and
+             report['kind'] == COMPONENT_DOMAIN and report['status'] == 'controls_admitted' and
+             report['execution_authority'] == 'none' and report['task_payload'] == 'not_validated' and
+             _empty(report, 'reason'), 'selected component is not admitted structural evidence')
+    component, manifest = target['component'], target['manifest']
+    scope = component['intent']['scope']
+    provenance = {'version': scope['version'], 'request_id': scope['request_id'],
+        'request_digest': scope['request_digest'],
+        'workspace_digest': hashlib.sha256(scope['workspace'].encode()).hexdigest(),
+        'source_digest': scope['original_digest'], 'host_digest': scope['host_digest'], 'skill': scope['skill']}
+    # DispatchScope.Provenance is a Go struct: its declared field order (not
+    # sorted map order) is part of this digest's exact wire representation.
+    raw = json.dumps(provenance, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    for char, escaped in (('&', '\\u0026'), ('<', '\\u003c'), ('>', '\\u003e'),
+                          ('\u2028', '\\u2028'), ('\u2029', '\\u2029')):
+        raw = raw.replace(char, escaped)
+    caller_digest = hashlib.sha256(COMPONENT_DOMAIN.encode() + b'\0' + raw.encode()).hexdigest()
+    expected = {'caller_digest': caller_digest,
+        'original_package_digest': scope['original_digest'],
+        'derived_package_digest': component['intent']['derived_digest'],
+        'host_digest': scope['host_digest'], 'request_digest': scope['request_digest'],
+        'workspace_digest': provenance['workspace_digest'], 'component': 'workflows/native.yml',
+        'coordinate': 'workflows/native.yml/jobs/' + component['job'] + '/steps/1',
+        'config_sha256': hashlib.sha256(config).hexdigest() if _config_sha256 is None else _config_sha256,
+        'inputs_digest': component_controls.digest(component['inputs'], COMPONENT_DOMAIN),
+        **{key: component[key] for key in ('original_component_file_sha256', 'derived_component_file_sha256')}}
+    actual = _fields(report['provenance'], (*expected, 'original_closure_digest', 'derived_closure_digest',
+                                          'catalog_digest', 'sources_digest'))
+    _require(all(actual[key] == value for key, value in expected.items()), 'selected component provenance differs')
+    for key, value in actual.items():
+        if key not in ('component', 'coordinate'):
+            _sha(value)
+    for key in ('identity', 'definition_sha256', 'definition_digest', 'output_digest'):
+        _sha(report[key])
+    [selected] = manifest['bindings'].values()
+    definition_sha256=_definition_sha256
+    if definition_sha256 is None:
+        definition_sha256=hashlib.sha256(admission.read_file(Path(target['root']),selected['role'],'selected_definition')).hexdigest()
+    # Current routing comes only from the independently captured current compiler.
+    _require(_prepared is not None, 'current selected binding requires its original preparation')
+    runtime, child = 'codex-app-server@0.173.0', False
+    if _prepared is not None:
+        record, _, skill = derived_package._current_selected_plan(_prepared)
+        _require(set(record['runtime']['providers']) == {selected_role}, 'selected original role differs')
+        if record['runtime']['providers'][selected_role] == admission.CLAUDE_PROVIDER:
+            runtime, child = 'claude-sdk@0.3.334', bool(skill['children'])
+    _require(report['definition_sha256'] == definition_sha256 and
+             report['selected_role'] == selected_role and
+             report['selected_runtime'] == runtime, 'selected component runtime or definition differs')
+    controls = _fields(report['effective_controls'], scoped_admission.CONTROL_FIELDS, ('effort_profile',))
+    tools = controls['native_tools']
+    permitted_tools = tools == [] if runtime == 'codex-app-server@0.173.0' else (
+        tools == ['Read'] if child else tools in ([], ['Read']))
+    _require(controls['model'] == selected['model'] and controls['effort'] == '' and _empty(controls, 'effort_profile') and
+             permitted_tools and controls['broker_grants'] == [] and controls['formatting_tool'] is True and
+             type(controls['turns']) is int and controls['turns'] == component['inputs']['turns'] and
+             type(controls['turn_ceiling']) is int and 0 < controls['turns'] <= controls['turn_ceiling'],
+             'selected component controls differ')
+    scoped = _fields(report['scoped'], ('version', 'status', 'identity', 'runtime_identity', 'workspace_identity',
+                                      'skill_status', 'skill_identity'), ('reason',))
+    _require(type(scoped['version']) is int and scoped['version'] == 1 and scoped['status'] == 'admitted' and
+             _empty(scoped, 'reason') and scoped['skill_status'] == 'admitted', 'selected skill is not admitted')
+    for key in ('identity', 'runtime_identity', 'workspace_identity', 'skill_identity'):
+        _sha(scoped[key])
+    domain = 'native-occurrence-reuse-v1'
+    _require(scoped['workspace_identity'] == component_controls.digest(scope['workspace'], domain) and
+             scoped['identity'] == component_controls.digest([scoped['runtime_identity'], scoped['workspace_identity'],
+                 'admitted', scoped['skill_identity']], domain), 'selected skill reuse identity differs')
+    return copy.deepcopy(report)
+
+
 class SelectedSemanticTransport(SemanticTransport):
     """No public ingress and no target start; reuse the original semantic journal."""
     def __init__(self, *args, **kwargs):
@@ -473,6 +553,9 @@ class SelectedSemanticTransport(SemanticTransport):
                  'selected workspace configuration changed')
         return report, binding
 
+    def _prepare_selected_initial(self, arguments, defaults):
+        return admission._prepare_with_facts(**arguments, defaults=defaults, read_asset=self.read_asset)
+
     def _stage_selected_preparation(self, prepared):
         return derived_package.stage_selected(self, prepared, self.roots)
 
@@ -574,12 +657,12 @@ class SelectedSemanticTransport(SemanticTransport):
                         {name:str(Path(value)) for name,value in arguments['roots'].items()}==original['preparation_inputs']['roots'],
                         'selected original structural arguments differ')
                     return copy.deepcopy(self._selected_structural)
-            captured=admission._prepare_with_facts(**arguments,defaults=defaults,read_asset=self.read_asset)
+            captured=self._prepare_selected_initial(arguments, defaults)
             prepared={'preflight':'prepared','structural':'pending','semantic':None,'prepared':captured['prepared'],
                       'prepared_digest':admission.preparation_digest(captured['prepared'])}
             record = prepared['prepared']
             self.check_enclosing_scope()
-            target = derived_package.stage_selected(self, prepared, self.roots)
+            target = self._stage_selected_preparation(prepared)
             return self._complete_selected_preparation(arguments, defaults, captured, prepared, target, revision)
         except semantic.SessionPending as failure:
             return self._pending_original(failure)

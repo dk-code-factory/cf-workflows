@@ -32,8 +32,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "9c4070c8d701be974d0f7757d54e21acc82897251167ba03c235e90fa6cd4c1c",
-      "size": 129521,
+      "sha256": "7f8f4745286dc04a9085106c5c44f5013aa0cb528e043459bb74d228d114d1be",
+      "size": 134203,
       "uid": 1000
     },
     "cf_workflows/alignment.py": {
@@ -112,8 +112,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "9dc882441809f7b4ded719e3cf04ae803dcab536605687d1e5a8ecb4a18dbcbb",
-      "size": 54578,
+      "sha256": "2a7503786144e8c5ccfb268af02bfa9f94ae91c0748b8b120ef8956aafd2706f",
+      "size": 56334,
       "uid": 1000
     },
     "cf_workflows/dk_ci.py": {
@@ -336,16 +336,16 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "12ce9d283282f233fca5f8994ff5531c7d21549897146f84cc83b40a28527322",
-      "size": 41510,
+      "sha256": "2475989714a72d96e68118b04ffc24e0da53a541104ac9710be2f72dfcbe863b",
+      "size": 47635,
       "uid": 1000
     },
     "cf_workflows/installed_selected_state.py": {
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "d4b35850ba7c0f6737c09cd15af2409c845116a7ce5fe145ae9cd38cc4dca523",
-      "size": 42028,
+      "sha256": "b857b34f9e0ad15b81b3cb12d4c8a7a8fcd414d209471ee36de138c7ca317af4",
+      "size": 46322,
       "uid": 1000
     },
     "cf_workflows/installed_semantics.py": {
@@ -520,8 +520,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "eba067e39eb00c41196cc008dabca04e50cfc97e9704e0219cd0979bb76cb96d",
-      "size": 16554,
+      "sha256": "fe7158850387da105ff48990c3e50e3570f1706df6f373db126a8c6b8c00973c",
+      "size": 16690,
       "uid": 1000
     },
     "cf_workflows/selected_control_component.py": {
@@ -530,6 +530,22 @@
       "nlink": 1,
       "sha256": "c4d1a36f105ccba242fabc3ae5ffaae00ccba9e9c48690dd03cda76cecd9ca92",
       "size": 3864,
+      "uid": 1000
+    },
+    "cf_workflows/selected_current_capsule.py": {
+      "gid": 1000,
+      "mode": 420,
+      "nlink": 1,
+      "sha256": "172ed0bdea78d1e7a683777e02411da694b18f26282c379a2a0ba1b7919de469",
+      "size": 4903,
+      "uid": 1000
+    },
+    "cf_workflows/selected_current_inputs.py": {
+      "gid": 1000,
+      "mode": 420,
+      "nlink": 1,
+      "sha256": "bed9ac199814a6d8850f14639d98fd486f7c2d920866a95ff2cb073ad0552da9",
+      "size": 5175,
       "uid": 1000
     },
     "cf_workflows/selected_input_capsule.py": {
@@ -584,8 +600,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "0688d2ca259356a56195e5b290a3b473147da47df7a6467c02124889c1398cb6",
-      "size": 36923,
+      "sha256": "29c14e76343c22cffdeef9d7936d10410788e0f7f69ea893d535b5b4e0a72509",
+      "size": 37495,
       "uid": 1000
     },
     "cf_workflows/skill_installation.py": {
@@ -640,8 +656,8 @@
       "gid": 1000,
       "mode": 436,
       "nlink": 1,
-      "sha256": "64ecbbb89114db375ed3b01f488fb6a0e3ddd7217e3735e7a84034eed52ab743",
-      "size": 19278,
+      "sha256": "03ab86d4de011a38ab4713048c65782c1b7bc06d0526a9c38ade8521c3c9471a",
+      "size": 19410,
       "uid": 1000
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -1780,6 +1796,14 @@
       "size": 9090,
       "uid": 1000
     },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim_inputs.py": {
+      "gid": 1000,
+      "mode": 420,
+      "nlink": 1,
+      "sha256": "a6c8104aa17fd2618cdaab2d972273c27ac9be4348eebcc88eb841512256979c",
+      "size": 6234,
+      "uid": 1000
+    },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_mounted_inputs.py": {
       "gid": 1000,
       "mode": 436,
@@ -2040,7 +2064,7 @@
       "gid": 1000,
       "mode": 420,
       "nlink": 1,
-      "sha256": "e055e05face28f79d9e5e749775cb67dba89b1a5f7b65524d6aaa61b967d4509",
+      "sha256": "d96b7915b0dff18b4f64fa417d1aa4faa8ff51373f97b9203959e3134172e156",
       "size": 3222,
       "uid": 1000
     },

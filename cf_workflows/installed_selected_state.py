@@ -299,7 +299,10 @@ def load(root,key,scope,inputs=None,*,archive=False,_missing=None):
         admission.require(admission.preparation_digest(prepared)==value['prepared_digest'],
                           'selected.state','retained prepared digest differs')
     else:
-        prepared=admission._prepare_from_facts(**{name:original[name] for name in ('request','deployment','roles','defaults')},
+        replay = (admission._prepare_current_selected_from_facts
+                  if admission._selected_profile_epoch(value['prepared']) == 'current-initial'
+                  else admission._prepare_from_facts)
+        prepared=replay(**{name:original[name] for name in ('request','deployment','roles','defaults')},
             **value['proposal'],root_facts=facts['roots'],facts=facts)
         wire=copy.deepcopy(prepared);wire['profiles']={name:sorted(item) for name,item in wire['profiles'].items()}
         admission.require(wire==value['prepared'] and admission.preparation_digest(prepared)==value['prepared_digest'],
@@ -436,6 +439,28 @@ def _structure(root,value,record,target,bundle,binding,profile_record,*,archive=
     return proof,bindings,None if _incomplete else admission._finish(record,capabilities)
 
 
+def current_structure(root,value,record,target,bundle):
+    _,binding,_=derived_package._current_selected_plan(record)
+    return _current_structure(root,value,record,target,bundle,binding,record)
+
+
+def _current_structure(root,value,record,target,bundle,binding,profile_record,*,archive=False,_incomplete=False):
+    structural,proof,probe,original_root=_current_structure_geometry(root,value,record,target,bundle,binding,profile_record,
+        archive=archive,_incomplete=_incomplete)
+    bindings={}
+    for purpose,inputs,correlation,label in (
+        ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
+        ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
+            'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
+        value_session,_,_=session(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        checked=pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
+                             structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
+        admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
+        bindings[label]=checked
+    capabilities=_structure_capabilities(record,target,structural,proof,bindings)
+    return proof,bindings,None if _incomplete else admission._finish(record,capabilities)
+
+
 def _audit_structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
     _,binding,_=derived_package._selected_plan(record)
     structural,proof,probe,original_root=_structure_geometry(root,value,record,target,bundle,binding,record,
@@ -483,6 +508,37 @@ def _structure_geometry(root,value,record,target,bundle,binding,profile_record,*
         target['inputs'],binding,selected,original,derived)
     admission.require(component==structural['component'],'selected.state','component intent differs')
     proof=selected_binding(structural['component_report'],target=target,config=None,
+        selected_role=next(iter(record['runtime']['providers'])),_prepared=profile_record,_config_sha256=structural['config_sha256'],
+        _definition_sha256=target['manifest']['assets'][selected['role']]['sha256'] if _incomplete else None)
+    proof={'kind':'selected_target_structural_proof','version':1,'prepared_digest':value['prepared_digest'],
+        'manifest_key':target['manifest']['key'],'manifest_sha256':admission.digest(target['manifest']),
+        'component':copy.deepcopy(component),'evidence':proof}
+    probe={'domain':'selected-target-semantic-probe-v1','prepared_digest':value['prepared_digest'],
+        'target_key':target['manifest']['key'],'proof_digest':admission.digest(proof),
+        'preparation_validation_digest':bundle['key']}
+    return structural,proof,probe,original_root
+
+
+def _current_structure_geometry(root,value,record,target,bundle,binding,profile_record,*,archive=False,_incomplete=False):
+    from .installed_selected_semantics import current_selected_binding
+    structural=value['structural'];fields(structural,('config_sha256','component','component_report',
+        'validator_probe_report','validator_binding','question_probe_report','question_binding','capabilities'))
+    digest(structural['config_sha256'])
+    [selected]=target['manifest']['bindings'].values()
+    original=target['manifest']['source_files']['workflows/native.yml']['sha256']
+    derived=target['manifest']['assets']['workflows/native.yml']['sha256']
+    if not _incomplete:
+        actual=admission.read_file(Path(target['root']),'workflows/native.yml','selected.component')
+        admission.require(hashlib.sha256(actual).hexdigest()==derived,'selected.state','derived component differs')
+    original_root=Path(structural['component']['intent']['derived_root'])
+    suffix=Path('installed-sessions')/root.name/'selected-targets'/target['manifest']['key']
+    admission.require(original_root.is_absolute() and original_root.parts[-len(suffix.parts):]==suffix.parts and
+        str(original_root)==structural['component']['intent']['derived_root'] and '..' not in original_root.parts and
+        (archive or original_root==Path(target['root'])),'selected.state','original selected suffix differs')
+    component=derived_package._selected_component_record(value['scope'],original_root,target['identity'],
+        target['inputs'],binding,selected,original,derived)
+    admission.require(component==structural['component'],'selected.state','component intent differs')
+    proof=current_selected_binding(structural['component_report'],target=target,config=None,
         selected_role=next(iter(record['runtime']['providers'])),_prepared=profile_record,_config_sha256=structural['config_sha256'],
         _definition_sha256=target['manifest']['assets'][selected['role']]['sha256'] if _incomplete else None)
     proof={'kind':'selected_target_structural_proof','version':1,'prepared_digest':value['prepared_digest'],
