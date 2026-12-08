@@ -194,8 +194,8 @@
       "size": 47635
     },
     "cf_workflows/installed_selected_state.py": {
-      "sha256": "b857b34f9e0ad15b81b3cb12d4c8a7a8fcd414d209471ee36de138c7ca317af4",
-      "size": 46322
+      "sha256": "2d2dd0958488be08698172000d5829602d7cdec3d9373d3c673af57f64e8507e",
+      "size": 47149
     },
     "cf_workflows/installed_semantics.py": {
       "sha256": "b7c50a4cdde5831cb9ccf7cba8074d8554ad63a3b9c6b05a0c77bc513f9f3e24",
@@ -1082,7 +1082,7 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "824dc9c4edad2f90af2f6e98d5eceec4b726faaa39e4b905e71d1441f61034d2",
+      "sha256": "91da3b87223a070c7b287625bccfd8def1a82109b6ace36a9f7df1105753a11f",
       "size": 30983
     },
     "tests/fixtures/public_entry_ci/README.md": {
@@ -1106,7 +1106,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "219ae5adee18d6d78217ba99f7107722e92ed1bbd9ed523fbb32f5f6feb526b5",
+      "sha256": "3da52bd4bd93e547ad9d65178936efde522409366912b4943f2d486ffb9e911f",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1114,11 +1114,11 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "e71852fdc424e6294fceba70a70db335c50f507241117e93315d71d924855128",
+      "sha256": "f3a3850e137e7e02895e85b3f8730a6a6ec4a5289f450a44774c858727ae4b3d",
       "size": 44619
     },
     "tests/fixtures/public_read_current/manifest.json": {
-      "sha256": "b5e2fa5ffd9db132af30993089b57ccc586a17a587428ba65065f9d23d00f6cf",
+      "sha256": "a38586e33045d23516acbfbe9e0e03478f7c443b18582964ed5869187bd110b8",
       "size": 48095
     },
     "tests/installed_feedback_component.py": {
@@ -1154,11 +1154,11 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "0c15f914e004359793993b7943d9da74f1e6eda8c1e91439adebd335e2d67237",
+      "sha256": "e30ad470ac3dabc2398259715271a9476fd4a13ef5341c53578fa99d28a6f86d",
       "size": 19917
     },
     "tests/public_read_current.py": {
-      "sha256": "441afc98e2f0d30a5c5dd8fa2a94ac805f0209bd8ad9729dac7df35d2b586038",
+      "sha256": "acff45073b1c45490499fb72bebebce54ff9f60a57de3cddd1f7c70615ee4b1b",
       "size": 5344
     },
     "tests/public_read_evidence.py": {
