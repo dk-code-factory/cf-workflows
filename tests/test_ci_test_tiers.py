@@ -37,6 +37,15 @@ class CITestTiers(unittest.TestCase):
         self.assertIsNone(self.events['pull_request'])
         self.assertEqual(self.jobs['engine']['if'], '${{ inputs.run_e2e == true }}')
 
+    def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
+        concurrency = self.ci['concurrency']
+        self.assertEqual(concurrency['group'],
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}')
+        self.assertEqual(concurrency['cancel-in-progress'],
+            "${{ github.event_name == 'pull_request' || "
+            "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
+        self.assertIs(workflow('release.yml')['concurrency']['cancel-in-progress'], False)
+
     def test_opt_in_waits_for_all_ordinary_checks(self):
         self.assertCountEqual(self.jobs['engine']['needs'], ('unit_311', 'unit_313', 'acceptance', 'baselines'))
         for job in ('acceptance', 'baselines'):

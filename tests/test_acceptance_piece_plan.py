@@ -70,6 +70,16 @@ class AcceptancePiecePlan(unittest.TestCase):
         self.assertEqual(self.plan(refs), self.plan(list(reversed(refs))))
         self.assertEqual([p['id'] for p in self.plan(refs)['pieces']], ['other', 'unit'])
 
+    def test_prefixed_and_multiple_method_selectors_keep_exact_owners(self):
+        self.document['pieces'][1]['selectors'] = ['tests.' + EXTRA, FIRST]
+        # The neighboring class must not become an owner through a partial
+        # prefix, and either method must retain the complete owning piece.
+        for refs in ([FIRST], [EXTRA], [EXTRA, FIRST], [FIRST, EXTRA]):
+            with self.subTest(refs=refs):
+                self.assertEqual(self.plan(refs)['pieces'], [self.document['pieces'][1]])
+        self.assertEqual(self.plan(['test_fixture.Other.test_other'])['pieces'],
+                         [self.document['pieces'][0]])
+
     def test_every_reference_must_be_a_real_indexed_method(self):
         for refs in ([], [FIRST, FIRST], ['test_fixture.Unit'], ['test_fixture.Unit.test_absent'],
                      ['test_fixture.*'], [None]):
