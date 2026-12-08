@@ -202,9 +202,22 @@ def _current_controls(value, definition, output_contract, inputs, projection, pr
 
 
 def inspect_mounted(port, context, plan, task, assignment, call, inputs):
-    """Current strict controls at the existing mounted-v2 context end only."""
     from .selected_mounted_inputs import SelectedMountedInputContext
-    rc._require(type(context) is SelectedMountedInputContext and context.port is port and
+    rc._require(type(context) is SelectedMountedInputContext)
+    return _inspect_mounted(port, context, plan, task, assignment, call, inputs)
+
+
+def inspect_current_mounted(port, context, plan, task, assignment, call, inputs):
+    from .selected_current_mounted_inputs import CurrentSelectedMountedInputContext
+    rc._require(type(context) is CurrentSelectedMountedInputContext)
+    return _inspect_mounted(port, context, plan, task, assignment, call, inputs)
+
+
+def _inspect_mounted(port, context, plan, task, assignment, call, inputs):
+    """Current strict controls at the existing mounted-v2 context end only."""
+    from . import selected_mounted_inputs as source
+    source._family(context)
+    rc._require(context.port is port and
                 type(port) is rc.RuntimeComponentPort and port._phase == "execute" and
                 port._operation == "claim" and port._caller_end_ns == context.caller_end_ns and
                 rc.time.monotonic() < context.deadline)
@@ -228,7 +241,23 @@ def inspect_mounted(port, context, plan, task, assignment, call, inputs):
         evidence["component_file_sha256"] == hashlib.sha256(files["workflows/native.yml"][1]).hexdigest() and
         evidence["inputs_digest"] == rc._digest(_DOMAIN.encode() + b"\0", rc.go_json(delivery)))
     native = rc.strict_json(files["workflows/native.yml"][1])
+    if source._family(context) is source._CURRENT:
+        _current_tuple(context, evidence['controls'])
     _current_controls(evidence["controls"], files[projection["definition_path"]][1],
         native["schemas"]["task-report"], delivery, projection, before["provenance"])
     context.finish()
     return SelectedInitialEvidence(projection, association, evidence, _seal=_VALIDATED)
+
+
+def _current_tuple(context, controls):
+    original = context.original_inputs()
+    prepared = original['prepared']; providers = prepared['runtime']['providers']
+    rc._require(type(providers) is dict and len(providers) == 1)
+    role, provider = next(iter(providers.items()))
+    structural = original['source_proposal']['structural']['component_report']
+    profiles = prepared['profiles']
+    rc._require(set(profiles) == {role} and type(profiles[role]) is list and len(profiles[role]) == 1)
+    runtime = {'codex-app-server': 'codex-app-server@0.173.0', 'claude-sdk': 'claude-sdk@0.3.334'}.get(provider)
+    rc._require(runtime is not None and structural['selected_role'] == role == controls['selected_role'] and
+        structural['selected_runtime'] == runtime == controls['selected_runtime'] and
+        controls['selected_skill']['profile'] == profiles[role][0])

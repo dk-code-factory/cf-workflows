@@ -48,7 +48,7 @@ class _Intent:
 
     def __init__(self, context, root, ledger, plan, task, inputs, assignment, operation,
                  identity, reference, *, _seal=None):
-        rc._require(_seal is _SEAL and type(context) is selected_mounted_inputs.SelectedMountedInputContext)
+        rc._require(_seal is _SEAL and _context(context))
         for name, value in (('context', context), ('root', Path(root)), ('ledger', ledger), ('connection', ledger.db),
                 ('binding_json', rc.go_json([plan, task, inputs])),
                 ('assignment_json', rc.go_json(assignment)), ('snapshot_json', rc.go_json(plan['snapshot'])),
@@ -88,7 +88,7 @@ class _Intent:
             core.read_artifact(self.root, row['assignment']) == assignment and
             not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?', (self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
-            (self.operation, _KIND, self.input_identity, 'complete', self.reference))
+            (self.operation, _names(self.context)[1], self.input_identity, 'complete', self.reference))
         self.context.finish()
         self._target()
 
@@ -114,7 +114,7 @@ def _validate(intent, root, ledger, plan, task, inputs):
 
 def _bound(context, root, port, inputs, plan):
     """All compiler inputs come from the independently authenticated capsule."""
-    rc._require(type(context) is selected_mounted_inputs.SelectedMountedInputContext and context.port is port)
+    rc._require(_context(context) and context.port is port)
     original = context.original_inputs()
     rc._require(Path(root).resolve(strict=True) == Path(original['scope']['workspace']).resolve(strict=True))
     files = {p: (m, b) for p, m, b in context.files}
@@ -165,7 +165,7 @@ def _result(call):
 
 def _record(context, plan, original, evidence, identity):
     projection = rc.strict_json(evidence.projection_json)
-    return {'version': 1, 'kind': 'cf-selected-claimed-delivery-v1', 'execution_authority': 'none',
+    return {'version': 1, 'kind': _names(context)[2], 'execution_authority': 'none',
         'input_identity': identity, 'plan': plan, 'original_inputs': original,
         'source': rc.strict_json(context.association_json), 'projection': projection,
         'inspection': rc.strict_json(evidence.evidence_json), 'result': _result(projection['original_call']),
@@ -175,9 +175,9 @@ def _record(context, plan, original, evidence, identity):
 def _historical(context, root, ledger, plan, inputs, bound):
     _ledger_target(root, ledger, plan)
     original, files, contract, selected, request, controls, task, definitions, before, identity = bound
-    operation = 'selected_claim_' + inputs['_operation']
+    operation = _names(context)[0] + inputs['_operation']
     saved = ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?', (operation,)).fetchone()
-    rc._require(saved is not None and tuple(saved)[:3] == (_KIND, identity, 'complete'))
+    rc._require(saved is not None and tuple(saved)[:3] == (_names(context)[1], identity, 'complete'))
     record = core.read_artifact(root, saved['result']); rc._keys(record, _FIELDS)
     assignment = record['result']['task_input']
     rc._require(assignment['invocation'] == 0 and assignment['payload'] == {} and assignment['task'] == task and
@@ -197,7 +197,7 @@ def _historical(context, root, ledger, plan, inputs, bound):
     reservation = ledger.db.execute('SELECT amount,limit_value FROM reservations WHERE name=? AND operation=?',
         ('review_cycles', core.digest([basis, 0]))).fetchone()
     rc._require(reservation is not None and tuple(reservation) == (1, plan['limits']['review_cycles']))
-    evidence = selected_runtime.inspect_mounted(context.port, context, plan, task, assignment,
+    evidence = _inspect(context.port, context, plan, task, assignment,
         _call(plan, inputs, task, assignment), inputs)
     fresh = _record(context, plan, original, evidence, identity)
     # Current owner generation can advance. The original receipt remains exact
@@ -213,15 +213,22 @@ def _historical(context, root, ledger, plan, inputs, bound):
         value['inspection']['current_run'].pop('runtime_owner')
     rc._require(old == new)
     context.finish()
-    return SelectedClaim(record, True, _seal=_SEAL)
+    return _data(context, record, True)
 
 
 def checkpoint(port, root, raw_request, inputs, *, _actions_root=Path('/actions')):
-    """Read only the original completed claim checkpoint; uncertainty refuses."""
     try:
         inputs = rc.strict_json(rc.go_json(inputs)); plan = core.read_artifact(root, inputs['plan'])
         _inputs(root, port, plan, inputs)
         context = selected_mounted_inputs.read(port, raw_request, _actions_root=_actions_root)
+        return _checkpoint_context(context, port, root, plan, inputs)
+    except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, rc.http.client.HTTPException):
+        raise rc.RuntimeUnavailable('selected original claim checkpoint unavailable') from None
+
+
+def _checkpoint_context(context, port, root, plan, inputs):
+    """Read only the original completed claim checkpoint; uncertainty refuses."""
+    try:
         with capture._read_deadline(context.deadline), core.Ledger(root, plan['logical_run'], read_only=True) as ledger:
             bound = _bound(context, root, port, inputs, plan)
             return _historical(context, root, ledger, plan, inputs, bound)
@@ -230,17 +237,31 @@ def checkpoint(port, root, raw_request, inputs, *, _actions_root=Path('/actions'
 
 
 def claim(port, root, raw_request, ledger, plan, inputs, *, provider, _actions_root=Path('/actions')):
+    try:
+        plan, inputs = _preclaim(root, port, ledger, plan, inputs, provider)
+        context = selected_mounted_inputs.read(port, raw_request, _actions_root=_actions_root)
+        return _claim_context(context, port, root, ledger, plan, inputs, provider=provider)
+    except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, rc.http.client.HTTPException):
+        raise rc.RuntimeUnavailable('selected original claim delivery unavailable') from None
+
+
+def _preclaim(root, port, ledger, plan, inputs, provider):
+    rc._require(type(provider) is capture.GitHub and type(ledger) is core.Ledger and
+        not ledger.read_only and not ledger.db.in_transaction and ledger.logical_run == plan['logical_run'])
+    plan, inputs = rc.strict_json(rc.go_json([plan, inputs])); _inputs(root, port, plan, inputs)
+    _ledger_target(root, ledger, plan)
+    return plan, inputs
+
+
+def _claim_context(context, port, root, ledger, plan, inputs, *, provider):
     """One initial no-Ledger semantic capsule, no grants or reused invocation."""
     try:
-        rc._require(type(provider) is capture.GitHub and type(ledger) is core.Ledger and
-            not ledger.read_only and not ledger.db.in_transaction and ledger.logical_run == plan['logical_run'])
-        plan, inputs = rc.strict_json(rc.go_json([plan, inputs])); _inputs(root, port, plan, inputs)
-        _ledger_target(root, ledger, plan)
-        context = selected_mounted_inputs.read(port, raw_request, _actions_root=_actions_root)
+        if selected_mounted_inputs._family(context) is selected_mounted_inputs._CURRENT:
+            _ledger_target(root, ledger, plan)
         with capture._read_deadline(context.deadline), ledger._read_before_end():
             bound = _bound(context, root, port, inputs, plan)
             original, files, contract, selected, request, controls, task, definitions, before, identity = bound
-            operation = 'selected_claim_' + inputs['_operation']
+            operation = _names(context)[0] + inputs['_operation']
             if ledger.db.execute('SELECT 1 FROM operations WHERE id=?', (operation,)).fetchone():
                 # Reopened readonly path owns history; no compiler/artifact write,
                 # new reservation or replacement claim is performed on reentry.
@@ -253,13 +274,38 @@ def claim(port, root, raw_request, ledger, plan, inputs, *, provider, _actions_r
             invocation, _, key = app._claim_route(ledger, plan, task, app._fingerprint(plan['snapshot'], task, ledger))
             rc._require(invocation == 0)
             assignment = app._initial_assignment(root, provider, ledger, plan, task, plan['snapshot'], {}, key, invocation)
-            evidence = selected_runtime.inspect_mounted(port, context, plan, task, assignment,
+            evidence = _inspect(port, context, plan, task, assignment,
                 _call(plan, inputs, task, assignment), inputs)
             record = _record(context, plan, original, evidence, identity)
             reference = core.artifact(root, record)
             intent = _Intent(context, root, ledger, plan, task, inputs, assignment, operation, identity, reference, _seal=_SEAL)
             result = app.prepare_claim(root, provider, ledger, plan, inputs, _ordinary_claim=intent)
             rc._require(result == record['result']); context.finish()
-            return SelectedClaim(record, False, _seal=_SEAL)
+            return _data(context, record, False)
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, rc.http.client.HTTPException):
         raise rc.RuntimeUnavailable('selected original claim delivery unavailable') from None
+
+
+def _context(context):
+    selected_mounted_inputs._family(context)
+    return True
+
+
+def _names(context):
+    family = selected_mounted_inputs._family(context)
+    if family is selected_mounted_inputs._LEGACY:
+        return 'selected_claim_', _KIND, 'cf-selected-claimed-delivery-v1'
+    return 'selected_current_claim_', 'selected-current-claim-source-v1', 'cf-selected-current-claimed-delivery-v1'
+
+
+def _inspect(port, context, plan, task, assignment, call, inputs):
+    if selected_mounted_inputs._family(context) is selected_mounted_inputs._LEGACY:
+        return selected_runtime.inspect_mounted(port, context, plan, task, assignment, call, inputs)
+    return selected_runtime.inspect_current_mounted(port, context, plan, task, assignment, call, inputs)
+
+
+def _data(context, record, reentry):
+    if selected_mounted_inputs._family(context) is selected_mounted_inputs._LEGACY:
+        return SelectedClaim(record, reentry, _seal=_SEAL)
+    from . import selected_current_claim as current
+    return current.CurrentSelectedClaim(record, reentry, _seal=current._SEAL)

@@ -357,6 +357,28 @@ class SourceInverse(unittest.TestCase):
         root = Path(__file__).parents[1]
         expected = json.loads((root / 'tests/fixtures/selected_original_claim/inverses.json').read_bytes())
         prefix = root / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
+        from selected_current_claim_inverse import check as current_inverse
+        returned = []
+        def mounted_original():
+            # Compose the reviewed whole-body factor before applying the older
+            # immutable-byte witness; never replace the historical checksum.
+            current_inverse(self)
+            saved = json.loads((root / 'tests/fixtures/selected_current_claim/inverses.json').read_bytes())
+            raw = saved['originals']['selected_mounted_inputs.py'].encode()
+            returned.append(raw)
+            return raw
+        mounted = mounted_original()
+        read_text = Path.read_text
+        def injured(path, *args, **kwargs):
+            text = read_text(path, *args, **kwargs)
+            if path == prefix / 'selected_mounted_inputs.py':
+                guard = '_claim_port(self.port); mount._live(self.deadline)'
+                self.assertEqual(text.count(guard), 1)
+                return text.replace(guard, '_claim_port(self.port); mount._live(self.deadline + 1)')
+            return text
+        with patch.object(Path, 'read_text', injured):
+            with self.assertRaises(AssertionError): mounted_original()
+        self.assertEqual(len(returned), 1)  # Injury refused before fallback bytes.
         old = """        from . import ordinary_claim
         ordinary = ordinary_claim._validate(_ordinary_claim, root, ledger, plan, task, inputs)"""
         new = """        from . import ordinary_claim, selected_claim
@@ -369,4 +391,6 @@ class SourceInverse(unittest.TestCase):
             if name == 'app.py':
                 self.assertEqual(raw.count(new.encode()), 1); raw = raw.replace(new.encode(), old.encode())
             elif name == 'selected_runtime.py': raw = raw[:row['bytes']]
+            elif name == 'selected_mounted_inputs.py': raw = mounted
+            self.assertEqual(len(raw), row['bytes'], name)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), row['sha256'], name)
