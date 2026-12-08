@@ -166,16 +166,3 @@ class Journal(unittest.TestCase):
         self.log.write_bytes(foreign)
         with self.assertRaises(self.stub.Refused): self.execute()
         self.assertEqual(self.log.read_bytes(), foreign)
-
-    def test_export_is_explicit_same_end_and_leaves_default_environment_unchanged(self):
-        argv = [sys.executable, '-B', '-c', 'import os,sys;sys.stdout.write(os.environ.get("' + KEY + '","absent"))']
-        with patch.dict(os.environ, {KEY: 'caller-value'}):
-            self.assertEqual(capture.run(self.base, argv, timeout=1), b'caller-value')
-            before = time.monotonic_ns()
-            value = int(capture.run(self.base, argv, timeout=1, export_deadline=True))
-            after = time.monotonic_ns()
-        self.assertGreater(value, before)
-        self.assertLessEqual(value, after + 1000000000)
-        with patch.object(capture, 'run', return_value=b'{}') as transport:
-            capture.GitHub(self.base).request('GET', 'user')
-        self.assertEqual(transport.call_args.kwargs, {'env': None, 'export_deadline': True})

@@ -106,7 +106,8 @@
     {
       "module": "test_assessment_component",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "The integration stages an actual disposable plugin tree, verifies descriptor and fixture bytes, and checks the shipped source remains unchanged. Its separate engine component remains opt-in; no policy matrix needs that fixture."
     },
     {
       "module": "test_assignment_contract",
@@ -152,7 +153,7 @@
     {
       "module": "test_ci_grant_fixture",
       "original_integration_tests": 17,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_grant_image_prerequisite",
@@ -162,12 +163,12 @@
     {
       "module": "test_ci_grant_journal",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_grant_witness",
       "original_integration_tests": 24,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_public_policy",
@@ -214,7 +215,7 @@
     {
       "module": "test_component_controls",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_component_engine_cache_adapter",
@@ -610,7 +611,7 @@
     {
       "module": "test_installed_selected_projection",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_selected_semantics",
@@ -620,7 +621,7 @@
     {
       "module": "test_installed_selected_state",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_semantic_engine",
@@ -761,7 +762,7 @@
     {
       "module": "test_issue_original_owner",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_prior_finalizer",
@@ -1089,7 +1090,7 @@
     {
       "module": "test_public_entry_address_image_binding",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_image_claude_terminal_binding",
@@ -1223,7 +1224,7 @@
     {
       "module": "test_repository_drafting_lifecycle",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_drafting_main_route",
@@ -1264,7 +1265,7 @@
     {
       "module": "test_repository_issue_drafting_lifecycle",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_repository_issue_drafting_prepare",
@@ -1481,7 +1482,7 @@
     {
       "module": "test_skill_installation",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_skills",

@@ -138,20 +138,12 @@ class RepositoryAssociations(RepositoryCase):
             self.assertEqual(ledger.db.execute('PRAGMA journal_mode').fetchone()[0], 'delete')
             original={table:[tuple(row) for row in ledger.db.execute('SELECT * FROM '+table)]
                 for table in ('claims','submissions','accepted_reports')}
-            for injury in ('claim-agent','submission-agent','accepted-agent','assignment','report-contract','preferences','missing-wrapper'):
+            # Keep actual SQL/native-chain corruption and missing artifact wiring;
+            # field and complete-assignment permutations run as direct rules.
+            for injury in ('accepted-agent','missing-wrapper'):
                 with self.subTest(injury=injury):
                     hidden=None
-                    if injury=='claim-agent':ledger.db.execute('UPDATE claims SET agent=?', (AGENTS[1],))
-                    if injury=='submission-agent':ledger.db.execute('UPDATE submissions SET agent=?', (AGENTS[1],))
                     if injury=='accepted-agent':ledger.db.execute('UPDATE accepted_reports SET agent=?', (AGENTS[1],))
-                    if injury=='assignment':
-                        delivered=copy.deepcopy(claimed['task_input']);delivered['invocation']+=1
-                        ledger.db.execute('UPDATE claims SET assignment=?',(artifact(self.root,delivered),))
-                    if injury in ('report-contract','preferences'):
-                        delivered=copy.deepcopy(claimed['task_input'])
-                        if injury=='report-contract':delivered['report_contract']='foreign original report protocol'
-                        else:delivered['preferences']={'foreign':'not part of the original assignment'}
-                        ledger.db.execute('UPDATE claims SET assignment=?',(artifact(self.root,delivered),))
                     if injury=='missing-wrapper':
                         path=state_directory(self.root)/accepted['output']['report'];hidden=path.with_suffix('.held');path.rename(hidden)
                     try:
@@ -191,15 +183,8 @@ class RepositoryAssociations(RepositoryCase):
 
 class RepositoryRouteRefusals(RepositoryCase):
     def test_closed_operations_publication_controls_owner_and_provider_hold_in_every_phase(self):
-        for phase in ('bindings','execute','validate_checkpoint','reconcile'):
-            for operation in ('accept','turn_result','extend','continue','ci','alignment','publication_list',
-                              'publication_execute','split_apply','decisions_answer','unknown'):
-                with self.subTest(phase=phase,operation=operation),self.assertRaises(ValueError):
-                    self.invoke(operation,phase=phase)
-            for operation in repository_drafting.OPERATIONS:
-                with self.subTest(phase=phase,publication=operation),self.assertRaises(ValueError):
-                    self.invoke(operation,{'task':self.task_id,'publication':'foreign'},phase=phase)
-            with self.assertRaises(ValueError):self.invoke('claim',{'task':self.task_id,'unknown':True},phase=phase)
+        # Operation/publication/phase permutations run directly in
+        # test_repository_lifecycle_rules; keep missing durable ownership here.
         with Ledger(self.root,self.plan['logical_run'],None) as ledger:
             ident=digest(['drafting_prepare_binding',self.plan['logical_run']]);owner=tuple(ledger.db.execute('SELECT * FROM operations WHERE id=?',(ident,)).fetchone())
             ledger.db.execute('DELETE FROM operations WHERE id=?',(ident,))

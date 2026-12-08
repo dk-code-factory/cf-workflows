@@ -289,35 +289,6 @@ class Capture(Fixture):
         self.assertEqual(len(raw.splitlines()), 216); self.assertEqual(len(raw), 69798)
         record = c.snapshot_witness('live')
         self.assertEqual(record['status'], 'captured'); self.assertEqual(c.verdict(record), raw)
-        # The stopped verdict must match the entire frozen sequence, not any count tolerance.
-        lines = raw.splitlines(keepends=True)
-        for injury in ('reordered', 'extra', 'refused', 'foreign'):
-            changed = list(lines)
-            if injury == 'reordered': changed[0], changed[1] = changed[1], changed[0]
-            elif injury == 'extra': changed.append(changed[-1])
-            elif injury == 'refused': changed[0] = changed[0].replace(b'"accepted":true', b'"accepted":false')
-            else: changed[0] = changed[0].replace(b'ci-failure-v1', b'ci-success-v1')
-            c.reservation['log'].write_bytes(b''.join(changed)); record = c.snapshot_witness('live')
-            with self.subTest(injury=injury), self.assertRaisesRegex(ValueError, '^closed witness transcript differs$'):
-                c.verdict(record)
-
-    def test_256_real_rows_pass_but_257_and_oversized_rows_refuse(self):
-        c = self.make()
-        c.reservation['log'].unlink(); c.reservation['log'].parent.rmdir(); c.reservation = None
-        c.reserve_fixture_witness('ci-success-v1', (COMMAND,) * 256)
-        for _ in range(256): self.emit(c)
-        raw = c.reservation['log'].read_bytes(); self.assertEqual(len(raw.splitlines()), 256)
-        record = c.snapshot_witness('live'); self.assertEqual(c.verdict(record), raw)
-        lines = raw.splitlines(keepends=True)
-        for injury in ('257-rows', '1025-byte-row'):
-            # Deliberate refusal-only injuries, never synthetic accepted proof.
-            changed = raw + lines[0] if injury == '257-rows' else \
-                lines[0][:-1] + b' ' * (1024 - len(lines[0]) + 1) + b'\n' + b''.join(lines[1:])
-            self.assertLess(len(changed), 131072)
-            c.reservation['log'].write_bytes(changed); record = c.snapshot_witness('live')
-            with self.subTest(injury=injury), self.assertRaisesRegex(ValueError, '^finite witness rows required$'):
-                c.verdict(record)
-
     def test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries(self):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('stopped original work sentinel')
@@ -614,13 +585,11 @@ class Disposition(Fixture):
         self.assertTrue(c.base.exists())  # disposition is not deletion or backup.
 
     def test_refused_foreign_duplicate_nonfinite_and_wrong_transcript_keep_original(self):
-        for injury in ('refused', 'foreign', 'duplicate', 'nonfinite', 'sequence'):
+        # One real refused journal proves final disposition preserves the source;
+        # all row/schema/transcript permutations run directly in ci_witness_rules.
+        for injury in ('refused',):
             c = self.make(); self.stopped(c); path = c.reservation['log']; raw = path.read_bytes()
-            if injury == 'refused': raw = raw.replace(b'"accepted":true', b'"accepted":false')
-            elif injury == 'foreign': raw = raw.replace(b'ci-success-v1', b'ci-failure-v1')
-            elif injury == 'duplicate': raw = raw.replace(b'{', b'{"accepted":true,', 1)
-            elif injury == 'nonfinite': raw = raw.replace(b'"accepted":true', b'"accepted":NaN')
-            else: raw += raw
+            raw = raw.replace(b'"accepted":true', b'"accepted":false')
             path.write_bytes(raw); c.finalize_witness()
             self.assertFalse(c.eligible, injury); self.assertEqual(path.read_bytes(), raw)
 

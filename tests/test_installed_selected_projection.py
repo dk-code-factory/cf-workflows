@@ -15,19 +15,6 @@ from cf_workflows.installed_selected_semantics import SelectedSemanticTransport
 from cf_workflows.validator_binding import BindingError
 
 
-class ProjectionGuards(Fixture):
-    def test_projection_without_current_preparation_performs_no_port_operation(self):
-        class Closed:
-            def __getattr__(self, name):
-                raise AssertionError('unexpected port: ' + name)
-        scope = {'workspace': str(self.repo), 'request_id': 'original', 'original_root': str(self.roles_root)}
-        transport = SelectedSemanticTransport({'skill': 'dk-pr-fix', 'scope': scope}, Closed(),
-            install=self.roles_root, roots=self.roots, retained_root=self.base / 'retained')
-        with self.assertRaises(BindingError):
-            transport._selected_specialization({}, inputs={}, entry='workflows/main.yml')
-        self.assertFalse(transport.retained_root.exists())
-
-
 class ProjectionChecks:
     def assess(self, ledger=None):
         return semantic.admit(**SelectedChecks.arguments(self), transport=self.transport, ledger=ledger)
@@ -81,41 +68,6 @@ class ProjectionChecks:
         self.assertEqual(first['selected_specialization'], again['selected_specialization'])
         self.assertEqual(first['admission']['evidence_refs'], again['admission']['evidence_refs'])
 
-    def test_unaccepted_foreign_or_altered_result_never_projects(self):
-        SelectedChecks.setup_transport(self)
-        accepted = self.assess()
-        self.assertEqual(accepted['preflight'], 'admitted', accepted.get('error'))
-        alterations = ('preflight', 'semantic', 'snapshot', 'snapshot_digest', 'admission_input',
-                       'admission', 'evidence', 'request_id', 'evidence_id', 'proposal', 'validator',
-                       'native_reference', 'conflicts', 'forged_acceptance')
-        for kind in alterations:
-            changed = copy.deepcopy(accepted)
-            if kind == 'preflight': changed['preflight'] = 'waiting'
-            elif kind == 'semantic': changed['semantic'] = 'rejected'
-            elif kind == 'snapshot': changed['snapshot']['request']['original_instructions'] += ' changed'
-            elif kind == 'snapshot_digest': changed['snapshot_digest'] = '0' * 64
-            elif kind == 'admission_input': changed['admission_input']['custom']['skills']['lint-skill']['model'] = 'wrong'
-            elif kind == 'admission': changed['admission']['capability_digest'] = '0' * 64
-            elif kind == 'evidence': changed['admission']['evidence_refs'] = []
-            elif kind in ('request_id', 'evidence_id'): changed['assessment'][kind] = 'foreign'
-            elif kind == 'proposal': changed['proposal']['invocation']['skills'][0]['model'] = 'wrong'
-            elif kind == 'validator': changed['assessment']['validator']['agent'] = 'task'
-            elif kind == 'native_reference': changed['assessment']['validator']['result_ref'] = 'foreign'
-            elif kind == 'conflicts': changed['assessment']['conflicts'] = [{'id': 'c',
-                'paths': ['request.instructions'], 'detail': 'Unresolved restriction.'}]
-            else:
-                changed = copy.deepcopy(self.transport._selected_structural)
-                changed.update(preflight='admitted', semantic='accepted')
-                changed['admission']['semantic'] = 'accepted'
-            with self.subTest(kind=kind), self.assertRaises((BindingError, KeyError, TypeError, ValueError)):
-                self.project(changed)
-        with self.assertRaises(BindingError):
-            self.project(accepted, entry='workflows/review.yml')
-        inputs = dk_pr_fix.workflow_projection(accepted['snapshot'])['inputs']
-        inputs['turns'] += 1
-        with self.assertRaises(BindingError):
-            self.project(accepted, inputs=inputs)
-        self.assertEqual(len(self.engine.started), 1)
 
     def test_configuration_source_retained_package_and_input_drift_refuse(self):
         SelectedChecks.setup_transport(self)

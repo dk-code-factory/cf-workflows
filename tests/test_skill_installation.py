@@ -156,15 +156,19 @@ class Specialization(Fixture):
         result = self.prepared()
         dk_pr_fix.stage_request(result)
         self.assertEqual(result['specialization']['manifest']['schema_version'], 1)
-        for version in (None, 2, True):
-            changed = copy.deepcopy(result['specialization'])
-            changed['manifest']['schema_version'] = version
-            with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'schema'):
-                skill_installation.verify(changed)
+        # Keep the historical integration ID for retained-file verification;
+        # schema permutations run directly in test_skill_installation_rules.
+        skill_installation.verify(result['specialization'])
         changed = copy.deepcopy(result['specialization'])
-        changed['manifest']['unknown'] = True
+        changed['manifest']['schema_version'] = True
         with self.assertRaisesRegex(ValueError, 'schema'):
             skill_installation.verify(changed)
+        root = Path(result['installation']['root'])
+        manifest = json.loads((root / skill_installation.MANIFEST).read_bytes())
+        manifest['key'] = '0' * 64
+        (root / skill_installation.MANIFEST).write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'manifest differs'):
+            skill_installation.verify(result['specialization'])
 
     def test_revised_saved_configuration_is_not_written_when_specialization_rejects(self):
         from cf_workflows import acceptance
@@ -201,7 +205,6 @@ class Specialization(Fixture):
                 self.assertEqual(ledger.writes(), [])
 
     def test_pinned_model_and_supported_child_controls(self):
-        self.assertIn('pinned model', self.prepared(model=None)['error']['message'])
         child = {'name': 'review', 'prompt': 'Inspect rules.', 'description': 'Inspect rules',
                  'resources': ['refs/rules.md']}
         result = self.prepared(children=[child])
@@ -210,7 +213,6 @@ class Specialization(Fixture):
         graph = json.loads((Path(result['installation']['root']) / 'workflows/native.yml').read_text())
         branch = next(value for name, value in graph['jobs'].items() if name.startswith('initial_'))
         self.assertEqual(branch['steps'][0]['with']['skill']['children'][0]['max-calls'], 1)
-        self.assertIn('claude-sonnet-4-6', self.prepared(model='other', children=[child])['error']['message'])
 
     def test_multiple_skills_keep_literal_resource_shapes_and_repeated_roles_distinct(self):
         data = b'---\nname: other\ndescription: Another task.\n---\nInspect.\n'
@@ -450,23 +452,6 @@ class InstalledHelpers(unittest.TestCase):
             app.accept(self.root, self.transport, ledger, plan, payload)
         accepted = app.accept(self.root, self.transport, ledger, plan, {**payload, 'skill_binding': binding['binding']})
         self.assertTrue(accepted['complete'])
-        # Completing the same source with different selected bytes refreshes only that occurrence.
-        changed = Continuation.prepare(self, tasks=[['review', 'review']],
-            supplied_bindings={selected['id']: {**binding, 'binding': 'd' * 64, 'sha256': 'e' * 64}})
-        current = next(task for task in changed['tasks'] if task['id'] == selected['id'])
-        snapshot = app._snapshot(self.root, self.transport, plan)
-        self.assertNotEqual(fingerprint(snapshot, current), fingerprint(snapshot, selected_now))
-        self.assertEqual(next(task for task in changed['tasks'] if task['id'] == sibling['id']), sibling)
-
-    def test_native_branch_router_rejects_ambiguous_success_and_keeps_binding_outside_report(self):
-        import action
-        key = 'initial_' + 'a' * 20
-        results = {name: {'status': 'skipped', 'output': {}} for name in ('initial', 'retry', 'checklist')}
-        results[key] = {'status': 'succeeded', 'output': {'skill_binding': 'b' * 64, 'report': {}}}
-        self.assertEqual(action.native_result({'results': results})['skill_binding'], 'b' * 64)
-        results['initial']['status'] = 'succeeded'
-        with self.assertRaisesRegex(ValueError, 'exactly one'):
-            action.native_result({'results': results})
 
 
 class GraphTemplates(unittest.TestCase):
