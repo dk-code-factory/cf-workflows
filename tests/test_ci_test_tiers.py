@@ -1,5 +1,6 @@
 """Check CI tier selection without starting Actions, an engine or a workflow."""
 from pathlib import Path
+import shlex
 import unittest
 
 import yaml
@@ -51,6 +52,25 @@ class CITestTiers(unittest.TestCase):
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
         self.assertIn('python3 -B scripts/check_acceptance.py --run --receipts',
                       acceptance_commands['Run acceptance pieces and verify each row'])
+
+    def test_fast_fixture_contracts_precede_each_unit_shard(self):
+        for suffix in ('311', '313'):
+            with self.subTest(python=suffix):
+                steps = self.jobs['unit_shards_' + suffix]['steps']
+                names = [step.get('name') for step in steps]
+                self.assertEqual(names.count('Fast fixture contracts'), 1)
+                position = names.index('Fast fixture contracts')
+                self.assertLess(names.index('Install test dependencies'), position)
+                self.assertLess(names.index('Git identity for disposable test repositories'), position)
+                self.assertLess(position, names.index('Plan unit pieces'))
+                self.assertLess(position, names.index('Unit tests'))
+                step = steps[position]
+                self.assertEqual(step['timeout-minutes'], 1)
+                self.assertNotIn('if', step)
+                self.assertNotIn('continue-on-error', step)
+                self.assertEqual(shlex.split(step['run']), ['python3', '-B', '-m', 'unittest',
+                    'tests.test_main_fixture_reports.NativeReports',
+                    'tests.test_repository_drafting_current_source.CurrentRepositorySource'])
 
     def test_long_gate_retains_its_complete_commands_and_budget(self):
         engine = self.jobs['engine']
