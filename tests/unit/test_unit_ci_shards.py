@@ -124,7 +124,8 @@ class UnitCIShards(unittest.TestCase):
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         job = jobs['unit']
         self.assertEqual(job['strategy']['matrix'],
-                         {'python': ['3.11', '3.13'], 'shard': [0, 1, 2, 3]})
+                         {'python': '${{ fromJSON(inputs.pre_release == true && \'["3.11", "3.x"]\' || \'["3.11"]\') }}',
+                          'shard': [0, 1, 2, 3]})
         self.assertIs(job['strategy']['fail-fast'], False)
         run = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
         self.assertIn('scripts/run_unit_tests.py', run)

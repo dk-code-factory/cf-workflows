@@ -9,8 +9,8 @@ library; a few tests also need PyYAML from
 
 | Job | What it runs |
 | --- | --- |
-| `unit_shards_311` / `unit_shards_313`, then `unit_311` / `unit_313` | Four runner shards per Python, each with one local worker, execute the complete unit selection, balanced by declared timeout budgets. Shard zero runs package and static acceptance validation once per Python. Independent required aggregators verify all four sanitized receipts and exact coverage. |
-| `acceptance` | `scripts/check_acceptance.py --run`: every test the acceptance matrix references, on its own |
+| `unit` | Four file shards run every offline test on Python 3.11. Release preparation also runs all four on the newest stable Python (`3.x`). |
+| `acceptance` | Package and acceptance validation reuse the complete Python 3.11 report union without rerunning tests. |
 | `baselines` | `scripts/check_baselines.py` against fresh clones of dk-workflows and Agent Workflow |
 | `engine` | `scripts/check_package_build.py` and the `CF_AGENT_WORKFLOW` tests against the pinned, unreleased Agent Workflow `TOOLCHAIN_COMMIT` |
 
@@ -34,7 +34,7 @@ git push origin v0.1.1
 ```
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs the
-whole CI on the tag, then
+whole CI on the tag with `pre_release: true` and `run_e2e: true`, then
 [`scripts/release_gate.py`](../scripts/release_gate.py):
 
 - rejects a tag that is not `v` plus the plugin version, a tag that does not

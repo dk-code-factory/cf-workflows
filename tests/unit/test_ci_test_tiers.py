@@ -1,5 +1,7 @@
 """Check CI tier selection without starting Actions, an engine or a workflow."""
 from pathlib import Path
+import json
+import re
 import shlex
 import unittest
 
@@ -40,7 +42,7 @@ class CITestTiers(unittest.TestCase):
     def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
         concurrency = self.ci['concurrency']
         self.assertEqual(concurrency['group'],
-            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}')
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}')
         self.assertEqual(concurrency['cancel-in-progress'],
             "${{ github.event_name == 'pull_request' || "
             "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
@@ -63,8 +65,28 @@ class CITestTiers(unittest.TestCase):
         for job in self.jobs.values():
             for step in job.get('steps', []):
                 self.assertNotEqual(step.get('name'), 'Fast fixture contracts')
-        self.assertEqual(self.jobs['unit']['strategy']['matrix'],
-                         {'python': ['3.11', '3.13'], 'shard': [0, 1, 2, 3]})
+        self.assertEqual(self.jobs['unit']['strategy']['matrix']['shard'], [0, 1, 2, 3])
+
+    def test_only_prerelease_expands_to_oldest_and_newest_python(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            option = self.events[event]['inputs']['pre_release']
+            self.assertEqual(option['type'], 'boolean')
+            self.assertIs(option['default'], False)
+            self.assertIs(option['required'], False)
+        matrix = self.jobs['unit']['strategy']['matrix']['python']
+        branches = re.fullmatch(
+            r"\$\{\{ fromJSON\(inputs.pre_release == true && '(.*?)' \|\| '(.*?)'\) \}\}", matrix)
+        self.assertIsNotNone(branches)
+        self.assertEqual(json.loads(branches[2]), ['3.11'])
+        self.assertEqual(json.loads(branches[1]), ['3.11', '3.x'])
+        for document in (self.ci, workflow('release.yml')):
+            for name, job in document['jobs'].items():
+                for step in job.get('steps', []):
+                    if step.get('uses', '').startswith('actions/setup-python@'):
+                        expected = '${{ matrix.python }}' if name == 'unit' else '3.11'
+                        self.assertEqual(step['with']['python-version'], expected)
+                        if name == 'unit':
+                            self.assertEqual(step['with']['check-latest'], "${{ matrix.python == '3.x' }}")
 
     def test_only_test_execution_jobs_install_test_dependencies(self):
         for name in ('unit', 'acceptance', 'engine'):
@@ -89,6 +111,7 @@ class CITestTiers(unittest.TestCase):
         release = workflow('release.yml')['jobs']
         self.assertEqual(release['ci']['uses'], './.github/workflows/ci.yml')
         self.assertIs(release['ci']['with']['run_e2e'], True)
+        self.assertIs(release['ci']['with']['pre_release'], True)
         self.assertEqual(release['release']['needs'], 'ci')
         downloads = [step for step in release['release']['steps']
                      if step.get('name') == 'Download verified packages']

@@ -26,7 +26,7 @@ class AcceptanceCI(unittest.TestCase):
         self.assertLess(names.index('Package check'), names.index('Verify acceptance from the complete unit suite'))
         self.assertLess(names.index('Download unit test outcomes'), names.index('Verify acceptance from the complete unit suite'))
         self.assertEqual(self.steps['Download unit test outcomes']['with'], {
-            'pattern': 'unit-py-3.13-shard-*', 'path': '${{ runner.temp }}/unit-results'})
+            'pattern': 'unit-py-3.11-shard-*', 'path': '${{ runner.temp }}/unit-results'})
 
     def test_production_and_consumption_share_one_explicit_shell_environment(self):
         step = self.steps['Verify acceptance from the complete unit suite']
@@ -41,7 +41,7 @@ class AcceptanceCI(unittest.TestCase):
         retain = self.steps['Retain acceptance outcomes']
         self.assertIn(retain['if'], ('always()', '${{ always() }}'))
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
-        self.assertEqual(retain['with'], {'name': 'acceptance-test-results-py-3.13',
+        self.assertEqual(retain['with'], {'name': 'acceptance-test-results-py-3.11',
             'path': '${{ runner.temp }}/acceptance-results.json', 'if-no-files-found': 'error'})
 
     def test_git_fixture_pipeline_reuses_each_actual_pass_without_reexecution(self):
