@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import sqlite3
+import stat
 from contextlib import closing
 import threading
 import unittest
@@ -83,9 +84,23 @@ class PlanningRetention(unittest.TestCase):
 
     def logical_stores(self,home):
         # Only this fixture's owned stores; snapshot every retained table/schema.
-        found=recovery._collect(home);result={}
-        for relative in sorted(found['stores']):
-            path=found['paths'][relative]
+        # backup/verify/restore and audit below exercise the full recovery readers.
+        # This additional SQL comparison needs their catalog membership only.
+        roots={'':Path(home)/recovery.SUITE_DIR}
+        roots.update({'mounted/'+ident+'/':root for ident,root in recovery.mounted_namespaces(home).items()})
+        paths={};result={}
+        def failed(error):raise error
+        for prefix,root in roots.items():
+            recovery.dk_pr_fix._state_directory_chain(root)
+            for directory,names,files in os.walk(root,onerror=failed):
+                for name in sorted(names+files):
+                    path=Path(directory)/name;mode=path.lstat().st_mode
+                    self.assertFalse(stat.S_ISLNK(mode),str(path))
+                    if stat.S_ISDIR(mode):continue
+                    self.assertTrue(stat.S_ISREG(mode),str(path))
+                    relative=prefix+path.relative_to(root).as_posix()
+                    if recovery.classify(relative)[0]=='store':paths[relative]=path
+        for relative,path in sorted(paths.items()):
             with closing(sqlite3.connect(path.absolute().as_uri()+'?mode=ro',uri=True))as database:
                 schema=list(database.execute('SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name'))
                 rows={name:list(database.execute('SELECT * FROM "'+name.replace('"','""')+'" ORDER BY rowid'))
@@ -142,6 +157,11 @@ class PlanningRetention(unittest.TestCase):
             with Ledger(f.repo,'planning-budget',f.request['pr'])as budget:
                 self.assertEqual(budget.reserve('review_cycles','original',1),1)
                 self.assertEqual(budget.deadline('original',120,start=100),220)
+        # Independently compare inventory membership with the full original
+        # reader, including the actual mounted helper budget store.
+        expected=set(recovery._collect(self.root.parents[2])['stores'])
+        self.assertTrue(any(name.startswith('mounted/') for name in expected))
+        self.assertEqual(set(self.logical_stores(self.root.parents[2])),expected)
         self.restored()
         with patch.dict(os.environ,{'CF_WORKFLOWS_STATE':str(namespace)}):
             with Ledger(f.repo,'planning-budget',f.request['pr'])as budget:

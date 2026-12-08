@@ -1055,7 +1055,11 @@ def accept(root, provider, ledger, plan, inputs, *, _ordinary_applied=None, _ord
             from . import ordinary_applied
             ordinary = ordinary_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
     elif _ordinary_applied is not None:
-        raise ValueError('ordinary applied proof requires its original controlled task')
+        from . import selected_applied
+        if type(_ordinary_applied) is selected_applied._Intent:
+            ordinary = selected_applied._validate(_ordinary_applied, root, ledger, plan, inputs, claim)
+        else:
+            raise ValueError('ordinary applied proof requires its original controlled task')
     elif ordinary is None:
         from . import native_controls
         if native_controls.inspection_only():

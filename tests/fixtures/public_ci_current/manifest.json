@@ -314,8 +314,8 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "715c875fc90a51a718d24a2de5efe685d82cd36bd232f0053cdca9eed7be765c",
-      "size": 19793
+      "sha256": "dd26f66a18decd03d4ef3673faf47c9b56b3e63e5d4b757d9c9f374e323772b1",
+      "size": 20172
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
       "sha256": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
@@ -630,8 +630,8 @@
       "size": 79931
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": {
-      "sha256": "5ed5cfdf0652ddf147a4a0dd2f61e49f9e7b73fabaff23c786f158396037649b",
-      "size": 92819
+      "sha256": "1a3af4fdf33ea028cd6f8d32cb5c30720e51dbc7351f06f458547cd7817eccb2",
+      "size": 93044
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/approvers.py": {
       "sha256": "88bf9b483300ebe884adba2e6bcb396b26fe925cf3213e2ba7c8d6b71a7ddab3",
@@ -857,9 +857,17 @@
       "sha256": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717",
       "size": 26741
     },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py": {
+      "sha256": "6d11bf89ef596018d74e4a43862f51c2eeec0e7b0e7b79de0f96db6ccd198478",
+      "size": 23816
+    },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_data.py": {
       "sha256": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
       "size": 13990
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_evidence.py": {
+      "sha256": "60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8",
+      "size": 7844
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim.py": {
       "sha256": "451e3753c9620d5b6244cc4f4220051c4f7312b2fe1a476849641fac09e05e32",
@@ -876,6 +884,10 @@
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_mounted_inputs.py": {
       "sha256": "b16be63fe3f1f76c1a5b32f1999e7b744fda7e20152667236fc7c95302a2f1dc",
       "size": 1719
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_native_accept_source.py": {
+      "sha256": "6be35d78f302ed487eb7ebadf2ed58b050de22f321951ec4d5dce6a7aa0e8e0b",
+      "size": 6939
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_prepare.py": {
       "sha256": "13e3a9357bab6c56c002fad4dba5986e42e6994f0a42d5c018f5b7b74c793533",
@@ -1070,8 +1082,8 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "f3b01f2b87652185a63e640c623a7ddf19f860795c46d59bf9d8698f00aef7c1",
-      "size": 30580
+      "sha256": "62334883d5ae1142f7abac34fa3c60f1167a590a5d79dfe99449f10391fc505b",
+      "size": 30983
     },
     "tests/fixtures/public_entry_ci/README.md": {
       "sha256": "c101a48e906c23c2c6ccabe97172e4a22ac3468a8691d5a6a6f41f9124285ffd",
@@ -1094,7 +1106,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "44af2811338333ccc4b4efbec1d635f6faa2f8a6f001da90945f9392b90c01c9",
+      "sha256": "1d55e3629173e760bdab12f30de1f3611edc5b9cb0a8af0acca7436799c5c793",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1102,12 +1114,12 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "e70c18f7b8f6cc4f14d7c380364cd59a2f2b3abff7758194f649aeacfb5fe2e8",
+      "sha256": "8e01fa614026c17bc633a9e491944bad3dbffb20dc158abbc45cf7b0a0bceb7f",
       "size": 44619
     },
     "tests/fixtures/public_read_current/manifest.json": {
-      "sha256": "1c013c5e697b9d4d87b4c1cdc618c03bb117366280b6d6790413c64d048bd7fa",
-      "size": 47484
+      "sha256": "a1e0165b975c708e532975e5b43538b4da9cd78d47faaf7d45362cc356166663",
+      "size": 48095
     },
     "tests/installed_feedback_component.py": {
       "sha256": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
@@ -1142,11 +1154,11 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "24496777c146558aa83e39eabca858c61832d189b61aa21c1ba5d96405509aed",
+      "sha256": "c6accc502919969685bd9e23c3f5c53c8acc080b099f26951e6742f5641d7f95",
       "size": 19917
     },
     "tests/public_read_current.py": {
-      "sha256": "2f51e598add7c26c4914e09aa87165deeadec23fed2fc9ff0ea8dceb7ac68529",
+      "sha256": "a6d0664c3dd95be8ee1a193354244d2371706b99add2f4335e4a0f611f987dcd",
       "size": 5344
     },
     "tests/public_read_evidence.py": {

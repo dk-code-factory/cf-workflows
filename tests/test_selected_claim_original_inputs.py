@@ -258,7 +258,17 @@ class OriginalInputs(Fixture):
         # preserve every original body around them.
         import hashlib
         for name, expected in ORIGINAL_SOURCES.items():
-            self.assertEqual(hashlib.sha256((Path(__file__).parents[1]/name).read_bytes()).hexdigest(),expected,name)
+            raw = (Path(__file__).parents[1]/name).read_bytes()
+            if name.endswith('/prfix/app.py'):
+                import json
+                body = (Path(__file__).parent / 'fixtures/selected_current_applied_inverse.json').read_bytes()
+                self.assertEqual(hashlib.sha256(body).hexdigest(),
+                                 '69cfaff074e64a3823f5b3bcf24dd7fbe7c17db0771c856d66f7607ca6c01e28')
+                witness = json.loads(body)
+                self.assertEqual(witness['original_module_sha256'], expected)
+                self.assertEqual(raw.count(witness['new_dispatch'].encode()), 1)
+                raw = raw.replace(witness['new_dispatch'].encode(), witness['old_dispatch'].encode())
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),expected,name)
 
 
 ORIGINAL_SOURCES = {'cf_workflows/installed_selected_semantics.py': '2475989714a72d96e68118b04ffc24e0da53a541104ac9710be2f72dfcbe863b', 'cf_workflows/installed_selected_state.py': 'b857b34f9e0ad15b81b3cb12d4c8a7a8fcd414d209471ee36de138c7ca317af4', 'cf_workflows/installed_semantics.py': 'b7c50a4cdde5831cb9ccf7cba8074d8554ad63a3b9c6b05a0c77bc513f9f3e24', 'cf_workflows/semantic.py': '29c14e76343c22cffdeef9d7936d10410788e0f7f69ea893d535b5b4e0a72509', 'cf_workflows/dk_pr_fix.py': '7b85bf9cf799a6b07e9757c4fe992c8f6c6004b320b4e352a1fac60a9b5ada25', 'cf_workflows/derived_package.py': '2a7503786144e8c5ccfb268af02bfa9f94ae91c0748b8b120ef8956aafd2706f', 'cf_workflows/installed_workflows.py': '45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641', 'cf_workflows/installed_plans.py': '073dccc7c260e99f118b79f4a944eef6a11f98469184a78de6650c916a0ecd28', 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py': '5ed5cfdf0652ddf147a4a0dd2f61e49f9e7b73fabaff23c786f158396037649b', 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py': '20c3bf3816bf2c8f31ab9b1c6fb47317a6c0c63adb4bac5f73e07a236908d062', 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_source.py': 'a82daa64c546003bf90d1d6f19358429f97108ec67dcbe53eb60b3a0cd452e78', 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_checklist_applied.py': '00edbb618484fe48eced3e812e4f3df883157c01420dd381c378426025441d55', 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_process.py': '10c185ab114741005852ec44946c4a9d5cbc850645305f9eb4bc20f1163baa70'}

@@ -131,12 +131,31 @@ class Fixture(unittest.TestCase):
 
 
 class ClosedProtocol(Fixture):
+    def original_source(self, name, raw, expected):
+        # Keep the frozen pre-native-accept checksum. Only the separately
+        # qualified, exact dispatch addition can be removed for comparison.
+        if (name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
+                and stub.sha(raw) != expected):
+            inverse = (Path(__file__).parent / 'fixtures/selected_current_applied_inverse.json').read_bytes()
+            self.assertEqual(stub.sha(inverse),
+                             '69cfaff074e64a3823f5b3bcf24dd7fbe7c17db0771c856d66f7607ca6c01e28')
+            witness = json.loads(inverse)
+            self.assertEqual(witness['original_module_sha256'], expected)
+            self.assertEqual(raw.count(witness['new_dispatch'].encode()), 1)
+            raw = raw.replace(witness['new_dispatch'].encode(), witness['old_dispatch'].encode())
+        self.assertEqual(stub.sha(raw), expected, name)
+        return raw
+
     def test_exact_immutable_allowset_captures_and_log_grammar(self):
         frozen = json.loads((FIXTURE / 'manifest.json').read_bytes())
         for name, expected in frozen['files'].items():
             self.assertEqual(stub.sha((FIXTURE / name).read_bytes()), expected, name)
         for name, expected in frozen['original_sources'].items():
-            self.assertEqual(stub.sha((Path(__file__).parents[1] / name).read_bytes()), expected, name)
+            raw = (Path(__file__).parents[1] / name).read_bytes()
+            self.original_source(name, raw, expected)
+            if name.endswith('/prfix/app.py'):
+                with self.assertRaises(AssertionError):
+                    self.original_source(name, raw + b'\n# unrelated source drift\n', expected)
         self.assertEqual(json.loads((FIXTURE / 'allowset.json').read_bytes()),
                          {key: list(value) for key, value in stub.ALLOWED.items()})
         for name in stub.ALLOWED:

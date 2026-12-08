@@ -389,6 +389,12 @@ class SourceInverse(unittest.TestCase):
         for name, row in expected['files'].items():
             raw = (prefix / name).read_bytes()
             if name == 'app.py':
+                native_bytes = (root / 'tests/fixtures/selected_current_applied_inverse.json').read_bytes()
+                self.assertEqual(hashlib.sha256(native_bytes).hexdigest(), '69cfaff074e64a3823f5b3bcf24dd7fbe7c17db0771c856d66f7607ca6c01e28')
+                native = json.loads(native_bytes)
+                self.assertEqual(raw.count(native['new_dispatch'].encode()), 1)
+                raw = raw.replace(native['new_dispatch'].encode(), native['old_dispatch'].encode())
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), native['original_module_sha256'])
                 self.assertEqual(raw.count(new.encode()), 1); raw = raw.replace(new.encode(), old.encode())
             elif name == 'selected_runtime.py': raw = raw[:row['bytes']]
             elif name == 'selected_mounted_inputs.py': raw = mounted

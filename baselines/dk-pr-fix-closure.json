@@ -873,6 +873,18 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_mounted_inputs.py",
       "reason": "Bind current selected capsule and runtime inspection to the original claim transaction and read-only recovery."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py",
+      "reason": "Source-bound selected native acceptance and read-only receipt recovery; no public routing or native execution grant."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_evidence.py",
+      "reason": "Source-bound selected native acceptance and read-only receipt recovery; no public routing or native execution grant."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_native_accept_source.py",
+      "reason": "Source-bound selected native acceptance and read-only receipt recovery; no public routing or native execution grant."
     }
   ],
   "corrections": [
