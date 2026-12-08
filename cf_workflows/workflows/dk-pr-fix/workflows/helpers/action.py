@@ -42,6 +42,14 @@ def _ordinary_binding(port):
     return port is not None and type(port) is _ordinary_module().ActionBinding
 
 
+def _selected_module():
+    return __import__(app.__package__+'.selected_current_action',fromlist=['selected_current_action'])
+
+
+def _selected_binding(port):
+    return port is not None and type(port) is _selected_module().ActionBinding
+
+
 def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None, _native_delivery=False):
     if "target" in plan:
         from prfix.repository_drafting import guard
@@ -60,6 +68,14 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
             wire={k:v for k,v in inputs.items() if k!='_operation'}
             selected,turn_inputs=native_acceptance(wire)
             return ordinary.accept(runtime_port,root,provider,ledger,plan,wire,selected,turn_inputs,actions_root=actions_root)
+    if _selected_binding(runtime_port):
+        selected=_selected_module();actions_root=Path(__file__).parent.parent
+        wire={k:v for k,v in inputs.items() if k!='_operation'}
+        if operation=='claim':
+            return selected.claim(runtime_port,root,provider,ledger,plan,wire,actions_root=actions_root)
+        if operation=='native_accept':
+            chosen,turn_inputs=native_acceptance(wire)
+            return selected.accept(runtime_port,root,provider,ledger,plan,wire,chosen,turn_inputs,actions_root=actions_root)
     audience = inputs.get("publication", "")
     audience_snapshot = None
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
@@ -191,12 +207,15 @@ def _retained_result(root, reference):
 
 def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint, saved, *, runtime_port=None):
     if saved and saved["state"] == "complete":
+        if _selected_binding(runtime_port):
+            return {"result":_selected_module().replay_execute(runtime_port,root,ledger,plan,inputs,
+                actions_root=Path(__file__).parent.parent)}
         if _ordinary_binding(runtime_port):
             return {"result":_ordinary_module().replay(runtime_port.port,root,ledger,plan,inputs,ident,fingerprint,
                 _actions_root=Path(__file__).parent.parent)}
         result = _retained_result(root, saved["result"])["result"]
         return {"result": result}
-    if saved and not read_only(operation, plan) and not _ordinary_binding(runtime_port):
+    if saved and not read_only(operation, plan) and not _ordinary_binding(runtime_port) and not _selected_binding(runtime_port):
         # Recheck service proof at execution time. Reconciliation hooks
         # remain read-only, and unknown effects never authorize replay.
         observed = None
@@ -220,6 +239,8 @@ def _execute(operation, root, provider, ledger, plan, inputs, ident, fingerprint
         raise
     if _ordinary_binding(runtime_port):
         return _ordinary_module().completed(runtime_port,output)
+    if _selected_binding(runtime_port):
+        return _selected_module().completed(runtime_port,output)
     result = {"output": output, "evidence": {"operation": ident, "input": fingerprint}}
     reference = artifact(root, {"operation": ident, "input": fingerprint, "result": result})
     result["evidence"]["artifact"] = reference
@@ -338,6 +359,14 @@ def handle(operation, request, root=None, provider=None):
     # Only this captured capsule opts in. The original body is retained once;
     # the fixed child calls it directly after installing the SAME absolute end.
     capsule = Path(__file__).parent / 'prfix/ordinary_input_capsule.json'
+    current = Path(__file__).parent / 'prfix/selected_current_input_capsule.json'
+    if current.exists():
+        if capsule.exists():
+            raise ValueError('conflicting captured input capsule families')
+        selected=_selected_module()
+        if selected.process_selected(operation,request):
+            process=__import__(app.__package__+'.ordinary_process',fromlist=['ordinary_process'])
+            return process.invoke(operation,request,root,provider)
     if capsule.exists():
         process = __import__(app.__package__+'.ordinary_process', fromlist=['ordinary_process'])
         if process._selected(operation, request):
@@ -422,6 +451,20 @@ def _handle(operation, request, root=None, provider=None):
             except RuntimeUnavailable:
                 pass
         ordinary_source=Path(__file__).parent/'prfix/ordinary_input_capsule.json'
+        current_source=Path(__file__).parent/'prfix/selected_current_input_capsule.json'
+        if current_source.exists():
+            if ordinary_source.exists():
+                raise ValueError('conflicting captured input capsule families')
+            selected=_selected_module()
+            if operation=='check_prepare' and selected.owns(plan,ledger,inputs,'native_accept'):
+                raise ValueError('current selected continuation remains HOLD pending original continuation proof')
+            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):
+                if phase=='execute':
+                    runtime_port=selected.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)
+                else:
+                    outcome=selected.recover(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation,
+                        checkpoint=request.get('checkpoint',{}).get('result',{}),actions_root=Path(__file__).parent.parent)
+                    return {**response,**outcome}
         if ordinary_source.exists() and operation=='check_prepare':
             # Initial-only source qualification cannot issue an unqualified
             # same-session continuation before its later acceptance refuses.

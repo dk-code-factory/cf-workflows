@@ -71,7 +71,11 @@ def _read(port, raw_request, *, _actions_root, _family):
     """Exact initial Codex claim observation; no action route is enabled."""
     try:
         rc._require(_family is _LEGACY or _family is _CURRENT)
-        _claim_port(port)
+        if _family is _CURRENT:
+            from . import selected_current_action
+            selected_current_action.current_claim_port(port)
+        else:
+            _claim_port(port)
         # Same fixed source protocol/validators as the existing reader. Keep
         # held bytes and aliases checked through capsule validation as well.
         end = port._inspection_deadline(2.0, require_caller=True)
@@ -134,8 +138,13 @@ def _parse(context, package):
 def _finish(self):
     """Repeat actual source/owner/tree observation within the SAME first end."""
     try:
-        _family(self)
-        _claim_port(self.port); mount._live(self.deadline)
+        family = _family(self)
+        if family is _CURRENT:
+            from . import selected_current_action
+            selected_current_action.current_claim_port(self.port)
+            mount._live(self.deadline)
+        else:
+            _claim_port(self.port); mount._live(self.deadline)
         rc._require(self.port._caller_end_ns == self.caller_end_ns)
         before = rc._rpc(self.port._descriptor, {'operation': 'get_current_run'}, self.deadline)
         retained_source.current(before, self.port)

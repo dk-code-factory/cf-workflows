@@ -17,7 +17,12 @@ def nodes(tree): return {n.name: n for n in tree.body if isinstance(n, (ast.Func
 def check(case):
     saved = json.loads(FIXTURE.read_bytes())
     for filename, text in saved['originals'].items():
-        old = module(text); now = module((PREFIX / filename).read_text()); current = nodes(now)
+        from selected_current_action_inverse import restore
+        path = PREFIX / filename
+        relative = path.relative_to(ROOT).as_posix()
+        try: raw = restore(relative, path.read_text().encode())
+        except ValueError as error: case.fail(str(error))
+        old = module(text); now = module(raw); current = nodes(now)
         if filename == 'selected_mounted_inputs.py':
             read = copy.deepcopy(current['_read']); read.name = 'read'
             original = nodes(old)['read']; read.args = copy.deepcopy(original.args)
