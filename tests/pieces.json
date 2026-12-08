@@ -15814,6 +15814,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "manual-not-landed-publication-backup-restore-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_manual_uncertain_restore.UncertainPublicationRestore.test_not_landed_original_publication_stays_uncertain_after_restore_without_resend"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
