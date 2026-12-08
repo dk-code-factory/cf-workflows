@@ -219,7 +219,7 @@ class PublishingRules(unittest.TestCase):
                 self.assertIn("requirements unavailable", result["blockers"])
         self.assertEqual(self.provider.writes, [])
 
-    def test_readiness_and_merge_proposal_hold_current_user_and_team_requests(self):
+    def assert_current_repository_requests(self):
         self.plan["options"]["permissions"]["merge"] = True
         self.accepted("description")
         self.accepted("review")

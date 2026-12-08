@@ -4,7 +4,6 @@ No engine, provider, native-session or remote conformance is claimed. Completed
 claims and applied operations below are created only by the original helpers.
 """
 import copy
-import json
 from pathlib import Path
 import unittest
 
@@ -146,72 +145,39 @@ class Coverage(PolicyFixture):
     def test_applied_pr_split_coverage_requires_original_governing_task(self):
         self.applied_policy('dk-pr-split')
 
-    def test_missing_or_foreign_original_assignment_holds(self):
+    def test_missing_original_assignment_holds(self):
         plan, ledger, task, snapshot, claimed = self.applied_policy('dk-pr-split')
-        # Injure only the original immutable assignment fixture after genuine
-        # acceptance/apply; no accepted claim/operation rows are manufactured.
+        # Remove the original immutable artifact after genuine acceptance/apply.
         row = ledger.db.execute('SELECT assignment FROM claims WHERE id=?', (claimed['claim'],)).fetchone()
         path = state_directory(self.root) / row['assignment']
         original = path.read_bytes()
-        assignment = json.loads(original)
-        for kind in ('claim', 'task', 'missing'):
-            with self.subTest(injury=kind):
-                try:
-                    if kind == 'missing':
-                        path.unlink()
-                    else:
-                        changed = copy.deepcopy(assignment)
-                        if kind == 'claim': changed['claim'] = 'foreign-claim'
-                        else: changed['task']['id'] = 'foreign-task'
-                        path.write_text(json.dumps(changed))
-                    with self.assertRaises((ValueError, OSError)):
-                        splitting.binding(ledger, task, snapshot)
-                finally:
-                    path.write_bytes(original)
+        try:
+            path.unlink()
+            with self.assertRaises(OSError):
+                splitting.binding(ledger, task, snapshot)
+        finally:
+            path.write_bytes(original)
         self.assertIsNotNone(splitting.binding(ledger, task, snapshot))
 
 
 class Refusals(PolicyFixture):
     def test_clarification_final_text_is_not_replaced_by_original_option(self):
-        for action, text, expected in [('replace', 'Preserve every author.', ['Preserve every author.']),
-                                       ('remove', None, []),
-                                       ('supplement', 'Assess every commit.', ['Original policy.', 'Assess every commit.'])]:
-            with self.subTest(answer=action):
-                path = 'invocation.prompts[0]' + ('.text' if action == 'replace' else '')
-                uncertain = [{'id': 'u1', 'paths': [path], 'question': 'Which boundaries should hold?'}]
-                self.engine = Engine()
-                waiting = self.admitted('dk-commit-split', 'Original policy.',
-                                        sessions=[verdict('needs_clarification', uncertainties=uncertain)])
-                self.assertEqual(waiting['preflight'], 'waiting', waiting.get('error'))
-                answer = {'action': action, **({'paths': [path]} if action == 'remove' else {}),
-                          **({'path': path} if action == 'replace' else {}),
-                          **({'text': text} if text else {})}
-                self.engine.answer('gate-1', 'answer-1', answer)
-                resolved = [{'id': 'u1', 'paths': [path], 'detail': 'The user selected the policy.'}]
-                result = self.admitted('dk-commit-split', 'Original policy.',
-                                       sessions=[] if action == 'remove' else [verdict('accepted', resolved=resolved)])
-                self.assertEqual(result['preflight'], 'admitted', result.get('error'))
-                self.assertEqual([p['text'] for p in result['inputs'].get('prompts', [])], expected)
-                self.assertNotIn('policy', result['inputs']['settings'].get('splitting', {}).get('dk-commit-split', {}))
-                plan = self.retained_plan('dk-commit-split', result)
-                self.assertEqual([p['text'] for p in splitting.occurrence(plan).get('prompts', [])], expected)
-
-    def test_null_and_unsupported_authority_inputs(self):
-        null = self.admitted('dk-commit-split', options={'policy': None}, sessions=[])
-        self.assertEqual(null['preflight'], 'admitted', null.get('error'))
-        self.assertNotIn('prompts', null['inputs'])
-        self.assertNotIn('splitting', null['inputs']['settings'])
-        for extra, path in [({'options': {'policy': {'skill': 'fixture:policy'}}}, 'options.policy'),
-                            ({'invocation': {'prompts': []}}, 'invocation'),
-                            ({'options': {'surprise': True}}, 'options.surprise')]:
-            with self.subTest(input=path):
-                result = self.admitted('dk-commit-split', sessions=[], **extra)
-                self.assertEqual((result['preflight'], result['error']['path']), ('rejected', path))
-                self.assertFalse(self.transport.calls)
-        for value in (None, {'prompt': 'Unassessed raw policy.'}):
-            with self.subTest(raw_settings=value), self.assertRaisesRegex(ValueError, 'policy'):
-                plan = {'settings': {'splitting': {'dk-commit-split': {'policy': value}}}}
-                splitting.settings(plan, 'dk-commit-split')
+        path = 'invocation.prompts[0].text'
+        uncertain = [{'id': 'u1', 'paths': [path], 'question': 'Which boundaries should hold?'}]
+        waiting = self.admitted('dk-commit-split', 'Original policy.',
+                                sessions=[verdict('needs_clarification', uncertainties=uncertain)])
+        self.assertEqual(waiting['preflight'], 'waiting', waiting.get('error'))
+        self.engine.answer('gate-1', 'answer-1', {
+            'action': 'replace', 'path': path, 'text': 'Preserve every author.'})
+        resolved = [{'id': 'u1', 'paths': [path], 'detail': 'The user selected the policy.'}]
+        result = self.admitted('dk-commit-split', 'Original policy.',
+                               sessions=[verdict('accepted', resolved=resolved)])
+        self.assertEqual(result['preflight'], 'admitted', result.get('error'))
+        expected = ['Preserve every author.']
+        self.assertEqual([p['text'] for p in result['inputs'].get('prompts', [])], expected)
+        self.assertNotIn('policy', result['inputs']['settings'].get('splitting', {}).get('dk-commit-split', {}))
+        plan = self.retained_plan('dk-commit-split', result)
+        self.assertEqual([p['text'] for p in splitting.occurrence(plan).get('prompts', [])], expected)
 
     def test_semantic_refusal_never_prepares_target(self):
         for status in ('rejected', 'blocked'):

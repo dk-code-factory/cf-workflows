@@ -71,7 +71,7 @@
     {
       "module": "test_address_parallel_compat",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_address_phase_evidence_collector",
@@ -197,7 +197,7 @@
     {
       "module": "test_ci_test_tiers",
       "original_integration_tests": 7,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_witness_schedule",
@@ -264,7 +264,8 @@
     {
       "module": "test_decisions_publication_restore",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Retains real backup, physical state loss, restored journal/artifact rows and replay without a second effect. Removed repeated exhaustion-policy assertions, which have direct ledger unit coverage; restored counter/deadline rows still compare exactly."
     },
     {
       "module": "test_default_preflight_raw_retention",
@@ -462,7 +463,8 @@
     {
       "module": "test_installed_decisions_question_restore",
       "original_integration_tests": 1,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Retains real backup, physical state loss, restored journal/artifact rows and replay without a second effect. Removed repeated exhaustion-policy assertions, which have direct ledger unit coverage; restored counter/deadline rows still compare exactly."
     },
     {
       "module": "test_installed_description",
@@ -522,7 +524,8 @@
     {
       "module": "test_installed_manual_split_restore",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Retains real backup, physical state loss, restored journal/artifact rows and replay without a second effect. Removed repeated exhaustion-policy assertions, which have direct ledger unit coverage; restored counter/deadline rows still compare exactly."
     },
     {
       "module": "test_installed_minigraph_component",
@@ -557,7 +560,7 @@
     {
       "module": "test_installed_preferences_operations",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_prose",
@@ -567,7 +570,7 @@
     {
       "module": "test_installed_publication",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_recovery",
@@ -647,7 +650,7 @@
     {
       "module": "test_installed_splitting_policy",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_workflow_initial_observation",
@@ -677,7 +680,7 @@
     {
       "module": "test_issue_alternatives_binding",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_alternatives_execution",
@@ -687,7 +690,7 @@
     {
       "module": "test_issue_alternatives_prepare",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_alternatives_recovery",
@@ -712,7 +715,7 @@
     {
       "module": "test_issue_disposition_protocol",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_f4_disposition_producer",
@@ -1019,7 +1022,7 @@
     {
       "module": "test_parallel_ci",
       "original_integration_tests": 5,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_plan_admission_engine",
@@ -1130,7 +1133,7 @@
     {
       "module": "test_public_feedback_terminal_preparation",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_read_codex_settled",

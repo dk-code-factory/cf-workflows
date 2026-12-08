@@ -108,21 +108,6 @@ class PublicPublication(PublicationFixture):
         self.assertEqual(self.dispatch(),result)
         self.assertEqual(self.engine.calls['start'],1)
 
-    def test_missing_mixed_foreign_authority_and_selection_overrides_refuse_before_start(self):
-        for entry,actions in [('dk-pr-publish',set()),('dk-pr-publish',{'merge','edit_pr'}),
-            ('dk-pr-publish',{'approve_fork_ci'}),('dk-ci-approve',{'merge'}),('dk-ci-approve',{'post_findings'})]:
-            self.select(entry,actions)
-            with self.subTest(entry=entry,actions=actions):
-                self.assertEqual(self.dispatch()['status'],'rejected')
-                self.assertEqual(self.engine.calls['start'],0)
-        self.select('dk-pr-publish',{'edit_pr'})
-        self.context['request']['inputs']['invocation']['options']={'tasks':['invented']}
-        self.assertEqual(self.dispatch()['status'],'rejected')
-        self.assertEqual(self.engine.calls['start'],0)
-        self.context['request']['inputs']['invocation']={'permissions':{'edit_pr':False}}
-        self.assertEqual(self.dispatch()['status'],'rejected')
-        self.assertEqual(self.engine.calls['start'],0)
-
     def test_each_original_lost_ack_restore_is_lookup_only_before_mutable_preflight(self):
         for entry,actions in [('dk-pr-publish',{'edit_pr'}),('dk-pr-publish',{'merge'}),
                               ('dk-ci-approve',{'approve_fork_ci'})]:
@@ -144,19 +129,21 @@ class PublicPublication(PublicationFixture):
                 self.assertEqual(self.engine.started,[original])
                 self.assertEqual(self.engine.calls['configured'],1)
 
-    def test_foreign_retained_preset_or_permission_refuses_before_original_lookup(self):
-        self.assertEqual(self.dispatch()['status'],'complete')
-        [path]=list((self.retained/'workflows').glob('*.json'))
-        original=derived_package.read(path)
-        for mutate in (lambda value:value['workflow']['intent']['inputs']['tasks'].append('review'),
-                       lambda value:value['workflow']['intent']['inputs']['permissions'].update(merge=True)):
-            changed=copy.deepcopy(original);mutate(changed)
-            changed['binding']['workflow']=copy.deepcopy(changed['workflow'])
-            derived_package.write(path,changed)
-            before=self.engine.calls['lookup']
-            self.assertIn(self.dispatch()['status'],('rejected','blocked'))
-            self.assertEqual(self.engine.calls['lookup'],before)
-        derived_package.write(path,original)
+    def test_foreign_retained_permission_refuses_before_original_lookup(self):
+        self.assertEqual(self.dispatch()['status'], 'complete')
+        [path] = list((self.retained / 'workflows').glob('*.json'))
+        original = derived_package.read(path)
+        changed = copy.deepcopy(original)
+        changed['workflow']['intent']['inputs']['permissions']['merge'] = True
+        changed['binding']['workflow'] = copy.deepcopy(changed['workflow'])
+        derived_package.write(path, changed)
+        before = self.engine.calls.copy()
+        self.assertIn(self.dispatch()['status'], ('rejected', 'blocked'))
+        self.assertEqual(self.engine.calls, before)
+        self.assertEqual(derived_package.read(path), changed)
+        derived_package.write(path, original)
+        self.assertEqual(self.dispatch()['status'], 'complete')
+        self.assertEqual(self.engine.calls['start'], 1)
 
     def test_original_typed_outputs_and_generated_hosts_preserve_each_selected_entry(self):
         for host in ('codex','claude'):
@@ -174,14 +161,6 @@ class PublicPublication(PublicationFixture):
                     self.assertEqual(self.engine.calls['start'],1)
 
     def test_inconsistent_original_output_types_are_blocked(self):
-        for number,(actions,output) in enumerate([
-            ({'edit_pr'},{'complete':True,'ready':True,'provisional':False,'clean_review':False}),
-            ({'merge'},{'complete':True,'ready':True,'provisional':False,'clean_review':None}),
-            ({'edit_pr'},{'complete':True,'ready':True,'provisional':True,'clean_review':None}),
-        ]):
-            self.host_tag='invalid-'+str(number)
-            self.select('dk-pr-publish',actions)
-            self.engine.outputs=output
-            with self.subTest(output=output):
-                self.assertEqual(self.dispatch()['status'],'rejected')
-                self.assertEqual(self.engine.calls['start'],1)
+        self.engine.outputs['clean_review'] = False
+        self.assertEqual(self.dispatch()['status'], 'rejected')
+        self.assertEqual(self.engine.calls['start'], 1)

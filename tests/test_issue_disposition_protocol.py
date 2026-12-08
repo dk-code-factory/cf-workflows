@@ -35,7 +35,7 @@ class DispositionProtocol(FinalizedDisposition):
     def setUp(self):
         super().setUp();self.queries=[]
 
-    def test_preadmission_bindings_uses_only_actual_current_dispose_identity(self):
+    def test_actual_bindings_checks_source_and_retained_owner_without_mutating_journal(self):
         before=self.rows();result=self.call('bindings')
         self.assertEqual(self.queries,['get_current_run'])
         self.assertEqual(result['read_only_phases'],['bindings','reconcile','validate_checkpoint'])

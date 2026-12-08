@@ -85,8 +85,6 @@ class PublicationRestore(Fixture):
         self.assertEqual({'run': self.rows(runs), 'decisions': self.rows(ledger)}, before)
         self.assertEqual(runs.deadline('decision-publication', 10000), end)
         self.assertEqual(runs.reserve('decision-publication', 'original-write', 100), 1)
-        with self.assertRaisesRegex(ValueError, 'retained allowance exhausted'):
-            runs.reserve('decision-publication', 'new-write', 100)
         self.github.fault = None
 
         for _ in range(2):

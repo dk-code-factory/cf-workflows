@@ -23,6 +23,8 @@ VERIFIER = "agent_" + "3" * 32
 
 class PublishingTests(unittest.TestCase):
     def setUp(self):
+        if self._testMethodName == 'test_readiness_and_merge_proposal_hold_current_user_and_team_requests':
+            return
         git_fixture.state(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -284,6 +286,19 @@ class PublishingTests(unittest.TestCase):
             self.assertTrue(publishing.readiness(self.root, self.provider, self.ledger, self.plan)["ready"])
         self.assertEqual(self.provider.writes, [])
 
+    def test_readiness_and_merge_proposal_hold_current_user_and_team_requests(self):
+        rules = _unit_publishing_rules.PublishingRules()
+        self.addCleanup(rules.doCleanups)
+        rules.setUp()
+        rules.assert_current_repository_requests()
+
+
+
+
+if __package__:
+    from . import test_publishing_rules as _unit_publishing_rules
+else:
+    from dk_pr_fix import test_publishing_rules as _unit_publishing_rules
 
 if __name__ == "__main__":
     unittest.main()

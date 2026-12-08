@@ -71,8 +71,6 @@ class ManualSplitRestore(Case):
         self.assertFalse(self.claim(plan, ledger)['invoke'])
         self.assertEqual(ledger.deadline('restored-approval', 10000), original_end)
         self.assertEqual(ledger.reserve('restored-approval', 'original-proposal', 100), 1)
-        with self.assertRaisesRegex(ValueError, 'retained allowance exhausted'):
-            ledger.reserve('restored-approval', 'new-proposal', 100)
         foreign = self.answer(first)
         foreign['evidence_id'] = 'SCRIPTED-foreign-attempt'
         with self.assertRaises(ValueError):

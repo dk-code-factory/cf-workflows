@@ -1300,7 +1300,16 @@
       "id": "dk-pr-fix-publishing-publishing-tests",
       "tier": "integration",
       "selectors": [
-        "dk_pr_fix.test_publishing.PublishingTests"
+        "dk_pr_fix.test_publishing.PublishingTests.test_audience_exhaustion_and_unsafe_failure_remain_blocking",
+        "dk_pr_fix.test_publishing.PublishingTests.test_audience_retains_claim_retry_and_checklist_before_publication",
+        "dk_pr_fix.test_publishing.PublishingTests.test_changed_original_artifact_or_source_bytes_block_proposals",
+        "dk_pr_fix.test_publishing.PublishingTests.test_controlled_commit_receipt_supplies_exact_push_before_other_proposals",
+        "dk_pr_fix.test_publishing.PublishingTests.test_exact_original_report_proposal_and_independent_audience_dispatch",
+        "dk_pr_fix.test_publishing.PublishingTests.test_explicit_record_commits_reconciled_receipt_without_another_remote_write",
+        "dk_pr_fix.test_publishing.PublishingTests.test_read_only_lost_response_reconciliation_cannot_commit_or_replay",
+        "dk_pr_fix.test_publishing.PublishingTests.test_readiness_requires_complete_request_enumeration_each_time",
+        "dk_pr_fix.test_publishing.PublishingTests.test_record_requires_retained_native_audience_and_exact_service_effect",
+        "dk_pr_fix.test_publishing.PublishingTests.test_retained_audience_assessment_cannot_be_replaced_after_dispatch"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5919,8 +5928,7 @@
       "selectors": [
         "test_installed_publication.PublicPublication.test_changes_preserve_original_exact_grants_and_nullable_clean_review",
         "test_installed_publication.PublicPublication.test_each_original_lost_ack_restore_is_lookup_only_before_mutable_preflight",
-        "test_installed_publication.PublicPublication.test_foreign_retained_preset_or_permission_refuses_before_original_lookup",
-        "test_installed_publication.PublicPublication.test_missing_mixed_foreign_authority_and_selection_overrides_refuse_before_start"
+        "test_installed_publication.PublicPublication.test_foreign_retained_permission_refuses_before_original_lookup"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -7288,8 +7296,7 @@
       "tier": "integration",
       "selectors": [
         "test_issue_disposition_protocol.DispositionProtocol.test_lost_execute_response_completes_only_from_committed_receipt_and_absence",
-        "test_issue_disposition_protocol.DispositionProtocol.test_no_effect_and_pending_intent_remain_readonly_without_resend",
-        "test_issue_disposition_protocol.DispositionProtocol.test_preadmission_bindings_uses_only_actual_current_dispose_identity"
+        "test_issue_disposition_protocol.DispositionProtocol.test_no_effect_and_pending_intent_remain_readonly_without_resend"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -7651,15 +7658,6 @@
       "tier": "integration",
       "selectors": [
         "test_installed_preferences_operations.InstalledPreferencesOperations.test_contradiction_wait_and_recorded_answer_survive_suite_restore"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "installed-preferences-invented-answer-refusal",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_preferences_operations.InstalledPreferencesOperations.test_invented_answer_never_resolves_contradiction_or_saves"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -11203,6 +11201,15 @@
       "requires_engine": false
     },
     {
+      "id": "dk-pr-fix-test-publishing-publishingtests",
+      "tier": "unit",
+      "selectors": [
+        "dk_pr_fix.test_publishing.PublishingTests.test_readiness_and_merge_proposal_hold_current_user_and_team_requests"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "dk-pr-fix-test-publishing-rules-publishingrules",
       "tier": "unit",
       "selectors": [
@@ -11918,6 +11925,15 @@
       "tier": "unit",
       "selectors": [
         "test_dispatch_rules.SnapshotRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-disposition-protocol-rules-dispositionprotocolrules",
+      "tier": "unit",
+      "selectors": [
+        "test_disposition_protocol_rules.DispositionProtocolRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12753,6 +12769,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-installed-publication-rules-entryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication_rules.EntryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-publication-rules-presetrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication_rules.PresetRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-publication-rules-resultrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_publication_rules.ResultRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-reply-rules-authorityrules",
       "tier": "unit",
       "selectors": [
@@ -13054,6 +13097,33 @@
       "tier": "unit",
       "selectors": [
         "test_inventory_path_rules.InventoryPathRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-binding-rules-issuebindingrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_binding_rules.IssueBindingRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-disposition-protocol-dispositionprotocol",
+      "tier": "integration",
+      "selectors": [
+        "test_issue_disposition_protocol.DispositionProtocol.test_actual_bindings_checks_source_and_retained_owner_without_mutating_journal"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-prepare-rules-issuepreparerules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_prepare_rules.IssuePrepareRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13492,6 +13562,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-parallel-ci-rules-parallelcirules",
+      "tier": "unit",
+      "selectors": [
+        "test_parallel_ci_rules.ParallelCIRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-parallel-compat-rules-parallelcompatibilityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_parallel_compat_rules.ParallelCompatibilityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-pending-review-rules-pendingreviewrecoveryrules",
       "tier": "unit",
       "selectors": [
@@ -13573,6 +13661,15 @@
       "tier": "unit",
       "selectors": [
         "test_pr_alternatives_rules.SharedProcedure"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-preference-operation-rules-preferenceoperationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_preference_operation_rules.PreferenceOperationRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14316,6 +14413,24 @@
       "requires_engine": false
     },
     {
+      "id": "test-split-policy-rules-appliedcoveragerules",
+      "tier": "unit",
+      "selectors": [
+        "test_split_policy_rules.AppliedCoverageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-split-policy-rules-policyprojectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_split_policy_rules.PolicyProjectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-splitting-rules-commitrules",
       "tier": "unit",
       "selectors": [
@@ -14437,6 +14552,15 @@
       "tier": "unit",
       "selectors": [
         "test_stock_uncertainty_rules.UncertaintyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-terminal-preparation-rules-terminalpreparationrules",
+      "tier": "unit",
+      "selectors": [
+        "test_terminal_preparation_rules.TerminalPreparationRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
