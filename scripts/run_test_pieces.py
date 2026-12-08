@@ -274,12 +274,14 @@ def _environment(root, work, piece, engine, run_id):
     return environment
 
 
-def receipt_context(pieces, jobs=1, *, root=ROOT, engine=None, run_id):
+def receipt_context(pieces, jobs=1, *, root=ROOT, engine=None, run_id, fail_fast=False):
     """Return current reusable bindings, without private paths or secret values.
 
     The engine binding identifies executable bytes; it does not verify provenance.
     Callers must retain the explicit run_id and compare all returned fields.
     """
+    if type(fail_fast) is not bool:
+        raise ValueError('fail_fast must be a boolean')
     root = Path(root).resolve()
     engine = Path(engine).resolve() if engine else None
     if engine and (not engine.is_file() or not os.access(engine, os.X_OK)):
@@ -290,7 +292,7 @@ def receipt_context(pieces, jobs=1, *, root=ROOT, engine=None, run_id):
     return {'schema_version': 1, 'run_id': run_id, 'source': source_identity(root),
             'python': {'executable': sys.executable, 'version': sys.version},
             'engine': {'path': str(engine), 'sha256': _digest(engine.read_bytes())} if engine else None,
-            'configuration': {'jobs': jobs, 'root': str(root),
+            'configuration': {'jobs': jobs, 'fail_fast': fail_fast, 'root': str(root),
                 'plan_sha256': _digest(json.dumps(pieces, sort_keys=True).encode()),
                 'environment_sha256': _digest(json.dumps(_base_environment(root, run_id), sort_keys=True).encode()),
                 'git_defaults_sha256': _digest(GIT_DEFAULTS.encode()),
@@ -476,7 +478,7 @@ def _stop(process):
         process.wait(timeout=1)
 
 
-def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
+def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None, fail_fast=False):
     """Execute a trusted validated plan; skips, incomplete suites and timeouts fail."""
     if not sys.platform.startswith('linux') or not hasattr(os, 'WNOWAIT'):
         raise ValueError('safe process-group ownership requires Linux waitid WNOWAIT')
@@ -485,9 +487,16 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
     root = Path(root).resolve()
     engine = Path(engine).resolve() if engine else None
     run_id = run_id or uuid.uuid4().hex
-    context = receipt_context(pieces, jobs, root=root, engine=engine, run_id=run_id)
+    context = receipt_context(pieces, jobs, root=root, engine=engine, run_id=run_id, fail_fast=fail_fast)
     started = time.monotonic()
     results, pending, active = {}, list(pieces), []
+
+    def stop_pending(piece):
+        if fail_fast and pending:
+            print('Failed test piece ' + piece['id'] + '; not starting ' + str(len(pending))
+                  + ' remaining pieces.', file=sys.stderr, flush=True)
+            pending.clear()
+
     with tempfile.TemporaryDirectory(prefix='cf-piece-run-') as temporary:
         base = Path(temporary)
         try:
@@ -516,6 +525,7 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
                             'tests': [], 'errors': [{'error': str(error)}],
                             'environment_sha256': _digest(json.dumps(environment, sort_keys=True).encode()),
                             'stdout': '', 'stderr': ''}
+                        stop_pending(piece)
                         continue
                     active.append({'piece': piece, 'process': process, 'started': time.monotonic(),
                                    'report': report, 'stdout': stdout, 'stderr': stderr,
@@ -566,6 +576,8 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
                         'environment_sha256': item['environment_sha256'],
                         'stdout': _read_log(item['stdout']), 'stderr': _read_log(item['stderr'])}
                     active.remove(item)
+                    if not passed:
+                        stop_pending(piece)
                 if active:
                     time.sleep(0.01)
         finally:
@@ -581,7 +593,7 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
             if cleanup_error:
                 raise cleanup_error
     try:
-        after = receipt_context(pieces, jobs, root=root, engine=engine, run_id=run_id)
+        after = receipt_context(pieces, jobs, root=root, engine=engine, run_id=run_id, fail_fast=fail_fast)
     except (OSError, ValueError):
         after = None
     try:
@@ -595,7 +607,8 @@ def run_pieces(pieces, jobs=1, *, root=ROOT, engine=None, run_id=None):
     return {**context, 'context_unchanged': context == after,
             'source_unchanged': source_unchanged, 'engine_unchanged': engine_unchanged,
             'duplicate_test_ids': duplicates, 'duration_seconds': time.monotonic() - started,
-            'pieces': [results[piece['id']] for piece in pieces],
+            # Unstarted pieces have no evidence and cannot satisfy coverage checks.
+            'pieces': [results[piece['id']] for piece in pieces if piece['id'] in results],
             'outcome': 'passed' if context == after and not duplicates and all(
                 result['outcome'] == 'passed' for result in results.values()) else 'failed'}
 
@@ -612,6 +625,8 @@ def main(argv=None):
     parser.add_argument('--report', type=Path, required=True, help='new JSON file outside the source checkout')
     parser.add_argument('--engine', type=Path)
     parser.add_argument('--run-id')
+    parser.add_argument('--fail-fast', action='store_true',
+                        help='stop launching pieces after a failure; finish and clean up active pieces')
     args = parser.parse_args(argv)
     try:
         if args.report.resolve().is_relative_to(ROOT.resolve()):
@@ -622,7 +637,8 @@ def main(argv=None):
         if (not isinstance(plan, dict) or set(plan) != {'schema_version', 'pieces'}
                 or type(plan['schema_version']) is not int or plan['schema_version'] != 1):
             raise ValueError('unsupported plan')
-        result = run_pieces(plan['pieces'], args.jobs, engine=args.engine, run_id=args.run_id)
+        result = run_pieces(plan['pieces'], args.jobs, engine=args.engine, run_id=args.run_id,
+                            fail_fast=args.fail_fast)
         descriptor = os.open(args.report, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, 'w') as report:
             os.fchmod(report.fileno(), 0o600)

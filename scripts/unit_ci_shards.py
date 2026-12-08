@@ -19,6 +19,7 @@ from scripts import test_piece_summary as summary
 
 COUNT = 4
 WORKERS = 1
+FAIL_FAST = True
 DIAGNOSTIC = 'test_public_entry_ci_runtime.CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition'
 ASSIGNMENT = 'cf-unit-ci-shard-v1'
 AGGREGATE = 'cf-unit-shard-outcomes-v1'
@@ -274,7 +275,7 @@ def plan(args):
     require(sys.version_info[:2] == tuple(map(int, args.python.split('.'))), 'actual Python minor differs')
     selected = partition(pieces)[args.shard]
     item = assignment(pieces, args.shard, args.python, args.run, args.attempt, source, sha)
-    context = runner.receipt_context(selected, WORKERS, root=ROOT, run_id=item['run_id'])
+    context = runner.receipt_context(selected, WORKERS, root=ROOT, run_id=item['run_id'], fail_fast=FAIL_FAST)
     write(args.plan, {'schema_version': 1, 'pieces': selected})
     write(args.private, {'assignment': item, 'context': context,
         'expected_tests': sorted(expected_tests(selected, index))})

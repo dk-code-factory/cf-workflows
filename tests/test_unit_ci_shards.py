@@ -138,6 +138,7 @@ class UnitCIShards(unittest.TestCase):
     def test_required_checks_use_independent_complete_four_shard_jobs(self):
         from scripts import unit_ci_shards as unit
         self.assertEqual(unit.WORKERS, 1)
+        self.assertIs(unit.FAIL_FAST, True)
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         for minor, suffix in [('3.11', '311'), ('3.13', '313')]:
             with self.subTest(python=minor):
@@ -153,6 +154,7 @@ class UnitCIShards(unittest.TestCase):
                 run = next(s['run'] for s in shard['steps'] if s.get('name') == 'Unit tests')
                 self.assertIn('scripts/run_test_pieces.py', run)
                 self.assertIn('--jobs 1', run)
+                self.assertIn('--fail-fast', run)
                 self.assertNotIn('--jobs 2', run)
                 self.assertEqual(shard['timeout-minutes'], 30)
                 self.assertNotIn('--engine', run)
@@ -288,6 +290,8 @@ class UnitCIShards(unittest.TestCase):
             raw = json.loads((outputs / 'unit-piece-report.json').read_text())
             self.assertEqual(private['context']['configuration']['jobs'], 1)
             self.assertEqual(raw['configuration']['jobs'], 1)
+            self.assertIs(private['context']['configuration']['fail_fast'], True)
+            self.assertIs(raw['configuration']['fail_fast'], True)
             retained = os.environ.get('CF_UNIT_SHARD_PIPELINE_EVIDENCE')
             if retained:
                 destination = Path(retained); destination.mkdir(mode=0o700)
