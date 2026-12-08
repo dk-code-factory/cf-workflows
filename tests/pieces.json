@@ -3596,7 +3596,6 @@
       "id": "release-gate-release-assets-2",
       "tier": "integration",
       "selectors": [
-        "test_release_gate.ReleaseAssets.test_source_only_numbered_release_rejects_before_writing",
         "test_release_gate.ReleaseAssets.test_verified_zip_and_report_join_source_assets_and_checksums"
       ],
       "timeout_seconds": 30,
@@ -3606,9 +3605,8 @@
       "id": "release-gate-functional-assets",
       "tier": "integration",
       "selectors": [
-        "test_release_gate.ReleaseAssets.test_functional_mode_rejects_unqualified_shipped_package_before_writing",
         "test_release_gate.ReleaseAssets.test_functional_mode_qualifies_the_shipped_runtime_closure",
-        "test_release_gate.ReleaseAssets.test_functional_mode_rejects_source_changes_before_writing_assets"
+        "test_release_gate.ReleaseAssets.test_functional_mode_rejects_unqualified_shipped_package_before_writing"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -4916,8 +4914,7 @@
       "id": "address-image-claude-terminal-binding",
       "tier": "integration",
       "selectors": [
-        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_generated_claude_preserves_original_method_origins_and_default_host",
-        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_inherited_terminal_protocol_refuses_partial_or_changed_binding"
+        "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5025,7 +5022,8 @@
       "id": "issue-original-journal",
       "tier": "integration",
       "selectors": [
-        "test_issue_original_journal.OriginalJournal"
+        "test_issue_original_journal.OriginalJournal",
+        "test_issue_original_journal.ReplyContractSource"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5801,8 +5799,7 @@
       "id": "unit-test-installed-workflow-wait-workflowwait-batch-1",
       "tier": "integration",
       "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_cancelled_changed_wait_preserves_original_for_later_lookup",
-        "test_installed_workflow_wait.WorkflowWait.test_changed_end_or_cancellation_does_not_receive_another_wait"
+        "test_installed_workflow_wait.WorkflowWait.test_cancelled_changed_wait_preserves_original_for_later_lookup"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5811,38 +5808,7 @@
       "id": "unit-test-installed-workflow-wait-workflowwait-batch-2",
       "tier": "integration",
       "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_consumed_gate_history_does_not_end_active_wait",
         "test_installed_workflow_wait.WorkflowWait.test_failed_wait_preserves_original_attempt_for_lookup_without_new_start"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-installed-workflow-wait-workflowwait-batch-3",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_historical_bridge_without_wait_preserves_status_observation",
-        "test_installed_workflow_wait.WorkflowWait.test_intermediate_changes_wait_until_terminal_then_read_result_independently"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-installed-workflow-wait-workflowwait-batch-4",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_later_foreign_status_or_gate_refuses_before_result",
-        "test_installed_workflow_wait.WorkflowWait.test_pending_input_returns_promptly_and_keeps_final_result_and_gate_checks"
-      ],
-      "timeout_seconds": 30,
-      "requires_engine": false
-    },
-    {
-      "id": "unit-test-installed-workflow-wait-workflowwait-batch-5",
-      "tier": "integration",
-      "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_quiescent_root_does_not_wait_for_another_change",
-        "test_installed_workflow_wait.WorkflowWait.test_terminal_wait_does_not_replace_independent_result_validation"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5851,8 +5817,7 @@
       "id": "unit-test-installed-workflow-wait-workflowwait-batch-6",
       "tier": "integration",
       "selectors": [
-        "test_installed_workflow_wait.WorkflowWait.test_unchanged_wait_expires_at_same_original_end_without_result_or_restart",
-        "test_installed_workflow_wait.WorkflowWait.test_wait_observation_cannot_replace_the_original_identity_or_run"
+        "test_installed_workflow_wait.WorkflowWait.test_unchanged_wait_expires_at_same_original_end_without_result_or_restart"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -5871,8 +5836,6 @@
       "tier": "integration",
       "selectors": [
         "test_installed_workflow_initial_observation.FirstObservation.test_absent_reconciliation_stays_uncertain_without_second_start_or_status",
-        "test_installed_workflow_initial_observation.FirstObservation.test_both_observation_overrides_preserve_once_checks_and_refusals",
-        "test_installed_workflow_initial_observation.FirstObservation.test_first_status_or_final_gate_identity_refusal_never_becomes_pending",
         "test_installed_workflow_initial_observation.FirstObservation.test_lost_admission_ack_preserves_attempted_original_and_lookup_never_starts",
         "test_installed_workflow_initial_observation.FirstObservation.test_new_root_and_discarded_response_lookup_return_pending_for_same_original"
       ],
@@ -5884,10 +5847,8 @@
       "tier": "integration",
       "selectors": [
         "test_installed_workflow_initial_observation.FirstObservation.test_once_cancellation_propagates_and_leaves_one_original_attempt",
-        "test_installed_workflow_initial_observation.FirstObservation.test_once_final_gate_identity_refuses_after_independent_result",
         "test_installed_workflow_initial_observation.FirstObservation.test_reconciled_pending_lookup_rejects_foreign_status_result_and_gate",
-        "test_installed_workflow_initial_observation.FirstObservation.test_reconciliation_cancellation_and_expired_end_never_become_pending",
-        "test_installed_workflow_initial_observation.FirstObservation.test_terminal_once_observation_still_reads_independent_result"
+        "test_installed_workflow_initial_observation.FirstObservation.test_reconciliation_cancellation_and_expired_end_never_become_pending"
       ],
       "timeout_seconds": 10,
       "requires_engine": false
@@ -11282,6 +11243,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-address-evidence-rules-addressevidencerules",
+      "tier": "unit",
+      "selectors": [
+        "test_address_evidence_rules.AddressEvidenceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-admission-transportrules",
       "tier": "unit",
       "selectors": [
@@ -11714,6 +11684,15 @@
       "requires_engine": false
     },
     {
+      "id": "test-claude-terminal-rules-claudeterminalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_claude_terminal_rules.ClaudeTerminalRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-cleanup-receipt-rules-receiptformatting",
       "tier": "unit",
       "selectors": [
@@ -12022,6 +12001,33 @@
       "requires_engine": false
     },
     {
+      "id": "test-engine-artifact-rules-identityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_engine_artifact_rules.IdentityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-engine-artifact-rules-lockrules",
+      "tier": "unit",
+      "selectors": [
+        "test_engine_artifact_rules.LockRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-engine-artifact-rules-recordrules",
+      "tier": "unit",
+      "selectors": [
+        "test_engine_artifact_rules.RecordRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-feedback-mixedthreadwiring",
       "tier": "integration",
       "selectors": [
@@ -12305,6 +12311,24 @@
       "tier": "unit",
       "selectors": [
         "test_initial_candidate_rules.InitialCandidateRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-initial-observation-rules-oncerules",
+      "tier": "unit",
+      "selectors": [
+        "test_initial_observation_rules.OnceRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-initial-observation-rules-overriderules",
+      "tier": "unit",
+      "selectors": [
+        "test_initial_observation_rules.OverrideRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -12796,6 +12820,42 @@
       "requires_engine": false
     },
     {
+      "id": "test-installed-recovery-rules-indexrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_recovery_rules.IndexRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-recovery-rules-manifestrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_recovery_rules.ManifestRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-recovery-rules-scoperules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_recovery_rules.ScopeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-installed-recovery-rules-sessionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_recovery_rules.SessionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-installed-reply-rules-authorityrules",
       "tier": "unit",
       "selectors": [
@@ -13120,10 +13180,55 @@
       "requires_engine": false
     },
     {
+      "id": "test-issue-disposition-rules-issuedispositionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_rules.IssueDispositionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-execution-rules-issueexecutionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_execution_rules.IssueExecutionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-journal-rules-issuejournalrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_journal_rules.IssueJournalRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-issue-prepare-rules-issuepreparerules",
       "tier": "unit",
       "selectors": [
         "test_issue_prepare_rules.IssuePrepareRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-recovery-rules-issuerecoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_recovery_rules.IssueRecoveryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-issue-snapshot-rules-issuesnapshotrules",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_snapshot_rules.IssueSnapshotRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -13630,6 +13735,78 @@
       "requires_engine": false
     },
     {
+      "id": "test-piece-runner-rules-cachecopyrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.CacheCopyRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-cacheselectionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.CacheSelectionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-coveragerules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.CoverageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-environmentrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.EnvironmentRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-planrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.PlanRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-processownershiprules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.ProcessOwnershipRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-sourceidentityrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.SourceIdentityRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-piece-runner-rules-workerreportrules",
+      "tier": "unit",
+      "selectors": [
+        "test_piece_runner_rules.WorkerReportRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-pr-alternatives-rules-planrules",
       "tier": "unit",
       "selectors": [
@@ -13963,10 +14140,55 @@
       "requires_engine": false
     },
     {
+      "id": "test-registry-capture-rules-registrycapturerules",
+      "tier": "unit",
+      "selectors": [
+        "test_registry_capture_rules.RegistryCaptureRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-registry-recovery-rules-registryrecoveryrules",
+      "tier": "unit",
+      "selectors": [
+        "test_registry_recovery_rules.RegistryRecoveryRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
       "id": "test-relative-prefix-rules-relativeprefixrules",
       "tier": "unit",
       "selectors": [
         "test_relative_prefix_rules.RelativePrefixRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-release-gate-rules-assemblyadmissionrules",
+      "tier": "unit",
+      "selectors": [
+        "test_release_gate_rules.AssemblyAdmissionRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-release-gate-rules-functionalcoveragerules",
+      "tier": "unit",
+      "selectors": [
+        "test_release_gate_rules.FunctionalCoverageRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-release-gate-rules-gaterules",
+      "tier": "unit",
+      "selectors": [
+        "test_release_gate_rules.GateRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false
@@ -14615,6 +14837,33 @@
       "tier": "unit",
       "selectors": [
         "test_workflow_epoch_rules.RetainedEvidence"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-workflow-wait-rules-bindingrules",
+      "tier": "unit",
+      "selectors": [
+        "test_workflow_wait_rules.BindingRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-workflow-wait-rules-bridgerules",
+      "tier": "unit",
+      "selectors": [
+        "test_workflow_wait_rules.BridgeRules"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "test-workflow-wait-rules-deadlinerules",
+      "tier": "unit",
+      "selectors": [
+        "test_workflow_wait_rules.DeadlineRules"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

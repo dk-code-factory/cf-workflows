@@ -39,7 +39,6 @@ WHERE = {'runs': ' WHERE id=? OR origin_id=?', 'attempts': ' WHERE run_id' + OWN
     'invocations': ' WHERE run_id' + OWNED}
 ORIGINAL_SHA256 = '58bb14d0ec60b89d5aba2160858dc9cfcca4c0e368c5839d9d40afe5266c53b4'
 
-
 class Collector(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix='address-collector-diagnostic-')
@@ -58,20 +57,6 @@ class Collector(unittest.TestCase):
         database.execute('CREATE TABLE scalar_rows (id INTEGER PRIMARY KEY, value BLOB)')
         database.executemany('INSERT INTO scalar_rows VALUES (?,?)', ((i, bytes([i % 256])) for i in range(count)))
         return database
-
-    def test_all_822_rows_and_joins(self):
-        # This identical expected-success method is run under the OLD fallback.
-        database = self.scalar(822)
-        capture = self.collector()
-        try:
-            rows = list(capture.query(database, 'SELECT id,value FROM scalar_rows ORDER BY id'))
-        except ValueError:
-            print('CAUSAL_ACTUAL_ROWS=' + str(capture.rows), flush=True)
-            raise
-        self.assertEqual(rows, [(i, bytes([i % 256])) for i in range(822)])
-        self.assertEqual(list(capture.query(database,
-            'SELECT a.id,b.id FROM scalar_rows a JOIN scalar_rows b ON b.id=a.id+1 WHERE a.id=511')), [(511, 512)])
-        self.assertEqual(capture.rows, 823)
 
     def engine(self, change=None):
         """Create schema-shaped SCRIPTED rows; no genuine engine record is claimed."""
@@ -144,34 +129,11 @@ class Collector(unittest.TestCase):
             else len(json.dumps(v, separators=(',', ':')).encode())
             for rows in expected.values() for row in rows for v in row)
         self.assertEqual(capture.bytes, raw_bytes)
-
-    def test_default_513_and_opt_in_1025_refuse_without_page_reset(self):
-        database = self.scalar(1025)
-        old = self.collector(original.Closure)
-        with self.assertRaisesRegex(ValueError, 'row limit'):
-            list(old.query(database, 'SELECT id FROM scalar_rows'))
-        self.assertEqual(old.rows, 513)
-        new = self.collector()
-        with self.assertRaisesRegex(ValueError, 'row limit'):
-            list(new.query(database, 'SELECT id FROM scalar_rows'))
-        self.assertEqual(new.rows, 1025)
-        self.assertEqual(new.page_sizes, [512, 512, 1])
-
-    def test_unknown_query_is_counted_and_cached_rows_cannot_be_mutated(self):
-        capture, target, _ = self.prepared()
-        database = self.load(capture, target)
-        before = capture.rows
-        self.assertEqual(len(list(capture.query(database, 'SELECT id FROM runs ORDER BY id DESC LIMIT 2'))), 2)
-        self.assertEqual(capture.rows, before + 2)
-        first = next(capture.query(database, 'SELECT * FROM runs'))
-        with self.assertRaises(TypeError):
-            first['snapshot'] = b'forged'
-        mutable = dict(first); mutable['snapshot'] = b'forged'
-        self.assertEqual(next(capture.query(database, 'SELECT * FROM runs'))['snapshot'], b'{"unchanged_snapshot":true}')
+        self.assertEqual([tuple(row) for row in capture.query(database,
+            'SELECT m.worker_id,w.id FROM messages m JOIN workers w ON w.id=m.worker_id ORDER BY m.id')],
+            [('workers-' + str(i), 'workers-' + str(i)) for i in range(3)])
         with self.assertRaises(sqlite3.DatabaseError):
             database.execute('CREATE TEMP TABLE runs(record)')
-        with self.assertRaises(ValueError):
-            list(capture.records(database, 'runs', ' WHERE id=?', (ROOT,)))
 
     def test_snapshot_inode_hash_mode_link_and_path_substitutions_refuse(self):
         for mutation in ('inode', 'hash', 'mode', 'link', 'foreign_path', 'live_path'):
@@ -201,15 +163,10 @@ class Collector(unittest.TestCase):
                     list(capture.query(self.connect(target), 'SELECT * FROM runs'))
 
     def test_schema_version_columns_view_shadow_foreign_join_and_cells_refuse(self):
+        # Field/type/ownership matrices use literal SQL read ports in rule tests.
+        # Keep actual SQLite view discovery and preexisting temporary shadow wiring.
         mutations = {
-            'version': lambda db: db.execute('PRAGMA user_version=13'),
-            'extra_column': lambda db: db.execute('ALTER TABLE runs ADD COLUMN extra'),
             'view': lambda db: (db.execute('ALTER TABLE workers RENAME TO old_workers'), db.execute('CREATE VIEW workers AS SELECT * FROM old_workers')),
-            'foreign_origin': lambda db: db.execute("UPDATE runs SET origin_id='foreign' WHERE rowid=2"),
-            'foreign_join': lambda db: db.execute("UPDATE messages SET worker_id='foreign' WHERE rowid=1"),
-            'oversized': lambda db: db.execute('UPDATE runs SET snapshot=? WHERE rowid=1', (b'x' * ((1 << 20) + 1),)),
-            'nonfinite': lambda db: db.execute('UPDATE runs SET generation=? WHERE rowid=1', (float('inf'),)),
-            'invalid_record': lambda db: db.execute("UPDATE runs SET record=x'6e6f742d6a736f6e' WHERE rowid=1"),
         }
         for name, mutate in mutations.items():
             with self.subTest(mutation=name):
@@ -226,9 +183,6 @@ class Collector(unittest.TestCase):
         return list(capture.records(database, 'runs', WHERE['runs'], (ROOT, ROOT)))
 
     def test_earlier_deadline_actual_locked_read_and_primary_failure_are_bounded(self):
-        expired = self.collector(seconds=-1)
-        with self.assertRaisesRegex(TimeoutError, 'closure deadline'):
-            list(expired.query(self.scalar(1), 'SELECT id FROM scalar_rows'))
         source, _ = self.engine()
         with closing(sqlite3.connect(source, timeout=0)) as writer:
             writer.execute('BEGIN EXCLUSIVE')
@@ -262,10 +216,6 @@ class Collector(unittest.TestCase):
             self.assertIs(getattr(FixedAddressClosure, name), getattr(original.Closure, name))
         self.assertEqual((original.MAX_BYTES, original.MAX_BODY, original.MAX_FILES,
             original.MAX_NODES, original.MAX_DEPTH, original.MAX_ROWS), (8 << 20, 1 << 20, 128, 50000, 32, 512))
-        capture, target, _ = self.prepared()
-        capture.bytes = original.MAX_BYTES
-        with self.assertRaisesRegex(ValueError, 'byte/node/row limit'):
-            self.load(capture, target)
         first, first_path, _ = self.prepared(); self.load(first, first_path)
         second, second_path, _ = self.prepared(); self.load(second, second_path)
         self.assertIsNot(first._cache, second._cache)

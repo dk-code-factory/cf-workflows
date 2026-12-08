@@ -80,6 +80,13 @@ class RegistryCapture(CaptureCase):
             self.assertEqual(db.execute('SELECT head,run_id,job_id,attempt,logs_sha256 FROM observations').fetchall(),
                 [(row['head'],row['run_id'],row['job_id'],row['attempt'],row['logs_sha256'])])
         self.assertEqual(observed['outcome'], 'failure'); self.assertFalse(observed['ready'])
+        # Keep one genuine malformed-schema path through the real backup/SQLite
+        # reader. Version, object, column and PK permutations run over literal ports.
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript('DROP TABLE reads; CREATE TABLE reads(repository TEXT NOT NULL,run_id TEXT NOT NULL,job_id TEXT NOT NULL,attempt INTEGER NOT NULL,wanted TEXT NOT NULL,recorded REAL NOT NULL,PRIMARY KEY(repository,job_id,attempt,run_id,wanted))')
+            db.commit()
+        with self.assertRaisesRegex(ValueError, 'CI registry schema'):
+            self.collect()
 
     def test_empty_success_and_exception_are_real_empty_stores_not_missing(self):
         self.observe()
@@ -125,17 +132,6 @@ class RegistryCapture(CaptureCase):
 
 
 class RegistryRefusal(CaptureCase):
-    def test_exact_schema_version_columns_objects_and_PK_order_refuse(self):
-        self.observe()
-        original = self.path.read_bytes()
-        for sql in ('PRAGMA user_version=1','DROP TABLE reads','ALTER TABLE reads ADD COLUMN extra TEXT',
-                    'CREATE VIEW foreign_view AS SELECT * FROM reads','CREATE INDEX foreign_index ON reads(repository)',
-                    'DROP TABLE reads; CREATE TABLE reads(repository TEXT NOT NULL,run_id TEXT NOT NULL,job_id TEXT NOT NULL,attempt INTEGER NOT NULL,wanted TEXT NOT NULL,recorded REAL NOT NULL,PRIMARY KEY(repository,job_id,attempt,run_id,wanted))'):
-            self.path.write_bytes(original)
-            with closing(sqlite3.connect(self.path)) as db:
-                db.executescript(sql);db.commit()
-            with self.subTest(sql=sql), self.assertRaisesRegex(ValueError,'CI registry schema'):
-                self.collect()
 
     def test_every_recognized_sidecar_and_main_require_owned_private_regular_files(self):
         self.observe()
@@ -225,17 +221,6 @@ class RegistryRefusal(CaptureCase):
         # The held directory, rather than the temporary pathname substitute, feeds SQLite.
         self.assertEqual(copied,[])
 
-    def test_incomplete_WAL_companions_refuse_before_backup_without_creation(self):
-        self.observe()
-        for suffix in ('-wal','-shm','-journal'):
-            sidecar=Path(str(self.path)+suffix);sidecar.write_bytes(b'');sidecar.chmod(0o600)
-            closure=Closure(self.base,self.namespace,self.base / ('incomplete'+suffix),time.monotonic()+1.5)
-            before={path.name:path.read_bytes() for path in self.path.parent.iterdir()}
-            with patch.object(closure,'backup',side_effect=AssertionError('must refuse before SQLite')):
-                with self.assertRaisesRegex(ValueError,'CI registry incomplete WAL companions'):
-                    closure.ci_registry()
-            self.assertEqual(before,{path.name:path.read_bytes() for path in self.path.parent.iterdir()})
-            sidecar.unlink()
 
     def test_foreign_owner_and_registry_directory_links_refuse_before_SQLite(self):
         self.observe();info=self.path.stat();original=os.fstat
@@ -259,29 +244,13 @@ class RegistryRefusal(CaptureCase):
             with self.assertRaisesRegex(TimeoutError,'read-only SQLite backup deadline'):
                 closure.backup(self.path,'bounded.sqlite',immutable=True)
 
-    def test_genuine_registry_main_aggregate_bytes_refuse_without_backup(self):
-        self.observe()
-        value=registry.Registry(self.root)
-        for n in range(10):
-            value.mark_read('github.com/fixture/one-leaf',str(1000+n),'802',1,'x'*900000)
-        value.close()
-        self.assertGreater(self.path.stat().st_size,8*1024*1024)
-        closure=Closure(self.base,self.namespace,self.base/'main-byte-bound',time.monotonic()+1.5)
-        with patch.object(closure,'backup',side_effect=AssertionError('must refuse before backup')):
-            with self.assertRaisesRegex(ValueError,'CI registry main byte limit'):closure.ci_registry()
 
     def test_oversized_cells_rows_and_expired_original_deadline_refuse(self):
         self.observe()
-        original=self.path.read_bytes()
         value=registry.Registry(self.root)
         value.mark_read('github.com/fixture/one-leaf','702','802',1,'x'*(1048576+1));value.close()
         with self.assertRaisesRegex(ValueError,'oversized CI registry cell'):self.collect()
-        self.path.write_bytes(original);self.path.chmod(0o600)
-        value=registry.Registry(self.root)
-        for n in range(513):value.mark_read('github.com/fixture/one-leaf',str(1000+n),'802',1,'witness')
-        value.close()
-        with self.assertRaisesRegex(ValueError,'closure byte/node/row limit'):self.collect()
-        with self.assertRaisesRegex(TimeoutError,'read-only SQLite backup deadline'):self.collect(seconds=-1)
+        # Row-count and deadline permutations execute directly in rule tests.
 
 
 class RegistryOrdering(WitnessFixture):

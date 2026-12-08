@@ -76,7 +76,7 @@
     {
       "module": "test_address_phase_evidence_collector",
       "original_integration_tests": 8,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_admission",
@@ -182,12 +182,12 @@
     {
       "module": "test_ci_registry_recovery",
       "original_integration_tests": 11,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_runtime_registry_capture",
       "original_integration_tests": 16,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_ci_skills",
@@ -366,7 +366,7 @@
     {
       "module": "test_engine_artifacts",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_feedback",
@@ -509,7 +509,7 @@
     {
       "module": "test_installed_helper_reuse",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_main_adapter",
@@ -575,7 +575,7 @@
     {
       "module": "test_installed_recovery",
       "original_integration_tests": 15,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_repository_drafting",
@@ -655,12 +655,12 @@
     {
       "module": "test_installed_workflow_initial_observation",
       "original_integration_tests": 10,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_workflow_wait",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_installed_workflows",
@@ -685,7 +685,7 @@
     {
       "module": "test_issue_alternatives_execution",
       "original_integration_tests": 13,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_alternatives_prepare",
@@ -695,12 +695,12 @@
     {
       "module": "test_issue_alternatives_recovery",
       "original_integration_tests": 6,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_alternatives_snapshot",
       "original_integration_tests": 4,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_component_recipe",
@@ -710,7 +710,7 @@
     {
       "module": "test_issue_disposition",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_disposition_protocol",
@@ -756,7 +756,7 @@
     {
       "module": "test_issue_original_journal",
       "original_integration_tests": 9,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_issue_original_owner",
@@ -926,7 +926,8 @@
     {
       "module": "test_ordinary_continuation_hold",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed",
+      "retained_reason": "Two representative boundaries use the authored original continuation callsite, actual rejected-report/claim journal and historical no-capsule adapter. They check source wiring and absence of persisted/native effects, with no field-validation matrix or engine execution."
     },
     {
       "module": "test_ordinary_continuation_worker",
@@ -1093,7 +1094,7 @@
     {
       "module": "test_public_entry_address_image_claude_terminal_binding",
       "original_integration_tests": 2,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_public_entry_address_phase_capture",
@@ -1191,7 +1192,7 @@
     {
       "module": "test_release_gate",
       "original_integration_tests": 18,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_reply_witness_schedule",
@@ -1515,7 +1516,7 @@
     {
       "module": "test_test_piece_runner",
       "original_integration_tests": 39,
-      "status": "pending"
+      "status": "reviewed"
     },
     {
       "module": "test_test_tier_split",

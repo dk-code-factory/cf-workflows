@@ -88,23 +88,13 @@ class IssueSnapshot(unittest.TestCase):
             preparation.validate_request(REQUEST)
 
     def test_closed_issue_shape_paths_and_authority_refuse_before_snapshot(self):
-        cases = [None, [], {}, {**REQUEST, 'pr': 'https://github.com/owner/repo/pull/17'},
-            {**REQUEST, 'repository': 'GitHub.com/owner/repo'}, {**REQUEST, 'repository': 'github.com/owner/repo/extra'},
-            {**REQUEST, 'repository': 1}, {**REQUEST, 'instructions': ''}, {**REQUEST, 'instructions': 'x\0'},
-            {**REQUEST, 'instructions': 'x' * (65536 + 1)}, {**REQUEST, 'logical_run': '../other'},
-            {**REQUEST, 'logical_run': True}, {**REQUEST, 'logical_run': 'a' * 129},
-            {**REQUEST, 'authorizations': []}, {**REQUEST, 'authorizations': {'post_findings': {}}},
-            {**REQUEST, 'continuations': []}, {**REQUEST, 'maintain_other': {}}, {**REQUEST, 'target': 'a' * 40},
-            {**REQUEST, 'validator': 'arbitrary'}, {**REQUEST, 'workflow': 'workflows/main.yml'}]
-        for index, value in enumerate(cases):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                self.call(payload={'request': self.stage(value)}, key='invalid-' + str(index))
-        reference = self.stage(REQUEST)
-        for value in ('../outside.json', '/tmp/request.json', 'requests/short.json'):
-            with self.subTest(path=value), self.assertRaises(ValueError):
-                self.call(payload={'request': value}, key='path-' + value)
+        # Keep real staged-byte rejection and path confinement. Shape and
+        # authority permutations run directly in test_issue_snapshot_rules.
         with self.assertRaises(ValueError):
-            self.call(payload={'request': reference, 'validator': 'caller'})
+            self.call(payload={'request': self.stage(None)}, key='invalid-shape')
+        with self.assertRaises(ValueError):
+            self.call(payload={'request': '../outside.json'}, key='outside-path')
+        reference = self.stage(REQUEST)
         wrong = self.state / ('requests/' + 'b' * 64 + '.json')
         wrong.write_bytes(b'{}')
         with self.assertRaisesRegex(ValueError, 'content name'):

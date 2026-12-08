@@ -401,9 +401,6 @@ class InstalledRecovery(unittest.TestCase):
         database = self.retained / 'semantic/sessions.sqlite3'
         receipt = next((self.retained / 'packages').glob('*.json'))
         package_root = self.retained / 'packages' / receipt.stem
-        def sql(statement):
-            with sqlite3.connect(database) as connection:
-                connection.execute(statement)
         def script(statement):
             with sqlite3.connect(database) as connection:
                 connection.executescript(statement)
@@ -412,21 +409,15 @@ class InstalledRecovery(unittest.TestCase):
             change(value)
             path.write_text(json.dumps(value))
         mutations = {
-            'unsupported_version': lambda: sql('PRAGMA user_version=2'),
             'weaker_schema': lambda: script('ALTER TABLE session_slots RENAME TO old_slots; '
                 'CREATE TABLE session_slots (sequence INTEGER PRIMARY KEY, correlation TEXT NOT NULL, content TEXT NOT NULL); '
                 'INSERT INTO session_slots SELECT * FROM old_slots; DROP TABLE old_slots;'),
-            'foreign_table': lambda: sql('CREATE TABLE foreign_state(value TEXT)'),
-            'foreign_trigger': lambda: sql('CREATE TRIGGER bad AFTER INSERT ON session_slots BEGIN SELECT 1; END'),
-            'invalid_slot': lambda: sql("UPDATE session_slots SET content='{}'"),
-            'wrong_sequence': lambda: sql('UPDATE session_slots SET sequence=4'),
             'wrong_scope': lambda: edit(self.retained / 'outer-request.json', lambda v: v['scope'].update(request_digest='f'*64)),
             'unsupported_receipt': lambda: edit(receipt, lambda v: v.update(schema_version=True)),
             'foreign_package': lambda: edit(receipt, lambda v: v['identity'].update(name='foreign')),
             'malicious_package_path': lambda: ((package_root / '..\\escape').write_text('malicious'),
                                                 dk_pr_fix.write_closure(package_root)),
             'foreign_closure': lambda: edit(package_root / 'closure.json', lambda v: v.update(suite='foreign')),
-            'foreign_derived_location': lambda: sql("UPDATE session_slots SET content=replace(content, '" + str(self.home) + "', '/foreign')"),
             'malicious_workflow': lambda: edit(receipt, lambda v: v['identity'].update(workflow='../../foreign')),
             'foreign_package_file': lambda: (package_root / 'foreign').write_text('foreign'),
             'changed_package_bytes': lambda: (package_root / 'host/main.py').write_text('changed'),
@@ -512,15 +503,6 @@ class InstalledRecovery(unittest.TestCase):
             recovery.restore(self.backup, target)
         self.assertFalse(target.exists())
         (self.backup / 'state' / package_name).write_bytes(original)
-        manifest_path = self.backup / 'manifest.json'
-        manifest = json.loads(manifest_path.read_bytes())
-        for modes in ({'../../escape': 0o700}, {next(iter(manifest['directories'])): 0o4700}):
-            with self.subTest(modes=modes):
-                changed = {**manifest, 'directories': modes}
-                manifest_path.write_text(json.dumps(changed))
-                with self.assertRaises(recovery.RecoveryError):
-                    recovery.restore(self.backup, target)
-                self.assertFalse(target.exists())
         self.assertEqual(self.engine.calls, before)
 
 
