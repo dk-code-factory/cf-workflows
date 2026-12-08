@@ -196,6 +196,24 @@ class UnitCIShards(unittest.TestCase):
             else: pieces[0]['tier'] = 'component'
             with self.subTest(injury=injury), self.assertRaises(ValueError): unit.partition(pieces)
 
+    def test_expected_tests_matches_dotted_boundaries_and_concrete_inherited_ids(self):
+        from scripts import unit_ci_shards as unit
+        index = {'test_finite.Case.test_one', 'test_finite.Case.test_one_more',
+            'test_finite.CaseExtra.test_one', 'test_finite.Case.test_two',
+            'nested.test_finite.Child.test_inherited', 'nested.test_finite.ChildExtra.test_inherited'}
+        for selectors in (['tests.test_finite.Case'], ['test_finite.Case.test_one'],
+                          ['tests.nested.test_finite.Child'], ['test_missing.Case'],
+                          ['tests.test_finite.Case', 'test_finite.Case.test_one',
+                           'nested.test_finite.Child.test_inherited']):
+            with self.subTest(selectors=selectors):
+                expected = {test for test in index for selector in selectors
+                    if test == selector.removeprefix('tests.') or
+                    test.startswith(selector.removeprefix('tests.') + '.')}
+                self.assertEqual(unit.expected_tests([{'selectors': selectors}], index), expected)
+                self.assertEqual(unit.expected_tests([{'selectors': selectors}], dict.fromkeys(index)), expected)
+        self.assertEqual(unit.expected_tests([], index), set())
+        self.assertEqual(unit.expected_tests([{'selectors': ['test_finite.Case']}], set()), set())
+
     def test_budget_partition_is_deterministic_complete_and_balances_large_pieces(self):
         from scripts import unit_ci_shards as unit
         pieces = self.pieces(12)

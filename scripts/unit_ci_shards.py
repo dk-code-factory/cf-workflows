@@ -181,11 +181,17 @@ def assignment(pieces, shard, minor, run, attempt, source, catalog_sha256):
 
 
 def expected_tests(pieces, index):
+    selectors = {selector.removeprefix('tests.') for piece in pieces for selector in piece['selectors']}
+    # Test IDs have finitely many dotted ancestors. Look those up instead of
+    # scanning the full source inventory once for every selected class/method.
     result = set()
-    for piece in pieces:
-        for selector in piece['selectors']:
-            selector = selector.removeprefix('tests.')
-            result.update(test for test in index if test == selector or test.startswith(selector + '.'))
+    for test in index:
+        candidate = test
+        while candidate:
+            if candidate in selectors:
+                result.add(test)
+                break
+            candidate = candidate.rpartition('.')[0]
     return result
 
 
@@ -247,8 +253,7 @@ def verify_union(receipts, pieces, tests, minor, run, attempt, source, catalog_s
             public.get('source') == source and public.get('run_id') == expected['run_id'] and
             type(public.get('python')) is dict and public['python'].get('version', '').startswith(minor + '.'),
             'unit shard source, context, assignment, plan or result differs')
-        shard_tests = {test for test in tests if any(test == selector.removeprefix('tests.') or
-            test.startswith(selector.removeprefix('tests.') + '.') for piece in parts[shard] for selector in piece['selectors'])}
+        shard_tests = expected_tests(parts[shard], tests)
         check_piece_results(public, parts[shard], shard_tests)
         versions.add(public['python']['version'])
         all_ids.extend(test['id'].removeprefix('tests.') for piece in public['pieces'] for test in piece['tests'])
