@@ -25,9 +25,10 @@ class ParallelCI(unittest.TestCase):
         self.assertEqual(self.steps['Package check']['run'], 'python3 -B -m cf_workflows.package')
         self.assertEqual(self.steps['Acceptance matrix']['run'],
                          'python3 -B scripts/check_acceptance.py')
-        self.assertEqual(self.steps['Plan unit pieces']['run'],
-                         'python3 -B scripts/test_piece_catalog.py --check')
+        self.assertNotIn('Plan unit pieces', self.steps)
         command = self.steps['Unit tests']['run']
+        self.assertLess(command.index('scripts/unit_ci_shards.py plan'),
+                        command.index('scripts/run_test_pieces.py'))
         self.assertIn('scripts/run_test_pieces.py', command)
         self.assertIn('--plan "$RUNNER_TEMP/unit-pieces.json" --jobs 1', command)
         self.assertIn('--run-id "$run_id"',

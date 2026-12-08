@@ -2442,8 +2442,8 @@
       "size": 108341
     },
     "tests/test_ci_test_tiers.py": {
-      "sha256": "695acd7a1332619e194137fa8dc4c06deb5c8a49c4b70bf0ab292046081871bc",
-      "size": 5602
+      "sha256": "1357e866fd3322f362474ae458f3f088e45a6605f9bcba8a47ec0a2dcdfbb548",
+      "size": 5514
     },
     "tests/test_ci_witness_schedule.py": {
       "sha256": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
@@ -3178,8 +3178,8 @@
       "size": 3726
     },
     "tests/test_parallel_ci.py": {
-      "sha256": "cb1ea51caefc8e3b16ffcab6e70a7e432348c7ace979949d118ea15b1d93acdd",
-      "size": 9641
+      "sha256": "c6bae9ef3e2409e9429343dd6258ba9c64782113b02197b63035179fc9bdd480",
+      "size": 9699
     },
     "tests/test_plan_admission_engine.py": {
       "sha256": "ab0ac0c630b9abbf755e22fbe96a5f0f287c6bb8d6d03a45cb00f3f88e9a9baa",
@@ -3538,8 +3538,8 @@
       "size": 69146
     },
     "tests/test_unit_ci_shards.py": {
-      "sha256": "57760b7d83ee0b8df8f00bba75244e040768e4f088063adcb61f98897b49bcb4",
-      "size": 24431
+      "sha256": "7b45266fcf36ed19e484336a6754f5fd9428dade3f168def52f474d7a7f0b1a0",
+      "size": 25220
     },
     "tests/test_validator_binding.py": {
       "sha256": "e36e4aa631d2e6d64270816c78e14b274e1f48548dae46231a3f98c9aa342868",

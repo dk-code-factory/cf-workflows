@@ -284,6 +284,16 @@ class UnitCIShards(unittest.TestCase):
             command = command.replace('${{ github.run_attempt }}', '1')
             command += '\n' + next(x['run'] for x in job['steps'] if x.get('name') == 'Prepare public unit receipts').replace('python3', executable)
             shell = area / 'step.sh'; shell.write_text(command)
+            # The planner is the sole catalog gate in the actual CI shell. A
+            # missing test must stop it before any plan or worker is produced.
+            catalog_path = root / 'tests/pieces.json'
+            catalog_path.write_text(json.dumps({'schema_version': 1, 'pieces': pieces[:-1]}))
+            refused = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
+                cwd=root, env=env, capture_output=True, timeout=15)
+            self.assertNotEqual(refused.returncode, 0)
+            for name in ('unit-pieces.json', 'unit-shard-private.json', 'unit-piece-report.json'):
+                self.assertFalse((outputs / name).exists(), name)
+            catalog_path.write_text(json.dumps({'schema_version': 1, 'pieces': pieces}))
             result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=env, capture_output=True, timeout=15)
             private = json.loads((outputs / 'unit-shard-private.json').read_text())

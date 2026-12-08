@@ -46,7 +46,10 @@ The complete default unit selection is partitioned by placing the largest declar
 timeout budgets first on the least-loaded shard. Catalog order breaks equal-budget
 ties, and shard index breaks equal-load ties. The planner uses no saved timings
 and does not skip or split catalog pieces. Package validation and static acceptance validation run once
-per Python version on shard zero. Plans and raw reports remain under
+per Python version on shard zero. The shard planner validates the complete
+catalog against a fresh source index before writing its plan; shards do not run
+a separate duplicate catalog check. Invalid coverage stops the shell before the
+test runner starts. Plans and raw reports remain under
 `RUNNER_TEMP`, outside the source checkout.
 
 The required `Unit tests (Python 3.11)` and `Unit tests (Python 3.13)` checks are
