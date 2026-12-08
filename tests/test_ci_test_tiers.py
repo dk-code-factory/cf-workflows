@@ -59,8 +59,9 @@ class CITestTiers(unittest.TestCase):
         self.assertIn('scripts/run_test_pieces.py', commands['Unit tests'])
         acceptance_steps = self.jobs['acceptance']['steps']
         acceptance_commands = {step.get('name'): step.get('run') for step in acceptance_steps}
-        self.assertIn('python3 -B scripts/check_acceptance.py --run --receipts',
-                      acceptance_commands['Run acceptance pieces and verify each row'])
+        self.assertIn('python3 -B scripts/check_acceptance.py --run',
+                      acceptance_commands['Verify each acceptance row from original unit results'])
+        self.assertEqual(self.jobs['acceptance']['needs'], ['unit_313'])
 
     def test_fast_fixture_contracts_precede_each_unit_shard(self):
         for suffix in ('311', '313'):
@@ -81,13 +82,13 @@ class CITestTiers(unittest.TestCase):
                     'tests.test_repository_drafting_current_source.CurrentRepositorySource'])
 
     def test_only_test_execution_jobs_install_test_dependencies(self):
-        for name in ('unit_311', 'unit_313', 'baselines'):
+        for name in ('unit_311', 'unit_313', 'baselines', 'acceptance'):
             with self.subTest(job=name):
                 steps = self.jobs[name]['steps']
                 setup = next(step for step in steps if step.get('uses', '').startswith('actions/setup-python@'))
                 self.assertEqual(set(setup['with']), {'python-version'})
                 self.assertFalse(any('pip install' in step.get('run', '') for step in steps))
-        for name in ('unit_shards_311', 'unit_shards_313', 'acceptance', 'engine'):
+        for name in ('unit_shards_311', 'unit_shards_313', 'engine'):
             with self.subTest(job=name):
                 steps = self.jobs[name]['steps']
                 self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')

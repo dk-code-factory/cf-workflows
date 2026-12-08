@@ -244,47 +244,32 @@ jobs:
 
   acceptance:
     name: Acceptance matrix (per-row tests)
+    needs: [unit_313]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements-test.txt
-      - name: Install test dependencies
-        run: python3 -m pip install -r requirements-test.txt
-      - name: Git identity for disposable test repositories
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
-      - name: Acceptance matrix
-        run: python3 -B scripts/check_acceptance.py
-      - name: Plan acceptance pieces
-        run: python3 -B scripts/plan_acceptance_pieces.py > "$RUNNER_TEMP/acceptance-pieces.json"
-      - name: Run acceptance pieces and verify each row
-        shell: bash
-        env:
-          CF_ACCEPTANCE_RUN_ID: acceptance-${{ github.run_id }}-${{ github.run_attempt }}
-          CF_ACCEPTANCE_JOBS: '4'
-        run: |
-          python3 -B scripts/run_test_pieces.py --plan "$RUNNER_TEMP/acceptance-pieces.json" --jobs "$CF_ACCEPTANCE_JOBS" --run-id "$CF_ACCEPTANCE_RUN_ID" --report "$RUNNER_TEMP/acceptance-piece-report.json"
-          python3 -B scripts/check_acceptance.py --run --receipts "$RUNNER_TEMP/acceptance-piece-report.json" --receipt-plan "$RUNNER_TEMP/acceptance-pieces.json" --run-id "$CF_ACCEPTANCE_RUN_ID" --jobs "$CF_ACCEPTANCE_JOBS"
-      - name: Prepare public acceptance receipts
-        if: ${{ always() }}
+          python-version: '3.13'
+      - name: Download verified unit receipts
+        uses: actions/download-artifact@v7
+        with:
+          name: unit-piece-receipts-py-3.13
+          path: ${{ runner.temp }}/unit-receipts
+      - name: Verify each acceptance row from original unit results
         run: >-
-          python3 -B scripts/test_piece_summary.py
-          --report "$RUNNER_TEMP/acceptance-piece-report.json"
-          --output "$RUNNER_TEMP/acceptance-piece-receipts.json"
+          python3 -B scripts/check_acceptance.py --run
+          --unit-receipts "$RUNNER_TEMP/unit-receipts/unit-piece-receipts.json"
+          --python-minor 3.13 --ci-run ${{ github.run_id }} --ci-attempt ${{ github.run_attempt }}
+          > "$RUNNER_TEMP/acceptance-piece-receipts.json"
       - name: Retain acceptance outcomes
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
-          name: acceptance-piece-receipts-py-3.12
+          name: acceptance-piece-receipts-py-3.13
           path: ${{ runner.temp }}/acceptance-piece-receipts.json
           if-no-files-found: error
 

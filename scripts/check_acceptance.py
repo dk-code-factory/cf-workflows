@@ -12,10 +12,14 @@ With --receipts, reuse per-test passes from the same explicit piece plan,
 invocation, source, interpreter and configuration. A partial receipt requires
 an explicit --missing-plan naming exactly the remaining test methods. Those
 pieces run through the isolated piece runner; complete E2E remains refused.
+With --unit-receipts, validate the original four CI shard contexts and exact
+per-test outcomes without reexecution. This path requires the current CI run,
+attempt and exact Python version; it does not fabricate a one-run receipt.
 Reuse requires a Git source context. External imports, dependencies and runtime
 data are outside the runner's tracked/nonignored-file source identity.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -190,6 +194,34 @@ def load_piece_plan(path):
     return plan['pieces']
 
 
+def unit_receipt_outcomes(ids, report, *, minor, run, attempt):
+    """Consume the original four shard contexts, without inventing a runner receipt."""
+    from scripts import test_piece_catalog as catalog, unit_ci_shards as unit
+
+    require = qualification.require
+    require(sys.version_info[:2] == tuple(map(int, minor.split('.'))),
+            'acceptance interpreter differs from unit Python minor')
+    document, index = catalog.load_with_index(ROOT / 'tests/pieces.json', root=ROOT)
+    pieces = catalog.select(document)['pieces']
+    source = unit.runner.source_identity(ROOT)
+    require(isinstance(source.get('commit'), str), 'unit acceptance requires a Git source context')
+    require(type(report) is dict and type(report.get('shards')) is list,
+            'original unit shard union required')
+    require(all(type(row) is dict and set(row) == {'assignment', 'outcomes'}
+                for row in report['shards']), 'closed original shard contexts required')
+    verified = unit.verify_union(
+        [(row['assignment'], row['outcomes']) for row in report['shards']],
+        pieces, unit.expected_tests(pieces, index), minor, run, attempt, source,
+        hashlib.sha256((ROOT / 'tests/pieces.json').read_bytes()).hexdigest())
+    require(verified == report, 'unit aggregate differs from its verified original shards')
+    require(all(row['outcomes']['python']['version'] == sys.version for row in verified['shards']),
+            'acceptance interpreter differs from original unit interpreter')
+    passed = {test['id'].removeprefix('tests.') for piece in verified['pieces'] for test in piece['tests']}
+    require(set(ids) <= passed, 'acceptance references missing from the passing unit union')
+    require(unit.runner.source_identity(ROOT) == source, 'source changed during acceptance')
+    return dict.fromkeys(ids, 'passed'), sorted(ids)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='also run every referenced test and report per row')
@@ -199,7 +231,18 @@ def main(argv=None):
     parser.add_argument('--run-id', help='current invocation ID, also supplied to the piece runner')
     parser.add_argument('--jobs', type=int, default=1, help='piece runner concurrency (default: 1)')
     parser.add_argument('--engine', type=Path, help='same explicit engine as the receipt producer')
+    parser.add_argument('--unit-receipts', type=Path, help='verified original unit-shard union; no test execution')
+    parser.add_argument('--python-minor', choices=('3.11', '3.13'))
+    parser.add_argument('--ci-run')
+    parser.add_argument('--ci-attempt')
     args = parser.parse_args(argv)
+    if args.unit_receipts:
+        if not (args.run and args.python_minor and args.ci_run and args.ci_attempt):
+            parser.error('--unit-receipts requires --run, --python-minor, --ci-run and --ci-attempt')
+        if any((args.receipts, args.receipt_plan, args.missing_plan, args.run_id, args.engine, args.jobs != 1)):
+            parser.error('unit receipts cannot be combined with piece receipt options')
+    elif args.python_minor or args.ci_run or args.ci_attempt:
+        parser.error('unit coordinates require --unit-receipts')
     if args.receipts:
         if not (args.run and args.receipt_plan and args.run_id):
             parser.error('--receipts requires --run, --receipt-plan and --run-id')
@@ -226,7 +269,11 @@ def main(argv=None):
                'native_rows': sorted(accepted['native_rows']),
                'live_acceptance': {name: sorted(rows) for name, rows in accepted['procedures'].items()}}
     if args.run:
-        if args.receipts:
+        if args.unit_receipts:
+            outcomes, reused = unit_receipt_outcomes(
+                cited, json.loads(args.unit_receipts.read_text()), minor=args.python_minor,
+                run=args.ci_run, attempt=args.ci_attempt)
+        elif args.receipts:
             outcomes, reused = run_with_receipt(
                 cited, json.loads(args.receipts.read_text()), load_piece_plan(args.receipt_plan),
                 run_id=args.run_id, jobs=args.jobs, engine=args.engine,
@@ -241,7 +288,7 @@ def main(argv=None):
         summary['run'] = {'tests': len(outcomes), 'failed': failed,
                           'owners': {owner: 'failed' if any(ref in failed for ref in refs) else 'passed'
                                      for owner, refs in owners.items()}}
-        if args.receipts:
+        if args.receipts or args.unit_receipts:
             summary['run']['reused'] = reused
         print(json.dumps(summary, indent=2))
         return 1 if failed else 0
