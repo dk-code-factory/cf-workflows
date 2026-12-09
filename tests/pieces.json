@@ -15584,6 +15584,150 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-public-codex-current-producer-stages-before-only-original-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_public_codex_current_producer_stages_before_only_original_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-public-claude-required-child-uses-original-current-profile",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_public_claude_required_child_uses_original_current_profile"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-lost-start-ack-reenters-only-original-lookup-without-semantic-restart",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_lost_start_ack_reenters_only_original_lookup_without_semantic_restart"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-missing-lookup-keeps-unknown-without-replacement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_missing_lookup_keeps_unknown_without_replacement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-partial-original-capsule-loss-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_partial_original_capsule_loss_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-missing-workflow-journal-does-not-rebuild-existing-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_missing_workflow_journal_does_not_rebuild_existing_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-foreign-configured-runtime-refuses-before-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_foreign_configured_runtime_refuses_before_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-foreign-full-plan-scope-refuses-before-configured-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_foreign_full_plan_scope_refuses_before_configured_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-expired-original-caller-refuses-before-journal-or-semantics",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_expired_original_caller_refuses_before_journal_or_semantics"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-wrong-original-result-root-cannot-be-public-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_wrong_original_result_root_cannot_be_public_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-admit-reentry-has-no-target-start-or-semantic-replacement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_admit_reentry_has_no_target_start_or_semantic_replacement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-ordinary-factory-and-other-entries-cannot-select-current-route",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_ordinary_factory_and_other_entries_cannot_select_current_route"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-full-owned-loss-restore-preserves-original-sql-capsule-and-lookup-only",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_full_owned_loss_restore_preserves_original_sql_capsule_and_lookup_only"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-missing-original-capsule-tree-retains-uncertainty-without-replacement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_missing_original_capsule_tree_retains_uncertainty_without_replacement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-foreign-capsule-reservation-is-refused-by-offline-audit",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_foreign_capsule_reservation_is_refused_by_offline_audit"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-public-archive-verification-does-not-open-absent-original-workspace-or-home",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_archive_verification_does_not_open_absent_original_workspace_or_home"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
