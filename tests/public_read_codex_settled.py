@@ -28,7 +28,7 @@ from tests.test_installed_dispatch_engine_runtime import snapshot
 
 ROOT = Path(__file__).parent / 'fixtures/public_read_codex_settled'
 MANIFEST = ROOT / 'manifest.json'
-MANIFEST_SHA256 = '3edf6302c937bce62e7d95fa48f4d9a959c1b589e17560de6e6f8490cc1f6ff1'
+MANIFEST_SHA256 = '721030b421eaaa42df631675683075462fa7b056187c6fe21f02c1f6fb54ec21'
 INGRESS = Path(__file__).parent / 'fixtures/current_ci_image/caller_deadline_ingress.py'
 COUNTS = {'workflows/helper.yml': 1, 'workflows/native.yml': 1, 'workflows/publication.yml': 2}
 BOUNDS = {'work_seconds':45, 'foreground_seconds':30, 'cleanup_seconds':15, 'piece_seconds':60}
@@ -105,8 +105,8 @@ def stage_terminal_project(destination):
     project = runtime_package.stage(destination)
     descriptor = project / 'plugin.yaml'
     text = descriptor.read_text()
-    require(text.count('engine-version: 0.2.15\n') == 1, 'original staged engine version differs')
-    text = text.replace('engine-version: 0.2.15\n', 'engine-version: ' + engine_binding()['engine_identity']['version'] + '\n')
+    require(text.count('engine-version: 0.2.20\n') == 1, 'original staged engine version differs')
+    text = text.replace('engine-version: 0.2.20\n', 'engine-version: ' + engine_binding()['engine_identity']['version'] + '\n')
     descriptor.write_text(text)
     record_path = project / runtime_package.MODULES / 'source-installation.json'
     record = admission.load_json(record_path.read_bytes()); record['descriptor'] = text

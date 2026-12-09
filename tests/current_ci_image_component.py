@@ -162,11 +162,11 @@ def current_engine():
 
 def stage_current_project(destination):
     # Only this newly owned fixture staging changes engine version. Developer
-    # bytes and the suite's shipped pin remain the historical source evidence.
+    # bytes and the suite's shipped development pin remain unchanged.
     project = fixture.stage(destination)
     descriptor = project / 'plugin.yaml'
     text = descriptor.read_text()
-    marker = 'engine-version: 0.2.15\n'
+    marker = 'engine-version: 0.2.20\n'
     image.require(text.count(marker) == 1, 'original staged engine version differs')
     text = text.replace(marker, 'engine-version: ' + engine_binding()['engine_identity']['version'] + '\n')
     descriptor.write_text(text)

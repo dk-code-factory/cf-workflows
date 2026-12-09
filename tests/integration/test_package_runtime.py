@@ -108,7 +108,7 @@ class PackageBuild(_offline.PackageBuild):
         self.assertEqual(summary['installed_dispatch_tests'], 4)
         self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
         self.assertEqual(summary['installed_prospective_tests'], 2)
-        self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
+        self.assertEqual(summary['installed_prospective_fixture_cases'], 42)
         self.assertEqual(summary['installed_session_tests'], 2)
         self.assertEqual(summary['installed_semantic_tests'], 3)
         self.assertEqual(summary['installed_configuration_tests'], 8)

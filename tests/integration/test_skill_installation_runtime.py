@@ -16,6 +16,16 @@ from test_semantic import Engine, Transport, verdict
 import test_skill_installation as _offline
 
 class Specialization(_offline.Specialization):
+    @staticmethod
+    def _skill_fixture_operations(selected, sibling):
+        operations = _offline.Specialization._skill_fixture_operations(selected, sibling)
+        limits = {'bindings': (125, 114), 'validate_checkpoint': (103, 92)}
+        for phase, (original, current) in limits.items():
+            calls = [item['call'] for item in operations if item.get('phase') == phase]
+            assert calls == list(range(1, original + 1)), 'original skill fixture calls differ'
+        return [item for item in operations if item.get('phase') not in limits
+                or item['call'] <= limits[item['phase']][1]]
+
     test_literal_skill_branch_and_empty_siblings_preserve_independent_verifier = None
     test_direct_prepare_without_selected_skills_still_verifies_source = None
     test_original_bytes_survive_source_removal_and_missing_retained_artifacts_block = None
@@ -102,12 +112,12 @@ class Specialization(_offline.Specialization):
                     negative['operations'] = [item for item in negative['operations']
                         if (item['uses'] == 'agent/run' and item['call'] == 1)
                         or (item['uses'] == 'action-v1' and item['call'] <= {
-                            'execute': 4, 'bindings': 31, 'validate_checkpoint': 23}[item['phase']])]
+                            'execute': 4, 'bindings': 27, 'validate_checkpoint': 19}[item['phase']])]
                     cases.append(negative)
                 claude = copy.deepcopy(case)
                 claude.update(name='claude-catalog-effort-rejected', runtime='claude-sdk',
                               operations=[], controls=[],
-                              expect={'error': 'Claude SDK native tasks do not support definition reasoning-effort',
+                              expect={'error': 'Claude reasoning-effort requires the pinned local Sonnet 4.6 high profile',
                                       'invocation-count': 0, 'sessions': 0})
                 claude['skill-profile'] = 'fixture-local-claude-skill-v1'
                 cases.append(claude)

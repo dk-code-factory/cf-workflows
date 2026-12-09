@@ -133,10 +133,10 @@
     "docs/onboard-native-total-loss-component.md": "46b0084be878ccaac2cc0d2c1573304eb8cd20d8217908deac9d10cd3e3bf2f6",
     "tests/fixtures/onboard_fresh/default-configuration.json": "0d02cdf2593a54ced9fbe841b05c051ee7d57632a902a1a83834289d31395250",
     "tests/fixtures/onboard_fresh/manifest.json": "4ff8b9afbe0de8bd0de8ae6021c6a21cb836278af6668fb19c9489c8338a9dad",
-    "tests/integration/test_installed_configuration_engine_runtime.py": "071c4927b555a21e3772555cee95b8b5feb17e7b2c422694565b4e2cc02a7bef",
+    "tests/integration/test_installed_configuration_engine_runtime.py": "2c238b434e430c6f1377a049b8879b060ab0d0e40a6d6ee01c3ada0fd493b655",
     "tests/integration/test_installed_onboard_engine_runtime.py": "9eaa577f913e9c8af61a5187744edbe5aa0f03ba2e23a6fa48e138feaddebb89",
     "tests/integration/test_installed_onboard_native_loss_engine_runtime.py": "8abf4ee2348d8cb00d2de522ee9d75916aca0f790a53702d6cbc9188e326b296",
-    "tests/integration/test_installed_session_engine_runtime.py": "96c25479770160054691bbd1a0d7125bb8cd6a270644a261716d3a361c9aa80f",
+    "tests/integration/test_installed_session_engine_runtime.py": "02619c86906e3de029ca9fdf3fa0bd262880eeb52400cacdcc09376cb90df06b",
     "tests/onboard_fresh_claude_component.py": "a7206475278e67c985751241903033a130e5bf123be52bda342bcb4175e3b622",
     "tests/onboard_fresh_component.py": "37ee8f75063cf736e380b160c0b0007795de1e167745dd6c4c7af46d8ba8c6bc",
     "tests/onboard_native_loss_component.py": "469e970c0cc4c0e895f28d864afe5434f14ce35d8e53289b459141461e463259",
@@ -144,7 +144,7 @@
     "tests/unit/test_installed_onboard_engine.py": "6ceaacb64ea68f6dbb0f819e9c0fe16e11293d22f53104070e4dc99a874bf598",
     "tests/unit/test_installed_onboard_native_loss_engine.py": "a7687853822be5ab447ae02fd8de6749be7cd422cd435f1b4349db161d9c3aa1",
     "tests/unit/test_installed_session_engine.py": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181",
-    "tests/unit/test_onboard_native_loss_component.py": "e2e56904e0b9447de18356f92b9a72d05836e8c44fdd4118782d932b9577f700"
+    "tests/unit/test_onboard_native_loss_component.py": "c3cfedcf25ab23e21da222df609973632605bd5aeed91ff4aeb4d66945f4ceac"
   },
   "tuple": null
 }

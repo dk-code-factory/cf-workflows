@@ -282,7 +282,9 @@ class InstalledMainEngine(unittest.TestCase):
         (workspace / '.git/info/exclude').write_text('.agent-workflow/\n')
         (workspace / '.git/cf-fixture').mkdir()
         provider = workspace / '.git/cf-fixture/provider'
-        provider.write_text('#!' + sys.executable + '\n' + (FIXTURES / 'provider.py').read_text())
+        provider_source = (FIXTURES / 'provider.py').read_text()
+        self.assertEqual(provider_source.count('0.172.0'), 2)
+        provider.write_text('#!' + sys.executable + '\n' + provider_source.replace('0.172.0', '0.173.0'))
         provider.chmod(0o700)
         shutil.copyfile(FIXTURES / 'reports.py', provider.parent / 'reports.py')
         auth = workspace / '.git/cf-fixture/auth.json'

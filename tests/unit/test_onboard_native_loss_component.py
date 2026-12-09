@@ -12,6 +12,7 @@ import signal
 import sqlite3
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -20,6 +21,7 @@ from tests import onboard_fresh_component as defaults
 from tests import onboard_native_loss_component as source
 from tests import test_installed_onboard_native_loss_engine_runtime as prepared
 from tests.test_installed_dispatch_engine_runtime import snapshot
+from tests.test_onboard_fresh_component import historical_stage
 
 
 class CompletedNativeLossControls(unittest.TestCase):
@@ -214,8 +216,23 @@ class CompletedNativeLossControls(unittest.TestCase):
                     self.assertIn('engine-version: 0.2.20',(project/'plugin.yaml').read_text())
                     raise BeforeBuild()
                 raise AssertionError(argv)
+            current_workspace = prepared.sessions.InstalledSessionEngine.workspace
+            def historical_workspace(instance, host):
+                workspace = current_workspace(instance, host)
+                bridge = workspace / 'bridge/bridge.mjs'
+                original = prepared.sessions.SDK_BRIDGE
+                self.assertEqual(original.count('0.3.332'), 2)
+                self.assertEqual(bridge.read_text(), original.replace('0.3.332', '0.3.334'))
+                bridge.write_text(original)
+                metadata = bridge.parent / 'node_modules/@anthropic-ai/claude-agent-sdk/package.json'
+                self.assertEqual(metadata.read_text(), '{"version":"0.3.334"}\n')
+                metadata.write_text('{"version":"0.3.332"}\n')
+                return workspace
             try:
+                stage = prepared.runtime_package.stage
                 with patch.dict(os.environ,env,clear=True), patch.object(source,'qualify',return_value=value), \
+                        patch.object(prepared.sessions.InstalledSessionEngine,'workspace',historical_workspace), \
+                        patch.object(prepared,'runtime_package',SimpleNamespace(stage=lambda path:historical_stage(stage,path))), \
                         patch.object(subprocess,'run',side_effect=no_effect), \
                         patch('subprocess.Popen',side_effect=AssertionError('no controller/native allowed')):
                     case.setUp(); workspace=case.workspace('codex')
