@@ -14,6 +14,12 @@ KIND = 'repository-issue-effect-image-v1'
 FIELDS = frozenset({'title', 'body', 'labels', 'assignees'})
 
 
+def _assignee_alias(raw):
+    if 'assignee' in raw and (raw['assignee'] is not None or raw['assignees']):
+        if not isinstance(raw['assignee'], dict) or raw['assignee'] not in raw['assignees']:
+            raise ValueError('repository issue singular assignee differs from its actual array')
+
+
 def data(plan, saved, actual):
     from .repository_issue import ACTIONS, validate_target
     selected = validate_target(plan.get('target'))
@@ -44,6 +50,12 @@ def data(plan, saved, actual):
     after_raw = capture._issue(capture._data(actual), selected['repository'], number)
     after = capture.issue_semantics(after_raw)
     before = observed['issue']
+    before_rows = [row['value'] for row in observed['reads'] if '/issues/' in row['path']]
+    before_raw = before_rows[-1] if before_rows else None
+    if 'assignees' in payload:
+        _assignee_alias(after_raw)
+        if before is not None:
+            _assignee_alias(before_raw)
     if kind == 'edit_issue':
         if (not isinstance(before, dict) or before['id'] != intent.get('issue_id')
                 or before['number'] != number or after['id'] != before['id']):
@@ -51,8 +63,9 @@ def data(plan, saved, actual):
         for key in before:
             if key == 'observed_fields':
                 before_fields, after_fields = before[key], after[key]
-                if ({name: item for name, item in before_fields.items() if name not in payload}
-                        != {name: item for name, item in after_fields.items() if name not in payload}):
+                written = set(payload) | ({'assignee'} if 'assignees' in payload else set())
+                if ({name: item for name, item in before_fields.items() if name not in written}
+                        != {name: item for name, item in after_fields.items() if name not in written}):
                     raise ValueError('repository issue untouched full semantic observation changed')
                 continue
             if key not in FIELDS or key not in payload:
@@ -80,8 +93,6 @@ def data(plan, saved, actual):
         validate(previous)
         if previous['after'] != after_raw:
             raise ValueError('repository issue current full image differs from retained afterimage')
-    before_rows = [row['value'] for row in observed['reads'] if '/issues/' in row['path']]
-    before_raw = before_rows[-1] if before_rows else None
     image = {'version': 1, 'kind': KIND, 'target_digest': digest(selected),
              'plan_fingerprint': plan['fingerprint'], 'intent': saved['id'],
              'intent_fingerprint': saved['fingerprint'], 'source': intent['sources'][0],
@@ -147,10 +158,17 @@ def view(root, plan, fresh, saved):
         replay = copy.deepcopy(fresh['issue_observation'])
         for row in replay['reads']:
             if '/issues/' in row['path']:
-                # ONLY the actual admitted payload fields are projected back.
+                # Project admitted fields and their verified response alias.
                 # Service timestamps/counters remain actual AFTER data.
                 for key in image['written_fields']:
                     row['value'][key] = copy.deepcopy(image['before'].get(key))
+                if 'assignees' in image['written_fields']:
+                    _assignee_alias(image['after'])
+                    _assignee_alias(image['before'])
+                    if 'assignee' in image['before']:
+                        row['value']['assignee'] = copy.deepcopy(image['before']['assignee'])
+                    else:
+                        row['value'].pop('assignee', None)
         provider = capture._Replay(replay)
         observed = capture.capture(root, provider, request=replay['request'], settings=replay['settings'])
         if provider.position != len(replay['reads']):

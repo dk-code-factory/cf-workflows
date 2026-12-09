@@ -16656,6 +16656,51 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-publication-audience-retry-rejection-checklist-status-and-checkpoints-keep-original-owner",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_audience_retry_rejection_checklist_status_and_checkpoints_keep_original_owner"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-assignee-alias-gain-reconciles-lost-acknowledgement-without-resend",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_assignee_alias_gain_reconciles_lost_acknowledgement_without_resend"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-assignee-alias-clear-retains-actual-images-and-original-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_assignee_alias_clear_retains_actual_images_and_original_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-assignee-alias-must-match-written-array-and-cannot-mask-unrelated-drift",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_assignee_alias_must_match_written_array_and_cannot_mask_unrelated_drift"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-assignee-alias-change-without-assignees-authority-remains-unknown",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_assignee_alias_change_without_assignees_authority_remains_unknown"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [

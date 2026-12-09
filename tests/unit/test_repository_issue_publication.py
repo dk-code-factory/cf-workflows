@@ -593,3 +593,148 @@ class RepositoryIssuePublication(Fixture):
         with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
             self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 2)
             self.assertEqual(ledger.db.execute('SELECT count(*) FROM submissions').fetchone()[0], 2)
+
+
+    def test_audience_retry_rejection_checklist_status_and_checkpoints_keep_original_owner(self):
+        self.world()
+        self.drafted()
+        [proposal] = self.invoke('publication_list', {'kind': 'ordinary'})['result']['output']['items']
+        prepared = self.invoke('publication_prepare', {'proposal': proposal})['result']['output']
+        claimed_result = self.invoke('claim', {'task': 'publication_audience', 'publication': prepared['id']},
+                                     key='audience-claim')['result']
+        claimed = claimed_result['output']
+        publication = {'publication': prepared['id']}
+        def checked(operation, payload, key):
+            result = self.invoke(operation, payload, key=key)['result']
+            self.assertTrue(self.invoke(operation, payload, key=key, phase='validate_checkpoint',
+                                        checkpoint=result)['valid'])
+            self.assertEqual(self.invoke(operation, payload, key=key, phase='reconcile')['result'], result)
+            return result['output']
+        def turn(mode, round_number, report, **fields):
+            output = {'agent': AGENTS[1], 'status': 'succeeded', 'report': report, **fields}
+            return checked('native_accept', {**publication, 'claim': claimed['claim'], 'mode': mode,
+                'round': round_number, 'results': {name: ({'status': 'succeeded', 'output': output}
+                    if name == mode else {'status': 'skipped'}) for name in ('initial', 'retry', 'checklist')}},
+                'audience-' + mode + '-' + str(round_number))
+        failure = turn('initial', 0, None, status='failed', failure_class='usage_exhausted',
+                       unsafe_failure_class='', error='SCRIPTED original allowance exhausted')
+        self.assertTrue(failure['retry'])
+        rejected = turn('retry', 0, self.report(checklist=[]))
+        self.assertTrue(rejected['checklist'])
+        first = checked('check_prepare', {**publication, 'claim': claimed['claim'], 'agent': AGENTS[1],
+                                         'round': 1}, 'audience-check-1')
+        self.assertEqual(first['task_input']['round'], 1)
+        self.assertTrue(first['task_input']['contract_error'])
+        report = self.report(audience={'fingerprint': prepared['fingerprint'], 'suitable': True,
+                                      'audience': 'Repository issue readers', 'evidence': ['code']})
+        incomplete = copy.deepcopy(report)
+        incomplete['complete'] = False
+        incomplete['checklist'][0]['status'] = 'incomplete'
+        self.assertFalse(turn('checklist', 1, incomplete)['complete'])
+        checked('check_prepare', {**publication, 'claim': claimed['claim'], 'agent': AGENTS[1],
+                                 'round': 2}, 'audience-check-2')
+        self.assertTrue(turn('checklist', 2, report)['complete'])
+        status = checked('task_status', {**publication, 'claim': claimed['claim']}, 'audience-status')
+        self.assertEqual((status['agent'], status['structured']), (AGENTS[1], report))
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            from prfix.publishing import audience_task
+            from prfix.publication import Publication
+            active = {**self.plan, 'tasks': [audience_task(self.plan,
+                Publication(ledger, self.github, self.root, self.plan)._load(prepared['id']))]}
+            self.assertEqual(issue._audience_parent(self.root, active, 'e' * 64), self.plan)
+            for field in ('instructions', 'logical_run', 'task', 'intent'):
+                foreign = copy.deepcopy(active)
+                if field in ('instructions', 'logical_run'):
+                    foreign[field] += '-foreign'
+                elif field == 'task':
+                    foreign['tasks'][0]['assignment'] += ' foreign'
+                else:
+                    foreign['tasks'][0]['publication']['fingerprint'] = '0' * 64
+                with self.subTest(foreign=field), self.assertRaises(ValueError):
+                    issue.capture(self.root, self.github, foreign)
+            self.assertEqual(ledger.db.execute('SELECT amount FROM reservations WHERE name=?',
+                ('native-retry:' + claimed['claim'],)).fetchone()[0], 1)
+        with Ledger(self.root, self.plan['logical_run'], None) as ledger:
+            owner_id = digest(['repository_issue_prepare_binding', self.plan['logical_run']])
+            try:
+                with ledger.transaction():
+                    ledger.db.execute('UPDATE operations SET input=? WHERE id=?', ('0' * 64, owner_id))
+                with self.assertRaisesRegex(ValueError, 'another repository issue plan'):
+                    issue.capture(self.root, self.github, active)
+            finally:
+                with ledger.transaction():
+                    ledger.db.execute('UPDATE operations SET input=? WHERE id=?',
+                                      (self.plan['fingerprint'], owner_id))
+        self.publish(prepared, status['structured'])
+        self.assertTrue(self.invoke('completion')['result']['output']['complete'])
+        self.assertEqual(len(self.github.writes), 1)
+
+    def test_assignee_alias_gain_reconciles_lost_acknowledgement_without_resend(self):
+        self.world(update=True, metadata={'assignees': ['alice']}, existing={'assignee': None})
+        _, prepared, report = self.prepared_publication()
+        self.github.after_effect = lambda value: value.update(assignee=copy.deepcopy(value['assignees'][0]))
+        self.github.lose_after = True
+        with self.assertRaises(OSError):
+            self.publish(prepared, report)
+        self.github.lose_after = False
+        recovered = self.invoke('publication_recover', {'id': prepared['id']})['result']['output']
+        image = recovered['receipt']['result']['repository_issue']
+        self.assertIsNone(image['before']['assignee'])
+        self.assertEqual(image['after']['assignee'], image['after']['assignees'][0])
+        done = self.invoke('completion')['result']['output']
+        self.assertTrue(done['complete'])
+        import repository_issue_read
+        self.assertEqual(repository_issue_read.read(self.root, self.request_reference,
+            done['repository_drafting'])['publications'][0]['receipt']['result']['repository_issue'], image)
+        self.assertEqual(len(self.github.writes), 1)
+        self.github.issues[0]['assignee']['login'] = 'foreign'
+        with self.assertRaises(ValueError):
+            self.invoke('completion', key='alias-drift')
+        self.assertEqual(len(self.github.writes), 1)
+
+    def test_assignee_alias_clear_retains_actual_images_and_original_completion(self):
+        actor = {'id': 41, 'login': 'alice'}
+        self.world(update=True, metadata={'assignees': []},
+                   existing={'assignee': actor, 'assignees': [actor]})
+        _, prepared, report = self.prepared_publication()
+        self.github.after_effect = lambda value: value.update(assignee=None)
+        image = self.publish(prepared, report)['result']['output']['receipt']['result']['repository_issue']
+        self.assertEqual(image['before']['assignee'], actor)
+        self.assertIsNone(image['after']['assignee'])
+        self.assertEqual(image['after']['assignees'], [])
+        self.assertTrue(self.invoke('completion')['result']['output']['complete'])
+        self.assertEqual(len(self.github.writes), 1)
+
+    def test_assignee_alias_must_match_written_array_and_cannot_mask_unrelated_drift(self):
+        from prfix.publication import Publication, UncertainEffect
+        self.world(update=True, metadata={'assignees': ['alice']}, existing={'assignee': None})
+        _, prepared, report = self.prepared_publication()
+        self.github.after_effect = lambda value: value.update(assignee={'id': 99, 'login': 'foreign'})
+        with self.assertRaises(UncertainEffect):
+            self.publish(prepared, report)
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            publication = Publication(ledger, self.github, self.root, self.plan)
+            for alias in ({'id': 99, 'login': 'foreign'}, None):
+                self.github.issues[0]['assignee'] = alias
+                with self.subTest(alias=alias):
+                    observed = publication.reconcile(prepared['id'])
+                    self.assertEqual(observed['outcome'], 'unknown')
+                    self.assertIn('singular assignee', observed['proof']['reason'])
+            self.github.issues[0]['assignee'] = copy.deepcopy(self.github.issues[0]['assignees'][0])
+            self.github.issues[0]['milestone'] = {'id': 99, 'title': 'External change'}
+            self.assertEqual(publication.reconcile(prepared['id'])['outcome'], 'unknown')
+        self.assertEqual(len(self.github.writes), 1)
+
+
+    def test_assignee_alias_change_without_assignees_authority_remains_unknown(self):
+        from prfix.publication import Publication, UncertainEffect
+        self.world(update=True, existing={'assignee': None})
+        _, prepared, report = self.prepared_publication()
+        self.github.after_effect = lambda value: value.update(assignee={'id': 41, 'login': 'alice'})
+        with self.assertRaises(UncertainEffect):
+            self.publish(prepared, report)
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            observed = Publication(ledger, self.github, self.root, self.plan).reconcile(prepared['id'])
+            self.assertEqual(observed['outcome'], 'unknown')
+            self.assertIn('untouched', observed['proof']['reason'])
+        self.assertEqual(len(self.github.writes), 1)

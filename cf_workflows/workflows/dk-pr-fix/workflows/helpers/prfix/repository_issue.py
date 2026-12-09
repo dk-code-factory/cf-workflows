@@ -270,9 +270,12 @@ def bound_plan(ledger):
 
 def _audience_parent(root, active, execution):
     """One original parent and one actual retained intent; no task override API."""
-    from .core import Ledger
+    from .core import Ledger, ledger_path, state_directory
     from .publication import Publication
     from .publishing import audience_task
+    directory = state_directory(root, missing_ok=True)
+    if directory is None or not ledger_path(directory, active['logical_run']).is_file():
+        raise ValueError('repository issue audience original owner is unavailable')
     with Ledger(root, active['logical_run'], None, read_only=True) as ledger:
         original = bound_plan(ledger)
         if original['execution_fingerprint'] != execution:
@@ -318,6 +321,9 @@ def _owned_view(root, provider, plan, fresh):
     # _resources is the original observation-only resource-name carrier; it is
     # not a field of the immutable compiler plan or its owner receipt.
     plan = {key: value for key, value in plan.items() if key != '_resources'}
+    if (isinstance(plan.get('tasks'), list) and len(plan['tasks']) == 1
+            and plan['tasks'][0].get('kind') == 'publication_audience'):
+        plan = _audience_parent(root, plan, plan['execution_fingerprint'])
     directory = state_directory(root, missing_ok=True)
     if directory is None or not ledger_path(directory, plan['logical_run']).exists():
         return fresh
@@ -759,8 +765,8 @@ def checkpoint(operation, root, provider, ledger, plan, inputs, output):
     if operation == 'check_prepare':
         if claim['state'] != 'incomplete' or claim['agent'] != inputs['agent']:
             return False
-        from action import dispatch
-        return output == dispatch('check_prepare', root, provider, ledger, plan, inputs)
+        from .checklist import prepare
+        return output == prepare(root, provider, ledger, plan, inputs)
     if operation == 'native_accept':
         from action import native_acceptance
         selected, delivered_inputs = native_acceptance(inputs)
