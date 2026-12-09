@@ -198,7 +198,10 @@ ACQUIRED = {'audience': {'authorization': {'reply': {'instruction': 'Answer the 
 
 
 def assignment(role):
-    return copy.deepcopy(ACQUIRED[role])
+    value = copy.deepcopy(ACQUIRED[role])
+    # Retain the acquired assignment shape with the current helper source identity.
+    value['task']['implementation'] = fixture.CONTRACT['implementation']
+    return value
 
 
 def endpoint(state='turn'):

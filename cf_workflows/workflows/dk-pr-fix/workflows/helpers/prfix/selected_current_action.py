@@ -27,11 +27,21 @@ def process_selected(operation, envelope):
     return operation == 'native_accept'
 
 
-def owns(plan, ledger, inputs, operation):
+def owns(plan, ledger, inputs, operation, *, saved=None):
     if operation == 'claim':
         task = app._task(plan, inputs['task'])
     elif operation == 'native_accept':
-        task = app._task(plan, app._claim(ledger, inputs['claim'])['task'])
+        inner = 'selected_current_applied_'+core.digest([inputs['claim'],0])
+        if ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(inner,)).fetchone():
+            return True
+        if saved is not None and saved['state'] == 'complete':
+            retained = core.read_artifact(ledger.root,saved['result'])
+            if 'selected' in retained['result']['evidence']:
+                return True
+        claim = app._claim(ledger,inputs['claim'])
+        assignment = core.read_artifact(ledger.root,claim['assignment'])
+        task = app._task(plan,assignment['task']['id'])
+        rc._require(assignment['task'] == task)
     else:
         return False
     return bool(task.get('supplied_skill'))

@@ -288,6 +288,42 @@ class CurrentNativeAction(unittest.TestCase):
         self.assertTrue(self.handle('validate_checkpoint',result)['valid'])
         self.assertEqual(len(self.rows('accepted_reports')),1)
 
+    def test_current_native_changed_claim_task_cannot_bypass_selected_validation(self):
+        self.setup();result=self.handle()['result']
+        sibling=next(t for t in self.plan['tasks'] if t['kind']=='review' and not t.get('supplied_skill'))
+        self.ledger.db.execute('UPDATE claims SET task=? WHERE id=?',(sibling['id'],self.a.wire['claim']))
+        before={t:self.rows(t) for t in ('claims','operations','submissions','accepted_reports','reservations')}
+        for phase in ('execute','reconcile','validate_checkpoint'):
+            with self.subTest(phase=phase):
+                if phase=='execute':
+                    with self.assertRaises(ValueError):self.handle(phase)
+                elif phase=='reconcile':
+                    self.assertEqual(self.handle(phase)['outcome'],'unknown')
+                else:
+                    self.assertFalse(self.handle(phase,result)['valid'])
+        self.assertEqual(before,{t:self.rows(t) for t in before})
+
+    def test_current_native_outer_selected_receipt_survives_lost_inner_ownership(self):
+        self.setup();result=self.handle()['result']
+        sibling=next(t for t in self.plan['tasks'] if t['kind']=='review' and not t.get('supplied_skill'))
+        claim=self.rows('claims')[0]
+        assignment=self.core.read_artifact(self.f.repo,claim['assignment'])
+        assignment['task']=copy.deepcopy(sibling)
+        reference=self.core.artifact(self.f.repo,assignment)
+        self.ledger.db.execute('UPDATE claims SET task=?,assignment=? WHERE id=?',
+            (sibling['id'],reference,self.a.wire['claim']))
+        self.ledger.db.execute("DELETE FROM operations WHERE kind='selected-current-applied-v1'")
+        before={t:self.rows(t) for t in ('claims','operations','submissions','accepted_reports','reservations')}
+        for phase in ('execute','reconcile','validate_checkpoint'):
+            with self.subTest(phase=phase):
+                if phase=='execute':
+                    with self.assertRaises(ValueError):self.handle(phase)
+                elif phase=='reconcile':
+                    self.assertEqual(self.handle(phase)['outcome'],'unknown')
+                else:
+                    self.assertFalse(self.handle(phase,result)['valid'])
+        self.assertEqual(before,{t:self.rows(t) for t in before})
+
     def test_current_native_rejection_keeps_original_rejected_sql_and_outer_receipt(self):
         self.setup();self.a.report['checklist']=[];result=self.handle()['result']
         self.assertFalse(result['output']['complete'])

@@ -458,7 +458,7 @@ def _handle(operation, request, root=None, provider=None):
             selected=_selected_module()
             if operation=='check_prepare' and selected.owns(plan,ledger,inputs,'native_accept'):
                 raise ValueError('current selected continuation remains HOLD pending original continuation proof')
-            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):
+            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):
                 if phase=='execute':
                     runtime_port=selected.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)
                 else:
