@@ -315,8 +315,8 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "5c0c5028a0b7ec20a08d4ddf7d88f4506752acad71d2c407f96b1433d457b87a",
-      "size": 21033
+      "sha256": "1f13f2e8a6b766a567be2c987287778506d4510779fb233fae68c42df6deda4a",
+      "size": 21165
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
       "sha256": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
@@ -643,8 +643,8 @@
       "size": 45388
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/checklist.py": {
-      "sha256": "dfd5e9483402a1ffdf369894023ab308c8b0f29fbe776d24baaffc685cbe4fe0",
-      "size": 2404
+      "sha256": "9dc13d5adeaa066df0c6c434393b5a79af254f8bc05bfde0a75d71e7c6a53b45",
+      "size": 2490
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci.py": {
       "sha256": "7a031243ddb179ca5524cd8923790d1e9775da350d3ea691e30d78a10cfc1c49",
@@ -1059,8 +1059,8 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "85455e67120d96d8db606919b52753ec73db52e258d4cd9654639eaad2126736",
-      "size": 32573
+      "sha256": "0f032baf14bf4a43262293e60cfe642e2da5384725ee863c451c533495da98bc",
+      "size": 32713
     },
     "tests/fixtures/public_entry_read/README.md": {
       "sha256": "56f30d390d8f9090b9b21409815bc3bc943f35af77f85c2b995ba568a13abd25",
@@ -1071,7 +1071,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "12417628170a2401b009b052f1f58e1ad7cc15b235e30cfa3fedd5a0995d7acd",
+      "sha256": "4842607c5dad7b67aa371f6a6d7c4075aef36b806e2d512b9a65b939da8e97fb",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1079,7 +1079,7 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "6c3a59acbb969f3420c40325acea491f837329a124b6dc06c004d34e63d255e9",
+      "sha256": "0fb0c581ecd2304fef0bac9afe55c2d10d47b2cb3faffd86223f50576979d367",
       "size": 45264
     },
     "tests/installed_feedback_component.py": {
@@ -1115,7 +1115,7 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "8a673415314e6990b5890eb72f20ddf5a5f8dae93947a628247cd0e5ef01d6e2",
+      "sha256": "c0b6bb01dffa3b18a91803da3244b351f6c861deb8038aff60581cdd8650ebf0",
       "size": 19925
     },
     "tests/public_read_evidence.py": {
