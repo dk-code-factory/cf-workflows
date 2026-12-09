@@ -26,7 +26,7 @@
     "tests/fixtures/repository_git_chain/chain.py": "f7259882f36e584773993d9d833cc32fb60a5a478e4bcc03acdede6726cbba97",
     "tests/fixtures/repository_git_deadline/owned.py": "5462d3e6df8fa6d72c08b4ad6f7911a7ce097b5e3a3adcf2b4a6d237f2d50067",
     "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
-    "tests/pieces.json": "3369979188193fdb321f9276466cc77f25fed726d8ea67eb7421cd0f0ed9d2bc",
+    "tests/pieces.json": "19fbb7708834505ef02dbcceabdc593c025abc191cebf71f736cfce5ee8c49d8",
     "tests/unit/test_installed_main_engine.py": "893b06141f0815ee3217b9cc3e4ec7e11836c31da66a866e4eebd74efc0d48f2"
   },
   "version": 1,

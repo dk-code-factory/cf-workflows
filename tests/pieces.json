@@ -7487,7 +7487,6 @@
       "id": "unit-test-public-read-source-proof-readcapturesourceproof-batch-1",
       "tier": "unit",
       "selectors": [
-        "test_public_read_source_proof.ReadCaptureSourceProof.test_fixed259_and_each_scan_keeps_sql_and_all9_declarations",
         "test_public_read_source_proof.ReadCaptureSourceProof.test_source_inplace_changed_bytes_restored_mtime_refuses_at_same_scan"
       ],
       "timeout_seconds": 30,
@@ -15474,6 +15473,15 @@
       "tier": "unit",
       "selectors": [
         "test_installed_workflows.FeedbackRead.test_default_recovery_audit_backup_and_restore_keep_original_lookup"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "current-test-public-read-source-proof-readcapturesourceproof",
+      "tier": "unit",
+      "selectors": [
+        "test_public_read_source_proof.ReadCaptureSourceProof.test_fixed_source_and_each_scan_keeps_sql_and_all9_declarations"
       ],
       "timeout_seconds": 30,
       "requires_engine": false

@@ -2,7 +2,7 @@
   "cap_seconds": 60,
   "cleanup_seconds": 15,
   "content_receipt_sha256": "a85c2272d6b5273771f7e8147c2a824fd7b08c0ffdac2bb07a5fe00d57b8ed50",
-  "d2_sha256": "e4b54a255f0507c178f436bf85a383aeca858d3531df0d9dae12f8a9e622ee8e",
+  "d2_sha256": "596daf10851fa04abdfe56f0971179f0422d0e5d32b7af03982ce8ded2d68575",
   "entry": "dk-pr-feedback-reply",
   "execute_operations": [
     "snapshot_request",
@@ -17,7 +17,7 @@
   ],
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
-    "contract.json": "6b11e06b6126cbcfbbfd4fed8cddb2aabc26ace21f5ef65a338cfb4a63a7e194",
+    "contract.json": "75447fc091aae4a362999e46a560d9440383807db41c1d5be4b8e5f9db09030a",
     "expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
   },
@@ -52,7 +52,7 @@
     "validator_sha256": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7"
   },
   "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
-  "original_contract_sha256": "0e7299fd71c2ed57158fe555f0bae081e80e4a5acf5a95254b61575c645aa538",
+  "original_contract_sha256": "e0abc629921d3587d664cc064f9e56f04dda57f51b7ea8eaa2595a320bfaed22",
   "runtime_binding": null,
   "version": 1,
   "work_seconds": 45,

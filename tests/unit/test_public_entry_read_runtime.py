@@ -231,7 +231,7 @@ class ReadRuntimeContract(unittest.TestCase):
         self.assertEqual(retained.read_bytes(), raw)
         self.assertEqual(record['sha256'], original.digest(raw))
         self.assertEqual(retained.stat().st_mode & 0o777, 0o600)
-        with self.assertRaises(json.JSONDecodeError): admission.load_json(retained.read_bytes())
+        with self.assertRaises(admission.AdmissionError): admission.load_json(retained.read_bytes())
 
     def test_raw_witness_capture_is_private_immutable_and_not_report_acceptance(self):
         component = self.component; component.__class__ = ReadCodexTerminal
@@ -252,7 +252,7 @@ class ReadRuntimeContract(unittest.TestCase):
         self.assertNotEqual(changed['path'], before['path'])
         self.assertEqual(Path(changed['path']).read_bytes(), partial)
         self.assertEqual(first.read_bytes(), raw)
-        with self.assertRaises(json.JSONDecodeError): admission.load_json(Path(changed['path']).read_bytes())
+        with self.assertRaises(admission.AdmissionError): admission.load_json(Path(changed['path']).read_bytes())
         with sqlite3.connect(self.prepared['ledger']) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM accepted_reports').fetchone()[0], 0)
 

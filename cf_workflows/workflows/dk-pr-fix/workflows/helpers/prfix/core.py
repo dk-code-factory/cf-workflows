@@ -272,19 +272,19 @@ class Ledger:
                 self.db.execute("PRAGMA synchronous=FULL")
                 if read_end is not None:
                     _writer_before_statement(self.db, read_end)
-                if read_end is None:
-                    self.db.executescript(SCHEMA)
-                else:
-                    # Only this source-owned fixed SCHEMA constant, not caller
-                    # SQL. Its statements contain no quoted semicolons. Like
-                    # executescript on this fresh autocommit connection, each
-                    # CREATE has its own implicit transaction; no new wrapping.
-                    for statement in SCHEMA.split(";"):
-                        if statement.strip():
-                            _writer_execute(self.db, read_end, statement)
                 if version == 0:
                     with self.transaction():
-                        _initialize(self.db)
+                        # A concurrent opener may have initialized this ledger
+                        # while we waited. Publish all tables and the version
+                        # together, so nobody sees an unversioned partial store.
+                        if _schema_version(self.db) == 0:
+                            for statement in SCHEMA.split(';'):
+                                if statement.strip():
+                                    if read_end is None:
+                                        self.db.execute(statement)
+                                    else:
+                                        _writer_execute(self.db, read_end, statement)
+                            _initialize(self.db)
                 if pr is not None:
                     with self.transaction():
                         row = self.db.execute("SELECT pr FROM groups WHERE id=?", (logical_run,)).fetchone()
