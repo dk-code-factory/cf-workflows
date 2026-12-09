@@ -929,6 +929,18 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_action.py",
       "reason": "Route authenticated current selected helper inputs through the fixed original action implementation."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_history.py",
+      "reason": "Read the original selected checklist history without creating replacement work."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_source.py",
+      "reason": "Bind selected checklist continuation inputs to original captured sources."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_continuation.py",
+      "reason": "Carry selected incomplete checklist work into its original native session with retained source and caller checks."
     }
   ],
   "corrections": [

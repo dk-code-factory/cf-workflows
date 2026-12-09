@@ -17,7 +17,7 @@
   ],
   "files": {
     "README.md": "9dd74c43f3ab499a6671230219e300ff7e3ff968c6de1540e1b626563eb032e7",
-    "contract.json": "55921e5095ae6e6d4d01d5e3418a389ac7a2c29173e54b32aadd7c0c713f21c4",
+    "contract.json": "a1f4759701ddd99c8660b82549f29869c49ecda185af9b812d21fb7fa59ecd24",
     "expected-gh.json": "08152e4490c0c82302022940270e94349d6c0aa81c297045977102d236c8b83f",
     "terminal_codex.py": "e042b6fc4a9d891a57fda8f7177314755ad8ea1b8c326360804222461ab6ade8"
   },
@@ -52,7 +52,7 @@
     "validator_sha256": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7"
   },
   "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
-  "original_contract_sha256": "db33a780b4637f873fa61c3b8f4afe6b524970ff9c9803ce506da4fddda8d5fd",
+  "original_contract_sha256": "ded1a032a0c9cd11a1b3df1e29a2c9aa0fd14f3cad970596879125421a825de4",
   "runtime_binding": null,
   "version": 1,
   "work_seconds": 45,
