@@ -153,6 +153,12 @@ def index_tests(tests_root):
         module = '.'.join(parts)
         source = path.read_text()
         tree = ast.parse(source)
+        # AST columns count UTF-8 bytes. Build line offsets once per file;
+        # get_source_segment would split the entire source for every method.
+        encoded = source.encode()
+        offsets = [0]
+        for line in encoded.splitlines(keepends=True):
+            offsets.append(offsets[-1] + len(line))
         module_doc = ast.get_docstring(tree) or ''
         for node in tree.body:
             if not isinstance(node, ast.ClassDef):
@@ -162,7 +168,9 @@ def index_tests(tests_root):
                 if isinstance(item, ast.FunctionDef) and item.name.startswith('test'):
                     found[f'{module}.{node.name}.{item.name}'] = {
                         'path': str(Path('tests') / path.relative_to(tests_root)), 'class': node.name,
-                        'name': item.name, 'source': ast.get_source_segment(source, item),
+                        'name': item.name, 'source': encoded[
+                            offsets[item.lineno - 1] + item.col_offset:
+                            offsets[item.end_lineno - 1] + item.end_col_offset].decode(),
                         'class_doc': class_doc, 'module_doc': module_doc}
     return found
 
