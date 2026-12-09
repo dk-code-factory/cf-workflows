@@ -13,9 +13,7 @@ eligible candidates that cite their own evidence, requires an unchanged
 checkout and reads the head again.
 
 Nothing here requests a review, approves, merges or writes the checkout; a
-failed or incomplete read is a blocker, never an empty selection. The evidence
-and selection checks between the markers are a verbatim copy of
-cf_workflows/approvers.py; tests/test_reviewer_skills.py keeps the two identical.
+failed or incomplete read is a blocker, never an empty selection. Policy and evidence checks live here and are exercised through the installed workflow.
 """
 import fnmatch
 import re
@@ -86,7 +84,7 @@ def fields(value, path, required, optional=()):
     return value
 
 
-# -- Verbatim copy of cf_workflows/approvers.py: evidence and selection checks ------------------
+# -- Installed policy: approvers.py: evidence and selection checks ------------------
 
 CODEOWNERS = ('.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS')
 LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})')
@@ -336,7 +334,7 @@ def check_selection(output, candidates):
     return result
 
 
-# -- End of the verbatim copy -----------------------------------------------------------------
+# -- Installed operations -----------------------------------------------------------------
 
 
 class GitHubEvidence:

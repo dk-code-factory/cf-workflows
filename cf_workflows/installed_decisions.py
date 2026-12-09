@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import admission, decisions, dk_pr_fix
 from .installed_workflows import _PublicWorkflowTransport
-from .validator_binding import BindingError
+from .workflow_dispatch import WorkflowEntry, dispatch as dispatch_workflow
 
 ENTRY = 'dk-pr-decisions'
 WORKFLOW = decisions.ENTRY
@@ -69,27 +69,25 @@ class DecisionsTransport(_PublicWorkflowTransport):
         return outputs
 
 
+def _prepare(entry, inputs, *, repository, transport, install):
+    prepared = decisions.installed(
+        request=copy.deepcopy(inputs['request']),
+        configuration=copy.deepcopy(inputs['configuration']),
+        deployment=copy.deepcopy(inputs['deployment']),
+        invocation=copy.deepcopy(inputs.get('invocation')),
+        options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
+        repository=repository,
+        transport=transport,
+        install=install)
+    return prepared
+
+_SPEC = WorkflowEntry(
+    (ENTRY,),
+    lambda *args, **kwargs: DecisionsTransport(*args, **kwargs),
+    _prepare,
+    'decisions',
+)
+
+
 def dispatch(context, engine, *, retained_root=None):
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and
-        context['skill'] == context['scope']['skill'] == ENTRY, 'dispatcher.scope', 'decisions scope required')
-    admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
-                      'installed decisions requires the pinned workflow-result API')
-    scope = context['scope']
-    install, repository = Path(scope['original_root']), Path(scope['workspace'])
-    transport = DecisionsTransport(context, engine, install=install,
-        roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
-    try:
-        original = transport.resume()
-        if original is not None:
-            return original
-        inputs = context['request']['inputs']
-        prepared = decisions.installed(request=copy.deepcopy(inputs['request']),
-            configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
-            invocation=copy.deepcopy(inputs.get('invocation')),
-            options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
-            repository=repository, transport=transport, install=install)
-        if prepared['preflight'] != 'admitted':
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
-    except (BindingError, OSError, RuntimeError, AttributeError) as error:
-        return {'status': 'blocked', 'error': {'path': 'installed_workflow', 'message': str(error)}}
+    return dispatch_workflow(context, engine, _SPEC, retained_root=retained_root)

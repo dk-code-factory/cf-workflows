@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import admission, dk_pr_feedback, dk_pr_fix, splitting
 from .installed_workflows import _PublicWorkflowTransport
-from .validator_binding import BindingError
+from .workflow_dispatch import WorkflowEntry, dispatch as dispatch_workflow
 
 
 def check_settings(entry, chosen):
@@ -91,31 +91,30 @@ class SplittingTransport(_PublicWorkflowTransport):
         return outputs
 
 
+def _prepare(entry, inputs, *, repository, transport, install):
+    entry_inputs = inputs.get('entry_inputs', {})
+    prepared = splitting.installed(
+        entry,
+        request=copy.deepcopy(inputs['request']),
+        configuration=copy.deepcopy(inputs['configuration']),
+        deployment=copy.deepcopy(inputs['deployment']),
+        invocation=copy.deepcopy(inputs.get('invocation')),
+        options=copy.deepcopy(entry_inputs.get('options')),
+        rewrite=copy.deepcopy(entry_inputs.get('rewrite')),
+        owners=copy.deepcopy(entry_inputs.get('owners', [])),
+        validation_commands=copy.deepcopy(entry_inputs.get('validation_commands', [])),
+        repository=repository,
+        transport=transport,
+        install=install)
+    return prepared
+
+_SPEC = WorkflowEntry(
+    tuple(splitting.ENTRIES),
+    lambda *args, **kwargs: SplittingTransport(*args, **kwargs),
+    _prepare,
+    'splitting',
+)
+
+
 def dispatch(context, engine, *, retained_root=None):
-    entry = context['skill']
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and
-        entry in splitting.ENTRIES and context['scope']['skill'] == entry,
-        'dispatcher.scope', 'splitting scope required')
-    admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
-                      'installed splitting requires the pinned workflow-result API')
-    scope = context['scope']
-    install, repository = Path(scope['original_root']), Path(scope['workspace'])
-    transport = SplittingTransport(context, engine, install=install,
-        roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
-    try:
-        original = transport.resume()
-        if original is not None:
-            return original
-        inputs = context['request']['inputs']
-        entry_inputs = inputs.get('entry_inputs', {})
-        prepared = splitting.installed(entry, request=copy.deepcopy(inputs['request']),
-            configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
-            invocation=copy.deepcopy(inputs.get('invocation')), options=copy.deepcopy(entry_inputs.get('options')),
-            rewrite=copy.deepcopy(entry_inputs.get('rewrite')), owners=copy.deepcopy(entry_inputs.get('owners', [])),
-            validation_commands=copy.deepcopy(entry_inputs.get('validation_commands', [])),
-            repository=repository, transport=transport, install=install)
-        if prepared['preflight'] != 'admitted':
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
-    except (BindingError, OSError, RuntimeError, AttributeError) as error:
-        return {'status': 'blocked', 'error': {'path': 'installed_workflow', 'message': str(error)}}
+    return dispatch_workflow(context, engine, _SPEC, retained_root=retained_root)

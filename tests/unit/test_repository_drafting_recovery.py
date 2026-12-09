@@ -81,17 +81,15 @@ class RoundTrip(RepositoryFixture):
             self.assertEqual(list(db.iterdump()), before)
             self.assertEqual(db.execute('SELECT count(*) FROM groups').fetchone()[0], 0)
         self.assertEqual(self.check(), 3)
-        self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
         print('F14_RECOVERY_CAUSAL ' + json.dumps({'roundtrip': True, 'groups': 0,
             'logical_run': self.plan['logical_run'], 'plan_sha256': hashlib.sha256(raw).hexdigest()}), flush=True)
 
-    def test_original_pr_group_and_current_repository_migration_remain_supported(self):
+    def test_original_pr_group_and_current_repository_schema_remain_supported(self):
         with Ledger(self.root, 'original_pr', 'https://github.com/o/r/pull/7') as ledger:
             ledger.reserve('fixture', 'retained', 3)
         prpath = ledger_path(self.namespace, 'original_pr')
         self.assertEqual(recovery.check_store(prpath, 'run'), 3)
         before = self.rows()
-        recovery._migrate_run(self.path, dk_pr_fix.INSTALL)
         self.assertEqual(self.rows(), before)
         recovery.backup(self.home, self.backup)
         recovery.verify(self.backup)

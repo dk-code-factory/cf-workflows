@@ -120,7 +120,7 @@ class FixerRecoveryRules(unittest.TestCase):
             return copy.deepcopy(self.artifacts[reference])
         for target,name,value in ((recovery,'Path',MemoryPath),
                 (recovery,'os',SimpleNamespace(getuid=lambda:UID,path=SimpleNamespace(lexists=lambda path:Path(path) in self.present))),
-                (recovery,'sqlite3',SimpleNamespace(connect=self.connect,Error=sqlite3.Error))):
+                (recovery.persistence,'connect',self.connect)):
             port=patch.object(target,name,value);port.start();self.addCleanup(port.stop)
         for target,name,reader in ((recovery.installed_recovery.installed_selected_state,'_content',content),
                 (recovery,'_issue_plan',artifact)):

@@ -1,4 +1,5 @@
 """Typed retention of original issue assessment scratch; no engine execution."""
+from . import persistence
 from contextlib import closing, contextmanager
 from pathlib import Path
 import re
@@ -92,7 +93,7 @@ def check(db, key, namespace, read_artifact, issue_identity):
     def objects(connection):
         return {(kind, name, table): re.sub(r'\s+', ' ', sql.replace('IF NOT EXISTS ', '')).strip() if sql else None
             for kind, name, table, sql in connection.execute('SELECT type,name,tbl_name,sql FROM sqlite_master')}
-    with closing(sqlite3.connect(':memory:')) as expected_db:
+    with closing(persistence.connect(':memory:')) as expected_db:
         expected_db.executescript(alignment.SCHEMA + ';' + alignment.ANSWERS)
         admission.require(objects(db) == objects(expected_db), 'issue_assessment', 'assessment schema differs')
     return bound
@@ -102,6 +103,7 @@ def _codec():
     import types
     source = installed_issue_journal._ROOT / 'workflows/helpers/prfix/issue_restore.py'
     module = types.ModuleType('_issue_assessment_restore_codec')
+    module._PERSISTENCE = persistence
     exec(compile(helper_sources.read('issue_restore', installed_issue_journal._ROOT), str(source), 'exec'), module.__dict__)
     return module
 
@@ -242,7 +244,7 @@ def _read_store(path):
                 with item.open('rb') as stream:
                     cut.append((item.stat().st_size,hashlib.file_digest(stream,'sha256').hexdigest()))
             else:cut.append(None)
-        with closing(sqlite3.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
+        with closing(persistence.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
             db.execute('PRAGMA query_only=ON')
             yield db,(source_versions,tuple(cut))
 
@@ -252,7 +254,7 @@ def _absence_keys(namespace):
     for path in sorted((Path(namespace)/'runs').glob('*.sqlite')):
         if not re.fullmatch(r'[0-9a-f]{64}\.sqlite',path.name):continue
         with _absence_copy(path) as copied:
-            with closing(sqlite3.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
+            with closing(persistence.connect(copied.as_uri()+'?mode=ro',uri=True)) as db:
                 db.execute('PRAGMA query_only=ON')
                 # Historical PR stores without operations cannot contain a
                 # disposition; ordinary schema/identity validation still runs.
@@ -309,7 +311,7 @@ def _restore_absences(namespace,manifest,read_artifact,issue_identity,write_arti
         if detail['state']=='uncertain' and directory_identity is None:
             proof.update(version=2,kind=_CODEC.UNKNOWN_ABSENCE_PROOF,geometry='uncertain-absent')
         reference=write_artifact(namespace,proof)
-        with closing(sqlite3.connect(bound['run_path'].as_uri()+'?mode=rw',uri=True,isolation_level=None)) as db:
+        with closing(persistence.connect(bound['run_path'].as_uri()+'?mode=rw',uri=True,isolation_level=None)) as db:
             db.execute('BEGIN IMMEDIATE')
             try:
                 current=[dict(zip(('id','kind','input','state','result'),row)) for row in db.execute(
@@ -357,7 +359,7 @@ def restore_stage(namespace, manifest, read_artifact, issue_identity, write_arti
             admission.require(record['store'] == kind and
                 hashlib.sha256((namespace / local).read_bytes()).hexdigest() == record['sha256'],
                 'issue_assessment', 'copied store differs from verified restore authority')
-        with closing(sqlite3.connect(bound['run_path'].as_uri() + '?mode=rw', uri=True, isolation_level=None)) as db:
+        with closing(persistence.connect(bound['run_path'].as_uri() + '?mode=rw', uri=True, isolation_level=None)) as db:
             db.execute('BEGIN IMMEDIATE')
             try:
                 rows = [dict(zip(('id', 'kind', 'input', 'state', 'result'), row)) for row in db.execute(

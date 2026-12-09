@@ -93,7 +93,7 @@
         "test_skill_installation.Specialization.test_revised_saved_configuration_is_not_written_when_specialization_rejects",
         "test_recovery.MountedBackup.test_cross_root_writes_force_one_common_snapshot_retry",
         "test_recovery.MountedBackup.test_abandoned_writer_lease_remains_fenced_after_restore",
-        "test_recovery.MountedBackup.test_mounted_store_upgrade_resumes_with_the_original_backup",
+        "test_dk_pr_fix_continuation.LedgerMigration.test_old_ledger_rejects_without_mutating_history",
         "test_recovery.MountedBackup.test_publish_failure_rolls_back_all_roots_before_engine_restore",
         "test_recovery.SuppliedSkillRecovery.test_original_graph_skill_sources_receipt_and_modes_survive_total_loss",
         "test_recovery.SuppliedSkillRecovery.test_missing_original_tree_keeps_receipt_and_blocks_regeneration_after_restore",
@@ -307,20 +307,13 @@
       "documentation": "docs/alternatives.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_alternatives.Scope.test_issue_only_analysis_persists_nothing_and_invents_no_pr",
-        "test_alternatives.Scope.test_issue_only_question_is_asked_once_and_its_answer_is_used",
-        "test_alternatives.SavedOptions.test_saved_entry_options_apply_under_invocation_options_with_provenance",
-        "test_dk_pr_fix_alternatives.Entries.test_whole_problem_entry_keeps_its_own_record_and_needs_issue_requirements"
+        "test_issue_public_execution.PublicIssue.test_public_path_runs_original_full_walk_and_retains_disposal_hold"
       ],
       "composed": [
-        "test_alternatives.Composition.test_fix_route_hands_settled_choices_and_required_changes_to_implementation",
-        "test_alternatives.Composition.test_unresolved_reconciliation_blocks_the_fix_handoff_but_not_the_analysis",
         "test_dk_pr_fix_alternatives.Composition.test_fix_route_hands_settled_choices_to_its_fix_occurrences"
       ],
       "recovery": [
-        "test_alternatives.Scope.test_issue_only_rejection_is_retried_without_a_record",
-        "test_alternatives.Presets.test_default_run_loads_no_skill_and_rejects_authority_expansion",
-        "test_alternatives_rules.Options.test_invalid_saved_entry_options_reject_before_the_engine"
+        "test_issue_public_execution.PublicIssue.test_lost_response_preserves_one_original_and_completed_work_before_lookup"
       ],
       "status": {
         "parity": "not_implemented",
@@ -329,7 +322,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/issue-alternatives.yml in the plugin descriptor. Issue-only analysis without a pull request stays library-level because installed plans bind a PR. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/issue-alternatives.yml in the plugin descriptor. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-alternatives",
@@ -348,24 +341,15 @@
       "documentation": "docs/alternatives.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_alternatives.Selection.test_manual_choice_is_asked_once_resumed_and_sourced",
-        "test_alternatives.Scope.test_inherited_decisions_are_inventoried_and_compared",
-        "test_alternatives.Boundary.test_analysis_settles_once_per_pr_across_requirements_guidance_heads_and_routes",
-        "test_alternatives.Scope.test_whole_problem_and_branch_records_share_one_assessment",
         "test_dk_pr_fix_alternatives.Entries.test_direct_branch_entry_runs_each_stage_as_its_own_checked_native_session",
         "test_dk_pr_fix_alternatives.Selection.test_semi_manual_question_is_asked_once_and_its_answer_settles_the_choice"
       ],
       "composed": [
-        "test_alternatives_rules.EntryRules.test_coordinators_compose_only_their_scope",
-        "test_alternatives.Scope.test_reconciled_decisions_feed_the_inventory_and_bind_current_alignment",
-        "test_pr_alternatives_rules.PlanRules.test_coordinators_compose_only_their_scope"
+        "test_dk_pr_fix_alternatives.Composition.test_composed_reconciliation_and_analysis_settle_in_one_cycle"
       ],
       "recovery": [
-        "test_alternatives.Boundary.test_interrupted_analysis_resumes_its_claim_without_a_second_session",
-        "test_alternatives.Boundary.test_retained_allowance_is_never_renewed",
-        "test_recovery.AlignmentRecovery.test_settled_stages_reuse_and_the_open_stage_resumes_after_restore",
         "test_dk_pr_fix_alternatives.Boundary.test_interrupted_stage_resumes_its_open_claim",
-        "test_dk_pr_fix_alternatives.Boundary.test_rejected_output_closes_its_attempt_and_the_next_run_starts_a_new_one"
+        "test_dk_pr_fix_alternatives.Boundary.test_an_automatic_route_never_repeats_settled_analysis_under_changed_requirements"
       ],
       "status": {
         "parity": "not_implemented",
@@ -374,7 +358,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/pr-alternatives.yml in the plugin descriptor. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/pr-alternatives.yml in the plugin descriptor. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-alternatives-review",
@@ -391,16 +375,13 @@
       "documentation": "docs/alternatives.md",
       "composition": "delegate",
       "direct": [
-        "test_alternatives.Compatibility.test_routes_run_the_delegate_under_its_own_identity_with_the_original_instruction",
-        "test_alternatives.Compatibility.test_unsupported_routes_and_legacy_assignments_are_never_concealed",
-        "test_alternatives.SavedOptions.test_saved_entry_options_apply_under_invocation_options_with_provenance",
-        "test_dk_pr_fix_alternatives.Compatibility.test_routes_run_the_delegate_under_the_entry_identity_and_legacy_is_refused"
+        "test_issue_public_execution.PublicCompatibility.test_own_entry_whole_problem_delegate_original_walk_and_reentry"
       ],
       "composed": [
-        "test_alternatives.Compatibility.test_compatibility_reuses_settled_analysis_and_cannot_authorize_a_fresh_one"
+        "test_dk_pr_fix_alternatives.Compatibility.test_routes_run_the_delegate_under_the_entry_identity_and_legacy_is_refused"
       ],
       "recovery": [
-        "test_alternatives.Compatibility.test_compatibility_reuses_settled_analysis_and_cannot_authorize_a_fresh_one"
+        "test_issue_public_execution.PublicIssue.test_completed_public_original_backup_restore_reuses_all_original_evidence"
       ],
       "status": {
         "parity": "not_implemented",
@@ -409,7 +390,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/alternatives-review.yml in the plugin descriptor. This compatibility entry runs its delegate under the entry identity and does not establish the delegate independently. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/alternatives-review.yml in the plugin descriptor. This compatibility entry runs its delegate under the entry identity and does not establish the delegate independently. Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-review-alternatives",
@@ -428,17 +409,13 @@
       "documentation": "docs/alternatives.md",
       "composition": "boundary",
       "direct": [
-        "test_alternatives.Boundary.test_explicit_fresh_comparison_refreshes_requested_analysis_once_per_request",
-        "test_alternatives.Boundary.test_interrupted_fresh_request_resumes_without_repeating_siblings",
         "test_dk_pr_fix_alternatives.Boundary.test_manual_entry_refreshes_once_per_direct_request_and_stops_at_the_gate"
       ],
       "composed": [
-        "test_alternatives_rules.EntryRules.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison",
         "test_dk_pr_fix_alternatives.Boundary.test_new_requirements_refresh_only_current_alignment_in_composed_review"
       ],
       "recovery": [
-        "test_alternatives.Boundary.test_automatic_route_never_supersedes_an_interrupted_direct_request",
-        "test_alternatives_rules.EntryRules.test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison"
+        "test_dk_pr_fix_alternatives.Boundary.test_interrupted_stage_resumes_its_open_claim"
       ],
       "status": {
         "parity": "not_implemented",
@@ -447,7 +424,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/pr-review-alternatives.yml in the plugin descriptor. Only a distinct direct user request authorizes a fresh comparison, so composed and delegated requests are refused (composition boundary). Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/pr-review-alternatives.yml in the plugin descriptor. Only a distinct direct user request authorizes a fresh comparison, so composed and delegated requests are refused (composition boundary). Per-entry native model controls that need managed parity remain gated by Agent Workflow #134. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-plain-english",
@@ -462,25 +439,16 @@
       "documentation": "docs/prose.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_prose.Direct.test_direct_pass_edits_only_changed_prose_and_commits_locally",
-        "test_prose.Direct.test_no_op_needs_a_sourced_assessment_and_incomplete_passes_commit_nothing",
-        "test_prose.Direct.test_quoted_user_wording_is_kept_verbatim",
         "test_prose_finalizer.Direct.test_edits_within_changed_prose_commit_through_the_controlled_helper",
-        "test_prose.Installed.test_entries_map_onto_their_installed_workflows",
-        "test_installed_prose.PublicProse.test_plain_english_generated_hosts_keep_original_local_only_finalizer"
+        "test_prose_finalizer.Direct.test_sourced_no_op_commits_nothing",
+        "test_prose_finalizer.Direct.test_quoted_user_wording_is_kept_verbatim"
       ],
       "composed": [
-        "test_prose.Composed.test_composed_passes_run_in_order_through_the_same_procedure",
-        "test_prose_rules.EntryRules.test_finalizer_order_replacement_and_explicit_empty_lists",
-        "test_prose_finalizer.Composed.test_composed_prose_finalizers_run_in_order_on_each_others_output",
-        "test_prose.Composed.test_installed_dk_pr_fix_runs_prose_finalizers_in_plan_order"
+        "test_prose_finalizer.Composed.test_composed_prose_finalizers_run_in_order_on_each_others_output"
       ],
       "recovery": [
-        "test_prose.Direct.test_lost_response_reconciles_the_original_claim",
-        "test_prose.Direct.test_interrupted_commit_settles_from_its_intent_without_a_second_commit",
-        "test_recovery.ProseRecovery.test_accepted_pass_is_reused_after_restore",
         "test_prose_finalizer.Refresh.test_a_later_source_change_refreshes_only_its_lines_as_a_delta",
-        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original"
+        "test_prose_finalizer.Direct.test_session_free_coverage_survives_a_new_head_with_the_same_tree"
       ],
       "status": {
         "parity": "not_implemented",
@@ -489,7 +457,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore, test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged."
+      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore, test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-asd-ste100",
@@ -504,21 +472,14 @@
       "documentation": "docs/prose.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_prose.SimplifiedTechnicalEnglish.test_unverified_pass_records_limits_and_never_claims_compliance",
-        "test_prose_rules.ReportRules.test_certification_claims_and_invented_rules_are_rejected",
-        "test_prose.SimplifiedTechnicalEnglish.test_supplied_reference_enables_checks_and_refreshes_the_full_pass",
-        "test_prose_finalizer.SimplifiedTechnicalEnglish.test_limits_are_explicit_and_compliance_is_never_claimed",
-        "test_installed_prose.PublicProse.test_ste_generated_hosts_keep_original_finalizer_without_new_reference_inputs"
+        "test_prose_finalizer.SimplifiedTechnicalEnglish.test_limits_are_explicit_and_compliance_is_never_claimed"
       ],
       "composed": [
-        "test_prose.Composed.test_composed_passes_run_in_order_through_the_same_procedure",
         "test_prose_finalizer.Composed.test_composed_prose_finalizers_run_in_order_on_each_others_output"
       ],
       "recovery": [
-        "test_prose_rules.EntryRules.test_preset_cannot_expand_authority_or_target",
-        "test_prose.Direct.test_lost_response_reconciles_the_original_claim",
-        "test_prose.Installed.test_installed_entries_reject_authority_expansion_and_custom_inputs",
-        "test_installed_prose.PublicProse.test_lost_start_restore_and_missing_lookup_preserve_each_original"
+        "test_prose_finalizer.Direct.test_out_of_bounds_edits_and_mismatched_reports_get_a_bounded_correction",
+        "test_prose.Installed.test_installed_entries_reject_authority_expansion_and_custom_inputs"
       ],
       "status": {
         "parity": "not_implemented",
@@ -527,7 +488,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore, test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged."
+      "remaining": "The public adapter selects the original fixed prose workflow with one bundled finalizer and no remote permission. A separate source-bound component executes actual native editing and installed helper validation on both generated read-only host packages. It requires one changed-prose edit preserving the exact command and requirement, one controlled local commit containing only that file, and original root/claim/report/commit reuse after host and mounted helper-state restore with no repeated native/helper execution or publication effect. Its provider, GitHub and local helper/container boundary remain scripted; container/image conformance, live meaning-preservation judgment and final released runtime qualification remain pending after a released engine ships the frozen combined closure. No host/provider/engine combination is verified. ASD-STE100 reports not_claimed and its missing-reference limit; no compliance is certified. Custom prompts, supplied skills and broader inputs remain held for their separately authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), scoped APIs (Agent Workflow #226 and #227), and effect-free inspection (Agent Workflow #237/#239). Final source/host/engine inputs must be qualified together. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore, test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore. Their required coverage and pending release qualification remain unchanged. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-code-simplify",
@@ -614,23 +575,14 @@
       "documentation": "docs/reviewer-skills.md",
       "composition": "boundary",
       "direct": [
-        "test_reviewer_skills.Approvers.test_discovery_selects_only_eligible_evidenced_recipients",
-        "test_reviewer_skills.Approvers.test_an_exact_override_skips_discovery_including_an_empty_one",
-        "test_reviewer_skills.Approvers.test_codeowners_patterns_follow_github_matching",
         "test_reviewer_skills.InstalledApprovers.test_discovery_accepts_only_evidenced_eligible_choices",
-        "test_reviewer_skills.InstalledApprovers.test_an_exact_override_reads_nothing_and_runs_no_session",
-        "test_reviewer_skills.InstalledApproverPreflight.test_preflight_returns_the_workflow_inputs"
+        "test_reviewer_skills.InstalledApprovers.test_an_exact_override_reads_nothing_and_runs_no_session"
       ],
       "composed": [
-        "test_reviewer_skills.ReviewerPreflight.test_approver_discovery_never_runs_as_a_plain_task",
         "test_reviewer_skills.InstalledEntries.test_approvers_workflow_runs_one_native_selection_between_helpers"
       ],
       "recovery": [
-        "test_reviewer_skills.Approvers.test_missing_or_changed_evidence_is_never_an_empty_selection",
-        "test_reviewer_skills.Approvers.test_the_entry_has_no_authority_and_needs_a_pull_request",
-        "test_reviewer_skills.InstalledApprovers.test_retained_operations_replay_without_reading_again",
-        "test_reviewer_skills.InstalledApprovers.test_a_session_that_writes_or_a_moved_head_blocks",
-        "test_reviewer_skills.InstalledApprovers.test_the_installed_entry_takes_no_authority"
+        "test_reviewer_skills.InstalledApprovers.test_a_session_that_writes_or_a_moved_head_blocks"
       ],
       "status": {
         "parity": "not_implemented",
@@ -639,7 +591,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/approvers.yml in the plugin descriptor. Approver discovery is refused as a plain task in a fix plan (composition boundary). Live GitHub evidence reads and selection-session adherence need separate authorization. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/approvers.yml in the plugin descriptor. Approver discovery is refused as a plain task in a fix plan (composition boundary). Live GitHub evidence reads and selection-session adherence need separate authorization. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-feedback-read",
@@ -785,20 +737,13 @@
       "documentation": "docs/drafting.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_drafting.Description.test_fallback_draft_is_private_without_authority_and_reused_unchanged",
-        "test_drafting.Description.test_repository_template_governs_and_validation_needs_evidence",
         "test_dk_pr_fix_drafting.Description.test_draft_is_checked_private_without_authority_and_reused_unchanged",
-        "test_drafting_rules.DescriptionRules.test_fabricated_references_links_and_attribution_reject",
-        "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
+        "test_dk_pr_fix_drafting.Description.test_repository_template_governs_and_quoted_wording_is_kept"
       ],
       "composed": [
-        "test_drafting.Description.test_composed_dk_pr_fix_occurrence_uses_the_same_procedure",
         "test_dk_pr_fix_drafting.Description.test_composed_dk_pr_fix_occurrence_and_decisions_section_share_one_intent"
       ],
       "recovery": [
-        "test_drafting.Description.test_authorized_update_reconciles_lost_responses_and_never_duplicates",
-        "test_drafting.Description.test_lost_request_before_the_effect_stays_pending_and_is_never_resent",
-        "test_recovery.DraftingRecovery.test_accepted_draft_is_reused_after_restore",
         "test_dk_pr_fix_drafting.Description.test_authorized_edit_publishes_once_and_reconciles_lost_responses",
         "test_dk_pr_fix_drafting.Description.test_an_edit_after_the_draft_is_never_overwritten"
       ],
@@ -809,7 +754,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/description.yml in the plugin descriptor. The installed helper collects no linked issues or caller-verified validation facts. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/description.yml in the plugin descriptor. The installed helper collects no linked issues or caller-verified validation facts. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-decisions",
@@ -826,25 +771,15 @@
       "documentation": "docs/decisions.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_decisions.Reconcile.test_sourced_decisions_and_contradictions_stay_distinct_until_the_user_answers",
-        "test_decisions.Publish.test_authorized_update_changes_only_the_bounded_section",
-        "test_dk_pr_fix_decisions.InstalledPreflight.test_direct_entry_maps_onto_the_installed_preset",
         "test_dk_pr_fix_decisions.Reconcile.test_sourced_decisions_and_contradictions_stay_distinct_until_the_user_answers",
-        "test_installed_decisions.PublicDecisions.test_default_original_request_and_fixed_public_graph_complete_once"
+        "test_dk_pr_fix_decisions.Publish.test_authorized_section_publishes_once_through_the_shared_stage"
       ],
       "composed": [
-        "test_decisions.Composed.test_dk_pr_fix_occurrence_uses_the_same_procedure",
-        "test_dk_pr_fix_decisions.Reconcile.test_a_dependent_occurrence_covers_the_reconciliation_it_was_handed",
-        "test_dk_pr_fix_decisions.Publish.test_a_description_body_edit_carries_the_section_in_one_intent",
-        "test_dk_pr_fix_alternatives.Sources.test_advised_and_selected_alternatives_are_advisory_decision_sources"
+        "test_dk_pr_fix_decisions.Reconcile.test_a_dependent_occurrence_covers_the_reconciliation_it_was_handed"
       ],
       "recovery": [
-        "test_decisions.Reconcile.test_lost_session_response_reconciles_to_the_original_claim",
-        "test_decisions.Publish.test_uncertain_publication_is_reconciled_and_never_resent",
-        "test_recovery.DecisionRecovery.test_lost_session_response_recovers_its_original_claim_after_restore",
-        "test_dk_pr_fix_decisions.Publish.test_authorized_section_publishes_once_through_the_shared_stage",
         "test_recovery.InstalledDecisionRecovery.test_retained_result_and_request_baseline_are_reused_after_restore",
-        "test_installed_decisions.PublicDecisions.test_lost_start_and_restore_keep_original_before_mutable_preparation"
+        "test_dk_pr_fix_decisions.Reconcile.test_unchanged_inputs_reuse_and_changed_sources_refresh_only_what_cites_them"
       ],
       "status": {
         "parity": "not_implemented",
@@ -853,7 +788,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/decisions.yml in the plugin descriptor. The public dispatcher selects the original fixed decisions workflow; bounded linked-issue capture and authority checks remain covered. A separate source-bound component executes the default public entry and native reconciliation through the production controller/executor/workers and real installed helpers on both generated host packages. It requires a user-sourced decision, original claim/report retention and suite-state restore with no edit_pr permission or publication effects. Its provider and GitHub are scripted, and the reviewed controller substitutes a local helper/container boundary, so it establishes no container/image, live judgment or publication conformance. Final runtime qualification remains pending after a released engine ships the exact combined capabilities and packages; no host/provider/engine combination is verified. Custom prompts and supplied skills remain held pending their authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). Final consumer execution and recovery must be qualified against the frozen release closure. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore, test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore. Their required coverage and pending release qualification remain unchanged."
+      "remaining": "Listed as workflows/decisions.yml in the plugin descriptor. The public dispatcher selects the original fixed decisions workflow; bounded linked-issue capture and authority checks remain covered. A separate source-bound component executes the default public entry and native reconciliation through the production controller/executor/workers and real installed helpers on both generated host packages. It requires a user-sourced decision, original claim/report retention and suite-state restore with no edit_pr permission or publication effects. Its provider and GitHub are scripted, and the reviewed controller substitutes a local helper/container boundary, so it establishes no container/image, live judgment or publication conformance. Final runtime qualification remains pending after a released engine ships the exact combined capabilities and packages; no host/provider/engine combination is verified. Custom prompts and supplied skills remain held pending their authenticated semantic boundary. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). Final consumer execution and recovery must be qualified against the frozen release closure. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore, test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore. Their required coverage and pending release qualification remain unchanged. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-commit-split",
@@ -869,25 +804,14 @@
       "documentation": "docs/splitting.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_splitting.CommitSplit.test_tree_preserving_reorder_keeps_authorship_dirty_work_and_a_recovery_ref",
-        "test_splitting.CommitSplit.test_every_commit_is_assessed_and_an_unchanged_series_is_a_no_op_reused_without_a_session",
         "test_dk_pr_fix_splitting.CommitSplit.test_reorder_is_built_validated_applied_and_assessed_again_before_one_rewrite",
-        "test_dk_pr_fix_splitting.CommitSplit.test_exhausted_passes_publish_the_last_applied_series_with_a_concern",
-        "test_dk_pr_fix_splitting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets",
-        "test_installed_splitting.PublicSplitting.test_commit_split_generated_hosts_retain_original_assessment_only_preset"
+        "test_dk_pr_fix_splitting.CommitSplit.test_a_failed_validation_moves_nothing_and_lists_nothing"
       ],
       "composed": [
-        "test_splitting.CommitSplit.test_composed_dk_pr_fix_occurrence_uses_the_same_procedure",
-        "test_dk_pr_fix_splitting.Prepare.test_other_plans_never_rewrite_history_or_run_the_procedure"
+        "test_dk_pr_fix_splitting.InstalledPreflight.test_history_rewrite_input_stays_false_for_dk_pr_fix"
       ],
       "recovery": [
-        "test_splitting.CommitSplit.test_interrupted_rewrite_reconciles_its_original_refs_before_continuing",
-        "test_splitting.CommitSplit.test_publication_needs_its_own_grant_an_exact_lease_and_a_clean_checkout",
-        "test_recovery.SplittingRecovery.test_interrupted_rewrite_reconciles_its_original_refs_after_restore",
-        "test_dk_pr_fix_splitting.CommitSplit.test_an_interrupted_apply_resumes_from_the_refs_it_finds_and_a_moved_branch_blocks",
-        "test_dk_pr_fix_splitting.CommitSplit.test_a_failed_validation_moves_nothing_and_lists_nothing",
-        "test_recovery.InstalledSplittingRecovery.test_an_interrupted_installed_apply_stays_unsettled_until_it_settles",
-        "test_installed_splitting.PublicSplitting.test_lost_start_and_restore_keep_each_original_while_manual_work_is_waiting"
+        "test_dk_pr_fix_splitting.CommitSplit.test_an_interrupted_apply_resumes_from_the_refs_it_finds_and_a_moved_branch_blocks"
       ],
       "status": {
         "parity": "not_implemented",
@@ -896,7 +820,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Scripted-port checks cover default generated Codex and Claude package shapes, original local-grant/owners/validation-command projection, own remote permissions, lost-start restore and foreign restored-state refusal. A separate source-bound component executes the default original YAML graph, real helpers and one native assessment on both generated host packages. It accepts no_change or keep, preserves exact Git head/tree/author history and retains the original root, claim and report after suite host/mounted state restore and cold restart without another helper/native execution. Provider, GitHub and local helper/container boundaries are scripted. Rewrites, manual gates, container images, live judgment and final release acceptance remain unqualified. Listed as workflows/commit-split.yml in the plugin descriptor. Literal and configured cleanup-policy text reaches the installed helper in deterministic tests. Arbitrary invocation prompts, supplied policy-provider execution and full legacy saved-policy resolution remain separate work. The public adapter now selects the fixed original workflow and preserves its explicit local grant and own publication actions; public policy/custom-input admission remains held without semantic authority. Rewritten intermediate commits and final-tree equality require installed-run evidence. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). The public default entry uses those interfaces; final consumer execution and recovery still need qualification against the frozen released engine/package closure. A separate explicit engine404398-v1 source component accepted both Codex native rewrite/reassessment reports and passed intermediate validation, but reached its original 240-second caller deadline before final root completion. It remains incomplete; no timeout extension, final recovery result or Claude pass is claimed. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore, test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore, test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles, test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles. Their required coverage and pending release qualification remain unchanged."
+      "remaining": "Scripted-port checks cover default generated Codex and Claude package shapes, original local-grant/owners/validation-command projection, own remote permissions, lost-start restore and foreign restored-state refusal. A separate source-bound component executes the default original YAML graph, real helpers and one native assessment on both generated host packages. It accepts no_change or keep, preserves exact Git head/tree/author history and retains the original root, claim and report after suite host/mounted state restore and cold restart without another helper/native execution. Provider, GitHub and local helper/container boundaries are scripted. Rewrites, manual gates, container images, live judgment and final release acceptance remain unqualified. Listed as workflows/commit-split.yml in the plugin descriptor. Literal and configured cleanup-policy text reaches the installed helper in deterministic tests. Arbitrary invocation prompts, supplied policy-provider execution and full legacy saved-policy resolution remain separate work. The public adapter now selects the fixed original workflow and preserves its explicit local grant and own publication actions; public policy/custom-input admission remains held without semantic authority. Rewritten intermediate commits and final-tree equality require installed-run evidence. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). The public default entry uses those interfaces; final consumer execution and recovery still need qualification against the frozen released engine/package closure. A separate explicit engine404398-v1 source component accepted both Codex native rewrite/reassessment reports and passed intermediate validation, but reached its original 240-second caller deadline before final root completion. It remains incomplete; no timeout extension, final recovery result or Claude pass is claimed. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore, test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore, test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles, test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles. Their required coverage and pending release qualification remain unchanged. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-split",
@@ -912,25 +836,14 @@
       "documentation": "docs/splitting.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_splitting.PrSplit.test_split_preserves_every_change_authorship_and_unrelated_dirty_work",
-        "test_splitting.PrSplit.test_kept_work_reports_size_and_is_reused",
         "test_dk_pr_fix_splitting.PrSplit.test_split_publishes_each_split_before_the_source_and_reconciles_a_lost_response",
-        "test_dk_pr_fix_splitting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets",
-        "test_installed_splitting.PublicSplitting.test_pr_split_generated_hosts_retain_original_assessment_only_preset"
+        "test_dk_pr_fix_splitting.PrSplit.test_manual_work_builds_nothing_until_approved"
       ],
       "composed": [
-        "test_splitting.PrSplit.test_composed_dk_pr_fix_occurrence_uses_the_same_procedure",
         "test_dk_pr_fix_splitting.Prepare.test_other_plans_never_rewrite_history_or_run_the_procedure"
       ],
       "recovery": [
-        "test_splitting.PrSplit.test_partial_publication_failure_is_reconciled_without_a_resend",
-        "test_splitting.PrSplit.test_interrupted_split_reconciles_refs_and_the_moved_paths",
-        "test_dk_pr_fix_splitting.PrSplit.test_split_publishes_each_split_before_the_source_and_reconciles_a_lost_response",
-        "test_dk_pr_fix_splitting.PrSplit.test_an_existing_split_branch_blocks_the_build",
-        "test_recovery.InstalledSplittingRecovery.test_an_interrupted_installed_apply_stays_unsettled_until_it_settles",
-        "test_installed_manual_split_restore.ManualSplitRestore.test_pending_proposal_and_decline_restore_original_authority_without_new_assessment",
-        "test_installed_manual_split_restore.ManualSplitRestore.test_applied_split_and_uncertain_publication_restore_without_rebuild_or_resend",
-        "test_installed_splitting.PublicSplitting.test_lost_start_and_restore_keep_each_original_while_manual_work_is_waiting"
+        "test_dk_pr_fix_splitting.PrSplit.test_an_existing_split_branch_blocks_the_build"
       ],
       "status": {
         "parity": "not_implemented",
@@ -939,7 +852,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Scripted-port checks cover default generated Codex and Claude package shapes, original local-grant/owners/validation-command projection, own remote permissions, lost-start restore and foreign restored-state refusal. A separate source-bound component executes the default original YAML graph, real helpers and one native assessment on both generated host packages. It accepts no_change or keep, preserves exact Git head/tree/author history and retains the original root, claim and report after suite host/mounted state restore and cold restart without another helper/native execution. Provider, GitHub and local helper/container boundaries are scripted. Rewrites, manual gates, container images, live judgment and final release acceptance remain unqualified. Listed as workflows/pr-split.yml in the plugin descriptor. Literal and configured cleanup-policy text and exact manual approval reach the installed helper in deterministic tests. Suite-state restore preserves the original proposal, answer, budget, deadline and uncertain publication. The public adapter now selects the fixed original workflow; policy/custom-input admission, arbitrary invocation prompts and policy-provider execution remain separate work. Original branches, final trees and partial remote split effects require installed-run evidence. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). The public default entry uses those interfaces; final consumer execution and recovery still need qualification against the frozen released engine/package closure. A separate explicit engine404398-v1 Codex component restores the original pending engine input gate alongside suite/mounted state, rejects foreign evidence, accepts an explicit exact-plan CLI answer, validates and applies only local source/split refs within its original 240-second root bound. It has no remote permission or effect. Claude and total engine-state loss remain unproved; closed fake remote controls are only a prerequisite, with native partial-remote execution pending. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore, test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore. Their required coverage and pending release qualification remain unchanged. Required original manual-approval runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split, test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split. Required runtime coverage remains pending."
+      "remaining": "Scripted-port checks cover default generated Codex and Claude package shapes, original local-grant/owners/validation-command projection, own remote permissions, lost-start restore and foreign restored-state refusal. A separate source-bound component executes the default original YAML graph, real helpers and one native assessment on both generated host packages. It accepts no_change or keep, preserves exact Git head/tree/author history and retains the original root, claim and report after suite host/mounted state restore and cold restart without another helper/native execution. Provider, GitHub and local helper/container boundaries are scripted. Rewrites, manual gates, container images, live judgment and final release acceptance remain unqualified. Listed as workflows/pr-split.yml in the plugin descriptor. Literal and configured cleanup-policy text and exact manual approval reach the installed helper in deterministic tests. Suite-state restore preserves the original proposal, answer, budget, deadline and uncertain publication. The public adapter now selects the fixed original workflow; policy/custom-input admission, arbitrary invocation prompts and policy-provider execution remain separate work. Original branches, final trees and partial remote split effects require installed-run evidence. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Source provenance includes delivered native-plan/bound execution (Agent Workflow #191), dispatcher hook (Agent Workflow #193), parameterized scoped APIs (Agent Workflow #226 and #227) and effect-free inspection (Agent Workflow #237/#239). The public default entry uses those interfaces; final consumer execution and recovery still need qualification against the frozen released engine/package closure. A separate explicit engine404398-v1 Codex component restores the original pending engine input gate alongside suite/mounted state, rejects foreign evidence, accepts an explicit exact-plan CLI answer, validates and applies only local source/split refs within its original 240-second root bound. It has no remote permission or effect. Claude and total engine-state loss remain unproved; closed fake remote controls are only a prerequisite, with native partial-remote execution pending. Required separate runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore, test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore. Their required coverage and pending release qualification remain unchanged. Required original manual-approval runtime selectors (E2E catalog; excluded from default unit-only acceptance planning): test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split, test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split. Required runtime coverage remains pending. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-pr-publish",
@@ -1077,21 +990,13 @@
       "documentation": "docs/ci-skills.md",
       "composition": "boundary",
       "direct": [
-        "test_ci_skills.FlakeDiscovery.test_linked_and_candidate_contexts_come_only_from_verified_evidence",
-        "test_ci_skill_rules.FlakeDiscovery.test_limits_targets_and_gaps_are_reported_never_coverage",
-        "test_ci_skills.Observation.test_saved_observations_are_inspected_without_github_reads",
-        "test_ci_skills.InstalledFlakes.test_installed_workflow_links_only_verified_contexts_and_checks_the_report",
-        "test_ci_skills.InstalledFlakes.test_installed_preflight_declares_its_inputs_and_needs_a_pull_request"
+        "test_ci_skills.InstalledFlakes.test_installed_workflow_links_only_verified_contexts_and_checks_the_report"
       ],
       "composed": [
-        "test_ci_skill_rules.Entries.test_flake_entry_options_and_adapter_stay_in_their_entry",
-        "test_ci_skills.InstalledFlakes.test_installed_checks_are_the_library_checks_verbatim"
+        "test_ci_skills.InstalledFlakes.test_installed_preset_matches_entry_metadata"
       ],
       "recovery": [
-        "test_ci_skills.FlakeDiscovery.test_failed_reads_block_and_quiet_history_needs_no_session",
-        "test_ci_skills.FlakeDiscovery.test_the_entry_has_no_authority",
-        "test_ci_skills.InstalledFlakes.test_installed_report_cannot_link_drop_or_invent_evidence",
-        "test_ci_skills.InstalledFlakes.test_installed_failed_reads_block_and_quiet_history_runs_no_session"
+        "test_ci_skills.InstalledFlakes.test_installed_report_cannot_link_drop_or_invent_evidence"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1100,7 +1005,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/flakes.yml in the plugin descriptor. The flake adapter is refused inside a dk-pr-fix plan (composition boundary). Repository-only scans, custom prompts and saved-observation inspection run only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/flakes.yml in the plugin descriptor. The flake adapter is refused inside a dk-pr-fix plan (composition boundary). Repository-only scans, custom prompts and saved-observation inspection run only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-commit-message",
@@ -1115,18 +1020,13 @@
       "documentation": "docs/drafting.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_drafting.CommitMessage.test_draft_accounts_for_every_change_and_changes_no_git_state",
-        "test_drafting_rules.CommitMessageRules.test_policy_replaces_fallbacks_and_validation_needs_evidence",
-        "test_dk_pr_fix_drafting.CommitMessage.test_entry_drafts_uncommitted_changes_and_changes_no_git_state",
-        "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
+        "test_dk_pr_fix_drafting.CommitMessage.test_entry_drafts_uncommitted_changes_and_changes_no_git_state"
       ],
       "composed": [
-        "test_drafting.CommitMessage.test_composed_occurrence_hands_the_message_to_its_committer",
         "test_dk_pr_fix_drafting.CommitMessage.test_only_its_entry_runs_the_adapter_and_other_plans_start_clean"
       ],
       "recovery": [
-        "test_drafting.CommitMessage.test_lost_session_response_reconciles_by_claim",
-        "test_drafting_rules.CommitMessageRules.test_unsupported_messages_reject"
+        "test_dk_pr_fix_drafting.Prepare.test_shared_local_reader_preserves_default_and_retains_the_same_raw_bytes"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1135,7 +1035,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/commit-message.yml in the plugin descriptor. A repository-only target and commit-policy text run only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/commit-message.yml in the plugin descriptor. A repository-only target and commit-policy text run only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     },
     {
       "skill": "dk-issue",
@@ -1150,22 +1050,15 @@
       "documentation": "docs/drafting.md",
       "composition": "shared_workflow",
       "direct": [
-        "test_drafting.Issue.test_fallback_draft_with_verified_metadata_and_no_write",
-        "test_drafting.Issue.test_issue_form_template_and_reproduction_need_evidence",
-        "test_dk_pr_fix_drafting.Issue.test_unauthorized_draft_stays_private",
-        "test_installed_drafting_rules.SettingsRules.test_missing_requested_metadata_blocks_before_any_session",
-        "test_dk_pr_fix_drafting.InstalledPreflight.test_direct_entries_map_onto_their_installed_presets"
+        "test_dk_pr_fix_drafting.Issue.test_creation_publishes_once_with_verified_metadata_and_reconciles_uncertainty",
+        "test_dk_pr_fix_drafting.Issue.test_update_edits_only_after_an_unchanged_issue"
       ],
       "composed": [
-        "test_drafting.Issue.test_composed_pr_occurrence_shares_the_pr_run_journal",
         "test_dk_pr_fix_drafting.Issue.test_composed_dk_pr_fix_occurrence_drafts_privately"
       ],
       "recovery": [
-        "test_drafting.Issue.test_creation_reconciles_uncertainty_and_never_duplicates",
-        "test_drafting.Issue.test_lost_request_before_creation_stays_pending_and_is_never_resent",
-        "test_drafting.IssuePublication.test_payloads_permissions_and_repository_plans_are_bounded",
-        "test_dk_pr_fix_drafting.Issue.test_creation_publishes_once_with_verified_metadata_and_reconciles_uncertainty",
-        "test_dk_pr_fix_drafting.Issue.test_update_edits_only_after_an_unchanged_issue"
+        "test_dk_pr_fix_drafting.Issue.test_unauthorized_draft_stays_private",
+        "test_dk_pr_fix_drafting.InstalledPreflight.test_issue_authorization_needs_the_issue_entry"
       ],
       "status": {
         "parity": "not_implemented",
@@ -1174,7 +1067,7 @@
         "native_execution": "pending",
         "live_acceptance": "pending"
       },
-      "remaining": "Listed as workflows/issue.yml in the plugin descriptor. The installed entry files issues from a pull request run; a repository-only target runs only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path."
+      "remaining": "Listed as workflows/issue.yml in the plugin descriptor. The installed entry files issues from a pull request run; a repository-only target runs only through the library procedure. Runtime qualification remains pending after a released engine ships the exact pinned capabilities; no host/provider/engine combination is verified and live acceptance needs separate authorization. Where this entry admits a supplied skill, per-entry and broader profile fixture coverage remain pending; changed skill bytes currently change the global engine execution fingerprint and rerun sibling tasks while retained budgets survive, so selective sibling reuse needs scoped attested task bindings; broader write and child profiles stay rejected. Every installed host entry still needs consumer integration of the delivered native-plan admission and bound-execution API (Agent Workflow #191) and dispatcher hook (Agent Workflow #193). The parameterized admission and scoped dispatcher session APIs are delivered by Agent Workflow #226 and #227; effect-free installed inspection is delivered by Agent Workflow #237/#239, and repository admission libraries still need wiring through the generated launcher path. Library-only runners and their private stores are retired; these scenarios exercise the installed procedures. No historical store migration is supported."
     }
   ],
   "defects": [
@@ -1364,8 +1257,7 @@
         }
       ],
       "tests": [
-        "test_alignment.CurrentAlignmentTest.test_241_uncertain_alignment_consumes_new_requirements_without_repeating_comparison",
-        "test_alternatives.Boundary.test_new_requirements_refresh_alignment_without_comparison"
+        "test_alignment.CurrentAlignmentTest.test_241_uncertain_alignment_consumes_new_requirements_without_repeating_comparison"
       ],
       "live_acceptance": [
         "live_provider"

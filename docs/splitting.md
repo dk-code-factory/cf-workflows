@@ -1,5 +1,10 @@
 # Commit organization and PR splitting
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-commit-split` and `cf-workflows:dk-pr-split` (#34) are thin
 entries over the shared workflow.
 [`cf_workflows/splitting.py`](../cf_workflows/splitting.py) holds their presets
@@ -170,34 +175,19 @@ work holds publication without a write. The first step that is not applied
 stops the run, and a rerun continues from it. A pending intent is only
 reconciled from the service and is never resent.
 
-## Commit on request
-
-`commit` is the committing procedure for a
-[dk-commit-message](drafting.md) draft. It needs an explicit local commit
-`authorization`. The draft must still be current
-(`drafting.current_report`); otherwise it returns `stale` and writes nothing.
-
-`commit` commits exactly the included paths through a private index. It
-updates only their index entries, so excluded and unrelated changes, staged or
-not, stay as they were. The commit is dated when it is made and ledgered per
-draft. A repeated call with the same draft returns the same commit, and a
-later draft in the same run commits again.
-
 ## Direct and composed use
 
-`organize` and `partition` accept the entry's own preflight, or any admitted
-shared plan that selects the adapter exactly once, and run the same procedure.
-A composed caller passes the entry options, checked against the same schema. A
-composed commit policy comes from the plan's admitted `cleanup` or `commit`
-prompts. A plan without the adapter rejects.
+The installed entry presets and composed dk-pr-fix occurrences invoke the same
+helper procedure. The retired library `commit`, `organize` and `partition`
+APIs are removed. A commit-message entry produces a draft; it grants no commit
+authority.
 
 ## Installed workflow
 
 `workflows/commit-split.yml` and `workflows/pr-split.yml` call `main.yml` with
 the entry preset, `mode: fix` and `entry: dk-commit-split` or `dk-pr-split`.
 [`prfix/splitting.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/splitting.py)
-holds the helper side. Its constants, Git plumbing, result checks and builds are
-a verbatim copy of the library's, and a test keeps the two identical.
+owns the constants, Git plumbing, result checks and builds.
 
 - **Admission.** `splitting.installed(name, ...)` admits a direct run through
   the shared preflight. It returns only the permission inputs the entry's
@@ -227,7 +217,7 @@ a verbatim copy of the library's, and a test keeps the two identical.
   local series to reproduce the reviewed tree; a dk-pr-split claim requires the
   checkout at the PR head. The session returns its result in
   `deliverables.split` and proposes no operations or changes. Acceptance
-  applies the library's result checks; a failure is a same-session correction.
+  applies the canonical result checks; a failure is a same-session correction.
 - **Build, validate, apply.** The entry's publication stage first runs
   `workflows/splitting.yml`. `split_build` rebuilds the current accepted result
   as objects, under the local grant only. A result that changes nothing, a
@@ -269,7 +259,7 @@ a verbatim copy of the library's, and a test keeps the two identical.
   `rewrite` from the first original head to the final series, once a pass
   changed nothing. After `max_passes` applied passes, each of which changed
   the series, it lists the last applied series at once, with no confirming
-  pass, as the library procedure does. The `publication_list` result then
+  pass. The `publication_list` result then
   carries the concern `stopped after max_passes=<n> with the series still
   changing`. The barrier forwards only the items, so the concern appears in
   that helper job's output. dk-pr-split lists each

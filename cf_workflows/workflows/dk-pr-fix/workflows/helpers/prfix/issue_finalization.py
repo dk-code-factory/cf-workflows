@@ -4,6 +4,7 @@ The engine alone selects and closes native handles. A fixed subsequent authored
 step commits the ordinary receipt from its authenticated captured dataflow.
 No operation in this module unlinks scratch or grants disposition authority.
 """
+from . import persistence
 from dataclasses import asdict
 
 from . import issue_alternatives as issue, issue_native_handles as handles, runtime_controls as runtime
@@ -69,7 +70,7 @@ def _snapshot(evidence):
     # Round-trip the same canonical JSON used by artifacts so immutable tuple
     # fields and retained JSON arrays compare without normalizing engine reads.
     import json
-    return json.loads(runtime.go_json(json.loads(json.dumps(asdict(evidence)))))
+    return persistence.loads(runtime.go_json(persistence.loads(persistence.dumps(asdict(evidence)))))
 
 
 def _join(root,ledger,plan,inputs,envelope):

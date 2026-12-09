@@ -1,4 +1,6 @@
 """Stage assignment values and source-binding comparisons without workflow setup."""
+import dk_pr_fix as _policy_helpers
+from prfix import alternatives as alternatives_policy
 import copy
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +31,7 @@ class StageAssignmentRules(unittest.TestCase):
             requirements={'title': 'Original issue', 'sources': ['issue:7']})
 
     def test_all_stages_preserve_identity_and_use_only_the_verifier_definition_for_verification(self):
-        for stage, prompt in alternatives.STAGE_PROMPTS.items():
+        for stage, prompt in alternatives_policy.STAGE_PROMPTS.items():
             with self.subTest(stage=stage):
                 result = alternatives.Walk.assignment(self.bound, stage, 'decision-original', 'claim-original',
                     {'evidence': ['source-original']})

@@ -15,10 +15,9 @@ unlink, invent or drop a context.
 
 Limits reached and gaps make the result uncovered; a failed read is a blocker,
 never an empty result. Nothing here waives a failure, saves an observation,
-creates an issue, reruns a workflow or changes an exception. The evidence and
-report checks between the markers are a verbatim copy of cf_workflows/ci_flakes.py;
-tests/test_ci_skills.py keeps the two identical.
+creates an issue, reruns a workflow or changes an exception. Policy and evidence checks live here and are exercised through the installed workflow.
 """
+from . import persistence
 import copy
 from datetime import datetime, timezone
 import json
@@ -49,7 +48,7 @@ CONTRACT = ('Return JSON {summary, tests: [{workflow, job, test, status, observa
             'files, create issues, rerun workflows or change exceptions.')
 
 
-# -- Verbatim copy of cf_workflows/ci_flakes.py: evidence and report checks ----------------------
+# -- Installed policy: ci_flakes.py: evidence and report checks ----------------------
 
 PAGE = 100
 MAX_PAGES = 100
@@ -100,7 +99,7 @@ def declarations(issue):
     result = []
     for block in DECLARATION.findall(content):
         try:
-            value = json.loads(block)
+            value = persistence.loads(block)
         except (ValueError, RecursionError):
             continue
         if (isinstance(value, dict) and value.get('flaky') is True
@@ -257,7 +256,7 @@ def check_report(output, found):
     return result, list(notes)
 
 
-# -- End of the verbatim copy -----------------------------------------------------------------
+# -- Installed operations -----------------------------------------------------------------
 
 
 def saved(registry, repository, *, context=None, offset=0, limit=20):

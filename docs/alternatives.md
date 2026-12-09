@@ -1,5 +1,10 @@
 # Issue and PR alternatives
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-issue-alternatives`, `cf-workflows:dk-pr-alternatives`, the
 `cf-workflows:dk-alternatives-review` compatibility entry and the manual
 `cf-workflows:dk-pr-review-alternatives` entry are thin entries over the shared
@@ -243,10 +248,9 @@ the installed helpers as
 [`prfix/alternatives.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/alternatives.py),
 and the writing ledger in
 [`prfix/alignment.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/alignment.py).
-Both use only the standard library. `cf_workflows/alternatives.py` and
-`cf_workflows/alignment.py` load these files in memory and drive the same walk
-with the engine transport, so the library and the installed workflow run one
-implementation and write the same records.
+Both use only the standard library. The installed workflow owns the stage walk.
+`cf_workflows/alternatives.py` supplies entry options;
+`cf_workflows/alignment.py` loads the shared records in memory.
 
 **Stage loop.** A plan's alternatives occurrence gets its own stage kind,
 `alternatives`. `stage.yml` runs it through

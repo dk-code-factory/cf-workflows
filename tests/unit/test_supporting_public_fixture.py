@@ -1,4 +1,8 @@
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as flakes_policy
 """Pure/local controls for prepared supporting genuine fixtures; no engine starts."""
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as ci_flakes_policy
 import copy
 import hashlib
 import importlib.util
@@ -214,7 +218,7 @@ class ClosedWorld(unittest.TestCase):
         self.spec['profile']='flakes';provider=self.module.GitHub(self.spec)
         target={'host':'github.com','owner':'fixture','name':'repository','repository':'github.com/fixture/repository'}
         options={key:{'value':value} for key,value in {'lookback_days':30,'max_runs':100,'max_issues':500}.items()}
-        found=ci_flakes.collect(provider,target,options,1796515200)
+        found=flakes_policy.collect(provider,target,options,1796515200)
         self.assertEqual({row['test']:row['status'] for row in found['tests']},
                          {'TestFlaky':'linked','TestBroken':'candidate'})
         self.assertEqual({row['attempt'] for row in found['observations']},{2})
@@ -224,6 +228,6 @@ class ClosedWorld(unittest.TestCase):
         baseline=load('supporting_flakes_base',fixture.main.FIXTURES/'reports.py')
         with patch.dict(sys.modules,{'base_reports':baseline}):
             report=load('supporting_flakes_report',fixture.FIXTURES/'reports.py').report(assignment,self.workspace)
-        tests,gaps=ci_flakes.check_report(report,found)
+        tests,gaps=ci_flakes_policy.check_report(report,found)
         self.assertEqual(len(tests),2);self.assertEqual(gaps,found['gaps'])
         self.assertEqual(provider.world()['writes'],[])

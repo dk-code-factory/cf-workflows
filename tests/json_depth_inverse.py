@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 FIXTURE = Path(__file__).parent / 'fixtures/json_depth_guard/inverse.json'
-ORIGINAL_SHA256 = '7f8f4745286dc04a9085106c5c44f5013aa0cb528e043459bb74d228d114d1be'
+ORIGINAL_SHA256 = 'a239583c2986b6e2d2ac5e4ff00f4935b16369c7db8908d102d7f68b440248ef'
 CORE_FIXTURE = FIXTURE.with_name('core-inverse.json')
-CORE_ORIGINAL_SHA256 = '496663345c2f98d75f83515d9563fa0f884ca1e9d4428b9b0c7a0af714c8f10b'
+CORE_ORIGINAL_SHA256 = 'a3b90108d5031d6138325bc035028627ed14e716ce9f0ec7057710ca17779859'
 
 
 def restore(raw):

@@ -1,9 +1,14 @@
 # Prose cleanup
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-plain-english` and `cf-workflows:dk-asd-ste100` are thin
 entries over the shared workflow (#33).
-[`cf_workflows/prose.py`](../cf_workflows/prose.py) holds their presets and their
-adapter procedure. The installed `dk-pr-fix` workflow runs the same finalizers
+[`cf_workflows/prose.py`](../cf_workflows/prose.py) holds their presets. The adapter procedure lives in
+`workflows/helpers/prfix/prose.py`. The installed `dk-pr-fix` workflow runs the same finalizers
 through its ordinary task path, with the same edit checks in its helpers (see
 [Installed workflow](#installed-workflow)). Neither has run through a released
 engine (see [What remains](#what-remains)).
@@ -121,9 +126,8 @@ references.
 
 ## Refresh and reuse
 
-Units live in a versioned SQLite ledger in the suite's state home
-(`prose.ledger_path`), keyed by logical run and a stable occurrence ID (adapter,
-phase and task instructions). History is never deleted.
+Accepted prose units and their coverage live in the installed run ledger and
+content-addressed artifacts, keyed by the original occurrence and claim.
 
 - A file's unit binds its base blob, its accepted output blob and the
   `configuration.resolve()` binding of the implementation preferences that
@@ -182,12 +186,11 @@ add the procedure at two points:
    rule-number checks also cover the commit message and finding texts. A failed
    check is a report-contract error: the same session gets the bounded
    correction rounds with its edits still in the checkout, and nothing is
-   committed. Unlike the library procedure, the helpers do not restore the
+   committed. The helpers do not restore the
    checkout: after the last round the run stops for attention with the edits
    uncommitted, like any other writer.
 
-The edit checks are a verbatim copy of this module's, because helper containers
-cannot import the library; a test keeps them identical. An accepted pass commits
+The installed helper owns the edit checks. An accepted pass commits
 through the workflow's controlled Git helper and ledgered local commit, and is
 never pushed. Units live in the run ledger: each completed claim of the
 occurrence records its plan, and its output is the file at its controlled
@@ -245,7 +248,7 @@ with a replayed acceptance, reuse and completion without a session, rejected
 edits outside changed prose, in code blocks, link targets, numbers, unlisted
 files and quoted wording, unreported edits, sourced no-ops, deltas, full passes
 on changed instructions, ASD-STE100 claims, rule numbers and unsupplied
-references, two composed finalizers, and the verbatim copy of the edit checks.
+references, two composed finalizers, and the canonical edit checks.
 
 The installed admission envelope supports `phase: run` for both fixed prose
 entries. The public adapter selects the existing wrapper workflow and its one

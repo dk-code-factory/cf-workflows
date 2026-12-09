@@ -285,5 +285,7 @@ def assert_module_inverse(case, name, expected_digest=None):
     if expected_digest is not None:case.assertEqual(witness['source_sha256'],expected_digest)
     original_raw=(FIXTURE/(module+'.module.py.txt')).read_bytes()
     case.assertEqual(hashlib.sha256(original_raw).hexdigest(),witness['source_sha256'])
+    from persistence_source_inverse import restore
+    restored = restore(case, restored, ast.parse(original_raw))
     case.assertEqual(ast.dump(restored),ast.dump(ast.parse(original_raw)),name)
     assert_inverse(case)

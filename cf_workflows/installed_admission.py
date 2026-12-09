@@ -143,14 +143,21 @@ def dispatch(context, engine, *, retained_root=None):
         kwargs['controls'] = controls
     if 'options' in entry_inputs and module_name not in ('dk_pr_fix', 'dk_pr_review', 'prose'):
         kwargs['options'] = copy.deepcopy(entry_inputs['options'])
-    supports_ledger = module_name in ('entries', 'drafting', 'prose', 'splitting', 'decisions', 'dk_pr_fix', 'dk_pr_review')
+    supports_ledger = module_name in ('entries', 'drafting', 'dk_pr_fix', 'dk_pr_review')
     ledger = None
     if supports_ledger and phase != 'inspect':
         ledger = transport.deferred_ledger()
         kwargs['ledger'] = ledger
     try:
-        result = (module.installed(name, **kwargs) if repository_drafting else
-                  module.preflight(name, **kwargs) if named else module.preflight(**kwargs))
+        if module_name == 'prose':
+            result = module.installed_preflight(name, **kwargs)
+        elif module_name == 'splitting':
+            result = module.installed(name, **kwargs)
+        elif module_name == 'decisions':
+            result = module.installed(**kwargs)
+        else:
+            result = (module.installed(name, **kwargs) if repository_drafting else
+                      module.preflight(name, **kwargs) if named else module.preflight(**kwargs))
     finally:
         if ledger is not None:
             ledger.close()

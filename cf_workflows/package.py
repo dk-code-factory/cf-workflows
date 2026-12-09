@@ -19,6 +19,7 @@ rejects any other reference. It is a consistency check; the upstream
 `agent-workflow plugin check` is the authoritative one, and it is supported
 only once released.
 """
+from . import persistence
 import hashlib
 import json
 import os
@@ -64,7 +65,7 @@ class PackageError(ValueError):
 def _scalar(text, where):
     if text.startswith('"'):
         try:
-            value = json.loads(text)
+            value = persistence.loads(text)
         except ValueError:
             raise PackageError(where, 'invalid quoted scalar') from None
         if not isinstance(value, str):
@@ -73,7 +74,7 @@ def _scalar(text, where):
     if re.fullmatch(r'[1-9][0-9]*', text):
         return int(text)
     if not PLAIN.fullmatch(text):
-        raise PackageError(where, 'unsupported YAML value ' + json.dumps(text))
+        raise PackageError(where, 'unsupported YAML value ' + persistence.dumps(text))
     return text
 
 
@@ -171,7 +172,7 @@ def local_path(name, where):
     """A literal contained relative path, as the upstream collector requires."""
     if (not isinstance(name, str) or not name or '\\' in name or '\0' in name or '${{' in name
             or name.startswith('/') or '..' in name.split('/')):
-        raise PackageError(where, 'requires a literal relative path inside the plugin: ' + json.dumps(name))
+        raise PackageError(where, 'requires a literal relative path inside the plugin: ' + persistence.dumps(name))
     clean = str(PurePosixPath(name))
     if clean == '.':
         raise PackageError(where, 'the whole plugin root cannot be declared')
@@ -205,7 +206,7 @@ def validate_descriptor(descriptor):
             raise PackageError(where, 'each skill requires name, path and workflow, with optional host-dispatcher')
         name = skill['name']
         if not isinstance(name, str) or not IDENTITY.fullmatch(name):
-            raise PackageError(where, 'invalid skill identity ' + json.dumps(name))
+            raise PackageError(where, 'invalid skill identity ' + persistence.dumps(name))
         path = local_path(skill['path'], f'{where}: skill {name} path')
         if PurePosixPath(path).name != 'SKILL.md':
             raise PackageError(where, f'skill {name} path must name SKILL.md')
@@ -263,7 +264,7 @@ def validate_dispatcher(value, skill):
 def workflow_ref(value, where):
     """Upstream CanonicalLocalRef: a local .yml/.yaml path inside a workflows/ directory."""
     if not isinstance(value, str) or any(part in ('', '.') for part in value.removeprefix('./').split('/')):
-        raise PackageError(where, 'workflow ref contains an unsafe path component: ' + json.dumps(value))
+        raise PackageError(where, 'workflow ref contains an unsafe path component: ' + persistence.dumps(value))
     path = local_path(value, where)
     if not WORKFLOW.fullmatch(path) or 'workflows' not in path.split('/')[:-1]:
         raise PackageError(where, 'requires a local .yml or .yaml workflow path in a workflows/ directory')
@@ -312,7 +313,7 @@ def skill_metadata(data, where):
     for line in match[1].split('\n'):
         entry = re.fullmatch(r'([a-z]+): (.+)', line)
         if not entry or entry[1] in fields or entry[1] not in ('name', 'description'):
-            raise PackageError(where, 'unsupported frontmatter line ' + json.dumps(line))
+            raise PackageError(where, 'unsupported frontmatter line ' + persistence.dumps(line))
         fields[entry[1]] = entry[2]
     if not IDENTITY.fullmatch(fields.get('name', '')) or not fields.get('description', '').strip():
         raise PackageError(where, 'requires name and description')
@@ -628,8 +629,8 @@ def inventory_status(descriptor, repository=REPOSITORY, closure_digest=None):
     qualification and stays false while any blocker remains. Package publication
     is checked independently by scripts/release_gate.py.
     """
-    sources = json.loads((Path(repository) / 'baselines/sources.json').read_text())
-    inventory = json.loads((Path(repository) / 'baselines/inventory.json').read_text())
+    sources = persistence.loads((Path(repository) / 'baselines/sources.json').read_text())
+    inventory = persistence.loads((Path(repository) / 'baselines/inventory.json').read_text())
     suite = sources['suite']
     if descriptor['name'] != suite['name'] or descriptor['version'] != suite['version']:
         raise PackageError(DESCRIPTOR, 'plugin name and version must be the suite identity in baselines/sources.json')
@@ -662,8 +663,8 @@ def report(root=ROOT, repository=REPOSITORY):
 
 if __name__ == '__main__':
     try:
-        print(json.dumps(report(), indent=2))
+        print(persistence.dumps(report(), indent=2))
     except PackageError as error:
-        print(json.dumps({'schema_version': 1, 'kind': 'package_check', 'error':
+        print(persistence.dumps({'schema_version': 1, 'kind': 'package_check', 'error':
                           {'path': error.path, 'message': error.message}}, indent=2))
         sys.exit(1)

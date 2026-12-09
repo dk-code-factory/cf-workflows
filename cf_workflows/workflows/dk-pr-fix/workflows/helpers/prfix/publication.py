@@ -22,6 +22,7 @@ unchanged or ambiguous observations keep it pending and never authorize replay. 
 later attempt is a fresh intent with its own preparation and audience.
 """
 from __future__ import annotations
+from . import persistence
 
 import copy
 import json
@@ -286,7 +287,7 @@ def _branch(value):
 
 
 def _json(raw):
-    return json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+    return persistence.loads(raw) if isinstance(raw, (str, bytes)) else raw
 
 
 def _row(row):

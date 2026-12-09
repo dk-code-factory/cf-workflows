@@ -357,7 +357,7 @@ class FeedbackRead(Fixture):
         self.assertEqual(leaf.read_bytes(), before)
         self.assertEqual(self.engine.calls['start'], 1)
 
-    def test_default_recovery_audit_backup_restore_and_upgrade_keep_original_lookup(self):
+    def test_default_recovery_audit_backup_and_restore_keep_original_lookup(self):
         self.engine.raise_start = True
         self.assertTrue(self.default_dispatch()['uncertain'])
         original = copy.deepcopy(self.engine.started[0])
@@ -369,13 +369,7 @@ class FeedbackRead(Fixture):
         self.assertTrue(any('/workflows/' in name for name in manifest['files']))
         shutil.rmtree(self.state)
         recovery.restore(backup, self.state, install=self.install)
-        journal = recovery.upgrade(self.state, install=self.install)
-        self.assertEqual(journal['status'], 'applied')
-        upgraded_backup = self.base / 'upgrade-backup'
-        shutil.copytree(self.state / 'cf-workflows' / journal['backup'], upgraded_backup)
         self.assertEqual(self.engine.calls, before, 'recovery must never call a transport')
-        shutil.rmtree(self.state)
-        recovery.restore(upgraded_backup, self.state, install=self.install)
         self.engine.found = False
         self.assertTrue(self.default_dispatch()['uncertain'])
         self.engine.found = True

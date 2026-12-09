@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import admission, dk_pr_fix, dk_pr_review, reviewers
 from .installed_workflows import _PublicWorkflowTransport
-from .validator_binding import BindingError
+from .workflow_dispatch import WorkflowEntry, dispatch as dispatch_workflow
 
 WORKFLOWS = {'dk-pr-review': dk_pr_review.ENTRY,
              **{name: entry['entry'] for name, entry in reviewers.ENTRIES.items()}}
@@ -86,29 +86,26 @@ class ReviewTransport(_PublicWorkflowTransport):
         return outputs
 
 
+def _prepare(entry, inputs, *, repository, transport, install):
+    arguments = {
+        'request': copy.deepcopy(inputs['request']),
+        'configuration': copy.deepcopy(inputs['configuration']),
+        'deployment': copy.deepcopy(inputs['deployment']),
+        'invocation': copy.deepcopy(inputs.get('invocation')),
+        'repository': repository,
+        'transport': transport,
+        'install': install,
+    }
+    prepared = dk_pr_review.preflight(**arguments, custom=False) if entry == 'dk-pr-review' else reviewers.preflight(entry, **arguments, options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')))
+    return prepared
+
+_SPEC = WorkflowEntry(
+    tuple(WORKFLOWS),
+    lambda *args, **kwargs: ReviewTransport(*args, **kwargs),
+    _prepare,
+    'review',
+)
+
+
 def dispatch(context, engine, *, retained_root=None):
-    entry, scope = context['skill'], context['scope']
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and
-        entry == scope['skill'] and entry in WORKFLOWS, 'dispatcher.scope', 'original review preset scope required')
-    admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
-                      'installed review requires the pinned workflow-result API')
-    install, repository = Path(scope['original_root']), Path(scope['workspace'])
-    transport = ReviewTransport(context, engine, install=install,
-        roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
-    try:
-        original = transport.resume()
-        if original is not None:
-            return original
-        inputs = context['request']['inputs']
-        arguments = {'request': copy.deepcopy(inputs['request']),
-            'configuration': copy.deepcopy(inputs['configuration']), 'deployment': copy.deepcopy(inputs['deployment']),
-            'invocation': copy.deepcopy(inputs.get('invocation')), 'repository': repository,
-            'transport': transport, 'install': install}
-        prepared = (dk_pr_review.preflight(**arguments, custom=False) if entry == 'dk-pr-review' else
-            reviewers.preflight(entry, **arguments,
-                options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options'))))
-        if prepared['preflight'] != 'admitted':
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
-    except (BindingError, OSError, RuntimeError, AttributeError) as error:
-        return {'status': 'blocked', 'error': {'path': 'installed_workflow', 'message': str(error)}}
+    return dispatch_workflow(context, engine, _SPEC, retained_root=retained_root)

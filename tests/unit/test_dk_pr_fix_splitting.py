@@ -12,6 +12,8 @@ claim that would dispatch one is counted. Validation commands are local Python
 one-liners. Nothing here starts an engine, provider or host, runs the YAML
 graph or certifies GitHub conformance.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import splitting as splitting_policy
 import ast
 from collections import Counter
 import copy
@@ -450,7 +452,7 @@ class PrSplit(Fixture):
         final = git(self.root, 'rev-parse', 'HEAD')
         git(self.root, 'reset', '-q', '--soft', original)
         git(self.root, 'reset', '-q')
-        splitting._sync(self.root, {'original': original, 'final': final, 'moved': ['link.md']})
+        splitting_policy._sync(self.root, {'original': original, 'final': final, 'moved': ['link.md']})
         self.assertFalse(os.path.lexists(self.root / 'link.md'))
         self.assertEqual(git(self.root, 'ls-files', 'link.md'), '')
 
@@ -479,26 +481,7 @@ class Prepare(Fixture):
 
 
 class ProcedureAssets(unittest.TestCase):
-    def test_installed_procedure_is_the_library_procedure_verbatim(self):
-        def definitions(path):
-            source = Path(path).read_text()
-            result = {}
-            for node in ast.parse(source).body:
-                if isinstance(node, ast.FunctionDef):
-                    start = (node.decorator_list[0].lineno if node.decorator_list else node.lineno) - 1
-                    result[node.name] = '\n'.join(source.split('\n')[start:node.end_lineno])
-                elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-                    result[node.targets[0].id] = ast.get_source_segment(source, node)
-            return result
-        installed, original = definitions(splitting.__file__), definitions(library.__file__)
-        names = ('MAX_COMMITS', 'MAX_PATHS', 'MAX_PATCH', 'MODES', 'SCOPES', 'MODE_OPTION', 'RECOVERY', '_TRAILER',
-                 '_AUTHOR', '_SLUG', '_BRANCH', 'git', '_sha', '_objects', '_text', '_state', '_diff', '_states', '_tree',
-                 '_identity', '_commit', '_record', 'series', '_dirty', '_ref', '_owned', '_fixed', '_patch',
-                 '_items', 'check_message', '_common', 'check_commits', '_public', 'check_split', 'build_series',
-                 'build_split', 'plan_digest', '_sync')
-        for name in names:
-            with self.subTest(name):
-                self.assertEqual(installed[name], original[name])
+    def test_installed_preset_matches_entry_metadata(self):
         for name, entry in library.ENTRIES.items():
             self.assertEqual({key: splitting.ENTRIES[name][key] for key in ('adapter', 'actions', 'options',
                                                                             'role_prompt')},
@@ -649,8 +632,8 @@ class Failures(unittest.TestCase):
             # A legacy latin-1 commit message.
             latin = run('-c', 'i18n.commitEncoding=latin1', 'commit-tree', base + '^{tree}', '-p', base,
                         data='Caf\xe9\n'.encode('latin-1'))
-            with self.assertRaises(splitting.Blocked) as caught:
-                splitting.series(root, base, latin)
+            with self.assertRaises(splitting_policy.Blocked) as caught:
+                splitting_policy.series(root, base, latin)
             self.assertEqual(caught.exception.path, 'commits')
             # A non-UTF-8 path, committed and left untracked.
             name = os.fsdecode(b'caf\xe9.txt')
@@ -658,11 +641,11 @@ class Failures(unittest.TestCase):
             run('add', '--', name)
             run('commit', '-q', '-m', 'add a latin-1 path')
             head = run('rev-parse', 'HEAD')
-            with self.assertRaises(splitting.Blocked) as caught:
-                splitting.series(root, base, head)
+            with self.assertRaises(splitting_policy.Blocked) as caught:
+                splitting_policy.series(root, base, head)
             self.assertEqual(caught.exception.path, 'changes')
             (root / os.fsdecode(b'new\xe9.txt')).write_text('y\n')
-            dirty = splitting._dirty(root)
+            dirty = splitting_policy._dirty(root)
             self.assertEqual(len(dirty), 1)
             canonical(dirty)
 

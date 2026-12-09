@@ -13,6 +13,7 @@ proposals that ``publishing.py`` prepares and dispatches through the exact-inten
 boundary, so an uncertain reply is reconciled read-only and never resent.
 """
 from __future__ import annotations
+from . import persistence
 
 import json
 
@@ -288,10 +289,10 @@ def _intents(ledger, plan, states):
     marks = ",".join("?" for _ in states)
     for row in ledger.db.execute(f"SELECT id,value,state,receipt FROM publication_intents WHERE state IN ({marks}) "
                                  "ORDER BY rowid", tuple(states)):
-        intent = json.loads(row[1])
+        intent = persistence.loads(row[1])
         if intent.get("run") == plan["logical_run"] and intent.get("kind") in REPLY_KINDS + ("resolve_thread",):
             yield {"id": row[0], "intent": intent, "state": row[2],
-                   "receipt": json.loads(row[3]) if row[3] else None}
+                   "receipt": persistence.loads(row[3]) if row[3] else None}
 
 
 def _reply(plan, snapshot, evidence, view, key, body, reference):

@@ -2,6 +2,8 @@
 
 Target/selection/report-session policies are in test_installed_flake_target_rules.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as ci_flakes_policy
 from collections import Counter
 from pathlib import Path
 import unittest
@@ -16,7 +18,7 @@ SAVED = {'kind': 'saved', 'context': None, 'offset': 0, 'limit': 20}
 
 class TargetFixture(unittest.TestCase):
     def setUp(self):
-        ci_fixture.FlakeDiscovery.setUp(self)
+        ci_fixture.FlakeFixture.setUp(self)
         git_fixture.isolate(self)
         self.state = Path(self.state_dir)
         self.keys = Counter()
@@ -86,7 +88,7 @@ class SavedTargets(TargetFixture):
                     'outcome': 'fail', 'run_id': number, 'job_id': 100 + number, 'attempt': 1,
                     'completed': '2026-12-01T00:00:00Z', 'lines': ['original diagnostic'],
                     'logs_sha256': 'b' * 64}])
-            expected = ci_flakes.saved(registry, REPOSITORY,
+            expected = ci_flakes_policy.saved(registry, REPOSITORY,
                 context={'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky'}, limit=1)
         finally:
             registry.close()

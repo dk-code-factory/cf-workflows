@@ -4,6 +4,7 @@ The repository descriptor remains a directly checkable workflow project. Build
 staging adds the bounded host route and its exact source closure; it never
 generates workflow orchestration or an engine bootstrap.
 """
+from . import persistence
 import os
 import json
 from pathlib import Path
@@ -79,11 +80,11 @@ def stage(destination, *, source=package.ROOT, modules=None):
     # to skill entries. Retain their developer bytes inside the captured host
     # closure, so local admission can distinguish these from changed resources.
     original = {WORKFLOW_FIXTURES + name[len('fixtures'):] if name.startswith('fixtures/') else name: digest
-                for name, digest in json.loads((source / dk_pr_fix.CLOSURE).read_bytes())['files'].items()}
+                for name, digest in persistence.loads((source / dk_pr_fix.CLOSURE).read_bytes())['files'].items()}
     entries = package.parse_descriptor((source / package.DESCRIPTOR).read_bytes())['skills']
     record = {'version': 1, 'files': original, 'descriptor': descriptor,
               'entries': {skill['path']: (source / skill['path']).read_text() for skill in entries}}
-    (target / 'source-installation.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n')
+    (target / 'source-installation.json').write_text(persistence.dumps(record, sort_keys=True, indent=2) + '\n')
     dk_pr_fix.write_closure(destination)
     package.check(destination)
     return destination

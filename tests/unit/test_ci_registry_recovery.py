@@ -196,10 +196,13 @@ class RegistryRefusal(RegistryCase):
         self.namespace()
         backup, manifest = self.backup()
         original = dump(core.ledger_path(self.ns, 'original'))
-        for format_ in (recovery.LEGACY_FORMAT, recovery.PREVIOUS_FORMAT):
+        for format_ in ('cf-workflows-state-backup-v1', 'cf-workflows-state-backup-v2'):
             manifest['format'] = format_
             (backup / 'manifest.json').write_bytes(admission.canonical(manifest))
-            self.assertEqual(recovery.verify(backup)['format'], format_)
+            with self.assertRaisesRegex(recovery.RecoveryError, 'state backup'):
+                recovery.verify(backup)
+        manifest['format'] = recovery.FORMAT
+        (backup / 'manifest.json').write_bytes(admission.canonical(manifest))
         self.restore(backup)
         self.assertEqual(dump(core.ledger_path(self.ns, 'original')), original)
         self.assertFalse(self.path.exists())
@@ -259,25 +262,3 @@ class RegistryConsistency(RegistryCase):
             with self.assertRaisesRegex(recovery.RecoveryError, 'kept changing'):
                 recovery.backup(self.home, target, attempts=2)
         self.assertFalse(target.exists())
-
-    def test_upgrade_preserves_zero_schema_and_absent_registry_without_migration(self):
-        self.namespace()
-        self.observe()
-        self.populated()
-        expected = dump(self.path)
-        with patch.object(recovery, '_migrate_run', side_effect=AssertionError('registry migration')):
-            result = recovery.upgrade(self.home)
-        self.assertEqual(result['status'], 'applied')
-        self.assertEqual(dump(self.path), expected)
-        self.close()
-        self.path.unlink()
-        with patch.object(recovery, '_migrate_run', side_effect=AssertionError('registry migration')):
-            self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
-        self.assertFalse(self.path.exists())
-        self.populated()
-        with sqlite3.connect(self.path) as db:
-            db.execute('PRAGMA user_version=1')
-        before = dump(self.path)
-        with self.assertRaises(recovery.RecoveryError):
-            recovery.upgrade(self.home)
-        self.assertEqual(dump(self.path), before)

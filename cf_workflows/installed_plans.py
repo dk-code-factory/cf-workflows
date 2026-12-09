@@ -3,6 +3,7 @@
 Only the pure engine port is used. A bound plan with pending occurrences is
 structural evidence; it cannot start the main workflow or a semantic validator.
 """
+from . import persistence
 import copy
 import hashlib
 import json
@@ -22,7 +23,7 @@ SECRET_REFERENCE = 'CF_WORKFLOWS_GITHUB_TOKEN'
 
 def inputs_digest(inputs):
     """The pinned engine's dispatcher-pure-v1 digest of a JSON input map."""
-    raw = json.dumps(inputs, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    raw = persistence.dumps(inputs, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
     for char, escaped in (('&', '\\u0026'), ('<', '\\u003c'), ('>', '\\u003e'),
                           ('\u2028', '\\u2028'), ('\u2029', '\\u2029')):
         raw = raw.replace(char, escaped)

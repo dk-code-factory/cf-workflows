@@ -1,5 +1,10 @@
 # Sourced PR decisions and reconciliation
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-pr-decisions` is a thin entry over the shared workflow (#28).
 [`cf_workflows/decisions.py`](../cf_workflows/decisions.py) holds the preset and
 the adapter procedure. The installed workflow runs the same procedure through
@@ -73,8 +78,7 @@ The installed helper reads it from the PR's alignment records, and a new or
 refreshed choice changes the occurrence's binding, so the reconciliation runs
 again. The record of an alternatives occurrence composed in the same plan is not
 a source: its inventory consumes this reconciliation
-([composition](alternatives.md#installed-workflow)). The library takes it as `reconcile(..., alternatives=...)`
-(`cf_workflows.alternatives.decision_sources`).
+([composition](alternatives.md#installed-workflow)). The helper carries these sources into the reconciliation context.
 
 The PR body's current decision section is a record, not a source. It is given to
 the session, but it cannot settle, restore or revise a decision, and it is not
@@ -119,9 +123,8 @@ gate response is reopened from the retained result.
 
 ## Reuse and refresh
 
-The ledger is a versioned SQLite file per logical run
-(`runs/<sha256(logical_run)>.decisions.sqlite`) in the suite's state namespace.
-It appends every accepted result and every rejected claim; nothing is rewritten.
+The installed run ledger retains reconciliation claims. The per-run
+`.reconciliation.sqlite` store retains results and clarification answers.
 
 - **Unchanged.** The binding covers the governing inputs and every source
   fingerprint (identity, authority, author and text). An unchanged binding
@@ -173,7 +176,7 @@ admits a direct run through the shared `dk-pr-fix` preflight and returns those
 inputs. Non-default `language_review_passes` and `section_heading` go to
 `settings.decisions`. The installed workflow does not run the shared semantic
 validator, so it rejects a custom reconciliation prompt and invocation prompts;
-`preflight()` still admits them for the library procedure. `dk-pr-fix` selects
+`dk-pr-fix` selects
 the same adapter by default, so a composed run uses the same helpers.
 
 The occurrence is an ordinary task of kind `decisions` that runs as one native
@@ -201,7 +204,7 @@ aggregate evidence bound. Repository, PR, issue, comment and actor identities
 remain bound to the observed PR head. Incomplete, changed, cross-repository or
 oversized evidence blocks reconciliation; a plan without decisions makes no
 linked-issue query. Rejected results use the shared same-session correction
-rounds, not the library's fresh claims.
+rounds.
 
 ## Verification
 

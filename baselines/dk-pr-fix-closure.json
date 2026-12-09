@@ -919,6 +919,14 @@
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
     },
     {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/git_inputs.py",
+      "reason": "Shared current Git-input/persistence implementation and typed entities; no upstream counterpart."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/persistence.py",
+      "reason": "Shared current Git-input/persistence implementation and typed entities; no upstream counterpart."
+    },
+    {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_action.py",
       "reason": "Route authenticated current selected helper inputs through the fixed original action implementation."
     }

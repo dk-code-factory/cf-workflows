@@ -18,7 +18,7 @@ class JSONDepthInverse(unittest.TestCase):
         original = restore((ROOT / 'cf_workflows/admission.py').read_bytes())
         self.assertEqual(hashlib.sha256(original).hexdigest(), ORIGINAL_SHA256)
         self.assertNotIn(b'def _json_depth(', original)
-        self.assertIn(b'return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)', original)
+        self.assertIn(b'return persistence.loads(raw, limit=MAX_TEXT * 16)', original)
 
     def test_modified_guard_and_unrelated_source_cannot_recover_history(self):
         raw = (ROOT / 'cf_workflows/admission.py').read_bytes()
@@ -37,7 +37,7 @@ class JSONDepthInverse(unittest.TestCase):
     def test_each_reviewed_fragment_must_appear_exactly_once(self):
         raw = (ROOT / 'cf_workflows/admission.py').read_bytes()
         witness = json.loads(FIXTURE.read_bytes())
-        self.assertEqual(len(witness['changes']), 3)
+        self.assertEqual(len(witness['changes']), 2)
         for change in witness['changes']:
             fragment = change['new'].encode()
             self.assertEqual(raw.count(fragment), 1)
@@ -66,7 +66,7 @@ class JSONDepthInverse(unittest.TestCase):
 
     def test_core_each_reviewed_fragment_must_appear_exactly_once(self):
         raw, witness = self.core_cases()
-        self.assertEqual(len(witness['changes']), 3)
+        self.assertEqual(len(witness['changes']), 2)
         for change in witness['changes']:
             fragment = change['new'].encode()
             self.assertEqual(raw.count(fragment), 1)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import admission, approvers, dk_pr_fix
 from .installed_workflows import _PublicWorkflowTransport
-from .validator_binding import BindingError
+from .workflow_dispatch import WorkflowEntry, dispatch as dispatch_workflow
 
 ENTRY = 'dk-pr-approvers'
 WORKFLOW = approvers.WORKFLOW
@@ -79,32 +79,34 @@ class ApproversTransport(_PublicWorkflowTransport):
         return outputs
 
 
-def dispatch(context, engine, *, retained_root=None):
-    scope = context['scope']
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and
-        context['skill'] == scope['skill'] == ENTRY, 'dispatcher.scope', 'original approver selection scope required')
-    admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
-                      'installed approvers require the pinned workflow-result API')
-    inputs = context['request']['inputs']
+def _prepare(entry, inputs, *, repository, transport, install):
+    selected = inputs['entry_inputs']
+    admission.require(inputs['configuration'] is None, 'configuration', 'the original approver procedure accepts no configuration document')
+    prepared = approvers.installed_preflight(
+        request=copy.deepcopy(inputs['request']),
+        head=selected['head'],
+        override=copy.deepcopy(selected.get('override')),
+        deployment=copy.deepcopy(inputs['deployment']),
+        invocation=copy.deepcopy(inputs.get('invocation')),
+        repository=repository,
+        transport=transport,
+        install=install)
+    return prepared
+
+def _validate(inputs):
     selected = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', ('head',), ('override',))
     admission.require(isinstance(selected['head'], str) and approvers.SHA.fullmatch(selected['head']),
                       'entry_inputs.head', 'approvers require the exact requested published head')
     approvers.check_override(selected.get('override'))
-    install, repository = Path(scope['original_root']), Path(scope['workspace'])
-    transport = ApproversTransport(context, engine, install=install,
-        roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
-    try:
-        original = transport.resume()
-        if original is not None:
-            return original
-        admission.require(inputs['configuration'] is None, 'configuration',
-                          'the original approver procedure accepts no configuration document')
-        prepared = approvers.installed_preflight(request=copy.deepcopy(inputs['request']), head=selected['head'],
-            override=copy.deepcopy(selected.get('override')), deployment=copy.deepcopy(inputs['deployment']),
-            invocation=copy.deepcopy(inputs.get('invocation')), repository=repository,
-            transport=transport, install=install)
-        if prepared['preflight'] != 'admitted':
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
-    except (BindingError, OSError, RuntimeError, AttributeError) as error:
-        return {'status': 'blocked', 'error': {'path': 'installed_workflow', 'message': str(error)}}
+
+_SPEC = WorkflowEntry(
+    (ENTRY,),
+    lambda *args, **kwargs: ApproversTransport(*args, **kwargs),
+    _prepare,
+    'approvers',
+    _validate,
+)
+
+
+def dispatch(context, engine, *, retained_root=None):
+    return dispatch_workflow(context, engine, _SPEC, retained_root=retained_root)

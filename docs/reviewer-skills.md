@@ -1,5 +1,10 @@
 # Reviewer coordination, simplification and approver discovery
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-pr-reviewers-run`, `cf-workflows:dk-code-simplify` and
 `cf-workflows:dk-pr-approvers` are thin entries over the shared workflow (#29).
 [`cf_workflows/reviewers.py`](../cf_workflows/reviewers.py) holds the two review
@@ -101,7 +106,7 @@ The independent verifier decides which recommendations are confirmed.
 
 ## Approvers
 
-`approvers.select(request, head, override, ...)` admits the entry preset through
+`approvers.installed_preflight(request=..., head=..., override=..., ...)` admits the entry preset through
 `entries.preflight` (one capability query). It then works in one of two ways.
 
 **Override.** With the caller's exact `override` (`{reviewers, team_reviewers}`,
@@ -175,7 +180,7 @@ the review contract and coverage stay incoming review's.
    ([`approvers.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/approvers.py)),
    returns the exact override with no GitHub read and no session, an explicit
    empty override included. Otherwise it collects the same evidence as
-   `approvers.select()` through read-only `gh api` routes and records it with
+   the canonical collector through read-only `gh api` routes and records it with
    the checkout state. A staged authorization rejects.
 2. Only with an eligible candidate, one `agent/run` step on the admitted `leaf`
    definition with no skills chooses recipients under a fixed output schema.
@@ -184,11 +189,10 @@ the review contract and coverage stay incoming review's.
    session, a rejected choice, a changed checkout or a moved head returns
    `complete: false` with blockers and no recipients.
 
-The evidence and selection checks in the installed helper are a verbatim copy of
-`cf_workflows/approvers.py`, and a test keeps them identical. The installed
+The installed helper owns the evidence and selection checks. The installed
 maintainer search reads recent commits for at most 20 changed paths; more paths,
 or a path that needs URL escaping, is an incomplete search and blocks.
-`approvers.installed_preflight()` admits the entry as `select()` does and also
+`approvers.installed_preflight()` admits the entry and
 rejects custom prompts, which the installed session does not consume yet.
 
 ## Authority

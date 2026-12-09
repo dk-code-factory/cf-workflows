@@ -18,6 +18,10 @@ from the caller: the library's engine transport, or the installed workflow's
 publishes. It uses only the standard library; stage prompts are the pinned
 dk-workflows baseline prompts (MIT; see licenses/dk-workflows-MIT.txt).
 """
+try:
+    from . import persistence
+except ImportError:  # Source captured by the host loader.
+    persistence = globals()['_PERSISTENCE']
 import copy
 import json
 from pathlib import Path
@@ -1232,7 +1236,7 @@ def _decode(inputs):
             'path': 'session', 'message': 'native stage session ended without a result: ' + str(status)}
     try:
         fields(report, 'report', ('stage', 'result'))
-        output = json.loads(text(report['result'], 'report.result', 1 << 20))
+        output = persistence.loads(text(report['result'], 'report.result', 1 << 20))
         require(isinstance(output, dict), 'report.result', 'must encode one JSON object')
     except (StageError, ValueError, RecursionError) as error:
         return claim, agent, None, failure(error) if isinstance(error, StageError) else {
@@ -1324,7 +1328,7 @@ def status(root, provider, ledger, plan, inputs):
     if outcome['status'] not in SETTLED[setting['through']]:
         detail = outcome.get('error') or outcome.get('message') or outcome.get('stage') or outcome.get('decisions')
         raise ValueError('the alternatives procedure did not settle: ' + outcome['status']
-                         + (' (' + json.dumps(detail, sort_keys=True) + ')' if detail else ''))
+                         + (' (' + persistence.dumps(detail, sort_keys=True) + ')' if detail else ''))
     coverage = app._fingerprint(snapshot, task, ledger)
     current = app._current(ledger, snapshot, task)
     if current is not None:

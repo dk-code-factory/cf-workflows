@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import os
+from . import persistence
 from pathlib import Path
 import secrets
 import types
@@ -16,6 +17,7 @@ _RELATIVE = 'workflows/helpers/prfix/issue_original.py'
 _SOURCE = _ROOT / _RELATIVE
 _H = types.ModuleType('cf_workflows._issue_original_records')
 _H.__file__ = str(_SOURCE)
+_H._PERSISTENCE = persistence
 # Fixed installed closure source only; no caller path, callback, search or import hook.
 exec(compile(helper_sources.read('issue_original', _ROOT), str(_SOURCE), 'exec'), _H.__dict__)
 ENTRIES = _H.ENTRIES

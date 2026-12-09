@@ -20,6 +20,7 @@ before admission reads the configuration or prepares another write:
 A conclusive compare-and-swap rejection settles `not_applied`. Settled intents,
 including successful earlier siblings, are never dispatched again.
 """
+from . import persistence
 import copy
 import fcntl
 import json
@@ -72,7 +73,7 @@ class FileStore:
             if (current['revision'] if current is not None else None) != expected_revision:
                 raise RevisionConflict('configuration revision changed')
             written = revision(document)
-            body = json.dumps({**document, 'revision': written}, indent=2, sort_keys=True, ensure_ascii=False) + '\n'
+            body = persistence.dumps({**document, 'revision': written}, indent=2, sort_keys=True, ensure_ascii=False) + '\n'
             descriptor, temporary = tempfile.mkstemp(dir=self.path.parent, prefix='.configuration-')
             try:
                 with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:

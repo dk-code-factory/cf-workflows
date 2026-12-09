@@ -4,6 +4,7 @@ Packet validation binds source and original calls. Runtime validation consumes
 actual worker/message/provider evidence; neither function admits a workflow or
 creates application claims, acceptance, reuse or recovery authority.
 """
+from . import persistence
 import base64
 import copy
 import hashlib
@@ -133,8 +134,8 @@ def read_frozen_packet(reference, cf_commit):
     def constant(_):
         raise ValueError('nonfinite ordinary packet JSON number')
     try:
-        packet = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
-        json.dumps(packet, allow_nan=False)
+        packet = persistence.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        persistence.dumps(packet, allow_nan=False)
     except (RecursionError, UnicodeError) as error:
         raise ValueError('invalid ordinary packet JSON') from error
     validate_packet(packet)

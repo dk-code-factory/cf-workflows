@@ -76,11 +76,11 @@ def closed(case, fds):
 
 
 class ReadCaptureSourceProof(unittest.TestCase):
-    def test_fixed259_and_each_scan_keeps_sql_and_all9_declarations(self):
+    def test_fixed_source_and_each_scan_keeps_sql_and_all9_declarations(self):
         with tempfile.TemporaryDirectory() as directory, sources(directory) as root:
             c, rows, path, closure = _bound(self, directory)
             proof = lease(closure); fds = descriptors(proof)
-            self.assertEqual(len(proof.files), 260)
+            self.assertEqual(len(proof.files), 264)
             self.assertIn(driver.MANIFEST, proof.files)
             try:
                 with patch.object(profile, '_source_bound', wraps=profile._source_bound) as full, \

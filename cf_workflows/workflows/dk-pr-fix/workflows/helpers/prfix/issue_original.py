@@ -1,4 +1,8 @@
 """Fixed ISSUE original journal bytes and closed shapes; no execution authority."""
+try:
+    from . import persistence
+except ImportError:  # Source captured by the host loader.
+    persistence = globals()['_PERSISTENCE']
 import contextlib
 import hashlib
 import json
@@ -19,12 +23,10 @@ def require(test, message):
         raise ValueError('issue original: ' + message)
 
 
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+canonical = persistence.canonical
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+digest = persistence.digest
 
 
 def fields(value, names):
@@ -202,7 +204,7 @@ def read(root, relative):
             require(name not in result, 'duplicate JSON field')
             result[name] = value
         return result
-    value = json.loads(raw, object_pairs_hook=pairs,
+    value = persistence.loads(raw, object_pairs_hook=pairs,
                        parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite original value')))
     require(raw == canonical(value), 'original record is not canonical')
     return value

@@ -530,7 +530,7 @@ class LedgerMigration(unittest.TestCase):
         with Ledger(self.root, "run", PR_URL, read_only=True) as ledger:
             self.assertEqual(ledger.db.execute("SELECT value FROM deadlines WHERE name='ci'").fetchone()[0], 1060)
 
-    def test_version_one_ledger_migrates_without_resetting_history(self):
+    def test_old_ledger_rejects_without_mutating_history(self):
         database = sqlite3.connect(self.path)
         database.executescript("""
             CREATE TABLE groups(id TEXT PRIMARY KEY, pr TEXT NOT NULL, created REAL NOT NULL);
@@ -542,13 +542,11 @@ class LedgerMigration(unittest.TestCase):
             INSERT INTO deadlines VALUES('ci:run', 4102444800);
         """)
         database.close()
-        with Ledger(self.root, "run", PR_URL) as ledger:
-            self.assertEqual(ledger.db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
-            self.assertEqual(ledger.deadline("ci:run", 60), 4102444800)
-            with self.assertRaisesRegex(ValueError, "exhausted"):
-                ledger.reserve("review_cycles", "replacement", 5)
-        with Ledger(self.root, "run", PR_URL, read_only=True) as ledger:
-            self.assertEqual(ledger.db.execute("SELECT count(*) FROM reservations").fetchone()[0], 1)
+        before = self.path.read_bytes()
+        for read_only in (False, True):
+            with self.subTest(read_only=read_only), self.assertRaisesRegex(ValueError, 'unsupported'):
+                Ledger(self.root, "run", PR_URL, read_only=read_only)
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_newer_ledger_schema_is_refused(self):
         with Ledger(self.root, "run", PR_URL):

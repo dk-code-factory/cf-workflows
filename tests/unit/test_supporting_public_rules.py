@@ -1,4 +1,8 @@
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as flakes_policy
 """Supporting fixture rules use original validators and literal memory records."""
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as ci_flakes_policy
 import copy
 import hashlib
 import importlib.util
@@ -223,17 +227,17 @@ class SupportingPublicRules(unittest.TestCase):
         provider = provider_value(world, 'flakes')
         target = {'host': 'github.com', 'owner': 'fixture', 'name': 'repository', 'repository': 'github.com/fixture/repository'}
         options = {key: {'value': value} for key, value in {'lookback_days': 30, 'max_runs': 100, 'max_issues': 500}.items()}
-        found = ci_flakes.collect(provider, target, options, 1796515200)
+        found = flakes_policy.collect(provider, target, options, 1796515200)
         assignment = {'options': {key: value['value'] for key, value in options.items()},
                       **{key: found[key] for key in ('repository', 'since', 'runs', 'issues', 'observations', 'tests',
                                                     'declared_unobserved', 'limits_reached', 'gaps')}}
         report = REPORTS.report(assignment, Path('/unit/workspace'))
-        self.assertEqual(len(ci_flakes.check_report(report, found)[0]), 2)
+        self.assertEqual(len(ci_flakes_policy.check_report(report, found)[0]), 2)
         forged = copy.deepcopy(report)
         [candidate] = [item for item in forged['tests'] if item['test'] == 'TestBroken']
         candidate['status'] = 'linked'
-        with self.assertRaises(admission.AdmissionError):
-            ci_flakes.check_report(forged, found)
+        with self.assertRaises(ci_flakes_policy.AdmissionError):
+            ci_flakes_policy.check_report(forged, found)
         with self.assertRaises(AssertionError):
             provider.failure_logs(target, '91', '92', 1)
         self.assertEqual(world['writes'], [])

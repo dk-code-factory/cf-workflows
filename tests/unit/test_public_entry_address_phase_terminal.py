@@ -524,40 +524,40 @@ class PhaseRetention(unittest.TestCase):
             changed = copy.deepcopy(binding); changed[domain] = {'SCRIPTED-injury': True}
             with self.subTest(domain=domain), self.assertRaises(ValueError): phase.runtime_contract(changed)
         staged = fixture.stage(self.storage / 'actual-original-staged')
-        # Keep the historical engine/image/source tuple above unchanged. Exercise
-        # the same physical-source guard against this independently staged current
-        # fixture, then retain that expected inventory across every injury below.
-        current_binding = copy.deepcopy(binding)
-        current_binding['staged_source']['files'] = {
-            str(path.relative_to(staged)): {'sha256': cert.sha(path.read_bytes()),
-                'bytes': path.stat().st_size, 'executable': bool(path.stat().st_mode & 0o111)}
-            for path in staged.rglob('*') if path.is_file() and path.name != 'closure.json'}
+        # This refactor changes the staged product. Its current bytes cannot
+        # satisfy the historical runtime tuple. Check current validator mechanics
+        # against a local source inventory, without creating runtime evidence.
+        with self.assertRaises(ValueError):
+            phase.checked_staged_source(staged)
+        current = copy.deepcopy(binding)
         closure = (staged / 'closure.json').read_bytes()
-        self.assertEqual(cert.strict(closure)['files'],
-            {name: row['sha256'] for name, row in current_binding['staged_source']['files'].items()})
-        current_binding['staged_source']['closure_sha256'] = cert.sha(closure)
-        current_binding['staged_source']['closure_bytes'] = len(closure)
-        current_contract = patch.object(phase, 'runtime_contract', return_value=current_binding)
-        current_contract.start(); self.addCleanup(current_contract.stop)
-        self.assertEqual(phase.checked_staged_source(staged), staged)
-        selected = ['workflows/helpers/action.py', 'workflows/helpers/fixture_phase_capture.py',
-            'host/cf_workflows/package.py', 'closure.json']
-        for ordinal, name in enumerate(selected):
-            destination = self.storage / ('staged-byte-injury-' + str(ordinal)); shutil.copytree(staged, destination)
-            path = destination / name; path.write_bytes(path.read_bytes() + b'changed')
-            with self.subTest(name=name), self.assertRaises(ValueError): phase.checked_staged_source(destination)
-        for injury in ('extra', 'directory', 'missing', 'mode', 'symlink', 'hardlink'):
-            destination = self.storage / ('staged-' + injury); shutil.copytree(staged, destination)
-            path = destination / 'workflows/helpers/action.py'
-            if injury == 'extra': (destination / 'unknown').write_bytes(b'x')
-            elif injury == 'directory': (destination / 'unknown-directory').mkdir()
-            elif injury == 'missing': path.unlink()
-            elif injury == 'mode': path.chmod(0o755)
-            else:
-                original = destination / 'other'; original.write_bytes(path.read_bytes()); path.unlink()
-                if injury == 'symlink': path.symlink_to(original)
-                else: os.link(original, path)
-            with self.subTest(injury=injury), self.assertRaises(ValueError): phase.checked_staged_source(destination)
+        current['staged_source'] = {
+            'files': {path.relative_to(staged).as_posix(): {
+                'sha256': cert.sha(path.read_bytes()), 'bytes': path.stat().st_size,
+                'executable': bool(path.stat().st_mode & 0o111)}
+                for path in staged.rglob('*') if path.is_file() and path != staged / 'closure.json'},
+            'closure_bytes': len(closure), 'closure_sha256': cert.sha(closure),
+        }
+        with patch.object(phase, 'runtime_contract', return_value=current):
+            self.assertEqual(phase.checked_staged_source(staged), staged)
+            selected = ['workflows/helpers/action.py', 'workflows/helpers/fixture_phase_capture.py',
+                'host/cf_workflows/package.py', 'closure.json']
+            for ordinal, name in enumerate(selected):
+                destination = self.storage / ('staged-byte-injury-' + str(ordinal)); shutil.copytree(staged, destination)
+                path = destination / name; path.write_bytes(path.read_bytes() + b'changed')
+                with self.subTest(name=name), self.assertRaises(ValueError): phase.checked_staged_source(destination)
+            for injury in ('extra', 'directory', 'missing', 'mode', 'symlink', 'hardlink'):
+                destination = self.storage / ('staged-' + injury); shutil.copytree(staged, destination)
+                path = destination / 'workflows/helpers/action.py'
+                if injury == 'extra': (destination / 'unknown').write_bytes(b'x')
+                elif injury == 'directory': (destination / 'unknown-directory').mkdir()
+                elif injury == 'missing': path.unlink()
+                elif injury == 'mode': path.chmod(0o755)
+                else:
+                    original = destination / 'other'; original.write_bytes(path.read_bytes()); path.unlink()
+                    if injury == 'symlink': path.symlink_to(original)
+                    else: os.link(original, path)
+                with self.subTest(injury=injury), self.assertRaises(ValueError): phase.checked_staged_source(destination)
         expected = {'CF_PLAN_ENGINE': binding['engine']['CLI'], 'CF_F03F_BUNDLE': binding['engine']['bundle']}
         # The genuine artifact-positive read has its own mandatory component selector.
         with patch.dict(os.environ, {**expected, 'CF_PLAN_ENGINE': '/SCRIPTED-wrong-cli'}), self.assertRaises(ValueError):

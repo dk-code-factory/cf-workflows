@@ -355,8 +355,8 @@ class PublicRecoveryAdmission(PublicFixture):
         with closing(sqlite3.connect(path)) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
                       if not row[0].startswith('sqlite_')}
-        self.assertEqual(tables, set(recovery.STORES['issue_assessment']['tables']))
-        self.assertTrue(all(recovery.STORES['issue_assessment']['tables'].values()))
+        self.assertEqual(tables, set(recovery.STORES['issue_assessment'].tables))
+        self.assertTrue(all(recovery.STORES['issue_assessment'].tables.values()))
 
     def test_assessment_requires_original_bound_owner_and_repository_subject(self):
         self.assertEqual(self.dispatch()['status'], 'complete')

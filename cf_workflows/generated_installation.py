@@ -1,4 +1,5 @@
 """Read-only verification of a toolchain-generated installed package for recovery."""
+from . import persistence
 import hashlib
 import json
 from pathlib import Path
@@ -66,7 +67,7 @@ def identity(root):
         path='dispatchers/'+name+'.json';manifest=admission.load_json(read(path))
         admission.require(admission.canonical(manifest)==admission.canonical(package.dispatcher_manifest(root,skill,build_modes=True)) and not files[path][0]&0o111,
             'generated_host','generated dispatcher differs from declared host bytes')
-        host_digests[name]=hashlib.sha256(json.dumps(manifest,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+        host_digests[name]=hashlib.sha256(persistence.dumps(manifest,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
     admission.require(files['scripts/agent-workflow'][0]==0o755 and
         all(mode==0o644 for name,(mode,_) in files.items() if name in generated-{'scripts/agent-workflow'}),
         'generated_host','generated asset modes differ')

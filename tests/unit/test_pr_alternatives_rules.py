@@ -3,6 +3,8 @@
 Inputs are plain records. Persistence, stage dispatch and gate recovery are
 covered by test_dk_pr_fix_alternatives; these checks never prepare a real plan.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import alternatives as alternatives_policy
 import copy
 from contextlib import ExitStack
 import json
@@ -238,7 +240,6 @@ class SharedProcedure(unittest.TestCase):
         for name in ('check_assessment', 'check_inventory', 'check_comparison', 'check_selection', 'scores'):
             self.assertEqual(getattr(library, name).__code__.co_filename, helper, name)
         self.assertEqual(library._H.Walk.run.__code__.co_filename, helper)
-        self.assertEqual(library.STAGE_PROMPTS, alternatives.STAGE_PROMPTS)
         self.assertEqual(alternatives.OPTIONS, entries.ALTERNATIVES_OPTIONS)
         for name, prompt in alternatives.ROLE_PROMPTS.items():
             self.assertEqual(prompt, entries.ENTRIES[name]['role_prompt'])

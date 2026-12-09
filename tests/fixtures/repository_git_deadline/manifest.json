@@ -9,14 +9,14 @@
   "scope": "SCRIPTED engine/native ports; actual unchanged public reader/Landlock/Git and kernel pidfd owner observation",
   "sources": {
     "cf_workflows/installed_drafting.py": "0d8af4d59a4f0d3abb5dd77c994223e5a448b0ca93c90ab92ee070ba5a9fa8b5",
-    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/drafting.py": "c6f4af1015520166082b37c821380cd8cb0cd1f5640352bedf252c67b8699330",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/drafting.py": "33f95089b0794e14e108d1fba43c1f6e765375e37d26edd436e994157784f4d6",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_drafting_read.py": "cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be",
     "docs/repository-git-deadline-source-fit.md": "0d867180d7f24ad034f339b76afe3398d846262f8ac0b082b1322e79a73e6b3c",
     "tests/fixtures/repository_current/historical/test_repository_git_deadline_fit.py.source": "916b84ee97eb665b366cb76142becb64c9c33248045f7b77b1651774b6500a61",
     "tests/fixtures/repository_git_deadline/owned.py": "5462d3e6df8fa6d72c08b4ad6f7911a7ce097b5e3a3adcf2b4a6d237f2d50067",
-    "tests/pieces.json": "e668c86309929c76aa964b740d547e4d9fb56e01721617d1acd48ad2e4b02741",
+    "tests/pieces.json": "19fbb7708834505ef02dbcceabdc593c025abc191cebf71f736cfce5ee8c49d8",
     "tests/unit/test_repository_drafting_git_deadline.py": "b6b7ba3160b23bb646b0c89fdcff3b1ed2b9b7553e56b01ad4134dd1d64b27da",
-    "tests/unit/test_repository_drafting_public_execution.py": "23d3fc3103d66001e12c3ced82d1432a72e831b29dfe748d5aabdd096514d342"
+    "tests/unit/test_repository_drafting_public_execution.py": "daa6260aa2cf4aa7d7acb8217f77d202a4a178b4b022a179d4cf86c0ac2f7699"
   },
   "version": 1
 }

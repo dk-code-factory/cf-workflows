@@ -15,6 +15,7 @@ retained decision or reply is never made twice.
 Original role prompts and options come from the pinned dk-workflows baseline
 (MIT; see licenses/dk-workflows-MIT.txt).
 """
+from . import persistence
 import copy
 import json
 import os
@@ -103,7 +104,7 @@ def check_options(name, options):
                 and all(isinstance(arg, str) and arg.strip() and '\0' not in arg for arg in command)
                 for command in value), where, f'must be an array of at most {VALIDATION_COMMANDS} arrays of '
                 f'1-{VALIDATION_ARGUMENTS} nonempty argument strings')
-            require(len(json.dumps(value).encode()) <= VALIDATION_BYTES, where, 'must not exceed 64 KiB')
+            require(len(persistence.dumps(value).encode()) <= VALIDATION_BYTES, where, 'must not exceed 64 KiB')
             for number, command in enumerate(value):
                 require(os.path.basename(command[0]) not in PROVIDER_COMMANDS, f'{where}[{number}]',
                         'validation commands never launch Codex or Claude Code')

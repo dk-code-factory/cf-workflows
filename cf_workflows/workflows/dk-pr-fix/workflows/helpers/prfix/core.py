@@ -7,6 +7,7 @@ checkout.
 
 Adapted from Agent Workflow's portable PR-fix example (MIT; see LICENSE).
 """
+from . import persistence
 
 from contextlib import contextmanager
 import hashlib
@@ -29,13 +30,10 @@ FORMAT = "cf-workflows-dk-pr-fix-v1"
 ARTIFACT = re.compile(r"artifacts/[a-f0-9]{64}\.json")
 
 
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False, allow_nan=False).encode("utf-8")
+canonical = persistence.canonical
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+digest = persistence.digest
 
 
 def text(value, label="text"):
@@ -92,19 +90,8 @@ def _json_depth(value, raw):
 
 
 def bounded_json(raw, limit=MAX_JSON):
-    if len(raw.encode("utf-8") if isinstance(raw, str) else raw) > limit:
-        raise ValueError("JSON exceeds byte limit")
-    def pairs(entries):
-        result = {}
-        for key, value in entries:
-            if key in result:
-                raise ValueError("duplicate JSON key: " + key)
-            result[key] = value
-        return result
-    def constant(value):
-        raise ValueError("nonfinite JSON number: " + value)
     try:
-        return _json_depth(json.loads(raw, object_pairs_hook=pairs, parse_constant=constant), raw)
+        return _json_depth(persistence.loads(raw, limit=limit), raw)
     except RecursionError:
         raise ValueError("JSON nesting exceeds depth limit") from None
 
@@ -241,55 +228,21 @@ CREATE TABLE IF NOT EXISTS ci_observations(operation TEXT PRIMARY KEY,head TEXT 
 """
 
 
-# Version 2 records each deadline's original start, so a narrower runtime
-# ceiling can shorten an absolute window but never extend or restart it, and
-# records each review claim's round basis so reviewers share one cycle per round.
-# Version 3 uses the contract's publication journal states and adds the retained
-# audience assessment, an append-only event history, unique effects and the lock.
 SCHEMA_VERSION = 3
 
 
 def _schema_version(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version > SCHEMA_VERSION:
-        raise ValueError("ledger schema is newer than this helper; upgrade the installed workflow")
+        raise ValueError("ledger schema is newer than this helper")
+    if version not in (0, SCHEMA_VERSION):
+        raise ValueError("unsupported ledger schema; initialize state with the current workflow")
+    if version == 0 and db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]:
+        raise ValueError('unversioned existing ledger is unsupported')
     return version
 
 
-def _migrate(db):
-    if _schema_version(db) >= SCHEMA_VERSION:
-        return
-    if "started" not in {row[1] for row in db.execute("PRAGMA table_info(deadlines)")}:
-        # A version 1 window keeps its retained absolute end. Its start is
-        # unknown, so only that original end bounds it.
-        db.execute("ALTER TABLE deadlines ADD COLUMN started REAL")
-    if "audience" not in {row[1] for row in db.execute("PRAGMA table_info(publication_intents)")}:
-        db.execute("ALTER TABLE publication_intents ADD COLUMN audience TEXT NOT NULL DEFAULT ''")
-    # uncertain becomes pending and completed becomes applied. A retained
-    # acknowledged response or no-effect proof moves into the event history.
-    # Version 2 reset a dispatched write to prepared with a no-effect proof
-    # from absence. It was sent, so it also becomes pending and is never resent.
-    from .publication import effect_key
-    for ident, value, state, receipt in db.execute(
-            "SELECT id,value,state,receipt FROM publication_intents ORDER BY rowid").fetchall():
-        retained = bounded_json(receipt) if receipt else None
-        if state in ("uncertain", "prepared") and retained:
-            event = "response" if "dispatch_response" in retained else "no_effect"
-            evidence = retained.get("dispatch_response", retained.get("no_effect"))
-            db.execute("INSERT INTO publication_events(intent,seq,event,value) VALUES(?,1,?,?)",
-                       (ident, event, canonical(evidence).decode()))
-            db.execute("UPDATE publication_intents SET receipt='' WHERE id=?", (ident,))
-        if state == "uncertain" or state == "prepared" and retained:
-            db.execute("UPDATE publication_intents SET state='pending' WHERE id=?", (ident,))
-            db.execute("INSERT OR IGNORE INTO publication_lock(singleton,intent) VALUES(1,?)", (ident,))
-        elif state == "completed":
-            db.execute("UPDATE publication_intents SET state='applied' WHERE id=?", (ident,))
-            key = effect_key(bounded_json(value), retained)
-            if key is not None:
-                owner = db.execute("SELECT intent FROM publication_effects WHERE effect=?", (key,)).fetchone()
-                if owner and owner[0] != ident:
-                    raise ValueError("ledger holds duplicate publication receipts; reconcile before upgrading")
-                db.execute("INSERT OR IGNORE INTO publication_effects(effect,intent) VALUES(?,?)", (key, ident))
+def _initialize(db):
     db.execute("PRAGMA user_version=" + str(SCHEMA_VERSION))
 
 
@@ -321,10 +274,10 @@ class Ledger:
             read_end = min(read_end, issue_deadline.end())
         if read_end is not None:
             _writer_time_left(read_end)
-            self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"), uri=True,
+            self.db = persistence.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"), uri=True,
                                       isolation_level=None, timeout=0)
         else:
-            self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
+            self.db = persistence.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
                                       uri=True, isolation_level=None, timeout=_issue_wait(15))
         try:
             self.db.row_factory = sqlite3.Row
@@ -334,6 +287,9 @@ class Ledger:
             self.db.execute("PRAGMA foreign_keys=ON")
             if read_end is None:
                 self.db.execute("PRAGMA busy_timeout=" + str(max(1, int(_issue_wait(15) * 1000))))
+            if read_end is not None:
+                _writer_before_statement(self.db, read_end)
+            version = _schema_version(self.db)
             if not read_only:
                 if read_end is not None:
                     _writer_before_statement(self.db, read_end)
@@ -346,19 +302,19 @@ class Ledger:
                 self.db.execute("PRAGMA synchronous=FULL")
                 if read_end is not None:
                     _writer_before_statement(self.db, read_end)
-                _schema_version(self.db)
-                if read_end is None:
-                    self.db.executescript(SCHEMA)
-                else:
-                    # Only this source-owned fixed SCHEMA constant, not caller
-                    # SQL. Its statements contain no quoted semicolons. Like
-                    # executescript on this fresh autocommit connection, each
-                    # CREATE has its own implicit transaction; no new wrapping.
-                    for statement in SCHEMA.split(";"):
-                        if statement.strip():
-                            _writer_execute(self.db, read_end, statement)
-                with self.transaction():
-                    _migrate(self.db)
+                if version == 0:
+                    with self.transaction():
+                        # A concurrent opener may have initialized this ledger
+                        # while we waited. Publish all tables and the version
+                        # together, so nobody sees an unversioned partial store.
+                        if _schema_version(self.db) == 0:
+                            for statement in SCHEMA.split(';'):
+                                if statement.strip():
+                                    if read_end is None:
+                                        self.db.execute(statement)
+                                    else:
+                                        _writer_execute(self.db, read_end, statement)
+                            _initialize(self.db)
                 if pr is not None:
                     with self.transaction():
                         row = self.db.execute("SELECT pr FROM groups WHERE id=?", (logical_run,)).fetchone()
@@ -369,7 +325,6 @@ class Ledger:
             else:
                 if read_end is not None:
                     _writer_before_statement(self.db, read_end)
-                _schema_version(self.db)
                 if read_end is not None:
                     _writer_time_left(read_end)
             if read_only and pr is not None:
@@ -636,7 +591,7 @@ def writer_lease(root, logical_run, claim, *, acquire=False, release=False):
         raise ValueError("workspace writer journal must not be a symlink")
     if not acquire and not release and not path.exists():
         return
-    database = sqlite3.connect(path, isolation_level=None, timeout=15)
+    database = persistence.connect(path, isolation_level=None, timeout=15)
     try:
         os.chmod(path, 0o600)
         database.execute("PRAGMA synchronous=FULL")
@@ -676,7 +631,7 @@ def verify_writer_lease(root, logical_run, claim):
     path = state_directory(root) / "workspace-writer.sqlite"
     if path.is_symlink() or not path.is_file():
         raise ValueError("original writer ownership is unavailable")
-    database = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=15)
+    database = persistence.connect(path.as_uri() + "?mode=ro", uri=True, timeout=15)
     try:
         owner = database.execute("SELECT logical_run,claim_id FROM writer WHERE singleton=1").fetchone()
         if owner != (logical_run, claim):
@@ -696,7 +651,7 @@ def _writer_time_left(end):
 
 def _writer_connect(path, end, *, readonly):
     _writer_time_left(end)
-    db = sqlite3.connect(path.as_uri() + ("?mode=ro" if readonly else "?mode=rwc"),
+    db = persistence.connect(path.as_uri() + ("?mode=ro" if readonly else "?mode=rwc"),
                          uri=True, isolation_level=None, timeout=0)
     try:
         _writer_time_left(end)

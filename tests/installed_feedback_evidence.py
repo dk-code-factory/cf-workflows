@@ -1,4 +1,6 @@
 """Private bounded stopped-fixture evidence; no engine operation or state writer."""
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 from contextlib import closing, contextmanager
 import hashlib
 import json
@@ -107,7 +109,7 @@ class Closure:
                     # Ledger assignment/report fields and message.response are JSON text.
                     try:
                         decoded = self.decode(item.encode())
-                    except (json.JSONDecodeError, UnicodeError):
+                    except ValueError:
                         continue
                     stack.append((decoded, depth + 1))
             elif isinstance(item, dict):
@@ -274,12 +276,12 @@ class Closure:
             self.reconciliation_sidecar(sidecar)
         target = self.backup(path, 'reconciliation-' + path.name)
         with closing(sqlite3.connect(':memory:')) as expected:
-            for statement in decisions.SCHEMA.split(';'):
+            for statement in decisions_policy.SCHEMA.split(';'):
                 expected.execute(statement)
             schema = expected.execute("SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name").fetchall()
         with closing(sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
             actual = list(self.query(db, "SELECT type,name,tbl_name,CASE WHEN length(CAST(sql AS BLOB))<=1048576 THEN sql END FROM sqlite_master ORDER BY type,name"))
-            if actual != schema or next(self.query(db, 'PRAGMA user_version'))[0] != decisions.SCHEMA_VERSION:
+            if actual != schema or next(self.query(db, 'PRAGMA user_version'))[0] != decisions_policy.SCHEMA_VERSION:
                 raise ValueError('reconciliation schema differs from original Record')
             values = {}
             for table in ('meta', 'results', 'answers'):

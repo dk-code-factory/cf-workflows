@@ -16,6 +16,10 @@ otherwise they need a refresh, which needs no historical rejection receipt. No
 gate outcome is a clean review or readiness. The gate and ``Records`` never
 write; nothing here starts a session or publishes.
 """
+try:
+    from . import persistence
+except ImportError:  # Source captured by the host loader.
+    persistence = globals()['_PERSISTENCE']
 import hashlib
 import json
 import os
@@ -53,12 +57,10 @@ def require(condition, message, error=AlignmentError):
         raise error(message)
 
 
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
+canonical = persistence.canonical
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+digest = persistence.digest
 
 
 def _text(value, label):
@@ -132,7 +134,7 @@ class Records:
         require(not path.is_symlink() and path.is_file(), 'alignment record is missing or not a regular file')
         records = cls.__new__(cls)
         records.path, records.scope = path, scope
-        records.db = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=_issue_wait(30))
+        records.db = persistence.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=_issue_wait(30))
         records.db.row_factory = sqlite3.Row
         try:
             version = records.db.execute('PRAGMA user_version').fetchone()[0]
@@ -185,8 +187,8 @@ class Records:
         if row is None:
             return None
         value = dict(row)
-        value['dependencies'] = json.loads(value['dependencies'])
-        value['result'] = json.loads(value['result']) if value['result'] else None
+        value['dependencies'] = persistence.loads(value['dependencies'])
+        value['result'] = persistence.loads(value['result']) if value['result'] else None
         value['reference'] = _reference(row)
         return value
 
@@ -361,7 +363,7 @@ class Ledger(Records):
         self.path, self.scope, self.pr = Path(path), scope, pr
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         require(not self.path.is_symlink(), 'alignment ledger must not be a symlink')
-        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=_issue_wait(30))
+        self.db = persistence.Database(self.path, timeout=_issue_wait(30)).open()
         try:
             self.db.row_factory = sqlite3.Row
             os.chmod(self.path, 0o600)
@@ -541,7 +543,7 @@ class Ledger(Records):
         """The recorded answer to one installed selection gate request, as [{status, answer}]."""
         row = self.db.execute('SELECT * FROM answers WHERE request_id = ?', (request_id,)).fetchone()
         return [] if row is None else [{'status': 'answered', 'gate_id': row['gate_id'], 'answer': {
-            'answer_id': row['answer_id'], 'value': json.loads(row['value'])}}]
+            'answer_id': row['answer_id'], 'value': persistence.loads(row['value'])}}]
 
     def answer(self, request_id, *, gate_id, answer_id, value):
         """Record the answer to an installed selection gate once; replaying the same delivery is a no-op."""
@@ -572,7 +574,7 @@ class Ledger(Records):
                 return self._record(row)
             if row['stage'] == 'verification':
                 alignment = self.db.execute('SELECT session FROM attempts WHERE key = ? AND operation = ?',
-                                            ('alignment', json.loads(row['dependencies'])['alignment'].split('@', 1)[1])
+                                            ('alignment', persistence.loads(row['dependencies'])['alignment'].split('@', 1)[1])
                                             ).fetchone()
                 require(alignment is not None and alignment['session'] != session,
                         'mismatch verification requires an independent native session')

@@ -45,7 +45,7 @@ class JSONRules(unittest.TestCase):
                 core.bounded_json(raw)
         raw = json.dumps({"value": "é" * 10}, ensure_ascii=False)
         self.assertGreater(len(raw.encode()), len(raw))
-        with self.assertRaisesRegex(ValueError, "byte limit"):
+        with self.assertRaisesRegex(ValueError, "byte bound"):
             core.bounded_json(raw, len(raw))
         self.assertEqual(core.bounded_json(raw, len(raw.encode())), {"value": "é" * 10})
         number = 9007199254740993

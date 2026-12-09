@@ -4,6 +4,8 @@ Library units cover the shared reconciliation policies. These tests cover the
 installed settings, report envelope, stronger identity validation, section
 adapter and compiler guards without Git, SQLite, or workflow initialization.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 import copy
 from pathlib import Path
 import time
@@ -43,7 +45,7 @@ def context():
 
 
 def checked(value):
-    return decisions.check_result(value, sources=sources(), retained=EMPTY, previous=None,
+    return decisions_policy.check_result(value, sources=sources(), retained=EMPTY, previous=None,
                                   changed={item['id'] for item in sources()}, subjects=EMPTY, passes=3)
 
 
@@ -138,15 +140,15 @@ class SectionRules(RuleCase):
         value = result(forged)
         body = decisions.draft(value, 'Intro\n', 'Decisions', sources())['body']
         self.assertEqual(decisions.draft(value, body, 'Decisions', sources())['body'], body)
-        _, section, _ = decisions.split_section(body, 'Decisions')
-        self.assertEqual([entry['decision'] for entry in decisions._entries(section) if entry['decision']], ['a'])
+        _, section, _ = decisions_policy.split_section(body, 'Decisions')
+        self.assertEqual([entry['decision'] for entry in decisions_policy._entries(section) if entry['decision']], ['a'])
 
     def test_split_section_heading_scan_is_linear_on_long_whitespace(self):
         line = '# a' + ' ' * 20000 + 'b'
         started = time.monotonic()
-        self.assertEqual(decisions.split_section(line + '\n', 'Decisions'), (line + '\n', None, ''))
+        self.assertEqual(decisions_policy.split_section(line + '\n', 'Decisions'), (line + '\n', None, ''))
         self.assertLess(time.monotonic() - started, 2)
-        self.assertEqual(decisions.split_section('## Decisions ##  \n- x', 'Decisions')[1],
+        self.assertEqual(decisions_policy.split_section('## Decisions ##  \n- x', 'Decisions')[1],
                          ['## Decisions ##  ', '- x'])
 
     def test_split_section_follows_commonmark_fences_and_rejects_ambiguous_sections(self):
@@ -157,11 +159,11 @@ class SectionRules(RuleCase):
             'indented-code': '    ```\n\n## Decisions\n- x\n'}
         for name, body in cases.items():
             with self.subTest(name=name):
-                self.assertEqual(decisions.split_section(body, 'Decisions')[1], ['## Decisions', '- x', ''])
-        _, section, after = decisions.split_section('## Decisions\n- x\n```\n# Inside\n```\n# After\n', 'Decisions')
+                self.assertEqual(decisions_policy.split_section(body, 'Decisions')[1], ['## Decisions', '- x', ''])
+        _, section, after = decisions_policy.split_section('## Decisions\n- x\n```\n# Inside\n```\n# After\n', 'Decisions')
         self.assertEqual((section[-1], after), ('```', '# After\n'))
         with self.assertRaisesRegex(decisions.DecisionError, 'several.*sections'):
-            decisions.split_section('## Decisions\n- x\n## Decisions\n- y\n', 'Decisions')
+            decisions_policy.split_section('## Decisions\n- x\n## Decisions\n- y\n', 'Decisions')
 
 
 class SourceRules(RuleCase):
@@ -171,14 +173,14 @@ class SourceRules(RuleCase):
             {'id': 100 + n, 'user': {'id': 2, 'login': 'reviewer', 'type': 'User'},
              'author_association': 'MEMBER', 'created_at': '2026-11-25T10:01:00Z',
              'html_url': URL + '#issuecomment-' + str(100 + n), 'body': 'Note ' + str(n) + '.'}
-            for n in range(decisions.MAX_ITEMS + 4)]}
+            for n in range(decisions_policy.MAX_ITEMS + 4)]}
         captured, published = decisions.collect(plan, discussion, heading='Decisions')
-        self.assertEqual(len(captured), decisions.MAX_ITEMS + 5)
+        self.assertEqual(len(captured), decisions_policy.MAX_ITEMS + 5)
         self.assertEqual(published, {'present': False, 'entries': []})
         self.assertEqual({item['id'] for item in captured},
-                         {'instruction:request'} | {'comment:' + str(100 + n) for n in range(decisions.MAX_ITEMS + 4)})
+                         {'instruction:request'} | {'comment:' + str(100 + n) for n in range(decisions_policy.MAX_ITEMS + 4)})
         output = result(decision(cited=['comment:100']))
-        self.assertEqual(decisions.check_result(output, sources=captured, retained=EMPTY, previous=None,
+        self.assertEqual(decisions_policy.check_result(output, sources=captured, retained=EMPTY, previous=None,
                          changed={item['id'] for item in captured}, subjects=EMPTY, passes=3), output)
 
 

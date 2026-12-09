@@ -3,6 +3,8 @@
 The source-parity integration proves shared validators are shipped unchanged;
 these units cover installed adapter rules without Git, a database or agent sessions.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import splitting as splitting_policy
 import copy
 import json
 from pathlib import Path
@@ -36,7 +38,7 @@ def assignment(name='dk-commit-split'):
     ]
     changes = {path: [None, ['100644', 'd' * 40]]
                for path in ('lib/helper.py', 'src/feature.py', 'notes file.md')}
-    return {'splitting': {'kind': splitting.KIND, 'entry': name,
+    return {'splitting': {'kind': splitting_policy.KIND, 'entry': name,
         'options': copy.deepcopy(splitting.ENTRIES[name]['options']), 'policy': None,
         'context': {'commits': records, 'changes': sorted(changes)},
         'evidence': {'records': records, 'owners': [ACTOR[1]], 'changes': changes,
@@ -162,7 +164,7 @@ class ReportRules(RuleCase):
         cases = [(rewritten, {}, 'never rewritten'), (dropped, {}, 'exactly once'),
                  (reorganize(ctx), {'operations': [operation]}, 'no operations')]
         for output, extra, error in cases:
-            with self.subTest(error=error), self.assertRaisesRegex(splitting.Blocked, error):
+            with self.subTest(error=error), self.assertRaisesRegex(splitting_policy.Blocked, error):
                 splitting.check(None, {}, {'deliverables': {'split': output}, **extra}, supplied)
         self.assertEqual(splitting.check(None, {}, {'deliverables': {'split': reorganize(ctx)}}, supplied)['outcome'],
                          'reorganize')
@@ -181,7 +183,7 @@ class ReportRules(RuleCase):
         everything['splits'][0]['paths'] = ['notes file.md', 'src/feature.py']
         cases = [(foreign, "another author's work"), (unlinked, 'links back'), (everything, 'core work')]
         for output, error in cases:
-            with self.subTest(error=error), self.assertRaisesRegex(splitting.Blocked, error):
+            with self.subTest(error=error), self.assertRaisesRegex(splitting_policy.Blocked, error):
                 splitting.check(None, {}, {'deliverables': {'split': output}}, supplied)
         self.assertEqual(splitting.check(None, {}, {'deliverables': {'split': split(ctx)}}, supplied)['outcome'], 'split')
 
@@ -191,7 +193,7 @@ class ReportRules(RuleCase):
         for branch in ('split//notes', 'split/.notes', 'split.lock/notes'):
             output = split(ctx)
             output['splits'][0]['branch'] = branch
-            with self.subTest(branch=branch), self.assertRaisesRegex(splitting.Blocked, 'a new distinct branch name'):
+            with self.subTest(branch=branch), self.assertRaisesRegex(splitting_policy.Blocked, 'a new distinct branch name'):
                 splitting.check(None, {}, {'deliverables': {'split': output}}, supplied)
         self.assertEqual(splitting.check(None, {}, {'deliverables': {'split': split(ctx)}}, supplied)['outcome'], 'split')
 
@@ -226,8 +228,8 @@ class GitFailureRules(RuleCase):
     def test_a_git_timeout_or_missing_git_is_blocked(self):
         for error in (subprocess.TimeoutExpired(['git'], 60), FileNotFoundError('git')):
             with self.subTest(type(error).__name__), patch.object(splitting.subprocess, 'run', side_effect=error):
-                with self.assertRaises(splitting.Blocked) as caught:
-                    splitting.git('.', 'status')
+                with self.assertRaises(splitting_policy.Blocked) as caught:
+                    splitting_policy.git('.', 'status')
                 self.assertEqual(caught.exception.path, 'git')
 
 
@@ -267,12 +269,12 @@ class SettingsRules(RuleCase):
         )
         for name, key, values in cases:
             for value in values:
-                with self.subTest(name=name, key=key, value=value), self.assertRaises(splitting.Blocked) as caught:
+                with self.subTest(name=name, key=key, value=value), self.assertRaises(splitting_policy.Blocked) as caught:
                     splitting.settings(plan(name, **{key: value}), name)
                 expected = 'settings.splitting.' + name + ('' if key == 'policy' else '.' + key)
                 self.assertEqual(caught.exception.path, expected)
         for settings in ([], {'foreign-entry': {}}):
-            with self.subTest(settings=settings), self.assertRaises(splitting.Blocked) as caught:
+            with self.subTest(settings=settings), self.assertRaises(splitting_policy.Blocked) as caught:
                 splitting.settings({'settings': {'splitting': settings}}, 'dk-pr-split')
             self.assertEqual(caught.exception.path, 'settings.splitting')
 
@@ -281,7 +283,7 @@ class SettingsRules(RuleCase):
         self.assertEqual(splitting.occurrence(installed), installed['tasks'][0])
         self.assertIsNone(splitting.occurrence({'tasks': [{'skill': 'inspect-commits'}]}))
         self.assertIsNone(splitting.occurrence({'tasks': [{'skill': 'assess-scope', 'splitting': 'dk-commit-split'}]}))
-        with self.assertRaisesRegex(splitting.Blocked, 'exactly once'):
+        with self.assertRaisesRegex(splitting_policy.Blocked, 'exactly once'):
             splitting.occurrence({'tasks': installed['tasks'] * 2})
         self.assertEqual(splitting.build(None, None, None, {'tasks': []}, {}),
                          {'operation': None, 'items': [], 'status': 'not_splitting'})
@@ -303,11 +305,11 @@ class ReportEnvelopeRules(RuleCase):
                 (report, {'splitting': {'kind': 'wrong'}}, 'assignment'),
             )
             for body, given, path in cases:
-                with self.subTest(name=name, path=path), self.assertRaises(splitting.Blocked) as caught:
+                with self.subTest(name=name, path=path), self.assertRaises(splitting_policy.Blocked) as caught:
                     splitting.check(None, {}, body, given)
                 self.assertEqual(caught.exception.path, path)
             for value in (None, [], {'outcome': 'split'}):
-                with self.subTest(name=name, result=value), self.assertRaises(splitting.Blocked):
+                with self.subTest(name=name, result=value), self.assertRaises(splitting_policy.Blocked):
                     splitting.check(None, {}, {'deliverables': {'split': value}}, supplied)
 
 
@@ -366,7 +368,7 @@ class PublicationRules(RuleCase):
         store = object.__new__(splitting.Store)
         store.db = Mock(spec=['execute'])
         store.db.execute.return_value = [{**row, 'value': json.dumps(row['value'])} for row in reversed(operations)]
-        [proposal] = splitting.proposals({'logical_run': 'unit-split'}, store, operations[-1])
+        [proposal] = splitting_policy.proposals({'logical_run': 'unit-split'}, store, operations[-1])
         self.assertEqual((proposal['kind'], proposal['head'], proposal['lease']), ('rewrite', 'y', 'x'))
         self.assertEqual(store.db.execute.call_count, 3)
         self.assertEqual(proposal['sources'], ['splitting:op2'])
@@ -377,7 +379,7 @@ class PublicationRules(RuleCase):
         operation = {'id': 'operation-1', 'value': {'entry': 'dk-pr-split', 'original': 'a' * 40,
                       'final': 'b' * 40, 'report': {'target': 'c' * 40, 'head_repository': 'owner/repo',
                        'base_ref': 'main', 'splits': [{**output['splits'][0], 'commit': 'd' * 40}]}}}
-        proposals = splitting.proposals({'logical_run': 'unit-split'}, None, operation)
+        proposals = splitting_policy.proposals({'logical_run': 'unit-split'}, None, operation)
         self.assertEqual([item['kind'] for item in proposals], ['split_push', 'split_pr', 'push'])
         self.assertEqual(proposals[1]['payload']['push_operation'], proposals[0]['id'])
         self.assertEqual(proposals[1]['payload']['head'], 'owner:split/notes')
