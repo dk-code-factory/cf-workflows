@@ -44,7 +44,7 @@ class ReplyCodexAudienceHeld(WitnessBoundary):
     def prepare_provider(self):
         bridge = self.workspace / 'bridge'
         bridge.mkdir(mode=0o700, exist_ok=True)
-        for name, source in fixture.provider_files().items(): (bridge / name).write_bytes(source.read_bytes())
+        fixture.stage_provider(bridge)
         (bridge / 'hold_codex.py').chmod(0o700)
         parent = self.workspace / '.fixture-observations';parent.mkdir(mode=0o700)
         descriptor = parent / 'scenario.json'

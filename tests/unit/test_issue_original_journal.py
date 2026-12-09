@@ -165,8 +165,13 @@ class ReplyContractSource(unittest.TestCase):
         contract_bytes = (fixture / 'contract.json').read_bytes()
         contract = json.loads(contract_bytes)
         manifest = json.loads((fixture / 'manifest.json').read_bytes())
-        self.assertEqual(contract['implementation'],
+        from tests import public_entry_reply_fixture as reply
+        current = reply.current_contract()
+        self.assertEqual(current['implementation'],
                          digest(_helper_manifest(package.ROOT / 'workflows/helpers')))
+        self.assertEqual({k:v for k,v in current.items() if k != 'implementation'},
+                         {k:v for k,v in contract.items() if k != 'implementation'})
+        self.assertEqual((fixture / 'contract.json').read_bytes(), contract_bytes)
         self.assertEqual(manifest['files']['contract.json'], hashlib.sha256(contract_bytes).hexdigest())
 
 

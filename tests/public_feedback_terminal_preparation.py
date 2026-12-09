@@ -52,8 +52,7 @@ class ReplyCodexTerminal(ReplyCodexAudienceHeld):
 
     def prepare_provider(self):
         directory=self.workspace/'bridge';directory.mkdir(mode=0o700)
-        for name,source in original_reply.provider_files().items():
-            (directory/name).write_bytes(source.read_bytes())
+        original_reply.stage_provider(directory)
         bridge=directory/'hold_codex.py'
         descriptor=self.workspace/'.fixture-observations/scenario.json'
         descriptor.write_bytes((Path(__file__).parent/'fixtures/ci_grant/reply-held-v1.descriptor.json').read_bytes())
