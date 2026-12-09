@@ -18,12 +18,15 @@ certified. Runtime qualification remains blocked.
 ## Current development engine pin
 
 The descriptor and development builder pin actual merged Agent Workflow
-`892388848493d3b76b6b58beb7bb285e7b3100c4` (embedded version `0.2.15`), Git tree
-`96a4175d0f9f7e36a1e6eaf05522916e16f81161`. Its canonical all-source/mode
-fingerprint is `b0141e3b4871aacea41e3991c6d75676dabc114a52b608493617095286c9d697`. The entire tree equals reviewed
-`961f1ee65565848e7dfaa0920604000792d696c4`; the actual merge identity is
-recorded independently. The implementation packet's separate inventory hash is
-not the release-builder fingerprint.
+`4a743e8143761ed683509c52527d52a9b6c97221` (embedded version `0.2.20`), Git tree
+`8cabb93287b572c20e25f0f10ffee39007b1b44d`. Its canonical all-source/mode
+fingerprint is `d41a780d51a51d3b1ff39b0685db5a8c8288e59fabce3abd032278608adcf037`.
+This development pin aligns the actual planner's Claude SDK `0.3.334` runtime
+with the existing scoped admission and validator policy. Deterministic current
+package gates must pass against this exact source; the historical
+[derived qualification](native-plan-qualification.md) does not qualify current
+main or a released toolchain. Frozen component receipts retain their original
+source and artifact identities and reject changed current bytes.
 
 This includes [PR #378](https://github.com/dk-code-factory/agent-workflow/pull/378),
 which validates retained completed native `StepReuse` provenance against the
@@ -60,8 +63,8 @@ Workflow's version 1 descriptor format, as defined in agent-workflow PR #135
 - `name: cf-workflows` and `version: 0.1.1` are the suite identity from
   [sources.json](../baselines/sources.json). The plugin version is independent of
   the engine version.
-- `engine-version: 0.2.15` matches the exact merged development source
-  `892388848493d3b76b6b58beb7bb285e7b3100c4`, as recorded
+- `engine-version: 0.2.20` matches the exact merged development source
+  `4a743e8143761ed683509c52527d52a9b6c97221`, as recorded
   [above](#current-development-engine-pin). Release and runtime qualification
   remain pending; the pin claims no support.
 - `hosts: [codex, claude]`. Host selection is independent of the execution
@@ -234,7 +237,7 @@ python3 scripts/check_package_build.py --agent-workflow /path/to/agent-workflow
 CF_AGENT_WORKFLOW=/path/to/agent-workflow python3 -m unittest tests.test_package -v
 ```
 
-It reads the exact `TOOLCHAIN_COMMIT` (`892388848493`, Agent Workflow `main`
+It reads the exact `TOOLCHAIN_COMMIT` (`4a743e814376`, Agent Workflow `main`
 with #129–#133, #138, #139, #149–#152, #187, #188, #190, #191, #193, #226,
 #227, #237/#239, #245/#248 and #247/#249) from a local clone with `git archive`, never
 fetching, checking out or changing the clone. It builds `cmd/agent-workflow`
@@ -309,11 +312,11 @@ The pin includes the loader correction for duplicate JSON keys
 scheduler live during dispatcher admission
 ([#247](https://github.com/dk-code-factory/agent-workflow/issues/247),
 [#249](https://github.com/dk-code-factory/agent-workflow/pull/249)). The SDK policy
-and skill profiles remain bound to Claude SDK `0.3.332` and Codex `0.172.0`.
+and skill profiles are bound to Claude SDK `0.3.334` and Codex `0.173.0`.
 One packaging gate remains:
 
 - **Engine release qualification.** No released artifact has been qualified for
-  this exact development source and consumer package. The `0.2.15` version alone
+  this exact development source and consumer package. The `0.2.20` version alone
   does not identify the required tree; setup and supported runtime evidence
   remain pending.
 The checked-in `fixtures/smoke.yaml` contains 41 cases. It retains all 34 prior

@@ -16,6 +16,11 @@ on:
         type: boolean
         required: false
         default: false
+      benchmark_go_modules:
+        description: Measure an isolated uncached Go dependency download before engine checks
+        type: boolean
+        required: false
+        default: false
       benchmark_capacity:
         description: Compare full unit suites with four, eight and four workers on one runner
         type: boolean
@@ -38,6 +43,11 @@ on:
         type: boolean
         required: false
         default: false
+      benchmark_go_modules:
+        description: Measure an isolated uncached Go dependency download before engine checks
+        type: boolean
+        required: false
+        default: false
       benchmark_capacity:
         description: Compare full unit suites with four, eight and four workers on one runner
         type: boolean
@@ -53,7 +63,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}-${{ inputs.unsharded == true }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}-${{ inputs.unsharded == true }}-${{ inputs.benchmark_go_modules == true }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}
 
 env:
@@ -240,21 +250,105 @@ jobs:
       - name: Install test dependencies
         run: python3 -m pip install -r requirements-test.txt
       - name: Clone Agent Workflow and export the pinned toolchain commit
+        id: toolchain
         run: |
           commit=$(python3 -c 'import ast,sys; t=ast.parse(open("scripts/check_package_build.py").read()); print(next(n.value.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "TOOLCHAIN_COMMIT"))')
           git clone --quiet https://github.com/dk-code-factory/agent-workflow.git "$RUNNER_TEMP/agent-workflow"
           mkdir "$RUNNER_TEMP/toolchain"
           git -C "$RUNNER_TEMP/agent-workflow" archive "$commit" | tar -x -C "$RUNNER_TEMP/toolchain"
           echo "CF_AGENT_WORKFLOW=$RUNNER_TEMP/agent-workflow" >> "$GITHUB_ENV"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
         with:
           go-version-file: ${{ runner.temp }}/toolchain/go.mod
           cache: false
+      - name: Identify pinned Go module dependencies
+        id: go-modules
+        working-directory: ${{ runner.temp }}/toolchain
+        env:
+          GOTOOLCHAIN: local
+          TOOLCHAIN_COMMIT: ${{ steps.toolchain.outputs.commit }}
+        run: |
+          python3 -B - <<'PYTHON'
+          import hashlib, json, os, re, subprocess, time
+          from pathlib import Path
+          started = time.perf_counter()
+          commit = os.environ['TOOLCHAIN_COMMIT']
+          if not re.fullmatch(r'[0-9a-f]{40}', commit):
+              raise ValueError('toolchain commit must be a full Git object ID')
+          locks = [Path(name).resolve(strict=True) for name in ('go.mod', 'go.sum')]
+          digest = hashlib.sha256()
+          for path in locks:
+              if not path.is_file():
+                  raise ValueError('pinned Go module files must be regular files')
+              data = path.read_bytes()
+              if not data:
+                  raise ValueError('pinned Go module files must be nonempty')
+              digest.update(path.name.encode() + b'\0' + str(len(data)).encode() + b'\0' + data)
+          settings = json.loads(subprocess.check_output([
+              'go', 'env', '-json', 'GOVERSION', 'GOOS', 'GOARCH', 'GOMODCACHE', 'GOCACHE']))
+          fields = [os.environ['RUNNER_OS'], os.environ['RUNNER_ARCH'], commit,
+                    settings['GOVERSION'], settings['GOOS'], settings['GOARCH'], digest.hexdigest()]
+          if any(not re.fullmatch(r'[A-Za-z0-9_.-]+', field) for field in fields):
+              raise ValueError('Go module cache key fields must be nonempty safe single-line values')
+          if not re.fullmatch(r'go[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[a-z]+[0-9]+)?', settings['GOVERSION']):
+              raise ValueError('Go module cache requires an identified Go release')
+          module_cache = Path(settings['GOMODCACHE'])
+          compiler_cache = Path(settings['GOCACHE'])
+          workspace = Path(os.environ['GITHUB_WORKSPACE']).resolve(strict=True)
+          for path in (module_cache, compiler_cache, *locks):
+              if not path.is_absolute() or any(c in str(path) for c in '\r\n'):
+                  raise ValueError('Go cache and source paths must be absolute single-line values')
+              if path.resolve().is_relative_to(workspace):
+                  raise ValueError('Go caches and pinned module files must be outside the checkout')
+          if (module_cache.resolve().is_relative_to(compiler_cache.resolve())
+                  or compiler_cache.resolve().is_relative_to(module_cache.resolve())):
+              raise ValueError('module and compiler caches must be separate')
+          key = 'cf-engine-gomod-v1-' + '-'.join(fields)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('key=' + key + '\npath=' + str(module_cache) + '\n')
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write('GOMODCACHE=' + str(module_cache) + '\n')
+          checksum = Path(os.environ['RUNNER_TEMP']) / 'go-module-locks.sha256'
+          checksum.write_bytes(subprocess.check_output(['sha256sum', *map(str, locks)]))
+          print(json.dumps({'key': key, 'go': settings, 'GOTOOLCHAIN': os.environ['GOTOOLCHAIN'],
+              'module_cache_empty_before_restore': not module_cache.exists() or not any(module_cache.iterdir()),
+              'identity_seconds': time.perf_counter() - started}, sort_keys=True))
+          PYTHON
+      - name: Measure uncached Go module download
+        if: ${{ inputs.benchmark_go_modules == true }}
+        working-directory: ${{ runner.temp }}/toolchain
+        env:
+          GOTOOLCHAIN: local
+          GOMODCACHE: ${{ runner.temp }}/go-module-baseline
+        run: |
+          test ! -e "$GOMODCACHE"
+          printf 'GOMODCACHE=%s GOTOOLCHAIN=%s\n' "$GOMODCACHE" "$GOTOOLCHAIN"
+          started=$(date +%s%N)
+          go mod download
+          go mod verify
+          sha256sum --check "$RUNNER_TEMP/go-module-locks.sha256"
+          printf 'uncached_go_modules_duration_ns=%s\n' "$(( $(date +%s%N) - started ))"
+      # Cache dependency bytes only. Existing independent compiler caches and
+      # fresh package qualification builds must never be restored from Actions.
+      - name: Cache pinned Go modules
+        id: go-module-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go-modules.outputs.path }}
+          key: ${{ steps.go-modules.outputs.key }}
       - name: Download Go modules for the offline build
         working-directory: ${{ runner.temp }}/toolchain
         env:
           GOTOOLCHAIN: local
-        run: go mod download
+          GO_MODULE_CACHE_HIT: ${{ steps.go-module-cache.outputs.cache-hit }}
+        run: |
+          printf 'GOMODCACHE=%s GOTOOLCHAIN=%s\n' "$GOMODCACHE" "$GOTOOLCHAIN"
+          started=$(date +%s%N)
+          go mod download
+          go mod verify
+          sha256sum --check "$RUNNER_TEMP/go-module-locks.sha256"
+          printf 'go_module_cache_hit=%s\ngo_modules_duration_ns=%s\n' "$GO_MODULE_CACHE_HIT" "$(( $(date +%s%N) - started ))"
       - name: Git identity for disposable test repositories
         run: |
           git config --global user.name ci

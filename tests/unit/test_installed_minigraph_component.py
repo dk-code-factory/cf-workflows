@@ -567,7 +567,9 @@ class MinigraphFixtureContract(unittest.TestCase):
         def delayed_accept(channel, *args, **kwargs):
             if str(channel.getsockname()).endswith('/controller.sock'):
                 started = time.monotonic(); time.sleep(.105)
+                accepted = original_accept(channel, *args, **kwargs)
                 accepts.append(time.monotonic() - started)
+                return accepted
             return original_accept(channel, *args, **kwargs)
         original = type(self)('test_observer_trickle_fixture_waits_for_scheduled_server_before_work_deadline')
         result = unittest.TestResult()

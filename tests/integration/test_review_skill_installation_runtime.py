@@ -48,9 +48,9 @@ class ReviewFixtures(Fixture):
                       for number, result in enumerate(results, 1)]
         # Nested scheduling plus completed reopen/resume must not replay any operation.
         operations.extend({'uses': 'action-v1', 'phase': 'bindings', 'call': number, 'result': {'target': 'fixture'}}
-                          for number in range(1, 191))
+                          for number in range(1, 170))
         operations.extend({'uses': 'action-v1', 'phase': 'validate_checkpoint', 'call': number}
-                          for number in range(1, 163))
+                          for number in range(1, 142))
         native = [item for item in skill_fixture.Specialization._skill_fixture_operations(selected, sibling)
                   if item['uses'] == 'agent/run']
         operations.extend(native + [{**copy.deepcopy(native[1]), 'call': 3}])
@@ -106,7 +106,7 @@ class ReviewFixtures(Fixture):
             negative['operations'] = [item for item in negative['operations']
                 if (item['uses'] == 'agent/run' and item['call'] == 1)
                 or (item['uses'] == 'action-v1' and item['call'] <= {
-                    'execute': 4, 'bindings': 31, 'validate_checkpoint': 23}[item['phase']])]
+                    'execute': 4, 'bindings': 27, 'validate_checkpoint': 19}[item['phase']])]
             cases.append(negative)
         (root / 'fixtures' / 'review-selected.yaml').write_text(json.dumps({'schema-version': 1, 'cases': cases}))
         completed = subprocess.run([engine, 'plugin', 'test', '--json', str(root)], capture_output=True,

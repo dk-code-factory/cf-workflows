@@ -334,7 +334,7 @@ class FeedbackBoundary(Leaf):
         return image_receipt, context
 
     def engine_identity(self):
-        return {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
+        return {'commit': fixture.ENGINE, 'version': '0.2.15', 'dirty': 'false',
                 'source_fingerprint': self.public_fixture().ENGINE_FINGERPRINT}
 
     def prepare(self):

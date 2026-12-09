@@ -12,12 +12,14 @@ import sqlite3
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import dk_pr_fix  # noqa: F401 (installed helper source imports)
 from cf_workflows import dk_pr_fix as installed, runtime_package
 from tests import test_supporting_entry_runtime as fixture
+from tests.test_onboard_fresh_component import historical_stage
 
 
 def load(name,path):
@@ -42,7 +44,9 @@ class SourceControls(unittest.TestCase):
             case.base=Path(temporary);case.cli='/must-not-run'
             def stop(argv,**kwargs):
                 self.assertEqual(argv[:3],['/must-not-run','plugin','build']);raise BeforeBuild()
-            with patch.object(fixture.subprocess,'run',side_effect=stop),self.assertRaises(BeforeBuild):
+            stage = runtime_package.stage
+            with patch.object(fixture,'runtime_package',SimpleNamespace(stage=lambda path:historical_stage(stage,path), MODULES=runtime_package.MODULES)), \
+                    patch.object(fixture.subprocess,'run',side_effect=stop),self.assertRaises(BeforeBuild):
                 case.installed('codex')
             staged=case.base/'staged codex'
             installed.verify_installation(staged)

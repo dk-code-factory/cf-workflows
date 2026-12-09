@@ -250,7 +250,7 @@
       "size": 4534
     },
     "cf_workflows/qualification.py": {
-      "sha256": "96bac9136b02534f44dae79eaa5b593d3b6f350375515384b726f19c9dad43e5",
+      "sha256": "b39f8f0f105907e7b6d9c18feb4cf5f92514a5725706a2285b24584b6ce884ba",
       "size": 44550
     },
     "cf_workflows/recovery.py": {
@@ -314,7 +314,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "8be2fcab103607afd6621a5c5aec81c9e8b573794df3838a9d363d3a8acd9e4e",
+      "sha256": "2d787cdb6e183a435745d4351c1a966ad50d250ade79d8d6f22f68b8d481d63a",
       "size": 20525
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -326,7 +326,7 @@
       "size": 4982
     },
     "cf_workflows/workflows/dk-pr-fix/plugin.yaml": {
-      "sha256": "a85fddeb9c2ea12c6e044bd5ebeb58306818242f0e8de622e6d4ea6c5c06e86e",
+      "sha256": "f6425eb16c85394cea5b1bf99e2d7fa9ea0f8882b9500de1ae90b60ba981b9cd",
       "size": 4309
     },
     "cf_workflows/workflows/dk-pr-fix/request.example.json": {
@@ -1022,8 +1022,8 @@
       "size": 27643
     },
     "tests/current_ci_image_component.py": {
-      "sha256": "de5f8936bfa87962bfa504892ef9947e6aad0ac70269b24d232b6e060e944977",
-      "size": 18253
+      "sha256": "04c93d7c57eb1fc8fdff7f7e2128295497bf50ab781a37dc4cce5fdd4d474307",
+      "size": 18244
     },
     "tests/fixtures/ci_grant/ci-failure-v1.descriptor.json": {
       "sha256": "fcf73546d7934dd186c2644dd368afd30f1d966c156ef8925eb429f5faf33b22",
@@ -1082,7 +1082,7 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "f7b7873f2504bf5a827e1e93165803e858d73a72c264bc2f8c8ecc634801bb05",
+      "sha256": "3de124d1e4038a0a1503dd1fb68527b27fa40503fd04be3773ab6a54be86524c",
       "size": 31562
     },
     "tests/fixtures/public_entry_ci/README.md": {
@@ -1094,7 +1094,7 @@
       "size": 49285
     },
     "tests/fixtures/public_entry_ci/manifest.json": {
-      "sha256": "053fedfe1a6a01ca12f97380fc370dd617cbdd7a04391f832e280bc150e8c56a",
+      "sha256": "d9c93a8f8ecad418dddf9366b9e75a4a050c38df4564f7648c8aa1a186bad4e0",
       "size": 3412
     },
     "tests/fixtures/public_entry_read/README.md": {
@@ -1106,7 +1106,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "55f5ca9eac391aa4f73ec62a4023640259b028fd1f79b7fec16e14047da84d04",
+      "sha256": "adb5c2992bb1da0733d0d36d31c89003f7ddf5c1f288c34503f85e8f343eea9b",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1114,16 +1114,16 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "3edf6302c937bce62e7d95fa48f4d9a959c1b589e17560de6e6f8490cc1f6ff1",
+      "sha256": "721030b421eaaa42df631675683075462fa7b056187c6fe21f02c1f6fb54ec21",
       "size": 45264
     },
     "tests/fixtures/public_read_current/manifest.json": {
-      "sha256": "dd8c761ac30e6b6970199351244e622540940fb15095c4cf0f88960fb6864bff",
+      "sha256": "989149cc16674c12562344834f288bad157021ec850f36b20f68b940dd0b787c",
       "size": 49138
     },
     "tests/installed_feedback_component.py": {
-      "sha256": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
-      "size": 60590
+      "sha256": "c5fac404a1e2a69cc958d355dbab82449c0d630de93d63e9009f8e3be830763e",
+      "size": 60576
     },
     "tests/installed_feedback_evidence.py": {
       "sha256": "8307b1e4f27d2f549d22af19dfc797c251f6a0354d5a819b5fb42f4198e6c633",
@@ -1166,11 +1166,11 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "d01a5c75c06255724842ef2032593c432c705588cdf62e2f3445fd005a918413",
+      "sha256": "135dcd5e23c177a1cd67ae6e62190f286921c9bb9dc4f7c51135927ab845dd0f",
       "size": 19925
     },
     "tests/public_read_current.py": {
-      "sha256": "5fc9644dcfca5b80d23925892aec83c45acb1897504baf883e36373da602f112",
+      "sha256": "492d37fdebe6fcf0599e35969462bc4c248518c595f10c82eeba61f51f22ad3d",
       "size": 5344
     },
     "tests/public_read_evidence.py": {

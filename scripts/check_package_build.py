@@ -43,7 +43,7 @@ from cf_workflows import dk_pr_fix, package, runtime_package  # noqa: E402
 
 # Exact merged development source with opt-in container revalidation.
 # Version labels alone do not identify this required tree.
-TOOLCHAIN_COMMIT = '892388848493d3b76b6b58beb7bb285e7b3100c4'
+TOOLCHAIN_COMMIT = '4a743e8143761ed683509c52527d52a9b6c97221'
 # Runtime payload files the toolchain generates; none exists in the source root.
 GENERATED = ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'compatibility.json', 'plugin.json',
              'scripts/agent-workflow', 'scripts/engine_bootstrap.py')
@@ -636,7 +636,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             require(re.search(r'^Ran 2 tests in ', evidence, re.M) and 'skipped' not in evidence,
                     'installed prospective-plan fixtures must execute both tests without skips: ' + evidence)
             summary['installed_prospective_tests'] = 2
-            summary['installed_prospective_fixture_cases'] = 38
+            summary['installed_prospective_fixture_cases'] = 42
             # Each method owns a fresh local deadline and its controller cleanup.
             # Give each a separate outer process bound, never a shared remainder.
             for method in (

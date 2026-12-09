@@ -13,6 +13,7 @@ import signal
 import subprocess
 import tempfile
 import textwrap
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +24,7 @@ from tests import test_installed_onboard_fresh_claude_engine_runtime as consumer
 from tests import test_installed_onboard_fresh_engine_runtime as original
 from tests import test_installed_session_engine_runtime as sessions
 from tests import test_installed_onboard_engine_runtime as onboard
+from tests.test_onboard_fresh_component import scripted_source_manifest, historical_stage
 
 
 class FreshClaudeOnboardSource(unittest.TestCase):
@@ -31,10 +33,11 @@ class FreshClaudeOnboardSource(unittest.TestCase):
         # byte-exact: that old source closure must not silently accept changed
         # unit files or be relabeled as newly runtime-qualified.
         directory=Path(self.enterContext(tempfile.TemporaryDirectory()))
-        value=json.loads(source.MANIFEST.read_bytes())
+        raw=source.MANIFEST.read_bytes()
+        assert hashlib.sha256(raw).hexdigest()=='f52c986ff38ff4023e4afe4e3755fee122de1de951fb5bcd0ceee84b3e04b3a2'
+        value=json.loads(raw)
         value['original_manifest_sha256']=base.digest(base.FIXTURE)
-        for name in ('tests/unit/test_onboard_fresh_component.py',
-                     'tests/unit/test_onboard_fresh_claude_component.py'):
+        for name in value['sources']:
             value['sources'][name]=base.digest(source.ROOT/name)
         manifest=directory/'SCRIPTED-current-claude-unit-manifest.json'
         manifest.write_text(json.dumps(value))
@@ -42,7 +45,7 @@ class FreshClaudeOnboardSource(unittest.TestCase):
 
     @contextmanager
     def local_inputs(self):
-        value=copy.deepcopy(source.manifest());old=base.source_manifest()
+        value=copy.deepcopy(source.manifest());old=scripted_source_manifest()
         with tempfile.TemporaryDirectory()as folder:
             root=Path(folder);cli=root/'agent-workflow';cli.write_text('SCRIPTED SOURCE ONLY');cli.chmod(0o555)
             receipt=root/'agent-workflow.json';receipt.write_text('SCRIPTED SOURCE ONLY')
@@ -126,7 +129,9 @@ class FreshClaudeOnboardSource(unittest.TestCase):
                         raise BeforeBuild()
                     raise AssertionError(('unexpected command',argv))
                 try:
-                    with patch.dict(os.environ,self.environment(artifacts),clear=True),patch.object(subprocess,'run',side_effect=no_effect),\
+                    stage=consumer.runtime_package.stage
+                    with patch.object(consumer,'runtime_package',SimpleNamespace(stage=lambda path:historical_stage(stage,path))),\
+                        patch.dict(os.environ,self.environment(artifacts),clear=True),patch.object(subprocess,'run',side_effect=no_effect),\
                         patch('subprocess.Popen',side_effect=AssertionError('no controller/provider')):
                         case.setUp();workspace=case.workspace('claude');case.incomplete=True
                         self.assertEqual(workspace.name,'target repository claude')

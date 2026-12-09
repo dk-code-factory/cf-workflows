@@ -139,6 +139,23 @@ gh workflow run ci.yml --ref <reviewed-ref> -f run_e2e=true
 gh workflow run ci.yml --ref <reviewed-ref> -f run_e2e=true -f pre_release=true
 ```
 
+The optional engine job caches only Go module dependencies. Its exact key binds
+both pinned module files, the source commit, the installed Go version and the
+runner/Go OS and architecture. Every run still downloads missing modules,
+verifies cached module contents and checks that the pinned module files stayed
+unchanged. Compiler caches and built executables are excluded from the Actions
+cache; the existing fresh compiler and package checks retain their behavior.
+
+For a dependency-cache measurement, dispatch the same reviewed ref twice with
+`-f run_e2e=true -f benchmark_go_modules=true`. Each run first times an uncached
+download and verification in its own empty temporary module directory. This
+control does not populate the module cache used by the builds. Compare that
+control against cache identification, restore, normal download/verification and
+post-job save time. Check the logged key, Go settings and exact miss/hit before
+calling the pair cold and warm. Include cache transfer overhead and hosted VM
+variation; a hit alone does not establish a speed improvement. This diagnostic
+is disabled by default, including during releases.
+
 The historical piece catalog and receipt utilities remain available for explicit
 qualification fixtures. They do not classify or schedule the ordinary unit
 suite. Their original timeout, source and artifact constraints remain applicable

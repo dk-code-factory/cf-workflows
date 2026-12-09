@@ -93,12 +93,23 @@ class OrdinaryMainControls(unittest.TestCase):
         state=self.f.base/'original-main-handler-state';state.mkdir(mode=0o700)
         snapshot={'head':git(self.f.repo,'rev-parse','HEAD'),
                   'local_tree':git(self.f.repo,'rev-parse','HEAD^{tree}'),'paths':['AGENTS.md']}
+        # This positive wiring case does not qualify physical handler latency.
+        # Compute the genuine pure projection before creating any read end;
+        # the other cases exercise its actual parser, compiler and source fences.
+        prepared_controls=self.module.expand(self.f.base_files,self.f.capsule)
+        self.assertEqual(prepared_controls,self.authored())
+        expansions=[]
+        def prepared_expand(files,capsule):
+            self.assertEqual(files,self.f.base_files);self.assertEqual(capsule,self.f.capsule)
+            expansions.append(True)
+            return copy.deepcopy(prepared_controls)
         calls=[]
         def rpc(descriptor,query,end):
             calls.append((query['operation'],end))
             return copy.deepcopy(self.f.proof if query['operation']=='get_current_source_closure_v1'
                                  else self.f.proof['current_run'])
-        with patch.dict(os.environ,CF_WORKFLOWS_STATE=str(state)):
+        with patch.object(self.module,'expand',new=prepared_expand), \
+                patch.dict(os.environ,CF_WORKFLOWS_STATE=str(state)):
             core.state_directory(self.f.repo,create=True)
             request={'phase':'execute','input':{'snapshot':core.artifact(self.f.repo,self.f.request),'controls':self.authored()},
                 'context':{'operation_key':'actual-original-main-defaults','execution_fingerprint':'f'*64}}
@@ -110,6 +121,8 @@ class OrdinaryMainControls(unittest.TestCase):
             self.assertEqual(plan['assignment_contract'],'legacy');self.assertEqual(len(plan['tasks']),5)
             self.assertEqual(result['result']['evidence']['ordinary_inputs']['key'],self.f.capsule['key'])
             self.assertEqual(len({end for _,end in calls}),1)
+            self.assertEqual(len(expansions),2)
+            first_calls=len(calls)
             original={p.name:p.read_bytes() for p in (state/'preparations').iterdir()}
             with patch.object(self.rc.RuntimeComponentPort,'from_engine_envelope',return_value=self.f.port()), \
                     patch.object(preparation,'__file__',str(self.f.actions/'helpers/prfix/preparation.py')), \
@@ -117,6 +130,8 @@ class OrdinaryMainControls(unittest.TestCase):
                     patch.object(capture,'capture',side_effect=AssertionError('saved replay must not recompile')):
                 replay=preparation.handle('prepare',request,self.f.repo,object(),engine_envelope={})
             self.assertEqual(replay,result)
+            self.assertEqual(len(expansions),3)
+            self.assertEqual(len({end for _,end in calls[first_calls:]}),1)
             self.assertEqual(original,{p.name:p.read_bytes() for p in (state/'preparations').iterdir()})
 
     def test_current_owner_source_expiry_and_source_removal_reentry_keep_original_end(self):
