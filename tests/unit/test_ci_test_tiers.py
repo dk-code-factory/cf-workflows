@@ -6,6 +6,8 @@ import shlex
 import os
 import subprocess
 import unittest
+import tempfile
+import sys
 
 import yaml
 
@@ -44,7 +46,7 @@ class CITestTiers(unittest.TestCase):
     def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
         concurrency = self.ci['concurrency']
         self.assertEqual(concurrency['group'],
-            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}-${{ inputs.unsharded == true }}')
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}-${{ inputs.unsharded == true }}-${{ inputs.benchmark_go_modules == true }}')
         self.assertEqual(concurrency['cancel-in-progress'],
             "${{ github.event_name == 'pull_request' || "
             "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
@@ -159,6 +161,168 @@ class CITestTiers(unittest.TestCase):
                      if step.get('name') == 'Download verified packages']
         self.assertEqual(len(downloads), 1)
         self.assertEqual(downloads[0]['with']['name'], 'plugin-packages')
+
+
+class GoModuleCache(unittest.TestCase):
+    """Execute the real workflow commands against a disposable Go metadata port."""
+
+    def setUp(self):
+        self.steps = {step.get('name'): step for step in workflow('ci.yml')['jobs']['engine']['steps']}
+        temporary = tempfile.TemporaryDirectory(prefix='go-module-ci-')
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / 'source outside checkout'
+        self.source.mkdir()
+        self.workspace = self.root / 'checkout'
+        self.workspace.mkdir()
+        self.module_cache = self.root / 'modules'
+        self.compiler_cache = self.root / 'compiler'
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        (self.source / 'go.mod').write_text('module example.invalid/fixture\n\ngo 1.26.0\n')
+        (self.source / 'go.sum').write_text('example.invalid/dependency v1.0.0 h1:fixture\n')
+        self.settings = {'GOVERSION': 'go1.27.3', 'GOOS': 'linux', 'GOARCH': 'amd64',
+                         'GOMODCACHE': str(self.module_cache), 'GOCACHE': str(self.compiler_cache)}
+        go = self.bin / 'go'
+        go.write_text('#!' + sys.executable + '\n' + """
+import json, os, sys
+from pathlib import Path
+if sys.argv[1] == 'env':
+    print(os.environ['GO_TEST_SETTINGS'])
+else:
+    with open(os.environ['GO_TEST_LOG'], 'a') as output:
+        output.write(json.dumps([sys.argv[1:], os.environ['GOMODCACHE'], os.environ['GOTOOLCHAIN']]) + '\\n')
+    if sys.argv[1:] == ['mod', 'download']:
+        Path(os.environ['GOMODCACHE']).mkdir(parents=True, exist_ok=True)
+        if os.environ.get('GO_TEST_MUTATE'):
+            with open(os.environ['GO_TEST_MUTATE'], 'a') as output:
+                output.write('drift')
+    if sys.argv[1:] == ['mod', 'verify'] and os.environ.get('GO_TEST_VERIFY_FAIL'):
+        sys.exit(12)
+""")
+        go.chmod(0o755)
+        self.output = self.root / 'output'
+        self.environment_file = self.root / 'environment'
+        self.log = self.root / 'calls.jsonl'
+        self.environment = {**os.environ, 'PATH': str(self.bin) + os.pathsep + os.environ.get('PATH', ''),
+            'GITHUB_WORKSPACE': str(self.workspace), 'RUNNER_TEMP': str(self.root),
+            'GITHUB_OUTPUT': str(self.output), 'GITHUB_ENV': str(self.environment_file),
+            'RUNNER_OS': 'Linux', 'RUNNER_ARCH': 'X64', 'TOOLCHAIN_COMMIT': 'a' * 40,
+            'GOTOOLCHAIN': 'local', 'GO_TEST_LOG': str(self.log)}
+
+    def execute(self, name, **overrides):
+        environment = {**self.environment, 'GO_TEST_SETTINGS': json.dumps(self.settings), **overrides}
+        return subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', self.steps[name]['run']],
+            cwd=self.source, env=environment, capture_output=True, text=True, timeout=10)
+
+    def identify(self, **overrides):
+        self.output.write_text('')
+        self.environment_file.write_text('')
+        result = self.execute('Identify pinned Go module dependencies', **overrides)
+        return result, dict(line.split('=', 1) for line in self.output.read_text().splitlines())
+
+    def test_actual_key_uses_each_lock_source_toolchain_and_platform_outside_checkout(self):
+        result, original = self.identify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(original['path'], str(self.module_cache))
+        self.assertEqual(self.environment_file.read_text(), 'GOMODCACHE=' + str(self.module_cache) + '\n')
+        self.assertTrue(json.loads(result.stdout)['module_cache_empty_before_restore'])
+        self.assertFalse(self.module_cache.exists())  # Metadata must not download modules before restore.
+        for name in ('go.mod', 'go.sum'):
+            path = self.source / name
+            previous = path.read_bytes()
+            path.write_bytes(previous + b'changed')
+            changed, values = self.identify()
+            self.assertEqual(changed.returncode, 0, changed.stderr)
+            self.assertNotEqual(values['key'], original['key'], name)
+            path.write_bytes(previous)
+        for name, value in (('GOVERSION', 'go1.27.4'), ('GOOS', 'darwin'), ('GOARCH', 'arm64')):
+            previous = self.settings[name]
+            self.settings[name] = value
+            changed, values = self.identify()
+            self.assertEqual(changed.returncode, 0, changed.stderr)
+            self.assertNotEqual(values['key'], original['key'], name)
+            self.settings[name] = previous
+        for name, value in (('TOOLCHAIN_COMMIT', 'b' * 40), ('RUNNER_OS', 'macOS'), ('RUNNER_ARCH', 'ARM64')):
+            changed, values = self.identify(**{name: value})
+            self.assertEqual(changed.returncode, 0, changed.stderr)
+            self.assertNotEqual(values['key'], original['key'], name)
+
+    def test_missing_empty_unsafe_or_checkout_inputs_cannot_emit_a_cache_key(self):
+        for name in ('go.mod', 'go.sum'):
+            path = self.source / name
+            previous = path.read_bytes()
+            for contents in (None, b''):
+                if contents is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(contents)
+                result, values = self.identify()
+                self.assertNotEqual(result.returncode, 0, (name, contents))
+                self.assertEqual(values, {})
+            path.write_bytes(previous)
+        path = self.source / 'go.sum'
+        previous = path.read_bytes()
+        path.unlink()
+        os.mkfifo(path)  # Refuse a nonregular source before attempting a blocking read.
+        result, values = self.identify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(values, {})
+        path.unlink()
+        path.write_bytes(previous)
+        for name, value in (('GOVERSION', ''), ('GOVERSION', 'unknown'),
+                            ('GOARCH', 'amd64\nkey=injected'), ('GOMODCACHE', 'relative'),
+                            ('GOMODCACHE', str(self.workspace / 'modules')),
+                            ('GOMODCACHE', str(self.compiler_cache / 'modules'))):
+            previous = self.settings[name]
+            self.settings[name] = value
+            result, values = self.identify()
+            self.assertNotEqual(result.returncode, 0, (name, value))
+            self.assertEqual(values, {})
+            self.settings[name] = previous
+        result, values = self.identify(TOOLCHAIN_COMMIT='main')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(values, {})
+        result, values = self.identify(GITHUB_WORKSPACE=str(self.root))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(values, {})
+
+    def test_downloads_use_separate_paths_and_hits_still_verify_and_reject_drift(self):
+        result, _ = self.identify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        baseline = self.root / 'go-module-baseline'
+        result = self.execute('Measure uncached Go module download', GOMODCACHE=str(baseline))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.module_cache.exists())
+        result = self.execute('Measure uncached Go module download', GOMODCACHE=str(baseline))
+        self.assertNotEqual(result.returncode, 0)  # A warm baseline is refused.
+        for extra in ({}, {'GO_TEST_MUTATE': 'go.sum'}, {'GO_TEST_VERIFY_FAIL': '1'}):
+            result = self.execute('Download Go modules for the offline build',
+                GOMODCACHE=str(self.module_cache), GO_MODULE_CACHE_HIT='true', **extra)
+            self.assertEqual(result.returncode == 0, not extra, result.stderr)
+            if extra:
+                self.assertNotIn('go_modules_duration_ns=', result.stdout)
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual(calls[:2], [[['mod', command], str(baseline), 'local'] for command in ('download', 'verify')])
+        self.assertEqual(calls[2:], [[['mod', command], str(self.module_cache), 'local']
+                                     for _ in range(3) for command in ('download', 'verify')])
+
+    def test_only_module_bytes_are_cached_and_baseline_is_explicit(self):
+        ci = workflow('ci.yml')
+        for event in ('workflow_dispatch', 'workflow_call'):
+            setting = events(ci)[event]['inputs']['benchmark_go_modules']
+            self.assertEqual(setting, {'description': setting['description'], 'type': 'boolean',
+                                       'required': False, 'default': False})
+        engine = ci['jobs']['engine']['steps']
+        cache = self.steps['Cache pinned Go modules']
+        self.assertEqual(cache['with'], {'path': '${{ steps.go-modules.outputs.path }}',
+                                        'key': '${{ steps.go-modules.outputs.key }}'})
+        self.assertEqual(self.steps['Measure uncached Go module download']['if'],
+                         '${{ inputs.benchmark_go_modules == true }}')
+        self.assertLess(engine.index(self.steps['Measure uncached Go module download']), engine.index(cache))
+        self.assertNotIn('if', self.steps['Download Go modules for the offline build'])
+        setup = next(step for step in engine if step.get('uses', '').startswith('actions/setup-go@'))
+        self.assertIs(setup['with']['cache'], False)
 
 
 if __name__ == '__main__':
