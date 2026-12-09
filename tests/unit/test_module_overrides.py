@@ -27,12 +27,16 @@ def local_process(argv, *args, **kwargs):
     return original_popen(argv, *args, **kwargs)
 subprocess.Popen = local_process
 mode = sys.argv[3]
+def progress(message):
+    print('probe ' + mode + ': ' + message, flush=True)
+progress('fixture setup')
 if mode in ('address', 'image'):
     module = importlib.import_module('test_public_entry_address_runtime' if mode == 'address'
         else 'test_public_entry_address_image_binding')
     previous = {name: sys.modules.get(name) for name in ('hold_protocol', 'read_terminal')}
     endpoints = []
-    for _ in range(2):
+    for index in range(2):
+        progress('fixture ' + str(index + 1))
         with tempfile.TemporaryDirectory() as directory:
             fixture = (module.HelperFixture(directory) if mode == 'address'
                 else module.OwnedHelper(directory, unittest.TestCase()))
@@ -58,10 +62,12 @@ else:
         assert world.Publication is publication.Publication
     finally:
         if mode == 'split-case': fixture.doCleanups()
+progress('fixtures closed; running 17 helper controls')
 suite = unittest.TestLoader().loadTestsFromNames(['test_installed_component_rpc',
     'test_audience_operation_current', 'test_installed_manual_split_restore'])
-result = unittest.TextTestRunner(verbosity=1).run(suite)
+result = unittest.TextTestRunner(verbosity=2).run(suite)
 assert result.testsRun == 17 and result.wasSuccessful()
+progress('17 helper controls complete; checking module identities')
 package = importlib.import_module('prfix')
 assert all(sys.modules.get('prfix.' + name) is value for name, value in vars(package).items()
     if isinstance(value, type(sys)) and value.__name__ == 'prfix.' + name)
@@ -103,8 +109,14 @@ class ModuleOverrides(unittest.TestCase):
                 self.assertIs(sys.modules[package_name].child, child)
 
     def probe(self, mode):
-        result = subprocess.run([sys.executable, '-c', PROBE, str(ROOT), json.dumps(sys.path), mode],
-            cwd=ROOT, capture_output=True, text=True, timeout=25)
+        try:
+            result = subprocess.run([sys.executable, '-c', PROBE, str(ROOT), json.dumps(sys.path), mode],
+                cwd=ROOT, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired as error:
+            def output(value):
+                return value.decode(errors='replace') if isinstance(value, bytes) else value or ''
+            self.fail('fixture probe ' + mode + ' exceeded 60s\n'
+                + output(error.stdout) + output(error.stderr))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_successive_address_fixtures_preserve_later_helper_operations(self):

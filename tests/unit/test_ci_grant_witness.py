@@ -300,13 +300,20 @@ class Capture(Fixture):
         class PrimaryCase(unittest.TestCase):
             def runTest(inner): inner.fail('stopped original work sentinel')
         inner = PrimaryCase(); c = self.make(inner); c.work_failed = True; self.stopped(c)
-        entered, handed_off, armed = [], [], []
+        entered, handed_off, armed, fault_alarms, interrupted = [], [], [], [], []
         immutable, finalize = c.immutable, c.finalize_witness
+        def wait_for_target_alarm(*_):
+            fault_alarms.append(signal.getitimer(signal.ITIMER_REAL)[0])
+            return signal.pause()
         def block(name, raw):
             if name == 'fixture-gh-stopped-03.jsonl':
                 entered.append(name)
-                with patch('tests.ci_grant_witness.os.fsync', side_effect=lambda *_: signal.pause()):
-                    return immutable(name, raw)
+                with patch('tests.ci_grant_witness.os.fsync', side_effect=wait_for_target_alarm):
+                    try:
+                        return immutable(name, raw)
+                    except TimeoutError as error:
+                        interrupted.append(error)
+                        raise
             return immutable(name, raw)
         def after_parent():
             handed_off.append(signal.getitimer(signal.ITIMER_REAL)[0])
@@ -323,8 +330,14 @@ class Capture(Fixture):
                 patch('sys.stdout', new=io.StringIO()): inner.run(result)
         self.assertEqual(handed_off, [0])
         self.assertEqual(entered, ['fixture-gh-stopped-03.jsonl'])
+        self.assertEqual(len(fault_alarms), 1)
+        self.assertGreater(fault_alarms[0], 0)
+        self.assertLessEqual(fault_alarms[0], .08)
+        self.assertEqual(len(interrupted), 1)
+        self.assertEqual(str(interrupted[0]), 'retained witness deadline exhausted')
+        self.assertEqual(c.witnesses[2]['status'], 'error')
+        self.assertEqual(c.witnesses[2]['error_type'], 'TimeoutError')
         self.assertEqual(len(armed), 1)
-        self.assertLess(time.monotonic() - armed[0][0], .5)
         self.assertLessEqual(c.stopped_end, armed[0][1])
         self.assertEqual(result.errors, []); self.assertEqual(len(result.failures), 1)
         self.assertIn('stopped original work sentinel', result.failures[0][1])
@@ -341,7 +354,7 @@ class Capture(Fixture):
                 delayed.append(time.monotonic() - before)
             return original(component, name, raw)
         # Run the exact primary/cleanup test, including its .08 target alarm
-        # and .5 target-window assertion, with one real earlier copy delayed.
+        # and target alarm/TimeoutError assertions, with one real earlier copy delayed.
         original_case = type(self)('test_after_super_leftovers_fsync_timeout_preserves_log_and_never_retries')
         result = unittest.TestResult()
         with patch.object(WitnessBoundary, 'immutable', earlier_copy):

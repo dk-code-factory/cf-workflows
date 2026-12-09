@@ -50,7 +50,7 @@ def read_rows(path, tables):
         return {table:[dict(row) for row in db.execute('SELECT * FROM ' + table)] for table in tables}
 
 
-def compose(case, name, *, inline_ci=False):
+def compose_actions(case, name, *, inline_ci=False):
     """All original helper executes; engine record envelopes are SCRIPTED ports.
 
     Expected argv are already signed04099de. No expected sequence is derived
@@ -123,7 +123,13 @@ def compose(case, name, *, inline_ci=False):
             ['api','--hostname','github.com','--method','POST'] else b'')
     case.assertTrue(all(row['accepted'] and row['case'] == fixture.descriptor(name) for row in case.rows()))
     if name == 'failure': case.assertEqual(case.log.stat().st_size, 69798)
-    plan = read_artifact(case.root, plan_reference)
+    return dict(plan=read_artifact(case.root, plan_reference), actions=records,
+        admission=admission_result, phases=phases)
+
+
+def compose(case, name, *, inline_ci=False):
+    proof = compose_actions(case, name, inline_ci=inline_ci)
+    plan, records = proof['plan'], proof['actions']
     namespace = Path(case.state_dir)
     # Empty engine schema is only collector linkage. There are no synthetic
     # runs, attempts or accepted action/native SQL records in this proof.
@@ -136,7 +142,7 @@ def compose(case, name, *, inline_ci=False):
                     for n in closure['preparation_receipts'] if not n.endswith('.request.json')}
     verify_helper_state(case, name, plan, ledger, closure['registry'], records, artifacts, preparations)
     return dict(plan=plan, ledger=ledger, registry=closure['registry'], actions=records, artifacts=artifacts,
-        preparations=preparations, admission=admission_result, phases=phases, closure=closure)
+        preparations=preparations, admission=proof['admission'], phases=proof['phases'], closure=closure)
 
 
 def scripted_result(name, *, attention=True):
@@ -195,7 +201,9 @@ class CIHelperComposition(Fixture):
 
 class CIEngineAssociations(Fixture):
     def test_shared_actual_engine_associations_refuse_foreign_attempt_run_and_native_ports(self):
-        proof = compose(self, 'success', inline_ci=True)
+        # Association validation consumes genuine helper actions only. Full
+        # bounded collection and helper-state checks remain in CIHelperComposition.
+        proof = compose_actions(self, 'success', inline_ci=True)
         # Explicit SCRIPTED engine read dictionaries wrap genuine helper output;
         # these are never inserted as accepted engine/native SQLite records.
         root = {'id':'a'*32, 'workflow_ref':fixture.WORKFLOW}

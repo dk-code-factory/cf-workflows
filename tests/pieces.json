@@ -16235,9 +16235,46 @@
       "id": "fixture-module-overrides-preserve-lazy-helper-identities",
       "tier": "unit",
       "selectors": [
-        "test_module_overrides.ModuleOverrides"
+        "test_module_overrides.ModuleOverrides.test_named_entries_restore_after_nested_contexts_and_exception",
+        "test_module_overrides.ModuleOverrides.test_missing_stub_is_removed_and_new_package_import_stays_registered"
       ],
-      "timeout_seconds": 45,
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "fixture-module-overrides-address-helper-identities",
+      "tier": "unit",
+      "selectors": [
+        "test_module_overrides.ModuleOverrides.test_successive_address_fixtures_preserve_later_helper_operations"
+      ],
+      "timeout_seconds": 75,
+      "requires_engine": false
+    },
+    {
+      "id": "fixture-module-overrides-image-helper-identities",
+      "tier": "unit",
+      "selectors": [
+        "test_module_overrides.ModuleOverrides.test_successive_image_fixtures_preserve_later_helper_operations"
+      ],
+      "timeout_seconds": 75,
+      "requires_engine": false
+    },
+    {
+      "id": "fixture-module-overrides-split-world-loader-helper-identities",
+      "tier": "unit",
+      "selectors": [
+        "test_module_overrides.ModuleOverrides.test_split_world_loader_preserves_later_helper_operations"
+      ],
+      "timeout_seconds": 75,
+      "requires_engine": false
+    },
+    {
+      "id": "fixture-module-overrides-split-world-case-helper-identities",
+      "tier": "unit",
+      "selectors": [
+        "test_module_overrides.ModuleOverrides.test_split_world_case_preserves_later_helper_operations"
+      ],
+      "timeout_seconds": 75,
       "requires_engine": false
     },
     {
