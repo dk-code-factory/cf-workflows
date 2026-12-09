@@ -102,6 +102,39 @@ class PublicIssueExecution(IssuePublicCase):
         self.assertEqual(self.engine.calls['start'],0)
         self.assertFalse(list(self.state.rglob('*.sqlite*')))
 
+    def test_explicit_empty_grants_return_original_draft_and_lookup_without_restart(self):
+        self.request['authorizations'] = {}
+        first = self.dispatch()
+        self.assertEqual(first['status'], 'complete', first)
+        self.assertEqual(first['repository'], self.request['repository'])
+        self.assertEqual(first['local_draft'], read_artifact(self.root, first['reports'][0])['report']['deliverables']['draft'])
+        before = self.pins()
+        self.assertEqual(self.dispatch(), first)
+        self.assertEqual(self.engine.calls['start'], 1)
+        self.assertEqual(self.engine.calls['lookup'], 1)
+        self.assertEqual(self.pins(), before)
+        self.assertEqual(self.context['request']['inputs']['request']['authorizations'], {})
+        canonical_request = {key: value for key, value in self.request.items() if key != 'authorizations'}
+        target = {'version': 1, 'kind': 'repository_drafting', 'entry': ENTRY,
+            'repository': self.request['repository'], 'request': canonical_request,
+            'request_digest': admission.digest(canonical_request)}
+        self.assertEqual(first['proof']['target_digest'], admission.digest(target))
+        saved = copy.deepcopy(self.context['request']['inputs'])
+        from cf_workflows import installed_drafting
+        from test_repository_issue_subject import GRANT
+        with patch.object(installed_drafting, '_reader_process', side_effect=AssertionError('changed request reached child')):
+            for injury in ('missing-map', 'grant', 'unknown-action', 'metadata', 'issue'):
+                values = copy.deepcopy(saved)
+                if injury == 'missing-map': values['request'].pop('authorizations')
+                elif injury == 'grant': values['request']['authorizations'] = {'create_issue': copy.deepcopy(GRANT)}
+                elif injury == 'unknown-action': values['request']['authorizations'] = {'edit_pr': copy.deepcopy(GRANT)}
+                elif injury == 'metadata': values['entry_inputs']['metadata'] = {'labels': ['bug']}
+                else: values['entry_inputs']['issue'] = 9
+                self.context['request']['inputs'] = values
+                with self.subTest(injury=injury): self.refused(self.dispatch())
+        self.context['request']['inputs'] = saved
+        self.assertEqual(self.engine.calls['start'], 1)
+
     def test_original_proof_cannot_cross_repository_entries(self):
         from cf_workflows import installed_drafting
         self.assertEqual(self.dispatch()['status'],'complete')

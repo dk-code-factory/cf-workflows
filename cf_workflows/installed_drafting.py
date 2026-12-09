@@ -120,65 +120,91 @@ def _reader_process(argv, payload, *, workspace, environment, end_ns):
     return bytes(output)
 
 
-def current_draft(transport, proof):
-    """Read only the original captured helper and existing canonical state."""
-    import os
-    from pathlib import Path
-    import sys
-    from . import derived_package, dk_pr_fix
+class _CapturedReader:
+    """One private capture/deadline/configuration boundary for both proof families."""
+    def __init__(self, transport):
+        from pathlib import Path
+        from . import derived_package, dk_pr_fix, installed_workflow_state
+        transport.caller_end_ns()  # Missing/expired/foreign authority precedes I/O.
+        scope = transport.context['scope']
+        workspace = Path(scope['workspace'])
+        admission.require(workspace == Path(transport.roots['repository']).resolve(strict=True),
+                          'repository_drafting', 'reader workspace differs from captured scope')
+        workflow = transport._repository_workflow
+        root = Path(workflow['intent']['derived_root'])
+        identity = transport.engine.package_identity(root=str(root))
+        admission.require(identity == transport.identity, 'repository_drafting', 'captured original package changed')
+        dk_pr_fix.verify_installation(root)
+        reservation = derived_package.read(transport.retained_root / 'workflows' / (transport.request_key + '.json'))
+        installed_workflow_state.validate(reservation, transport.retained_root, scope)
+        config = admission.read_file(workspace, 'agents.yml', 'engine_configuration')
+        admission.require(reservation['workflow'] == workflow and
+            hashlib.sha256(config).hexdigest() ==
+                reservation['binding']['pure']['config_sha256'],
+            'repository_drafting', 'original current engine configuration differs')
+        before = derived_package._files(root)
+        self.transport, self.workspace, self.workflow = transport, workspace, workflow
+        self.root, self.identity, self.config, self.before = root, identity, config, before
 
+    def read(self, helper_name, kind, proof, repository, *, process=None):
+        import os
+        import sys
+        from . import dk_pr_fix
+        transport, root, workspace, before = self.transport, self.root, self.workspace, self.before
+        relative = 'workflows/helpers/' + helper_name
+        admission.require(relative in before[0], 'repository_drafting', 'captured original reader is missing')
+        namespace = dk_pr_fix.state_namespace(dk_pr_fix.state_home(), workspace,
+                                             repository=repository)
+        admission.require(all(dk_pr_fix._disjoint(namespace, p) for p in (workspace, root)),
+                          'repository_drafting', 'reader state overlaps captured source')
+        environment = {'PATH': os.defpath, 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
+            'PYTHONDONTWRITEBYTECODE': '1', 'CF_WORKFLOWS_STATE': str(namespace),
+            'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'}
+        # Preserve only the original local guidance/config locations, no Python or
+        # loader overrides and no provider/credential environment.
+        for key in ('HOME', 'XDG_CONFIG_HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'):
+            if key in os.environ:
+                environment[key] = os.environ[key]
+        payload = admission.canonical({'version': 1, 'kind': kind,
+            'request': self.workflow['intent']['inputs']['request'], 'proof': proof})
+        admission.require(len(payload) <= 1 << 20, 'repository_drafting', 'reader input exceeds bound')
+        raw = (process or _reader_process)([sys.executable, '-B', str(root / relative)], payload,
+            workspace=str(workspace), environment=environment, end_ns=transport.caller_end_ns())
+        value = admission.load_json(raw)
+        admission.fields(value, 'repository_drafting.reader', ('version', 'kind', 'result', 'landlock_abi'))
+        admission.require(type(value['version']) is int and value['version'] == 1 and
+            value['kind'] == kind and type(value['landlock_abi']) is int and value['landlock_abi'] >= 3,
+            'repository_drafting.reader', 'original kernel reader evidence differs')
+        return value['result']
+
+    def finish(self):
+        from . import derived_package
+        transport, root, workspace = self.transport, self.root, self.workspace
+        identity, config, before = self.identity, self.config, self.before
+        admission.require(derived_package._files(root) == before and
+            admission.read_file(workspace, 'agents.yml', 'engine_configuration') == config and
+            transport.engine.package_identity(root=str(root)) == identity,
+            'repository_drafting', 'captured original source changed during read')
+        transport.caller_end_ns()
+
+
+def current_draft(transport, proof):
+    """Read the original read-only drafting proof through its captured package."""
     proof = check_proof(proof)
-    transport.caller_end_ns()  # Missing/expired/foreign authority precedes I/O.
-    scope = transport.context['scope']
-    workspace = Path(scope['workspace'])
-    admission.require(workspace == Path(transport.roots['repository']).resolve(strict=True),
-                      'repository_drafting', 'reader workspace differs from captured scope')
-    workflow = transport._repository_workflow
-    root = Path(workflow['intent']['derived_root'])
-    identity = transport.engine.package_identity(root=str(root))
-    admission.require(identity == transport.identity, 'repository_drafting', 'captured original package changed')
-    dk_pr_fix.verify_installation(root)
-    reservation = derived_package.read(transport.retained_root / 'workflows' / (transport.request_key + '.json'))
-    from . import installed_workflow_state
-    installed_workflow_state.validate(reservation, transport.retained_root, scope)
-    config = admission.read_file(workspace, 'agents.yml', 'engine_configuration')
-    admission.require(reservation['workflow'] == workflow and
-        hashlib.sha256(config).hexdigest() ==
-            reservation['binding']['pure']['config_sha256'],
-        'repository_drafting', 'original current engine configuration differs')
-    before = derived_package._files(root)
-    helper = root / 'workflows/helpers/repository_drafting_read.py'
-    admission.require('workflows/helpers/repository_drafting_read.py' in before[0],
-                      'repository_drafting', 'captured original reader is missing')
-    request = workflow['intent']['inputs']['request']
+    reader = _CapturedReader(transport)
     target = transport.context['request']['inputs']['request']
-    expected_target = {'version':1, 'kind':'repository_drafting', 'entry':transport.contract.entry,
-        'repository':target['repository'], 'request':target, 'request_digest':admission.digest(target)}
+    # The original read-only issue producer removes an explicit empty grant
+    # map. Normalize that exact no-authority spelling for the same target.
+    if (transport.contract.entry == 'dk-issue' and target.get('authorizations') == {}
+            and reader.workflow['intent']['inputs']['permissions'] == {}):
+        target = {key: value for key, value in target.items() if key != 'authorizations'}
+    expected_target = {'version': 1, 'kind': 'repository_drafting', 'entry': transport.contract.entry,
+        'repository': target['repository'], 'request': target, 'request_digest': admission.digest(target)}
     admission.require(proof['target_digest'] == admission.digest(expected_target),
-                      'repository_drafting', 'original draft proof belongs to another entry or request')
-    namespace = dk_pr_fix.state_namespace(dk_pr_fix.state_home(), workspace,
-                                         repository=target['repository'])
-    admission.require(all(dk_pr_fix._disjoint(namespace, p) for p in (workspace, root)),
-                      'repository_drafting', 'reader state overlaps captured source')
-    environment = {'PATH': os.defpath, 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
-        'PYTHONDONTWRITEBYTECODE': '1', 'CF_WORKFLOWS_STATE': str(namespace),
-        'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'}
-    # Preserve only the original local guidance/config locations, no Python or
-    # loader overrides and no provider/credential environment.
-    for key in ('HOME', 'XDG_CONFIG_HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'):
-        if key in os.environ:
-            environment[key] = os.environ[key]
-    payload = admission.canonical({'version':1, 'kind':'repository-drafting-reader-v1',
-                                   'request':request, 'proof':proof})
-    admission.require(len(payload) <= 1 << 20, 'repository_drafting', 'reader input exceeds bound')
-    raw = _reader_process([sys.executable, '-B', str(helper)], payload,
-        workspace=str(workspace), environment=environment, end_ns=transport.caller_end_ns())
-    value = admission.load_json(raw)
-    admission.fields(value, 'repository_drafting.reader', ('version','kind','result','landlock_abi'))
-    admission.require(type(value['version']) is int and value['version'] == 1 and
-        value['kind'] == 'repository-drafting-reader-v1' and type(value['landlock_abi']) is int and
-        value['landlock_abi'] >= 3, 'repository_drafting.reader', 'original kernel reader evidence differs')
-    result = admission.fields(value['result'], 'repository_drafting.result',
+        'repository_drafting', 'original draft proof belongs to another entry or request')
+    observed = reader.read('repository_drafting_read.py', 'repository-drafting-reader-v1', proof,
+                           target['repository'])
+    result = admission.fields(observed, 'repository_drafting.result',
         ('complete','ready','clean_review','provisional','local_draft','repository','logical_run','plan','reports','proof'))
     admission.require(all(type(result[k]) is bool and result[k] is expected for k, expected in
         (('complete',True),('ready',False),('clean_review',False),('provisional',False))) and
@@ -187,9 +213,5 @@ def current_draft(transport, proof):
         ('logical_run' not in target or result['logical_run'] == target['logical_run']) and
         result['plan'] == proof['plan'] and result['reports'] == proof['reports'] and
         isinstance(result['local_draft'], dict), 'repository_drafting.result', 'original current draft association differs')
-    admission.require(derived_package._files(root) == before and
-        admission.read_file(workspace, 'agents.yml', 'engine_configuration') == config and
-        transport.engine.package_identity(root=str(root)) == identity,
-        'repository_drafting', 'captured original source changed during read')
-    transport.caller_end_ns()
+    reader.finish()
     return result

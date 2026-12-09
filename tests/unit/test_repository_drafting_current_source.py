@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -130,3 +131,50 @@ class CurrentRepositorySource(unittest.TestCase):
             binding.require_runtime()
         with self.assertRaisesRegex(ValueError, r'^repository commit F4 tuple is not frozen$'):
             inherited.closed_inputs({})
+
+    def test_original_consumed_source_refusals_remain_separate_from_current_tuple_hold(self):
+        from tests.fixtures.repository_git_current import binding as inherited
+        from installed_repository_issue_inverse import CURRENT, restore_current
+        original_manifest = inherited.FIXTURE / 'original-source-manifest.json'
+        body = original_manifest.read_bytes()
+        self.assertEqual(hashlib.sha256(body).hexdigest(),
+                         'a428da418ef4b9467ede227b74e73d352cf5d7354842ad6ce647d23748d10450')
+        historical = json.loads(body)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = root / 'fixture'
+            fixture.mkdir()
+            (fixture / 'manifest.json').write_bytes(body)
+            for name in historical['sources']:
+                destination = root / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes((binding.ROOT / name).read_bytes())
+            with patch.object(inherited, 'ROOT', root), patch.object(inherited, 'FIXTURE', fixture):
+                with self.assertRaisesRegex(ValueError,
+                        r'^repository commit consumed source differs: cf_workflows/installed_drafting\.py$'):
+                    inherited.closed_inputs({})
+                # The shared reader boundary changes current code only. Retain
+                # the exact published pre-facade document for this old refusal.
+                name = 'cf_workflows/installed_drafting.py'
+                original = subprocess.check_output(['git', '-C', str(binding.ROOT), 'show',
+                    'fc281ff98745227e8c607f7affb3b39329f9223e:' + name])
+                self.assertEqual(hashlib.sha256(original).hexdigest(), historical['sources'][name])
+                (root / name).write_bytes(original)
+                for name in historical['sources']:
+                    if name in CURRENT:
+                        destination = root / name
+                        destination.write_bytes(restore_current(name, destination.read_bytes()))
+                # Removing this facade preserves the separately merged selected
+                # route. Its authenticated component join retains the same old
+                # source document before the original recovery refusal.
+                with self.assertRaisesRegex(ValueError,
+                        r'^repository commit consumed source differs: cf_workflows/installed_workflows\.py$'):
+                    inherited.closed_inputs({})
+                from tests.current_main_aggregate_inverse import restore
+                name = 'cf_workflows/installed_workflows.py'
+                target = restore('component', name, (binding.ROOT / name).read_bytes())
+                self.assertEqual(hashlib.sha256(target).hexdigest(), historical['sources'][name])
+                (root / name).write_bytes(target)
+                with self.assertRaisesRegex(ValueError,
+                        r'^repository commit consumed source differs: cf_workflows/recovery\.py$'):
+                    inherited.closed_inputs({})

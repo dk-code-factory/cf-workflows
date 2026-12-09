@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "kind": "repository-issue-original-source-v1",
+  "commit": "21126f91181a48e509e4b69374f77e2fb2818e66",
+  "base": "f327e8fdb6c91e37f00fa2c43703ab6665d0680a",
+  "files": {
+    "cf_workflows/drafting.py": {
+      "before_sha256": "3084a8045b232c1135a8130c1aa62736092f29387d92963d30d6f5fcf6efbf12",
+      "after_sha256": "442b63b43a506867288d0a4d6ba9d4414f7c1fb80d40c9870907a0e9a939d90b",
+      "changes": [
+        {
+          "new": "    if name in ('dk-commit-message', 'dk-issue') and isinstance(request, dict) and 'repository' in request:\n        if name == 'dk-issue':\n            from .installed_repository_issue import Transport, installed as issue_installed\n            from .installed_plans import ProspectiveTransport\n            if isinstance(transport, (Transport, ProspectiveTransport)):\n                return issue_installed(request=request, configuration=configuration, deployment=deployment,\n                    repository=repository, transport=transport, invocation=invocation, options=options,\n                    metadata=metadata, issue=issue, roots=roots, home=home, install=install, ledger=ledger)\n        return _installed_repository(name=name, request=request, configuration=configuration, deployment=deployment,\n",
+          "old": "    if name in ('dk-commit-message', 'dk-issue') and isinstance(request, dict) and 'repository' in request:\n        return _installed_repository(name=name, request=request, configuration=configuration, deployment=deployment,\n"
+        }
+      ]
+    },
+    "cf_workflows/installed_admission.py": {
+      "before_sha256": "7000b942c7b12aa5784f0cca3e285189ffea69c0cf4197f34133100b4c977a1f",
+      "after_sha256": "b8fca9c54682d86da83315f2639bc2f6b24f61932ed7e61525c8f3df2fbf6a4a",
+      "changes": [
+        {
+          "new": "        kwargs['options'] = copy.deepcopy(entry_inputs['options'])\n    for key in drafting_issue_fields:\n        if key in entry_inputs:\n            kwargs[key] = copy.deepcopy(entry_inputs[key])\n    supports_ledger = module_name in ('entries', 'drafting', 'prose', 'splitting', 'decisions', 'dk_pr_fix', 'dk_pr_review')\n",
+          "old": "        kwargs['options'] = copy.deepcopy(entry_inputs['options'])\n    supports_ledger = module_name in ('entries', 'drafting', 'prose', 'splitting', 'decisions', 'dk_pr_fix', 'dk_pr_review')\n"
+        },
+        {
+          "new": "    if repository_drafting and phase == 'admit':\n        from .installed_workflows import RepositoryDraftingTransport\n        from .installed_repository_issue import Transport as RepositoryIssueDraftingTransport\n        transport_type = RepositoryIssueDraftingTransport if name == 'dk-issue' else RepositoryDraftingTransport\n",
+          "old": "    if repository_drafting and phase == 'admit':\n        from .installed_workflows import RepositoryDraftingTransport, RepositoryIssueDraftingTransport\n        transport_type = RepositoryIssueDraftingTransport if name == 'dk-issue' else RepositoryDraftingTransport\n"
+        },
+        {
+          "new": "    issue_fields = ('requirements', 'route') if issue else ()\n    drafting_issue_fields = ('metadata', 'issue') if name == 'dk-issue' and 'repository' in inputs['request'] else ()\n    flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()\n    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields, *approver_fields, *drafting_issue_fields))\n    admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),\n",
+          "old": "    issue_fields = ('requirements', 'route') if issue else ()\n    flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()\n    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields, *approver_fields))\n    admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),\n"
+        }
+      ]
+    },
+    "cf_workflows/installed_plans.py": {
+      "before_sha256": "073dccc7c260e99f118b79f4a944eef6a11f98469184a78de6650c916a0ecd28",
+      "after_sha256": "87c763072932a62daf8970f74c1a851e6b4a82c660e8e612ebb4bbb2313404ea",
+      "changes": [
+        {
+          "new": "                    'original installed package identity differs')\n            supplied = self.context['request']['inputs'].get('entry_inputs', {})\n            projection = (repository_issue_inputs.projection(snapshot, supplied)\n                if name == 'dk-issue' and repository_issue_inputs.applicable(snapshot, supplied) else\n                drafting._repository_projection(snapshot, supplied.get('options'), name=name)\n                if name in ('dk-commit-message', 'dk-issue') else dk_pr_fix.prepared_projection(record))\n",
+          "old": "                    'original installed package identity differs')\n            projection = (drafting._repository_projection(snapshot,\n                self.context['request']['inputs'].get('entry_inputs', {}).get('options'), name=name)\n                if name in ('dk-commit-message', 'dk-issue') else dk_pr_fix.prepared_projection(record))\n"
+        },
+        {
+          "new": "            if name in ('dk-commit-message', 'dk-issue'):\n                if name == 'dk-issue':\n                    from . import repository_issue_inputs\n                    repository_issue_inputs.constraints(snapshot)\n                else:\n                    drafting._repository_constraints(snapshot, name=name)\n                rejected = None\n",
+          "old": "            if name in ('dk-commit-message', 'dk-issue'):\n                drafting._repository_constraints(snapshot, name=name)\n                rejected = None\n"
+        }
+      ]
+    },
+    "cf_workflows/installed_workflows.py": {
+      "before_sha256": "45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641",
+      "after_sha256": "6e61a903b5d98b49f6aaa46243e3b8b12c7af838e9a4908c2d2daf91e7be4e5f",
+      "changes": [
+        {
+          "new": "                options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),\n                repository=repository, transport=transport, install=install, **issue_inputs)\n        elif main:\n",
+          "old": "                options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),\n                repository=repository, transport=transport, install=install)\n        elif main:\n"
+        },
+        {
+          "new": "        if local:\n            issue_inputs = ({key: copy.deepcopy(inputs.get('entry_inputs', {}).get(key))\n                             for key in ('metadata', 'issue')} if entry == 'dk-issue' else {})\n            prepared = drafting.installed(entry, request=copy.deepcopy(inputs['request']),\n",
+          "old": "        if local:\n            prepared = drafting.installed(entry, request=copy.deepcopy(inputs['request']),\n"
+        },
+        {
+          "new": "    install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])\n    from .installed_repository_issue import Transport as PublicRepositoryIssueTransport\n    transport_type = (PublicRepositoryIssueTransport if local and entry == 'dk-issue' else\n                      RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else\n",
+          "old": "    install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])\n    transport_type = (RepositoryIssueDraftingTransport if local and entry == 'dk-issue' else\n                      RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else\n"
+        }
+      ]
+    },
+    "cf_workflows/workflows/dk-pr-fix/closure.json": {
+      "before_sha256": "dd26f66a18decd03d4ef3673faf47c9b56b3e63e5d4b757d9c9f374e323772b1",
+      "after_sha256": "17e25710f3b9c23fe37b1119d44e93097a4f3e8c7222b370046ad63a13db8824",
+      "changes": [
+        {
+          "new": "    \"workflows/helpers/repository_drafting_read.py\": \"cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be\",\n    \"workflows/helpers/repository_issue_read.py\": \"75a46928d848c14cfea864adc05b003f836a7f9d5ce6075d9648c83a8b97ac87\",\n    \"workflows/issue-alternatives-repository.yml\": \"f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876\",\n",
+          "old": "    \"workflows/helpers/repository_drafting_read.py\": \"cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be\",\n    \"workflows/issue-alternatives-repository.yml\": \"f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876\",\n"
+        },
+        {
+          "new": "    \"workflows/helpers/prfix/preferences.py\": \"a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15\",\n    \"workflows/helpers/prfix/preparation.py\": \"e776302312aaccaae2acf2417e445edea796ce7e8127a84f82ed58a3b92c7e22\",\n    \"workflows/helpers/prfix/prepare.py\": \"ca265981bf8b990a89e7d2ff8392c9575fea060d154d85aefe9ac8ea72dd7328\",\n    \"workflows/helpers/prfix/prose.py\": \"2727dbd9b53bffc5ea3e7c5590ce8c06e70a1ef939bee0acfed4dd1756ef4829\",\n    \"workflows/helpers/prfix/publication.py\": \"e3f0d940a69d4d7a8c74ed2643babea6e7bbbb5b7c9de8d83915da86578e3542\",\n    \"workflows/helpers/prfix/publishing.py\": \"f7a8eaa7bfa10af5d1b17d3167fe1a9979b1c4a90c35a4da6003db87227bae10\",\n    \"workflows/helpers/prfix/registry.py\": \"1537fe1635f8b84923ba34e99b55255795a17037de93823dd0110e858c05e8b1\",\n    \"workflows/helpers/prfix/repository_drafting.py\": \"eda83204175146c25f4c02a232b2086f23e2feea9962d2ee185231d2ea859924\",\n    \"workflows/helpers/prfix/repository_issue.py\": \"d99099e519fa212c710dbaa94d9823e2eafd1ddf2dc39129d3b96ffb285cf4f6\",\n    \"workflows/helpers/prfix/repository_issue_capture.py\": \"bd82fca8be860bef74d8ca1d08725e17dfb621b9998c1006bd4dd0151c71ffc1\",\n    \"workflows/helpers/prfix/repository_issue_effect.py\": \"4734bad6cf4235ba6baa52be2db12286cc96eb308d7c0ca678b9b961871385b5\",\n    \"workflows/helpers/prfix/responses.py\": \"e11239e6bbba9a61ea13a8bd65b7f1220d32a52500f41dbc07d3810b7bad1d19\",\n",
+          "old": "    \"workflows/helpers/prfix/preferences.py\": \"a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15\",\n    \"workflows/helpers/prfix/preparation.py\": \"2b1e85f83b8d5dfa340ba9d029ec44a8fb016b876ad9a53d88ad8551ef749f86\",\n    \"workflows/helpers/prfix/prepare.py\": \"128358b1c201fdd424528f7ee00f8aaef8737b9d0762415cbf5c484a25cb68e5\",\n    \"workflows/helpers/prfix/prose.py\": \"2727dbd9b53bffc5ea3e7c5590ce8c06e70a1ef939bee0acfed4dd1756ef4829\",\n    \"workflows/helpers/prfix/publication.py\": \"9e2984f51906413aa8ff8520e6d30d701668d54ca2d04bc5c939108c68fd46b7\",\n    \"workflows/helpers/prfix/publishing.py\": \"a11b86ab36268ceab02d82bec09bc4508ca82a3861dc3b7f16ad13e11d49401c\",\n    \"workflows/helpers/prfix/registry.py\": \"1537fe1635f8b84923ba34e99b55255795a17037de93823dd0110e858c05e8b1\",\n    \"workflows/helpers/prfix/repository_drafting.py\": \"eda83204175146c25f4c02a232b2086f23e2feea9962d2ee185231d2ea859924\",\n    \"workflows/helpers/prfix/responses.py\": \"e11239e6bbba9a61ea13a8bd65b7f1220d32a52500f41dbc07d3810b7bad1d19\",\n"
+        },
+        {
+          "new": "    \"workflows/helpers/prfix/decisions.py\": \"d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25\",\n    \"workflows/helpers/prfix/drafting.py\": \"499497de394409145027f9e3c9000c4d6ce8487c71f1e33bddbb5239ee3a19cf\",\n    \"workflows/helpers/prfix/feedback.py\": \"02dbce1a3e909a056fc64a4a7f51653bf9df4768ee8db8eeff7835923b37d88e\",\n",
+          "old": "    \"workflows/helpers/prfix/decisions.py\": \"d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25\",\n    \"workflows/helpers/prfix/drafting.py\": \"c6f4af1015520166082b37c821380cd8cb0cd1f5640352bedf252c67b8699330\",\n    \"workflows/helpers/prfix/feedback.py\": \"02dbce1a3e909a056fc64a4a7f51653bf9df4768ee8db8eeff7835923b37d88e\",\n"
+        },
+        {
+          "new": "    \"workflows/helpers/prfix/alternatives.py\": \"fe33ebc59e64a6b1f14b08147d18302ce7d74cf45a4b3a80662501b9c126f2cd\",\n    \"workflows/helpers/prfix/app.py\": \"2d95ea81bef4f5dc92cfebf006073c7a44cbd414ea46cf753fd27933f4658c1b\",\n    \"workflows/helpers/prfix/approvers.py\": \"88bf9b483300ebe884adba2e6bcb396b26fe925cf3213e2ba7c8d6b71a7ddab3\",\n",
+          "old": "    \"workflows/helpers/prfix/alternatives.py\": \"fe33ebc59e64a6b1f14b08147d18302ce7d74cf45a4b3a80662501b9c126f2cd\",\n    \"workflows/helpers/prfix/app.py\": \"1a3af4fdf33ea028cd6f8d32cb5c30720e51dbc7351f06f458547cd7817eccb2\",\n    \"workflows/helpers/prfix/approvers.py\": \"88bf9b483300ebe884adba2e6bcb396b26fe925cf3213e2ba7c8d6b71a7ddab3\",\n"
+        },
+        {
+          "new": "    \"workflows/helper.yml\": \"505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3\",\n    \"workflows/helpers/action.py\": \"f5c98cbae2fec0c02c1622d2104d4bfd65d0e05f0894d50f336b04cfe7018d02\",\n    \"workflows/helpers/ordinary_child.py\": \"8ab7af784140d73bbe969ec3df3ffb067671c80ac124bef09850e48538282a9c\",\n",
+          "old": "    \"workflows/helper.yml\": \"505fee3239871ea7bee6873a1e56a3daacd1de34f41d45607a6a3a6701ff6aa3\",\n    \"workflows/helpers/action.py\": \"20c3bf3816bf2c8f31ab9b1c6fb47317a6c0c63adb4bac5f73e07a236908d062\",\n    \"workflows/helpers/ordinary_child.py\": \"8ab7af784140d73bbe969ec3df3ffb067671c80ac124bef09850e48538282a9c\",\n"
+        }
+      ]
+    }
+  }
+}

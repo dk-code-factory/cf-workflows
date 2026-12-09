@@ -465,7 +465,8 @@ def dispatch(context, engine, *, retained_root=None):
                       'installed feedback-read requires the separately pinned workflow-result API')
     inputs = context['request']['inputs']
     install, repository = Path(context['scope']['original_root']), Path(context['scope']['workspace'])
-    transport_type = (RepositoryIssueDraftingTransport if local and entry == 'dk-issue' else
+    from .installed_repository_issue import Transport as PublicRepositoryIssueTransport
+    transport_type = (PublicRepositoryIssueTransport if local and entry == 'dk-issue' else
                       RepositoryDraftingTransport if local else CIObservationTransport if ci else MainTransport if main else FeedbackAddressTransport if address else
                       FeedbackReplyTransport if reply else FeedbackReadTransport)
     transport = transport_type(context, engine, install=install,
@@ -475,11 +476,13 @@ def dispatch(context, engine, *, retained_root=None):
         if resumed is not None:
             return resumed
         if local:
+            issue_inputs = ({key: copy.deepcopy(inputs.get('entry_inputs', {}).get(key))
+                             for key in ('metadata', 'issue')} if entry == 'dk-issue' else {})
             prepared = drafting.installed(entry, request=copy.deepcopy(inputs['request']),
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
                 invocation=copy.deepcopy(inputs.get('invocation')),
                 options=copy.deepcopy(inputs.get('entry_inputs', {}).get('options')),
-                repository=repository, transport=transport, install=install)
+                repository=repository, transport=transport, install=install, **issue_inputs)
         elif main:
             prepared = dk_pr_fix.preflight(request=copy.deepcopy(inputs['request']),
                 configuration=copy.deepcopy(inputs['configuration']), deployment=copy.deepcopy(inputs['deployment']),
