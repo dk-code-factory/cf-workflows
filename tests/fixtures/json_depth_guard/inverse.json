@@ -1,0 +1,19 @@
+{
+  "base": "1fd019376a414ade4f4233221a118ff955501855",
+  "source": "cf_workflows/admission.py",
+  "original_sha256": "7f8f4745286dc04a9085106c5c44f5013aa0cb528e043459bb74d228d114d1be",
+  "changes": [
+    {
+      "old": "",
+      "new": "import sys\n"
+    },
+    {
+      "old": "",
+      "new": "def _json_depth(value, raw):\n    \"\"\"Apply the interpreter's nesting budget independently of decoder limits.\n\n    The root object or array counts as one level, including empty containers.\n    Iterators retain only the current ancestry, rather than every wide sibling.\n    \"\"\"\n    limit = sys.getrecursionlimit()\n    # Opening markers bound container count, including in UTF-16/32. Quoted\n    # markers can only overcount. Mutable inputs and subclasses use the walk.\n    if type(raw) is str and raw.count('[') + raw.count('{') <= limit:\n        return value\n    if type(raw) is bytes and raw.count(b'[') + raw.count(b'{') <= limit:\n        return value\n    pending = [iter((value,))]\n    while pending:\n        for item in pending[-1]:\n            if isinstance(item, (dict, list)):\n                if len(pending) > limit:\n                    raise RecursionError\n                pending.append(iter(item.values() if isinstance(item, dict) else item))\n                break\n        else:\n            pending.pop()\n    return value\n\n\n"
+    },
+    {
+      "old": "        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)\n",
+      "new": "        return _json_depth(json.loads(raw, object_pairs_hook=pairs, parse_constant=constant), raw)\n"
+    }
+  ]
+}
