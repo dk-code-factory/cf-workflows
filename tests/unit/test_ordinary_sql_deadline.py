@@ -204,4 +204,13 @@ class ScopedOriginalGitDeadline(unittest.TestCase):
             with self.assertRaises(TimeoutError),patch.dict(os.environ,PATH=str(root)),capture._read_deadline(began+.25):app.git(root,'ignored')
             self.assertLess(time.monotonic()-began,1.5);self.assertTrue(record.exists());self.assertFalse(late.exists())
             status=Path('/proc')/record.read_text()/'stat'
-            if status.exists():self.assertEqual(status.read_text().split(') ',1)[1][0],'Z')
+            # SIGKILL delivery is asynchronous. Keep the original command end
+            # and observe termination inside the existing total assertion bound.
+            while True:
+                try:state=status.read_text().split(') ',1)[1][0]
+                except FileNotFoundError:break
+                if state=='Z':break
+                remaining=began+1.5-time.monotonic()
+                self.assertGreater(remaining,0,'owned descendant did not exit: '+state)
+                time.sleep(min(.001,remaining))
+            self.assertLess(time.monotonic()-began,1.5);self.assertFalse(late.exists())

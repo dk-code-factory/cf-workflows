@@ -62,7 +62,12 @@ class OriginalLedger(Fixture):
     def accepted(self):
         result = self.preflight()
         self.assertEqual(result['preflight'],'admitted',result)
-        proof = self.transport._original_ledger_inputs().document()
+        # Preflight already observed the real journal and committed rows. Use
+        # its sealed value for setup; standalone/reopened and injured getters
+        # below still perform their own fresh observations.
+        produced = self.transport._selected_ledger_inputs
+        self.assertIs(type(produced),ledger_proof.OriginalLedgerInputs)
+        proof = produced.document()
         self.assertEqual(proof['original_outcome']['reuse'],result['reuse'])
         self.assertEqual(proof['original_outcome']['assessment'],result['assessment'])
         self.assertEqual(proof['planning']['split']['invalidated'],{'skill:lint-skill':['new']})
@@ -327,7 +332,10 @@ class OriginalLedger(Fixture):
         self.assertFalse(path.exists());self.no_target(self.transport)
 
     def test_original_readonly_row_snapshot_unwinds_without_writes_or_nested_transaction(self):
-        _,proof=self.accepted();before=self.ledger.db.total_changes;statements=[]
+        with patch.object(ledger_proof,'observe',wraps=ledger_proof.observe) as observed:
+            _,proof=self.accepted()
+            self.assertEqual(observed.call_count,1)
+        before=self.ledger.db.total_changes;statements=[]
         self.ledger.db.set_trace_callback(statements.append)
         try:self.assertEqual(self.transport._original_ledger_inputs().document(),proof)
         finally:self.ledger.db.set_trace_callback(None)
