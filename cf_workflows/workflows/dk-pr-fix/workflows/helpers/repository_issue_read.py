@@ -8,11 +8,6 @@ from prfix import core, repository_issue as local
 from repository_drafting_read import _OriginalFiles, _schema, _kernel_readonly
 
 
-def _receipt(ledger, ident):
-    row = ledger.db.execute('SELECT receipt FROM publication_intents WHERE id=?',(ident,)).fetchone()
-    return core.bounded_json(row['receipt']) if row and row['receipt'] else None
-
-
 def read(root, request_reference, proof):
     """Return a draft solely from the original current accepted native chain."""
     proof = local.public_proof(proof)
@@ -80,15 +75,8 @@ def read(root, request_reference, proof):
                 if (core.canonical(retained) != core.canonical(expected) or not output['complete']
                         or core.canonical(output['repository_drafting']) != core.canonical(proof)):
                     raise ValueError('original current completion artifact or proof differs')
-                wrapper = core.read_artifact(root,proof['reports'][0])
-                result = {'complete':True,'ready':False,'clean_review':False,'provisional':False,
-                    'local_draft':wrapper['report']['deliverables']['draft'], 'repository':plan['target']['repository'],
-                    'logical_run':plan['logical_run'],'plan':proof['plan'],'reports':proof['reports'],'proof':proof,
-                    'publications': [{'id': item['id'], 'state': item['state'],
-                        'receipt': _receipt(ledger,item['id'])} for item in proof['publications']],
-                    'remote_observation': 'retained-original-completion'}
-                if len(core.canonical(result)) > core.MAX_JSON:
-                    raise ValueError('original draft response exceeds byte bound')
+                result = local.readback_payload(root, ledger, plan, proof)
+                local.reader_output(result)
                 local.retained_snapshot(root,ledger,plan)
                 held.check()
                 if not suffixes and any(os.path.lexists(path) for path in auxiliaries):
@@ -113,11 +101,7 @@ def main():
     local.public_proof(value['proof'])
     abi = _kernel_readonly()
     result = read(Path.cwd(), value['request'], value['proof'])
-    output = core.canonical({'version':1, 'kind':'repository-issue-reader-v1',
-                             'result':result, 'landlock_abi':abi})
-    if len(output) > core.MAX_JSON:
-        raise ValueError('original reader response exceeds byte bound')
-    sys.stdout.buffer.write(output + b'\n')
+    sys.stdout.buffer.write(local.reader_output(result, landlock_abi=abi))
 
 
 if __name__ == '__main__':

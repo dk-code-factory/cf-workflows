@@ -300,7 +300,7 @@ class CurrentApplied(unittest.TestCase):
         helper = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
         self.assertEqual(Path(review.app.__file__).resolve(), helper.resolve())
         name = 'test_clean_review_needs_every_required_session_and_independent_verification'
-        case = review.Helpers(name); case.setUp(); self.addCleanup(case.doCleanups)
+        case = review.Helpers(name); self.addCleanup(case.doCleanups); case.setUp()
         getattr(case, name)()
 
 
@@ -354,3 +354,30 @@ class SourcePins(unittest.TestCase):
         for injury in (source.replace("raise ValueError('ordinary applied proof requires its original controlled task')",
                                       "raise ValueError('weakened ordinary guard')"), source + '\npass\n'):
             self.assertNotEqual(hashlib.sha256(injury.replace(new, old).encode()).hexdigest(), spec['original_module_sha256'])
+
+
+class SiblingFixtureCleanup(unittest.TestCase):
+    def test_failed_nested_review_setup_restores_environment_and_private_state(self):
+        import test_dk_pr_review as review
+        from pathlib import Path
+        before = dict(os.environ)
+        cases = []
+        original = review.Helpers.setUp
+        def setup(case):
+            cases.append(case)
+            original(case)
+        nested = CurrentApplied('test_original_session_sibling_isolation_remains_inside_original_app')
+        try:
+            with patch.object(review.Helpers, 'setUp', setup), \
+                 patch.object(review, 'git', side_effect=RuntimeError('scripted git init failure')):
+                try:
+                    with self.assertRaisesRegex(RuntimeError, 'scripted git init failure'):
+                        nested.test_original_session_sibling_isolation_remains_inside_original_app()
+                finally:
+                    nested.doCleanups()
+            self.assertEqual(os.environ, before)
+            self.assertEqual(len(cases), 1)
+            self.assertFalse(Path(cases[0].state_dir).exists())
+        finally:
+            for case in cases:
+                case.doCleanups()

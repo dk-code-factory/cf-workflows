@@ -9,10 +9,12 @@ import re
 from contextlib import contextmanager
 
 from . import drafting, repository_drafting, repository_issue_capture
-from .core import FORMAT, auth, canonical, digest, read_artifact, text
+from .core import MAX_JSON, FORMAT, auth, bounded_json, canonical, digest, read_artifact, text
 
 KIND = 'repository_issue'
 ACTIONS = frozenset({'create_issue', 'edit_issue'})
+# The fixed x86_64 reader receives its ABI through signed 64-bit ctypes.c_long.
+READER_ABI_MAX = (1 << 63) - 1
 
 
 @contextmanager
@@ -469,6 +471,8 @@ def covered(root, provider, ledger, plan):
         unsettled.append(rows[-1]['id'])
     if retained is not None and not rows:
         proposed = drafting.proposal(root, provider, ledger, plan, plan['tasks'][0], snapshot)
+        if proposed['status'] == 'stale':
+            raise ValueError('repository issue current draft is stale')
         if proposed['status'] == 'proposed':
             unsettled.append(proposed['proposal']['id'])
     complete = not missing and not unsettled
@@ -594,7 +598,35 @@ def _completion(root, ledger, plan, result, plan_reference, operation):
             'logical_run': plan['logical_run'], 'target_digest': digest(plan['target']),
             'input_digest': result['input_digest'], 'reports': result['reports'],
             'publications': result['publications']}) if result['complete'] else None
+        if value['repository_drafting'] is not None:
+            reader_output(readback_payload(root, ledger, plan, value['repository_drafting']))
     return value
+
+
+def readback_payload(root, ledger, plan, proof):
+    """The original reader's complete DATA result, before protocol encoding."""
+    public_proof(proof)
+    wrapper = read_artifact(root, proof['reports'][0])
+    publications = []
+    for item in proof['publications']:
+        row = ledger.db.execute('SELECT receipt FROM publication_intents WHERE id=?', (item['id'],)).fetchone()
+        receipt = bounded_json(row['receipt']) if row and row['receipt'] else None
+        publications.append({'id': item['id'], 'state': item['state'], 'receipt': receipt})
+    return {'complete': True, 'ready': False, 'clean_review': False, 'provisional': False,
+            'local_draft': wrapper['report']['deliverables']['draft'], 'repository': plan['target']['repository'],
+            'logical_run': plan['logical_run'], 'plan': proof['plan'], 'reports': proof['reports'], 'proof': proof,
+            'publications': publications, 'remote_observation': 'retained-original-completion'}
+
+
+def reader_output(result, *, landlock_abi=READER_ABI_MAX):
+    """Bound the full wire encoding; default reserves the ABI's largest field."""
+    if type(landlock_abi) is not int or not 3 <= landlock_abi <= READER_ABI_MAX:
+        raise ValueError('original reader ABI field differs')
+    output = canonical({'version': 1, 'kind': 'repository-issue-reader-v1',
+                        'result': result, 'landlock_abi': landlock_abi}) + b'\n'
+    if len(output) > MAX_JSON:
+        raise ValueError('original reader response exceeds byte bound')
+    return output
 
 
 def assignment(ledger, plan, task, claim, value):
@@ -679,7 +711,7 @@ def current(ledger, snapshot, task, *, claim_id=None):
 
 
 def checkpoint(operation, root, provider, ledger, plan, inputs, output):
-    """Every local checkpoint is a current proof; reconcile stays historical."""
+    """Validate current claims/effects or the original prepared intent."""
     from . import app
     if operation in {'publication_prepare', 'publication_execute', 'publication_recover', 'publication_record'}:
         from .publishing import _publication, validate_operation

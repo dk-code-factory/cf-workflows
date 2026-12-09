@@ -16620,6 +16620,42 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-publication-late-issue-drift-at-proposal-read-never-settles-coverage-or-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_late_issue_drift_at_proposal_read_never_settles_coverage_or_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-multibyte-readback-fits-maximum-abi-envelope-and-real-reader-rendering",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_multibyte_readback_fits_maximum_abi_envelope_and_real_reader_rendering"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-oversized-multibyte-readback-never-commits-proof-or-resends-applied-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_oversized_multibyte_readback_never_commits_proof_or_resends_applied_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-sibling-fixture-setup-failure-cleanup",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_applied.SiblingFixtureCleanup.test_failed_nested_review_setup_restores_environment_and_private_state"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [

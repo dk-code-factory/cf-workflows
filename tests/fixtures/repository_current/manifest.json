@@ -366,7 +366,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "aac2feffb447ac6ab92cc63fb91d765fdf18f07e81a65c6359f318d2c03d4b68",
+      "sha256": "cc9127f727e5e8efbc739c25b10991cb1e04ea12365f2a4f915d0da944022a51",
       "size": 21528
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -922,8 +922,8 @@
       "size": 27859
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue.py": {
-      "sha256": "c328cea980382a9ff6a1450323278d717b34bff208bd94cf497d526d7fe888bf",
-      "size": 45464
+      "sha256": "316f3448e41fd01d5be82df782bfa8a92f75ac9cd67ee72c65f9a36ca3cdd23a",
+      "size": 47394
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_capture.py": {
       "sha256": "8b656889ac8c843768177b5a99a889b0f3276370891a72df84ee1b4ac2d4c5a2",
@@ -1026,8 +1026,8 @@
       "size": 14445
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_issue_read.py": {
-      "sha256": "75a46928d848c14cfea864adc05b003f836a7f9d5ce6075d9648c83a8b97ac87",
-      "size": 7697
+      "sha256": "44e7962289b4c5675ea3acf96b6218bd4e0b149a199551100098e4463faa889f",
+      "size": 6571
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/issue-alternatives-repository.yml": {
       "sha256": "f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876",

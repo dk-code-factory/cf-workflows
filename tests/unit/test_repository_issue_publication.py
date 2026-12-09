@@ -464,6 +464,115 @@ class RepositoryIssuePublication(Fixture):
     def test_saved_drafting_prepare_revalidates_original_enterprise_source_in_every_phase(self):
         self.retained_preparation('drafting_prepare')
 
+    def test_late_issue_drift_at_proposal_read_never_settles_coverage_or_completion(self):
+        self.world(update=True)
+        self.drafted()
+        original = self.github.request
+        body = self.github.issues[0]['body']
+        for operation in ('coverage', 'completion'):
+            self.github.issues[0]['body'] = body
+            reads = []
+            def request(method, path, payload=None):
+                if method == 'GET' and path == 'repos/owner/repo/issues/7':
+                    reads.append(path)
+                    if len(reads) == 3:
+                        self.github.issues[0]['body'] = 'An external edit after the captured source.'
+                return original(method, path, payload)
+            with self.subTest(operation=operation), patch.object(self.github, 'request', request):
+                with self.assertRaisesRegex(ValueError, 'current draft is stale'):
+                    self.invoke(operation)
+                self.assertEqual(len(reads), 3)
+                self.assertEqual(self.github.writes, [])
+            with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+                self.assertEqual(ledger.db.execute('SELECT count(*) FROM publication_intents').fetchone()[0], 0)
+                self.assertEqual(ledger.db.execute("SELECT count(*) FROM operations WHERE kind=? AND state='complete'",
+                                                  (operation,)).fetchone()[0], 0)
+
+    def large_publication(self, count):
+        self.world()
+        body = ('## Problem\n\nA test is missing. ' + '\U0001f600' * count +
+                '\n\n## Expected behavior\n\nThe missing test is added.\n')
+        self.assertLess(len(body), 1 << 16)
+        def drafted():
+            claimed = self.invoke('claim', {'task': self.task_id})['result']['output']
+            report = self.report(deliverables={'draft': draft('Request the missing test', body,
+                template='.github/issue_template.md',
+                claims=[{'text': 'A test is missing.', 'sources': ['instruction:request']}])})
+            accepted = self.deliver_native(claimed, report, agent=AGENTS[0])
+            self.assertTrue(accepted['output']['complete'], accepted)
+            return claimed, accepted
+        with patch.object(self, 'drafted', drafted):
+            proposal, prepared, report = self.prepared_publication()
+        published = self.publish(prepared, report)['result']['output']
+        return proposal, prepared, published
+
+    def test_multibyte_readback_fits_maximum_abi_envelope_and_real_reader_rendering(self):
+        import io
+        import json
+        import sys
+        from types import SimpleNamespace
+        import repository_issue_read
+        from prfix.core import canonical, MAX_JSON
+        self.assertIs(repository_issue_read.local, issue)
+        self.large_publication(65000)
+        completed = self.invoke('completion')['result']['output']
+        proof = completed['repository_drafting']
+        retained = repository_issue_read.read(self.root, self.request_reference, proof)
+        maximum = issue.reader_output(retained)
+        actual = issue.reader_output(retained, landlock_abi=3)
+        self.assertEqual(maximum, canonical({'version': 1, 'kind': 'repository-issue-reader-v1',
+            'result': retained, 'landlock_abi': issue.READER_ABI_MAX}) + b'\n')
+        self.assertEqual(len(maximum) - len(actual), 18)
+        self.assertLessEqual(len(maximum), MAX_JSON)
+        self.assertGreater(len(maximum), MAX_JSON - 8192)
+        output = io.BytesIO()
+        request = canonical({'version': 1, 'kind': 'repository-issue-reader-v1',
+                             'request': self.request_reference, 'proof': proof})
+        with patch.object(sys, 'argv', ['repository_issue_read.py']), \
+             patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(request))), \
+             patch.object(sys, 'stdout', SimpleNamespace(buffer=output)), \
+             patch.object(repository_issue_read.Path, 'cwd', return_value=self.root), \
+             patch.object(repository_issue_read, '_kernel_readonly', return_value=3) as kernel:
+            repository_issue_read.main()
+        kernel.assert_called_once_with()
+        self.assertEqual(output.getvalue(), actual)
+        self.assertEqual(json.loads(actual)['result'], retained)
+        for abi in (True, 2, issue.READER_ABI_MAX + 1):
+            with self.subTest(abi=abi), self.assertRaises(ValueError):
+                issue.reader_output(retained, landlock_abi=abi)
+        self.assertEqual(len(self.github.writes), 1)
+
+    def test_oversized_multibyte_readback_never_commits_proof_or_resends_applied_effect(self):
+        from prfix.core import canonical, MAX_JSON
+        proposal, prepared, published = self.large_publication(65400)
+        namespace = state_directory(self.root)
+        artifacts = set((namespace / 'artifacts').iterdir())
+        sizes = []
+        encode = issue.reader_output
+        def output(result, *, landlock_abi=issue.READER_ABI_MAX):
+            sizes.append(len(canonical({'version': 1, 'kind': 'repository-issue-reader-v1',
+                'result': result, 'landlock_abi': landlock_abi})) + 1)
+            return encode(result, landlock_abi=landlock_abi)
+        for attempt in range(2):
+            with patch.object(issue, 'reader_output', output):
+                with self.assertRaisesRegex(ValueError, 'reader response exceeds byte bound'):
+                    self.invoke('completion')
+            self.assertGreater(sizes[-1], MAX_JSON)
+            self.assertLess(sizes[-1], MAX_JSON + 8192)
+            self.assertEqual(set((namespace / 'artifacts').iterdir()), artifacts)
+            self.assertEqual(len(self.github.writes), 1)
+            with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+                self.assertEqual(ledger.db.execute("SELECT count(*) FROM operations WHERE kind='completion'").fetchone()[0], 0)
+                self.assertEqual(ledger.db.execute('SELECT state FROM publication_intents').fetchone()[0], 'applied')
+        self.assertEqual(sizes[0], sizes[1])
+        retained = self.invoke('publication_recover', {'id': prepared['id']})['result']['output']
+        self.assertEqual(retained['receipt'], published['receipt'])
+        again = self.invoke('publication_prepare', {'proposal': proposal}, key='large-effect-reentry')['result']['output']
+        self.assertFalse(again['invoke'])
+        with self.assertRaisesRegex(ValueError, 'reader response exceeds byte bound'):
+            self.invoke('completion')
+        self.assertEqual(len(self.github.writes), 1)
+
     def test_restored_original_state_rechecks_completion_without_a_new_native_or_write(self):
         import shutil
         import repository_issue_read
