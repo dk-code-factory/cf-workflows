@@ -135,6 +135,35 @@ def write_report(report, successful, outcomes):
             'tests': outcomes}, indent=2) + '\n')
 
 
+def verify_reports(directory, *, root=ROOT, run=None, attempt=None):
+    """Require a passing, disjoint and complete union from this source and Python."""
+    paths = sorted(Path(directory).rglob('*.json'))
+    if not paths:
+        raise ValueError('no unit suite reports')
+    commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+    outcomes = {}
+    for path in paths:
+        report = json.loads(path.read_text())
+        if (not isinstance(report, dict) or report.get('format') != 'cf-test-suite-v1'
+                or report.get('outcome') != 'passed' or report.get('commit') != commit
+                or report.get('python') != sys.version):
+            raise ValueError('unit suite report has failed or mismatched context')
+        if run and (report.get('ci_run') != run or report.get('ci_attempt') != attempt):
+            raise ValueError('unit report is from a different CI attempt')
+        if not isinstance(report.get('tests'), dict):
+            raise ValueError('invalid unit suite tests')
+        for name, value in report['tests'].items():
+            if name in outcomes:
+                raise ValueError('duplicate test in unit suite reports')
+            if not isinstance(value, dict) or value.get('outcome') != 'passed':
+                raise ValueError('nonpassing test in unit suite reports')
+            outcomes[name] = value
+    expected = {test.id() for test in flatten(discover(Path(root) / 'tests/unit'))}
+    if set(outcomes) != expected:
+        raise ValueError('incomplete unit suite reports')
+    return outcomes
+
+
 def execute(suite, *, report=None, verbosity=1, failfast=False):
     successful, outcomes = run(suite, verbosity=verbosity, failfast=failfast)
     write_report(report, successful, outcomes)
