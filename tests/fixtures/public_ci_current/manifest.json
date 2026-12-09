@@ -314,7 +314,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "70d874e6cbddbb0638111bd0efe3cc0235ce94f4f8b84decacde2c1725d027f3",
+      "sha256": "abd7c21047db62adcf89a3607c9aec78b37d609b21f835544db02f8b9701c607",
       "size": 20298
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -698,8 +698,8 @@
       "size": 8001
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_alternatives.py": {
-      "sha256": "f2538cef56cce4f7e8307724ed4d2cbb8b4ae934038ce4e85b08ded9f1fc5a35",
-      "size": 58080
+      "sha256": "16ff13fd5db93cefa3fca7159f6b69d93b04b3b182ef9bdc7a2b6985577fc84f",
+      "size": 58243
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py": {
       "sha256": "a00946475870a28c61df3c6f59988a2391103eb1abfd05916a5d80841df80d9d",
@@ -1082,7 +1082,7 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "54489b9b6c0ec344fe74463676f02065789db84fd7465c502df0371327eae81c",
+      "sha256": "2d5b72bbcf0538018167a882f20e4ae6ae3d95e52e0128936503a130ddb5eb0b",
       "size": 31117
     },
     "tests/fixtures/public_entry_ci/README.md": {
@@ -1106,7 +1106,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "7733f0d01d4ce7609d103792a29a6f0574863e986ac083471a8723092b1f754e",
+      "sha256": "050eacd54820ce59675608aa01827692273ebbde892abf13995126d510f4f74f",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1114,11 +1114,11 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "6360b8d9fc4873c55b4df43b7ea4c3bea635f5ffe868cf8bdf38fbf4d20c76c3",
+      "sha256": "2d7dbcb042ce202be4b61d21c720a5d363096e2ee053b97e7d7c67fdc92e1698",
       "size": 44759
     },
     "tests/fixtures/public_read_current/manifest.json": {
-      "sha256": "31160f4d268c558b07bc6b58ff6a6fd3dbdaebbafb139707a7c488c60e35fe79",
+      "sha256": "975926b86fa714cd14035094857eea3594c4f726eba71752ac9ea063150b3479",
       "size": 48462
     },
     "tests/installed_feedback_component.py": {
@@ -1166,11 +1166,11 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "dd1c2ff107313abe87981940dd3a0b261c7517927c0b677ceeb369b71fc254ec",
+      "sha256": "e61c4787ccf5029c7241867ba1936c8f2a677d9a00d4766695352b3bb6025a4b",
       "size": 19925
     },
     "tests/public_read_current.py": {
-      "sha256": "8aa8bf3ed2a5b75902b66b04d845301caffe37dc7c8c455c2d597d6f15d59978",
+      "sha256": "25f23d59c3a61580c6e00ea06eb7bbeb548f41957f781a3c704187601f2a9f60",
       "size": 5344
     },
     "tests/public_read_evidence.py": {

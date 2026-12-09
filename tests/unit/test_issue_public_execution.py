@@ -527,6 +527,79 @@ class PublicPartialRecovery(PublicFixture):
         with self.assertRaisesRegex(recovery.RecoveryError, 'restore'):
             recovery.backup(self.state, self.base / 'invalid-authority', install=self.install)
 
+    def test_uncertain_restore_journal_refuses_reused_original_directory_identities(self):
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        backup = self.base / 'reused-authority-backup'
+        recovery.backup(self.state, backup, install=self.install)
+        shutil.rmtree(self.state)
+        recovery.restore(backup, self.state, install=self.install)
+        with Ledger(self.repo, self.plan['logical_run'], None) as ledger:
+            marker = ledger.db.execute("SELECT result FROM operations WHERE kind='issue_assessment_owner'").fetchone()
+            historical = read_artifact(self.repo, marker[0])
+            with ledger.transaction():
+                changed = ledger.db.execute("UPDATE operations SET state='uncertain' WHERE kind='issue_assessment_restore'").rowcount
+            self.assertEqual(changed, 1)
+        namespace = Path(self.original['issue']['namespace'])
+        directory = namespace / historical['path']
+        original = issue._directory
+        identities = {original(os.stat(directory.parent)): tuple(historical['parent']),
+                      original(os.stat(directory)): tuple(historical['directory'])}
+        # Apply the same physical observation to held and named directories.
+        with patch.object(issue, '_directory', side_effect=lambda value: identities.get(original(value), original(value))):
+            with self.assertRaisesRegex(ValueError, 'restore'):
+                self.invoke('alternatives_next')
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
+    def test_original_directory_without_restore_history_remains_authorized(self):
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        self.assertTrue(self.invoke('alternatives_next')['result']['output']['claim'])
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT count(*) FROM operations WHERE kind='issue_assessment_restore'").fetchone()[0], 0)
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
+    def test_valid_restore_authority_accepts_original_physical_directory_identities(self):
+        from cf_workflows import issue_assessment_recovery
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            marker = ledger.db.execute("SELECT result FROM operations WHERE kind='issue_assessment_owner'").fetchone()
+            historical = read_artifact(self.repo, marker[0])
+        backup = self.base / 'same-identities-backup'
+        recovery.backup(self.state, backup, install=self.install)
+        namespace = Path(self.original['issue']['namespace'])
+        preserved = self.base / 'preserved-original-parent'
+        (namespace / 'issue-assessments').rename(preserved)
+        shutil.rmtree(self.state)
+        restore_stage = issue_assessment_recovery.restore_stage
+        calls = []
+        def preserve_directories(staged, *args, **kwargs):
+            parent = Path(staged) / 'issue-assessments'
+            original_directory = preserved / historical['key']
+            staged_directory = parent / historical['key']
+            for path in original_directory.iterdir(): path.unlink()
+            for path in staged_directory.iterdir(): path.rename(original_directory / path.name)
+            shutil.rmtree(parent)
+            preserved.rename(parent)
+            calls.append(str(staged))
+            # The genuine writer rechecks both copied store hashes before issuing
+            # its normal complete proof for these retained physical directories.
+            return restore_stage(staged, *args, **kwargs)
+        with patch.object(issue_assessment_recovery, 'restore_stage', side_effect=preserve_directories):
+            recovery.restore(backup, self.state, install=self.install)
+        self.assertEqual(len(calls), 1)
+        directory = namespace / historical['path']
+        self.assertEqual(issue._directory(os.stat(directory.parent)), tuple(historical['parent']))
+        self.assertEqual(issue._directory(os.stat(directory)), tuple(historical['directory']))
+        self.assertTrue(self.invoke('alternatives_next')['result']['output']['claim'])
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            [row] = ledger.db.execute("SELECT state,result FROM operations WHERE kind='issue_assessment_restore'").fetchall()
+            proof = read_artifact(self.repo, row['result'])
+            self.assertEqual(row['state'], 'complete')
+            self.assertEqual((proof['parent'], proof['directory']), (historical['parent'], historical['directory']))
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
     def test_restored_writer_holds_terminal_gate_while_public_disposal_is_held(self):
         self.engine.pause_after = 2
         self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
