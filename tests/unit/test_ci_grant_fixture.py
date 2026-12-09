@@ -137,6 +137,9 @@ class ClosedProtocol(Fixture):
         if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
             from selected_current_action_inverse import restore
             raw = restore(name, raw)
+        if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py':
+            from json_depth_inverse import restore_core
+            raw = restore_core(raw)
         if (name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
                 and stub.sha(raw) != expected):
             inverse = (Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes()
