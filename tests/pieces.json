@@ -16311,6 +16311,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-restored-identity",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_restore_identity.RestoredDispositionIdentity"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

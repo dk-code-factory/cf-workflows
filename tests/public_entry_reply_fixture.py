@@ -133,3 +133,23 @@ def provider_files():
     return {'hold_codex.py':ROOT / 'terminal_codex.py', 'hold_protocol.py':original.FIXTURE / 'hold_codex.py',
             'read_terminal.py':read.FIXTURE / 'terminal_codex.py',
             'contract.json':read.FIXTURE / 'contract.json', 'reply-contract.json':ROOT / 'contract.json'}
+
+
+def current_contract():
+    """Copy the fixed fixture contract and bind the current helper implementation."""
+    check_contract()
+    from tests import dk_pr_fix as _helpers  # Installed helper import setup.
+    from prfix.prepare import _helper_manifest
+    from prfix.core import digest as helper_digest
+    value = json.loads((ROOT / 'contract.json').read_bytes())
+    value['implementation'] = helper_digest(_helper_manifest(package.ROOT / 'workflows/helpers'))
+    return value
+
+
+def stage_provider(directory):
+    """Stage the current MODEL contract without changing the fixed fixture bytes."""
+    directory = Path(directory)
+    value = current_contract()
+    for name, source in provider_files().items():
+        (directory / name).write_bytes(source.read_bytes())
+    (directory / 'reply-contract.json').write_bytes(canonical(value))

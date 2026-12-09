@@ -26,7 +26,7 @@ from prfix.publication import PublicationError
 
 def endpoint_module(base):
     bridge=base / 'protocol';bridge.mkdir()
-    for name,source in fixture.provider_files().items(): (bridge / name).write_bytes(source.read_bytes())
+    fixture.stage_provider(bridge)
     def load(name,path):
         spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
     hold=load('hold_protocol',bridge / 'hold_protocol.py')
@@ -103,6 +103,21 @@ class ReplyRuntimeProtocol(ReplyHelper):
             observed=json.loads((self.descriptor.parent / name).read_bytes())
             self.assertEqual(observed['report_emitted'],emitted)
             if not emitted: self.assertIsNone(observed['report']);self.assertEqual(endpoint.state,'held')
+
+    def test_current_contract_keeps_fixed_bytes_and_refuses_foreign_implementation(self):
+        raw = (fixture.ROOT / 'contract.json').read_bytes()
+        fixed = json.loads(raw)
+        current = fixture.current_contract()
+        self.assertEqual(self.endpoint.CONTRACT, current)
+        self.assertEqual({k:v for k,v in current.items() if k != 'implementation'},
+                         {k:v for k,v in fixed.items() if k != 'implementation'})
+        for assignment in (self.assignment, self.audience):
+            self.assertEqual(assignment['task']['implementation'], current['implementation'])
+            changed = copy.deepcopy(assignment)
+            changed['task']['implementation'] = 'f' * 64
+            with self.assertRaises(ValueError):
+                self.endpoint.validate(self.endpoint.full_prompt(changed), current['schema'])
+        self.assertEqual((fixture.ROOT / 'contract.json').read_bytes(), raw)
 
 
 

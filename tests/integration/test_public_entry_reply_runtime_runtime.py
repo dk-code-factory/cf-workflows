@@ -28,7 +28,7 @@ import test_public_entry_reply_runtime as _offline
 
 def endpoint_module(base):
     bridge=base / 'protocol';bridge.mkdir()
-    for name,source in fixture.provider_files().items(): (bridge / name).write_bytes(source.read_bytes())
+    fixture.stage_provider(bridge)
     def load(name,path):
         spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
     hold=load('hold_protocol',bridge / 'hold_protocol.py')

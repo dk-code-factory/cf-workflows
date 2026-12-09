@@ -155,7 +155,9 @@ def _files_for_current(root,ledger,owner,owner_ref,intent_ref,intent,scope):
         runtime._require(value['previous']==expected_tip)
         expected,expected_physical,expected_tip=value['files'],value['physical_marker'],value['restore_tip']
     actual_tip=tip[0] if tip else None
-    if physical!=expected_physical:
+    # Restores can reuse the original directory identities. A newer tip still
+    # needs the complete append-only authorization before adopting its files.
+    if physical!=expected_physical or actual_tip!=expected_tip:
         runtime._require(tip is not None and actual_tip!=expected_tip and
             set(files)=={'issue.alignment.sqlite'} and files['issue.alignment.sqlite']['sha256']==tip[1]['assessment_sha256'])
         prefix='mounted/'+owner['provenance']['workspace_digest']+'/'
