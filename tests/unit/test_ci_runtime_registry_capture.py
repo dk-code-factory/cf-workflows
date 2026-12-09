@@ -1,12 +1,14 @@
 """Genuine helper Registry capture; minimal empty engine linkage, no runtime proof."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import signal
 import sqlite3
+import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -27,6 +29,172 @@ def empty_engine(workspace):
         db.execute('CREATE TABLE runs(id TEXT)')
         db.execute('CREATE TABLE admission_requests(run_id TEXT)')
     return path
+
+
+def observed_registry_backup(closure, backup, source, name, **options):
+    """Retain finite timeout context for this swap probe without changing backup."""
+    connect = sqlite3.connect
+    started = time.monotonic()
+    observed = {'calls': 0, 'last': None}
+    callback = None
+    descriptor = options.get('registry_directory')
+    prefix = Path('/proc/self/fd/' + str(descriptor) + '/ci-tests.sqlite').as_uri() + '?'
+
+    class Source(sqlite3.Connection):
+        def backup(self, *args, progress=None, **kwargs):
+            nonlocal callback
+            callback = progress
+            def record(status, remaining, total):
+                observed['calls'] += 1
+                observed['last'] = [status, remaining, total]
+                if progress is not None:
+                    return progress(status, remaining, total)
+            return super().backup(*args, progress=record, **kwargs)
+
+    def source_connection(database, *args, **kwargs):
+        if str(database).startswith(prefix) and 'factory' not in kwargs:
+            kwargs['factory'] = Source
+        return connect(database, *args, **kwargs)
+
+    try:
+        with patch.object(sqlite3, 'connect', new=source_connection):
+            return backup(source, name, **options)
+    except TimeoutError as error:
+        try:
+            note = {'progress': observed, 'immutable': options.get('immutable'), 'backup_end': 'unknown'}
+            try:
+                note.update(closure_end=closure.deadline, elapsed_seconds=time.monotonic() - started)
+                # The real progress closure owns this end; never infer a fresh one.
+                cells = dict(zip(callback.__code__.co_freevars, callback.__closure__ or ())) if callback else {}
+                if 'until' in cells and type(cells['until'].cell_contents) in (float, int):
+                    note['backup_end'] = cells['until'].cell_contents
+                def coordinate(value):
+                    return [value.st_dev, value.st_ino, value.st_uid, value.st_gid,
+                            value.st_mode, value.st_nlink, value.st_size, value.st_mtime_ns, value.st_ctime_ns]
+                note['held_directory'] = coordinate(os.fstat(descriptor))
+                entries = {}
+                for entry in ('ci-tests.sqlite', 'ci-tests.sqlite-wal', 'ci-tests.sqlite-shm', 'ci-tests.sqlite-journal'):
+                    pair = {}
+                    for kind in ('held', 'pathname'):
+                        try:
+                            info = (os.stat(entry, dir_fd=descriptor, follow_symlinks=False) if kind == 'held'
+                                    else (Path(source).parent / entry).lstat())
+                            pair[kind] = coordinate(info)
+                        except FileNotFoundError:
+                            pair[kind] = None
+                    entries[entry] = pair
+                note['entries'] = entries
+            except BaseException as diagnostic_error:
+                note['diagnostic_error'] = type(diagnostic_error).__name__[:80]
+            text = json.dumps(note, sort_keys=True)
+            if len(text) > 3500:
+                text = json.dumps({'diagnostic_error': 'note exceeded bound', 'progress': observed})
+            error.add_note('REGISTRY_BACKUP_TIMEOUT ' + text)
+        except BaseException as diagnostic_error:
+            try:
+                error.add_note('REGISTRY_BACKUP_TIMEOUT diagnostic failure: ' + type(diagnostic_error).__name__[:80])
+            except BaseException:
+                pass
+        raise
+
+
+class RegistryBackupDiagnostics(unittest.TestCase):
+    @contextmanager
+    def original(self, progress):
+        with tempfile.TemporaryDirectory(prefix='registry-backup-diagnostic-') as temporary:
+            root = Path(temporary); source = root / 'ci-tests.sqlite'; target = root / 'copied.sqlite'
+            with closing(sqlite3.connect(source)) as db:
+                db.execute('CREATE TABLE original(value TEXT)'); db.commit()
+            descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                closure = SimpleNamespace(deadline=time.monotonic() + 1.5)
+                def backup(source, name, **options):
+                    uri = Path('/proc/self/fd/' + str(options['registry_directory']) + '/ci-tests.sqlite').as_uri()
+                    with closing(sqlite3.connect(uri + '?mode=ro&immutable=1', uri=True, timeout=0)) as db, \
+                            closing(sqlite3.connect(target)) as copied:
+                        db.backup(copied, pages=1, progress=progress, sleep=.01)
+                    return target
+                yield closure, backup, source, {'immutable': True, 'registry_directory': descriptor}
+            finally:
+                os.close(descriptor)
+
+    def test_actual_callback_preserves_original_timeout_identity_and_end(self):
+        expected = TimeoutError('original backup deadline'); calls = []
+        until = time.monotonic() + .4
+        def progress(*values):
+            calls.append(values)
+            if until > 0:
+                raise expected
+        with self.original(progress) as (closure, backup, source, options):
+            original_end = closure.deadline
+            with self.assertRaises(TimeoutError) as caught:
+                observed_registry_backup(closure, backup, source, 'copied.sqlite', **options)
+            self.assertIs(caught.exception, expected)
+            self.assertEqual(closure.deadline, original_end)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(len(calls[0]), 3)
+            self.assertTrue(all(type(value) is int for value in calls[0]))
+            note, = expected.__notes__
+            value = json.loads(note.removeprefix('REGISTRY_BACKUP_TIMEOUT '))
+            self.assertEqual(value['progress'], {'calls': 1, 'last': list(calls[0])})
+            self.assertEqual(value['backup_end'], until)
+            self.assertEqual(value['closure_end'], original_end)
+            self.assertTrue(value['immutable'])
+            self.assertEqual(len(value['entries']), 4)
+            self.assertLessEqual(len(note), 3524)
+
+    def test_collection_failure_retains_primary_timeout_and_finite_note(self):
+        expected = TimeoutError('original backup deadline')
+        def progress(*values):
+            raise expected
+        with self.original(progress) as (closure, backup, source, options), \
+                patch.object(os, 'fstat', side_effect=OSError('private diagnostic detail')):
+            with self.assertRaises(TimeoutError) as caught:
+                observed_registry_backup(closure, backup, source, 'copied.sqlite', **options)
+        self.assertIs(caught.exception, expected)
+        note, = expected.__notes__
+        value = json.loads(note.removeprefix('REGISTRY_BACKUP_TIMEOUT '))
+        self.assertEqual(value['diagnostic_error'], 'OSError')
+        self.assertEqual(value['backup_end'], 'unknown')
+        self.assertNotIn('private diagnostic detail', note)
+        self.assertLessEqual(len(note), 3524)
+
+    def test_serialization_and_add_note_errors_preserve_original_timeout(self):
+        serialize = json.dumps
+        class NoteFailure(TimeoutError):
+            def add_note(self, text):
+                raise RuntimeError('note failure')
+        for expected in (TimeoutError('original'), NoteFailure('original')):
+            def progress(*values):
+                raise expected
+            with self.subTest(kind=type(expected).__name__), self.original(progress) as (closure, backup, source, options), \
+                    patch.object(json, 'dumps', side_effect=(ValueError('serialization failure')
+                                 if type(expected) is TimeoutError else serialize)):
+                with self.assertRaises(TimeoutError) as caught:
+                    observed_registry_backup(closure, backup, source, 'copied.sqlite', **options)
+                self.assertIs(caught.exception, expected)
+
+    def test_success_keeps_connect_arguments_and_avoids_diagnostic_reads(self):
+        calls, connections = [], []
+        connect = sqlite3.connect
+        def tracked(database, *args, **kwargs):
+            connections.append((str(database), args, kwargs.copy()))
+            return connect(database, *args, **kwargs)
+        with self.original(lambda *values: calls.append(values)) as (closure, backup, source, options), \
+                patch.object(sqlite3, 'connect', new=tracked), \
+                patch.object(os, 'fstat', side_effect=AssertionError('success diagnostic read forbidden')):
+            target = observed_registry_backup(closure, backup, source, 'copied.sqlite', **options)
+            self.assertTrue(target.is_file())
+        self.assertTrue(calls)
+        self.assertEqual(calls[-1][0], sqlite3.SQLITE_DONE)
+        self.assertEqual(len(connections), 2)
+        uri, args, options = connections[0]
+        self.assertTrue(uri.endswith('?mode=ro&immutable=1'))
+        self.assertEqual(args, ())
+        factory = options.pop('factory')
+        self.assertTrue(issubclass(factory, sqlite3.Connection))
+        self.assertEqual(options, {'uri': True, 'timeout': 0})
+        self.assertEqual(connections[1][1:], ((), {}))
 
 
 class CaptureCase(Fixture):
@@ -207,7 +375,7 @@ class RegistryRefusal(CaptureCase):
             if Path(source)!=self.path:return backup(source,name,**options)
             directory.rename(kept);alternate.rename(directory)
             try:
-                target=backup(source,name,**options)
+                target=observed_registry_backup(closure,backup,source,name,**options)
                 with closing(sqlite3.connect(target)) as db:
                     copied.extend(db.execute('SELECT wanted FROM reads').fetchall())
                 return target
