@@ -18,8 +18,8 @@
       "size": 107351
     },
     "baselines/dk-pr-fix-closure.json": {
-      "sha256": "123444542e86747da9e0534e7679587cb7d6861924e24c7b061fdb1fdf2f913e",
-      "size": 53997
+      "sha256": "ed7736215fa053af2bc9179e23534e4ff1d60a786e299fcc333b5b12969cb0f7",
+      "size": 54664
     },
     "baselines/inventory.json": {
       "sha256": "6a8f786679e0276f555ca0736ae9631d1498bff8d8e5b5a8f39cab5bd6925f8e",
@@ -362,8 +362,8 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "5176b0edd3907e594efb52b8c95a7e9af3a788cb680099aad2aa26068e1c84f6",
-      "size": 20525
+      "sha256": "1e0574e3a957a54539f483e1864c16e681de1f41819fec9032e9b24111dfe019",
+      "size": 20906
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
       "sha256": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
@@ -945,6 +945,14 @@
       "sha256": "60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8",
       "size": 7844
     },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_history.py": {
+      "sha256": "39e9f345cd2346bdcf2532bd56eb2e0439c4ee679edb9a9eef5a8c9ab5e36724",
+      "size": 10146
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_source.py": {
+      "sha256": "8cac6529cb85a1f776baf37d481755dc072be1eb5efd7bd1b71704f68ae7e2b2",
+      "size": 6564
+    },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim.py": {
       "sha256": "4937cff6f5b9d49e8b3b8d71a0c5444c42403eb4ba85d9a22711d1b010c643e7",
       "size": 18975
@@ -952,6 +960,10 @@
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_claim_inputs.py": {
       "sha256": "0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375",
       "size": 9090
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_continuation.py": {
+      "sha256": "78b904470f1a77c68de5952d459c4c3197872f5262cb0b0fda352be3754c8905",
+      "size": 12589
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_claim.py": {
       "sha256": "1d1bd7232cb534473dd0a9accba0990d51d49fac6fbe9d8c8d6d01bee890420b",

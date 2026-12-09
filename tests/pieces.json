@@ -15863,6 +15863,141 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-source-current-codex-source-context-retains-original-caller-and-four-reads",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_source.CurrentChecklistSource.test_current_codex_source_context_retains_original_caller_and_four_reads"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-source-current-required-read-child-remains-source-only-without-worker-grant",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_source.CurrentChecklistSource.test_current_required_read_child_remains_source_only_without_worker_grant"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-source-final-owner-change-refuses-without-prompt-or-sql-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_source.CurrentChecklistSource.test_final_owner_change_refuses_without_prompt_or_sql_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-source-original-expiry-and-native-accept-port-refuse-before-source-read",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_source.CurrentChecklistSource.test_original_expiry_and_native_accept_port_refuse_before_source_read"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-history-actual-selected-claim-and-rejected-report-are-joined-without-dispatch",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_history.CurrentChecklistHistory.test_actual_selected_claim_and_rejected_report_are_joined_without_dispatch"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-history-deleted-rejection-at-final-source-observation-is-unknown-not-history",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_history.CurrentChecklistHistory.test_deleted_rejection_at_final_source_observation_is_unknown_not_history"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-history-false-accepted-row-for-original-rejection-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_history.CurrentChecklistHistory.test_false_accepted_row_for_original_rejection_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-history-missing-initial-receipt-and-skipped-original-round-cannot-be-repaired",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_history.CurrentChecklistHistory.test_missing_initial_receipt_and_skipped_original_round_cannot_be_repaired"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-genuine-selected-history-and-fresh-same-session-observation-preserve-remaining",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_continuation.CurrentSelectedContinuation.test_genuine_selected_history_and_fresh_same_session_observation_preserve_remaining"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-current-cumulative-ledger-may-add-valid-same-session-consumption-without-deleting-original",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_continuation.CurrentSelectedContinuation.test_current_cumulative_ledger_may_add_valid_same_session_consumption_without_deleting_original"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-selected-occurrence-or-original-consumption-loss-cannot-reuse-current-worker",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_continuation.CurrentSelectedContinuation.test_selected_occurrence_or_original_consumption_loss_cannot_reuse_current_worker"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-consumed-uncertainty-or-zero-remaining-never-releases-another-turn",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_continuation.CurrentSelectedContinuation.test_consumed_uncertainty_or_zero_remaining_never_releases_another_turn"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-final-source-callback-cannot-lend-deleted-original-report-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_continuation.CurrentSelectedContinuation.test_final_source_callback_cannot_lend_deleted_original_report_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-child-continuation-original-required-read-child-proof-survives-current-selected-session-observation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_child_continuation.CurrentSelectedChildContinuation.test_original_required_read_child_proof_survives_current_selected_session_observation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-child-continuation-missing-original-required-child-terminal-cannot-release-selected-continuation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_child_continuation.CurrentSelectedChildContinuation.test_missing_original_required_child_terminal_cannot_release_selected_continuation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
