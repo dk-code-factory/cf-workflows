@@ -52,7 +52,7 @@
     "validator_sha256": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7"
   },
   "image_reference": "localhost/cf-ci-grant-fixture@sha256:ac2ce4f88736593cfa38e5f544d4545e17a28efbc41038fa9c16f1b8617d8f11",
-  "original_contract_sha256": "1f2c9fff458b5098e91bf7e3e2ca24da487f6b4b2a80708ac90f79036e9d659d",
+  "original_contract_sha256": "5268b3d0b2bca849a80d5db2c8e92193e83fd09f9757af159739d1b579c0f2fc",
   "runtime_binding": null,
   "version": 1,
   "work_seconds": 45,
