@@ -33,7 +33,7 @@ class SourceComposition(unittest.TestCase):
             'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
                 (b'operation,saved=saved)', b'operation,saved=None)'),
             'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/runtime_controls.py':
-                (b'_require(depth <= MAX_DEPTH)', b'_require(depth <= MAX_DEPTH + 1)'),
+                (b'len(escaped_strings) < 1024', b'len(escaped_strings) < 2048'),
             'cf_workflows/workflows/dk-pr-fix/closure.json':
                 (b'"files"', b'"changed_files"'),
         }
