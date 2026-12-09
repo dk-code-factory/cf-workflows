@@ -485,13 +485,20 @@ class Capture(Fixture):
                 time.sleep(.12)
             captured = snapshot(phase)
             if not delegated_ends:
-                # Complete the genuine prerequisite before starting the nested
-                # blocking-I/O probe; shorten the existing ends exactly once.
                 self.assertEqual(captured['status'], 'captured')
-                end = min(c.cleanup_end, c.stopped_end, time.monotonic() + .08)
+            return captured
+        bounded = c.bounded
+        @contextmanager
+        def delegated_boundary(end, **options):
+            if options.get('abort_delegated') and not delegated_ends:
+                # Genuine preparation and a delayed handoff precede this probe.
+                # Arm once at delegated entry; every nested bound shares that end.
+                time.sleep(.12)
+                end = min(end, c.cleanup_end, c.stopped_end, time.monotonic() + .08)
                 delegated_ends.append(end)
                 c.cleanup_end = c.stopped_end = end
-            return captured
+            with bounded(end, **options):
+                yield
         controller_log = c.base / 'controller.log'; controller_log.write_bytes(b'original controller bytes')
         nested_reads, later_io = [], []
         read = c.read
@@ -508,7 +515,8 @@ class Capture(Fixture):
         result = unittest.TestResult(); before = time.monotonic()
         # Keep both the actual parent collector and WitnessBoundary's live wrapper.
         # Only its nested raw read blocks; later original I/O is independently guarded.
-        with self.no_runtime(), patch.object(c, 'read', side_effect=nested_read), \
+        with self.no_runtime(), patch.object(c, 'bounded', side_effect=delegated_boundary), \
+                patch.object(c, 'read', side_effect=nested_read), \
                 patch.object(FeedbackBoundary, 'capture_materials', side_effect=original_material), \
                 patch.object(c, 'runtime_snapshot', side_effect=runtime), patch.object(Path, 'open', observed_open), \
                 patch.object(c, 'snapshot_witness', side_effect=prepared_snapshot), \

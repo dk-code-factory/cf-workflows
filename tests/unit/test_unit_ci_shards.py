@@ -124,12 +124,13 @@ class UnitCIShards(unittest.TestCase):
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         job = jobs['unit']
         self.assertEqual(job['strategy']['matrix'],
-                         {'python': '${{ fromJSON(inputs.pre_release == true && \'["3.11", "3.x"]\' || \'["3.11"]\') }}'})
+                         {'python': '${{ fromJSON(inputs.pre_release == true && \'["3.11", "3.x"]\' || \'["3.11"]\') }}',
+                          'shard': "${{ fromJSON(inputs.unsharded == true && '[0]' || '[0, 1]') }}"})
         self.assertIs(job['strategy']['fail-fast'], False)
         run = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
         self.assertIn('scripts/run_unit_tests.py', run)
         self.assertNotIn('--workers', run)
-        self.assertNotIn('--shard', run)
+        self.assertIn('--shard ${{ matrix.shard }} --shards ${{ inputs.unsharded == true && 1 || 2 }}', run)
         self.assertNotIn('run_test_pieces', run)
         self.assertNotIn('--engine', run)
         self.assertEqual(job['timeout-minutes'], 40)
@@ -137,8 +138,9 @@ class UnitCIShards(unittest.TestCase):
                               if step.get('name') == 'Unit tests'), 30)
         self.assertNotIn('continue-on-error', job)
         self.assertNotIn('acceptance', jobs)
+        self.assertEqual(jobs['unit_summary']['needs'], ['unit'])
         self.assertIn('Verify acceptance from the complete unit suite',
-                      [step.get('name') for step in job['steps']])
+                      [step.get('name') for step in jobs['unit_summary']['steps']])
 
     def test_runner_temp_is_only_used_in_the_shared_unit_step_environment(self):
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
@@ -197,7 +199,7 @@ class UnitCIShards(unittest.TestCase):
             root = Path(directory) / 'repo'
             (root / 'scripts').mkdir(parents=True)
             (root / 'tests/unit').mkdir(parents=True)
-            for name in ('run_unit_tests.py', 'test_suite.py'):
+            for name in ('run_unit_tests.py', 'test_suite.py', 'unit_capacity.py'):
                 shutil.copyfile(ROOT / 'scripts' / name, root / 'scripts' / name)
             shutil.copyfile(ROOT / 'tests/__init__.py', root / 'tests/__init__.py')
             for number in range(24):
@@ -205,24 +207,40 @@ class UnitCIShards(unittest.TestCase):
                     'import unittest\nclass Case(unittest.TestCase):\n def test_one(self): pass\n')
             environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
             environment.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1',
-                               RUNNER_TEMP=directory, PYTHONDONTWRITEBYTECODE='1')
+                               RUNNER_TEMP=directory, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(root))
             for args in [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
                 '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
                 subprocess.run(['git', '-C', str(root), *args], env=environment,
                                check=True, capture_output=True, timeout=5)
             job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit']
-            command = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
-            command = command.replace('python3', sys.executable)
-            shell = Path(directory) / 'step.sh'; shell.write_text(command)
-            completed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
-                cwd=root, env=environment, capture_output=True, timeout=15)
-            self.assertEqual(completed.returncode, 0, completed.stderr.decode())
-            report = json.loads((Path(directory) / 'unit-results/unit.json').read_text())
-            self.assertEqual(report['outcome'], 'passed')
-            self.assertEqual(report['python'], sys.version)
-            self.assertTrue(report['tests'])
-            self.assertEqual(report['commit'], subprocess.check_output(
-                ['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip())
+            template = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
+            commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+            expected = {'test_finite_' + str(n) + '.Case.test_one' for n in range(24)}
+            for shards in (1, 2):
+                union = set()
+                for shard in range(shards):
+                    area = Path(directory) / ('mode-' + str(shards) + '-shard-' + str(shard))
+                    area.mkdir()
+                    environment['RUNNER_TEMP'] = str(area)
+                    command = template.replace('python3', sys.executable).replace(
+                        '${{ matrix.shard }}', str(shard)).replace(
+                        '${{ inputs.unsharded == true && 1 || 2 }}', str(shards))
+                    shell = area / 'step.sh'; shell.write_text(command)
+                    completed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
+                        cwd=root, env=environment, capture_output=True, timeout=15)
+                    self.assertEqual(completed.returncode, 0, completed.stderr.decode())
+                    report = json.loads((area / 'unit-results/unit.json').read_text())
+                    self.assertEqual(report['outcome'], 'passed')
+                    self.assertEqual(report['python'], sys.version)
+                    self.assertEqual(report['commit'], commit)
+                    self.assertTrue(report['tests'])
+                    self.assertFalse(union.intersection(report['tests']))
+                    union.update(report['tests'])
+                    metrics = json.loads((area / 'unit-capacity.json').read_text())
+                    for key in ('commit', 'python', 'ci_run', 'ci_attempt'):
+                        self.assertEqual(metrics[key], report[key])
+                    self.assertEqual(metrics['exit_code'], 0)
+                self.assertEqual(union, expected)
             self.assertFalse((root / 'tests/unit-tests.json').exists())
             self.assertFalse((root / 'tests/pieces.json').exists())
             # A real failing selected test must reach the shell and retained report.
@@ -232,6 +250,6 @@ class UnitCIShards(unittest.TestCase):
             failed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=environment, capture_output=True, timeout=15)
             self.assertNotEqual(failed.returncode, 0)
-            raw = (Path(directory) / 'unit-results/unit.json').read_text()
+            raw = (area / 'unit-results/unit.json').read_text()
             self.assertEqual(json.loads(raw)['outcome'], 'failed')
             self.assertNotIn('private fixture assertion', raw)
