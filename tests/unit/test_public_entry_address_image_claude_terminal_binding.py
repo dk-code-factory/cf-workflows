@@ -22,7 +22,7 @@ from tests.public_entry_read_component import ReadCodexTerminal
 
 ROOT = Path(__file__).parents[2]
 MANIFEST = ROOT / 'tests/fixtures/public_entry_address_image_claude_terminal/manifest.json'
-MANIFEST_SHA256 = 'be0816d456975650a387352e8c6ff2ca65e9d7367f383f4a91641b0d1c17fd7e'
+MANIFEST_SHA256 = '48bc36274278fc99d3572e304b8caf012d1cc450428f6251c1b837e27cc27758'
 SOURCES = (
     'tests/public_entry_address_image_claude_terminal_component.py',
     'tests/public_entry_address_image_component.py',
