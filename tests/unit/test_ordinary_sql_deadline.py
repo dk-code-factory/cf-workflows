@@ -5,6 +5,7 @@ can reject late. No test here promotes that refusal to an all-SQL time bound.
 """
 import os
 from pathlib import Path
+import signal
 import sqlite3
 import sys
 import tempfile
@@ -196,13 +197,51 @@ class ScopedOriginalGitDeadline(unittest.TestCase):
                 self.assertEqual(app.git(root,'ignored',check=False),b'exact\x00stdout')
 
     def test_scoped_git_slow_descendant_is_killed(self):
+        self.slow_descendant()
+
+    def test_slow_descendant_fixture_accepts_startup_after_the_original_end(self):
+        deadline, entered, ready = self.slow_descendant(startup_delay=.3)
+        self.assertGreater(entered, deadline)
+        self.assertTrue(ready)
+
+    def test_slow_descendant_fixture_rejects_missing_readiness_after_cleanup(self):
+        began = time.monotonic()
+        with self.assertRaisesRegex(AssertionError, 'descendant fixture did not become ready'):
+            self.slow_descendant(publish_record=False)
+        self.assertLess(time.monotonic() - began, 1.5)
+
+    def slow_descendant(self, *, startup_delay=0, publish_record=True):
         with tempfile.TemporaryDirectory(prefix='ordinary-git-kill-') as temp:
             root=Path(temp);record=root/'child';late=root/'late';binary=root/'git'
             descendant='import time;from pathlib import Path;time.sleep(2);Path('+repr(str(late))+').touch()'
-            binary.write_text('#!'+sys.executable+'\nimport os,subprocess,sys,time\nfrom pathlib import Path\nchild=subprocess.Popen([sys.executable,"-c",'+repr(descendant)+'])\nPath('+repr(str(record))+').write_text(str(child.pid))\ntime.sleep(10)\n');binary.chmod(0o700)
+            publish = ('record=Path('+repr(str(record))+');temporary=record.with_suffix(".tmp");'
+                       'temporary.write_text(str(child.pid));temporary.replace(record)\n') if publish_record else ''
+            binary.write_text('#!'+sys.executable+'\nimport os,subprocess,sys,time\nfrom pathlib import Path\ntime.sleep('+repr(startup_delay)+')\nchild=subprocess.Popen([sys.executable,"-c",'+repr(descendant)+'])\n'+publish+'time.sleep(10)\n');binary.chmod(0o700)
             began=time.monotonic()
-            with self.assertRaises(TimeoutError),patch.dict(os.environ,PATH=str(root)),capture._read_deadline(began+.25):app.git(root,'ignored')
-            self.assertLess(time.monotonic()-began,1.5);self.assertTrue(record.exists());self.assertFalse(late.exists())
+            end = began + .25
+            observed = []
+            bounded_output = capture._bounded_output
+            def after_fixture_ready(child, data, limit, deadline, **kwargs):
+                # Readiness is fixture setup, not a physical 250ms-handler claim.
+                # Always run real cancellation with the unchanged absolute end,
+                # even if readiness fails or startup already used that allowance.
+                while not record.exists() and time.monotonic() < began + 1:
+                    time.sleep(.001)
+                observed.append((deadline, time.monotonic(), record.exists()))
+                return bounded_output(child, data, limit, deadline, **kwargs)
+            with self.assertRaises(TimeoutError), patch.dict(os.environ,PATH=str(root)), \
+                    patch.object(capture, '_bounded_output', side_effect=after_fixture_ready), \
+                    patch.object(capture.os, 'killpg', wraps=os.killpg) as killpg, \
+                    capture._read_deadline(end):
+                app.git(root,'ignored')
+            self.assertEqual(len(observed), 1)
+            self.assertEqual(observed[0][0], end)
+            self.assertEqual(killpg.call_count, 1)
+            self.assertEqual(killpg.call_args.args[1], signal.SIGKILL)
+            self.assertLess(time.monotonic()-began,1.5)
+            self.assertFalse(late.exists())
+            self.assertTrue(observed[0][2], 'descendant fixture did not become ready')
+            self.assertTrue(record.exists())
             status=Path('/proc')/record.read_text()/'stat'
             # SIGKILL delivery is asynchronous. Keep the original command end
             # and observe termination inside the existing total assertion bound.
@@ -214,3 +253,4 @@ class ScopedOriginalGitDeadline(unittest.TestCase):
                 self.assertGreater(remaining,0,'owned descendant did not exit: '+state)
                 time.sleep(min(.001,remaining))
             self.assertLess(time.monotonic()-began,1.5);self.assertFalse(late.exists())
+            return observed[0]

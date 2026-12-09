@@ -41,7 +41,7 @@ def cgroup_directories():
     return []
 
 
-def available_cpus():
+def cpu_capacity():
     count = os.cpu_count() or 1
     try:
         count = min(count, len(os.sched_getaffinity(0)))
@@ -52,10 +52,14 @@ def available_cpus():
         try:
             quota, period = map(int, values)
             if quota > 0 and period > 0:
-                count = min(count, max(1, quota // period))
+                count = min(count, quota / period)
         except ValueError:
             pass  # Unrestricted ("max") or unavailable cgroup quota.
-    return max(1, count)
+    return count
+
+
+def available_cpus():
+    return max(1, int(cpu_capacity()))
 
 
 def available_memory():
@@ -177,21 +181,7 @@ async def execute_parallel(suite, *, workers, temporary_parent, report=None, ver
     return 0 if successful else 1
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--shard', type=int, default=0)
-    parser.add_argument('--shards', type=int, default=1)
-    parser.add_argument('--workers', type=int,
-                        help='isolated processes, 1-8 (default: CPU/memory budget, capped at 8)')
-    parser.add_argument('--report', type=Path)
-    parser.add_argument('--list', action='store_true')
-    parser.add_argument('--test', action='append', help='optional module, class or method selector')
-    parser.add_argument('--failfast', action='store_true')
-    parser.add_argument('-v', '--verbose', action='store_true')
-    args = parser.parse_args(argv)
-    if args.workers is not None and not 1 <= args.workers <= MAX_WORKERS:
-        parser.error('--workers must be between 1 and 8')
-    workers = default_workers() if args.workers is None else args.workers
+def execute(args, workers, parser):
     with isolated_environment() as temporary_parent:
         suite = test_suite.discover(test_suite.ROOT / 'tests/unit', shard=args.shard, shards=args.shards)
         try:
@@ -209,6 +199,35 @@ def main(argv=None):
                 verbosity=2 if args.verbose else 1, failfast=args.failfast))
         return test_suite.execute(suite, report=args.report,
                                   verbosity=2 if args.verbose else 1, failfast=args.failfast)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--shard', type=int, default=0)
+    parser.add_argument('--shards', type=int, default=1)
+    parser.add_argument('--workers', type=int,
+                        help='isolated processes, 1-8 (default: CPU/memory budget, capped at 8)')
+    parser.add_argument('--report', type=Path)
+    parser.add_argument('--metrics', type=Path, help='separate Linux CPU, I/O and memory measurement')
+    parser.add_argument('--list', action='store_true')
+    parser.add_argument('--test', action='append', help='optional module, class or method selector')
+    parser.add_argument('--failfast', action='store_true')
+    parser.add_argument('-v', '--verbose', action='store_true')
+    args = parser.parse_args(argv)
+    if args.workers is not None and not 1 <= args.workers <= MAX_WORKERS:
+        parser.error('--workers must be between 1 and 8')
+    workers = default_workers() if args.workers is None else args.workers
+    if args.metrics:
+        if sys.platform != 'linux' or args.list:
+            parser.error('--metrics requires Linux test execution')
+        from scripts.unit_capacity import Measurement
+        with Measurement(args.metrics, workers=workers, cpu_limit=cpu_capacity(),
+                         memory_available=available_memory(),
+                         pressure_paths=[directory / 'io.pressure' for directory in cgroup_directories()]) as measured:
+            code = execute(args, workers, parser)
+            measured.exit_code = code
+            return code
+    return execute(args, workers, parser)
 
 
 if __name__ == '__main__':

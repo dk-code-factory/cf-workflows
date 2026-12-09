@@ -42,7 +42,7 @@ class CITestTiers(unittest.TestCase):
     def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
         concurrency = self.ci['concurrency']
         self.assertEqual(concurrency['group'],
-            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}')
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}')
         self.assertEqual(concurrency['cancel-in-progress'],
             "${{ github.event_name == 'pull_request' || "
             "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
@@ -106,6 +106,21 @@ class CITestTiers(unittest.TestCase):
         self.assertIn('--engine "$CF_INTEGRATION_CLI"', steps['External engine source compatibility']['run'])
         self.assertIn('--source "$CF_AGENT_WORKFLOW"', steps['External engine source compatibility']['run'])
         self.assertEqual(steps['Retain verified packages for release']['with']['name'], 'plugin-packages')
+
+    def test_capacity_comparison_is_an_explicit_full_suite_diagnostic(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            setting = self.events[event]['inputs']['benchmark_capacity']
+            self.assertEqual(setting['type'], 'boolean')
+            self.assertIs(setting['default'], False)
+        capacity = self.jobs['capacity']
+        self.assertEqual(capacity['if'], '${{ inputs.benchmark_capacity == true }}')
+        self.assertEqual(capacity['timeout-minutes'], 90)
+        command = next(step['run'] for step in capacity['steps'] if 'run' in step and 'unit_capacity.py' in step['run'])
+        self.assertNotIn('--test', command)
+        unit = self.jobs['unit']['steps']
+        self.assertTrue(any('--metrics "$RUNNER_TEMP/unit-capacity.json"' in step.get('run', '') for step in unit))
+        self.assertTrue(any(step.get('with', {}).get('name') == 'unit-capacity-py-${{ matrix.python }}'
+                            and step.get('if') == 'always()' for step in unit))
 
     def test_release_explicitly_requires_the_verified_package_gate(self):
         release = workflow('release.yml')['jobs']
