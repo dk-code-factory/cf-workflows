@@ -242,18 +242,33 @@ def _validate(record, root, scope, selected_contract, *, archive=False):
         from . import drafting
         adapter = 'draft-issue' if entry == 'dk-issue' else 'draft-commit-message'
         tasks = [adapter, {'stage': 'publication'}] if entry == 'dk-issue' else [adapter]
+        from . import repository_issue_inputs
+        issue_projection = (entry == 'dk-issue' and
+                            set(inputs['permissions']) == repository_issue_inputs.ACTIONS)
         admission.require(inputs['tasks'] == tasks and
             inputs['finalizers'] == inputs['reviewers'] == inputs['accounts'] == [] and
             inputs['adapters'] == {adapter: admission.check_adapter(adapter,
                 admission.BUNDLED_ADAPTERS[adapter], at)} and
-            all(type(v) is bool and not v for v in inputs['permissions'].values()) and
+            all(type(v) is bool and (issue_projection or not v)
+                for v in inputs['permissions'].values()) and
             inputs['turns'] == 8 and inputs['resources'] == [],
-            at, 'repository drafting input projection differs from its read-only preset')
+            at, 'repository drafting input projection differs from its fixed preset')
         settings = inputs['settings']
         admission.require(set(settings) <= {'drafting'} and type(settings.get('drafting', {})) is dict and
             set(settings.get('drafting', {})) <= {entry}, at, 'repository drafting settings scope differs')
-        checked = drafting.check_options(entry, settings.get('drafting', {}).get(entry, {}))
-        if entry == 'dk-issue':
+        options = settings.get('drafting', {}).get(entry, {})
+        if issue_projection:
+            # Only the issue family's captured projection carries own actions
+            # and metadata. The retained pure evidence below seals these exact
+            # inputs; the outer request binding retains original caller grants.
+            admission.require(type(options) is dict, at, 'repository issue settings must be an object')
+            supplied = {key: options[key] for key in ('metadata', 'issue') if key in options}
+            supplied['options'] = {key: value for key, value in options.items()
+                                   if key not in ('metadata', 'issue')}
+            repository_issue_inputs.entry_inputs(supplied)
+        else:
+            checked = drafting.check_options(entry, options)
+        if entry == 'dk-issue' and not issue_projection:
             admission.require(not any(checked[key]['value'] for key in ('labels', 'assignees')), at,
                               'repository issue metadata is not admitted')
     admission.require(isinstance(inputs['request'], str) and

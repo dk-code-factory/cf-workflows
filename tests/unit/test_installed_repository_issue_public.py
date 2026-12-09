@@ -1,12 +1,13 @@
-"""Genuine public admission/capture; SCRIPTED pure engine ports never execute."""
+"""Genuine public capture/reservation; engine and reader delivery are SCRIPTED."""
 import copy
 import json
+import time
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
 from test_installed_main_adapter import MainCase, MainEngine
-from cf_workflows import admission, dk_pr_fix, drafting, installed_dispatch, installed_plans, package
+from cf_workflows import admission, derived_package, dk_pr_fix, drafting, installed_dispatch, installed_plans, installed_recovery, package
 from cf_workflows import installed_drafting, installed_repository_issue as public
 from test_repository_issue_subject import GRANT
 
@@ -89,7 +90,7 @@ class InstalledRepositoryIssuePublic(MainCase):
         self.assertEqual(prepared['inputs']['tasks'], ['draft-issue', {'stage': 'publication'}])
         self.assertEqual(self.engine.calls['start'], 0)
 
-    def test_disabled_grant_foreign_fields_and_changed_enclosing_request_refuse(self):
+    def test_disabled_grant_and_foreign_fields_or_actions_refuse(self):
         original = copy.deepcopy(self.context)
         for change in ('disabled', 'foreign-field', 'foreign-action'):
             self.context = copy.deepcopy(original)
@@ -105,6 +106,122 @@ class InstalledRepositoryIssuePublic(MainCase):
                 result = installed_dispatch.dispatch(self.context, self.engine)
                 self.assertIn(result['status'], ('blocked', 'rejected'), result)
                 self.assertEqual(self.engine.calls['pure'], before)
+
+    def test_direct_arguments_bind_original_request_grants_metadata_and_configuration(self):
+        values = self.context['request']['inputs']
+        port = public.Transport(self.context, self.engine,
+            roots={'repository': self.repo, dk_pr_fix.INSTALL_ROOT: self.install}, install=self.install)
+        arguments = {'request': self.request, 'configuration': None, 'deployment': self.deployment,
+            'repository': self.repo, 'transport': port, 'install': self.install,
+            'invocation': values['invocation'], 'options': values['entry_inputs']['options'],
+            'metadata': values['entry_inputs']['metadata']}
+        stop = BaseException('valid arguments reached original preflight')
+        with patch.object(dk_pr_fix, 'verify_preflight_installation', side_effect=stop) as preflight:
+            with self.assertRaises(BaseException) as reached:
+                public.installed(**arguments)
+            self.assertIs(reached.exception, stop)
+            preflight.reset_mock()
+            changes = [{'request': {**self.request, 'instructions': 'Different original request.'}},
+                {'request': {**self.request, 'authorizations': {}}},
+                {'configuration': {}}, {'deployment': {**self.deployment, 'extra': True}},
+                {'invocation': {'permissions': {'create_issue': False}}},
+                {'options': {'labels': ['different']}}, {'metadata': {'assignees': ['other']}},
+                {'issue': 9}]
+            for change in changes:
+                with self.subTest(change=change):
+                    refused = public.installed(**{**arguments, **change})
+                    self.assertEqual(refused['preflight'], 'rejected', refused)
+                    self.assertEqual(refused['error']['path'], 'enclosing_request')
+            preflight.assert_not_called()
+            require = admission.require
+            def bypass_capture(condition, path, message):
+                return require(True if path == 'enclosing_request' else condition, path, message)
+            with patch.object(admission, 'require', side_effect=bypass_capture):
+                with self.assertRaises(BaseException) as bypassed:
+                    public.installed(**{**arguments, **changes[0]})
+                self.assertIs(bypassed.exception, stop)
+
+    def test_provider_capture_runs_reserves_and_reads_retained_completion_without_restart(self):
+        class Engine(IssueEngine):
+            inspect_workflow = MainEngine.inspect_workflow
+            start_workflow = MainEngine.start_workflow
+            def projection(self, workflow):
+                value = MainEngine.projection(self, workflow)
+                value['provenance']['skill'] = 'dk-issue'
+                return value
+        self.engine = Engine(self)
+        self.retained = self.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(self.context['scope'])
+        self.context.update(package_digest=self.context['scope']['original_digest'],
+                            host_digest=self.context['scope']['host_digest'])
+        self.context['request']['inputs']['phase'] = 'run'
+        self.context['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
+            'end_ns': time.clock_gettime_ns(time.CLOCK_MONOTONIC) + 30_000_000_000,
+            'scope': copy.deepcopy(self.context['scope'])}
+        target = public.inputs.staged_request(self.request)
+        proof = {'version': 1, 'kind': 'repository-issue-public-proof-v1',
+            'plan': 'artifacts/' + 'a' * 64 + '.json', 'completion_operation': 'b' * 64,
+            'plan_fingerprint': 'c' * 64, 'logical_run': self.request['logical_run'],
+            'target_digest': admission.digest({'version': 1, 'kind': 'repository_issue',
+                'entry': 'dk-issue', 'repository': target['repository'], 'request': target,
+                'request_digest': admission.digest(target)}), 'input_digest': 'e' * 64,
+            'reports': ['artifacts/' + 'f' * 64 + '.json'], 'publications': []}
+        wire = {'complete': True, 'ready': False, 'clean_review': False, 'provisional': False,
+            'local_draft': {'title': 'SCRIPTED reader result'}, 'repository': target['repository'],
+            'logical_run': proof['logical_run'], 'plan': proof['plan'], 'reports': proof['reports'],
+            'proof': proof, 'publications': [], 'remote_observation': 'retained-original-completion'}
+        self.engine.outputs = {'complete': True, 'ready': False, 'provisional': False,
+                               'repository_drafting': proof}
+        seen = []
+        def reader(argv, payload, **options):
+            workflow = self.engine.started[0]
+            self.assertEqual(argv[-1], str(Path(workflow['intent']['derived_root']) /
+                                          'workflows/helpers/repository_issue_read.py'))
+            self.assertEqual(admission.load_json(payload), {'version': 1,
+                'kind': 'repository-issue-reader-v1', 'request': workflow['intent']['inputs']['request'],
+                'proof': proof})
+            self.assertEqual(options['end_ns'], self.context['caller_deadline']['end_ns'])
+            seen.append(True)
+            return admission.canonical({'version': 1, 'kind': 'repository-issue-reader-v1',
+                                        'result': wire, 'landlock_abi': 3})
+        # Only the child delivery is SCRIPTED; current_issue and reservation,
+        # package/config/request/proof/receipt checks execute unchanged.
+        with patch.object(public, '_reader_process', side_effect=reader):
+            first = self.dispatch()
+            self.assertEqual(first['status'], 'complete', first)
+            self.assertEqual(first['local_draft'], wire['local_draft'])
+            saved_path = self.saved_path()
+            original = saved_path.read_bytes()
+            saved = derived_package.read(saved_path)
+            self.assertTrue(saved['attempted'])
+            projected = saved['workflow']['intent']['inputs']
+            self.assertEqual(projected['permissions'], {'create_issue': True, 'edit_issue': False})
+            self.assertEqual(projected['settings']['drafting']['dk-issue'],
+                {'labels': ['bug'], 'metadata': {'assignees': ['alice']}})
+            self.assertEqual(self.dispatch(), first)
+            self.assertEqual(self.engine.calls['start'], 1)
+            self.assertEqual(len(seen), 2)
+            captured = copy.deepcopy(self.context)
+            for field, value in [('request', {**self.request, 'authorizations': {}}),
+                                 ('entry_inputs', {'metadata': {'assignees': ['other']}})]:
+                self.context = copy.deepcopy(captured)
+                self.context['request']['inputs'][field] = value
+                with self.subTest(field=field):
+                    self.refused(self.dispatch())
+            self.context = captured
+            for injury in ('permission', 'metadata', 'request'):
+                changed = copy.deepcopy(saved)
+                inputs = changed['workflow']['intent']['inputs']
+                if injury == 'permission': inputs['permissions']['edit_pr'] = True
+                elif injury == 'metadata': inputs['settings']['drafting']['dk-issue']['metadata']['milestone'] = 7
+                else: inputs['request'] = 'requests/' + '0' * 64 + '.json'
+                derived_package.write(saved_path, changed)
+                try:
+                    with self.subTest(injury=injury): self.refused(self.dispatch())
+                finally: saved_path.write_bytes(original)
+            self.assertEqual(self.engine.calls['start'], 1)
+            self.assertEqual(len(seen), 2)
+            self.assertEqual(self.dispatch(), first)
+            self.assertEqual(len(seen), 3)
 
     def test_output_routing_keeps_old_proof_reader_and_requires_closed_new_completion(self):
         transport = object.__new__(public.Transport)

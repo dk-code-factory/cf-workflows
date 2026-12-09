@@ -222,8 +222,8 @@
       "size": 6255
     },
     "cf_workflows/installed_workflow_state.py": {
-      "sha256": "cb96c1a23ac894fc554910d6a1cc8ae50379f9dde4727c651b0380cc6ddeadf5",
-      "size": 21016
+      "sha256": "4c4f6b048acbbc9efcfbea920993330fe74cd23a50623297b87a042d46a3fe16",
+      "size": 21983
     },
     "cf_workflows/installed_workflows.py": {
       "sha256": "8bdc558b1e3d61b455582927985980a5dac1c84910c7fe43ec918bca830ed652",

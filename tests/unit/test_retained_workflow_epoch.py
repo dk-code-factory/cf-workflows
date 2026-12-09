@@ -58,6 +58,8 @@ class RetainedEpoch(unittest.TestCase):
             b'    if installed_current_selected_workflow.applicable(context):\n'
             b'        return installed_current_selected_workflow.dispatch(context, engine, retained_root=retained_root)\n')
         current = path.read_bytes()
+        from installed_repository_issue_inverse import restore_current
+        current = restore_current('cf_workflows/installed_workflows.py', current)
         self.assertEqual(current.count(factory), 1)
         raw = current.replace(factory, b'', 1)
         self.assertEqual(hashlib.sha256(raw).hexdigest(),

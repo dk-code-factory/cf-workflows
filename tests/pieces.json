@@ -16731,7 +16731,7 @@
       "id": "installed-repository-issue-public-disabled-grant-foreign-fields-and-changed-enclosing-request-refuse",
       "tier": "unit",
       "selectors": [
-        "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_disabled_grant_foreign_fields_and_changed_enclosing_request_refuse"
+        "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_disabled_grant_and_foreign_fields_or_actions_refuse"
       ],
       "timeout_seconds": 15,
       "requires_engine": false
@@ -16741,6 +16741,24 @@
       "tier": "unit",
       "selectors": [
         "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_output_routing_keeps_old_proof_reader_and_requires_closed_new_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-repository-issue-public-direct-arguments-bind-original-request-grants-metadata-and-configuration",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_direct_arguments_bind_original_request_grants_metadata_and_configuration"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "installed-repository-issue-public-provider-capture-runs-reserves-and-reads-retained-completion-without-restart",
+      "tier": "unit",
+      "selectors": [
+        "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_provider_capture_runs_reserves_and_reads_retained_completion_without_restart"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

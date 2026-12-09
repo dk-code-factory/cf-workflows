@@ -8,10 +8,10 @@
   "execute_helpers": 16,
   "files": {
     "tests/ci_grant_witness.py": "596daf10851fa04abdfe56f0971179f0422d0e5d32b7af03982ce8ded2d68575",
-    "tests/fixtures/f03f_feedback_read/manifest.json": "646b5f8a80bbaa64ab9569bd47d39297d7817ff3ecf476d6a0791cb81a970360",
-    "tests/fixtures/public_entry_address/manifest.json": "34306fa16b977343bd1e9626767cb6afd52ccedfafa05513856ce8977a1da0d9",
+    "tests/fixtures/f03f_feedback_read/manifest.json": "2de3191399555eb2620f7737a396386e0c3810cd6e4689ce03e06c197c65a905",
+    "tests/fixtures/public_entry_address/manifest.json": "6a27ce4f44c2697af619e6d650b61ea21d9ec875fe8c3491fa53617b40fa2b76",
     "tests/fixtures/public_entry_address_image/manifest.json": "5b52be1b6e929b4ff6a656378cdce539fe1a84295ce34fd69d3bed0660527b7e",
-    "tests/fixtures/public_entry_read/manifest.json": "15c43623e6c9e1cd7187c0f31d6e96a978134910948b55a76d113858c2635f23",
+    "tests/fixtures/public_entry_read/manifest.json": "81a0fce92e2b7e49ac4817127ff8e9180353874a0048caa211eefa3e9777d84a",
     "tests/installed_feedback_component.py": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
     "tests/installed_feedback_evidence.py": "8307b1e4f27d2f549d22af19dfc797c251f6a0354d5a819b5fb42f4198e6c633",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",
@@ -30,7 +30,7 @@
   "kind": "generated-claude-original-address-terminal",
   "live_claude_sdk": null,
   "native_sessions": 3,
-  "original_contract_sha256": "0547fb1e179339d4a74b7970bff86759c12c5e45a31245ec1655abac67898841",
+  "original_contract_sha256": "8e9d0f6f13a69f717be673202dbdebf00a1c263b67ac586e517df73420560e2c",
   "provider": "SCRIPTED Codex MODEL; real engine native sessions",
   "schema_version": 1,
   "skills": [
