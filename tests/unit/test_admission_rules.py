@@ -396,15 +396,41 @@ class JSONRules(unittest.TestCase):
             for opening, closing in (('[', ']'), ('{"x":', '}')):
                 for depth in (1, 32):
                     raw = opening * depth + '0' + closing * depth
-                    self.assertEqual(admission.load_json(raw), json.loads(raw))
-                with self.assertRaisesRegex(admission.AdmissionError, 'depth'):
-                    admission.load_json(opening * 33 + '0' + closing * 33)
+                    for encoded in (raw, raw.encode('utf-16'), raw.encode('utf-32')):
+                        self.assertEqual(admission.load_json(encoded), json.loads(raw))
+                raw = opening * 33 + '0' + closing * 33
+                for encoded in (raw, raw.encode('utf-16'), raw.encode('utf-32')):
+                    with self.assertRaisesRegex(admission.AdmissionError, 'depth'):
+                        admission.load_json(encoded)
         with patch.object(admission, 'sys', SimpleNamespace(getrecursionlimit=lambda: 1)):
             for value in ([], {}, [0] * 4096, '[' * 4096 + r'\"{}\\'):
                 self.assertEqual(admission.load_json(json.dumps(value)), value)
             for raw in ('[[]]', '{"x":{}}'):
                 with self.assertRaisesRegex(admission.AdmissionError, 'depth'):
                     admission.load_json(raw)
+
+    def test_json_depth_uses_decoded_value_for_subclasses_and_mutable_input(self):
+        deep = '[' * 33 + '0' + ']' * 33
+        class MiscountingText(str):
+            def count(self, *args):
+                return 0
+        class DecodingBytes(bytes):
+            def decode(self, *args, **kwargs):
+                return deep
+        with patch.object(admission, 'sys', SimpleNamespace(getrecursionlimit=lambda: 32)):
+            for raw in (MiscountingText(deep), DecodingBytes(b'0')):
+                with self.assertRaisesRegex(admission.AdmissionError, 'depth'):
+                    admission.load_json(raw)
+            raw = bytearray(deep.encode())
+            decode = json.loads
+            def decode_then_mutate(*args, **kwargs):
+                value = decode(*args, **kwargs)
+                raw[:] = b'0'  # Change the caller's input after the decoder's snapshot.
+                return value
+            with patch.object(admission.json, 'loads', side_effect=decode_then_mutate):
+                with self.assertRaisesRegex(admission.AdmissionError, 'depth'):
+                    admission.load_json(raw)
+            self.assertEqual(raw, b'0')
 
     def test_json_encodings_malformed_inputs_and_byte_bound_remain_strict(self):
         value = {'text': 'é [ ] { } " \\', 'nested': [{'id': 9007199254740993}]}
