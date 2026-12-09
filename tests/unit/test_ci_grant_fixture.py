@@ -132,6 +132,8 @@ class Fixture(unittest.TestCase):
 
 class ClosedProtocol(Fixture):
     def original_source(self, name, raw, expected):
+        from repository_issue_original_inverse import original
+        raw = original(self, name, raw)
         # Keep the frozen pre-native-accept checksum. Only the separately
         # qualified, exact dispatch addition can be removed for comparison.
         if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':

@@ -347,6 +347,8 @@ class SourceInverse(unittest.TestCase):
         for name, row in expected['files'].items():
             raw = (prefix / name).read_bytes()
             if name == 'app.py':
+                from repository_issue_original_inverse import original
+                raw = original(self, 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py', raw)
                 native_bytes = (root / 'tests/fixtures/selected_current_applied_inverse.json').read_bytes()
                 self.assertEqual(hashlib.sha256(native_bytes).hexdigest(), '69cfaff074e64a3823f5b3bcf24dd7fbe7c17db0771c856d66f7607ca6c01e28')
                 native = json.loads(native_bytes)

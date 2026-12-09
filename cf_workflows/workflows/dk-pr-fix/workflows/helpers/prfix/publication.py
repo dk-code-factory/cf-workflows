@@ -1741,5 +1741,9 @@ class Publication:
             # Missing and ambiguous creations remain unknown.
         proof = {"intent": saved["fingerprint"], "observation": digest(result), "kind": kind}
         if found:
+            if self.plan.get('target', {}).get('kind') == 'repository_issue':
+                from .repository_issue_effect import data
+                result['repository_issue'] = data(self.plan, saved, issue)
+                proof['observation'] = digest(result)
             return {"outcome": "completed", "proof": proof, "result": self._receipt(saved, result)}
         return {"outcome": "unknown", "proof": proof}

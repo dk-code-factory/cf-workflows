@@ -16350,6 +16350,195 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-subject-original-compiler-binds-metadata-and-actual-sql-before-any-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_original_compiler_binds_metadata_and_actual_sql_before_any_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-missing-grant-remains-a-private-draft-even-with-enabled-permission",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_missing_grant_remains_a_private_draft_even_with_enabled_permission"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-disabled-permission-and-foreign-grants-refuse-before-provider-reads",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_disabled_permission_and_foreign_grants_refuse_before_provider_reads"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-old-readonly-family-still-refuses-new-subject-and-metadata",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_old_readonly_family_still_refuses_new_subject_and_metadata"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-subject-preserves-full-request-and-controls-and-rejects-substitution",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_subject_preserves_full_request_and_controls_and_rejects_substitution"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-existing-owner-cannot-be-rebound-to-another-request-or-grant",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_existing_owner_cannot_be_rebound_to_another_request_or_grant"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-source-provider-drift-cannot-validate-a-retained-plan",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_source_provider_drift_cannot_validate_a_retained_plan"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-subject-other-presets-extra-controls-and-changed-definitions-are-not-admitted",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_subject.RepositoryIssueSubject.test_other_presets_extra_controls_and_changed_definitions_are_not_admitted"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-create-uses-actual-native-and-independent-audience-then-original-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_create_uses_actual_native_and_independent_audience_then_original_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-lost-create-response-reconciles-original-effect-without-a-second-write",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_lost_create_response_reconciles_original_effect_without_a_second_write"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-update-retains-raw-before-after-and-maps-only-written-semantics",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_update_retains_raw_before_after_and_maps_only_written_semantics"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-fresh-full-afterimage-drift-refuses-completion-without-resending",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_fresh_full_afterimage_drift_refuses_completion_without_resending"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-no-grant-is-private-and-old-readonly-validator-stays-strict",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_no_grant_is_private_and_old_readonly_validator_stays_strict"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-unknown-untouched-semantic-field-is-not-ignored-by-owned-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_unknown_untouched_semantic_field_is_not_ignored_by_owned_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-pending-absence-never-resends-or-completes-a-new-issue",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_pending_absence_never_resends_or_completes_a_new_issue"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-producer-cannot-act-as-its-independent-publication-audience",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_producer_cannot_act_as_its_independent_publication_audience"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-malformed-retained-effect-image-refuses-original-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_malformed_retained_effect_image_refuses_original_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-original-actor-and-issue-state-remain-fresh-leases-after-publication",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_original_actor_and_issue_state_remain_fresh_leases_after_publication"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-original-preparation-protocol-keeps-complete-request-and-same-caller-end",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_original_preparation_protocol_keeps_complete_request_and_same_caller_end"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-restored-original-state-rechecks-completion-without-a-new-native-or-write",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_restored_original_state_rechecks_completion_without_a_new_native_or_write"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-backend-historical-source-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_backend_composition_preserves_main_guards_and_exact_older_targets"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [

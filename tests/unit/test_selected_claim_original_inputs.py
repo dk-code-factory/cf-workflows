@@ -247,6 +247,8 @@ class SourcePins(unittest.TestCase):
         import hashlib
         for name, expected in ORIGINAL_SOURCES.items():
             raw = (Path(__file__).parents[2]/name).read_bytes()
+            from repository_issue_original_inverse import original
+            raw = original(self, name, raw)
             if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
                 from selected_current_action_inverse import restore
                 raw = restore(name, raw)

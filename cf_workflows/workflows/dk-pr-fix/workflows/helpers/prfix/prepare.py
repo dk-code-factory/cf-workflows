@@ -347,21 +347,27 @@ def _validate_commit_identity(root):
 
 
 def prepare(root, request, controls, execution_fingerprint, provider=None, definitions=None, *, issue_subject=None,
-            drafting_subject=None, controlled_source=None):
+            drafting_subject=None, controlled_source=None, repository_issue_subject=None):
     if controlled_source is not None:
         from .retained_source import ControlledSourceContext
         if type(controlled_source) is not ControlledSourceContext:
             raise ValueError('controlled preparation requires authenticated retained source')
     root = Path(root).resolve(strict=True)
-    if issue_subject is not None and drafting_subject is not None:
+    if sum(value is not None for value in (issue_subject, drafting_subject, repository_issue_subject)) > 1:
         raise ValueError("private preparation subjects are mutually exclusive")
     allowed = {"pr", "logical_run", "instructions", "authorizations", "maintain_other", "continuations"}
-    if issue_subject is None and drafting_subject is None:
+    if issue_subject is None and drafting_subject is None and repository_issue_subject is None:
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError("request supports PR identity, instructions, logical_run, authorizations and continuations only; move orchestration to YAML inputs")
         from .core import continuations
         grants = continuations(request.get("continuations", []))
         pr = identity(request["pr"])
+    elif repository_issue_subject is not None:
+        from . import repository_issue as remote_issue
+        if provider is None or definitions is not None:
+            raise ValueError('repository issue subject requires its source-owned provider and fixed definitions')
+        remote_issue.validate_subject(root, provider, request, controls, execution_fingerprint, repository_issue_subject)
+        grants, pr = [], None
     elif drafting_subject is not None:
         from . import repository_drafting as local
         local.validate_subject(root, request, controls, execution_fingerprint, drafting_subject)
@@ -491,6 +497,8 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     logical_run = request.get("logical_run", "drafting_" + digest([drafting_subject["target"], execution_fingerprint])[:64]
                               if drafting_subject is not None else "pr_" + digest(pr)[:32] if issue_subject is None
                               else "issue_" + digest(issue_subject)[:64])
+    if repository_issue_subject is not None:
+        logical_run = remote_issue.logical_run(repository_issue_subject['target'], execution_fingerprint)
     # Presence only: defaults keep their original state/validation ordering.
     # Controlled calls use the SAME task compiler below before any Ledger open.
     def controlled_presence(value, depth=0):
@@ -501,7 +509,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
                 'reviewers' in value and controlled_presence(value['reviewers'], depth + 1))
         return isinstance(value, list) and any(controlled_presence(item, depth + 1) for item in value)
     controlled = any(controlled_presence(options.get(key, [])) for key in ('tasks', 'finalizers', 'reviewers'))
-    if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None and not controlled:
+    if assignment_contract == "legacy" and issue_subject is None and drafting_subject is None and repository_issue_subject is None and not controlled:
         state_directory(root, create=True)
         ledger = Ledger(root, logical_run, pr["url"])
         ledger.close()
@@ -631,7 +639,7 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
                 stage["decisions"] = reconciled[0]
             stages.append(stage)
 
-    if controlled and assignment_contract == "legacy" and issue_subject is None and drafting_subject is None:
+    if controlled and assignment_contract == "legacy" and issue_subject is None and drafting_subject is None and repository_issue_subject is None:
         state_directory(root, create=True)
         ledger = Ledger(root, logical_run, pr["url"])
         ledger.close()
@@ -785,6 +793,10 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
                     issue_subject=issue_subject)
     if drafting_subject is not None:
         plan["target"] = drafting_subject["target"]
+    if repository_issue_subject is not None:
+        plan['target'] = repository_issue_subject['target']
+        host, owner, name = plan['target']['repository'].split('/')
+        plan['repository'] = dict(host=host, owner=owner, name=name)
     if "assignment_contract" in controls:
         plan["assignment_contract"] = assignment_contract
     if assignment_contract == CONTRACT:
@@ -821,7 +833,9 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
     if any(task["writes"] for task in tasks):
         _validate_commit_identity(root)
     from .capture import GitHub, capture
-    if drafting_subject is not None:
+    if repository_issue_subject is not None:
+        plan['snapshot'] = remote_issue.capture(root, provider, {**plan, '_resources': controls.get('resources', [])})
+    elif drafting_subject is not None:
         plan["snapshot"] = local.capture(root, {**plan, "_resources": controls.get("resources", [])})
     elif issue_subject is None:
         provider = provider or GitHub(root)
@@ -837,13 +851,18 @@ def prepare(root, request, controls, execution_fingerprint, provider=None, defin
         issue.validate_plan(root, plan, execution_fingerprint)
     if drafting_subject is not None:
         local.validate_plan(root, plan, execution_fingerprint)
+    if repository_issue_subject is not None:
+        remote_issue.validate_plan(root, provider, plan, execution_fingerprint)
+        state_directory(root, create=True)
     plan_reference = artifact(root, plan)
-    if issue_subject is not None or drafting_subject is not None:
+    if issue_subject is not None or drafting_subject is not None or repository_issue_subject is not None:
         from .core import ledger_path
         directory = state_directory(root, create=True)
         existed = os.path.lexists(ledger_path(directory, logical_run))
-        with Ledger(root, logical_run, None, journal_mode="DELETE" if drafting_subject is not None else "WAL") as ledger:
-            if drafting_subject is not None:
+        with Ledger(root, logical_run, None, journal_mode="DELETE" if drafting_subject is not None or repository_issue_subject is not None else "WAL") as ledger:
+            if repository_issue_subject is not None:
+                remote_issue.bind(ledger, plan, plan_reference, existed=existed)
+            elif drafting_subject is not None:
                 local.bind(ledger, plan, plan_reference, existed=existed)
             else:
                 issue.bind(ledger, plan, plan_reference, existed=existed)

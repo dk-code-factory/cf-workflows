@@ -10,7 +10,7 @@ from tests.installed_feedback_component import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'tests/fixtures/public_read_current/manifest.json'
-MANIFEST_SHA256 = '6a1b5f531d8b210f40c4629bb8f4303ee45a371b66b4f226e7a862a42f763de3'
+MANIFEST_SHA256 = 'bd03e1d67526ce0cbecd7f399bae7132a393faeb73440641856f6679cf815454'
 RUNTIME = 'codex-app-server@0.173.0'
 BOUNDS = {'work_seconds': 45, 'foreground_seconds': 30, 'cleanup_seconds': 15, 'piece_seconds': 60}
 
