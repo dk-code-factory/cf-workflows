@@ -10,7 +10,8 @@ CORE_ORIGINAL_SHA256 = 'a3b90108d5031d6138325bc035028627ed14e716ce9f0ec7057710ca
 
 
 def restore(raw):
-    return _restore(raw, FIXTURE, ORIGINAL_SHA256)
+    from repository_issue_original_inverse import restore_admission
+    return _restore(restore_admission(raw), FIXTURE, ORIGINAL_SHA256)
 
 
 def restore_core(raw):
