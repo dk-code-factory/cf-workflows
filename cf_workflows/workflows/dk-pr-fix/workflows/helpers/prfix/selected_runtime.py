@@ -217,9 +217,14 @@ def _inspect_mounted(port, context, plan, task, assignment, call, inputs):
     """Current strict controls at the existing mounted-v2 context end only."""
     from . import selected_mounted_inputs as source
     source._family(context)
+    from . import selected_current_action
+    current_read = (source._family(context) is source._CURRENT and
+                    type(port) is selected_current_action.ClaimReadPort)
+    if current_read:
+        selected_current_action.current_claim_port(port)
     rc._require(context.port is port and
-                type(port) is rc.RuntimeComponentPort and port._phase == "execute" and
-                port._operation == "claim" and port._caller_end_ns == context.caller_end_ns and
+                (current_read or type(port) is rc.RuntimeComponentPort and port._phase == "execute" and
+                port._operation == "claim") and port._caller_end_ns == context.caller_end_ns and
                 rc.time.monotonic() < context.deadline)
     files = {p: (m, b) for p, m, b in context.files}
     contract, selected = selected_source.validate(files)
