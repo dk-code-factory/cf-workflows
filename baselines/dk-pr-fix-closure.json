@@ -945,6 +945,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_capture.py",
       "reason": "Capture repository-only issue inputs without fabricating a pull request identity."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_checkpoint.py",
+      "reason": "Revalidate selected checklist checkpoints against their original accepted session."
     }
   ],
   "corrections": [
