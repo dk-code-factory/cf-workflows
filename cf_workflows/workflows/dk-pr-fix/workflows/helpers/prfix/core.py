@@ -237,7 +237,7 @@ def _schema_version(db):
     row = db.execute("SELECT user_version, "
         "(SELECT count(*) FROM main.sqlite_master WHERE type='table') "
         "FROM temp.pragma_user_version() WHERE NOT EXISTS "
-        "(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version')").fetchone()
+        "(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version' COLLATE NOCASE)").fetchone()
     if row is None:
         raise ValueError("ledger schema metadata source is shadowed")
     version, tables = row

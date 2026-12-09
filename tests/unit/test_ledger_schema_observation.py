@@ -127,15 +127,19 @@ class LedgerSchemaObservation(unittest.TestCase):
                 core._schema_version(db)
 
     def test_temporary_virtual_table_cannot_spoof_the_metadata_source(self):
-        with closing(sqlite3.connect(':memory:', isolation_level=None)) as db:
-            modules = {row[0] for row in db.execute('SELECT name FROM pragma_module_list()')}
-            if 'fts5' not in modules:
-                self.skipTest('SQLite FTS5 unavailable for temporary virtual-table injury')
-            db.execute('CREATE TABLE foreign_table(value)')
-            db.execute('CREATE VIRTUAL TABLE temp.pragma_user_version USING fts5(user_version)')
-            db.execute('INSERT INTO temp.pragma_user_version VALUES(?)', (core.SCHEMA_VERSION,))
-            with self.assertRaisesRegex(ValueError, 'metadata source is shadowed'):
-                core._schema_version(db)
+        for name in ('pragma_user_version', 'PRAGMA_USER_VERSION', 'PrAgMa_UsEr_VeRsIoN'):
+            with self.subTest(name=name), closing(sqlite3.connect(':memory:', isolation_level=None)) as db:
+                modules = {row[0] for row in db.execute('SELECT name FROM pragma_module_list()')}
+                if 'fts5' not in modules:
+                    self.skipTest('SQLite FTS5 unavailable for temporary virtual-table injury')
+                db.execute('CREATE TABLE foreign_table(value)')
+                db.execute('CREATE VIRTUAL TABLE temp.' + name + ' USING fts5(user_version)')
+                db.execute('INSERT INTO temp.' + name + ' VALUES(?)', (core.SCHEMA_VERSION,))
+                for version in (0, 1, core.SCHEMA_VERSION, core.SCHEMA_VERSION + 1):
+                    db.execute('PRAGMA main.user_version=' + str(version))
+                    with self.subTest(version=version), \
+                            self.assertRaisesRegex(ValueError, 'metadata source is shadowed'):
+                        core._schema_version(db)
 
     def test_schema_factor_preserves_complete_prior_and_depth_inverse_targets(self):
         import hashlib

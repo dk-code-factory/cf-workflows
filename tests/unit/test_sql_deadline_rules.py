@@ -159,5 +159,5 @@ class SQLDeadlineRules(unittest.TestCase):
             self.assertEqual(db.execute.call_args.args, ("SELECT user_version, "
                 "(SELECT count(*) FROM main.sqlite_master WHERE type='table') "
                 "FROM temp.pragma_user_version() WHERE NOT EXISTS "
-                "(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version')",))
+                "(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version' COLLATE NOCASE)",))
             self.assertEqual(db.execute.call_count, 1)
