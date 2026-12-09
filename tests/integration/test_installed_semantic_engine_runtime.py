@@ -37,7 +37,8 @@ class InstalledSemanticEngine(session_fixture.InstalledSessionEngine):
 
     def workspace(self, host):
         workspace = super().workspace(host)
-        (workspace / 'bridge/bridge.mjs').write_text(SEMANTIC_BRIDGE)
+        self.assertEqual(SEMANTIC_BRIDGE.count('0.3.332'), 2)
+        (workspace / 'bridge/bridge.mjs').write_text(SEMANTIC_BRIDGE.replace('0.3.332', '0.3.334'))
         return workspace
 
     def request(self):

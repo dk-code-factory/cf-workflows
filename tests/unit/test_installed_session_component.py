@@ -39,7 +39,9 @@ listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 listener.bind(path)
 listener.listen(1)
 listener.settimeout(10)
-address.write_text(path)
+pending = address.with_name(address.name + '.pending')
+pending.write_text(path)
+pending.replace(address)
 try:
     connection, _ = listener.accept()
     with connection:

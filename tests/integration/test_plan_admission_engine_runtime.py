@@ -15,13 +15,14 @@ from cf_workflows import dk_pr_fix
 from scripts import check_package_build as build_check
 import test_plan_admission_engine as _offline
 
+SOURCE_FINGERPRINT = 'd41a780d51a51d3b1ff39b0685db5a8c8288e59fabce3abd032278608adcf037'
 
 def request(workspace, workflow='workflows/main.yml', extra=None, inputs=None):
     sources = {'agents.yml': CONFIG,
         'workflows/main.yml': b'jobs: {review: {steps: [{uses: agent/run, with: {agent: reviewer.yaml, prompt: Review}}]}}\n',
         'workflows/reviewer.yaml': b'name: reviewer\ndescription: Review\ninstructions: Inspect captured material\ntool-policy: read-only\n',
         'bridge/bridge.mjs': b'// Captured only; never executed.\n',
-        'bridge/node_modules/@anthropic-ai/claude-agent-sdk/package.json': b'{"version":"0.3.332"}'}
+        'bridge/node_modules/@anthropic-ai/claude-agent-sdk/package.json': b'{"version":"0.3.334"}'}
     sources.update(extra or {})
     return {'schema_version': 1, 'config': 'agents.yml', 'workflow': workflow,
             'workspace': str(workspace), 'workspace_classification': 'nonsecret',
@@ -57,7 +58,7 @@ class EngineFixtures(unittest.TestCase):
                                  ('none', 'not_checked', 'not_checked'))
                 self.assertEqual(report['engine_identity'], 'verified_from_build_metadata')
                 self.assertEqual({key: report['build'][key] for key in ('commit', 'version', 'dirty', 'source_fingerprint')},
-                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.15', 'dirty': 'false',
+                    {'commit': build_check.TOOLCHAIN_COMMIT, 'version': '0.2.20', 'dirty': 'false',
                      'source_fingerprint': SOURCE_FINGERPRINT})
                 return report
             positive = request(workspace)
@@ -107,7 +108,7 @@ class EngineFixtures(unittest.TestCase):
                     resolved = inspect(captured, True)
                     [selected] = resolved['occurrences']
                     self.assertEqual((resolved['selected_role'], resolved['selected_runtime']),
-                                     ('reader', 'claude-sdk@0.3.332'))
+                                     ('reader', 'claude-sdk@0.3.334'))
                     self.assertEqual((selected['status'], selected['model'], selected['turns'],
                                       selected['workspace'], selected['skill']),
                                      ('admitted', 'reader-model', turns, str(workspace), 'none'))

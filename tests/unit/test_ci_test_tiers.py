@@ -1,5 +1,6 @@
 """Check CI tier selection without starting Actions, an engine or a workflow."""
 from pathlib import Path
+import ast
 import json
 import re
 import shlex
@@ -126,9 +127,22 @@ class CITestTiers(unittest.TestCase):
         engine = self.jobs['engine']
         self.assertEqual(engine['timeout-minutes'], 90)
         steps = {step.get('name'): step for step in engine['steps']}
-        self.assertEqual(steps['Reproducible package build']['run'],
-            'python3 -B scripts/check_package_build.py --agent-workflow '
-            '"$CF_AGENT_WORKFLOW" --output "$RUNNER_TEMP/plugin-packages"')
+        wrapper = shlex.split(steps['Reproducible package build']['run'])
+        self.assertEqual(wrapper[:3], ['python3', '-B', '-c'])
+        self.assertEqual(len(wrapper), 4)
+        tree = ast.parse(wrapper[3])
+        argv = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                    and any(isinstance(target, ast.Name) and target.id == 'argv' for target in node.targets))
+        environment = {'CF_AGENT_WORKFLOW': '/source with spaces', 'RUNNER_TEMP': '/owned output'}
+        observed = eval(compile(ast.Expression(argv), '<package argv>', 'eval'),
+                        {'os': type('Environment', (), {'environ': environment}), 'Path': Path})
+        self.assertEqual(observed, ['python3', '-B', 'scripts/check_package_build.py',
+            '--agent-workflow', '/source with spaces', '--output', '/owned output/plugin-packages'])
+        calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                 and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                 and node.func.value.id == 'subprocess']
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(ast.dump(calls[0]), ast.dump(ast.parse('subprocess.call(argv)', mode='eval').body))
         self.assertIn('scripts/run_integration_tests.py', steps['External engine source compatibility']['run'])
         self.assertIn('--engine "$CF_INTEGRATION_CLI"', steps['External engine source compatibility']['run'])
         self.assertIn('--source "$CF_AGENT_WORKFLOW"', steps['External engine source compatibility']['run'])

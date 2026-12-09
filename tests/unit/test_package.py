@@ -459,7 +459,7 @@ if FAULT == 'altered':
 if FAULT == 'guidance':
     files['skills/dk-pr-fix/SKILL.md'] = b'generated only'
 listed = sorted(set(files) - {{'plugin.yaml'}} | ({{'notes'}} if FAULT == 'descriptor' else set()))
-files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: 0.2.15\n'
+files['plugin.yaml'] = ('schema-version: 1\nname: ' + name + '\nversion: ' + version + '\nengine-version: ' + descriptor['engine-version'] + '\n'
                         'resources:\n' + ''.join('    - ' + path + '\n' for path in listed)).encode()
 tree = {{name + '/plugins/' + name + '/' + path: data for path, data in files.items()}}
 tree[name + '/.agents/plugins/marketplace.json'] = b'{{}}'
@@ -470,7 +470,7 @@ with zipfile.ZipFile(buffer, 'w') as archive:
         if FAULT == 'zip' and path.endswith('LICENSE'):
             continue
         archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), tree[path])
-report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': '0.2.15', 'targets': targets,
+report = {{'schema_version': 1, 'name': name, 'version': version, 'engine_version': descriptor['engine-version'], 'targets': targets,
           'source_digest': '0' * 64, 'package_digest': '1' * 64, 'archive': name + '-' + version + '.zip'}}
 if FAULT == 'timestamp':
     report['built_at'] = time.time_ns()
@@ -718,7 +718,7 @@ class PackageBuild(unittest.TestCase):
             self.assertEqual(summary['installed_dispatch_tests'], 4)
             self.assertEqual(summary['installed_dispatch_fixture_cases'], 18)
             self.assertEqual(summary['installed_prospective_tests'], 2)
-            self.assertEqual(summary['installed_prospective_fixture_cases'], 38)
+            self.assertEqual(summary['installed_prospective_fixture_cases'], 42)
             self.assertEqual(summary['installed_session_tests'], 2)
             self.assertEqual(summary['installed_semantic_tests'], 3)
             self.assertEqual(summary['installed_configuration_tests'], 8)
