@@ -53,7 +53,13 @@ class AnsweredSupplement(unittest.TestCase):
         if not answered:self.answered()
         value=self.f.preflight()
         self.assertEqual(value['preflight'],'blocked',value)
-        proof=self.f.transport.answered_supplement_preparation().document()
+        # The original prepare() has already revalidated the journal, compiler,
+        # source and publication before producing this sealed preparation. Keep
+        # the standalone/cold getter positives and every post-injury getter,
+        # without repeating a full uninjured observation as setup for each one.
+        produced=self.f.transport._selected_supplement_preparation
+        self.assertIs(type(produced),revision.SelectedSupplementPreparation)
+        proof=produced.document()
         self.assertEqual(proof['semantic_status'],'revised-assessment-required')
         self.assertEqual(len(self.f.transport.engine.started),2)
         return proof
@@ -179,9 +185,13 @@ class AnsweredSupplement(unittest.TestCase):
         self.assertEqual(self.paths()[0].read_bytes(),admission.canonical(proof));self.no_new_session()
 
     def test_changed_actual_answer_refuses_existing_receipt(self):
-        self.prepared();[gate]=self.f.transport.engine.gates.values()
-        gate['answer']['value']['text']+=' another current answer'
-        with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
+        with patch.object(revision,'observe',wraps=revision.observe) as observed:
+            self.prepared();observed.assert_not_called()
+            [gate]=self.f.transport.engine.gates.values()
+            gate['answer']['value']['text']+=' another current answer'
+            with self.assertRaises((BindingError,admission.AdmissionError)):self.f.transport.answered_supplement_preparation()
+            observed.assert_called_once_with(self.f.transport)
+        self.assertIsNone(self.f.transport._selected_supplement_preparation)
         self.no_new_session()
 
     def test_lost_actual_gate_refuses_without_new_question(self):
@@ -334,10 +344,17 @@ class AnsweredSupplement(unittest.TestCase):
         self.no_new_session()
 
     def test_readonly_preparation_getter_does_not_write_original_ledger_or_slots(self):
-        proof=self.prepared();slots=copy.deepcopy(self.f.transport._selected_slots());changes=self.f.ledger.db.total_changes
-        again=self.f.transport.answered_supplement_preparation().document()
+        with patch.object(revision,'prepare',wraps=revision.prepare) as prepared, \
+                patch.object(revision,'observe',wraps=revision.observe) as observed:
+            proof=self.prepared();prepared.assert_called_once();observed.assert_not_called()
+            retained=self.f.transport._selected_supplement_preparation
+            slots=copy.deepcopy(self.f.transport._selected_slots());changes=self.f.ledger.db.total_changes
+            again=self.f.transport.answered_supplement_preparation().document()
+            observed.assert_called_once_with(self.f.transport)
         self.assertEqual(again,proof);self.assertEqual(self.f.ledger.db.total_changes,changes)
         self.assertEqual(self.f.transport._selected_slots(),slots);self.no_new_session()
+        proof['semantic_status']='injured detached copy'
+        self.assertEqual(retained.document()['semantic_status'],'revised-assessment-required')
 
 
 class SourceGuards(unittest.TestCase):

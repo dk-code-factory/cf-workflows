@@ -44,7 +44,12 @@ class OriginalInputs(Fixture):
         value = self.assess()
         self.assertEqual(value['preflight'], 'admitted', value)
         self.project(value)
-        return value, self.transport.original_claim_inputs().document()
+        # The actual projection has just sealed its original observations. Keep
+        # full getter checks in reentry and mutation tests, without a second
+        # uninjured observation in every fixture's setup.
+        produced = self.transport._selected_claim_inputs
+        self.assertIs(type(produced),selected.SelectedClaimInputs)
+        return value, produced.document()
 
     def no_target(self):
         self.assertEqual(len(self.engine.started), 1)
@@ -145,9 +150,11 @@ class OriginalInputs(Fixture):
         self.no_target()
 
     def test_exact_reentry_retains_original_ids_and_detached_documents(self):
-        _, original=self.accepted()
-        first=self.transport.original_claim_inputs(); detached=first.document();detached['scope']['request_id']='foreign'
-        second=self.transport.original_claim_inputs()
+        with patch.object(self.transport,'original_claim_inputs',wraps=self.transport.original_claim_inputs) as observed:
+            _, original=self.accepted();observed.assert_not_called()
+            first=self.transport.original_claim_inputs(); detached=first.document();detached['scope']['request_id']='foreign'
+            second=self.transport.original_claim_inputs()
+            self.assertEqual(observed.call_count,2)
         self.assertEqual(first.content,second.content)
         self.assertEqual(second.document(),original)
         self.no_target()
