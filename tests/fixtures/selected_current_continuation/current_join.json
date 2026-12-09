@@ -106,7 +106,7 @@
       "current_size": 33327,
       "target_sha256": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
       "target_size": 32626,
-      "target_commit": "e1f5312a318218334d195c0f1f4a6bf916f2e750",
+      "target_commit": "a447ce8b9af437d5ed9083050c97c37239450363",
       "changes": [
         {
           "start": 473,
@@ -117,51 +117,63 @@
       ]
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py": {
-      "current_sha256": "816336b85c23599c96f846a1ea46a4019ef34f8da4d897c73592ac58074061e9",
-      "current_size": 26506,
+      "current_sha256": "86b309af222ae5a02e70c2a54d82d8404570f34545963e36b8caa0e0fce26194",
+      "current_size": 26639,
       "target_sha256": "e89dc60854c4cd0c3612f67b1f355cc4df06ea0756be1b2f3be515aafc0dc095",
       "target_size": 24979,
-      "target_commit": "e1f5312a318218334d195c0f1f4a6bf916f2e750",
+      "target_commit": "a447ce8b9af437d5ed9083050c97c37239450363",
       "changes": [
         {
-          "start": 181,
-          "stop": 185,
+          "start": 75,
+          "stop": 76,
+          "current": "def _claim_basis(context, root, ledger, plan, inputs, wire, job, *, _checklist_terminal=False):\n",
+          "original": "def _claim_basis(context, root, ledger, plan, inputs, wire, job):\n"
+        },
+        {
+          "start": 79,
+          "stop": 81,
+          "current": "    rc._require(claim['task'] == task['id'] and (claim['state'] in ('claimed', 'incomplete', 'complete') or\n        _checklist_terminal and task['required'] is False and claim['state'] == 'optional_failed'))\n",
+          "original": "    rc._require(claim['task'] == task['id'] and claim['state'] in ('claimed', 'incomplete', 'complete'))\n"
+        },
+        {
+          "start": 182,
+          "stop": 186,
           "current": "        if job=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.initialize(self,context,root,ledger,plan,inputs,wire,job,basis,observed,raw_report,\n                seal=_seal,action_binding=_action_binding)\n",
           "original": ""
         },
         {
-          "start": 204,
-          "stop": 207,
+          "start": 205,
+          "stop": 208,
           "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.observe_intent(self)\n",
           "original": ""
         },
         {
-          "start": 220,
-          "stop": 223,
+          "start": 221,
+          "stop": 224,
           "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.before_update(self)\n",
           "original": ""
         },
         {
-          "start": 232,
-          "stop": 235,
+          "start": 233,
+          "stop": 236,
           "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.commit(self,result,reference)\n",
           "original": ""
         },
         {
-          "start": 271,
-          "stop": 274,
+          "start": 272,
+          "stop": 275,
           "current": "    if type(intent)is _Intent and rc.strict_json(intent.binding_json)[3]=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.validate(intent,root,ledger,plan,inputs,claim)\n",
           "original": ""
         },
         {
-          "start": 295,
-          "stop": 298,
+          "start": 296,
+          "stop": 299,
           "current": "    if wire.get('mode')=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.historical(context,root,ledger,plan,wire)\n",
           "original": ""
         },
         {
-          "start": 349,
-          "stop": 353,
+          "start": 350,
+          "stop": 354,
           "current": "    if type(envelope.get('input'))is dict and envelope['input'].get('mode')=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.accept(envelope,root,ledger,plan,provider=provider,\n            _actions_root=_actions_root,_action_binding=_action_binding)\n",
           "original": ""
         }
@@ -209,5 +221,71 @@
   },
   "owner_commits": {
     "selected": "4b882a6156ef469631aad66845d2808d4bd69576"
+  },
+  "checklist_history": {
+    "current_sha256": "408ab0670fb8a735ce1edc3851d64da63ade0064066e5fc6f014534bb63d13a7",
+    "current_size": 10658,
+    "target_sha256": "39e9f345cd2346bdcf2532bd56eb2e0439c4ee679edb9a9eef5a8c9ab5e36724",
+    "target_size": 10146,
+    "target_commit": "fff2261f276383703b1a4fba4260fda4f909556e",
+    "changes": [
+      {
+        "start": 57,
+        "stop": 58,
+        "current": "    settled_optional=(number==3 and assignment['task']['required']is False and claim['state']=='optional_failed')\n",
+        "original": ""
+      },
+      {
+        "start": 65,
+        "stop": 66,
+        "current": "            core.canonical(original).decode()) and (claim['state']in ('complete','incomplete')or settled_optional))\n",
+        "original": "            core.canonical(original).decode()) and claim['state']in ('complete','incomplete'))\n"
+      },
+      {
+        "start": 67,
+        "stop": 69,
+        "current": "        if number==3 and assignment['task']['required']is False:\n            rc._require(claim['state']==('complete'if app.verify_report(root,assignment['task'],original)else'optional_failed'))\n",
+        "original": ""
+      },
+      {
+        "start": 76,
+        "stop": 77,
+        "current": "        'settled':complete or settled_optional,'feedback':feedback,'report':claim['report']})\n",
+        "original": "        'settled':complete,'feedback':feedback,'report':claim['report']})\n"
+      },
+      {
+        "start": 101,
+        "stop": 103,
+        "current": "        (actual_claim['state']in ('incomplete','complete')or\n         prior_claim is not None and number==3 and actual_claim['state']=='optional_failed'))\n",
+        "original": "        actual_claim['state']in ('incomplete','complete'))\n"
+      },
+      {
+        "start": 106,
+        "stop": 108,
+        "current": "    basis=applied._claim_basis(context,root,ledger,plan,normalized,wire,job,\n        _checklist_terminal=prior_claim is not None and number==3)\n",
+        "original": "    basis=applied._claim_basis(context,root,ledger,plan,normalized,wire,job)\n"
+      }
+    ]
+  },
+  "checklist_applied": {
+    "target_commit": "fff2261f276383703b1a4fba4260fda4f909556e",
+    "target_sha256": "816336b85c23599c96f846a1ea46a4019ef34f8da4d897c73592ac58074061e9",
+    "target_size": 26506,
+    "current_sha256": "86b309af222ae5a02e70c2a54d82d8404570f34545963e36b8caa0e0fce26194",
+    "current_size": 26639,
+    "changes": [
+      {
+        "start": 75,
+        "stop": 76,
+        "current": "def _claim_basis(context, root, ledger, plan, inputs, wire, job, *, _checklist_terminal=False):\n",
+        "original": "def _claim_basis(context, root, ledger, plan, inputs, wire, job):\n"
+      },
+      {
+        "start": 79,
+        "stop": 81,
+        "current": "    rc._require(claim['task'] == task['id'] and (claim['state'] in ('claimed', 'incomplete', 'complete') or\n        _checklist_terminal and task['required'] is False and claim['state'] == 'optional_failed'))\n",
+        "original": "    rc._require(claim['task'] == task['id'] and claim['state'] in ('claimed', 'incomplete', 'complete'))\n"
+      }
+    ]
   }
 }

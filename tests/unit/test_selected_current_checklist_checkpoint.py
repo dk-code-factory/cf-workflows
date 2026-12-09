@@ -71,24 +71,33 @@ class CurrentSelectedChecklist(unittest.TestCase):
         # DATA-only SCRIPTED engine oracle from the actual initial receipt.
         # The product checkpoint independently reads source and all SQL rows;
         # no sealed context, cached authority or actual operation moves out of its end.
-        facts={'history':[{'record':self.rc.strict_json(self.f.initial.record_json)}],
-            'claim_record':self.a.record}
-        return self.w._evidence(facts)
+        number=self.f.envelope['input']['round']
+        history=self.checkpoint.continuation.history
+        records=[history._saved(self.a.f.repo,self.a.ledger,self.a.wire['claim'],i)[1]for i in range(number)]
+        facts={'history':[{'record':record}for record in records],'claim_record':self.a.record}
+        value=self.w._evidence(facts);base=value['continuation']
+        base['parent']['iteration']=number
+        for record in records[1:]:base['messages'].append(copy.deepcopy(record['native']['continuation']['latest']))
+        base['latest']=copy.deepcopy(base['messages'][-1])
+        prior=records[-1]['native']
+        base['worker']=copy.deepcopy(prior['dependency']['worker']if number==1 else prior['continuation']['worker'])
+        base['usage'].update(invocations=number,incomplete_invocations=number)
+        return value
 
     def native(self):
-        value=self.before_native();base=value['continuation']
-        row=copy.deepcopy(base['latest']);row.update(selected_attempt_id='checklist-selected',
-            message_owner_attempt_id='checklist-owner',invocation_id='checklist-message',sequence=2,
-            operation_digest='a'*64,dispatch_input_digest='b'*64)
+        value=self.before_native();base=value['continuation'];number=self.envelope['input']['round']
+        row=copy.deepcopy(base['latest']);row.update(selected_attempt_id='checklist-selected-'+str(number),
+            message_owner_attempt_id='checklist-owner-'+str(number),invocation_id='checklist-message-'+str(number),
+            sequence=number+1,operation_digest=hashlib.sha256(('operation'+str(number)).encode()).hexdigest(),
+            dispatch_input_digest=hashlib.sha256(('dispatch'+str(number)).encode()).hexdigest())
         inputs=self.envelope['input'];report=inputs['results']['checklist']['output']['report']
         row['structured_sha256']=hashlib.sha256(self.rc.go_json(report)).hexdigest()
         files=self.a.c.base
         schema=self.applied.initial.native_controls._json(files['workflows/native.yml'][1])['schemas']['task-report']
-        call=self.prepared['output']
-        row.update(self.applied.ordinary_applied.delivery_digests(call,schema))
+        row.update(self.applied.ordinary_applied.delivery_digests(self.prepared['output'],schema))
         base['messages'].append(row);base['latest']=copy.deepcopy(row)
-        base['worker'].update(remaining_turns=6,status='idle')
-        base['usage'].update(invocations=2,incomplete_invocations=2)
+        base['worker'].update(remaining_turns=7-number,status='idle')
+        base['usage'].update(invocations=number+1,incomplete_invocations=number+1)
         return value
 
     def accept(self,rpc=None):
@@ -245,3 +254,27 @@ class CurrentSelectedContinuationInverse(unittest.TestCase):
         for changed in (raw.replace(b'type(intent) is _Intent',b'isinstance(intent,_Intent)',1),raw+b'\npass\n'):
             self.assertNotEqual(raw,changed)
             with self.assertRaises(ValueError):inverse.restore(path,changed)
+
+
+class ChecklistTerminalSource(unittest.TestCase):
+    def test_exact_history_source_factor_retains_original_guards_and_refuses_foreign_bytes(self):
+        import hashlib
+        import selected_current_continuation_inverse as factor
+        raw=(factor.ROOT/factor.HISTORY).read_bytes()
+        original=factor.restore_checklist_history(factor.HISTORY,raw)
+        self.assertEqual(hashlib.sha256(original).hexdigest(),
+                         '39e9f345cd2346bdcf2532bd56eb2e0439c4ee679edb9a9eef5a8c9ab5e36724')
+        self.assertEqual(factor.restore_checklist_history(factor.HISTORY,original),original)
+        for injured in (raw+b'\npass\n',raw.replace(b"number==3",b"number>=2",1)):
+            with self.assertRaises(ValueError):factor.restore_checklist_history(factor.HISTORY,injured)
+        with self.assertRaises(ValueError):factor.restore_checklist_history('foreign.py',raw)
+
+        import json
+        applied=(factor.ROOT/factor.APPLIED).read_bytes()
+        target=factor._restore_terminal_source(factor.APPLIED,applied)
+        frozen=json.loads(factor.MANIFEST.read_bytes())['files'][factor.APPLIED]
+        self.assertEqual(hashlib.sha256(target).hexdigest(),frozen['current_sha256'])
+        self.assertEqual(factor._restore_terminal_source(factor.APPLIED,target),target)
+        for injured in (applied+b'\npass\n',applied.replace(b"task['required'] is False",b"task['required'] is True",1)):
+            self.assertNotEqual(applied,injured)
+            with self.assertRaises(ValueError):factor.restore(factor.APPLIED,injured)

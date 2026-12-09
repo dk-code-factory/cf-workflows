@@ -73,11 +73,12 @@ def _selection(context, root, ledger, plan, inputs, wire, job):
     return original, files, contract, selected, task, request, controls, definitions
 
 
-def _claim_basis(context, root, ledger, plan, inputs, wire, job):
+def _claim_basis(context, root, ledger, plan, inputs, wire, job, *, _checklist_terminal=False):
     original, files, contract, selected, task, request, controls, definitions = _selection(
         context, root, ledger, plan, inputs, wire, job)
     claim = app._active(app._claim(ledger, inputs['claim']))
-    rc._require(claim['task'] == task['id'] and claim['state'] in ('claimed', 'incomplete', 'complete'))
+    rc._require(claim['task'] == task['id'] and (claim['state'] in ('claimed', 'incomplete', 'complete') or
+        _checklist_terminal and task['required'] is False and claim['state'] == 'optional_failed'))
     assignment = core.read_artifact(root, claim['assignment'])
     rc._require(assignment['invocation'] == 0 and assignment['payload'] == {} and assignment['task'] == task and
         assignment == app._initial_assignment(root, None, ledger, plan, task, plan['snapshot'], {}, claim['id'], 0) and

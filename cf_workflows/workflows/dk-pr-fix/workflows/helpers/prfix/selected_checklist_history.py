@@ -55,6 +55,7 @@ def report_result(root,ledger,claim,assignment,inputs,retained):
         (claim['id'],number)).fetchone()
     feedback={'checklist':assignment['task']['checklist'],'prior_report':claim['report'],
         'original_findings':assignment['findings']}
+    settled_optional=(number==3 and assignment['task']['required']is False and claim['state']=='optional_failed')
     if 'contract_error' in report:
         rc._require(rejected and not submitted and tuple(rejected)==(inputs['agent'],
             core.canonical(original).decode(),report['contract_error']) and
@@ -62,8 +63,10 @@ def report_result(root,ledger,claim,assignment,inputs,retained):
         feedback['contract_error']=report['contract_error'];complete=False
     else:
         rc._require(submitted and not rejected and tuple(submitted)==(inputs['agent'],
-            core.canonical(original).decode()) and claim['state']in ('complete','incomplete'))
+            core.canonical(original).decode()) and (claim['state']in ('complete','incomplete')or settled_optional))
         complete=claim['state']=='complete'
+        if number==3 and assignment['task']['required']is False:
+            rc._require(claim['state']==('complete'if app.verify_report(root,assignment['task'],original)else'optional_failed'))
     accepted=ledger.db.execute('SELECT task,kind,fingerprint,agent,report FROM accepted_reports WHERE reference=?',
         (claim['report'],)).fetchone()
     if complete:
@@ -71,7 +74,7 @@ def report_result(root,ledger,claim,assignment,inputs,retained):
             inputs['agent'],core.canonical(original).decode()))
     else:rc._require(accepted is None)
     rc._require(retained=={'claim':claim['id'],'complete':complete,'agent':inputs['agent'],
-        'settled':complete,'feedback':feedback,'report':claim['report']})
+        'settled':complete or settled_optional,'feedback':feedback,'report':claim['report']})
 
 
 def _facts(context,root,ledger,plan):
@@ -96,11 +99,13 @@ def _history(context,root,ledger,plan,inputs,prior_claim):
     actual_claim=app._active(app._claim(ledger,inputs['claim']))
     claim=actual_claim if prior_claim is None else prior_claim
     rc._require(all(actual_claim[k]==claim[k]for k in ('id','task','fingerprint','assignment','agent')) and
-        actual_claim['state']in ('incomplete','complete'))
+        (actual_claim['state']in ('incomplete','complete')or
+         prior_claim is not None and number==3 and actual_claim['state']=='optional_failed'))
     rc._require(claim['state']=='incomplete' and claim['agent']==inputs['agent'])
     initial_row,initial=_saved(root,ledger,claim['id'],0)
     wire=initial['wire'];normalized,job,raw=applied._wire(wire)
-    basis=applied._claim_basis(context,root,ledger,plan,normalized,wire,job)
+    basis=applied._claim_basis(context,root,ledger,plan,normalized,wire,job,
+        _checklist_terminal=prior_claim is not None and number==3)
     task=basis['task'];assignment=basis['assignment']
     rc._require(task.get('supplied_skill') and task['kind']=='review' and task['writes']is False and
         all(basis['claim'][k]==claim[k]for k in ('id','task','fingerprint','assignment','agent')) and

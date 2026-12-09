@@ -17194,6 +17194,60 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-third-incomplete-public-round-settles-and-replays-without-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_third_incomplete_public_round_settles_and_replays_without_effects"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-required-third-incomplete-public-round-never-settles",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_required_third_incomplete_public_round_never_settles"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-third-contract-rejection-never-settles",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_third_contract_rejection_never_settles"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-terminal-replay-never-repairs-missing-or-changed-report-state",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_terminal_replay_never_repairs_missing_or_changed_report_state"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-terminal-callback-loss-rolls-back-original-settlement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_terminal_callback_loss_rolls_back_original_settlement"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-terminal-exact-current-source-factor",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.ChecklistTerminalSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
