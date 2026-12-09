@@ -47,6 +47,45 @@ module or catalog group. CI does not shard the suite; the optional local
 `--shard` and `--shards` arguments remain available for diagnostics.
 The fixture-contract tests are included once through normal discovery.
 
+Each CI unit run also retains a separate `unit-capacity-py-*` measurement. CPU
+usage is the delta of user and system CPU seconds for the coordinator and its
+waited-for descendants, divided by real elapsed time. `average_cpu_cores` is
+that ratio; `cpu_capacity_percent` normalizes it against affinity and the actual
+fractional cgroup quota. The integer CPU budget used to choose workers remains
+separate. A busy worker can be waiting on a child process, a lock or storage;
+elapsed test durations do not establish CPU utilization.
+
+The measurement includes block I/O operations, major page faults and context
+switches. Linux I/O pressure is retained as shared cgroup or host context; it is
+not attributed test I/O wait time. RSS is sampled once per second from the live
+process tree in parallel mode. The sum counts shared pages for each process and
+can miss short-lived peaks. The separate lifetime RSS peak is the largest
+individual process, not a process-tree peak. Serial tests can patch process
+globals, so serial mode collects CPU and resource counters without a sampler.
+
+Compare complete suites with four, eight and four workers on one runner:
+
+```sh
+gh workflow run ci.yml --ref <reviewed-ref> -f benchmark_capacity=true
+
+# Equivalent local Linux comparison; output must be a new directory.
+python3 -B scripts/unit_capacity.py --output /path/to/new-capacity-results
+
+# A smaller smoke check is explicitly labelled as selected tests.
+python3 -B scripts/unit_capacity.py --output /path/to/new-smoke-results \
+  --workers 1 2 1 --test test_unit_capacity
+```
+
+The optional comparison job has a 90-minute budget and runs all three suites
+sequentially on the same VM, interpreter and commit. It checks the complete
+expected test-ID set, passing outcomes and exact CI context for every run, and
+retains each outcome report, resource measurement and comparison summary. It
+refuses a candidate that exceeds the ordinary runner's memory budget. The
+four-worker repeat helps expose warm-cache and host-load variation; it is not a
+statistical guarantee. Eight workers on a four-core runner remain four-core
+hardware. Defaults stay automatic until measured full-suite results support a
+change. The optional job is disabled for ordinary PRs, pushes and releases.
+
 Per-test reports merge all worker results into the same format as serial runs.
 They contain outcomes and durations, without exception messages or
 captured child output. CI retains them even after failure. Acceptance runs on
