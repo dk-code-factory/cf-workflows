@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 from test_admission import Fixture
 from test_installed_selected_semantics_runtime import SelectedChecks, ScriptedPort
