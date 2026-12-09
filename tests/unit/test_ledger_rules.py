@@ -52,8 +52,37 @@ class JSONRules(unittest.TestCase):
         self.assertEqual(core.bounded_json('{"id":' + str(number) + '}')["id"], number)
 
     def test_json_nesting_beyond_the_recursion_limit_is_malformed_json(self):
-        with self.assertRaisesRegex(ValueError, "depth"):
-            core.bounded_json("[" * 100000 + "]" * 100000)
+        for raw in ("[" * 100000 + "]" * 100000, '{"x":' * 10000 + "0" + "}" * 10000):
+            with self.subTest(kind=raw[0]), self.assertRaisesRegex(ValueError, "depth"):
+                core.bounded_json(raw)
+
+    def test_json_depth_budget_counts_containers_without_counting_strings_or_width(self):
+        with patch.object(core, "sys", SimpleNamespace(getrecursionlimit=lambda: 32)):
+            for opening, closing in (("[", "]"), ('{"x":', "}")):
+                for depth in (1, 32):
+                    raw = opening * depth + "0" + closing * depth
+                    self.assertEqual(core.bounded_json(raw), json.loads(raw))
+                with self.assertRaisesRegex(ValueError, "depth"):
+                    core.bounded_json(opening * 33 + "0" + closing * 33)
+        with patch.object(core, "sys", SimpleNamespace(getrecursionlimit=lambda: 1)):
+            for value in ([], {}, [0] * 4096, "[" * 4096 + r'\"{}\\'):
+                self.assertEqual(core.bounded_json(json.dumps(value)), value)
+            for raw in ("[[]]", '{"x":{}}'):
+                with self.assertRaisesRegex(ValueError, "depth"):
+                    core.bounded_json(raw)
+
+    def test_json_encodings_and_malformed_inputs_remain_strict(self):
+        value = {"text": 'é [ ] { } " \\', "nested": [{"id": 9007199254740993}]}
+        raw = json.dumps(value, ensure_ascii=False)
+        inputs = [("str", raw), ("bytearray", bytearray(raw.encode()))]
+        inputs.extend((encoding, raw.encode(encoding)) for encoding in (
+            "utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be"))
+        for encoding, encoded in inputs:
+            with self.subTest(encoding=encoding):
+                self.assertEqual(core.bounded_json(encoded), value)
+        for invalid in ('{"x":-Infinity}', "{", b"\xff"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                core.bounded_json(invalid)
 
 
 class ReservationRules(unittest.TestCase):

@@ -20,6 +20,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import sys
 import tomllib
 import types
 from urllib.parse import unquote, urlsplit
@@ -357,6 +358,26 @@ def fields(value, path, required, optional=()):
     return value
 
 
+def _json_depth(value):
+    """Apply the interpreter's nesting budget independently of decoder limits.
+
+    The root object or array counts as one level, including empty containers.
+    Iterators retain only the current ancestry, rather than every wide sibling.
+    """
+    limit = sys.getrecursionlimit()
+    pending = [iter((value,))]
+    while pending:
+        for item in pending[-1]:
+            if isinstance(item, (dict, list)):
+                if len(pending) > limit:
+                    raise RecursionError
+                pending.append(iter(item.values() if isinstance(item, dict) else item))
+                break
+        else:
+            pending.pop()
+    return value
+
+
 def load_json(raw):
     """Parse a contract document: duplicate keys and nonfinite numbers reject."""
     def pairs(entries):
@@ -371,7 +392,7 @@ def load_json(raw):
     require(len(raw.encode('utf-8') if isinstance(raw, str) else raw) <= MAX_TEXT * 16,
             '$', 'JSON exceeds byte bound')
     try:
-        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        return _json_depth(json.loads(raw, object_pairs_hook=pairs, parse_constant=constant))
     except RecursionError:
         raise AdmissionError('$', 'JSON nesting exceeds depth limit') from None
 
