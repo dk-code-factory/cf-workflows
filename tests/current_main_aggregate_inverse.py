@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 MANIFEST = Path(__file__).with_name('fixtures') / 'current_main_aggregate_inverse.json'
-MANIFEST_SHA256 = 'afc83fe85e421d707614d2d08a0a61995c950a42b6c1150c99c23052af6179eb'
+MANIFEST_SHA256 = 'b498f5e425c02d869959e93d7a6b9a45cc2502f0e01a468916b44210ad1f9050'
 FILES = frozenset(('cf_workflows/installed_selected_state.py',
     'cf_workflows/installed_workflows.py',
     'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py',

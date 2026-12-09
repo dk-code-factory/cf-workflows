@@ -471,7 +471,14 @@ def _handle(operation, request, root=None, provider=None):
                 raise ValueError('conflicting captured input capsule families')
             selected=_selected_module()
             if operation=='check_prepare' and selected.owns(plan,ledger,inputs,'native_accept'):
-                raise ValueError('current selected continuation remains HOLD pending original continuation proof')
+                checkpoint=__import__(app.__package__+'.selected_checklist_checkpoint',fromlist=['selected_checklist_checkpoint'])
+                source=__import__(app.__package__+'.ordinary_checklist_source',fromlist=['CheckPreparePort'])
+                port=(source.CheckPreparePort.from_original_envelope(engine_envelope)if phase=='execute'else
+                    source.CheckPreparePort.from_recovery_envelope(engine_envelope))
+                outcome=(checkpoint.execute(port,root,provider,ledger,plan,_actions_root=Path(__file__).parent.parent)if phase=='execute'else
+                    checkpoint.recover(port,root,provider,ledger,plan,checkpoint=request.get('checkpoint',{}).get('result',{}),
+                    _actions_root=Path(__file__).parent.parent))
+                return {**response,**outcome}
             if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):
                 if phase=='execute':
                     runtime_port=selected.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)

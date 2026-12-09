@@ -73,11 +73,12 @@ def _selection(context, root, ledger, plan, inputs, wire, job):
     return original, files, contract, selected, task, request, controls, definitions
 
 
-def _claim_basis(context, root, ledger, plan, inputs, wire, job):
+def _claim_basis(context, root, ledger, plan, inputs, wire, job, *, _checklist_terminal=False):
     original, files, contract, selected, task, request, controls, definitions = _selection(
         context, root, ledger, plan, inputs, wire, job)
     claim = app._active(app._claim(ledger, inputs['claim']))
-    rc._require(claim['task'] == task['id'] and claim['state'] in ('claimed', 'incomplete', 'complete'))
+    rc._require(claim['task'] == task['id'] and (claim['state'] in ('claimed', 'incomplete', 'complete') or
+        _checklist_terminal and task['required'] is False and claim['state'] == 'optional_failed'))
     assignment = core.read_artifact(root, claim['assignment'])
     rc._require(assignment['invocation'] == 0 and assignment['payload'] == {} and assignment['task'] == task and
         assignment == app._initial_assignment(root, None, ledger, plan, task, plan['snapshot'], {}, claim['id'], 0) and
@@ -179,6 +180,10 @@ class _Intent:
     action_binding: object
 
     def __init__(self, context, root, ledger, plan, inputs, wire, job, basis, observed, raw_report, *, _seal=None, _action_binding=None):
+        if job=='checklist':
+            from . import selected_checklist_applied
+            return selected_checklist_applied.initialize(self,context,root,ledger,plan,inputs,wire,job,basis,observed,raw_report,
+                seal=_seal,action_binding=_action_binding)
         rc._require(_seal is _SEAL and type(context) is source.CurrentSelectedNativeAcceptContext and
             type(observed) is native._ObservedSelectedNative and observed.context is context)
         if _action_binding is not None:
@@ -198,6 +203,9 @@ class _Intent:
         source.mount._live(self.context.deadline)
 
     def _observe(self):
+        if rc.strict_json(self.binding_json)[3]=='checklist':
+            from . import selected_checklist_applied
+            return selected_checklist_applied.observe_intent(self)
         self._target()
         plan, inputs, wire, job = rc.strict_json(self.binding_json)
         basis = _claim_basis(self.context, self.root, self.ledger, plan, inputs, wire, job)
@@ -211,6 +219,9 @@ class _Intent:
         self._target()
 
     def before_update(self):
+        if rc.strict_json(self.binding_json)[3]=='checklist':
+            from . import selected_checklist_applied
+            return selected_checklist_applied.before_update(self)
         rc._require(self.ledger.db.in_transaction)
         self._target()
         rc._require(rc.go_json(app._claim(self.ledger, rc.strict_json(self.claim_json)['id'])) == self.claim_json and
@@ -220,6 +231,9 @@ class _Intent:
         rc._require(rc.go_json(app._claim(self.ledger, rc.strict_json(self.claim_json)['id'])) == self.claim_json)
 
     def commit(self, result, reference):
+        if rc.strict_json(self.binding_json)[3]=='checklist':
+            from . import selected_checklist_applied
+            return selected_checklist_applied.commit(self,result,reference)
         rc._require(self.ledger.db.in_transaction)
         self._target()
         plan, inputs, wire, job = rc.strict_json(self.binding_json)
@@ -256,6 +270,9 @@ class _Intent:
 
 
 def _validate(intent, root, ledger, plan, inputs, claim):
+    if type(intent)is _Intent and rc.strict_json(intent.binding_json)[3]=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.validate(intent,root,ledger,plan,inputs,claim)
     rc._require(type(intent) is _Intent and type(intent.context) is source.CurrentSelectedNativeAcceptContext and
         intent.ledger is ledger and intent.root == Path(root) and not ledger.db.in_transaction and
         rc.strict_json(intent.binding_json)[:2] == [plan, inputs] and intent.claim_json == rc.go_json(claim))
@@ -277,6 +294,9 @@ def _normalize(context, root, ledger, plan, wire):
 
 
 def _historical(context, root, ledger, plan, wire):
+    if wire.get('mode')=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.historical(context,root,ledger,plan,wire)
     connection = ledger.db; _target(root, ledger, plan, connection)
     inputs, job, raw, basis = _normalize(context, root, ledger, plan, wire)
     operation = 'selected_current_applied_' + core.digest([inputs['claim'], 0])
@@ -328,6 +348,10 @@ def _accept_action(binding, envelope, root, ledger, plan, *, provider, _actions_
 
 
 def _accept(envelope, root, ledger, plan, *, provider, _actions_root, _action_binding):
+    if type(envelope.get('input'))is dict and envelope['input'].get('mode')=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.accept(envelope,root,ledger,plan,provider=provider,
+            _actions_root=_actions_root,_action_binding=_action_binding)
     try:
         rc._require(type(ledger) is core.Ledger and not ledger.read_only and not ledger.db.in_transaction and
             type(provider) is capture.GitHub)

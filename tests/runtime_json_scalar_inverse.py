@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 MANIFEST = Path(__file__).with_name('fixtures') / 'runtime_json_scalar_inverse.json'
-MANIFEST_SHA256 = 'a42bb902f3027d7813799f0ca9702d9a2f2c608b91e21ccecd9074ea3452c969'
+MANIFEST_SHA256 = 'ab54ef4c2b593d02c26bf505cc1341460b0caadb69e1b04bf0d43422bdea8d6b'
 FILES = ('cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/runtime_controls.py',
          'cf_workflows/workflows/dk-pr-fix/closure.json')
 

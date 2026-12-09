@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 from repository_issue_original_inverse import BACKEND, MANIFEST, original, restore_backend
+import selected_current_continuation_inverse as continuation
 from tests import current_main_aggregate_inverse as inverse
 
 
@@ -213,3 +214,47 @@ class HistoricalComposition(unittest.TestCase):
             self.test_original_installed_issue_family_rows_keep_exact_historical_relations()
         self.assertEqual(refused, list(unavailable))
         self.assertEqual(set(observed), allowed)
+
+
+    def test_continuation_composition_refuses_changed_shared_guard_and_unrelated_statement(self):
+        name='cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py'
+        raw=(ROOT/name).read_bytes()
+        changed=raw.replace(b'if "target" in plan:',b'if False:',1)
+        self.assertNotEqual(changed,raw)
+        for injury in (changed,raw+b'\npass\n'):
+            with self.assertRaises(ValueError):continuation.restore(name,injury)
+
+
+
+    def test_selected_owner_current_and_earlier_joins_are_closed_and_idempotent(self):
+        import hashlib
+        import json
+        document=json.loads(continuation.JOIN.read_bytes())
+        path=continuation.PREFIX+'action.py'
+        raw=(ROOT/path).read_bytes()
+        target=continuation.restore_current(path,raw)
+        self.assertEqual(hashlib.sha256(target).hexdigest(),
+            'c630f69a377e497c83634098a062cb6dda6e670c4b45030b063f8ca58b542bc5')
+        self.assertEqual(continuation.restore_current(path,target),target)
+        earlier=target
+        for change in reversed(document['earlier_action_join']['changes']):
+            older,newer=change['old'].encode(),change['new'].encode()
+            self.assertEqual(earlier.count(older),1)
+            earlier=earlier.replace(older,newer,1)
+        self.assertEqual(hashlib.sha256(earlier).hexdigest(),
+            'ee56660a2329d2780d01185fd460345f42bd72004dc877457d52512db0394d5e')
+        self.assertEqual(continuation.restore_current(path,earlier),target)
+        for foreign in ('cf_workflows/installed_admission.py',continuation.PREFIX+'prfix/capture.py'):
+            with self.assertRaises(ValueError):continuation.restore_current(foreign,raw)
+        with self.assertRaises(ValueError):continuation.restore_current(path,earlier+b'\npass\n')
+
+
+
+    def test_selected_owner_join_refuses_modified_witness(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'join.json'
+            path.write_bytes(continuation.JOIN.read_bytes()+b' ')
+            with patch.object(continuation,'JOIN',path),self.assertRaises(ValueError):
+                continuation.restore_current(continuation.PREFIX+'action.py',b'')

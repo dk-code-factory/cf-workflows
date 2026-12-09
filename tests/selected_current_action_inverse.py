@@ -9,6 +9,9 @@ MANIFEST=Path(__file__).with_name('fixtures')/'selected_current_action/inverse.j
 
 
 def restore(path,raw):
+    import selected_current_continuation_inverse as continuation
+    if path == continuation.PREFIX+'prfix/selected_applied.py':
+        raw=continuation.restore_current(path,raw,pre_activation=True)
     row=json.loads(MANIFEST.read_bytes())['files'][path]
     from repository_issue_original_inverse import original
     raw = original(None, path, raw)

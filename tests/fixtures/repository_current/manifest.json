@@ -18,8 +18,8 @@
       "size": 107351
     },
     "baselines/dk-pr-fix-closure.json": {
-      "sha256": "35c17842c426f18a30d69d0c955b8688fc2fcbc6e4952110d7fa0ccb263c3614",
-      "size": 55754
+      "sha256": "26283303f76f73a059a820c27e571fce98abf326bf088f504aad9ca3aa9d688a",
+      "size": 55959
     },
     "baselines/inventory.json": {
       "sha256": "6a8f786679e0276f555ca0736ae9631d1498bff8d8e5b5a8f39cab5bd6925f8e",
@@ -370,8 +370,8 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "81fca6f564c13eee725bc0045c811da17ee72a59e7b678f7dc32c78161fdca35",
-      "size": 21528
+      "sha256": "9baaa3079e7ef9ba29ff41af0aa0fe1c0c3b4f8d347f8f188d2755f8661e5c19",
+      "size": 21657
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
       "sha256": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
@@ -666,8 +666,8 @@
       "size": 1556
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
-      "sha256": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
-      "size": 32626
+      "sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
+      "size": 33327
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/ordinary_child.py": {
       "sha256": "8ab7af784140d73bbe969ec3df3ffb067671c80ac124bef09850e48538282a9c",
@@ -694,8 +694,8 @@
       "size": 27356
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/capture.py": {
-      "sha256": "6620aee00f5313003f74a364a948e9f6819a49618fcdb3c4c75ac1d17fa4e394",
-      "size": 45388
+      "sha256": "10b6089b3b07d2900920d2ad7abf7a4afbd302d886262ce17fd4efbd1e453ffa",
+      "size": 45533
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/checklist.py": {
       "sha256": "9dc13d5adeaa066df0c6c434393b5a79af254f8bc05bfde0a75d71e7c6a53b45",
@@ -882,8 +882,8 @@
       "size": 7768
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_process.py": {
-      "sha256": "10c185ab114741005852ec44946c4a9d5cbc850645305f9eb4bc20f1163baa70",
-      "size": 4451
+      "sha256": "f30a902a19cdcdb18f9914f9a8eee0d9cbe180e867d94121c39aa8a351d14da1",
+      "size": 4651
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_resources.py": {
       "sha256": "29e3ce3a3de53875b7891c8c8006e2dfb3f635736d1b4ebe96e99e073fff8bc0",
@@ -954,8 +954,8 @@
       "size": 28401
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py": {
-      "sha256": "e89dc60854c4cd0c3612f67b1f355cc4df06ea0756be1b2f3be515aafc0dc095",
-      "size": 24979
+      "sha256": "86b309af222ae5a02e70c2a54d82d8404570f34545963e36b8caa0e0fce26194",
+      "size": 26639
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied_data.py": {
       "sha256": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
@@ -965,13 +965,17 @@
       "sha256": "60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8",
       "size": 7844
     },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_applied.py": {
+      "sha256": "3b46d2c38bb6266afb994b5d66f79dd0cf65bdec0a4dd12232e0fa0388ab8056",
+      "size": 22187
+    },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_checkpoint.py": {
       "sha256": "5623c2e255c3f63925051b63190b050c6b0969fc84e4cad7552f9c9091e418d9",
       "size": 10810
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_history.py": {
-      "sha256": "39e9f345cd2346bdcf2532bd56eb2e0439c4ee679edb9a9eef5a8c9ab5e36724",
-      "size": 10146
+      "sha256": "408ab0670fb8a735ce1edc3851d64da63ade0064066e5fc6f014534bb63d13a7",
+      "size": 10658
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_source.py": {
       "sha256": "8cac6529cb85a1f776baf37d481755dc072be1eb5efd7bd1b71704f68ae7e2b2",

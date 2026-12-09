@@ -961,6 +961,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_issue_read.py",
       "reason": "Read original repository issue completion evidence in the installed isolated reader."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_applied.py",
+      "reason": "Validate original selected checklist acceptance and applied evidence."
     }
   ],
   "corrections": [

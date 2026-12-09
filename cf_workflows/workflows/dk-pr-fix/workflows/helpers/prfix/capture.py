@@ -315,7 +315,8 @@ def _run_original_helper(root, operation, request, end):
     """
     import sys
     from . import ordinary_process
-    if operation not in ('invoke', 'native_accept') or not isinstance(request, bytes) or len(request) > 1 << 20:
+    if (operation not in ('invoke', 'native_accept') and not (operation=='check_prepare' and
+            isinstance(request,bytes) and ordinary_process._selected(operation,bounded_json(request)))) or not isinstance(request, bytes) or len(request) > 1 << 20:
         raise ValueError('invalid original helper transport')
     if _READ_END.get() is not None:
         end = min(end, _READ_END.get())

@@ -59,6 +59,9 @@ def restore_backend(name, raw):
     """Remove only the issue delta, retaining current main's other guards."""
     if name not in BACKEND or type(raw) is not bytes:
         raise ValueError('source is outside the repository issue backend factor')
+    if name == PREFIX + 'action.py':
+        import selected_current_continuation_inverse as continuation
+        raw = continuation.before_repository_backend(name, raw)
     witness = _witness()
     row, current = witness['files'][name], witness['current_backend'][name]
     observed = hashlib.sha256(raw).hexdigest()

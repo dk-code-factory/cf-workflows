@@ -24,7 +24,7 @@ def process_selected(operation, envelope):
     if operation == 'invoke':
         value = envelope.get('input')
         return type(value) is dict and value.get('operation') == 'claim'
-    return operation == 'native_accept'
+    return operation in ('native_accept','check_prepare')
 
 
 def owns(plan, ledger, inputs, operation, *, saved=None):
@@ -85,9 +85,13 @@ def _target(binding):
 
 def bind(envelope, root, ledger, plan, inputs, ident, fingerprint, *, operation):
     rc._require(owns(plan, ledger, inputs, operation))
-    b = original.bind(envelope, root, ledger, plan, inputs, ident, fingerprint, operation=operation)
+    if operation=='native_accept' and inputs.get('mode')=='checklist':
+        from . import selected_checklist_applied
+        b=selected_checklist_applied.action_bind(envelope,root,ledger,plan,inputs,ident,fingerprint)
+    else:
+        b = original.bind(envelope, root, ledger, plan, inputs, ident, fingerprint, operation=operation)
     inner = ('selected_current_claim_'+ident if operation == 'claim' else
-        'selected_current_applied_'+core.digest([rc.strict_json(b.normalized_json)['claim'],0]))
+        'selected_current_applied_'+core.digest([rc.strict_json(b.normalized_json)['claim'],rc.strict_json(b.normalized_json)['round']]))
     if ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(inner,)).fetchone():
         saved = ledger.db.execute('SELECT state FROM operations WHERE id=?',(ident,)).fetchone()
         # A partial journal is uncertainty, never permission to recreate the
@@ -135,6 +139,9 @@ def commit_claim(binding, context, reference):
 
 
 def commit_accept(binding, context, reference, result):
+    if _target(binding).selected_job=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.action_commit(binding,context,reference,result)
     b = _target(binding)
     rc._require(b.operation == 'native_accept')
     record = core.read_artifact(b.root, reference); normalized = rc.strict_json(b.normalized_json)
@@ -147,6 +154,9 @@ def commit_accept(binding, context, reference, result):
 
 
 def final(binding):
+    if _target(binding).selected_job=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.action_final(binding)
     b = _target(binding)
     row = b.ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?', (b.ident,)).fetchone()
     rc._require(row is not None and tuple(row)[:3] == (b.operation,b.fingerprint,'complete'))
@@ -184,6 +194,9 @@ def claim(binding, root, provider, ledger, plan, inputs, *, actions_root):
 
 
 def accept(binding, root, provider, ledger, plan, inputs, selected, turn_inputs, *, actions_root):
+    if _target(binding).selected_job=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.action_accept(binding,root,provider,ledger,plan,inputs,selected,turn_inputs,actions_root=actions_root)
     b = _target(binding);normalized = rc.strict_json(b.normalized_json)
     rc._require(b.root == Path(root) and b.ledger is ledger and b.operation == 'native_accept' and
         rc.go_json(inputs) == b.wire_json and selected['accept_operation'] == 'turn_result' and
@@ -279,6 +292,9 @@ def _sql_rows(binding):
 
 
 def replay(envelope, root, ledger, plan, inputs, ident, fingerprint, *, operation, actions_root):
+    if operation=='native_accept' and inputs.get('mode')=='checklist':
+        from . import selected_checklist_applied
+        return selected_checklist_applied.action_replay(envelope,root,ledger,plan,inputs,ident,fingerprint,actions_root=actions_root)
     rc._require(type(ledger) is core.Ledger and not ledger.db.in_transaction and
         rc.go_json(original._original_input(envelope,operation)) == rc.go_json(inputs) and
         ident == core.digest([plan['logical_run'],operation,envelope['context']['operation_key']]) and

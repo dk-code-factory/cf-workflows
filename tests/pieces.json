@@ -16611,15 +16611,6 @@
       "requires_engine": false
     },
     {
-      "id": "repository-issue-composed-current-action-source-guards",
-      "tier": "unit",
-      "selectors": [
-        "test_selected_current_action.CurrentActionSource"
-      ],
-      "timeout_seconds": 15,
-      "requires_engine": false
-    },
-    {
       "id": "repository-issue-publication-late-issue-drift-at-proposal-read-never-settles-coverage-or-completion",
       "tier": "unit",
       "selectors": [
@@ -16759,6 +16750,501 @@
       "tier": "unit",
       "selectors": [
         "test_installed_repository_issue_public.InstalledRepositoryIssuePublic.test_provider_capture_runs_reserves_and_reads_retained_completion_without_restart"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-exact-original-whole-source-and-ast-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentActionSource.test_exact_original_whole_source_and_ast_inverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-inverse-refuses-changed-old-guard-and-new-closed-type-seam",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentActionSource.test_inverse_refuses_changed_old_guard_and_new_closed_type_seam"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-outer-checkpoint-is-atomic-with-original-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_outer_checkpoint_is_atomic_with_original_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-duplicate-reopens-without-compiler-or-extra-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_duplicate_reopens_without_compiler_or_extra_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-readonly-reconcile-preserves-original-history",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_readonly_reconcile_preserves_original_history"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-readonly-checkpoint-preserves-original-history",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_readonly_checkpoint_preserves_original_history"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-lost-ack-replays-same-atomic-result",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_lost_ack_replays_same_atomic_result"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-post-insert-owner-change-rolls-back-both-checkpoints",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_post_insert_owner_change_rolls_back_both_checkpoints"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-partial-loss-is-unknown-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_partial_loss_is_unknown_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-partial-loss-invalidates-checkpoint-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_partial_loss_invalidates_checkpoint_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-postcommit-source-callback-deletion-refuses-completed-action",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_postcommit_source_callback_deletion_refuses_completed_action"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-final-replay-observation-duplicate-claim-refuses-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_final_replay_observation_duplicate_claim_refuses_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-parent-uses-original-guardian-process-with-exact-raw-envelope",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_parent_uses_original_guardian_process_with_exact_raw_envelope"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-and-ordinary-capsule-collision-refuses-before-process",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_and_ordinary_capsule_collision_refuses_before_process"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-plain-sibling-retains-original-claim-without-selected-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_plain_sibling_retains_original_claim_without_selected_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-expired-original-carrier-refuses-before-outer-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_expired_original_carrier_refuses_before_outer_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-accept-outer-checkpoint-commits-with-original-report",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_accept_outer_checkpoint_commits_with_original_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claude-required-child-evidence-joins-original-acceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_claude_required_child_evidence_joins_original_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-accept-duplicate-replays-without-new-report",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_accept_duplicate_replays_without_new_report"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-accept-readonly-recovery-rechecks-actual-selected-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_accept_readonly_recovery_rechecks_actual_selected_evidence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-checkpoint-rechecks-actual-selected-evidence",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_checkpoint_rechecks_actual_selected_evidence"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-rejection-keeps-original-rejected-sql-and-outer-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_rejection_keeps_original_rejected_sql_and_outer_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-commit-owner-injury-rolls-back-outer-and-original-sql",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_commit_owner_injury_rolls_back_outer_and_original_sql"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-partial-loss-never-becomes-a-completed-checkpoint",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_partial_loss_never_becomes_a_completed_checkpoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-partial-loss-invalidates-checkpoint-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_partial_loss_invalidates_checkpoint_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-preinsert-reservation-loss-cannot-be-sealed-as-valid-basis",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_preinsert_reservation_loss_cannot_be_sealed_as_valid_basis"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-selected-continuation-refuses-without-original-checklist-scope",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_selected_continuation_refuses_without_original_checklist_scope"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-claim-missing-outer-record-refuses-execute-without-journal-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_current_claim_missing_outer_record_refuses_execute_without_journal_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-current-native-missing-outer-record-refuses-execute-without-journal-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentNativeAction.test_current_native_missing_outer_record_refuses_execute_without_journal_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-current-action-original-public-claim-and-native-accept-join-one-genuine-current-plan",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentAction.test_original_public_claim_and_native_accept_join_one_genuine_current_plan"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-selected-checklist-report-enters-original-acceptance-transaction",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_selected_checklist_report_enters_original_acceptance_transaction"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-changed-selected-occurrence-refuses-before-original-acceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_changed_selected_occurrence_refuses_before_original_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-final-report-callback-loss-rolls-back-current-report-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_final_report_callback_loss_rolls_back_current_report_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-lost-accepted-ack-reads-same-original-sql-without-repair",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_lost_accepted_ack_reads_same_original_sql_without_repair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-public-current-capsule-routes-to-exact-selected-checkpoint",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_public_current_capsule_routes_to_exact_selected_checkpoint"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-public-current-capsule-cannot-dispatch-wrong-native-scope",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_public_current_capsule_cannot_dispatch_wrong_native_scope"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-all-existing-product-bodies-restore-whole-original014",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedContinuationInverse.test_all_existing_product_bodies_restore_whole_original014"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-continuation-whole-inverse-refuses-changed-guard-and-unrelated-statement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedContinuationInverse.test_whole_inverse_refuses_changed_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-current-capsule-public-parent-preserves-same-original-end-and-raw-envelope",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_current_capsule_public_parent_preserves_same_original_end_and_raw_envelope"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-readonly-native-checkpoint-preserves-accepted-report-and-reservation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.CurrentSelectedChecklist.test_readonly_native_checkpoint_preserves_accepted_report_and_reservation"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-public-selected-checklist-accept-joins-original-outer-and-report-transaction",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistAction.test_public_selected_checklist_accept_joins_original_outer_and_report_transaction"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-selected-checklist-public-selected-checklist-rejects-sibling-branch-before-report-write",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistAction.test_public_selected_checklist_rejects_sibling_branch_before_report_write"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-historical-composition-continuation",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_continuation_composition_refuses_changed_shared_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-historical-composition-selected-owner-current-and-earlier-joins-are-closed-and-idempotent",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_selected_owner_current_and_earlier_joins_are_closed_and_idempotent"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-historical-composition-selected-owner-join-refuses-modified-witness",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_selected_owner_join_refuses_modified_witness"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-owner-audit-original-two-seam-relation-restores-exact-f327-source-and-ast",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_owner_audit_inverse.SelectedOwnerAuditInverse.test_original_two_seam_relation_restores_exact_f327_source_and_ast"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-owner-audit-historical-factor-refuses-changed-guard-and-unrelated-statement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_owner_audit_inverse.SelectedOwnerAuditInverse.test_historical_factor_refuses_changed_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-owner-audit-historical-factor-refuses-foreign-source-and-path",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_owner_audit_inverse.SelectedOwnerAuditInverse.test_historical_factor_refuses_foreign_source_and_path"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-owner-audit-historical-factor-refuses-changed-witness",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_owner_audit_inverse.SelectedOwnerAuditInverse.test_historical_factor_refuses_changed_witness"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-third-incomplete-public-round-settles-and-replays-without-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_third_incomplete_public_round_settles_and_replays_without_effects"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-required-third-incomplete-public-round-never-settles",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_required_third_incomplete_public_round_never_settles"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-third-contract-rejection-never-settles",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_third_contract_rejection_never_settles"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-terminal-replay-never-repairs-missing-or-changed-report-state",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_terminal_replay_never_repairs_missing_or_changed_report_state"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-optional-terminal-callback-loss-rolls-back-original-settlement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_action.CurrentChecklistOptionalAction.test_optional_terminal_callback_loss_rolls_back_original_settlement"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-checklist-terminal-exact-current-source-factor",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_checklist_checkpoint.ChecklistTerminalSource"
       ],
       "timeout_seconds": 15,
       "requires_engine": false

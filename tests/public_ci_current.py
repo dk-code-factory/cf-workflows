@@ -14,7 +14,7 @@ from tests.current_ci_image_component import clock_pair
 
 ROOT=Path(__file__).resolve().parents[1]
 MANIFEST=ROOT/'tests/fixtures/public_ci_current/manifest.json'
-MANIFEST_SHA256 = '02d614b63cff36140b3827a3dbd4758295e8224695f82fbec14ad2329fb128b9'
+MANIFEST_SHA256 = '6986b1089e1b35fcce5ac7d0935c573ed0d31a1abb3e63075c6c7cd4c6c56bcb'
 BOUNDS={'work_seconds':45,'foreground_seconds':30,'cleanup_seconds':15,'piece_seconds':60}
 CASES=(('success','codex'),('failure','codex'),('configured-exception','codex'),('success','claude'))
 
