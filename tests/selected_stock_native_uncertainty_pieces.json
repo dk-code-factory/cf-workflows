@@ -3,7 +3,7 @@
   "pieces": [
     {
       "id": "selected-stock-native-consumed-effect-gates",
-      "tier": "integration",
+      "tier": "unit",
       "selectors": [
         "test_selected_stock_native_uncertainty_contract.ConsumedEffectContract"
       ],
@@ -23,7 +23,7 @@
       "id": "selected-stock-native-codex-original-consumed-effect",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_uncertainty.SelectedStockNativeConsumedEffect.test_codex_consumed_attempt_preserves_original_uncertainty"
+        "test_selected_stock_native_uncertainty_runtime.SelectedStockNativeConsumedEffect.test_codex_consumed_attempt_preserves_original_uncertainty"
       ],
       "timeout_seconds": 60,
       "requires_engine": true
@@ -32,7 +32,7 @@
       "id": "selected-stock-native-claude-child-original-consumed-effect",
       "tier": "component",
       "selectors": [
-        "test_selected_stock_native_uncertainty.SelectedStockNativeConsumedEffect.test_claude_consumed_child_preserves_original_uncertainty"
+        "test_selected_stock_native_uncertainty_runtime.SelectedStockNativeConsumedEffect.test_claude_consumed_child_preserves_original_uncertainty"
       ],
       "timeout_seconds": 60,
       "requires_engine": true

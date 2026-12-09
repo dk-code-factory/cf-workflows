@@ -77,7 +77,7 @@
       "id": "issue-original-uncertain-absent-restore-codex-233",
       "tier": "component",
       "selectors": [
-        "test_issue_uncertain_absent_engine.OriginalUncertainAbsent.test_codex_post_rmdir_rollback_twice_suite_restore_keeps_original_attempt_unknown_without_resend"
+        "test_issue_uncertain_absent_engine_runtime.OriginalUncertainAbsent.test_codex_post_rmdir_rollback_twice_suite_restore_keeps_original_attempt_unknown_without_resend"
       ],
       "timeout_seconds": 240,
       "requires_engine": true
@@ -95,7 +95,7 @@
       "id": "issue-uncertain-absent-e613-artifact-binding",
       "tier": "component",
       "selectors": [
-        "test_issue_uncertain_absent_fixture.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held"
+        "test_issue_uncertain_absent_fixture_runtime.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held"
       ],
       "timeout_seconds": 10,
       "requires_engine": true

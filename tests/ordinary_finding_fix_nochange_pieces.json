@@ -1,10 +1,15 @@
 {
   "schema_version": 1,
-  "pieces": [{
-    "id": "ordinary-finding-fix-nochange",
-    "tier": "unit",
-    "selectors": ["test_ordinary_finding_fix_nochange.OrdinaryFindingFix", "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim"],
-    "timeout_seconds": 15,
-    "requires_engine": false
-  }]
+  "pieces": [
+    {
+      "id": "ordinary-finding-fix-nochange",
+      "tier": "unit",
+      "selectors": [
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFix",
+        "test_ordinary_finding_fix_nochange.OrdinaryFindingFixClaim"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    }
+  ]
 }

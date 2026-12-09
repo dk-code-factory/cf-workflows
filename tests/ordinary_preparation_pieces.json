@@ -4,7 +4,9 @@
     {
       "id": "ordinary-prepared-initial-source-owner-controls",
       "tier": "unit",
-      "selectors": ["test_ordinary_preparation.OrdinaryPreparation"],
+      "selectors": [
+        "test_ordinary_preparation.OrdinaryPreparation"
+      ],
       "timeout_seconds": 15,
       "requires_engine": false
     }

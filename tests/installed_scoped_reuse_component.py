@@ -22,7 +22,7 @@ import yaml
 from scripts import run_test_pieces as runner
 from tests import installed_scoped_reuse_fixture as fixture
 from tests.installed_minigraph_component import Minigraph, digest, snapshot, verify_report_association
-from tests.test_installed_dispatch_engine import writable
+from tests.test_installed_dispatch_engine_runtime import writable
 
 
 def identity(path, directory=False):

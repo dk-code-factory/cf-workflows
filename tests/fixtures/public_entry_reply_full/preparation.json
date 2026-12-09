@@ -7,14 +7,14 @@
         "test_public_entry_reply_full.FullReplyHelper",
         "test_public_entry_reply_full.FullReplyServiceContract"
       ],
-      "tier": "integration",
+      "tier": "unit",
       "timeout_seconds": 30
     },
     {
       "id": "public-reply-full-image-producer",
       "requires_engine": true,
       "selectors": [
-        "test_public_reply_image.ReplyFullImageProduction"
+        "test_public_reply_image_runtime.ReplyFullImageProduction"
       ],
       "tier": "component",
       "timeout_seconds": 150
@@ -25,14 +25,14 @@
       "selectors": [
         "test_public_feedback_terminal_preparation.TerminalPreparation"
       ],
-      "tier": "integration",
+      "tier": "unit",
       "timeout_seconds": 30
     },
     {
       "id": "public-read-claude-terminal",
       "requires_engine": true,
       "selectors": [
-        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_read_claude_terminal_and_original_lookup"
+        "test_public_feedback_terminal_preparation_runtime.TerminalPreparedRuntime.test_read_claude_terminal_and_original_lookup"
       ],
       "tier": "component",
       "timeout_seconds": 60
@@ -41,7 +41,7 @@
       "id": "public-reply-codex-terminal",
       "requires_engine": true,
       "selectors": [
-        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_codex_terminal_exact_reply_and_original_lookup"
+        "test_public_feedback_terminal_preparation_runtime.TerminalPreparedRuntime.test_reply_codex_terminal_exact_reply_and_original_lookup"
       ],
       "tier": "component",
       "timeout_seconds": 60
@@ -50,7 +50,7 @@
       "id": "public-reply-claude-terminal",
       "requires_engine": true,
       "selectors": [
-        "test_public_feedback_terminal_preparation.TerminalPreparedRuntime.test_reply_claude_terminal_exact_reply_and_original_lookup"
+        "test_public_feedback_terminal_preparation_runtime.TerminalPreparedRuntime.test_reply_claude_terminal_exact_reply_and_original_lookup"
       ],
       "tier": "component",
       "timeout_seconds": 60
@@ -94,14 +94,17 @@
     "tests/fixtures/public_entry_reply_full/fake_gh.py": "31f8863c041adac4f414a9b523b747579a4d3b952d3eaf656a8cd8fbf4da7c80",
     "tests/fixtures/public_entry_reply_full/terminal-qualification.json": "14f972d0de65a8c5b929422951fae68955f58ec019389b4114e310d0b77ce701",
     "tests/fixtures/public_entry_reply_full/terminal_codex.py": "837736b66aac9a6ec60dd627aa933c3b042319509b7dbd0efa352bc886bd87f7",
-    "tests/public_entry_read_component.py": "1cf371e6512e43c56317cc079b961663c9c5f16964e072435f9939923c47426c",
+    "tests/integration/test_public_entry_reply_runtime_runtime.py": "833d3deaf8d2119a2228c953987addb6cd059d5a0bfb817e1956303ffdfc530b",
+    "tests/integration/test_public_feedback_terminal_preparation_runtime.py": "d1de224826a565f0bd8adbebe6d3c2058d619db65b83c982fe4af6fbe002fe64",
+    "tests/integration/test_public_reply_image_runtime.py": "8ff713d43cb68166031f66768cfc8e257df5b7e62a64f2ba2889fcd3a64c5d99",
+    "tests/public_entry_read_component.py": "aacd2783726355d19a715ccf515f7c1fe484c5d1e4b8a60d6e45d359c1c4d0c7",
     "tests/public_entry_reply_component.py": "8073c7cc0a5ec061f244f608776b2c8d1555f818dd679ff60e75d7ef58c533b2",
     "tests/public_entry_reply_fixture.py": "af3fd88367035bcca7ce0cce803b3564e6287fdced075b983da79f619b678a7c",
     "tests/public_feedback_terminal_preparation.py": "d2a33653c5c7d188eec5f47900ead581ed2fa457efc775ef82d7ae11f2e96676",
-    "tests/test_public_entry_reply_full.py": "230074fb1a18e1a66722f135432dbaa64b2737a8af5407d5ab978b613531b807",
-    "tests/test_public_entry_reply_runtime.py": "15427719b95b05ab1b59a7476ec18fec34041cb5f82e8d3f26da7e9c8d94cb8a",
-    "tests/test_public_feedback_terminal_preparation.py": "058d036bf9e21adb5cce9001d69ec55c7a62e49a460cd2d9b983f9c5d8cdcb30",
-    "tests/test_public_reply_image.py": "2b5a72bf7cc8bf58ac780f2b0a3ac88db7fe600dec5788e76b889fda2693e8bc"
+    "tests/unit/test_public_entry_reply_full.py": "283f477a50d161f57b2c4a7cc3bdddf1d3da2568071f9c49d4d046762273c27c",
+    "tests/unit/test_public_entry_reply_runtime.py": "5f7d1a1a09f335f84bc755ac0588e78d9944e1f6ce85540c8dda6858db2277e9",
+    "tests/unit/test_public_feedback_terminal_preparation.py": "8f011c072ab404bed6c5280f555acc0f59b77febd4748328628ac3179906efed",
+    "tests/unit/test_public_reply_image.py": "a866362c7e9de8c699f4786a74d0969f0e4d80ef6caf880884eac7c56271bfb7"
   },
   "timeout_seconds": 30,
   "version": 1

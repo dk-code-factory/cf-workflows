@@ -99,7 +99,7 @@
     "tests/fixtures/repository_git_current/engine-tuple.json": "2acbed99adb06bdc3698d7b2a04f537e9d8aacbcf8f81ac6bf42da5421aa7b47",
     "tests/iter_completed_observation.py": "d73e489befbc1f1aa89abc1adb9fb8aec124fe1d4d1460a6d1ef181bc2daaed5",
     "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
-    "tests/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
+    "tests/unit/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
   },
   "status": "CURRENT45-source-only-NULL-HOLD",
   "version": 1

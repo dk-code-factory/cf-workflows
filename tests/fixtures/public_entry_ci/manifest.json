@@ -20,12 +20,13 @@
     "tests/fixtures/ci_grant/manifest.json": "453a48047ae8818aacfd7f6a3c3ea6a5fc53af3a4bfb447febf9253a8be05e42",
     "tests/fixtures/public_entry_ci/README.md": "c101a48e906c23c2c6ccabe97172e4a22ac3468a8691d5a6a6f41f9124285ffd",
     "tests/fixtures/public_entry_ci/contract.json": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685",
-    "tests/installed_feedback_component.py": "d51271d10f9e47e02271715aafb4cff5246b739ae4cf6b247bd309cdf52eec1d",
+    "tests/installed_feedback_component.py": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
     "tests/installed_feedback_evidence.py": "58bb14d0ec60b89d5aba2160858dc9cfcca4c0e368c5839d9d40afe5266c53b4",
-    "tests/public_entry_ci_component.py": "6f81377e6dc7c5733899580e0148af805774015f4f566c8bfe675311b533901e",
+    "tests/integration/test_public_entry_ci_runtime_runtime.py": "329cbafad047c674b4a290327d303dac676f05d7557c04b71ac1f35d387cd933",
+    "tests/public_entry_ci_component.py": "377207b45a76e303b96811db624efa6811244e643d92ba1873a3860603fb20c6",
     "tests/public_entry_ci_fixture.py": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78",
-    "tests/test_ci_witness_schedule.py": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
-    "tests/test_public_entry_ci_runtime.py": "99963454f26c2ad005bae34d2e8436669c7367d3e88829a405f3521f470365f7"
+    "tests/unit/test_ci_witness_schedule.py": "ed9606f4eed9827a7eb75b0a697a40308048fb40ec14a90f5bf026b0c327f61d",
+    "tests/unit/test_public_entry_ci_runtime.py": "9406bfad58a4777ce1d03ce311bcfeb7bd5cbc8b1c1d66c25bf3ac0670f4409d"
   },
   "kind": "public-ci-source-bound-fixture",
   "literal_precursor": "04099de36c86d6015b8ba8e8b13fde762b3fe11d",

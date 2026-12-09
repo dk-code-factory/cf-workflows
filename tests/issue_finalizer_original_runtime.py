@@ -14,8 +14,8 @@ from cf_workflows import admission,dk_pr_fix,runtime_package,recovery
 from tests import issue_finalizer_original_artifacts as fixed
 from tests import issue_finalizer_original_observer as observer
 from tests.issue_finalizer_source import activated_source
-from tests import test_installed_main_engine as main
-from tests.test_installed_dispatch_engine import snapshot,read_only
+from tests import test_installed_main_engine_runtime as main
+from tests.test_installed_dispatch_engine_runtime import snapshot, read_only
 
 COMMIT=fixed.COMMIT
 FINGERPRINT=fixed.FINGERPRINT

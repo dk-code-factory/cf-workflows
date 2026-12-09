@@ -276,7 +276,7 @@ writers are stopped. A package upgrade under the same name reuses state, so suit
 schema migration and uncertain effects remain application responsibilities.
 The engine does not lock or garbage-collect application records.
 
-`PersistentState` in `tests/test_dk_pr_fix.py` checks the declarations, namespace
+`PersistentState` in `tests/unit/test_dk_pr_fix.py` checks the declarations, namespace
 partitioning and canonical-path behavior. The relocated helper restart test
 reopens the same resource in a fresh interpreter and reuses the original request
 snapshot and preparation with zero new GitHub reads. These tests exercise the
@@ -444,7 +444,7 @@ cannot narrow it because its start is unknown. A newer ledger is refused.
 
 ## Verification
 
-[`tests/test_dk_pr_fix.py`](../tests/test_dk_pr_fix.py) covers the following:
+[`tests/unit/test_dk_pr_fix.py`](../tests/unit/test_dk_pr_fix.py) covers the following:
 
 - Installed-closure integrity and provenance coverage.
 - Reusable references that resolve inside the installation.
@@ -457,7 +457,7 @@ cannot narrow it because its start is unknown. A newer ledger is refused.
   with no validator task, selective invalidation, answered-gate replay, lost
   gate and write responses, and interrupted or raced configuration writes.
 
-[`tests/test_dk_pr_fix_continuation.py`](../tests/test_dk_pr_fix_continuation.py)
+[`tests/unit/test_dk_pr_fix_continuation.py`](../tests/unit/test_dk_pr_fix_continuation.py)
 drives the installed helpers with a fail-closed fake GitHub transport and counts
 native dispatches. It covers reordered and repeated selections, capacity one
 against parallel readers, partial parallel failure, zero and exhausted

@@ -132,15 +132,19 @@
     "cf_workflows/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
     "docs/onboard-native-total-loss-component.md": "46b0084be878ccaac2cc0d2c1573304eb8cd20d8217908deac9d10cd3e3bf2f6",
     "tests/fixtures/onboard_fresh/default-configuration.json": "0d02cdf2593a54ced9fbe841b05c051ee7d57632a902a1a83834289d31395250",
-    "tests/fixtures/onboard_fresh/manifest.json": "581889f4d3c460d896d21ce4326a77f83b12f61f5f124f078c85439cf0f58045",
+    "tests/fixtures/onboard_fresh/manifest.json": "4ff8b9afbe0de8bd0de8ae6021c6a21cb836278af6668fb19c9489c8338a9dad",
+    "tests/integration/test_installed_configuration_engine_runtime.py": "071c4927b555a21e3772555cee95b8b5feb17e7b2c422694565b4e2cc02a7bef",
+    "tests/integration/test_installed_onboard_engine_runtime.py": "9eaa577f913e9c8af61a5187744edbe5aa0f03ba2e23a6fa48e138feaddebb89",
+    "tests/integration/test_installed_onboard_native_loss_engine_runtime.py": "8abf4ee2348d8cb00d2de522ee9d75916aca0f790a53702d6cbc9188e326b296",
+    "tests/integration/test_installed_session_engine_runtime.py": "96c25479770160054691bbd1a0d7125bb8cd6a270644a261716d3a361c9aa80f",
     "tests/onboard_fresh_claude_component.py": "a7206475278e67c985751241903033a130e5bf123be52bda342bcb4175e3b622",
     "tests/onboard_fresh_component.py": "37ee8f75063cf736e380b160c0b0007795de1e167745dd6c4c7af46d8ba8c6bc",
     "tests/onboard_native_loss_component.py": "469e970c0cc4c0e895f28d864afe5434f14ce35d8e53289b459141461e463259",
-    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
-    "tests/test_installed_onboard_engine.py": "884efea48402e7e4f3431135d1fe3e66acd62b9e653f44972f9fd2f355c09515",
-    "tests/test_installed_onboard_native_loss_engine.py": "d499cb60865ea2c58af21d7bf6a54321cee6e9be6658bf9ba176baf2758c6f9f",
-    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a",
-    "tests/test_onboard_native_loss_component.py": "0d14f4dd3c9907ebf8e187c4037a0cb49e8cd77f27a594154abc7bbdc1184f45"
+    "tests/unit/test_installed_configuration_engine.py": "8b2ea9192421b9ad705d952f7eff6d76715a3e81e950b3ba091edb4c3392f82e",
+    "tests/unit/test_installed_onboard_engine.py": "6ceaacb64ea68f6dbb0f819e9c0fe16e11293d22f53104070e4dc99a874bf598",
+    "tests/unit/test_installed_onboard_native_loss_engine.py": "a7687853822be5ab447ae02fd8de6749be7cd422cd435f1b4349db161d9c3aa1",
+    "tests/unit/test_installed_session_engine.py": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181",
+    "tests/unit/test_onboard_native_loss_component.py": "e2e56904e0b9447de18356f92b9a72d05836e8c44fdd4118782d932b9577f700"
   },
   "tuple": null
 }

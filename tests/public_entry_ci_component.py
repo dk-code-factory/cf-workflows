@@ -14,7 +14,7 @@ from tests.ci_grant_witness import WitnessBoundary
 from tests.installed_feedback_component import FeedbackBoundary
 from tests.installed_feedback_evidence import Closure
 from tests.public_entry_read_component import ReadCodexTerminal
-from tests.test_installed_dispatch_engine import snapshot
+from tests.test_installed_dispatch_engine_runtime import snapshot
 
 EMPTY_TABLES = ('claims', 'submissions', 'accepted_reports', 'report_rejections', 'native_failures',
     'local_commits', 'publication_intents', 'publication_events', 'publication_effects', 'extensions', 'reservations')

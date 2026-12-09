@@ -26,7 +26,7 @@ AGGREGATE = 'cf-unit-shard-outcomes-v1'
 TIERS = ('unit', 'integration')
 PROC_TEST = 'test_main_fixture_reports.MainCleanup.test_unrelated_process_exits_after_proc_stat_open_without_aborting_normal_stop'
 PROC_FILE = 'main-proc-cleanup.json'
-PROC_SOURCE = 'tests/test_main_fixture_reports.py'
+PROC_SOURCE = 'tests/unit/test_main_fixture_reports.py'
 PROC_FORMAT = 'cf-main-proc-cleanup-diagnostic-v1'
 PROC_ERRORS = {'identity', 'address_identity', 'peer_identity', 'stop_response',
     'graceful_bound', 'survivors', 'stale_address', 'stale_socket', 'errno_2',

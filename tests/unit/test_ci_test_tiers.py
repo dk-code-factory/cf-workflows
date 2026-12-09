@@ -1,0 +1,123 @@
+"""Check CI tier selection without starting Actions, an engine or a workflow."""
+from pathlib import Path
+import json
+import re
+import shlex
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def workflow(name):
+    return yaml.safe_load((ROOT / '.github' / 'workflows' / name).read_text())
+
+
+def events(document):
+    # PyYAML's YAML 1.1 loader treats GitHub's `on` key as a boolean.
+    return document.get('on', document.get(True))
+
+
+class CITestTiers(unittest.TestCase):
+    def setUp(self):
+        self.ci = workflow('ci.yml')
+        self.events = events(self.ci)
+        self.jobs = self.ci['jobs']
+
+    def test_dispatch_and_reusable_call_require_an_explicit_typed_opt_in(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            with self.subTest(event=event):
+                setting = self.events[event]['inputs']['run_e2e']
+                self.assertEqual(setting['type'], 'boolean')
+                self.assertIs(setting['required'], False)
+                self.assertIs(setting['default'], False)
+        # inputs exists only for manual/reusable invocations. Direct push/PR
+        # events have no input declaration through which to select this job.
+        self.assertEqual(self.events['push'], {'branches': ['main']})
+        self.assertIsNone(self.events['pull_request'])
+        self.assertEqual(self.jobs['engine']['if'], '${{ inputs.run_e2e == true }}')
+
+    def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
+        concurrency = self.ci['concurrency']
+        self.assertEqual(concurrency['group'],
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}')
+        self.assertEqual(concurrency['cancel-in-progress'],
+            "${{ github.event_name == 'pull_request' || "
+            "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
+        self.assertIs(workflow('release.yml')['concurrency']['cancel-in-progress'], False)
+
+    def test_opt_in_waits_for_all_ordinary_checks(self):
+        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'acceptance', 'baselines'))
+        self.assertEqual(self.jobs['acceptance']['needs'], 'unit')
+        commands = ' '.join(step.get('run', '') for step in self.jobs['unit']['steps'])
+        self.assertIn('scripts/run_unit_tests.py', commands)
+        self.assertNotIn('run_test_pieces', commands)
+        self.assertNotIn('agent-workflow', commands)
+        acceptance = ' '.join(step.get('run', '') for step in self.jobs['acceptance']['steps'])
+        self.assertIn('check_acceptance.py --run', acceptance)
+        self.assertIn('--suite-reports', acceptance)
+
+    def test_fast_fixture_contracts_precede_each_integration_shard(self):
+        # Directory discovery includes fixture contracts once. CI must not run the
+        # same classes separately on every shard before running their suite again.
+        for job in self.jobs.values():
+            for step in job.get('steps', []):
+                self.assertNotEqual(step.get('name'), 'Fast fixture contracts')
+        self.assertEqual(set(self.jobs['unit']['strategy']['matrix']), {'python'})
+
+    def test_only_prerelease_expands_to_oldest_and_newest_python(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            option = self.events[event]['inputs']['pre_release']
+            self.assertEqual(option['type'], 'boolean')
+            self.assertIs(option['default'], False)
+            self.assertIs(option['required'], False)
+        matrix = self.jobs['unit']['strategy']['matrix']['python']
+        branches = re.fullmatch(
+            r"\$\{\{ fromJSON\(inputs.pre_release == true && '(.*?)' \|\| '(.*?)'\) \}\}", matrix)
+        self.assertIsNotNone(branches)
+        self.assertEqual(json.loads(branches[2]), ['3.11'])
+        self.assertEqual(json.loads(branches[1]), ['3.11', '3.x'])
+        for document in (self.ci, workflow('release.yml')):
+            for name, job in document['jobs'].items():
+                for step in job.get('steps', []):
+                    if step.get('uses', '').startswith('actions/setup-python@'):
+                        expected = '${{ matrix.python }}' if name == 'unit' else '3.11'
+                        self.assertEqual(step['with']['python-version'], expected)
+                        if name == 'unit':
+                            self.assertEqual(step['with']['check-latest'], "${{ matrix.python == '3.x' }}")
+
+    def test_only_test_execution_jobs_install_test_dependencies(self):
+        for name in ('unit', 'acceptance', 'engine'):
+            self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')
+                                for step in self.jobs[name]['steps']))
+        self.assertFalse(any('pip install' in step.get('run', '')
+                             for step in self.jobs['baselines']['steps']))
+
+    def test_long_gate_retains_its_complete_commands_and_budget(self):
+        engine = self.jobs['engine']
+        self.assertEqual(engine['timeout-minutes'], 90)
+        steps = {step.get('name'): step for step in engine['steps']}
+        self.assertEqual(steps['Reproducible package build']['run'],
+            'python3 -B scripts/check_package_build.py --agent-workflow '
+            '"$CF_AGENT_WORKFLOW" --output "$RUNNER_TEMP/plugin-packages"')
+        self.assertIn('scripts/run_integration_tests.py', steps['External engine source compatibility']['run'])
+        self.assertIn('--engine "$CF_INTEGRATION_CLI"', steps['External engine source compatibility']['run'])
+        self.assertIn('--source "$CF_AGENT_WORKFLOW"', steps['External engine source compatibility']['run'])
+        self.assertEqual(steps['Retain verified packages for release']['with']['name'], 'plugin-packages')
+
+    def test_release_explicitly_requires_the_verified_package_gate(self):
+        release = workflow('release.yml')['jobs']
+        self.assertEqual(release['ci']['uses'], './.github/workflows/ci.yml')
+        self.assertIs(release['ci']['with']['run_e2e'], True)
+        self.assertIs(release['ci']['with']['pre_release'], True)
+        self.assertEqual(release['release']['needs'], 'ci')
+        downloads = [step for step in release['release']['steps']
+                     if step.get('name') == 'Download verified packages']
+        self.assertEqual(len(downloads), 1)
+        self.assertEqual(downloads[0]['with']['name'], 'plugin-packages')
+
+
+if __name__ == '__main__':
+    unittest.main()

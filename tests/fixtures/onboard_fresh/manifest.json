@@ -41,9 +41,12 @@
     "cf_workflows/configuration.py": "fcb2e3d259a2aba3a9ae9b6e02e7d7f51bfb11aa6cd3f8f66e0936d43147e1fd",
     "cf_workflows/configuration_binding.py": "19dcc8c5fd0b16cff3f91c3a0bba0b49dbe06eef7052282947e99415208c7f3e",
     "cf_workflows/installed_dispatch.py": "badf91f67b2a0fd43b6608ee848a6bd3aad5084647a0440a2c781124319d6364",
-    "tests/test_installed_configuration_engine.py": "faaee95afe3210f21f7e2640c46069bdf1b57266af79d4829dcd43bef6aeeba1",
-    "tests/test_installed_onboard_engine.py": "884efea48402e7e4f3431135d1fe3e66acd62b9e653f44972f9fd2f355c09515",
-    "tests/test_installed_session_engine.py": "248f11ff26ca9eb27e3bbb6098af1304c609954740f165b786e19db5bb22c19a"
+    "tests/integration/test_installed_configuration_engine_runtime.py": "071c4927b555a21e3772555cee95b8b5feb17e7b2c422694565b4e2cc02a7bef",
+    "tests/integration/test_installed_onboard_engine_runtime.py": "9eaa577f913e9c8af61a5187744edbe5aa0f03ba2e23a6fa48e138feaddebb89",
+    "tests/integration/test_installed_session_engine_runtime.py": "96c25479770160054691bbd1a0d7125bb8cd6a270644a261716d3a361c9aa80f",
+    "tests/unit/test_installed_configuration_engine.py": "8b2ea9192421b9ad705d952f7eff6d76715a3e81e950b3ba091edb4c3392f82e",
+    "tests/unit/test_installed_onboard_engine.py": "6ceaacb64ea68f6dbb0f819e9c0fe16e11293d22f53104070e4dc99a874bf598",
+    "tests/unit/test_installed_session_engine.py": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181"
   },
   "provider": "unchanged scripted local SDK protocol, no SDK loaded",
   "tuple": "/extra/dkropachev/tmp/cf-engine-performance-a039-build-proposal-20261206/tuple.json",

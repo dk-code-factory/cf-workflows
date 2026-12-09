@@ -185,7 +185,7 @@ silently counted as answered. A later fresh attempt that is observed settles it.
 
 ## Verification
 
-[`tests/test_feedback_skills.py`](../tests/test_feedback_skills.py) uses
+[`tests/unit/test_feedback_skills.py`](../tests/unit/test_feedback_skills.py) uses
 disposable repositories, a fresh state namespace and fail-closed engine and
 GitHub transports. Any other operation raises, with no live fallback. The tests
 assert native dispatch, capture, page and write counts. They cover:

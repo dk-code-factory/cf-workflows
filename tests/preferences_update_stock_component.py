@@ -16,11 +16,11 @@ from cf_workflows import dk_pr_fix, package, runtime_package
 from tests import preferences_update_component as original
 from tests import preferences_update_stock_artifacts as stock
 from tests.preferences_update_component import RetainedUpdateDirectory, recorded_run
-from tests.test_installed_dispatch_engine import read_only, writable
+from tests.test_installed_dispatch_engine_runtime import read_only, writable
 
 TOKEN = 'preferences-exact-id-update-stock-647472-v1'
 SOURCE = Path(__file__).resolve().parent / 'fixtures/preferences_update/stock-source.json'
-SOURCE_RECORD = {'sha256': '4ff2f3c102558223794c3055d1f208ccee87cb5e1eb7aa96a013cfa2f6f755b0', 'size': 69505, 'mode': 420, 'uid': 1000, 'gid': 1000, 'nlink': 1}
+SOURCE_RECORD = {'sha256': '3130edce996a109f018446ad038a1080992ee6c0b618508c938886a3dec76cf5', 'size': 69505, 'mode': 420, 'uid': 1000, 'gid': 1000, 'nlink': 1}
 
 
 def source_contract():

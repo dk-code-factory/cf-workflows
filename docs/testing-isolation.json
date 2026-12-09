@@ -783,8 +783,8 @@
         "test_installed_component_rpc.ComponentRPCFixture.test_stalled_failure_backup_respects_the_local_capture_deadline": "Real database capture boundary with a stalled SQLite backup progress port stays bounded.",
         "test_installed_component_rpc.ComponentRPCFixture.test_private_short_socket_root_is_unique_and_removal_requires_owned_identity": "Physical temporary socket-root rename/replacement ownership prevents removal of unowned bytes.",
         "test_installed_component_rpc.ComponentRPCFixture.test_fixed_host_rejects_arbitrary_input_and_uncertain_start_never_restarts": "Actual persisted host reservation marks attempted before uncertain start and resumes via lookup without restarting; invalid argument matrix moved to units.",
-        "test_installed_component_rpc.InstalledComponentRPCPositive.test_original_installed_claim_retains_actual_rpc_evidence_without_native": "Opt-in actual installed RPC/controller component with source/image contracts, real claim evidence and no provider turns.",
-        "test_installed_component_rpc.InstalledComponentRPCUnsupported.test_actual_private_inspector_refuses_unsupported_turns_without_extra_claim": "Opt-in actual private inspector refuses unsupported turn controls without an extra claim."
+        "test_installed_component_rpc_runtime.InstalledComponentRPCPositive.test_original_installed_claim_retains_actual_rpc_evidence_without_native": "Opt-in actual installed RPC/controller component with source/image contracts, real claim evidence and no provider turns.",
+        "test_installed_component_rpc_runtime.InstalledComponentRPCUnsupported.test_actual_private_inspector_refuses_unsupported_turns_without_extra_claim": "Opt-in actual private inspector refuses unsupported turn controls without an extra claim."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -824,8 +824,8 @@
         "test_installed_decisions_engine.SupportingRootObservation.test_wait_transport_carries_exact_original_binding_end_and_closes": "Tests component harness HTTP/Unix socket request serialization, original caller binding/end headers and connection closure.",
         "test_installed_decisions_engine.SupportingRootObservation.test_wait_transport_refuses_foreign_root_and_closes_on_http_error": "Tests component harness HTTP failure/foreign-root refusal and connection closure, rather than a production field validator.",
         "test_installed_decisions_engine.SupportingRootObservation.test_quiet_socket_read_is_bounded_closed_and_has_no_status_authority": "Tests component harness quiet socket timeout, read bound and connection cleanup.",
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore": "Opt-in actual Codex installed lifecycle: source-bound controller, native result, real helper SQL observations, backup/restore and package/workspace preservation.",
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore": "Opt-in actual Claude installed lifecycle: source-bound controller, native result, real helper SQL observations, backup/restore and package/workspace preservation."
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore": "Opt-in actual Codex installed lifecycle: source-bound controller, native result, real helper SQL observations, backup/restore and package/workspace preservation.",
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore": "Opt-in actual Claude installed lifecycle: source-bound controller, native result, real helper SQL observations, backup/restore and package/workspace preservation."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -901,8 +901,8 @@
         "test_installed_feedback_component.FeedbackBoundaryContract.test_reference_closure_rejects_missing_corrupt_symlink_and_resource_overflow": "Actual missing/corrupt/symlink files, missing preparation/ledger, directory entry and oversized SQLite record boundaries; pure limits moved to unit.",
         "test_installed_feedback_component.FeedbackBoundaryContract.test_poststop_progress_captured_before_teardown_for_success_and_original_failure": "Actual child termination/reap, late SQL/artifact writes, final closure and retained evidence before teardown.",
         "test_installed_feedback_component.FeedbackBoundaryContract.test_final_capture_failure_records_cleanup_failure_without_masking_original": "Actual cleanup receipt output and original failure retention when final stable capture fails.",
-        "test_installed_feedback_component.InstalledFeedbackReadBoundary.test_pending_same_request_reentry": "Explicit opt-in complete installed engine/controller public boundary; retained exact historical ID.",
-        "test_installed_feedback_component.InstalledFeedbackReadBoundary.test_public_canceled_original_root_restart_reentry": "Explicit opt-in complete installed engine/controller public boundary; retained exact historical ID."
+        "test_installed_feedback_component_runtime.InstalledFeedbackReadBoundary.test_pending_same_request_reentry": "Explicit opt-in complete installed engine/controller public boundary; retained exact historical ID.",
+        "test_installed_feedback_component_runtime.InstalledFeedbackReadBoundary.test_public_canceled_original_root_restart_reentry": "Explicit opt-in complete installed engine/controller public boundary; retained exact historical ID."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -1031,7 +1031,7 @@
         "test_installed_minigraph_component.MinigraphFixtureContract.test_original_github_transport_consumes_frozen_routes": "Actual frozen route bytes consumed by scripted transport and real production GitHub capture parser; argument refusal permutations are units.",
         "test_installed_minigraph_component.MinigraphFixtureContract.test_fixed_dispatch_reservation_never_restarts_after_lost_start": "Actual persisted reservation/lock/admission capture file boundaries and no replacement start.",
         "test_installed_minigraph_component.MinigraphFixtureContract.test_held_reservation_lock_fails_bounded_and_releases_own_descriptor": "Actual persisted reservation/lock/admission capture file boundaries and no replacement start.",
-        "test_installed_minigraph_component.InstalledMinigraphCodex.test_four_helper_native_accept_boundary": "Opt-in actual installed four-helper native-accept controller/component lifecycle remains prerequisite-gated."
+        "test_installed_minigraph_component_runtime.InstalledMinigraphCodex.test_four_helper_native_accept_boundary": "Opt-in actual installed four-helper native-accept controller/component lifecycle remains prerequisite-gated."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -1207,8 +1207,8 @@
         "test_installed_scoped_reuse_component.ScopedReuseContracts.test_changed_or_replaced_owner_never_masks_primary_error_or_bypasses_alarm_restoration": "Physical owner identity, seed/installation/source retention, failure persistence, cleanup and alarm restoration boundary.",
         "test_installed_scoped_reuse_component.ScopedReuseContracts.test_interrupted_B_deletion_keeps_root_private_marks_survivors_failed_and_restores_alarm": "Physical owner identity, seed/installation/source retention, failure persistence, cleanup and alarm restoration boundary.",
         "test_installed_scoped_reuse_component.ScopedReuseContracts.test_seed_receipt_failure_invalidates_promotion_after_verified_shutdown": "Physical owner identity, seed/installation/source retention, failure persistence, cleanup and alarm restoration boundary.",
-        "test_installed_scoped_reuse_component.ScopedSeed.test_strict_seed_acceptance": "Opt-in actual cold engine/helper phase over private persisted owned state; engine unavailable and authorization unchanged.",
-        "test_installed_scoped_reuse_component.ScopedReuse.test_original_claim_scoped_hit": "Opt-in actual cold engine/helper phase over private persisted owned state; engine unavailable and authorization unchanged."
+        "test_installed_scoped_reuse_component_runtime.ScopedSeed.test_strict_seed_acceptance": "Opt-in actual cold engine/helper phase over private persisted owned state; engine unavailable and authorization unchanged.",
+        "test_installed_scoped_reuse_component_runtime.ScopedReuse.test_original_claim_scoped_hit": "Opt-in actual cold engine/helper phase over private persisted owned state; engine unavailable and authorization unchanged."
       }
     },
     {
@@ -1216,20 +1216,20 @@
       "original_integration_tests": 1,
       "status": "reviewed",
       "retained_reason": {
-        "test_installed_selected_projection.CodexProjection.test_generated_preflight_projects_and_stages_only_original_private_request": "Actual generated-host preflight projects and stages original private request bytes.",
-        "test_installed_selected_projection.CodexProjection.test_canonical_acceptance_reuse_keeps_original_native_evidence": "Canonical acceptance reuse preserves original native evidence through real SQLite state.",
-        "test_installed_selected_projection.CodexProjection.test_configuration_source_retained_package_and_input_drift_refuse": "Actual repository config, source, retained package bytes/receipt/mode drift and missing trees refuse.",
-        "test_installed_selected_projection.CodexProjection.test_removed_original_skill_uses_retained_bytes_without_recapture": "Removed original skill is served from physically retained selected package bytes without recapture.",
-        "test_installed_selected_projection.CodexProjection.test_revised_or_refused_proposal_clears_every_inprocess_projection": "Actual revised admission invalidates the old projection and refused preparation clears in-process state.",
-        "test_installed_selected_projection.CodexProjection.test_clarification_removal_keeps_unresolved_default_boundary": "Actual answered clarification removes skill and preserves unresolved default boundary.",
-        "test_installed_selected_projection.CodexProjection.test_selected_projection_refusal_cannot_fall_back_to_legacy": "Selected projection refusal propagates through actual preflight without legacy staging fallback.",
-        "test_installed_selected_projection.ClaudeProjection.test_generated_preflight_projects_and_stages_only_original_private_request": "Actual generated-host preflight projects and stages original private request bytes.",
-        "test_installed_selected_projection.ClaudeProjection.test_canonical_acceptance_reuse_keeps_original_native_evidence": "Canonical acceptance reuse preserves original native evidence through real SQLite state.",
-        "test_installed_selected_projection.ClaudeProjection.test_configuration_source_retained_package_and_input_drift_refuse": "Actual repository config, source, retained package bytes/receipt/mode drift and missing trees refuse.",
-        "test_installed_selected_projection.ClaudeProjection.test_removed_original_skill_uses_retained_bytes_without_recapture": "Removed original skill is served from physically retained selected package bytes without recapture.",
-        "test_installed_selected_projection.ClaudeProjection.test_revised_or_refused_proposal_clears_every_inprocess_projection": "Actual revised admission invalidates the old projection and refused preparation clears in-process state.",
-        "test_installed_selected_projection.ClaudeProjection.test_clarification_removal_keeps_unresolved_default_boundary": "Actual answered clarification removes skill and preserves unresolved default boundary.",
-        "test_installed_selected_projection.ClaudeProjection.test_selected_projection_refusal_cannot_fall_back_to_legacy": "Selected projection refusal propagates through actual preflight without legacy staging fallback."
+        "test_installed_selected_projection_runtime.CodexProjection.test_generated_preflight_projects_and_stages_only_original_private_request": "Actual generated-host preflight projects and stages original private request bytes.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_canonical_acceptance_reuse_keeps_original_native_evidence": "Canonical acceptance reuse preserves original native evidence through real SQLite state.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_configuration_source_retained_package_and_input_drift_refuse": "Actual repository config, source, retained package bytes/receipt/mode drift and missing trees refuse.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_removed_original_skill_uses_retained_bytes_without_recapture": "Removed original skill is served from physically retained selected package bytes without recapture.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_revised_or_refused_proposal_clears_every_inprocess_projection": "Actual revised admission invalidates the old projection and refused preparation clears in-process state.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_clarification_removal_keeps_unresolved_default_boundary": "Actual answered clarification removes skill and preserves unresolved default boundary.",
+        "test_installed_selected_projection_runtime.CodexProjection.test_selected_projection_refusal_cannot_fall_back_to_legacy": "Selected projection refusal propagates through actual preflight without legacy staging fallback.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_generated_preflight_projects_and_stages_only_original_private_request": "Actual generated-host preflight projects and stages original private request bytes.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_canonical_acceptance_reuse_keeps_original_native_evidence": "Canonical acceptance reuse preserves original native evidence through real SQLite state.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_configuration_source_retained_package_and_input_drift_refuse": "Actual repository config, source, retained package bytes/receipt/mode drift and missing trees refuse.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_removed_original_skill_uses_retained_bytes_without_recapture": "Removed original skill is served from physically retained selected package bytes without recapture.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_revised_or_refused_proposal_clears_every_inprocess_projection": "Actual revised admission invalidates the old projection and refused preparation clears in-process state.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_clarification_removal_keeps_unresolved_default_boundary": "Actual answered clarification removes skill and preserves unresolved default boundary.",
+        "test_installed_selected_projection_runtime.ClaudeProjection.test_selected_projection_refusal_cannot_fall_back_to_legacy": "Selected projection refusal propagates through actual preflight without legacy staging fallback."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -1240,24 +1240,24 @@
       "retained_reason": {
         "test_installed_selected_semantics.LocalGuards.test_original_slot_readers_close_on_success_and_malformed_slot": "Actual SQLite index operations close every connection, including malformed retained slot reads.",
         "test_installed_selected_semantics.LocalGuards.test_invalid_or_default_proposal_never_queries_or_finishes": "Real structural preparation rejects invalid/default proposals before engine or persisted session access.",
-        "test_installed_selected_semantics.CodexSelected.test_exact_target_repeat_and_two_roles_precede_real_finish": "Actual selected-source preparation repeats target inspection and captures both roles before real finish.",
-        "test_installed_selected_semantics.CodexSelected.test_repeat_config_source_and_retained_tree_drift_never_finish": "Physical config and derived-source drift during and after capture refuses completion.",
-        "test_installed_selected_semantics.CodexSelected.test_validator_and_question_proofs_fail_closed_without_fallback": "Actual missing configured role and foreign question capture propagate refusal and clear bindings.",
-        "test_installed_selected_semantics.CodexSelected.test_inherited_validator_results_reuse_and_foreign_original_request_refuses": "Actual acceptance SQLite reuse and changed original request refusal.",
-        "test_installed_selected_semantics.CodexSelected.test_lost_ack_is_lookup_only_and_foreign_configured_or_result_refuses": "Real persisted lost acknowledgement/reconciliation plus representative configured/result refusal propagation.",
-        "test_installed_selected_semantics.CodexSelected.test_clarification_replay_wrong_answer_and_no_target_effect": "Persisted question replay and answer identity/revision refusal.",
-        "test_installed_selected_semantics.CodexSelected.test_real_verdict_and_policy_checks_cannot_grant_target_authority": "Native rejected/blocked verdicts propagate through actual semantic assessment.",
-        "test_installed_selected_semantics.CodexSelected.test_removed_source_uses_exact_retained_assignment_and_missing_capture_refuses": "Removed physical skill source is replaced only by original retained assignment bytes.",
-        "test_installed_selected_semantics.CodexSelected.test_missing_retained_skill_bytes_refuses_before_first_semantic_start": "Missing retained original skill bytes blocks first semantic start without mutable-source fallback.",
-        "test_installed_selected_semantics.ClaudeSelected.test_exact_target_repeat_and_two_roles_precede_real_finish": "Actual selected-source preparation repeats target inspection and captures both roles before real finish.",
-        "test_installed_selected_semantics.ClaudeSelected.test_repeat_config_source_and_retained_tree_drift_never_finish": "Physical config and derived-source drift during and after capture refuses completion.",
-        "test_installed_selected_semantics.ClaudeSelected.test_validator_and_question_proofs_fail_closed_without_fallback": "Actual missing configured role and foreign question capture propagate refusal and clear bindings.",
-        "test_installed_selected_semantics.ClaudeSelected.test_inherited_validator_results_reuse_and_foreign_original_request_refuses": "Actual acceptance SQLite reuse and changed original request refusal.",
-        "test_installed_selected_semantics.ClaudeSelected.test_lost_ack_is_lookup_only_and_foreign_configured_or_result_refuses": "Real persisted lost acknowledgement/reconciliation plus representative configured/result refusal propagation.",
-        "test_installed_selected_semantics.ClaudeSelected.test_clarification_replay_wrong_answer_and_no_target_effect": "Persisted question replay and answer identity/revision refusal.",
-        "test_installed_selected_semantics.ClaudeSelected.test_real_verdict_and_policy_checks_cannot_grant_target_authority": "Native rejected/blocked verdicts propagate through actual semantic assessment.",
-        "test_installed_selected_semantics.ClaudeSelected.test_removed_source_uses_exact_retained_assignment_and_missing_capture_refuses": "Removed physical skill source is replaced only by original retained assignment bytes.",
-        "test_installed_selected_semantics.ClaudeSelected.test_missing_retained_skill_bytes_refuses_before_first_semantic_start": "Missing retained original skill bytes blocks first semantic start without mutable-source fallback.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_exact_target_repeat_and_two_roles_precede_real_finish": "Actual selected-source preparation repeats target inspection and captures both roles before real finish.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_repeat_config_source_and_retained_tree_drift_never_finish": "Physical config and derived-source drift during and after capture refuses completion.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_validator_and_question_proofs_fail_closed_without_fallback": "Actual missing configured role and foreign question capture propagate refusal and clear bindings.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_inherited_validator_results_reuse_and_foreign_original_request_refuses": "Actual acceptance SQLite reuse and changed original request refusal.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_lost_ack_is_lookup_only_and_foreign_configured_or_result_refuses": "Real persisted lost acknowledgement/reconciliation plus representative configured/result refusal propagation.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_clarification_replay_wrong_answer_and_no_target_effect": "Persisted question replay and answer identity/revision refusal.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_real_verdict_and_policy_checks_cannot_grant_target_authority": "Native rejected/blocked verdicts propagate through actual semantic assessment.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_removed_source_uses_exact_retained_assignment_and_missing_capture_refuses": "Removed physical skill source is replaced only by original retained assignment bytes.",
+        "test_installed_selected_semantics_runtime.CodexSelected.test_missing_retained_skill_bytes_refuses_before_first_semantic_start": "Missing retained original skill bytes blocks first semantic start without mutable-source fallback.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_exact_target_repeat_and_two_roles_precede_real_finish": "Actual selected-source preparation repeats target inspection and captures both roles before real finish.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_repeat_config_source_and_retained_tree_drift_never_finish": "Physical config and derived-source drift during and after capture refuses completion.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_validator_and_question_proofs_fail_closed_without_fallback": "Actual missing configured role and foreign question capture propagate refusal and clear bindings.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_inherited_validator_results_reuse_and_foreign_original_request_refuses": "Actual acceptance SQLite reuse and changed original request refusal.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_lost_ack_is_lookup_only_and_foreign_configured_or_result_refuses": "Real persisted lost acknowledgement/reconciliation plus representative configured/result refusal propagation.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_clarification_replay_wrong_answer_and_no_target_effect": "Persisted question replay and answer identity/revision refusal.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_real_verdict_and_policy_checks_cannot_grant_target_authority": "Native rejected/blocked verdicts propagate through actual semantic assessment.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_removed_source_uses_exact_retained_assignment_and_missing_capture_refuses": "Removed physical skill source is replaced only by original retained assignment bytes.",
+        "test_installed_selected_semantics_runtime.ClaudeSelected.test_missing_retained_skill_bytes_refuses_before_first_semantic_start": "Missing retained original skill bytes blocks first semantic start without mutable-source fallback.",
         "test_installed_selected_semantics.CanonicalCoordinates.test_canonical_first_step_coordinates_bind_and_replay": "Historical regression ID preserved: actual package staging, canonical capture, retained replay and one refused capture per purpose."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
@@ -1498,8 +1498,8 @@
         "test_issue_finalizer_original_source.Source.test_mutated_artifact_refuses_before_original_fixture_import": "Actual artifact bytes and a changed expected digest refuse through strict reader before loading original fixture.",
         "test_issue_finalizer_original_source.Observed.test_real_application_finalizer_pair_and_scripted_engine_shape_join_before_recovery": "Representative full IssueFinalization application ledger, committed receipt and observer join.",
         "test_issue_finalizer_original_source.Observed.test_actual_private_SQL_cuts_and_blob_inventory_leave_both_sources_unchanged": "Actual application journal and private engine/application SQLite cuts, byte preservation and persisted BLOB inventory.",
-        "test_issue_finalizer_original_source.ActualArtifacts.test_actual_artifact_source_producer_join_and_no_stock_image_or_runtime_authority": "Existing optional genuine pinned binary/artifact provenance and runtime-global handoff integration; skipped without CF_PLAN_ENGINE.",
-        "test_issue_finalizer_original_source.ActualArtifacts.test_actual_perform_enters_real_exercise_with_joined_identity_and_restores_globals": "Existing optional genuine pinned binary/artifact provenance and runtime-global handoff integration; skipped without CF_PLAN_ENGINE."
+        "test_issue_finalizer_original_source_runtime.ActualArtifacts.test_actual_artifact_source_producer_join_and_no_stock_image_or_runtime_authority": "Existing optional genuine pinned binary/artifact provenance and runtime-global handoff integration; skipped without CF_PLAN_ENGINE.",
+        "test_issue_finalizer_original_source_runtime.ActualArtifacts.test_actual_perform_enters_real_exercise_with_joined_identity_and_restores_globals": "Existing optional genuine pinned binary/artifact provenance and runtime-global handoff integration; skipped without CF_PLAN_ENGINE."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -1604,7 +1604,7 @@
         "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_SCRIPTED_common_derivative_strict_reader_joins_temporary_actual_bytes": "Actual temporary source/artifact byte reads and retained machine-artifact isolation guard; positive complete artifact association remains integration.",
         "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_private_observation_sees_committed_wal_and_never_opens_original_sqlite": "Actual committed WAL source is read through a private copied SQLite namespace without changing original bytes or mode.",
         "test_issue_uncertain_absent_fixture.UncertainAbsentFixture.test_real_post_rmdir_deadline_error_is_primary_not_labeled_intended_fault": "Actual transaction deadline failure after physical rmdir remains primary and SQL uncertain; no intended fixture fault marker is mislabeled.",
-        "test_issue_uncertain_absent_fixture.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held": "Existing optional exact real-machine common/derivative artifact and producer-source closure check retained with all positive pinned identities; field negatives moved to units."
+        "test_issue_uncertain_absent_fixture_runtime.ActualArtifacts.test_e613_common_artifact_binding_is_actual_and_derivative_stays_held": "Existing optional exact real-machine common/derivative artifact and producer-source closure check retained with all positive pinned identities; field negatives moved to units."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2054,7 +2054,7 @@
         "test_preferences_update_stock_artifacts.StockBinding.test_actual_file_bytes_mode_links_symlink_and_foreign_expected_owner_refuse": "Actual byte replacement, mode, hard links, symlink and expected-owner checks through held descriptors.",
         "test_preferences_update_stock_artifacts.StockBinding.test_malformed_duplicate_and_missing_artifact_never_become_runtime_authority": "Actual profile digest corruption and missing source-archive file refusal retained; strict JSON/duplicate matrices now directly call real _json in unit.",
         "test_preferences_update_stock_artifacts.StockBinding.test_actual_replacement_after_held_read_refuses_before_binding_returns": "Actual profile/receipt pathname inode replacement after held read cannot return qualified binding.",
-        "test_preferences_update_stock_artifacts.GenuineStockArtifact.test_actual_stock_tuple_receipt_source_and_full_version_join_without_execution": "Explicit genuine selected stock CLI/tuple/source/receipt cross-join over actual bytes without CLI execution; exact original historical ID retained."
+        "test_preferences_update_stock_artifacts_runtime.GenuineStockArtifact.test_actual_stock_tuple_receipt_source_and_full_version_join_without_execution": "Explicit genuine selected stock CLI/tuple/source/receipt cross-join over actual bytes without CLI execution; exact original historical ID retained."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2132,7 +2132,7 @@
       "status": "reviewed",
       "retained_reason": {
         "test_public_entry_address_image_claude_terminal_binding.AddressImageClaudeTerminalBinding.test_generated_claude_preserves_original_method_origins_and_default_host": "Exact frozen manifest hash, closed source set/byte hashes, original graph digest, MRO/method identities and authored delegate/reentry bodies retained. Real inherited Witness/Feedback constructors allocate private owned temporary directories for both host selections; only lowest Leaf constructor is ported.",
-        "test_public_entry_address_image_claude_terminal_binding.InstalledPublicAddressImageClaudeTerminalRuntime.test_claude_original_three_roles_terminal_and_lookup_with_address_image": "Unchanged opt-in actual generated-Claude terminal runtime integration, skipped without exact engine and explicit boundary selection."
+        "test_public_entry_address_image_claude_terminal_binding_runtime.InstalledPublicAddressImageClaudeTerminalRuntime.test_claude_original_three_roles_terminal_and_lookup_with_address_image": "Unchanged opt-in actual generated-Claude terminal runtime integration, skipped without exact engine and explicit boundary selection."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2174,8 +2174,8 @@
         "test_public_entry_address_phase_terminal.PhaseRetention.test_stopped_changed_raw_refuses_disposition_and_keeps_durable_prior_pack": "Actual journal bytes changed after successful retained capture prevent disposition while the original durable pack/base survive.",
         "test_public_entry_address_phase_terminal.PhaseRetention.test_valid_owned_disposition_happens_before_original_GH_finalizer": "Actual valid private certificate and raw disposal complete before original parent finalizer; actual base remains owned.",
         "test_public_entry_address_phase_terminal.PhaseRetention.test_original_method_origins_alarm_assertions_default156_and_source_caps": "Exact source manifest/derived helper bytes, original method/MRO and authored reentry checks preserve all frozen implementation origins and scope fields.",
-        "test_public_entry_address_phase_terminal.AuthenticatedCodexRuntime.test_full_original_three_role_terminal_and_reentry": "Unchanged generated-host actual engine/runtime boundary remains opt-in for each Codex/Claude host.",
-        "test_public_entry_address_phase_terminal.AuthenticatedClaudeRuntime.test_full_original_three_role_terminal_and_reentry": "Unchanged generated-host actual engine/runtime boundary remains opt-in for each Codex/Claude host."
+        "test_public_entry_address_phase_terminal_runtime.AuthenticatedCodexRuntime.test_full_original_three_role_terminal_and_reentry": "Unchanged generated-host actual engine/runtime boundary remains opt-in for each Codex/Claude host.",
+        "test_public_entry_address_phase_terminal_runtime.AuthenticatedClaudeRuntime.test_full_original_three_role_terminal_and_reentry": "Unchanged generated-host actual engine/runtime boundary remains opt-in for each Codex/Claude host."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2195,8 +2195,8 @@
         "test_public_entry_address_runtime.AddressCaptureContract.test_real_reconciliation_store_captures_with_original_claim_ledger": "Actual source/compiler/report/SQLite/reconciliation/host-process/private file capture boundary or explicitly opt-in installed engine case.",
         "test_public_entry_address_runtime.AddressCaptureContract.test_reconciliation_path_schema_wal_and_bounds_fail_closed": "Genuine schema/version, foreign-coordinate, oversized cell, symlink, deadline, unknown sibling and live SQLite WAL backup boundary checks.",
         "test_public_entry_address_runtime.AddressCaptureContract.test_address_witness_failure_is_retained_without_replacing_primary_error": "Keeps actual immutable witness capture/readback and three original turn bytes. Primary dispatch failure/finally-capture policy moved to direct unit.",
-        "test_public_entry_address_runtime.InstalledPublicAddressRuntime.test_codex_original_three_task_terminal_and_lookup_reentry": "Actual source/compiler/report/SQLite/reconciliation/host-process/private file capture boundary or explicitly opt-in installed engine case.",
-        "test_public_entry_address_runtime.InstalledPublicAddressRuntime.test_claude_original_address_ingress_and_lookup_reentry": "Actual source/compiler/report/SQLite/reconciliation/host-process/private file capture boundary or explicitly opt-in installed engine case."
+        "test_public_entry_address_runtime_runtime.InstalledPublicAddressRuntime.test_codex_original_three_task_terminal_and_lookup_reentry": "Actual source/compiler/report/SQLite/reconciliation/host-process/private file capture boundary or explicitly opt-in installed engine case.",
+        "test_public_entry_address_runtime_runtime.InstalledPublicAddressRuntime.test_claude_original_address_ingress_and_lookup_reentry": "Actual source/compiler/report/SQLite/reconciliation/host-process/private file capture boundary or explicitly opt-in installed engine case."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2215,10 +2215,10 @@
         "test_public_entry_ci_runtime.CIEntryEvidence.test_same_inherited_verdict_refuses_partial_extra_refused_wrong_case_and_reordered_raw": "Actual witness reservation/schedule, copied complete original transcript bytes and physical truncation refusal; row permutations moved to units.",
         "test_public_entry_ci_runtime.CIEntryEvidence.test_actual_execute_failure_latches_before_inherited_D2_preserves_closure_and_log": "Actual prepared ownership/namespace/Registry and preserved physical witness/closure after execution failure.",
         "test_public_entry_ci_runtime.CIEntryEvidence.test_stopped_registry_capture_precedes_inherited_exact_verdict_and_disposition": "Historical exact ID preserved: actual stopped Registry closure precedes original verdict and immutable disposition.",
-        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry": "Opt-in actual Codex installed public CI success and lookup reentry.",
-        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry": "Opt-in actual Codex installed five-cycle CI failure and lookup reentry.",
-        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry": "Opt-in actual Codex installed configured exception and lookup reentry.",
-        "test_public_entry_ci_runtime.InstalledPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry": "Opt-in actual Claude installed CI success and lookup reentry."
+        "test_public_entry_ci_runtime_runtime.InstalledPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry": "Opt-in actual Codex installed public CI success and lookup reentry.",
+        "test_public_entry_ci_runtime_runtime.InstalledPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry": "Opt-in actual Codex installed five-cycle CI failure and lookup reentry.",
+        "test_public_entry_ci_runtime_runtime.InstalledPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry": "Opt-in actual Codex installed configured exception and lookup reentry.",
+        "test_public_entry_ci_runtime_runtime.InstalledPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry": "Opt-in actual Claude installed CI success and lookup reentry."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2238,8 +2238,8 @@
         "test_public_entry_read_runtime.ReadRuntimeContract.test_raw_witness_capture_is_private_immutable_and_not_report_acceptance": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule.",
         "test_public_entry_read_runtime.ReadRuntimeContract.test_unsafe_missing_oversized_and_failed_capture_never_replace_primary_failure": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule.",
         "test_public_entry_read_runtime.DefaultFeedbackFixtureHook.test_default_hook_keeps_original_read_entry_request_and_provider": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule.",
-        "test_public_entry_read_runtime.InstalledPublicReadRuntime.test_codex_original_read_terminal_and_lookup_reentry": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule.",
-        "test_public_entry_read_runtime.InstalledPublicReadRuntime.test_claude_original_read_ingress_and_lookup_reentry": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule."
+        "test_public_entry_read_runtime_runtime.InstalledPublicReadRuntime.test_codex_original_read_terminal_and_lookup_reentry": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule.",
+        "test_public_entry_read_runtime_runtime.InstalledPublicReadRuntime.test_claude_original_read_ingress_and_lookup_reentry": "Actual source staging, original report/SQLite acceptance, witness private-copy/ownership/capture/cleanup boundary, or explicit real installed-engine opt-in; not a field-only rule."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2275,7 +2275,7 @@
         "test_public_entry_reply_runtime.ReplyRuntimeHelperBarrier.test_poststop_unchanged_witness_allows_parent_and_primary_failure_stays_primary": "Retains actual source, authenticated provider/witness capture, real original helper acceptance/SQLite state or installed-engine opt-in boundary.",
         "test_public_entry_reply_runtime.ReplyRuntimeHelperBarrier.test_poststop_missing_barrier_expired_budget_and_detached_copy_refuse": "Actual deadline stops evidence reads and detached destination inode denies disposal; missing accepted barrier moved to direct units.",
         "test_public_entry_reply_runtime.ReplyRuntimeHelperBarrier.test_partial_raw_capture_is_retained_symlink_refuses_and_primary_failure_survives": "Retains actual source, authenticated provider/witness capture, real original helper acceptance/SQLite state or installed-engine opt-in boundary.",
-        "test_public_entry_reply_runtime.InstalledPublicReplyRuntime.test_codex_granted_reply_independent_audience_held_and_lookup": "Retains actual source, authenticated provider/witness capture, real original helper acceptance/SQLite state or installed-engine opt-in boundary."
+        "test_public_entry_reply_runtime_runtime.InstalledPublicReplyRuntime.test_codex_granted_reply_independent_audience_held_and_lookup": "Retains actual source, authenticated provider/witness capture, real original helper acceptance/SQLite state or installed-engine opt-in boundary."
       },
       "strategy": "Direct production rules with literal values and narrow in-memory ports; retain actual persistence/source/process boundary coverage."
     },
@@ -2789,8 +2789,8 @@
         "test_skill_installation.Specialization.test_multiple_skills_keep_literal_resource_shapes_and_repeated_roles_distinct": "Actual additional supplied files, read-only source installation and three staged branches verify resource shapes, role paths, shared inputs and retained closure.",
         "test_skill_installation.Specialization.test_preset_custom_boundary_accepts_only_skills_through_specialization": "Actual preset preflight admits supplied-skill specialization through its custom-boundary path.",
         "test_skill_installation.Specialization.test_modified_source_or_stale_template_cannot_be_specialized": "Real original workflow bytes plus intentionally updated source closure must still reject stale parsed template.",
-        "test_skill_installation.Specialization.test_engine_checks_the_specialized_graph_without_provider_execution": "Optional explicit engine structural check reads the actual staged graph; retained opt-in component check, skipped by default.",
-        "test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery": "Optional explicit engine fixture runs actual specialized entry/session wiring and original-source recovery; retained opt-in component check, skipped by default.",
+        "test_skill_installation_runtime.Specialization.test_engine_checks_the_specialized_graph_without_provider_execution": "Optional explicit engine structural check reads the actual staged graph; retained opt-in component check, skipped by default.",
+        "test_skill_installation_runtime.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery": "Optional explicit engine fixture runs actual specialized entry/session wiring and original-source recovery; retained opt-in component check, skipped by default.",
         "test_skill_installation.InstalledHelpers.test_selected_binding_changes_only_its_fingerprint_and_needs_engine_branch": "Actual compiled plan, SQLite claim and app acceptance require engine-selected binding before completion. Pure post-acceptance fingerprint permutations moved to direct unit. Historical acceptance ID preserved.",
         "test_skill_installation.GraphTemplates.test_templates_match_verified_source_yaml": "Real checked-in template bytes/hash and parsed YAML must match the installed source documents.",
         "test_skill_installation.GraphTemplates.test_checked_in_materialization_declares_all_current_call_edges": "Real installed graph topology/call edges must match checked-in materialization recipe and original native branch. Historical acceptance ID preserved."

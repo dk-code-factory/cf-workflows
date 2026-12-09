@@ -20,6 +20,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       run_e2e: true
+      pre_release: true
 
   release:
     name: Publish GitHub release
@@ -34,7 +35,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.11'
       - name: Download verified packages
         uses: actions/download-artifact@v7
         with:

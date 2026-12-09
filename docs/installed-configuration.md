@@ -72,7 +72,7 @@ referenced resource refreshes its affected unit; another unchanged unit remains
 accepted context. Actual capability changes invalidate the units bound to those
 controls. Baseline-generated control text does not become a semantic subject.
 
-`tests/test_installed_configuration.py` uses scripted fail-closed engine ports and
+`tests/unit/test_installed_configuration.py` uses scripted fail-closed engine ports and
 real disposable application stores. It covers public change routing, exact CAS
 writes, pre/post-effect acknowledgement loss, uncertainty and concurrent writers,
 original questions and answers, selective reuse, changed capabilities/resources,

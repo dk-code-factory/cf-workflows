@@ -246,7 +246,7 @@ recreate a deleted original directory; restore its original backup instead.
   stays intact; selective reuse remains an outstanding issue criterion.
 - Supplied-skill fixture admission and typed observations are available under
   [Agent Workflow #190](https://github.com/dk-code-factory/agent-workflow/issues/190).
-  `test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery`
+  `test_skill_installation_runtime.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery`
   stages a real specialization and adds fixture stimuli only to a disposable copy.
   Its actual `dk-pr-fix` entry traverses the unchanged reusable graph: eleven
   scripted helpers and two Codex native responses finish with one selected worker
@@ -255,7 +255,7 @@ recreate a deleted original directory; restore its original backup instead.
   dispatches and the original two sessions. Missing observations, a foreign
   session and a wrong entry hash stop after five dispatches with incomplete skill
   evidence; successful business text cannot replace it.
-- Four incoming-review cases in `tests/test_review_skill_installation.py` stage
+- Four incoming-review cases in `tests/unit/test_review_skill_installation.py` stage
   a real `dk_pr_review.preflight` specialization and execute its unchanged
   `review.yml` entry. The review-mode prepare input reaches the scripted helper;
   a review stage with fixes disabled runs a selected reviewer, an ordinary

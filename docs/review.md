@@ -295,7 +295,7 @@ publication helpers list only verified findings and the final merge there.
 
 ## Verification
 
-- [`tests/test_dk_pr_review_findings.py`](../tests/test_dk_pr_review_findings.py)
+- [`tests/unit/test_dk_pr_review_findings.py`](../tests/unit/test_dk_pr_review_findings.py)
   drives the installed helpers on a disposable repository with a fake GitHub
   transport that answers only capture, review creation and review-comment
   reads, and counts writes and native dispatches. It covers dk-workflows#240
@@ -320,12 +320,12 @@ publication helpers list only verified findings and the final merge there.
   that session succeeds. After a succeeded `prepare` it reconciles through
   `publication_recover` unless the write failed or needs attention. No engine
   parses or runs it.
-- [`tests/test_dk_pr_fix_alignment.py`](../tests/test_dk_pr_fix_alignment.py)
+- [`tests/unit/test_dk_pr_fix_alignment.py`](../tests/unit/test_dk_pr_fix_alignment.py)
   checks the [installed alignment gate](alignment.md#verification) on the same
   fixtures. Retained alternatives analysis that does not release review keeps
   the review partial and unready. Its verified findings still post as a
   `COMMENT`.
-- [`tests/test_routing.py`](../tests/test_routing.py) uses a fake GitHub
+- [`tests/unit/test_routing.py`](../tests/unit/test_routing.py) uses a fake GitHub
   transport that answers only the two identity reads, at most once each. Any
   other operation fails. Cases cover own and other PRs, multi-host accounts,
   renamed and reused logins, ten missing or inconsistent identity cases,
@@ -336,7 +336,7 @@ publication helpers list only verified findings and the final merge there.
   `maintain_other`, and drives `iter_route` on the staged request in a fresh
   state namespace: changed tokens, failed reads, another PR, own-PR approval,
   missing `maintain_other` and retained replays.
-- [`tests/test_dk_pr_review.py`](../tests/test_dk_pr_review.py) drives the
+- [`tests/unit/test_dk_pr_review.py`](../tests/unit/test_dk_pr_review.py) drives the
   installed helpers in review mode. It uses a disposable repository and a fake
   GitHub transport that answers only capture, and it counts native dispatches.
   Cases: clean review only after a separate verifier, simplification-only
@@ -344,7 +344,7 @@ publication helpers list only verified findings and the final merge there.
   findings, optional versus required failures, reuse and head refresh, and
   merge withheld without coverage. The review preflight cases cover the preset,
   scope overrides and rejected writes and publications.
-- [`tests/test_dk_pr_review_profile.py`](../tests/test_dk_pr_review_profile.py)
+- [`tests/unit/test_dk_pr_review_profile.py`](../tests/unit/test_dk_pr_review_profile.py)
   admits a code-review-ad pass profile through `dk_pr_review.preflight()` with
   a fake engine transport (one scripted validator task) and the suite's
   acceptance ledger, then runs the accepted inputs through the installed
@@ -353,7 +353,7 @@ publication helpers list only verified findings and the final merge there.
   assessments, package resources rejected before any gate read, one session
   per pass with its original report, missing passes kept `incomplete`, and an
   unchanged rerun with no new session.
-- [`tests/test_review_skill_installation.py`](../tests/test_review_skill_installation.py)
+- [`tests/unit/test_review_skill_installation.py`](../tests/unit/test_review_skill_installation.py)
   uses the pinned development CLI to run a real incoming-review specialization
   through `review.yml` and the shared graph with scripted helper/native ports.
   The prepare input retains review mode; initial invocation records show
@@ -366,7 +366,7 @@ publication helpers list only verified findings and the final merge there.
   The fixture checks no fix claim or publication dispatch; it does not execute
   the Python helper policy, provider or generated host launcher. All four cases
   must pass in the source-enabled package gate before build output is retained.
-- `tests/test_skills.py` (`IncomingReviewCoordinator`) checks a supplied
+- `tests/unit/test_skills.py` (`IncomingReviewCoordinator`) checks a supplied
   coordinator skill with its one required child pass on the review preset
   (Agent Workflow #139 admits exactly one required child, on Claude only).
   Report-only claims, missing passes and unfinished passes stay `incomplete`.

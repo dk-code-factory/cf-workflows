@@ -385,7 +385,7 @@ repository.
 
 ## Verification
 
-[`tests/test_configuration_skills.py`](../tests/test_configuration_skills.py)
+[`tests/unit/test_configuration_skills.py`](../tests/unit/test_configuration_skills.py)
 uses a disposable repository, the real configuration file store and SQLite
 ledger, and a fail-closed fake engine. The engine has durable gates, native
 claims that reconcile on replay and scripted validator sessions. Any unscripted
@@ -411,7 +411,7 @@ counts and, where it matters, the number of distinct sessions.
   by the validator on the pinned bytes and read back, a referenced resource
   that cannot be removed alone, and stale, foreign-root, traversing, linked,
   missing and malformed resource declarations; and saved entry options set,
-  shown and cleared (in [`tests/test_alternatives.py`](../tests/test_alternatives.py)).
+  shown and cleared (in [`tests/unit/test_alternatives.py`](../tests/unit/test_alternatives.py)).
 - **dk-preferences.** Explicit modes, stable IDs and readback; duplicate reuse;
   saved modes kept on update; overlaps that need the user, with invented answers
   rejected; disjoint and compatible additions; the personal and repository scope
@@ -425,7 +425,7 @@ counts and, where it matters, the number of distinct sessions.
   that stays unchanged when an unrelated preference changes; conservative
   overlap detection; and malformed scopes and request targets.
 
-[`tests/test_configuration_binding.py`](../tests/test_configuration_binding.py)
+[`tests/unit/test_configuration_binding.py`](../tests/unit/test_configuration_binding.py)
 runs the same procedures through `configuration_binding.EngineTransport` over a
 fake engine port. The port records every installed-workflow run, keeps one run
 per correlation key and keeps gate records; an unscripted session or validator
@@ -440,7 +440,7 @@ reasoning effort; and definition, mode, mailbox, provider and output checks.
 It also checks exact public graph hashes, static-job/schema equivalence and
 reconciliation of each permitted entry/mode pair to its original legacy run.
 
-[`tests/test_configuration_engine.py`](../tests/test_configuration_engine.py)
+[`tests/unit/test_configuration_engine.py`](../tests/unit/test_configuration_engine.py)
 uses the pinned development CLI with temporary descriptor bindings of the three
 unchanged static leaves. Four cases use inputs prepared by the actual host
 binding: onboarding, explanation, a configuration proposal and a preference
@@ -453,7 +453,7 @@ not change the 41 shipped fixtures or create public internal skills. They do not
 verify assignment delivery from the native transcript, interrupted continuation,
 provider adherence or the generated host dispatch route.
 
-[`tests/test_installed_preferences_engine.py`](../tests/test_installed_preferences_engine.py)
+[`tests/unit/test_installed_preferences_engine.py`](../tests/unit/test_installed_preferences_engine.py)
 adds the preference entry's own installed component. With `CF_PLAN_ENGINE` set
 to the exact package-build pin, it builds both host packages, relocates them
 read-only and dispatches `dk-preferences` against an isolated repository target.
@@ -476,7 +476,7 @@ case belongs to the E2E catalog tier and can be selected directly with
 `python3 -B -m unittest -v test_installed_preferences_engine.InstalledPreferencesEngine`
 using `PYTHONPATH=tests:.`; the unit/component piece runner refuses that tier.
 
-[`tests/test_installed_onboard_engine.py`](../tests/test_installed_onboard_engine.py)
+[`tests/unit/test_installed_onboard_engine.py`](../tests/unit/test_installed_onboard_engine.py)
 provides the onboarding entry's own recorded-engine component. Both generated
 read-only host packages deliver the exact discovered source text to a native
 session and return selected rules, evidence-only rules and saved settings as
@@ -493,7 +493,7 @@ runtime case also requires the exact `CF_PLAN_ENGINE` pin and is selected with
 `python3 -B -m unittest -v test_installed_onboard_engine.InstalledOnboardEngine`
 under `PYTHONPATH=tests:.`.
 
-`tests/test_dk_pr_fix.py` covers the [handoff](#per-task-preference-handoff):
+`tests/unit/test_dk_pr_fix.py` covers the [handoff](#per-task-preference-handoff):
 the verbatim selectors, agreement with `resolve()`, a writer keeping a
 preference that selects no captured path while a reviewer drops it, mode
 narrowing at prepare, and a writer's claim from a relocated read-only install

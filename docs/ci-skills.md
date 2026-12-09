@@ -364,7 +364,7 @@ exceptions and limits stay in force, and the repair allowance is zero.
 
 ## Verification
 
-`tests/test_ci_skills.py` uses disposable repositories, fresh state namespaces,
+`tests/unit/test_ci_skills.py` uses disposable repositories, fresh state namespaces,
 the real SQLite ledger and fail-closed fake GitHub and engine transports. An
 unconfigured route or session raises, with no live fallback. GitHub reads,
 writes and native sessions are counted. It covers:
@@ -412,7 +412,7 @@ writes and native sessions are counted. It covers:
   gaps. A session that links, unlinks, invents or drops a context is rejected.
   Failed reads block.
 
-`tests/test_ci_recovery.py` drives the installed failure diagnosis and reruns
+`tests/unit/test_ci_recovery.py` drives the installed failure diagnosis and reruns
 in-process, the way `ci-pass.yml` calls them, with a disposable repository, the
 real ledger and a fail-closed fake GitHub that answers only capture, checks,
 run and job reads, attempt inventories, failed-step logs, an empty flake search
@@ -434,7 +434,7 @@ and `rerun-failed-jobs`. It covers:
   per request identity; an invalid allowance listed as a blocker; no diagnosis without the grant, the permission or fix
   mode; and the `ci-pass.yml` graph.
 
-`tests/test_ci_skills.py` also covers each installed entry's declared inputs
+`tests/unit/test_ci_skills.py` also covers each installed entry's declared inputs
 and routing, the merge bridge inside the package, and the installed flake
 helpers (verbatim checks, linked and candidate contexts, a report held to the
 evidence, failed reads and a retained collection answered without a second

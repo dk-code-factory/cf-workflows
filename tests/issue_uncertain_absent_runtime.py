@@ -16,8 +16,8 @@ from unittest.mock import patch
 from cf_workflows import admission,dk_pr_fix,recovery,runtime_package,issue_assessment_recovery as store_observer
 from tests import issue_f4_runtime as retained
 from tests import issue_uncertain_absent_artifacts as fixed
-from tests import test_installed_main_engine as main
-from tests.test_installed_dispatch_engine import read_only,snapshot
+from tests import test_installed_main_engine_runtime as main
+from tests.test_installed_dispatch_engine_runtime import read_only, snapshot
 
 FIXTURES=fixed.ROOT.parent/'uncertain_absent'
 CASES={'post-rmdir-rollback':'post_rmdir_rollback.py'}

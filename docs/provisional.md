@@ -84,7 +84,7 @@ whose snapshot agrees proceeds normally and reuses the same results.
 
 ## Verification
 
-[`tests/test_dk_pr_fix_provisional.py`](../tests/test_dk_pr_fix_provisional.py)
+[`tests/unit/test_dk_pr_fix_provisional.py`](../tests/unit/test_dk_pr_fix_provisional.py)
 uses a disposable repository, a fresh state namespace and a fake GitHub
 transport that models only capture and the PR's Git ref. It counts native
 dispatches and transport calls and covers:

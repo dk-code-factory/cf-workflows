@@ -507,7 +507,7 @@ def installed_configuration_gate(environment):
     """
     for method in CONFIGURATION_METHODS:
         completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
-            'test_installed_configuration_engine.InstalledConfigurationEngine.' + method],
+            'test_installed_configuration_engine_runtime.InstalledConfigurationEngine.' + method],
             cwd=ROOT, env=environment, capture_output=True, timeout=480)
         evidence = (completed.stderr + completed.stdout).decode(errors='replace')
         require(completed.returncode == 0, 'installed configuration fixture failed: ' + evidence)
@@ -532,7 +532,7 @@ def installed_main_gate(environment, engine, work, cli):
     evidence = (completed.stderr + completed.stdout).decode(errors='replace')
     require(completed.returncode == 0 and re.search(r'^Ran 1 test in ', evidence, re.M)
             and 'skipped' not in evidence, 'full main synthetic report acceptance failed: ' + evidence)
-    from tests.test_installed_main_engine import build_controller
+    from tests.test_installed_main_engine_runtime import build_controller
     _, controller = build_controller(engine, work, cli=cli)
     fixture_environment = {**environment, 'CF_MAIN_CONTROLLER': str(controller),
         'CF_MAIN_CONTROLLER_RECEIPT_SHA256': hashlib.sha256(controller.with_suffix('.json').read_bytes()).hexdigest()}
@@ -543,7 +543,7 @@ def installed_main_gate(environment, engine, work, cli):
     methods = ('test_codex_full_default_main_original_root', 'test_claude_full_default_main_original_root')
     def run_host(method):
         completed = subprocess.run([sys.executable, '-B', '-m', 'unittest',
-            'tests.test_installed_main_engine.InstalledMainEngine.' + method],
+            'tests.test_installed_main_engine_runtime.InstalledMainEngine.' + method],
             cwd=ROOT, env=fixture_environment, capture_output=True, timeout=3780)
         evidence = (completed.stderr + completed.stdout).decode(errors='replace')
         require(completed.returncode == 0, 'installed full main fixture failed: ' + evidence)
@@ -578,47 +578,47 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             # source preflight, then run their unchanged entry graphs. Fixtures
             # are added only to disposable copies, never release payloads.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(work / 'home'),
-                           'PYTHONPATH': str(ROOT / 'tests'), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
+                           'PYTHONPATH': os.pathsep.join((str(ROOT / 'tests/unit'), str(ROOT / 'tests/integration'), str(ROOT / 'tests'))), 'CF_SKILL_ENGINE': str(cli), 'CF_ASSESS_ENGINE': str(cli),
                            'CF_CONFIG_ENGINE': str(cli), 'CF_REVIEW_SKILL_ENGINE': str(cli), 'CF_PLAN_ENGINE': str(cli),
                            'CF_MAIN_HOST_JOBS': str(jobs)}
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_skill_installation.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
+                'test_skill_installation_runtime.Specialization.test_engine_runs_selected_skill_and_plain_sibling_with_completed_recovery'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'supplied-skill fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['supplied_skill_fixture_cases'] = 5
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_assessment_engine.EngineFixtures.test_static_assessment_graphs_keep_receipts_and_answers_on_reopen'],
+                'test_assessment_engine_runtime.EngineFixtures.test_static_assessment_graphs_keep_receipts_and_answers_on_reopen'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'internal assessment fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['internal_assessment_fixture_cases'] = 4
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_configuration_engine.EngineFixtures.test_static_configuration_modes_retain_original_controller_receipts'],
+                'test_configuration_engine_runtime.EngineFixtures.test_static_configuration_modes_retain_original_controller_receipts'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'internal configuration fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['internal_configuration_fixture_cases'] = 4
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_review_skill_installation.ReviewFixtures.test_engine_review_checks_independent_dispatch_and_selected_skill_recovery'],
+                'test_review_skill_installation_runtime.ReviewFixtures.test_engine_review_checks_independent_dispatch_and_selected_skill_recovery'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'incoming-review supplied-skill fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['incoming_review_skill_fixture_cases'] = 4
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_plan_admission_engine.EngineFixtures.test_recorded_cli_binds_parameterized_leaves_and_keeps_runtime_branches_pending'],
+                'test_plan_admission_engine_runtime.EngineFixtures.test_recorded_cli_binds_parameterized_leaves_and_keeps_runtime_branches_pending'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'captured native-plan fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
             summary['native_plan_fixture_cases'] = 11
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_installed_dispatch_engine.InstalledDispatcherEngine'],
+                'test_installed_dispatch_engine_runtime.InstalledDispatcherEngine'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             require(completed.returncode == 0, 'installed pure-entry fixtures failed: '
                     + (completed.stderr + completed.stdout).decode(errors='replace'))
@@ -629,7 +629,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
             summary['installed_dispatch_fixture_cases'] = 18
             completed = subprocess.run([
                 sys.executable, '-B', '-m', 'unittest',
-                'test_installed_plans_engine.InstalledProspectivePlans'],
+                'test_installed_plans_engine_runtime.InstalledProspectivePlans'],
                 cwd=ROOT, env=environment, capture_output=True, timeout=180)
             evidence = (completed.stderr + completed.stdout).decode(errors='replace')
             require(completed.returncode == 0, 'installed prospective-plan fixtures failed: ' + evidence)
@@ -644,7 +644,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                     'test_assertion_cleanup_stops_cold_started_replacement_after_tracked_process_exits'):
                 completed = subprocess.run([
                     sys.executable, '-B', '-m', 'unittest',
-                    'test_installed_session_engine.InstalledSessionEngine.' + method],
+                    'test_installed_session_engine_runtime.InstalledSessionEngine.' + method],
                     cwd=ROOT, env=environment, capture_output=True, timeout=480)
                 require(completed.returncode == 0, 'installed session fixture failed: '
                         + (completed.stderr + completed.stdout).decode(errors='replace'))
@@ -659,7 +659,7 @@ def main(engine, commit=TOOLCHAIN_COMMIT, output=None):
                     'test_actual_question_revised_proposal_claude_host'):
                 completed = subprocess.run([
                     sys.executable, '-B', '-m', 'unittest',
-                    'test_installed_semantic_engine.InstalledSemanticEngine.' + method],
+                    'test_installed_semantic_engine_runtime.InstalledSemanticEngine.' + method],
                     cwd=ROOT, env=environment, capture_output=True, timeout=480)
                 evidence = (completed.stderr + completed.stdout).decode(errors='replace')
                 require(completed.returncode == 0, 'installed semantic fixture failed: ' + evidence)

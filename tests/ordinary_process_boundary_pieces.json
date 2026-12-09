@@ -15,7 +15,7 @@
       "id": "ordinary-capsule-owned-worker-boundary",
       "tier": "component",
       "selectors": [
-        "test_ordinary_process_mechanism.OrdinaryGuardianMechanism"
+        "test_ordinary_process_mechanism_runtime.OrdinaryGuardianMechanism"
       ],
       "timeout_seconds": 15,
       "requires_engine": true

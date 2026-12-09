@@ -20,9 +20,9 @@ import time
 import unittest
 
 from cf_workflows import acceptance, admission, configuration, dk_pr_fix, package, recovery, runtime_package, writes
-from tests import test_installed_configuration_engine as changes
-from tests import test_installed_preferences_engine as original
-from tests.test_installed_dispatch_engine import read_only, snapshot, writable
+from tests import test_installed_configuration_engine_runtime as changes
+from tests import test_installed_preferences_engine_runtime as original
+from tests.test_installed_dispatch_engine_runtime import read_only, snapshot, writable
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'tests/fixtures/preferences_update/profile.json'
@@ -38,13 +38,27 @@ EXCLUDE = [{'type': 'directory', 'path': 'tests/generated'}]
 BOUNDS = {'catalog': 900, 'local_alarm': 300, 'initial_observation': 90,
           'settle': 120, 'readiness': 30, 'command': 30, 'dispatch': 60,
           'plugin_build': 60, 'shutdown': 30}
-SOURCES = ('tests/preferences_update_component.py', 'tests/test_preferences_update_source.py',
-    'tests/test_preferences_update_engine.py', 'tests/test_installed_preferences_engine.py',
-    'tests/test_installed_configuration_engine.py', 'tests/test_installed_session_engine.py',
-    'tests/test_installed_dispatch_engine.py', 'cf_workflows/runtime_package.py',
-    'cf_workflows/installed_configuration.py', 'cf_workflows/configuration.py',
-    'cf_workflows/writes.py', 'cf_workflows/recovery.py', 'cf_workflows/installed_semantics.py',
-    'cf_workflows/workflows/dk-pr-fix/closure.json')
+SOURCES = (
+    'tests/preferences_update_component.py',
+    'tests/unit/test_preferences_update_source.py',
+    'tests/unit/test_preferences_update_engine.py',
+    'tests/unit/test_installed_preferences_engine.py',
+    'tests/unit/test_installed_configuration_engine.py',
+    'tests/unit/test_installed_session_engine.py',
+    'tests/unit/test_installed_dispatch_engine.py',
+    'cf_workflows/runtime_package.py',
+    'cf_workflows/installed_configuration.py',
+    'cf_workflows/configuration.py',
+    'cf_workflows/writes.py',
+    'cf_workflows/recovery.py',
+    'cf_workflows/installed_semantics.py',
+    'cf_workflows/workflows/dk-pr-fix/closure.json',
+    'tests/integration/test_preferences_update_engine_runtime.py',
+    'tests/integration/test_installed_preferences_engine_runtime.py',
+    'tests/integration/test_installed_configuration_engine_runtime.py',
+    'tests/integration/test_installed_session_engine_runtime.py',
+    'tests/integration/test_installed_dispatch_engine_runtime.py',
+)
 
 
 def sha(path):

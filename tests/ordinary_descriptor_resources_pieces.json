@@ -4,7 +4,9 @@
     {
       "id": "ordinary-descriptor-resource-closure",
       "tier": "unit",
-      "selectors": ["test_ordinary_descriptor_resources.OrdinaryDescriptorResources"],
+      "selectors": [
+        "test_ordinary_descriptor_resources.OrdinaryDescriptorResources"
+      ],
       "timeout_seconds": 15,
       "requires_engine": false
     }

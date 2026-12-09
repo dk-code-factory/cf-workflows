@@ -6,64 +6,64 @@
     {
       "skill": "dk-pr-decisions",
       "direct": [
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
       ],
       "recovery": [
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
-        "test_installed_decisions_engine.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_codex_original_decisions_native_result_and_restore",
+        "test_installed_decisions_engine_runtime.InstalledDecisionsEngine.test_claude_original_decisions_native_result_and_restore"
       ]
     },
     {
       "skill": "dk-plain-english",
       "direct": [
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
       ],
       "recovery": [
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_plain_english_claude_native_edit_commit_and_restore"
       ]
     },
     {
       "skill": "dk-asd-ste100",
       "direct": [
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
       ],
       "recovery": [
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
-        "test_installed_prose_engine.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_codex_native_edit_commit_and_restore",
+        "test_installed_prose_engine_runtime.InstalledProseEngine.test_ste_claude_native_edit_commit_and_restore"
       ]
     },
     {
       "skill": "dk-commit-split",
       "direct": [
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore",
-        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
-        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore",
+        "test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
+        "test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
       ],
       "recovery": [
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore",
-        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
-        "test_installed_splitting_rewrite_engine.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_codex_native_assessment_original_history_and_restore",
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_commit_claude_native_assessment_original_history_and_restore",
+        "test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_claude_native_rewrite_reassesses_preserved_tree_and_restores_original_handles",
+        "test_installed_splitting_rewrite_engine_runtime.InstalledSplittingRewriteEngine.test_codex_native_rewrite_reassesses_preserved_tree_and_restores_original_handles"
       ]
     },
     {
       "skill": "dk-pr-split",
       "direct": [
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
-        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
-        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
+        "test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
       ],
       "recovery": [
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
-        "test_installed_splitting_engine.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
-        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
-        "test_installed_manual_split_engine.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_codex_native_assessment_original_scope_and_restore",
+        "test_installed_splitting_engine_runtime.InstalledSplittingEngine.test_pr_claude_native_assessment_original_scope_and_restore",
+        "test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_codex_original_gate_restore_and_exact_approval_apply_local_split",
+        "test_installed_manual_split_engine_runtime.InstalledManualSplitEngine.test_claude_original_gate_restore_and_exact_approval_apply_local_split"
       ]
     }
   ]

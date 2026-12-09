@@ -233,7 +233,7 @@ dk-pr-fix accepts no issue authorization.
 
 ## Verification
 
-[`tests/test_drafting.py`](../tests/test_drafting.py) uses disposable
+[`tests/unit/test_drafting.py`](../tests/unit/test_drafting.py) uses disposable
 repositories with and without PR templates, issue templates and issue forms. It
 also uses a disposable drafting and run ledger per logical run, the fail-closed
 fake engine of the configuration tests and the fail-closed fake GitHub of the
@@ -266,7 +266,7 @@ writes. It covers:
   journal for a composed PR run. At unit level it covers issue payloads,
   permissions, repository plans and duplicate receipts.
 
-[`tests/test_dk_pr_fix_drafting.py`](../tests/test_dk_pr_fix_drafting.py) drives
+[`tests/unit/test_dk_pr_fix_drafting.py`](../tests/unit/test_dk_pr_fix_drafting.py) drives
 the installed helpers in-process, as `task.yml` and the publication stage call
 them, on a disposable repository with a fresh state namespace and the
 fail-closed fake GitHub of the publication-entry tests with issue, label and

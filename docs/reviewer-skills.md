@@ -200,7 +200,7 @@ readiness stays the [merge gate](publication.md).
 
 ## Verification
 
-[`tests/test_reviewer_skills.py`](../tests/test_reviewer_skills.py) covers these
+[`tests/unit/test_reviewer_skills.py`](../tests/unit/test_reviewer_skills.py) covers these
 cases.
 
 - **Preflight.** On a relocated installation with a fail-closed fake engine:

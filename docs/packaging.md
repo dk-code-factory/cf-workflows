@@ -195,7 +195,7 @@ configured runtime. Setting up either is a manual step.
 
 ## Verification
 
-[`tests/test_package.py`](../tests/test_package.py) checks two read-only copies of
+[`tests/unit/test_package.py`](../tests/unit/test_package.py) checks two read-only copies of
 the plugin root under paths with spaces and with different timestamps. They
 yield the same report and closure digest, and the closure equals `closure.json`
 plus the manifest itself. It also covers invalid descriptors, undeclared,
@@ -212,7 +212,7 @@ the developer instructions, a generated descriptor that declares other files, an
 incomplete checksum list and an incomplete ZIP, and assert the check and build
 counts for each.
 
-[`tests/test_prerequisites.py`](../tests/test_prerequisites.py) uses disposable
+[`tests/unit/test_prerequisites.py`](../tests/unit/test_prerequisites.py) uses disposable
 repositories under paths with spaces: a complete clone, a linked worktree, a
 shallow clone and a clone with alternates. A fake host scripts PATH, image
 inspection and the tool listing, and any other command fails without a live
@@ -268,7 +268,7 @@ exact toolchain source has no qualified released artifact here. Add `--output /n
 retain the verified output after both builds and all closure checks pass. CI
 retains it for version tags and the release job publishes its ZIP and build
 report as development assets. The
-`tests/test_package.py` case that builds the real CLI is skipped unless
+`tests/unit/test_package.py` case that builds the real CLI is skipped unless
 `CF_AGENT_WORKFLOW` names the clone. This verifies unreleased upstream source
 only. It is not a supported or released toolchain and installs nothing or runs any live operation.
 Publishing its package does not remove any runtime or acceptance
