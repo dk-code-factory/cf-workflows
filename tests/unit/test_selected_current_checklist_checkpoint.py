@@ -6,6 +6,7 @@ not provide physical engine evidence or selected-FIX verification credit.
 import copy
 import importlib
 import unittest
+from unittest.mock import patch
 
 import test_selected_current_continuation as worker_fixture
 
@@ -104,13 +105,20 @@ class CurrentSelectedChecklist(unittest.TestCase):
 
 
     def test_final_prepared_replay_observation_cannot_lend_deleted_checkpoint(self):
-        self.setup();result=self.prepare();seen=[]
+        self.setup();result=self.prepare();seen=[];rechecking=[]
+        current=self.checkpoint.continuation.CurrentSelectedContinuation;original=current.recheck
+        def recheck(observed,plan):
+            self.assertTrue(any(r['kind']==self.checkpoint._KIND for r in self.a.rows('operations')))
+            rechecking.append(True)
+            try:return original(observed,plan)
+            finally:rechecking.pop()
         def rpc(d,q,e):
             value=self.rpc(d,q,e)
-            if q=={'operation':'get_current_run'}and not seen:
+            if q=={'operation':'get_current_run'}and rechecking and not seen:
                 self.a.ledger.db.execute('DELETE FROM operations WHERE kind=?',(self.checkpoint._KIND,));seen.append(True)
             return value
-        self.assertFalse(self.recovery('validate_checkpoint',result,rpc)['valid'])
+        with patch.object(current,'recheck',new=recheck):
+            self.assertFalse(self.recovery('validate_checkpoint',result,rpc)['valid'])
         self.assertEqual(seen,[True]);self.assertFalse(any(r['kind']==self.checkpoint._KIND for r in self.a.rows('operations')))
 
 
