@@ -90,10 +90,11 @@ class InstalledSessionEngine(unittest.TestCase):
         workspace.mkdir()
         bridge = workspace / 'bridge/bridge.mjs'
         bridge.parent.mkdir()
-        bridge.write_text(SDK_BRIDGE)
+        self.assertEqual(SDK_BRIDGE.count('0.3.332'), 2)
+        bridge.write_text(SDK_BRIDGE.replace('0.3.332', '0.3.334'))
         metadata = bridge.parent / 'node_modules/@anthropic-ai/claude-agent-sdk/package.json'
         metadata.parent.mkdir(parents=True)
-        metadata.write_text('{"version":"0.3.332"}\n')
+        metadata.write_text('{"version":"0.3.334"}\n')
         (workspace / 'agents.yml').write_text('agent-runtime: native\nagents:\n  native:\n'
             '    provider: claude-sdk\n    bridge: bridge/bridge.mjs\n    model: configured-model\n'
             '    tools: []\n    authentication: {mode: native, credential-env: INSTALLED_FIXTURE_TOKEN}\n')

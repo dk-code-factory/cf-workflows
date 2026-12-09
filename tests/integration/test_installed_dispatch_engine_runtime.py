@@ -128,7 +128,7 @@ class InstalledDispatcherEngine(unittest.TestCase):
         bridge.write_text('throw new Error("pure inspection must never execute this bridge");\n')
         sdk = bridge.parent / 'node_modules' / '@anthropic-ai' / 'claude-agent-sdk' / 'package.json'
         sdk.parent.mkdir(parents=True)
-        sdk.write_text('{"version":"0.3.332"}\n')
+        sdk.write_text('{"version":"0.3.334"}\n')
         config = ('agent-runtime: native\nagents:\n  native:\n    provider: claude-sdk\n'
                   '    bridge: bridge/bridge.mjs\n    model: configured-model\n'
                   '    command: ' + json.dumps(str(self.tools / 'probe')) + '\n'
@@ -191,7 +191,7 @@ class InstalledDispatcherEngine(unittest.TestCase):
                 self.assertEqual((plan['selection_binding'], plan['execution_authority'],
                                   plan['local_runtime'], plan['live_conformance']),
                                  ('captured-config-only', 'none', 'not_checked', 'not_checked'))
-                self.assertEqual((plan['selected_role'], plan['selected_runtime']), ('native', 'claude-sdk@0.3.332'))
+                self.assertEqual((plan['selected_role'], plan['selected_runtime']), ('native', 'claude-sdk@0.3.334'))
                 self.assertEqual(plan['config_sha256'], hashlib.sha256((workspace / 'agents.yml').read_bytes()).hexdigest())
                 for key in ('identity', 'sources_digest', 'inputs_digest', 'original_package_digest',
                             'derived_package_digest', 'host_digest', 'request_digest', 'workspace_digest'):

@@ -6,6 +6,12 @@ reproducible without changing the product's engine pin or historical source
 witnesses. It qualifies a derived deterministic fixture, with its own recorded
 source identity.
 
+The current development builder independently pins the same engine source.
+Its current package and integration gates remain separate from this archived
+derived result. This fixture's original consumer base, compatibility patch,
+manifest and qualification limits remain unchanged; its recorded pass does
+not qualify the current consumer or any released toolchain.
+
 ## Exact inputs
 
 The raw consumer base is `8e4fd87a887b703d373ef7407dfc68dbed62ba43`, tree

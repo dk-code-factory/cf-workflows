@@ -28,7 +28,15 @@ class IssueFinalization(PublicFixture):
         if self._testMethodName == 'test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege':
             return
         super().setUp()
-        outcome=self.dispatch()
+        start=self.engine.start_workflow;errors=[]
+        def observed_start(*args,**kwargs):
+            try:return start(*args,**kwargs)
+            except Exception as error:
+                errors.append((type(error).__name__+': '+str(error))[:512])
+                raise
+        with patch.object(self.engine,'start_workflow',side_effect=observed_start):
+            outcome=self.dispatch()
+        self.assertEqual(outcome.get('status'),'complete',{'outcome':outcome,'scripted_start_errors':errors})
         self.terminal=outcome['analysis']
         self.finalized=False;self.mutations=0;self.injury=None
         self.scratch=state_directory(self.repo)/'issue-assessments'

@@ -49,6 +49,11 @@ class InstalledProspectivePlans(unittest.TestCase):
             for skill, workflow in PUBLIC_WORKFLOWS.items():
                 with self.subTest(host=host, skill=skill):
                     request = self.request()
+                    if skill in ('dk-issue', 'dk-commit-message'):
+                        request['inputs']['request'] = {
+                            'repository': 'github.com/fixture/repository',
+                            'instructions': request['inputs']['request']['instructions'],
+                            'logical_run': 'prospective-' + host + '-' + skill}
                     if skill == 'dk-ci':
                         request['inputs']['entry_inputs'] = {'options': {'timeout_seconds': 321}}
                     if skill == 'dk-pr-feedback-address':
@@ -65,7 +70,7 @@ class InstalledProspectivePlans(unittest.TestCase):
                     plan = actual['plan']
                     self.assertEqual((plan['bound'], plan['pending'], plan['admitted']), (True, True, False))
                     self.assertEqual((plan['selected_role'], plan['selected_runtime']),
-                                     ('selected', 'codex-app-server@0.172.0'))
+                                     ('selected', 'codex-app-server@0.173.0'))
                     self.assertEqual(plan['inputs_digest'], inputs_digest(actual['projection']['inputs']))
                     self.assertEqual(plan['request_digest'], hashlib.sha256(
                         (self.base / ('main-' + host + '-' + skill + '.json')).read_bytes()).hexdigest())
@@ -97,7 +102,7 @@ class InstalledProspectivePlans(unittest.TestCase):
                         self.assertEqual(inspected['admission']['plan']['inputs_digest'],
                             inputs_digest(inspected['admission']['projection']['inputs']))
             self.assertFalse(list(self.base.glob('cf-workflows-inspection-*')), 'inspection scratch was retained')
-        self.assertEqual(self.dispatch_count, 20)
+        self.assertEqual(self.dispatch_count, 24)
 
     def test_unknowns_runtime_mismatch_and_unsupported_controls_reject_without_effects(self):
         for host in ('codex', 'claude'):

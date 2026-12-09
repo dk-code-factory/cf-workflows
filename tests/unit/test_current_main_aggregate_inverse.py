@@ -36,6 +36,12 @@ class SourceComposition(unittest.TestCase):
         witness = inverse._witness()
         for name, row in witness['files'].items():
             raw = (ROOT / name).read_bytes()
+            if name.endswith('/closure.json'):
+                self.assertFalse(inverse.is_current(name, raw))
+                with self.assertRaises(ValueError):
+                    inverse.restore('aggregate', name, raw)
+                from development_plugin_closure_inverse import restore
+                raw = restore(raw)
             self.assertTrue(inverse.is_current(name, raw))
             for owner, target in row['targets'].items():
                 with self.subTest(name=name, owner=owner):

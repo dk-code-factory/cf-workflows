@@ -268,10 +268,62 @@ jobs:
           --agent-workflow "$CF_AGENT_WORKFLOW"
           --cache "$RUNNER_TEMP/address-artifact-cache"
           --report "$RUNNER_TEMP/address-artifact-component.json"
+      - name: Prepare owned package fixture evidence
+        run: |
+          evidence=$(mktemp -d /tmp/cf-main-XXXXXX)
+          chmod 700 "$evidence"
+          echo "CF_MAIN_ARTIFACTS=$evidence" >> "$GITHUB_ENV"
       - name: Reproducible package build
         env:
           GOTOOLCHAIN: local
-        run: python3 -B scripts/check_package_build.py --agent-workflow "$CF_AGENT_WORKFLOW" --output "$RUNNER_TEMP/plugin-packages"
+        run: |
+          python3 -B -c '
+          import json, os, resource, signal, subprocess, sys, time
+          from pathlib import Path
+          argv = ["python3", "-B", "scripts/check_package_build.py", "--agent-workflow",
+              os.environ["CF_AGENT_WORKFLOW"], "--output", str(Path(os.environ["RUNNER_TEMP"]) / "plugin-packages")]
+          def available(path):
+              try:
+                  return Path(path).read_text().strip()
+              except OSError as error:
+                  return {"unavailable_errno": error.errno}
+          membership = available("/proc/self/cgroup")
+          paths = {"/sys/fs/cgroup/cpu.max", "/sys/fs/cgroup/cpu/cpu.cfs_quota_us",
+              "/sys/fs/cgroup/cpu/cpu.cfs_period_us"}
+          if isinstance(membership, str):
+              for row in membership.splitlines():
+                  hierarchy, controllers, group = row.split(":", 2)
+                  if hierarchy == "0" and not controllers:
+                      paths.add(str(Path("/sys/fs/cgroup") / group.lstrip("/") / "cpu.max"))
+          before = resource.getrusage(resource.RUSAGE_CHILDREN); started = time.monotonic()
+          status = None
+          try:
+              status = subprocess.call(argv)
+          finally:
+              try:
+                  after = resource.getrusage(resource.RUSAGE_CHILDREN)
+                  counters = {name: getattr(after, name) - getattr(before, name) for name in
+                      ("ru_utime", "ru_stime", "ru_inblock", "ru_oublock", "ru_nvcsw", "ru_nivcsw")}
+                  metrics = {"version": 1, "commit": os.environ["GITHUB_SHA"], "run": os.environ["GITHUB_RUN_ID"],
+                      "attempt": os.environ["GITHUB_RUN_ATTEMPT"], "python": sys.version, "argv": argv,
+                      "cwd": os.getcwd(), "exit_code": status, "wall_seconds": time.monotonic() - started,
+                      "waited_children_resource_delta": counters,
+                      "accounting_scope": "package child and descendants whose usage reaches it through waits; not unawaited or orphaned descendants",
+                      "affinity_cpu_ids": sorted(os.sched_getaffinity(0)),
+                      "cgroup_membership": membership, "cgroup_quota_files": {path: available(path) for path in sorted(paths)}}
+                  metrics["measurement_completed"] = True
+                  target = Path(os.environ["RUNNER_TEMP"]) / "package-resource-metrics.json"
+                  temporary = target.with_suffix(".tmp")
+                  temporary.write_text(json.dumps(metrics, indent=2) + "\n")
+                  os.replace(temporary, target)
+              except Exception as error:
+                  sys.stderr.write("package resource metrics unavailable: " + type(error).__name__[:80] + "\n")
+          if status < 0:
+              if -status not in (signal.SIGKILL, signal.SIGSTOP):
+                  signal.signal(-status, signal.SIG_DFL)
+              os.kill(os.getpid(), -status)
+          sys.exit(status)
+          '
       - name: Build the integration CLI
         run: |
           python3 -B - <<'PYTHON'
@@ -288,6 +340,73 @@ jobs:
           --engine "$CF_INTEGRATION_CLI" --source "$CF_AGENT_WORKFLOW"
           --test test_dk_pr_fix_runtime.PersistentState
           --test test_validator_binding_runtime.EngineVocabulary
+      - name: Archive bounded package fixture evidence
+        if: always()
+        run: |
+          python3 -B - <<'PYTHON'
+          import hashlib, io, json, os, stat, sys, tarfile
+          from pathlib import Path
+          output = Path(os.environ['RUNNER_TEMP'])
+          root = Path(os.environ['CF_MAIN_ARTIFACTS']) if os.environ.get('CF_MAIN_ARTIFACTS') else None
+          manifest = {'version': 1, 'commit': os.environ['GITHUB_SHA'],
+              'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+              'python': sys.version, 'included': [], 'omitted': []}
+          selected = []
+          if root is not None:
+              info = root.lstat()
+              if root.parent != Path('/tmp') or not root.name.startswith('cf-main-') or not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+                  raise ValueError('not the owned package fixture evidence root')
+              bases = sorted(root.glob('main *'))
+              if len(bases) > 2:
+                  raise ValueError('unexpected package fixture workspace count')
+              patterns = ('helper *.json', 'helpers *.jsonl', 'latest *.json', 'main-*.json',
+                  'qualification *.json', 'cleanup *.json', 'target * controller.log',
+                  'target */.git/cf-fixture/native.jsonl', 'target */.agent-workflow/state.db*',
+                  'state/**/*.sqlite*')
+              total = 0
+              for base in bases:
+                  if not base.is_dir() or base.is_symlink() or base.stat().st_uid != os.getuid():
+                      raise ValueError('not an owned package fixture workspace')
+                  for path in sorted({path for pattern in patterns for path in base.glob(pattern)}):
+                      info = path.lstat()
+                      if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or not path.resolve().is_relative_to(base.resolve()):
+                          raise ValueError('not an owned regular fixture evidence file')
+                      limit = min(64 * 1024 * 1024, 256 * 1024 * 1024 - total)
+                      descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+                      with os.fdopen(descriptor, 'rb') as stream:
+                          observed = os.fstat(stream.fileno())
+                          if not stat.S_ISREG(observed.st_mode) or observed.st_uid != os.getuid():
+                              raise ValueError('not an owned regular fixture evidence file')
+                          captured = stream.read(limit + 1)
+                      row = {'path': str(path.relative_to(root))}
+                      if len(captured) > limit:
+                          manifest['omitted'].append({**row, 'bytes_at_least': len(captured),
+                              'reason': 'fixture evidence size bound'})
+                          continue
+                      row.update(bytes=len(captured), sha256=hashlib.sha256(captured).hexdigest())
+                      manifest['included'].append(row); selected.append((row['path'], captured))
+                      total += len(captured)
+          manifest['fixture_root_created'] = root is not None
+          manifest_path = output / 'package-fixture-evidence.json'
+          manifest_bytes = (json.dumps(manifest, indent=2) + '\n').encode()
+          manifest_path.write_bytes(manifest_bytes)
+          with tarfile.open(output / 'package-fixture-evidence.tar.gz', 'w:gz') as archive:
+              for name, captured in [(manifest_path.name, manifest_bytes), *selected]:
+                  member = tarfile.TarInfo(name); member.size = len(captured); member.mode = 0o600
+                  archive.addfile(member, io.BytesIO(captured))
+          PYTHON
+      - name: Retain package fixture and Address evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: engine-fixture-evidence
+          path: |
+            ${{ runner.temp }}/package-resource-metrics.json
+            ${{ runner.temp }}/package-fixture-evidence.json
+            ${{ runner.temp }}/package-fixture-evidence.tar.gz
+            ${{ runner.temp }}/address-artifact-component.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Archive verified packages with executable modes
         if: startsWith(github.ref, 'refs/tags/v')
         run: tar -czf "$RUNNER_TEMP/plugin-packages.tar.gz" -C "$RUNNER_TEMP/plugin-packages" .

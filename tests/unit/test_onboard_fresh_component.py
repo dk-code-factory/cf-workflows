@@ -9,14 +9,50 @@ import signal
 import shutil
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from cf_workflows import acceptance,configuration,runtime_package
+from cf_workflows import acceptance,configuration,dk_pr_fix,runtime_package
 from tests import onboard_fresh_component as source
 from tests import test_installed_onboard_engine_runtime as original
 from tests import test_installed_onboard_fresh_engine_runtime as prepared
 from tests.test_installed_dispatch_engine_runtime import snapshot
+
+HISTORICAL_MANIFEST = Path(__file__).resolve().parents[1] / 'fixtures/onboard_fresh/manifest.json'
+
+
+def scripted_source_manifest():
+    """Explicit unit inputs; the genuine fixed component still rejects changed bytes."""
+    raw = HISTORICAL_MANIFEST.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == '4ff8b9afbe0de8bd0de8ae6021c6a21cb836278af6668fb19c9489c8338a9dad'
+    value = json.loads(raw)
+    assert value['engine'] == {'arch': 'amd64', 'commit': 'a039ab9ab3115ba18822ecfed3f155339a53afff',
+        'dirty': 'false', 'go': 'go1.27.3', 'os': 'linux',
+        'source_fingerprint': 'a8d93dba9c7ed43ab06de6f76a73608aae822c4cdbb02a669fdd7b23a52f7fd3', 'version': '0.2.20'}
+    root = Path(__file__).resolve().parents[2]
+    value['original_sources'] = {name: source.digest(root / name) for name in value['original_sources']}
+    return value
+
+
+def historical_stage(stage, destination):
+    """Reconstruct the exact old descriptor only in a SCRIPTED disposable stage."""
+    staged = stage(destination)
+    descriptor = staged / 'plugin.yaml'
+    raw = descriptor.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == '2057ccdc250b8f9ebbde3de0dd13bab778769ca16d22700581be139666527df1'
+    assert raw.count(b'engine-version: 0.2.20') == 1
+    old = raw.replace(b'engine-version: 0.2.20', b'engine-version: 0.2.15')
+    assert hashlib.sha256(old).hexdigest() == 'c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358'
+    descriptor.write_bytes(old)
+    path = staged / runtime_package.MODULES / 'source-installation.json'
+    record = json.loads(path.read_bytes())
+    assert record['descriptor'] == raw.decode()
+    record['descriptor'] = old.decode()
+    path.write_text(json.dumps(record, sort_keys=True, indent=2) + '\n')
+    dk_pr_fix.write_closure(staged)
+    dk_pr_fix.verify_installation(staged)
+    return staged
 
 
 class FreshOnboardSourceControls(unittest.TestCase):
@@ -24,7 +60,7 @@ class FreshOnboardSourceControls(unittest.TestCase):
     def local_inputs(self):
         # SCRIPTED source-control artifacts only. The genuine E2E qualifier and
         # its historical manifests stay strict and are never repinned here.
-        value = copy.deepcopy(source.source_manifest())
+        value = scripted_source_manifest()
         node = shutil.which('node')
         self.assertIsNotNone(node, 'the finite protocol oracle requires CI Node')
         with tempfile.TemporaryDirectory() as folder:
@@ -59,6 +95,17 @@ class FreshOnboardSourceControls(unittest.TestCase):
             path=Path(manifest['tuple']);path.write_bytes(path.read_bytes()+b' ')
             with self.assertRaisesRegex(AssertionError,'closed component input changed'):source.qualify(env)
 
+    def test_real_historical_component_rejects_actual_current_source_before_commands(self):
+        with patch.object(source,'FIXTURE',HISTORICAL_MANIFEST), \
+                patch('subprocess.Popen',side_effect=AssertionError('no command')) as command:
+            raw = json.loads(HISTORICAL_MANIFEST.read_bytes())
+            changed = [name for name, expected in raw['original_sources'].items()
+                       if source.digest(Path(__file__).resolve().parents[2] / name) != expected]
+            self.assertTrue(changed, 'current sources must differ from the retained component')
+            with self.assertRaises(AssertionError):source.source_manifest()
+            with self.assertRaises(AssertionError):source.qualify({})
+            command.assert_not_called()
+
     def test_exact_effective_defaults_native_input_and_public_paths_with_no_saved_settings(self):
         # The literal oracle is checked independently against the original
         # effective-configuration procedure, not inferred from its report output.
@@ -75,7 +122,7 @@ class FreshOnboardSourceControls(unittest.TestCase):
         self.assertEqual(source.check_effective_defaults(observed,report),paths)
     def test_staging_changes_only_owned_engine_descriptor_and_source_record(self):
         with tempfile.TemporaryDirectory()as temp:
-            staged=runtime_package.stage(Path(temp)/'staged');before=snapshot(staged)
+            staged=historical_stage(runtime_package.stage,Path(temp)/'staged');before=snapshot(staged)
             with patch('subprocess.Popen',side_effect=AssertionError('no build allowed')):
                 self.assertEqual(source.pin_staged(staged),staged)
             after=snapshot(staged)
@@ -84,6 +131,7 @@ class FreshOnboardSourceControls(unittest.TestCase):
             self.assertIn('engine-version: 0.2.20',(staged/'plugin.yaml').read_text())
             source_record=json.loads((staged/runtime_package.MODULES/'source-installation.json').read_bytes())
             self.assertEqual(source_record['descriptor'],(staged/'plugin.yaml').read_text())
+            dk_pr_fix.verify_installation(staged)
 
 
     def test_unchanged_scripted_provider_returns_exact_incomplete_source_report(self):
@@ -138,7 +186,9 @@ class FreshOnboardSourceControls(unittest.TestCase):
                     raise BeforeBuild()
                 raise AssertionError('unexpected preparation command: '+repr(argv))
             try:
-                with patch.dict(os.environ,env,clear=True),patch.object(subprocess,'run',side_effect=no_effect), \
+                stage = runtime_package.stage
+                with patch.object(prepared,'runtime_package',SimpleNamespace(stage=lambda path:historical_stage(stage,path))), \
+                        patch.dict(os.environ,env,clear=True),patch.object(subprocess,'run',side_effect=no_effect), \
                         patch('subprocess.Popen',side_effect=AssertionError('no engine/controller/provider allowed')):
                     case.setUp()
                     workspace=case.workspace('codex')
@@ -169,7 +219,7 @@ class FreshOnboardSourceControls(unittest.TestCase):
             return call
         names=[name for name in unittest.defaultTestLoader.getTestCaseNames(type(self))
             if name!='test_all_original_controls_run_with_historical_artifact_paths_forbidden']
-        self.assertEqual(len(names),5)
+        self.assertEqual(len(names),6)
         from tests.test_onboard_fresh_claude_component import FreshClaudeOnboardSource
         claude=unittest.defaultTestLoader.loadTestsFromTestCase(FreshClaudeOnboardSource)
         from tests import test_onboard_fresh_rules as rules

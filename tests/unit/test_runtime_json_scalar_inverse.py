@@ -28,11 +28,15 @@ class RuntimeJSONScalarInverse(unittest.TestCase):
         for name, row in self.witness()['files'].items():
             with self.subTest(path=name):
                 raw = row['current']['text'].encode()
-                self.assertEqual((ROOT / name).read_bytes(), row['checkout']['text'].encode())
+                checkout = (ROOT / name).read_bytes()
+                if name == inverse.FILES[1]:
+                    from development_plugin_closure_inverse import restore
+                    checkout = restore(checkout)
+                self.assertEqual(checkout, row['checkout']['text'].encode())
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), current[name])
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), row['current']['sha256'])
                 restored = inverse.restore(name, raw)
-                self.assertEqual(inverse.restore(name, (ROOT / name).read_bytes()), restored)
+                self.assertEqual(inverse.restore(name, checkout), restored)
                 self.assertEqual(restored, row['original']['text'].encode())
                 self.assertEqual(hashlib.sha256(restored).hexdigest(), expected[name])
                 self.assertEqual(inverse.restore(name, restored), restored)
@@ -48,6 +52,18 @@ class RuntimeJSONScalarInverse(unittest.TestCase):
                         ['workflows/helpers/prfix/runtime_controls.py'])
 
     def test_altered_seams_unrelated_statements_and_originals_refuse(self):
+        from development_plugin_closure_inverse import restore, CURRENT_FRAGMENT
+        current = (ROOT / inverse.FILES[1]).read_bytes()
+        original = restore(current)
+        self.assertEqual(restore(original), original)
+        with self.assertRaises(ValueError):
+            inverse.restore(inverse.FILES[1], current)
+        for injury in (current + b'\n', current.replace(CURRENT_FRAGMENT, b'', 1),
+                       current.replace(CURRENT_FRAGMENT, CURRENT_FRAGMENT * 2, 1),
+                       current.replace(CURRENT_FRAGMENT, CURRENT_FRAGMENT.replace(b'f642', b'0000'), 1),
+                       bytearray(current), current.decode()):
+            with self.subTest(development_closure_injury=type(injury).__name__), self.assertRaises(ValueError):
+                restore(injury)
         for name, row in self.witness()['files'].items():
             raw = row['current']['text'].encode()
             changed = [raw + b'\n', raw.replace(row['changes'][0]['new'].encode(), b'', 1),

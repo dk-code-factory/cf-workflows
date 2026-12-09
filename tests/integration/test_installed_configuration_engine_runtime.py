@@ -35,7 +35,8 @@ class InstalledConfigurationEngine(sessions.InstalledSessionEngine):
 
     def workspace(self, host):
         workspace = super().workspace(host)
-        (workspace / 'bridge/bridge.mjs').write_text(CONFIGURATION_BRIDGE)
+        self.assertEqual(CONFIGURATION_BRIDGE.count('0.3.332'), 2)
+        (workspace / 'bridge/bridge.mjs').write_text(CONFIGURATION_BRIDGE.replace('0.3.332', '0.3.334'))
         # The default role is deliberately Codex. Only the explicit Claude role
         # can execute a configuration/validation subsidiary; no union of tools.
         (workspace / 'agents.yml').write_text('agent-runtime: a-codex\nagents:\n'

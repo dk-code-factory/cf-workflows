@@ -33,11 +33,13 @@ class OriginalReadDeadline(unittest.TestCase):
             child=start_process(*args,**kwargs);children.append(child);return child
         with tempfile.TemporaryDirectory(prefix='ordinary-read-owned-') as temp:
             record=Path(temp)/'child.json';late=Path(temp)/'late'
-            code='import json,os,subprocess,sys,time;from pathlib import Path;child=subprocess.Popen([sys.executable,"-c",'+repr('import time;from pathlib import Path;time.sleep(2);Path('+repr(str(late))+').touch()')+']);Path(sys.argv[1]).write_text(json.dumps({"leader":os.getpid(),"descendant":child.pid,"end":os.environ["CF_WORKFLOWS_COMMAND_DEADLINE_NS"]}));time.sleep(10)'
+            # Avoid cold Python imports and buffered record publication within
+            # this fixture's short command end; the shell builtin writes JSON.
+            code='(sleep 2; : > "$2") & child=$!; printf \'{"leader":%s,"descendant":%s,"end":"%s"}\\n\' "$$" "$child" "$CF_WORKFLOWS_COMMAND_DEADLINE_NS" > "$1"; wait'
             end=time.monotonic()+.35;began=time.monotonic()
             with patch.object(capture.subprocess,'Popen',side_effect=start):
                 with self.assertRaises(TimeoutError),capture._read_deadline(end):
-                    capture.run(temp,[sys.executable,'-c',code,str(record)],timeout=60,export_deadline=True)
+                    capture.run(temp,['/bin/sh','-c',code,'ordinary-read',str(record),str(late)],timeout=60,export_deadline=True)
             self.assertLess(time.monotonic()-began,1.5)
             data=json.loads(record.read_bytes());self.assertEqual(int(data['end']),int(end*1_000_000_000))
             self.assertEqual(len(children),1);self.assertIsNotNone(children[0].returncode)

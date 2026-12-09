@@ -252,7 +252,10 @@ class RepositoryCompiler(Fixture):
         self.changes()
         git_fixture.stage_request(self, self.request())
         original = compiler.Ledger
-        opening = Barrier(2)
+        def initialize():
+            with original(self.root, 'concurrent_original', None, journal_mode='DELETE'):
+                pass
+        opening = Barrier(2, action=initialize)
         def ledger(*args, **kwargs):
             opening.wait(timeout=3)
             return original(*args, **kwargs)
