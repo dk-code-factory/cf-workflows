@@ -124,11 +124,12 @@ class UnitCIShards(unittest.TestCase):
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         job = jobs['unit']
         self.assertEqual(job['strategy']['matrix'],
-                         {'python': '${{ fromJSON(inputs.pre_release == true && \'["3.11", "3.x"]\' || \'["3.11"]\') }}',
-                          'shard': [0, 1, 2, 3]})
+                         {'python': '${{ fromJSON(inputs.pre_release == true && \'["3.11", "3.x"]\' || \'["3.11"]\') }}'})
         self.assertIs(job['strategy']['fail-fast'], False)
         run = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
         self.assertIn('scripts/run_unit_tests.py', run)
+        self.assertNotIn('--workers', run)
+        self.assertNotIn('--shard', run)
         self.assertNotIn('run_test_pieces', run)
         self.assertNotIn('--engine', run)
         self.assertEqual(job['timeout-minutes'], 30)
@@ -207,12 +208,12 @@ class UnitCIShards(unittest.TestCase):
                                check=True, capture_output=True, timeout=5)
             job = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']['unit']
             command = next(step['run'] for step in job['steps'] if step.get('name') == 'Unit tests')
-            command = command.replace('python3', sys.executable).replace('${{ matrix.shard }}', '0')
+            command = command.replace('python3', sys.executable)
             shell = Path(directory) / 'step.sh'; shell.write_text(command)
             completed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=environment, capture_output=True, timeout=15)
             self.assertEqual(completed.returncode, 0, completed.stderr.decode())
-            report = json.loads((Path(directory) / 'unit-0.json').read_text())
+            report = json.loads((Path(directory) / 'unit.json').read_text())
             self.assertEqual(report['outcome'], 'passed')
             self.assertEqual(report['python'], sys.version)
             self.assertTrue(report['tests'])
@@ -227,6 +228,6 @@ class UnitCIShards(unittest.TestCase):
             failed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=environment, capture_output=True, timeout=15)
             self.assertNotEqual(failed.returncode, 0)
-            raw = (Path(directory) / 'unit-0.json').read_text()
+            raw = (Path(directory) / 'unit.json').read_text()
             self.assertEqual(json.loads(raw)['outcome'], 'failed')
             self.assertNotIn('private fixture assertion', raw)

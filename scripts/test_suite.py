@@ -114,13 +114,17 @@ class Result(unittest.TextTestResult):
         super().addSubTest(test, subtest, err)
 
 
-def execute(suite, *, report=None, verbosity=1, failfast=False):
+def run(suite, *, stream=None, verbosity=1, failfast=False):
     expected = {test.id() for test in flatten(suite)}
     result = unittest.TextTestRunner(
-        verbosity=verbosity, resultclass=Result, failfast=failfast).run(suite)
+        stream=stream, verbosity=verbosity, resultclass=Result, failfast=failfast).run(suite)
     successful = (result.wasSuccessful() and not result.skipped
                   and not result.expectedFailures and set(result.outcomes) == expected
                   and all(row['outcome'] == 'passed' for row in result.outcomes.values()))
+    return successful, result.outcomes
+
+
+def write_report(report, successful, outcomes):
     if report:
         Path(report).write_text(json.dumps({
             'format': 'cf-test-suite-v1', 'python': sys.version,
@@ -128,5 +132,10 @@ def execute(suite, *, report=None, verbosity=1, failfast=False):
             'ci_run': os.environ.get('GITHUB_RUN_ID'),
             'ci_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
             'outcome': 'passed' if successful else 'failed',
-            'tests': result.outcomes}, indent=2) + '\n')
+            'tests': outcomes}, indent=2) + '\n')
+
+
+def execute(suite, *, report=None, verbosity=1, failfast=False):
+    successful, outcomes = run(suite, verbosity=verbosity, failfast=failfast)
+    write_report(report, successful, outcomes)
     return 0 if successful else 1

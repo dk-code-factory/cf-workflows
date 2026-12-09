@@ -21,11 +21,12 @@ class ParallelCI(unittest.TestCase):
         self.steps = {step.get('name'): step for step in self.unit['steps']}
 
     def test_unit_selection_is_bounded_and_outside_the_checkout(self):
-        self.assertEqual(self.unit['strategy']['matrix']['shard'], [0, 1, 2, 3])
+        self.assertEqual(set(self.unit['strategy']['matrix']), {'python'})
         command = self.steps['Unit tests']['run']
         self.assertIn('scripts/run_unit_tests.py', command)
-        self.assertIn('--shards 4 --shard ${{ matrix.shard }}', command)
-        self.assertIn('--report "$RUNNER_TEMP/unit-${{ matrix.shard }}.json"', command)
+        self.assertNotIn('--shard', command)
+        self.assertNotIn('--workers', command)
+        self.assertIn('--report "$RUNNER_TEMP/unit.json"', command)
         self.assertNotIn('pieces', command)
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
@@ -34,8 +35,8 @@ class ParallelCI(unittest.TestCase):
         retain = self.steps['Retain unit test outcomes']
         self.assertIn(retain['if'], ('always()', '${{ always() }}'))
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
-        self.assertEqual(retain['with']['name'], 'unit-py-${{ matrix.python }}-shard-${{ matrix.shard }}')
-        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit-${{ matrix.shard }}.json')
+        self.assertEqual(retain['with']['name'], 'unit-py-${{ matrix.python }}')
+        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit.json')
         self.assertEqual(retain['with']['if-no-files-found'], 'error')
         commands = ' '.join(step.get('run', '') for step in self.aggregate['steps'])
         self.assertIn('--suite-reports', commands)

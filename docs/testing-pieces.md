@@ -5,8 +5,11 @@ and real Agent Workflow integration. See [Test infrastructure](testing-ci.md)
 for CI, reports and engine prerequisites.
 
 ```sh
-# All offline tests, in one interpreter.
+# All offline tests, with an automatic CPU/memory worker budget (up to eight).
 python3 -B scripts/run_unit_tests.py
+
+# Run serially for debugging.
+python3 -B scripts/run_unit_tests.py --workers 1
 
 # Inspect discovery without running tests.
 python3 -B scripts/run_unit_tests.py --list

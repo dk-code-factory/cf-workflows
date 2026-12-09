@@ -65,7 +65,7 @@ class CITestTiers(unittest.TestCase):
         for job in self.jobs.values():
             for step in job.get('steps', []):
                 self.assertNotEqual(step.get('name'), 'Fast fixture contracts')
-        self.assertEqual(self.jobs['unit']['strategy']['matrix']['shard'], [0, 1, 2, 3])
+        self.assertEqual(set(self.jobs['unit']['strategy']['matrix']), {'python'})
 
     def test_only_prerelease_expands_to_oldest_and_newest_python(self):
         for event in ('workflow_dispatch', 'workflow_call'):

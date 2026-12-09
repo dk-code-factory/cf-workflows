@@ -17,27 +17,44 @@ Run the offline suite:
 
 ```sh
 python3 -B scripts/run_unit_tests.py
+
+# Force a smaller pool or run serially when debugging.
+python3 -B scripts/run_unit_tests.py --workers 2
+python3 -B scripts/run_unit_tests.py --workers 1
 ```
 
 The runner discovers files and their locally declared unittest classes directly.
-New files and methods need no ID inventory or catalog edit. A local invocation
-runs in one Python process; test fixtures still own their temporary state and
-any helper processes. Inherited engine opt-ins are removed before discovery.
+New files and methods need no ID inventory or catalog edit. Local execution
+automatically chooses up to eight worker processes from available CPU and
+memory. CPU capacity respects affinity and Linux cgroup v2 ancestor quotas.
+The memory budget uses available host memory and remaining cgroup headroom,
+reserving 512 MiB for the coordinator and allowing 1 GiB per worker. Unknown
+memory availability falls back to one worker. `--workers N` overrides this
+choice for values from one to eight. The async scheduler starts larger modules
+first and assigns the next module when a worker becomes free. Each module
+stays together to preserve module and class fixtures. Each worker batch gets disposable home, Git, XDG and temporary state;
+test fixtures still own any helper processes. Inherited engine opt-ins are
+removed before discovery and worker execution.
 Skipped tests fail the runner rather than silently establishing success.
 
 Ordinary PR and main-branch CI runs only Python 3.11, the oldest supported
-version, with four shards. Acceptance, baselines and the optional engine job
-also use Python 3.11. Before release, the typed `pre_release` input expands the
-unit matrix to Python 3.11 and the newest stable Python (`3.x`). The newest job
-checks for the latest version instead of accepting an older runner cache.
-Files are assigned deterministically by their relative path. Each shard uses
-one interpreter for its suite, with no process launched per catalog group.
+version, with one complete unit job and an automatically sized worker pool.
+Acceptance, baselines and the optional engine job also use Python 3.11. Before release, the typed
+`pre_release` input expands the unit matrix to Python 3.11 and the newest stable
+Python (`3.x`). The newest job checks for the latest version instead of accepting an older runner cache.
+Each Python job reuses its worker processes, with no process launched per
+module or catalog group. CI does not shard the suite; the optional local
+`--shard` and `--shards` arguments remain available for diagnostics.
 The fixture-contract tests are included once through normal discovery.
 
-Per-test reports contain outcomes and durations, without exception messages or
+Per-test reports merge all worker results into the same format as serial runs.
+They contain outcomes and durations, without exception messages or
 captured child output. CI retains them even after failure. Acceptance consumes
-all four Python 3.11 reports, checks their commit, interpreter and CI attempt,
-and requires their exact complete test-ID union before reusing any pass.
+the complete Python 3.11 report, checks its commit, interpreter and CI attempt,
+and requires the exact complete test-ID set before reusing any pass.
+`--failfast` stops assigning modules after the first failed batch; modules
+already running finish and the incomplete report remains failed. A crashed
+worker or missing result also fails the run.
 
 Engine integration uses its own executable and source prerequisites:
 

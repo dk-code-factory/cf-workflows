@@ -41,14 +41,13 @@ env:
 
 jobs:
   unit:
-    name: Unit tests (Python ${{ matrix.python }}, shard ${{ matrix.shard }})
+    name: Unit tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python: ${{ fromJSON(inputs.pre_release == true && '["3.11", "3.x"]' || '["3.11"]') }}
-        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,14 +67,14 @@ jobs:
           git config --global init.defaultBranch main
       - name: Unit tests
         run: >-
-          python3 -B scripts/run_unit_tests.py --shards 4 --shard ${{ matrix.shard }}
-          --report "$RUNNER_TEMP/unit-${{ matrix.shard }}.json"
+          python3 -B scripts/run_unit_tests.py
+          --report "$RUNNER_TEMP/unit.json"
       - name: Retain unit test outcomes
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: unit-py-${{ matrix.python }}-shard-${{ matrix.shard }}
-          path: ${{ runner.temp }}/unit-${{ matrix.shard }}.json
+          name: unit-py-${{ matrix.python }}
+          path: ${{ runner.temp }}/unit.json
           if-no-files-found: error
 
   acceptance:
@@ -97,7 +96,7 @@ jobs:
       - name: Download unit test outcomes
         uses: actions/download-artifact@v7
         with:
-          pattern: unit-py-3.11-shard-*
+          name: unit-py-3.11
           path: ${{ runner.temp }}/unit-results
       - name: Verify acceptance from the complete unit suite
         run: >-

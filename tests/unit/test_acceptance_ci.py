@@ -1,5 +1,4 @@
 """Acceptance consumes exact unit and integration evidence without executing tests again."""
-import hashlib
 import json
 from pathlib import Path
 import os
@@ -26,7 +25,7 @@ class AcceptanceCI(unittest.TestCase):
         self.assertLess(names.index('Package check'), names.index('Verify acceptance from the complete unit suite'))
         self.assertLess(names.index('Download unit test outcomes'), names.index('Verify acceptance from the complete unit suite'))
         self.assertEqual(self.steps['Download unit test outcomes']['with'], {
-            'pattern': 'unit-py-3.11-shard-*', 'path': '${{ runner.temp }}/unit-results'})
+            'name': 'unit-py-3.11', 'path': '${{ runner.temp }}/unit-results'})
 
     def test_production_and_consumption_share_one_explicit_shell_environment(self):
         step = self.steps['Verify acceptance from the complete unit suite']
@@ -58,12 +57,8 @@ class AcceptanceCI(unittest.TestCase):
             marker = Path(directory) / 'executions'
             prefix = 'test_acceptance_' + uuid.uuid4().hex
             modules = []
-            for shard in range(4):
-                number = 0
-                while True:
-                    name = prefix + '_' + str(shard) + '_' + str(number)
-                    if int.from_bytes(hashlib.sha256(name.encode()).digest(), 'big') % 4 == shard: break
-                    number += 1
+            for number in range(4):
+                name = prefix + '_' + str(number)
                 modules.append(name)
                 (root / 'tests/unit' / (name + '.py')).write_text(
                     'import unittest\nfrom pathlib import Path\nclass Case(unittest.TestCase):\n'
@@ -78,11 +73,10 @@ class AcceptanceCI(unittest.TestCase):
                 '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
                 subprocess.run(['git', '-C', str(root), *args], env=environment,
                     check=True, capture_output=True, timeout=5)
-            for shard in range(4):
-                result = subprocess.run([sys.executable, '-B', 'scripts/run_unit_tests.py',
-                    '--shards', '4', '--shard', str(shard), '--report', str(reports / (str(shard) + '.json'))],
-                    cwd=root, env=environment, capture_output=True, timeout=15)
-                self.assertEqual(result.returncode, 0, result.stderr.decode())
+            result = subprocess.run([sys.executable, '-B', 'scripts/run_unit_tests.py',
+                '--report', str(reports / 'unit.json')],
+                cwd=root, env=environment, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
             ids = {name + '.Case.test_' + str(n) for name in modules for n in range(2)}
             paths = [str(root / 'tests/unit'), *sys.path]
             with patch.object(checker, 'ROOT', root), patch.object(sys, 'path', paths):
@@ -90,7 +84,7 @@ class AcceptanceCI(unittest.TestCase):
                 self.assertEqual(outcomes, dict.fromkeys(ids, 'passed'))
                 self.assertEqual(set(reused), ids)
                 self.assertEqual(len(marker.read_text().splitlines()), 8)
-                path = reports / '0.json'; original = json.loads(path.read_text())
+                path = reports / 'unit.json'; original = json.loads(path.read_text())
                 for field, bad in [('commit', 'foreign'), ('python', 'foreign'),
                                    ('ci_attempt', '2'), ('outcome', 'failed')]:
                     changed = copy.deepcopy(original); changed[field] = bad; path.write_text(json.dumps(changed))
