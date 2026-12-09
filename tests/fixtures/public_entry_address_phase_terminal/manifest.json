@@ -34,11 +34,11 @@
     "tests/public_entry_address_image_claude_terminal_component.py": "2caf1cb31f41357ac212dc025dce1511b8f3eda4bda3207b38332114f1c5a70e",
     "tests/public_entry_address_image_component.py": "5928cdf35568604b8e68b94f048e91c227e7303baf48e1c7d750cf2855d20ed0",
     "tests/public_entry_address_phase_certificate.py": "5be9a551951b004de46af3c842e8c127bc7e98ebc7a3fed4348d03593c155ebd",
-    "tests/public_entry_address_phase_component.py": "40b2b87388e8b651b3eccafc6a78c2fbe84a5df5c44f6767f39fe2f00017c192",
+    "tests/public_entry_address_phase_component.py": "bf0b49eba3376f5eb5b35bedf6b02d20c1aa77cde4ef09b112585d2a0302e63f",
     "tests/public_entry_address_phase_fixture.py": "5bcd98c60a64fd74ee04c9245d7557f79b37e7749b262107f69da8da8d360734",
     "tests/public_entry_read_component.py": "aacd2783726355d19a715ccf515f7c1fe484c5d1e4b8a60d6e45d359c1c4d0c7",
     "tests/public_entry_read_fixture.py": "baf9fe758510db23d476337c4b037817bcf708875e73e8905be8ca25ee1e335c",
-    "tests/unit/test_public_entry_address_phase_terminal.py": "e9a180f538809a5dcfc314be66bf17175f56e97f58456404bbaef7af6c395f3a"
+    "tests/unit/test_public_entry_address_phase_terminal.py": "908d651ab878931d1053064c8136274475a3bdefa09e2920121ee394bb6e21b9"
   },
   "distribution_identity": null,
   "generation_inherited_subcap_seconds": 8,
@@ -217,7 +217,7 @@
     "kind": "address-phase-runtime-artifacts-v1",
     "staged_source": {
       "closure_bytes": 29631,
-      "closure_sha256": "b03f10a22d3039bf68f8f98b11c4f9804a2a66182f0e2b08823a9da2b94668a5",
+      "closure_sha256": "aea2cd53fe635d1eeea775327346686687ad72601f1a2695012df37a79d08b20",
       "descriptor_sha256": "c247cb8669e12407066c6dddb9261d730322def2b8842deeb26f80f394c7b358",
       "files": {
         "LICENSE": {
@@ -511,9 +511,9 @@
           "sha256": "4a9a9c44f470bf8463bd5fd60b4e18be29b1236bee3a922b63e69c7f3f10fc77"
         },
         "host/cf_workflows/qualification.py": {
-          "bytes": 44055,
+          "bytes": 44503,
           "executable": false,
-          "sha256": "0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a"
+          "sha256": "ee199af5c2b7d79ec118b28b6e88adea95062f5b7b8df3c7aa772c1f9911290f"
         },
         "host/cf_workflows/recovery.py": {
           "bytes": 125620,

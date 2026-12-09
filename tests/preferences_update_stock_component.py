@@ -20,7 +20,7 @@ from tests.test_installed_dispatch_engine_runtime import read_only, writable
 
 TOKEN = 'preferences-exact-id-update-stock-647472-v1'
 SOURCE = Path(__file__).resolve().parent / 'fixtures/preferences_update/stock-source.json'
-SOURCE_RECORD = {'sha256': '3130edce996a109f018446ad038a1080992ee6c0b618508c938886a3dec76cf5', 'size': 69505, 'mode': 420, 'uid': 1000, 'gid': 1000, 'nlink': 1}
+SOURCE_RECORD = {'sha256': '171f32daf26ef25afd7dba4aa80c7ce058f9d481f9d3fa6f4894a9f63d633ba8', 'size': 70829, 'mode': 420, 'uid': 1000, 'gid': 1000, 'nlink': 1}
 
 
 def source_contract():

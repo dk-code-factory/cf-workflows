@@ -429,12 +429,12 @@ class PhaseRetention(unittest.TestCase):
         binding = phase.runtime_contract()
         # Invert only the JSON validator and session construction changes and
         # their derived closure before applying the historical oracle below.
-        # The directory move changes the source-index compatibility code only.
+        # Source indexing changes only qualification tooling in the host closure.
         self.assertEqual(binding['staged_source']['files']['host/cf_workflows/qualification.py'],
-            {'sha256': '0893dbda9058e097588f7622d3922d9e7974868e9b840b5248be010285d4a22a',
-             'bytes': 44055, 'executable': False})
+            {'sha256': 'ee199af5c2b7d79ec118b28b6e88adea95062f5b7b8df3c7aa772c1f9911290f',
+             'bytes': 44503, 'executable': False})
         self.assertEqual((binding['staged_source']['closure_bytes'], binding['staged_source']['closure_sha256']),
-            (29631, 'b03f10a22d3039bf68f8f98b11c4f9804a2a66182f0e2b08823a9da2b94668a5'))
+            (29631, 'aea2cd53fe635d1eeea775327346686687ad72601f1a2695012df37a79d08b20'))
         prior = copy.deepcopy(binding)
         prior['staged_source']['files']['host/cf_workflows/qualification.py'] = {
             'sha256': '0578a242155a496005e1cf8922d27b4c0a1e4506c7c6d7b057db285c567c3b48',
