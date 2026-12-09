@@ -252,6 +252,52 @@ class RuntimeJSONTests(unittest.TestCase):
         self.assertEqual(len({rc.go_json(rc.strict_json(raw)) for raw in cases}), len(cases))
 
 
+    def test_fresh_string_escaping_matches_frozen_encoder_and_refusal_order(self):
+        # Frozen original044 encoder is an independent whole-function oracle.
+        original = 'def go_json(value):\n    """Go encoding/json map encoding, retaining frozen JSON number lexemes.\n\n    Typed Go structs must use their declaration order separately. This encoder\n    never normalizes Unicode, float tokens, definition bytes or schema arrays.\n    """\n    budget = [MAX_BYTES]\n\n    def encode(item, depth):\n        _require(depth <= MAX_DEPTH)\n        budget[0] -= 1\n        _require(budget[0] >= 0)\n        if type(item) is _Number:\n            _require(re.fullmatch(r\'-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\', item))\n            result = str(item)\n        elif item is None:\n            result = \'null\'\n        elif type(item) is bool:\n            result = \'true\' if item else \'false\'\n        elif type(item) in (int, float):\n            _require(type(item) is int or math.isfinite(item))\n            result = json.dumps(item, allow_nan=False)\n        elif type(item) is str:\n            item.encode(\'utf-8\')\n            result = json.dumps(item, ensure_ascii=False).replace(\'<\', \'\\\\u003c\').replace(\n                \'>\', \'\\\\u003e\').replace(\'&\', \'\\\\u0026\').replace(\'\\u2028\', \'\\\\u2028\').replace(\'\\u2029\', \'\\\\u2029\')\n        elif type(item) is list:\n            result = \'[\' + \',\'.join(encode(child, depth + 1) for child in item) + \']\'\n        elif type(item) is dict:\n            _require(all(type(key) is str for key in item))\n            result = \'{\' + \',\'.join(encode(key, depth + 1) + \':\' + encode(item[key], depth + 1)\n                                    for key in sorted(item)) + \'}\'\n        else:\n            raise RuntimeUnavailable(\'unsupported runtime JSON type\')\n        # Containers are checked after assembly; scalar budget bounds wide graphs.\n        if type(item) not in (dict, list):\n            budget[0] -= len(result.encode(\'utf-8\'))\n        _require(budget[0] >= 0 and len(result.encode(\'utf-8\')) <= MAX_BYTES)\n        return result\n\n    try:\n        return encode(value, 0).encode(\'utf-8\')\n    except (ValueError, UnicodeError, RecursionError, OverflowError):\n        raise RuntimeUnavailable(\'invalid bounded runtime JSON\') from None\n'
+        self.assertEqual(hashlib.sha256(original.encode()).hexdigest(),
+                         'c4752dfae1da6bb05c1d7aa9afe6fce9f999f68fd80da1089fc86891882daefa')
+        namespace = dict(vars(rc)); exec(compile(original, '<original044-go-json>', 'exec'), namespace)
+        reference = namespace['go_json']
+        def result(encoder, value):
+            events = []
+            require = rc._require
+            def checked(condition):
+                events.append(bool(condition)); return require(condition)
+            namespace['_require'] = checked
+            with patch.object(rc, '_require', new=checked):
+                try: outcome = ('bytes', encoder(value))
+                except rc.RuntimeUnavailable as error: outcome = ('refusal', type(error), str(error))
+            return outcome, events
+        repeated = '<>&\u2028\u2029café😀'
+        wide = ['item-' + str(i) for i in range(1500)]
+        nested = 0
+        for _ in range(rc.MAX_DEPTH + 1): nested = [nested]
+        cycle = []; cycle.append(cycle)
+        values = [None, True, False, 0, -9, 1.25, '', repeated, [repeated] * 8000,
+            wide + wide, [{key: repeated} for key in wide],
+            ['z' * 256] * 4080, ['z' * 256] * 4090,
+            ['<' * 256] * 680, ['<' * 256] * 684,
+            ['long-' * 60] * 200, 'x' * (rc.MAX_BYTES - 2), 'x' * rc.MAX_BYTES,
+            rc._Number('-0'), rc._Number('1e-07'), rc._Number('00'),
+            ['valid', '\ud800'], {'valid': '\udfff'}, float('inf'), float('nan'),
+            {1: 'bad key'}, {'x': object()}, ('not', 'list'), nested, cycle]
+        for index, value in enumerate(values):
+            with self.subTest(case=index): self.assertEqual(result(rc.go_json, value), result(reference, value))
+
+    def test_fresh_string_escaping_does_not_reuse_graph_or_cross_call_success(self):
+        value = ['<same>', '<same>']
+        self.assertEqual(rc.go_json(value), b'["\\u003csame\\u003e","\\u003csame\\u003e"]')
+        value[1] = 'changed &'; self.assertEqual(rc.go_json(value),
+            b'["\\u003csame\\u003e","changed \\u0026"]')
+        value[1] = '\ud800'
+        with self.assertRaises(rc.RuntimeUnavailable): rc.go_json(value)
+        value[1] = value
+        with self.assertRaises(rc.RuntimeUnavailable): rc.go_json(value)
+        # A repeated cheap escape must still consume its full scalar-byte budget.
+        with self.assertRaises(rc.RuntimeUnavailable): rc.go_json(['a'] * (rc.MAX_BYTES // 3 + 1))
+
+
 class RuntimeContractTests(unittest.TestCase):
     def test_declared_claim_and_accept_assets_supply_retained_contract(self):
         for workflow, job in [('helper.yml', 'action'), ('native.yml', 'accept')]:

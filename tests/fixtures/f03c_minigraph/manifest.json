@@ -1,21 +1,26 @@
 {
-  "schema_version": 1,
-  "fixture": "f03c-native-accept",
-  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
-  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "component_seconds": 60,
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "claim",
+    "native_accept"
+  ],
   "files": {
     "README.md": "595edd85e572c0571d1d57ad15afac5cc43f80ec4a1f5d5d1e7c7f3fe75f633a",
     "codex_app_server.py": "b0a2c3b60a7453f10099b040c5bb513f4e24a44114fd600ccead97a039dfbc03",
     "group.yml": "582b788f31a8b3d2237466e460fc3c72d5009563c4944d2ab423a467808e23fd",
     "host.py": "b9387e0ef7697ee9a8d1aa967d317e5f52810497a4b9a2bd2c344cf338bb3a8c",
+    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf",
     "image/Containerfile": "577a5820b26f8f6983d18f508c4bcb55653bdb5451a03a26ecdfa21a32158c8e",
     "image/fake_gh.py": "2658ec28999c8030c76850339c6dd059e143b39139a58ec95d710841f8a78077",
     "image/service.json": "4acea0be0f45e45a96e1bd32133224dd7040a58761a3568590fe959fd5873298",
-    "image-context.json": "4ef8d49df4e6154cf4d9d1361fa9db116d20a51147d12999868b39b7846163bf",
     "minigraph.yml": "61d2be2b6a125ebf8f56ecd21042dcde3e52faedc2a7c3452dab6aaad789e8c6",
     "stage.yml": "a4e5354ca25a83e6bc5dd81abecea197f3760a3ab4c6df91ea7608228da1c6bb",
     "task.yml": "e4646f1783e4e15f6a0a20c0087cf9dffb6adef112101bf0255af495c565f876"
   },
+  "fixture": "f03c-native-accept",
+  "native_turns": 1,
   "original_source": {
     "agents/alternatives-leaf.yaml": "fe7e9d895e90b3e0a84b96795370f0131ebddfebeb4ade9851c14f52ea627c6c",
     "agents/alternatives-verifier.yaml": "19fad3d7fb254f85e2d673b1345daab0715e89eab249d7090ab39ebdf181b526",
@@ -46,6 +51,7 @@
     "helpers/prfix/feedback.py": "98d894f9044748f684c175d30e545e3e4ca3651390bd6967f241633d45104e82",
     "helpers/prfix/findings.py": "10220a1aa7a4f29cb5b8e81d0983b4f19e32d05ed0aca51df9557c8dc9d33efd",
     "helpers/prfix/flakes.py": "6a6c5037a78791cc53aae2905df60a2b20dc30db101e2220658e2d9a68f19dc7",
+    "helpers/prfix/git_inputs.py": "3a1c72a05f9579e7298f936a520897d7b7929938cf8618c11eb135637753ca5f",
     "helpers/prfix/initial_candidate.py": "7b8ef302fc3684ec67620262cfd533a02d45385bfd9c1a138b5e989ac3d0fcb0",
     "helpers/prfix/initial_reuse.py": "3085aa493239fa026b2ff481beb273eb99edba6e4a27058cb4fd11dbcb55f9ae",
     "helpers/prfix/initial_runtime.py": "b08ee6f1023f1da37517fb0cefaa9af324d65fda05da642bf38e3f70af6d1e76",
@@ -82,6 +88,7 @@
     "helpers/prfix/ordinary_prepare.py": "76688505e5c6e0497f0dbc11c026ff73c8678500a0c4e2babf08a22fd505cd3a",
     "helpers/prfix/ordinary_process.py": "10c185ab114741005852ec44946c4a9d5cbc850645305f9eb4bc20f1163baa70",
     "helpers/prfix/ordinary_resources.py": "29e3ce3a3de53875b7891c8c8006e2dfb3f635736d1b4ebe96e99e073fff8bc0",
+    "helpers/prfix/persistence.py": "932e1c6bbccc3b9841e43cce674a388468fb974643392c4623659980ef5650a0",
     "helpers/prfix/preferences.py": "a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15",
     "helpers/prfix/preparation.py": "2b1e85f83b8d5dfa340ba9d029ec44a8fb016b876ad9a53d88ad8551ef749f86",
     "helpers/prfix/prepare.py": "3fc98861fa9678102071fe50d42b3cd788643f83120b22ab7295d68002d14ae6",
@@ -93,12 +100,13 @@
     "helpers/prfix/responses.py": "59d29121e0c860789691d8fe615bad661953bb4d829406d5895c2d6826924b15",
     "helpers/prfix/retained_source.py": "051916f07a0d2500e17cf04c0688e12401957d20566db08be79cd53e74865eac",
     "helpers/prfix/retained_source_mount.py": "f6e9fae1986bfd0ee58a50d9f2b8f7450150f5096f9be4ad6dfdbcbe7bd79691",
-    "helpers/prfix/runtime_controls.py": "39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53",
+    "helpers/prfix/runtime_controls.py": "be8c3a768762335a8c12c785f4a120c5fe3c0505691d106d902c07470c22cff6",
     "helpers/prfix/selected_applied.py": "e89dc60854c4cd0c3612f67b1f355cc4df06ea0756be1b2f3be515aafc0dc095",
     "helpers/prfix/selected_applied_data.py": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
     "helpers/prfix/selected_applied_evidence.py": "60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8",
     "helpers/prfix/selected_claim.py": "4937cff6f5b9d49e8b3b8d71a0c5444c42403eb4ba85d9a22711d1b010c643e7",
     "helpers/prfix/selected_claim_inputs.py": "0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375",
+    "helpers/prfix/selected_current_action.py": "23ae0a12fbc5beb8d84b88226308e6286ab123123aa5cd718aabf7ac5f78dff0",
     "helpers/prfix/selected_current_claim.py": "1d1bd7232cb534473dd0a9accba0990d51d49fac6fbe9d8c8d6d01bee890420b",
     "helpers/prfix/selected_current_claim_inputs.py": "a6c8104aa17fd2618cdaab2d972273c27ac9be4348eebcc88eb841512256979c",
     "helpers/prfix/selected_current_mounted_inputs.py": "b16be63fe3f1f76c1a5b32f1999e7b744fda7e20152667236fc7c95302a2f1dc",
@@ -111,18 +119,10 @@
     "helpers/repository_drafting_read.py": "cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be",
     "native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976",
     "stage.yml": "fc5d94dd9cf3aeb4798f0c4e099f14b81285d7d279810c2caf5f7e0714cafb3b",
-    "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac",
-    "helpers/prfix/git_inputs.py": "3a1c72a05f9579e7298f936a520897d7b7929938cf8618c11eb135637753ca5f",
-    "helpers/prfix/persistence.py": "932e1c6bbccc3b9841e43cce674a388468fb974643392c4623659980ef5650a0",
-    "helpers/prfix/selected_current_action.py": "23ae0a12fbc5beb8d84b88226308e6286ab123123aa5cd718aabf7ac5f78dff0"
+    "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac"
   },
-  "execute_operations": [
-    "snapshot_request",
-    "prepare",
-    "claim",
-    "native_accept"
-  ],
-  "native_turns": 1,
-  "work_seconds": 45,
-  "component_seconds": 60
+  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
+  "schema_version": 1,
+  "work_seconds": 45
 }

@@ -1,8 +1,10 @@
 {
-  "schema_version": 1,
-  "fixture": "f04g2c-component-rpc",
-  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
-  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "component_seconds": 60,
+  "execute_operations": [
+    "snapshot_request",
+    "prepare",
+    "claim"
+  ],
   "files": {
     "README.md": "cc8c48de49a5f4225d5b45ca065f8263187762977bd5563b248712bb4ef8fb76",
     "codex_app_server.py": "9002e0b840681fcdffca8a60d8e19a3e4cf3f8f0f0a6162af1521e83fd771974",
@@ -15,6 +17,8 @@
     "stage.yml": "26065496931d7e95485ae8fb7f3332e71ed09e9aad49455c55d8c88a474d1ecb",
     "task.yml": "382c9b2e8d590f257264530e97dbd89e91fffaf0ad743fcb0836152166c6d716"
   },
+  "fixture": "f04g2c-component-rpc",
+  "native_turns": 0,
   "original_source": {
     "agents/alternatives-leaf.yaml": "fe7e9d895e90b3e0a84b96795370f0131ebddfebeb4ade9851c14f52ea627c6c",
     "agents/alternatives-verifier.yaml": "19fad3d7fb254f85e2d673b1345daab0715e89eab249d7090ab39ebdf181b526",
@@ -45,6 +49,7 @@
     "helpers/prfix/feedback.py": "98d894f9044748f684c175d30e545e3e4ca3651390bd6967f241633d45104e82",
     "helpers/prfix/findings.py": "10220a1aa7a4f29cb5b8e81d0983b4f19e32d05ed0aca51df9557c8dc9d33efd",
     "helpers/prfix/flakes.py": "6a6c5037a78791cc53aae2905df60a2b20dc30db101e2220658e2d9a68f19dc7",
+    "helpers/prfix/git_inputs.py": "3a1c72a05f9579e7298f936a520897d7b7929938cf8618c11eb135637753ca5f",
     "helpers/prfix/initial_candidate.py": "7b8ef302fc3684ec67620262cfd533a02d45385bfd9c1a138b5e989ac3d0fcb0",
     "helpers/prfix/initial_reuse.py": "3085aa493239fa026b2ff481beb273eb99edba6e4a27058cb4fd11dbcb55f9ae",
     "helpers/prfix/initial_runtime.py": "b08ee6f1023f1da37517fb0cefaa9af324d65fda05da642bf38e3f70af6d1e76",
@@ -81,6 +86,7 @@
     "helpers/prfix/ordinary_prepare.py": "76688505e5c6e0497f0dbc11c026ff73c8678500a0c4e2babf08a22fd505cd3a",
     "helpers/prfix/ordinary_process.py": "10c185ab114741005852ec44946c4a9d5cbc850645305f9eb4bc20f1163baa70",
     "helpers/prfix/ordinary_resources.py": "29e3ce3a3de53875b7891c8c8006e2dfb3f635736d1b4ebe96e99e073fff8bc0",
+    "helpers/prfix/persistence.py": "932e1c6bbccc3b9841e43cce674a388468fb974643392c4623659980ef5650a0",
     "helpers/prfix/preferences.py": "a21dc456db155d88ce872444c99404a8daa0f5a544823fc36c57f1773a7b6a15",
     "helpers/prfix/preparation.py": "2b1e85f83b8d5dfa340ba9d029ec44a8fb016b876ad9a53d88ad8551ef749f86",
     "helpers/prfix/prepare.py": "3fc98861fa9678102071fe50d42b3cd788643f83120b22ab7295d68002d14ae6",
@@ -92,12 +98,13 @@
     "helpers/prfix/responses.py": "59d29121e0c860789691d8fe615bad661953bb4d829406d5895c2d6826924b15",
     "helpers/prfix/retained_source.py": "051916f07a0d2500e17cf04c0688e12401957d20566db08be79cd53e74865eac",
     "helpers/prfix/retained_source_mount.py": "f6e9fae1986bfd0ee58a50d9f2b8f7450150f5096f9be4ad6dfdbcbe7bd79691",
-    "helpers/prfix/runtime_controls.py": "39d52faa0ac0a9b98396d9ad2f03eef6fd909b7bf7799b626f283884570aeb53",
+    "helpers/prfix/runtime_controls.py": "be8c3a768762335a8c12c785f4a120c5fe3c0505691d106d902c07470c22cff6",
     "helpers/prfix/selected_applied.py": "e89dc60854c4cd0c3612f67b1f355cc4df06ea0756be1b2f3be515aafc0dc095",
     "helpers/prfix/selected_applied_data.py": "566e5fab4aa34c16a6abeb015f61911bacba9a99c282547bf3daf467c5117e8a",
     "helpers/prfix/selected_applied_evidence.py": "60d9c3d652360b70adfc5b7ce61930f00963c22a9c1a67ef7e6ca9a422f509f8",
     "helpers/prfix/selected_claim.py": "4937cff6f5b9d49e8b3b8d71a0c5444c42403eb4ba85d9a22711d1b010c643e7",
     "helpers/prfix/selected_claim_inputs.py": "0ff1664aa9d0f8f90070da2d9108fb575bb2d4034b4a2f0c8c9c96bb82a9a375",
+    "helpers/prfix/selected_current_action.py": "23ae0a12fbc5beb8d84b88226308e6286ab123123aa5cd718aabf7ac5f78dff0",
     "helpers/prfix/selected_current_claim.py": "1d1bd7232cb534473dd0a9accba0990d51d49fac6fbe9d8c8d6d01bee890420b",
     "helpers/prfix/selected_current_claim_inputs.py": "a6c8104aa17fd2618cdaab2d972273c27ac9be4348eebcc88eb841512256979c",
     "helpers/prfix/selected_current_mounted_inputs.py": "b16be63fe3f1f76c1a5b32f1999e7b744fda7e20152667236fc7c95302a2f1dc",
@@ -109,17 +116,10 @@
     "helpers/prfix/splitting.py": "31b620e7d97699e46c02c80bd56217e2f2b24fe65c17b96e51116c2716064a75",
     "helpers/repository_drafting_read.py": "cba390f3f7fef2883e9faabed196717c9c845c6e6cc8c9570ad1c7784b3048be",
     "native.yml": "a2498cb3f742c136d82ecc036bc0da2a3d47fa684247e97c77771dc690a61976",
-    "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac",
-    "helpers/prfix/git_inputs.py": "3a1c72a05f9579e7298f936a520897d7b7929938cf8618c11eb135637753ca5f",
-    "helpers/prfix/persistence.py": "932e1c6bbccc3b9841e43cce674a388468fb974643392c4623659980ef5650a0",
-    "helpers/prfix/selected_current_action.py": "23ae0a12fbc5beb8d84b88226308e6286ab123123aa5cd718aabf7ac5f78dff0"
+    "task.yml": "77a2f6dc91e84cfc9d4bf8b1172580620b3daef1051fac43636284f3568971ac"
   },
-  "execute_operations": [
-    "snapshot_request",
-    "prepare",
-    "claim"
-  ],
-  "native_turns": 0,
-  "work_seconds": 45,
-  "component_seconds": 60
+  "parent_digest": "localhost/prfix-trial-svasw3nz-tools@sha256:9947bf68492f83d3294e23c6533209bf4c9f1eeabf1d41e7dd28f01393226869",
+  "parent_id": "sha256:7b6270cb36db1c0cf3b18f091eb961e5baff8bcefd5248cad0e330a2f67a3501",
+  "schema_version": 1,
+  "work_seconds": 45
 }
