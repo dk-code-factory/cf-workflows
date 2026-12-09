@@ -2,6 +2,7 @@
 import copy
 import importlib
 import unittest
+from unittest.mock import patch
 
 import test_selected_current_applied as applied_fixture
 
@@ -65,10 +66,19 @@ class CurrentChecklistHistory(unittest.TestCase):
         self.assertEqual(len(self.a.rows('accepted_reports')),1)
 
     def test_missing_initial_receipt_and_skipped_original_round_cannot_be_repaired(self):
-        self.setup();self.a.ledger.db.execute("DELETE FROM operations WHERE kind='selected-current-applied-v1'")
+        self.setup()
+        [initial]=[row for row in self.a.rows('operations')if row['kind']=='selected-current-applied-v1']
+        self.a.ledger.db.execute("DELETE FROM operations WHERE kind='selected-current-applied-v1'")
         with self.assertRaises(self.a.rc.RuntimeUnavailable):self.read()
         self.assertEqual(len(self.a.rows('operations')),1)
+        self.a.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
+            tuple(initial[key]for key in ('id','kind','input','state','result')))
+        self.read()
         self.envelope['input']['round']=2
         self.port=self.source.native.CheckPreparePort.from_original_envelope(self.envelope)
-        with self.assertRaises(self.a.rc.RuntimeUnavailable):self.read()
-        self.assertEqual(len(self.a.rows('operations')),1)
+        saved=self.module._saved;lookups=[]
+        def lookup(root,ledger,claim,number):
+            lookups.append(number);return saved(root,ledger,claim,number)
+        with patch.object(self.module,'_saved',new=lookup),self.assertRaises(self.a.rc.RuntimeUnavailable):self.read()
+        self.assertIn(1,lookups)
+        self.assertEqual([row for row in self.a.rows('operations')if row['kind']=='selected-current-applied-v1'],[initial])
