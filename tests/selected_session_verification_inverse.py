@@ -7,6 +7,10 @@ FIXTURE = Path(__file__).parent / 'fixtures/selected_session_verification/invers
 
 
 def restore(raw):
+    from current_main_aggregate_inverse import is_current, restore as restore_join
+    name = 'cf_workflows/installed_selected_state.py'
+    if is_current(name, raw):
+        raw = restore_join('component', name, raw)
     witness = json.loads(FIXTURE.read_bytes())
     text = raw.decode()
     for change in reversed(witness['changes']):

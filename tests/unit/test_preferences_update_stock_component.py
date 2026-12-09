@@ -56,6 +56,7 @@ def scripted_current_source():
 
 class AdapterControls(unittest.TestCase):
     def setUp(self):
+        self.enterContext(old_controls.scripted_current_contract())
         self.source_root = self.enterContext(scripted_current_source())
         self.binding = artifact_controls.StockBinding('runTest')
         self.binding.setUp()

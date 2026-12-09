@@ -64,6 +64,14 @@ class CurrentSelectedMain(MainTransport):
         self.workflow = record['workflow']
         return basis
 
+    def _producer(self):
+        producer = CurrentInitialSelectedTransport(self.context, self.engine, roots=self.roots,
+            install=self.install, retained_root=self.retained_root)
+        # The live caller coordinate belongs to this invocation. The base
+        # transport removed it only from its durable context copy.
+        producer._caller_deadline = copy.deepcopy(self._caller_deadline)
+        return producer
+
     def resume(self):
         self._end(); self.check_enclosing_scope(reserve=False)
         exists = [os.path.lexists(path) for path in (self.witness_path, self.path)]
@@ -72,16 +80,22 @@ class CurrentSelectedMain(MainTransport):
         derived_package.safe_directory(self.directory)
         with derived_package.lock(self.directory / (self.request_key + '.lock')):
             record = self._read()
-            self._current_package(record)
-            if record['state'] == 'prepared' and self.context['request']['inputs'].get('phase', 'admit') == 'admit':
-                return {'status': 'admitted', 'admission': record['admission'], 'target_execution': 'not_requested'}
-            if record['state'] != 'attempted':
-                # Even a completed preparation is not permission to resume an
-                # interrupted admission/start sequence under a fresh invocation.
-                raise BindingError('unattempted current selected workflow requires original recovery')
-            result = self.lookup(record['workflow'])
-            self._end(); self._read()
-            return result
+            if record['state'] == 'waiting':
+                producer = self._producer()
+                state.require(producer._selected_slots() == record['semantic_slots'],
+                    'original pending selected semantic session changed; restore retained evidence')
+                pending = self._prepare_original(producer)
+            else:
+                self._current_package(record)
+                if record['state'] == 'prepared' and self.context['request']['inputs'].get('phase', 'admit') == 'admit':
+                    return self.finish(record['admission'], record)
+                if record['state'] != 'attempted':
+                    # A cut without a published pending session remains held.
+                    raise BindingError('unattempted current selected workflow requires original recovery')
+                result = self.lookup(record['workflow'])
+                self._end(); self._read()
+                return result
+        return self.finish(*pending)
 
     def prepare(self):
         self._end(); self.check_enclosing_scope(reserve=True)
@@ -91,49 +105,58 @@ class CurrentSelectedMain(MainTransport):
                 'original current selected workflow already reserved')
             derived_package.write(self.witness_path, state.witness(self.context))
             derived_package.write(self.path, state.preparing(self.context))
-            self._end()
-            producer = CurrentInitialSelectedTransport(self.context, self.engine, roots=self.roots,
-                install=self.install, retained_root=self.retained_root)
-            # The live caller coordinate belongs to this invocation. The base
-            # transport removed it only from its durable context copy.
-            producer._caller_deadline = copy.deepcopy(self._caller_deadline)
-            inputs = self.context['request']['inputs']
-            prepared = dk_pr_fix.preflight(request=copy.deepcopy(inputs['request']),
-                configuration=copy.deepcopy(inputs['configuration']),
-                invocation=copy.deepcopy(inputs['invocation']),
-                deployment=copy.deepcopy(inputs['deployment']), repository=self.roots['repository'],
-                transport=producer, install=self.install)
-            self._end()
-            if prepared['preflight'] != 'admitted':
-                return prepared, None
-            published = selected_current_capsule.stage(producer)
-            self._end()
-            _, capsule, _, _, _ = state.capsule_basis(self.retained_root, self.context, published['root'])
-            state.require(capsule == published['capsule'], 'current selected publication changed')
-            identity = self.engine.package_identity(root=published['root'])
-            self._end()
-            workflow = {'intent': {'scope': copy.deepcopy(self.context['scope']),
-                'derived_root': published['root'], 'derived_digest': identity['digest'],
-                'inputs': copy.deepcopy(capsule['original']['projection']['inputs']),
-                'secret_refs': {'github_token': installed_plans.SECRET_REFERENCE}}}
-            raw = self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow))
-            self._end()
-            config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
-            pure = state.pure(raw, context=self.context, identity=identity, capsule=capsule,
-                config_sha256=hashlib.sha256(config).hexdigest())
-            state.require(hashlib.sha256(config).hexdigest() ==
-                capsule['original']['source_proposal']['structural']['config_sha256'],
-                'selected public configuration changed after canonical preparation')
-            workflow['expected_pure_identity'] = pure['identity']
-            record = {**state.preparing(self.context), 'state': 'prepared',
-                'capsule_root': published['root'], 'capsule_key': capsule['key'],
-                'identity': identity, 'pure': pure, 'workflow': workflow, 'admission': copy.deepcopy(prepared)}
-            self._current_package(record)
-            state.require(self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow)) == raw,
-                'current selected full-plan capture changed')
-            self._end(); state.validate(record, self.retained_root, self.context)
-            derived_package.write(self.path, record)
-            return prepared, record
+            return self._prepare_original(self._producer())
+
+    def _prepare_original(self, producer):
+        self._end()
+        inputs = self.context['request']['inputs']
+        prepared = dk_pr_fix.preflight(request=copy.deepcopy(inputs['request']),
+            configuration=copy.deepcopy(inputs['configuration']),
+            invocation=copy.deepcopy(inputs['invocation']),
+            deployment=copy.deepcopy(inputs['deployment']), repository=self.roots['repository'],
+            transport=producer, install=self.install)
+        self._end()
+        if prepared['preflight'] != 'admitted':
+            if prepared['preflight'] == 'waiting' and prepared.get('pending', {}).get('phase') in ('validator', 'reconciliation'):
+                record = state.waiting(self.context, producer._selected_slots())
+                state.validate(record, self.retained_root, self.context)
+                derived_package.write(self.path, record)
+            return prepared, None
+        published = selected_current_capsule.stage(producer)
+        self._end()
+        _, capsule, _, _, _ = state.capsule_basis(self.retained_root, self.context, published['root'])
+        state.require(capsule == published['capsule'], 'current selected publication changed')
+        identity = self.engine.package_identity(root=published['root'])
+        self._end()
+        workflow = {'intent': {'scope': copy.deepcopy(self.context['scope']),
+            'derived_root': published['root'], 'derived_digest': identity['digest'],
+            'inputs': copy.deepcopy(capsule['original']['projection']['inputs']),
+            'secret_refs': {'github_token': installed_plans.SECRET_REFERENCE}}}
+        raw = self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow))
+        self._end()
+        config = admission.read_file(self.roots['repository'], 'agents.yml', 'engine_configuration')
+        pure = state.pure(raw, context=self.context, identity=identity, capsule=capsule,
+            config_sha256=hashlib.sha256(config).hexdigest())
+        state.require(hashlib.sha256(config).hexdigest() ==
+            capsule['original']['source_proposal']['structural']['config_sha256'],
+            'selected public configuration changed after canonical preparation')
+        workflow['expected_pure_identity'] = pure['identity']
+        record = {**state.preparing(self.context), 'state': 'prepared',
+            'capsule_root': published['root'], 'capsule_key': capsule['key'],
+            'identity': identity, 'pure': pure, 'workflow': workflow, 'admission': copy.deepcopy(prepared)}
+        self._current_package(record)
+        state.require(self.engine.inspect_workflow_pure_v1(workflow=copy.deepcopy(workflow)) == raw,
+            'current selected full-plan capture changed')
+        self._end(); state.validate(record, self.retained_root, self.context)
+        derived_package.write(self.path, record)
+        return prepared, record
+
+    def finish(self, prepared, record):
+        if record is None:
+            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
+        if self.context['request']['inputs'].get('phase', 'admit') == 'admit':
+            return {'status': 'admitted', 'admission': prepared, 'target_execution': 'not_requested'}
+        return self.execute(prepared)
 
     def execute(self, prepared):
         self._end()
@@ -170,14 +193,12 @@ def dispatch(context, engine, *, retained_root=None):
     """Fixed public entry; arbitrary runtime, workflow and result selectors do not exist."""
     transport = CurrentSelectedMain(context, engine, retained_root=retained_root)
     try:
+        if context['request']['inputs'].get('phase', 'admit') == 'run':
+            admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
+                'installed main requires the separately pinned workflow-result API')
         result = transport.resume()
         if result is not None:
             return result
-        prepared, record = transport.prepare()
-        if record is None:
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        if context['request']['inputs'].get('phase', 'admit') == 'admit':
-            return {'status': 'admitted', 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
+        return transport.finish(*transport.prepare())
     except (BindingError, admission.AdmissionError, OSError, RuntimeError, AttributeError, KeyError, TypeError, ValueError) as error:
         return {'status': 'blocked', 'error': {'path': 'current_selected_workflow', 'message': str(error)}}

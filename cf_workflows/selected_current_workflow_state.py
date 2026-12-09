@@ -32,6 +32,10 @@ def preparing(context):
     return {'version': 1, 'kind': KIND, 'state': 'preparing', 'witness': witness(context)}
 
 
+def waiting(context, slots):
+    return {**preparing(context), 'state': 'waiting', 'semantic_slots': copy.deepcopy(slots)}
+
+
 def capsule_basis(root, context, capsule_root, *, archive=False):
     from . import selected_current_capsule
     key = admission.digest(witness(context))
@@ -149,19 +153,29 @@ def pure(report, *, context, identity, capsule, config_sha256):
 def _shape(record, context):
     require(type(record) is dict, 'invalid current selected workflow journal')
     state = record.get('state')
-    extra = () if state == 'preparing' else ('capsule_root', 'capsule_key', 'identity', 'pure', 'workflow', 'admission')
-    configured = ('configured',) if state == 'attempted' else ()
+    extra = () if state in ('preparing', 'waiting') else ('capsule_root', 'capsule_key', 'identity', 'pure', 'workflow', 'admission')
+    configured = ('configured',) if state == 'attempted' else ('semantic_slots',) if state == 'waiting' else ()
     admission.fields(record, KIND, ('version', 'kind', 'state', 'witness', *extra, *configured))
     require(type(record['version']) is int and record['version'] == 1 and record['kind'] == KIND
-        and state in ('preparing', 'prepared', 'attempted') and record['witness'] == witness(context),
+        and state in ('preparing', 'waiting', 'prepared', 'attempted') and record['witness'] == witness(context),
         'current selected workflow original request differs')
+    if state == 'waiting':
+        slots = record['semantic_slots']
+        require(type(slots) is list and len(slots) == 1, 'original pending validator session required')
+        slot = admission.fields(slots[0], KIND, ('application_request', 'session', 'attempted', 'run_id'))
+        session = slot['session']
+        require(slot['attempted'] is True and type(session) is dict and session.get('purpose') == 'validation'
+            and session.get('intent', {}).get('scope') == context['scope']
+            and (slot['run_id'] is None or type(slot['run_id']) is str),
+            'original pending validator session differs')
+        scoped_admission._sha(session.get('expected_identity'), KIND)
     require(len(admission.canonical(record)) <= 1 << 20, 'current selected workflow journal exceeds bound')
     return state
 
 
 def validate(record, root, context, *, archive=False):
     state = _shape(record, context)
-    if state == 'preparing':
+    if state in ('preparing', 'waiting'):
         return None
     files, capsule, role, provider, runtime = capsule_basis(root, context, record['capsule_root'], archive=archive)
     require(record['capsule_key'] == capsule['key'], 'current selected workflow capsule changed')

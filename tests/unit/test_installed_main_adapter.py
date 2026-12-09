@@ -234,8 +234,15 @@ class MainAdmission(MainCase):
         with self.assertRaisesRegex(admission.AdmissionError,
                 'the installed main preset accepts no custom inputs'):
             transport._check_prepared(prepared)
-        self.custom_refusal(lambda record: self.assertEqual(
-            record['profiles'], {'selected': {admission.CODEX_SKILL_PROFILE}}))
+        # Public selected input now routes to its own adapter. This historical
+        # fixture has no caller carrier, so it must refuse before any effect;
+        # the isolated legacy main guard above still rejects custom input.
+        result = self.dispatch()
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertEqual(result['error'], {'path': 'current_selected_workflow',
+            'message': 'caller_deadline: must be an object'})
+        self.assertEqual(self.engine.calls, Counter())
+        self.assertFalse(list(self.retained.glob('workflows/*.json')))
 
     def test_valid_resolved_prompt_resource_refuses_at_main_guard(self):
         self.write(self.repo, 'provided/prompt.md', 'Only inspect the specified change.\n')

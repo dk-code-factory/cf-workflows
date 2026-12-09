@@ -44,7 +44,7 @@ def audit(root, scope, *, archive=False):
             # Missing capsule files remain uncertainty: the live reader still
             # refuses them before lookup. Validate the exact journal shape and
             # full evidence whenever the original tree/receipt are available.
-            if record.get('state') == 'preparing':
+            if record.get('state') in ('preparing', 'waiting'):
                 state.validate(record, root, context, archive=archive)
             else:
                 expected = capsule_directory / admission.digest(state.witness(context))

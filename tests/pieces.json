@@ -15728,6 +15728,141 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "manual-approved-build-backup-restore-before-apply",
+      "tier": "unit",
+      "selectors": [
+        "test_manual_approved_restore.ApprovedBeforeApply.test_approved_build_restores_original_evidence_and_validation_barriers"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "manual-not-landed-publication-backup-restore-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_manual_uncertain_restore.UncertainPublicationRestore.test_not_landed_original_publication_stays_uncertain_after_restore_without_resend"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "prose-restored-selective-plain-english",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_selective_restore.SelectiveProseRestore.test_plain_english_restored_units_reuse_only_unchanged_work"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "prose-restored-selective-ste100",
+      "tier": "unit",
+      "selectors": [
+        "test_prose_selective_restore.SelectiveProseRestore.test_ste100_restored_units_reuse_only_unchanged_work"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "onboard-incomplete-report-backup-restore-uncertainty",
+      "tier": "unit",
+      "selectors": [
+        "test_onboard_incomplete_restore.IncompleteOnboardRestore.test_original_uninspected_report_survives_loss_restore_without_upgrade_or_restart"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "git-policy-restored-commit-assessment-no-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_git_policy_assessment_restore.AssessmentRestore.test_commit_policy_no_change_reuses_original_assessment_after_loss_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "git-policy-restored-pr-assessment-no-effects",
+      "tier": "unit",
+      "selectors": [
+        "test_git_policy_assessment_restore.AssessmentRestore.test_pr_policy_keep_reuses_original_assessment_after_loss_restore"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-historical-composition-retained-audit",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_retained_audit_composition_refuses_changed_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-lost-semantic-start-ack-reconciles-original-before-workflow-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_lost_semantic_start_ack_reconciles_original_before_workflow_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-running-semantic-result-reconciles-original-before-workflow-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_running_semantic_result_reconciles_original_before_workflow_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-missing-result-api-refuses-before-semantics-or-start",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_missing_result_api_refuses_before_semantics_or_start"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-pending-semantics-restore-reopens-only-the-original-session",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_pending_semantics_restore_reopens_only_the_original_session"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-pending-semantics-missing-original-index-refuses-replacement",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_pending_semantics_missing_original_index_refuses_replacement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-pending-semantics-changed-session-refuses-before-lookup",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_pending_semantics_changed_session_refuses_before_lookup"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-public-preparing-interruption-never-restarts-semantics",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_public_workflow.CurrentSelectedPublic.test_preparing_interruption_never_restarts_semantics"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

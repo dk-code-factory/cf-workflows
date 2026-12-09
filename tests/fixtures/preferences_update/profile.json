@@ -56,7 +56,7 @@
     "tests/unit/test_installed_preferences_engine.py": "8137672e8dd29135927854a31518aeb8d0a2ca3363ebd1fec01b4715bd1bb29c",
     "tests/unit/test_installed_session_engine.py": "fcfe48661025dea7b40aeffae792a87285a0876f7e7dacbb221915fdde350181",
     "tests/unit/test_preferences_update_engine.py": "7833b2655c650e6dd8b44a56158b936eafde7752653219528fa22aeb34467ae8",
-    "tests/unit/test_preferences_update_source.py": "d7da481632c856cc6d2314b3a557c253f6b2c85b45d2772183c4cd4dcb6fd832"
+    "tests/unit/test_preferences_update_source.py": "2209fe75ea0af99ee26b770ffd2bd2c42bf941628764503de938376d18466743"
   },
   "version": 1
 }

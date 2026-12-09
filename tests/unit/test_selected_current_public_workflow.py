@@ -167,6 +167,80 @@ class CurrentSelectedPublic(unittest.TestCase):
         self.assertEqual(self.journal().read_bytes(), original)
         self.assertEqual(self.context['caller_deadline']['end_ns'], end)
 
+    def test_lost_semantic_start_ack_reconciles_original_before_workflow_start(self):
+        self.setup(); self.engine.lost = True
+        first = self.call()
+        self.assertEqual(first['status'], 'waiting', first)
+        self.assertEqual(self.engine.workflow_starts, [])
+        self.engine.lost = False
+        self.started()
+        self.assertTrue(self.engine.looked)
+        self.assertTrue(all(session == self.engine.started[0] for session in self.engine.looked))
+
+    def test_running_semantic_result_reconciles_original_before_workflow_start(self):
+        self.setup()
+        self.engine.mutate_result = lambda value: value.update(ready=False,
+            session={**value['session'], 'status': 'running'})
+        first = self.call()
+        self.assertEqual(first['status'], 'waiting', first)
+        self.assertEqual(self.engine.workflow_starts, [])
+        self.engine.mutate_result = lambda value: None
+        self.started()
+        self.assertTrue(self.engine.looked)
+        self.assertTrue(all(session == self.engine.started[0] for session in self.engine.looked))
+
+    def test_pending_semantics_restore_reopens_only_the_original_session(self):
+        self.setup(); self.engine.lost = True
+        self.assertEqual(self.call()['status'], 'waiting')
+        original = derived_package.read(self.journal())['semantic_slots']
+        end = self.context['caller_deadline']['end_ns']
+        backup = self.f.base / 'pending-backup'
+        recovery.backup(self.home, backup); recovery.verify(backup)
+        shutil.rmtree(self.home); recovery.restore(backup, self.home)
+        self.assertEqual(derived_package.read(self.journal())['semantic_slots'], original)
+        self.engine.lost = False
+        self.started()
+        self.assertTrue(self.engine.looked)
+        self.assertTrue(all(session == self.engine.started[0] for session in self.engine.looked))
+        self.assertEqual(self.context['caller_deadline']['end_ns'], end)
+
+    def test_pending_semantics_missing_original_index_refuses_replacement(self):
+        self.setup(); self.engine.lost = True
+        self.assertEqual(self.call()['status'], 'waiting')
+        (self.retained() / 'semantic/sessions.sqlite3').unlink()
+        self.assertEqual(self.call()['status'], 'blocked')
+        self.assertEqual(len(self.engine.started), 1)
+        self.assertEqual(self.engine.looked, [])
+        self.assertEqual(self.engine.workflow_starts, [])
+
+    def test_pending_semantics_changed_session_refuses_before_lookup(self):
+        self.setup(); self.engine.lost = True
+        self.assertEqual(self.call()['status'], 'waiting')
+        record = derived_package.read(self.journal())
+        record['semantic_slots'][0]['session']['expected_identity'] = '0' * 64
+        derived_package.write(self.journal(), record)
+        self.assertEqual(self.call()['status'], 'blocked')
+        self.assertEqual(len(self.engine.started), 1)
+        self.assertEqual(self.engine.looked, [])
+        self.assertEqual(self.engine.workflow_starts, [])
+
+    def test_preparing_interruption_never_restarts_semantics(self):
+        self.setup(); self.engine.lost = True
+        self.assertEqual(self.call()['status'], 'waiting')
+        derived_package.write(self.journal(), state.preparing(self.context))
+        self.assertEqual(self.call()['status'], 'blocked')
+        self.assertEqual(len(self.engine.started), 1)
+        self.assertEqual(self.engine.looked, [])
+        self.assertEqual(self.engine.workflow_starts, [])
+
+    def test_missing_result_api_refuses_before_semantics_or_start(self):
+        self.setup(); self.engine.read_workflow_result = None
+        result = self.call()
+        self.assertEqual(result['status'], 'blocked', result)
+        self.assertEqual(self.engine.started, [])
+        self.assertEqual(self.engine.workflow_starts, [])
+        self.assertFalse(self.journal().exists())
+
     def test_missing_lookup_keeps_unknown_without_replacement(self):
         self.setup(); self.started(); self.engine.workflow_found = False
         self.assertTrue(self.call()['uncertain'])
