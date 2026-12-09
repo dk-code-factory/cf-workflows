@@ -479,6 +479,9 @@ def _current_structure(root,value,record,target,bundle,binding,profile_record,*,
 
 
 def _audit_structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
+    if admission._selected_profile_epoch(record) == 'current-initial':
+        return _audit_current_structure(root,value,record,target,bundle,
+            archive=archive,_incomplete=_incomplete)
     _,binding,_=derived_package._selected_plan(record)
     structural,proof,probe,original_root=_structure_geometry(root,value,record,target,bundle,binding,record,
         archive=archive,_incomplete=_incomplete)
@@ -498,6 +501,30 @@ def _audit_structure(root,value,record,target,bundle,*,archive=False,_incomplete
         'selected.state','retained validator/question epochs differ')
     _structure_capabilities(record,target,structural,proof,bindings)
     # Audit returns only immutable source readables, never admission._finish.
+    files={key:item['sha256'] for key,item in record['resources'].items()}
+    files.update({'repository:'+rel:sha for rel,sha in record['guidance']['files'].items()})
+    for key in record['custom']['skills']:
+        files.update({f'skill:{key}/{rel}':sha for rel,sha in record['skills'][key]['files'].items()})
+    return dict(sorted(files.items()))
+
+
+def _audit_current_structure(root,value,record,target,bundle,*,archive=False,_incomplete=False):
+    _,binding,_=derived_package._current_selected_plan(record)
+    structural,proof,probe,original_root=_current_structure_geometry(root,value,record,target,bundle,binding,record,
+        archive=archive,_incomplete=_incomplete)
+    bindings={}
+    for purpose,inputs,correlation,label in (
+        ('validation',{'prompt':validator_binding.PROMPT,'input':probe},'semantic-structural-validator','validator'),
+        ('clarification',{'prompt':'Resolve the exact proposal.','evidence_id':'structural',
+            'payload':{'request_id':'structural','assessment':probe}},'semantic-structural-question','question')):
+        value_session,_,_=_session_template(root,value['scope'],inputs,correlation,purpose,original_root=original_root.parent.parent)
+        checked=_audit_pure_binding(root,value['scope'],target,structural['config_sha256'],value_session,
+                             structural[label+'_probe_report'],archive=archive,_incomplete=_incomplete)
+        admission.require(checked==structural[label+'_binding'],'selected.state','structural binding differs')
+        bindings[label]=checked
+    admission.require(bindings['validator']['selected_runtime']==bindings['question']['selected_runtime'],
+        'selected.state','retained validator/question epochs differ')
+    _structure_capabilities(record,target,structural,proof,bindings)
     files={key:item['sha256'] for key,item in record['resources'].items()}
     files.update({'repository:'+rel:sha for rel,sha in record['guidance']['files'].items()})
     for key in record['custom']['skills']:
