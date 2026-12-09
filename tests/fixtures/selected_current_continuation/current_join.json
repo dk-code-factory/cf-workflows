@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "kind": "selected-continuation-current-join",
+  "owner": "selected",
+  "files": {
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
+      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
+      "current_size": 33327,
+      "target_sha256": "c630f69a377e497c83634098a062cb6dda6e670c4b45030b063f8ca58b542bc5",
+      "target_size": 32038,
+      "target_commit": "4b882a6156ef469631aad66845d2808d4bd69576",
+      "changes": [
+        {
+          "start": 54,
+          "stop": 56,
+          "current": "        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs, native_delivery=_native_delivery)\n",
+          "original": "        from prfix.repository_drafting import guard\n        guard(plan, operation, inputs, native_delivery=_native_delivery)\n"
+        },
+        {
+          "start": 57,
+          "stop": 61,
+          "current": "            return (repository.publications(root, provider, ledger, plan, inputs)\n                    if plan[\"target\"][\"kind\"] == \"repository_issue\" else repository.publications(root, plan))\n        if operation == \"publication_prepare\" and plan[\"target\"][\"kind\"] == \"repository_issue\":\n            return repository.publication_prepare(root, provider, ledger, plan, inputs)\n",
+          "original": "            from prfix.repository_drafting import publications\n            return publications(root, plan)\n"
+        },
+        {
+          "start": 85,
+          "stop": 87,
+          "current": "        share_snapshot = ((\"target\" not in plan or plan[\"target\"].get(\"kind\") == \"repository_issue\")\n                          and decisions.occurrence(plan) is None\n",
+          "original": "        share_snapshot = (\"target\" not in plan and decisions.occurrence(plan) is None\n"
+        },
+        {
+          "start": 133,
+          "stop": 138,
+          "current": "            repository = app._repository_target(plan)\n            coordinates = {\"plan_reference\": inputs[\"plan\"], \"operation\": inputs[\"_operation\"]}\n            result = (repository.completion(root, provider, ledger, plan, **coordinates)\n                      if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                      else repository.completion(root, ledger, plan, **coordinates))\n",
+          "original": "            from prfix.repository_drafting import completion\n            result = completion(root, ledger, plan, plan_reference=inputs[\"plan\"], operation=inputs[\"_operation\"])\n"
+        },
+        {
+          "start": 294,
+          "stop": 300,
+          "current": "        repository = app._repository_target(plan)\n        coordinates = {**inputs, \"_operation\": ident}\n        current = (repository.checkpoint(operation, root, provider, ledger, plan, coordinates, checkpoint[\"output\"])\n                   if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                   else repository.checkpoint(operation, root, ledger, plan, coordinates, checkpoint[\"output\"]))\n        return {\"valid\": bool(current)}\n",
+          "original": "        from prfix.repository_drafting import checkpoint as current_checkpoint\n        return {\"valid\": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, \"_operation\": ident}, checkpoint[\"output\"]))}\n"
+        },
+        {
+          "start": 389,
+          "stop": 394,
+          "current": "    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
+          "original": ""
+        },
+        {
+          "start": 424,
+          "stop": 427,
+          "current": "        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs)\n        repository.verify_binding(root, plan, inputs[\"plan\"])\n",
+          "original": "        from prfix.repository_drafting import guard, verify_binding\n        guard(plan, operation, inputs)\n        verify_binding(root, plan, inputs[\"plan\"])\n"
+        },
+        {
+          "start": 431,
+          "stop": 432,
+          "current": "    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n",
+          "original": "    if local:\n"
+        },
+        {
+          "start": 434,
+          "stop": 435,
+          "current": "        provider = provider or (GitHub(root, host=plan[\"repository\"][\"host\"]) if local else GitHub(root))\n",
+          "original": "        provider = provider or GitHub(root)\n"
+        },
+        {
+          "start": 449,
+          "stop": 450,
+          "current": "            if repository._owner(ledger, plan, inputs[\"plan\"])[1] is None:\n",
+          "original": "            from prfix.repository_drafting import _owner\n            if _owner(ledger, plan, inputs[\"plan\"])[1] is None:\n"
+        },
+        {
+          "start": 481,
+          "stop": 482,
+          "current": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):\n",
+          "original": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):\n"
+        }
+      ]
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_action.py": {
+      "current_sha256": "283fb02916f196a7b8d42826428056d79a7c749af882f809bfc7cd8dca9abbd6",
+      "current_size": 21460,
+      "target_sha256": "874c5790ce89eb562e4273664057c2b5ec74f8d9a1e79d4c87a6da92f27fb3bb",
+      "target_size": 20412,
+      "target_commit": "4b882a6156ef469631aad66845d2808d4bd69576",
+      "changes": [
+        {
+          "start": 29,
+          "stop": 30,
+          "current": "def owns(plan, ledger, inputs, operation, *, saved=None):\n",
+          "original": "def owns(plan, ledger, inputs, operation):\n"
+        },
+        {
+          "start": 33,
+          "stop": 50,
+          "current": "        inner = 'selected_current_applied_'+core.digest([inputs['claim'],0])\n        if ledger.db.execute('SELECT 1 FROM operations WHERE id=?',(inner,)).fetchone():\n            return True\n        if saved is not None and saved['state'] == 'complete':\n            retained = core.read_artifact(ledger.root,saved['result'])\n            if 'selected' in retained['result']['evidence']:\n                return True\n        claim = app._claim(ledger,inputs['claim'])\n        assignment = core.read_artifact(ledger.root,claim['assignment'])\n        task = app._task(plan,assignment['task']['id'])\n        invocation = assignment['invocation']\n        # Replacement assignment content must retain the original claim's task\n        # coordinate, even when every selected journal record has been lost.\n        rc._require(type(invocation) is int and invocation >= 0 and\n            assignment['claim'] == claim['id'] and claim['task'] == task['id'] and\n            assignment['task'] == task and claim['id'] == 'claim_'+core.digest(\n                [plan['logical_run'],task['id'],claim['fingerprint'],invocation]))\n",
+          "original": "        task = app._task(plan, app._claim(ledger, inputs['claim'])['task'])\n"
+        }
+      ]
+    }
+  },
+  "pre_activation": {
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
+      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
+      "current_size": 33327,
+      "target_sha256": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
+      "target_size": 32626,
+      "target_commit": "e1f5312a318218334d195c0f1f4a6bf916f2e750",
+      "changes": [
+        {
+          "start": 473,
+          "stop": 481,
+          "current": "                checkpoint=__import__(app.__package__+'.selected_checklist_checkpoint',fromlist=['selected_checklist_checkpoint'])\n                source=__import__(app.__package__+'.ordinary_checklist_source',fromlist=['CheckPreparePort'])\n                port=(source.CheckPreparePort.from_original_envelope(engine_envelope)if phase=='execute'else\n                    source.CheckPreparePort.from_recovery_envelope(engine_envelope))\n                outcome=(checkpoint.execute(port,root,provider,ledger,plan,_actions_root=Path(__file__).parent.parent)if phase=='execute'else\n                    checkpoint.recover(port,root,provider,ledger,plan,checkpoint=request.get('checkpoint',{}).get('result',{}),\n                    _actions_root=Path(__file__).parent.parent))\n                return {**response,**outcome}\n",
+          "original": "                raise ValueError('current selected continuation remains HOLD pending original continuation proof')\n"
+        }
+      ]
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_applied.py": {
+      "current_sha256": "816336b85c23599c96f846a1ea46a4019ef34f8da4d897c73592ac58074061e9",
+      "current_size": 26506,
+      "target_sha256": "e89dc60854c4cd0c3612f67b1f355cc4df06ea0756be1b2f3be515aafc0dc095",
+      "target_size": 24979,
+      "target_commit": "e1f5312a318218334d195c0f1f4a6bf916f2e750",
+      "changes": [
+        {
+          "start": 181,
+          "stop": 185,
+          "current": "        if job=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.initialize(self,context,root,ledger,plan,inputs,wire,job,basis,observed,raw_report,\n                seal=_seal,action_binding=_action_binding)\n",
+          "original": ""
+        },
+        {
+          "start": 204,
+          "stop": 207,
+          "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.observe_intent(self)\n",
+          "original": ""
+        },
+        {
+          "start": 220,
+          "stop": 223,
+          "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.before_update(self)\n",
+          "original": ""
+        },
+        {
+          "start": 232,
+          "stop": 235,
+          "current": "        if rc.strict_json(self.binding_json)[3]=='checklist':\n            from . import selected_checklist_applied\n            return selected_checklist_applied.commit(self,result,reference)\n",
+          "original": ""
+        },
+        {
+          "start": 271,
+          "stop": 274,
+          "current": "    if type(intent)is _Intent and rc.strict_json(intent.binding_json)[3]=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.validate(intent,root,ledger,plan,inputs,claim)\n",
+          "original": ""
+        },
+        {
+          "start": 295,
+          "stop": 298,
+          "current": "    if wire.get('mode')=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.historical(context,root,ledger,plan,wire)\n",
+          "original": ""
+        },
+        {
+          "start": 349,
+          "stop": 353,
+          "current": "    if type(envelope.get('input'))is dict and envelope['input'].get('mode')=='checklist':\n        from . import selected_checklist_applied\n        return selected_checklist_applied.accept(envelope,root,ledger,plan,provider=provider,\n            _actions_root=_actions_root,_action_binding=_action_binding)\n",
+          "original": ""
+        }
+      ]
+    }
+  },
+  "earlier_action_join": {
+    "bytes": 32849,
+    "changes": [
+      {
+        "new": "    if \"target\" in plan:\n        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs, native_delivery=_native_delivery)\n        if operation == \"publication_list\":\n            return (repository.publications(root, provider, ledger, plan, inputs)\n                    if plan[\"target\"][\"kind\"] == \"repository_issue\" else repository.publications(root, plan))\n        if operation == \"publication_prepare\" and plan[\"target\"][\"kind\"] == \"repository_issue\":\n            return repository.publication_prepare(root, provider, ledger, plan, inputs)\n    if plan.get(\"kind\") == \"issue-alternatives\":\n",
+        "old": "    if \"target\" in plan:\n        from prfix.repository_drafting import guard\n        guard(plan, operation, inputs, native_delivery=_native_delivery)\n        if operation == \"publication_list\":\n            from prfix.repository_drafting import publications\n            return publications(root, plan)\n    if plan.get(\"kind\") == \"issue-alternatives\":\n"
+      },
+      {
+        "new": "        from prfix import decisions, splitting\n        share_snapshot = ((\"target\" not in plan or plan[\"target\"].get(\"kind\") == \"repository_issue\")\n                          and decisions.occurrence(plan) is None\n                          and splitting.occurrence(plan) is None)\n",
+        "old": "        from prfix import decisions, splitting\n        share_snapshot = (\"target\" not in plan and decisions.occurrence(plan) is None\n                          and splitting.occurrence(plan) is None)\n"
+      },
+      {
+        "new": "        if \"target\" in plan:\n            repository = app._repository_target(plan)\n            coordinates = {\"plan_reference\": inputs[\"plan\"], \"operation\": inputs[\"_operation\"]}\n            result = (repository.completion(root, provider, ledger, plan, **coordinates)\n                      if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                      else repository.completion(root, ledger, plan, **coordinates))\n            if not _completion_settled(result):\n",
+        "old": "        if \"target\" in plan:\n            from prfix.repository_drafting import completion\n            result = completion(root, ledger, plan, plan_reference=inputs[\"plan\"], operation=inputs[\"_operation\"])\n            if not _completion_settled(result):\n"
+      },
+      {
+        "new": "    if valid and \"target\" in plan:\n        repository = app._repository_target(plan)\n        coordinates = {**inputs, \"_operation\": ident}\n        current = (repository.checkpoint(operation, root, provider, ledger, plan, coordinates, checkpoint[\"output\"])\n                   if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                   else repository.checkpoint(operation, root, ledger, plan, coordinates, checkpoint[\"output\"]))\n        return {\"valid\": bool(current)}\n    if valid and operation == \"native_accept\":\n",
+        "old": "    if valid and \"target\" in plan:\n        from prfix.repository_drafting import checkpoint as current_checkpoint\n        return {\"valid\": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, \"_operation\": ident}, checkpoint[\"output\"]))}\n    if valid and operation == \"native_accept\":\n"
+      },
+      {
+        "new": "    if local:\n        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs)\n        repository.verify_binding(root, plan, inputs[\"plan\"])\n    if plan.get(\"kind\") == \"issue-alternatives\":\n",
+        "old": "    if local:\n        from prfix.repository_drafting import guard, verify_binding\n        guard(plan, operation, inputs)\n        verify_binding(root, plan, inputs[\"plan\"])\n    if plan.get(\"kind\") == \"issue-alternatives\":\n"
+      },
+      {
+        "new": "    verify_closure(root, plan, request.get(\"context\", {}).get(\"execution_fingerprint\"))\n    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n        provider = None\n",
+        "old": "    verify_closure(root, plan, request.get(\"context\", {}).get(\"execution_fingerprint\"))\n    if local:\n        provider = None\n"
+      },
+      {
+        "new": "        if local:\n            if repository._owner(ledger, plan, inputs[\"plan\"])[1] is None:\n                raise ValueError(\"repository drafting ownership missing\")\n",
+        "old": "        if local:\n            from prfix.repository_drafting import _owner\n            if _owner(ledger, plan, inputs[\"plan\"])[1] is None:\n                raise ValueError(\"repository drafting ownership missing\")\n"
+      }
+    ],
+    "commits": [
+      "b3dcaf1b57d3853b3b28edd481b8531f52960b27",
+      "fc33e069c127fc7ba695dfb63e3aeaec6bc87c90"
+    ],
+    "owner_sha256": "c630f69a377e497c83634098a062cb6dda6e670c4b45030b063f8ca58b542bc5",
+    "sha256": "ee56660a2329d2780d01185fd460345f42bd72004dc877457d52512db0394d5e"
+  },
+  "owner_commits": {
+    "selected": "4b882a6156ef469631aad66845d2808d4bd69576"
+  }
+}

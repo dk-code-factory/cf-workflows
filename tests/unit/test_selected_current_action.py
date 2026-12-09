@@ -333,13 +333,13 @@ class CurrentNativeAction(unittest.TestCase):
         self.assertEqual(self.rows('claims')[0]['state'],'incomplete')
         self.assertEqual(self.rows('operations')[-2]['state'],'complete')
 
-    def test_selected_continuation_remains_held_after_original_rejection(self):
+    def test_selected_continuation_refuses_without_original_checklist_scope(self):
         self.setup();self.a.report['checklist']=[];self.handle()
         value=copy.deepcopy(self.a.envelope)
         value['input']={'operation':'check_prepare','payload':{'plan':self.a.wire['plan'],
             'claim':self.a.wire['claim'],'agent':self.a.agent,'round':1}}
         before={t:self.rows(t) for t in ('claims','operations','submissions','report_rejections','reservations')}
-        with self.a.observed(),self.assertRaisesRegex(ValueError,'continuation remains HOLD'):
+        with self.a.observed(),self.assertRaisesRegex(self.a.rc.RuntimeUnavailable,'runtime component evidence unavailable'):
             action._handle('invoke',value,self.f.repo,self.c.provider)
         self.assertEqual(before,{t:self.rows(t) for t in before})
 
