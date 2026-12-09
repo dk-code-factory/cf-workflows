@@ -72,6 +72,10 @@ def dispatch(context, engine, *, retained_root=None):
     if module_name in ('dk_pr_fix', 'dk_pr_review', 'prose'):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
+    if phase == 'admit':
+        from . import installed_current_selected_workflow
+        if installed_current_selected_workflow.applicable(context):
+            return installed_current_selected_workflow.dispatch(context, engine, retained_root=retained_root)
     if phase == 'run':
         if name == 'dk-pr-approvers':
             from . import installed_approvers

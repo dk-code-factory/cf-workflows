@@ -259,6 +259,9 @@ class SourcePins(unittest.TestCase):
                 self.assertEqual(witness['original_module_sha256'], expected)
                 self.assertEqual(raw.count(witness['new_dispatch'].encode()), 1)
                 raw = raw.replace(witness['new_dispatch'].encode(), witness['old_dispatch'].encode())
+            if name == 'cf_workflows/installed_workflows.py':
+                from current_main_aggregate_inverse import restore
+                raw = restore('component', name, raw)
             if name == 'cf_workflows/installed_selected_state.py':
                 from selected_session_verification_inverse import restore
                 raw = restore(raw)

@@ -17,8 +17,14 @@ from .installed_semantics import SemanticTransport
 ROOT = r'installed-sessions/[0-9a-f]{64}'
 PACKAGE = ROOT + r'/packages/[0-9a-f]{64}'
 SELECTED = ROOT + r'/selected-targets/[0-9a-f]{64}'
+CURRENT = ROOT + r"/selected-current-inputs/[0-9a-f]{64}"
 STORE = ROOT + r'/semantic/sessions\.sqlite3'
-FILES = {'installed_outer': ROOT + r'/outer-request\.json',
+FILES = {'installed_current_selected_workflow': ROOT+r'/selected-current-workflows/[0-9a-f]{64}\.json',
+         'installed_current_selected_workflow_reservation': ROOT+r'/selected-current-workflows/[0-9a-f]{64}\.reserved',
+         'installed_current_selected_capsule': CURRENT+r'\.json',
+         'installed_current_selected_capsule_reservation': CURRENT+r'\.reserved',
+         'installed_current_selected_package': CURRENT+r'/.+',
+         'installed_outer': ROOT + r'/outer-request\.json',
          'installed_target': ROOT + r'/sessions/[0-9a-f]{64}\.json',
          'installed_workflow': ROOT + r'/workflows/[0-9a-f]{64}\.json',
          'installed_receipt': PACKAGE + r'\.json',
@@ -32,14 +38,14 @@ FILES = {'installed_outer': ROOT + r'/outer-request\.json',
          'installed_selected_ledger_plan':ROOT+r'/selected-ledger-plans/[0-9a-f]{64}\.json',
          'installed_selected_ledger_reservation':ROOT+r'/selected-ledger-plans/[0-9a-f]{64}\.reserved'}
 LOCK = re.compile(ROOT + r'/(?:outer-request\.lock|semantic/index\.lock|'
-                  r'(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-ledger-plans)/[0-9a-f]{64}\.lock|'
+                  r'(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-ledger-plans|selected-current-inputs|selected-current-workflows)/[0-9a-f]{64}\.lock|'
                   r'selected-preparation-blobs/pool\.lock)')
-STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans)/\.pending-[^/]+|'
-                     r'(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?)')
-STAGING_DIRECTORY = re.compile(ROOT + r'/(?:packages|selected-targets)/\.package-[^/]+(?:/.*)?')
+STAGING = re.compile(ROOT + r'/(?:\.pending-[^/]+|(?:sessions|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans|selected-current-inputs|selected-current-workflows)/\.pending-[^/]+|'
+                     r'(?:packages|selected-targets|selected-current-inputs)/\.package-[^/]+(?:/.*)?)')
+STAGING_DIRECTORY = re.compile(ROOT + r'/(?:packages|selected-targets|selected-current-inputs)/\.package-[^/]+(?:/.*)?')
 SIDECAR = re.compile(STORE + r'-(?:journal|wal|shm)')
-DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans)|'
-                       + PACKAGE + r'(?:/.*)?|' + SELECTED + r'(?:/.*)?')
+DIRECTORY = re.compile(r'installed-sessions|' + ROOT + r'|' + ROOT + r'/(?:sessions|semantic|packages|workflows|selected-targets|selected-proposals|selected-preparations|selected-semantic|selected-preparation-blobs|selected-ledger-plans|selected-current-inputs|selected-current-workflows)|'
+                       + PACKAGE + r'(?:/.*)?|' + SELECTED + r'(?:/.*)?|' + CURRENT + r'(?:/.*)?')
 
 
 def fields(value, required, optional=()):
@@ -288,6 +294,9 @@ def audit(root, *, archive=False, issue_namespaces=None):
                     (('name', 'name'), ('version', 'version'), ('engine-version', 'engine_version')))):
             raise ValueError('original package workflow differs from receipt')
 
+    from . import selected_current_workflow_recovery
+    selected_current_workflow_recovery.audit(root, original_scope, archive=archive)
+
     from . import selected_ledger_recovery
     selected_ledger_recovery.audit(root, original_scope, selected_receipts, archive=archive)
 
@@ -307,7 +316,8 @@ def locks(home):
                 continue  # The state audit will reject an unknown request path.
             candidates.extend((root / 'outer-request.lock', root / 'semantic/index.lock'))
             for name in ('semantic', 'sessions', 'packages', 'workflows','selected-targets','selected-proposals',
-                         'selected-preparations','selected-semantic','selected-preparation-blobs','selected-ledger-plans'):
+                         'selected-preparations','selected-semantic','selected-preparation-blobs','selected-ledger-plans',
+                         'selected-current-inputs','selected-current-workflows'):
                 container = root / name
                 dk_pr_fix._state_directory_chain(container)
                 if name != 'semantic':

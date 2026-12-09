@@ -437,6 +437,9 @@ class CIObservationTransport(_PublicWorkflowTransport):
 
 
 def dispatch(context, engine, *, retained_root=None):
+    from . import installed_current_selected_workflow
+    if installed_current_selected_workflow.applicable(context):
+        return installed_current_selected_workflow.dispatch(context, engine, retained_root=retained_root)
     if context.get('skill') in ('dk-pr-alternatives', 'dk-pr-review-alternatives', *installed_issue_journal.ENTRIES) and not installed_issue_journal.applicable(context):
         from . import installed_pr_alternatives
         return installed_pr_alternatives.dispatch(context, engine, retained_root=retained_root)

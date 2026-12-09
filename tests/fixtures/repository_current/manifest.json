@@ -126,8 +126,8 @@
       "size": 1655
     },
     "cf_workflows/installed_admission.py": {
-      "sha256": "e04ff6e97bed54c39879d5177ca408510e38ec2b7755737512c7b216ca41a8f0",
-      "size": 11579
+      "sha256": "4ae9a0a1f3c0eac5735cf6d2829c96fba7e9fc2e6eb8f253f31f31f9ca954a50",
+      "size": 11840
     },
     "cf_workflows/installed_approvers.py": {
       "sha256": "ffd73c68e8beb5f64c49e071a34b5b757dbff30c0c8ff617c7b3fd9513df7627",
@@ -136,6 +136,10 @@
     "cf_workflows/installed_configuration.py": {
       "sha256": "1c8f40450d175adabe349437b3e2b32f8c5ae27b553f1495c689f52fae904ebb",
       "size": 20013
+    },
+    "cf_workflows/installed_current_selected_workflow.py": {
+      "sha256": "52edb425a94384fd0f24bfc028f7d2a3a4176a3d6be9d439e76b90299ba5ed73",
+      "size": 11764
     },
     "cf_workflows/installed_decisions.py": {
       "sha256": "a630e6770e559bc1d0838fd4c61ca7ecdd839a47a07d9c53262c1dcf59191e01",
@@ -182,8 +186,8 @@
       "size": 7322
     },
     "cf_workflows/installed_recovery.py": {
-      "sha256": "527193e5cf6d96bab22ef8bf1e9a14aad7e9e6cadd88f6f485e8e7fae6b223b4",
-      "size": 23758
+      "sha256": "ea005d51edf7f8eb7664d876dc9404cab19b39d9cc29db2529973ccd06353a56",
+      "size": 24696
     },
     "cf_workflows/installed_review.py": {
       "sha256": "5c3a145c5038c0e8a387f67870275e057a4272c73dc4e1d822e41938c5ef0b20",
@@ -198,8 +202,8 @@
       "size": 47635
     },
     "cf_workflows/installed_selected_state.py": {
-      "sha256": "2d2dd0958488be08698172000d5829602d7cdec3d9373d3c673af57f64e8507e",
-      "size": 47149
+      "sha256": "40c90607ef4e3a6fbef2893f536958646595cb74176a8a60e81c9e56fdab4f76",
+      "size": 49148
     },
     "cf_workflows/installed_semantics.py": {
       "sha256": "7910a767f4fd5722dae4a1a9cb0ad93fb94a6f105cb8df166e1e5017680afaa4",
@@ -218,8 +222,8 @@
       "size": 21016
     },
     "cf_workflows/installed_workflows.py": {
-      "sha256": "45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641",
-      "size": 31927
+      "sha256": "16b9eeb20c0ecba0eee8fb768bfe40f32374de8820edc1ade0b6c1d788046ed8",
+      "size": 32151
     },
     "cf_workflows/issue_assessment_recovery.py": {
       "sha256": "bcb2a3af241e4ea2de8d4b8afba47032889596afe0dceb51cbc3b7d84eb3053b",
@@ -262,8 +266,8 @@
       "size": 44550
     },
     "cf_workflows/recovery.py": {
-      "sha256": "f76425a5b48aba55bef2f22270c22903ed485dd7b36957659a0b022c37045fbd",
-      "size": 118590
+      "sha256": "286a7d610f33d414feb034b86da78638443bfd88d947685272d1aefa58fa0174",
+      "size": 119246
     },
     "cf_workflows/reviewers.py": {
       "sha256": "41574f262994a1f7126d6c030ac952ec37237e4edc2b98b99021d7bf8c87b6df",
@@ -296,6 +300,14 @@
     "cf_workflows/selected_current_inputs.py": {
       "sha256": "bed9ac199814a6d8850f14639d98fd486f7c2d920866a95ff2cb073ad0552da9",
       "size": 5175
+    },
+    "cf_workflows/selected_current_workflow_recovery.py": {
+      "sha256": "d3e2bb1c1ab37c8a4b710a120bae958ac6ca6324adc1b87b6fe82f8bb75f6fff",
+      "size": 5051
+    },
+    "cf_workflows/selected_current_workflow_state.py": {
+      "sha256": "2d1a33094a157083f6d48c2c56d89c83522193fef7f5817d5127baf85b2f136e",
+      "size": 14891
     },
     "cf_workflows/selected_input_capsule.py": {
       "sha256": "6df528952f0b4011f872bc45d5bc92932a65b8b2ec770223443f1bfcb22a8c24",
@@ -1146,7 +1158,7 @@
       "size": 2265
     },
     "tests/fixtures/repository_commit/manifest.json": {
-      "sha256": "068ad027477da53c7e9b667023f377c304801f6985e7807ae5739c5c5e9e9608",
+      "sha256": "739c25179f31729bcfd51e5df6b8f8b3b09cd6dd940faba31cc0e2092bb30e6f",
       "size": 4892
     },
     "tests/fixtures/repository_commit/reports.py": {
@@ -1198,7 +1210,7 @@
       "size": 3040
     },
     "tests/fixtures/repository_git_current/manifest.json": {
-      "sha256": "416d0662d52aaa0dc48e08466325cf7b032f949c48bb3cd408442495872c9ad6",
+      "sha256": "ea58e51fa4557ae1bda9e1f2371e6461eee38583917bb4088700844046580669",
       "size": 5997
     },
     "tests/fixtures/repository_git_deadline/__init__.py": {

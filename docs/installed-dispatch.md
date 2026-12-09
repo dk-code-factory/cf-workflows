@@ -480,8 +480,13 @@ combination is verified. Released-engine, complete installed-runtime recovery
 and separately authorized native/live/publication qualification remain pending.
 
 The installed admission envelope also accepts `phase: run` for the fixed public
-`dk-pr-fix` entry. It preserves the full prepared main inputs and default legacy
-assignment contract; semantic custom inputs and supplied skills remain refused.
+`dk-pr-fix` entry. Ordinary requests preserve the full prepared main inputs and
+default legacy assignment contract and refuse semantic custom inputs. A supplied
+skill declaration selects its canonical current producer, which retains the
+original semantic session and input capsule before the unchanged main workflow
+starts. A pending validator or lost validator-start acknowledgement reenters
+through the original semantic-session lookup. Interrupted preparation without a
+published pending-session association remains held for recovery.
 The original source, request, host, package and configured plan identities bind
 one durable attempted root. Reentry and uncertain starts reconcile that original
 through lookup rather than start a replacement. Existing publication permission
