@@ -141,7 +141,9 @@ def _validate_frame(value,context,facts,accepted):
     for row,prior in zip(rows,facts['history']):
         native=prior['record']['native']
         actual=native['dependency'] if prior['record']['inputs']['round']==0 else native['continuation']['latest']
-        rc._require(all(row[k]==actual[k]for k in ('invocation_id','structured_sha256','operation_digest','dispatch_input_digest')))
+        rc._require(all(row[k]==actual[k]for k in ('message_owner_attempt_id','invocation_id')+ordinary._MESSAGE[6:]))
+        message=actual['message'] if prior['record']['inputs']['round']==0 else actual
+        rc._require(all(row[k]==message[k]for k in ('sequence','generation','status')))
     latest=facts['history'][-1]['record'];prior=latest['native']
     remaining=prior['dependency']['worker'] if latest['inputs']['round']==0 else prior['continuation']['worker']
     worker=base['worker'];rc._keys(worker,('task_turns','remaining_turns','status'))

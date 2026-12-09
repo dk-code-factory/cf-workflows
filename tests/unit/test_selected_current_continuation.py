@@ -124,6 +124,24 @@ class CurrentSelectedContinuation(unittest.TestCase):
             for current in (remaining,remaining-1):
                 base['worker']['remaining_turns']=current
                 self.module._validate_frame(value,self.prior.context,facts,False)
+            for index in range(1,number):
+                for field in ('message_owner_attempt_id','invocation_id','generation')+self.module.ordinary._MESSAGE[6:]:
+                    changed=copy.deepcopy(value);row=changed['continuation']['messages'][index]
+                    if field=='generation':row[field]+=1
+                    elif field in ('message_owner_attempt_id','invocation_id'):row[field]='different-'+field
+                    else:row[field]=('0'if row[field]!='0'*64 else'1')*64
+                    changed['continuation']['latest']=copy.deepcopy(changed['continuation']['messages'][-1])
+                    with self.subTest(round=number,message=index,field=field),self.assertRaises(rc.RuntimeUnavailable):
+                        self.module._validate_frame(changed,self.prior.context,facts,False)
+                for field in self.module.ordinary._MESSAGE:
+                    changed=copy.deepcopy(value);changed['continuation']['messages'][index][field]=None
+                    changed['continuation']['latest']=copy.deepcopy(changed['continuation']['messages'][-1])
+                    with self.subTest(round=number,message=index,null_field=field),self.assertRaises(rc.RuntimeUnavailable):
+                        self.module._validate_frame(changed,self.prior.context,facts,False)
+            alias=copy.deepcopy(value)
+            for row in alias['continuation']['messages'][1:]:row['selected_attempt_id']='new-physical-alias'
+            alias['continuation']['latest']=copy.deepcopy(alias['continuation']['messages'][-1])
+            self.module._validate_frame(alias,self.prior.context,facts,False)
             base['worker']['remaining_turns']=remaining+1
             with self.subTest(round=number),self.assertRaises(rc.RuntimeUnavailable):
                 self.module._validate_frame(value,self.prior.context,facts,False)
