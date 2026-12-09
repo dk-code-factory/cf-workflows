@@ -128,23 +128,77 @@ class OriginalReuse(unittest.TestCase):
         self.accepted();writer,args=self.f.producer('later-original',model='gpt-5.4-mini')
         # Restore the current unchanged original configuration written by producer.
         # Both declarations use the same provider and original role controls.
-        planner=acceptance.plan;actual=[];errors=[]
-        def plan(admitted,ledger):
-            value=planner(admitted,ledger)
-            if ledger is self.f.ledger:
-                actual.append(copy.deepcopy(value))
-                def accept_later():
-                    other=acceptance.Ledger(ledger.path,create=False)
-                    try:self.assertEqual(self.f.preflight(writer,args,other)['preflight'],'admitted')
-                    except BaseException as error:errors.append(error)
-                    finally:other.close()
-                thread=threading.Thread(target=accept_later);thread.start();thread.join(5)
-                self.assertFalse(thread.is_alive())
-                if errors:raise errors[0]
+        planner, accept = acceptance.plan, acceptance.Ledger.accept
+        ready, release, cancel, done = (threading.Event() for _ in range(4))
+        actual, errors, events = [], [], []
+        class Cancelled(Exception):
+            pass
+        def facts():
+            return [list(map(tuple, self.f.ledger.db.execute('SELECT * FROM ' + table + ' ORDER BY seq')))
+                for table in ('acceptances', 'assessments')]
+        previous = facts()
+        def accept_later():
+            try:
+                other = acceptance.Ledger(self.f.ledger.path, create=False)
+                try:
+                    self.assertEqual(self.f.preflight(writer, args, other)['preflight'], 'admitted')
+                finally:
+                    other.close()
+            except Cancelled:
+                events.append('writer-cancelled')
+            except BaseException as error:
+                errors.append(error)
+            finally:
+                ready.set()
+                done.set()
+        thread = threading.Thread(target=accept_later, name='later-original-acceptance')
+        def accepting(ledger, *args, **kwargs):
+            if ledger is not self.f.ledger:
+                self.assertFalse(ledger.db.in_transaction)
+                events.append('writer-ready')
+                ready.set()
+                self.assertTrue(release.wait(10), 'writer was not released')
+                if cancel.is_set():
+                    raise Cancelled()
+            value = accept(ledger, *args, **kwargs)
+            if ledger is not self.f.ledger:
+                events.append('writer-committed')
             return value
-        starts=copy.deepcopy(self.f.transport.engine.started)
-        with patch.object(acceptance,'plan',side_effect=plan):
-            result=self.f.preflight()
+        def plan(admitted, ledger):
+            value = planner(admitted, ledger)
+            if ledger is self.f.ledger:
+                self.assertFalse(ledger.db.in_transaction)
+                actual.append(copy.deepcopy(value))
+                events.append('fast-plan-captured')
+                release.set()
+                thread.join(5)
+                self.assertFalse(thread.is_alive())
+                if errors:
+                    raise errors[0]
+            return value
+        starts = copy.deepcopy(self.f.transport.engine.started)
+        with patch.object(acceptance, 'plan', side_effect=plan), \
+                patch.object(acceptance.Ledger, 'accept', accepting):
+            thread.start()
+            try:
+                # Setup completes outside a SQL transaction before the finite
+                # acceptance join starts at the captured fast-plan boundary.
+                self.assertTrue(ready.wait(10), 'writer setup did not reach acceptance')
+                if errors:
+                    raise errors[0]
+                self.assertEqual(events, ['writer-ready'])
+                self.assertEqual(facts(), previous)
+                result = self.f.preflight()
+            finally:
+                if not release.is_set():
+                    cancel.set()
+                release.set()
+                thread.join(5)
+                self.assertFalse(thread.is_alive(), 'writer survived fixture cleanup boundary')
+                self.assertTrue(done.is_set())
+                if errors:
+                    raise errors[0]
+        self.assertEqual(events, ['writer-ready', 'fast-plan-captured', 'writer-committed'])
         self.assertEqual(result['preflight'],'admitted',result)
         proof=self.f.transport.original_reused_inputs().document()
         self.assertEqual(actual,[proof['planning']['split']])
