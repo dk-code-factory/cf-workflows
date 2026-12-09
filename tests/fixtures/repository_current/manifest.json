@@ -1248,10 +1248,6 @@
     "tests/unit/test_repository_drafting_current_engine.py": {
       "sha256": "56d26a6f170cfceee5af03ae1a9cd9e0327ec67d0949bae848b688429389ef5d",
       "size": 518
-    },
-    "tests/pieces.json": {
-      "sha256": "eac2da7fccc5a4da0f5d3c91c3bd82561b363d0b70ffa9882ab195f05fa8b58f",
-      "size": 516732
     }
   },
   "version": 1
