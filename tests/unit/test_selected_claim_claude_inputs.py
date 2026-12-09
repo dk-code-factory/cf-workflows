@@ -190,8 +190,17 @@ class ClaudeInputs(Fixture):
         self.assertEqual(self.engine.started, [])
 
     def test_missing_original_preparation_fact_refuses_without_reassessment(self):
-        self.accepted()
-        path = next((self.transport.retained_root/'selected-preparation-blobs').iterdir())
+        _, proof = self.accepted()
+        self.assertEqual(self.transport.original_claim_inputs().document(), proof)
+        retained = self.transport.retained_root
+        key = self.transport._selected_record['preparation_validation']['key']
+        preparation = admission.load_json((retained/'selected-preparations'/(key+'.json')).read_bytes())
+        [guidance] = [fact for fact in preparation['facts']['guidance']['closure']
+                      if fact['path'] == 'AGENTS.md']
+        reference = guidance['read']['bytes']
+        path = retained/reference['relative']
+        self.assertEqual(path.parent, retained/'selected-preparation-blobs')
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), reference['sha256'])
         self.assertTrue(path.is_file())
         path.chmod(0o600); path.unlink()
         with self.assertRaises((BindingError, admission.AdmissionError, ValueError)):
