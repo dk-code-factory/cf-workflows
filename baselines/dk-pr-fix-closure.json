@@ -917,6 +917,10 @@
     {
       "path": "tests/unit/dk_pr_fix/test_publishing_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_action.py",
+      "reason": "Route authenticated current selected helper inputs through the fixed original action implementation."
     }
   ],
   "corrections": [

@@ -28,13 +28,13 @@ class OrdinaryProcessRules(unittest.TestCase):
                 envelope=self.envelope(operation,phase);command='invoke'
                 if operation=='native_accept':command=operation;envelope['input']={}
                 response={'protocol':'action-v1','phase':phase}
-                with self.subTest(operation=operation,phase=phase),patch.object(Path,'exists',return_value=True), \
+                with self.subTest(operation=operation,phase=phase),patch.object(Path,'exists',autospec=True,side_effect=lambda path: path.name == 'ordinary_input_capsule.json'), \
                         patch.object(process,'invoke',return_value=response) as invoke, \
                         patch.object(action,'_handle',side_effect=AssertionError('parent original body opened')):
                     self.assertEqual(action.handle(command,envelope),response)
                 self.assertIs(invoke.call_args.args[1],envelope)
         envelope=self.envelope('check_prepare')
-        with patch.object(Path,'exists',return_value=True),patch.object(action,'_handle',return_value='original') as original:
+        with patch.object(Path,'exists',autospec=True,side_effect=lambda path: path.name == 'ordinary_input_capsule.json'),patch.object(action,'_handle',return_value='original') as original:
             self.assertEqual(action.handle('check_prepare',envelope),'original');original.assert_called_once()
 
     def test_same_original_end_bounds_parent_pipe_child_and_nested_readers(self):

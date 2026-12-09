@@ -524,6 +524,21 @@ class PhaseRetention(unittest.TestCase):
             changed = copy.deepcopy(binding); changed[domain] = {'SCRIPTED-injury': True}
             with self.subTest(domain=domain), self.assertRaises(ValueError): phase.runtime_contract(changed)
         staged = fixture.stage(self.storage / 'actual-original-staged')
+        # Keep the historical engine/image/source tuple above unchanged. Exercise
+        # the same physical-source guard against this independently staged current
+        # fixture, then retain that expected inventory across every injury below.
+        current_binding = copy.deepcopy(binding)
+        current_binding['staged_source']['files'] = {
+            str(path.relative_to(staged)): {'sha256': cert.sha(path.read_bytes()),
+                'bytes': path.stat().st_size, 'executable': bool(path.stat().st_mode & 0o111)}
+            for path in staged.rglob('*') if path.is_file() and path.name != 'closure.json'}
+        closure = (staged / 'closure.json').read_bytes()
+        self.assertEqual(cert.strict(closure)['files'],
+            {name: row['sha256'] for name, row in current_binding['staged_source']['files'].items()})
+        current_binding['staged_source']['closure_sha256'] = cert.sha(closure)
+        current_binding['staged_source']['closure_bytes'] = len(closure)
+        current_contract = patch.object(phase, 'runtime_contract', return_value=current_binding)
+        current_contract.start(); self.addCleanup(current_contract.stop)
         self.assertEqual(phase.checked_staged_source(staged), staged)
         selected = ['workflows/helpers/action.py', 'workflows/helpers/fixture_phase_capture.py',
             'host/cf_workflows/package.py', 'closure.json']

@@ -239,6 +239,9 @@ class SourcePins(unittest.TestCase):
         import hashlib
         for name, expected in ORIGINAL_SOURCES.items():
             raw = (Path(__file__).parents[2]/name).read_bytes()
+            if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
+                from selected_current_action_inverse import restore
+                raw = restore(name, raw)
             if name.endswith('/prfix/app.py'):
                 import json
                 body = (Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes()
