@@ -41,6 +41,9 @@ class OriginalChecklistCheckpoint(unittest.TestCase):
                 self.assertEqual(proof['output'],expected)
                 original=f.core.read_artifact(h.repo,outer['result'])
                 self.assertEqual(original['result']['evidence']['ordinary_checklist']['reference'],inner['result'])
+                # A second invocation gets a distinct inspector end even when
+                # filesystem scheduling does not advance the scripted clock.
+                f.rc.time.now_ns += 1_000_000
                 self.assertEqual(result,module.execute(port,h.repo,provider,f.ledger,f.plan,_actions_root=h.actions))
                 self.assertEqual(before,{t:f.rows(t) for t in before})
                 self.assertEqual(len({end for op,end in calls}),2) # one 2s end per independent call

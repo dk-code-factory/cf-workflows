@@ -45,7 +45,16 @@ class OriginalReadDeadline(unittest.TestCase):
             # The parent process is reaped; its group descendant is terminated
             # (a transient init-owned zombie is not a runnable process).
             status=Path('/proc')/str(data['descendant'])/'stat'
-            if status.exists():self.assertEqual(status.read_text().split(') ',1)[1][0],'Z')
+            # SIGKILL delivery is asynchronous. Observe exit inside the same
+            # original 1.5-second assertion bound without renewing the end.
+            while True:
+                try:state=status.read_text().split(') ',1)[1][0]
+                except FileNotFoundError:break
+                if state=='Z':break
+                remaining=began+1.5-time.monotonic()
+                self.assertGreater(remaining,0,'owned descendant did not exit: '+state)
+                time.sleep(min(.001,remaining))
+            self.assertLess(time.monotonic()-began,1.5)
             self.assertFalse(late.exists())
 
     def test_four_real_transport_branch_commands_inherit_one_end_and_all_join(self):
