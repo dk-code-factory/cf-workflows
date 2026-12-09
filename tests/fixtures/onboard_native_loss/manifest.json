@@ -129,7 +129,7 @@
     "cf_workflows/installed_dispatch.py": "badf91f67b2a0fd43b6608ee848a6bd3aad5084647a0440a2c781124319d6364",
     "cf_workflows/installed_recovery.py": "527193e5cf6d96bab22ef8bf1e9a14aad7e9e6cadd88f6f485e8e7fae6b223b4",
     "cf_workflows/installed_sessions.py": "88d404ba2d32532baf5cac2522fafbba92e3963de8bdcbbad8adf6a3f9375710",
-    "cf_workflows/recovery.py": "e0cf49630fb3cd2abb50d0ef9f93f7373554a420fd91a3075fdb413a05c1e3ac",
+    "cf_workflows/recovery.py": "f76425a5b48aba55bef2f22270c22903ed485dd7b36957659a0b022c37045fbd",
     "docs/onboard-native-total-loss-component.md": "46b0084be878ccaac2cc0d2c1573304eb8cd20d8217908deac9d10cd3e3bf2f6",
     "tests/fixtures/onboard_fresh/default-configuration.json": "0d02cdf2593a54ced9fbe841b05c051ee7d57632a902a1a83834289d31395250",
     "tests/fixtures/onboard_fresh/manifest.json": "4ff8b9afbe0de8bd0de8ae6021c6a21cb836278af6668fb19c9489c8338a9dad",

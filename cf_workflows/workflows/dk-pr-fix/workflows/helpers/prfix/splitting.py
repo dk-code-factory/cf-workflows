@@ -22,10 +22,9 @@ ordinary read-only tasks. These helpers add the procedure to that path:
   (`rewrite`, or `split_push`, `split_pr` and the source `push`) under enabled
   and explicitly authorized permissions, for the shared publication stage.
 
-The constants, Git plumbing, result checks and builds between the markers are a
-verbatim copy of cf_workflows/splitting.py; tests/test_dk_pr_fix_splitting.py
-keeps the two identical. Nothing here starts a model or writes to the remote.
+Policy and evidence checks live here and are exercised through the installed workflow. Nothing here starts a model or writes to the remote.
 """
+from . import persistence
 from contextlib import contextmanager
 import copy
 import json
@@ -118,7 +117,7 @@ def fields(value, path, required, optional=()):
     return value
 
 
-# -- Verbatim copy of cf_workflows/splitting.py (constants, Git plumbing, result checks, builds) --
+# -- Installed policy: splitting.py (constants, Git plumbing, result checks, builds) --
 
 MAX_COMMITS = 100
 MAX_PATHS = 1000
@@ -558,7 +557,7 @@ def _sync(repository, value):
             git(repository, 'rm', '-q', '--cached', '--ignore-unmatch', '--', path)
             (Path(repository) / path).unlink(missing_ok=True)
 
-# -- End of the verbatim copy -------------------------------------------------------------------
+# -- Installed operations -------------------------------------------------------------------
 
 def role(task):
     """The splitting entry whose procedure this occurrence runs, or None (a composed plan's ordinary task)."""
@@ -681,7 +680,7 @@ class Store:
                     'target': plan['pr']['url']}
         if write:
             path.parent.mkdir(mode=0o700, exist_ok=True)
-        self.db = sqlite3.connect(path.as_uri() + ('?mode=rwc' if write else '?mode=ro'), uri=True,
+        self.db = persistence.connect(path.as_uri() + ('?mode=rwc' if write else '?mode=ro'), uri=True,
                                   isolation_level=None, timeout=15)
         self.db.row_factory = sqlite3.Row
         try:
@@ -711,22 +710,15 @@ class Store:
         if self.db is not None:
             self.db.close()
 
-    @contextmanager
     def transaction(self):
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            yield
-            self.db.execute('COMMIT')
-        except BaseException:
-            self.db.execute('ROLLBACK')
-            raise
+        return persistence.transaction(self.db)
 
     @staticmethod
     def _load(row):
         if row is None:
             return None
         value = dict(row)
-        value['value'] = json.loads(value['value'])
+        value['value'] = persistence.loads(value['value'])
         return value
 
     def get(self, ident):
@@ -783,7 +775,7 @@ class Store:
             return None
         row = self.db.execute('SELECT * FROM validations WHERE operation = ? AND commit_id = ?',
                               (operation, commit)).fetchone()
-        return None if row is None else {'state': row['state'], 'result': json.loads(row['result'])}
+        return None if row is None else {'state': row['state'], 'result': persistence.loads(row['result'])}
 
     def validated(self, operation, commit, state, result):
         """Retain one commit's validation once; a replay keeps the original result."""
@@ -848,10 +840,10 @@ def binding(ledger, task, snapshot):
     path = store_path(ledger.root, ledger.logical_run)
     if path is None or not path.is_file():
         return None
-    db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)
+    db = persistence.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)
     try:
         if name == 'dk-commit-split':
-            rows = [json.loads(raw) for (raw,) in db.execute(
+            rows = [persistence.loads(raw) for (raw,) in db.execute(
                 "SELECT value FROM operations WHERE entry = 'dk-commit-split' AND state = 'applied' ORDER BY seq DESC")]
             if rows and rows[0]['final'] == snapshot['local_head'] and rows[0]['task'] == task['id'] \
                     and len(rows) >= rows[0].get('max_passes', len(rows) + 1):
@@ -859,7 +851,7 @@ def binding(ledger, task, snapshot):
             return None
         for (raw,) in db.execute("SELECT value FROM operations WHERE entry = 'dk-pr-split' "
                                  "AND state IN ('applying', 'applied') ORDER BY seq DESC"):
-            value = json.loads(raw)
+            value = persistence.loads(raw)
             if value['final'] == snapshot['local_head'] and value['task'] == task['id']:
                 return _applied_coverage(ledger, task, value)
     finally:
@@ -1402,13 +1394,13 @@ def report_row(ledger, reference):
     """The accepted report row that produced a ``splitting:<operation>`` source (its producer's identity)."""
     path = store_path(ledger.root, ledger.logical_run)
     require(path is not None and path.is_file(), 'source', 'no splitting operation is recorded for this run')
-    db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)
+    db = persistence.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)
     try:
         row = db.execute('SELECT value FROM operations WHERE id = ?', (reference[len('splitting:'):],)).fetchone()
     finally:
         db.close()
     require(row is not None, 'source', 'unknown splitting operation')
     accepted = ledger.db.execute('SELECT * FROM accepted_reports WHERE reference = ?',
-                                 (json.loads(row[0])['report']['report'],)).fetchone()
+                                 (persistence.loads(row[0])['report']['report'],)).fetchone()
     require(accepted is not None, 'source', 'the splitting operation lost its accepted report')
     return dict(accepted)

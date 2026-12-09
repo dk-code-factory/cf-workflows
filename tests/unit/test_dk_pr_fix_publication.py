@@ -735,7 +735,7 @@ class LedgerMigration(unittest.TestCase):
         self.path = ledger_path(state_directory(self.root, create=True), "run")
         self.path.parent.mkdir()
 
-    def test_version_two_journal_migrates_to_contract_states(self):
+    def test_version_two_publication_journal_is_rejected_without_rewriting_effects(self):
         url = "https://github.com/o/r/pull/7"
         pr = identity(url)
         pending = {"run": "run", "pr": pr, "kind": "reply", "payload": {"body": "x"}}
@@ -761,45 +761,15 @@ class LedgerMigration(unittest.TestCase):
                          (digest(reset), canonical(reset).decode(), canonical({"no_effect": {"absent": True}}).decode()))
         database.commit()
         database.close()
-        with Ledger(self.root, "run", url) as ledger:
-            self.assertEqual(ledger.db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
-            self.assertEqual(dict(tuple(row) for row in ledger.db.execute("SELECT id,state FROM publication_intents")),
-                             {"applied": "applied", "pending": "pending", "reset": "pending"})
-            self.assertEqual(ledger.db.execute("SELECT receipt FROM publication_intents WHERE id='pending'").fetchone()[0], "")
-            self.assertEqual(ledger.db.execute("SELECT intent FROM publication_lock").fetchone()[0], "pending")
-            self.assertEqual([tuple(row) for row in ledger.db.execute("SELECT intent,event,value FROM publication_events")],
-                             [("pending", "response", '{"id":10}'), ("reset", "no_effect", '{"absent":true}')])
-            self.assertEqual([tuple(row) for row in ledger.db.execute("SELECT effect,intent FROM publication_effects")],
-                             [("comment:9", "applied")])
-            # Neither migrated write reports no_effect or dispatches again.
-            provider = FakeGitHub()
-            publisher = Publication(ledger, provider, self.root,
-                                    {"logical_run": "run", "pr": pr, "authorizations": dict(GRANTS),
-                                     "options": {"permissions": {key: True for key in PERMISSION_INPUTS}}},
-                                    source_validator=lambda source: True)
-            for ident in ("pending", "reset"):
-                self.assertEqual(publisher.reconcile(ident)["outcome"], "unknown")
-                with self.assertRaises(UncertainEffect):
-                    publisher.execute(ident, {})
-            self.assertEqual(provider.writes, [])
-            # Settling the lock holder hands the lock to the other migrated
-            # pending write; a new intent still cannot dispatch.
-            provider.ev["metadata"]["head"]["sha"] = HEAD
-            fresh = publisher.prepare({"id": "fresh", "kind": "edit_pr", "head": HEAD, "target": BASE,
-                                       "payload": {"title": "After"}, "sources": ["accepted:report"]})
-            with ledger.transaction():
-                publisher._release("pending")
-                ledger.db.execute("UPDATE publication_intents SET state='applied' WHERE id='pending'")
-            self.assertEqual(ledger.db.execute("SELECT intent FROM publication_lock").fetchone()[0], "reset")
-            with self.assertRaisesRegex(UncertainEffect, "lock"):
-                publisher.execute(fresh["id"], {"fingerprint": fresh["fingerprint"], "suitable": True,
-                                                "audience": "PR participants", "evidence": ["accepted:audience"]})
-            # Even with no lock row, any other pending intent refuses dispatch.
-            ledger.db.execute("DELETE FROM publication_lock")
-            with self.assertRaisesRegex(UncertainEffect, "lock"):
-                publisher.execute(fresh["id"], {"fingerprint": fresh["fingerprint"], "suitable": True,
-                                                "audience": "PR participants", "evidence": ["accepted:audience"]})
-            self.assertEqual((provider.writes, self.state_of(ledger, "fresh")), ([], "prepared"))
+        before = self.path.read_bytes()
+        for read_only in (True, False):
+            with self.assertRaisesRegex(ValueError, 'unsupported ledger schema'):
+                Ledger(self.root, 'run', url, read_only=read_only)
+            self.assertEqual(self.path.read_bytes(), before)
+        with sqlite3.connect(self.path) as database:
+            self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(dict(database.execute('SELECT id,state FROM publication_intents')),
+                             {'applied': 'completed', 'pending': 'uncertain', 'reset': 'prepared'})
 
 
 class MergeGating(unittest.TestCase):

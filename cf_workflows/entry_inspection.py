@@ -1,4 +1,5 @@
 """Cross-entry structural diagnostics, with no execution or capability grant."""
+from . import persistence
 import copy
 import hashlib
 import json
@@ -11,7 +12,7 @@ DOMAIN = b'dispatcher-entry-plan-pure-v1\0'
 def _digest(value):
     # Struct field order is intentional; nested maps are constructed in their
     # pinned Go JSON wire order below, rather than alphabetically sorted.
-    raw = json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    raw = persistence.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     for char, escaped in (('&', '\\u0026'), ('<', '\\u003c'), ('>', '\\u003e'),
                           ('\u2028', '\\u2028'), ('\u2029', '\\u2029')):
         raw = raw.replace(char, escaped)

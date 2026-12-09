@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import admission, ci_flakes, dk_pr_fix, entries
 from .installed_workflows import _PublicWorkflowTransport
-from .validator_binding import BindingError
+from .workflow_dispatch import WorkflowEntry, dispatch as dispatch_workflow
 
 ENTRY = ci_flakes.NAME
 WORKFLOW = ci_flakes.WORKFLOW
@@ -77,29 +77,28 @@ class FlakesTransport(_PublicWorkflowTransport):
         return outputs
 
 
+def _prepare(entry, inputs, *, repository, transport, install):
+    admission.require(inputs['configuration'] is None, 'configuration', 'flakes takes its own original options, not governing configuration')
+    chosen = inputs.get('entry_inputs', {})
+    prepared = ci_flakes.installed_preflight(
+        request=copy.deepcopy(inputs['request']),
+        deployment=copy.deepcopy(inputs['deployment']),
+        invocation=copy.deepcopy(inputs.get('invocation')),
+        options=copy.deepcopy(chosen.get('options')),
+        targets=copy.deepcopy(chosen.get('targets')),
+        selection=copy.deepcopy(chosen.get('selection')),
+        repository=repository,
+        transport=transport,
+        install=install)
+    return prepared
+
+_SPEC = WorkflowEntry(
+    (ENTRY,),
+    lambda *args, **kwargs: FlakesTransport(*args, **kwargs),
+    _prepare,
+    'flakes',
+)
+
+
 def dispatch(context, engine, *, retained_root=None):
-    admission.require(type(context.get('version')) is int and context['version'] == 1 and
-        context['skill'] == context['scope']['skill'] == ENTRY, 'dispatcher.scope', 'flakes scope required')
-    admission.require(callable(getattr(engine, 'read_workflow_result', None)), 'workflow_result_api',
-                      'installed flakes requires the pinned workflow-result API')
-    scope = context['scope']
-    install, repository = Path(scope['original_root']), Path(scope['workspace'])
-    transport = FlakesTransport(context, engine, install=install,
-        roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install}, retained_root=retained_root)
-    try:
-        original = transport.resume()
-        if original is not None:
-            return original
-        inputs = context['request']['inputs']
-        admission.require(inputs['configuration'] is None, 'configuration',
-                          'flakes takes its own original options, not governing configuration')
-        chosen = inputs.get('entry_inputs', {})
-        prepared = ci_flakes.installed_preflight(request=copy.deepcopy(inputs['request']),
-            deployment=copy.deepcopy(inputs['deployment']), invocation=copy.deepcopy(inputs.get('invocation')),
-            options=copy.deepcopy(chosen.get('options')), targets=copy.deepcopy(chosen.get('targets')),
-            selection=copy.deepcopy(chosen.get('selection')), repository=repository, transport=transport, install=install)
-        if prepared['preflight'] != 'admitted':
-            return {'status': prepared['preflight'], 'admission': prepared, 'target_execution': 'not_requested'}
-        return transport.execute(prepared)
-    except (BindingError, OSError, RuntimeError, AttributeError) as error:
-        return {'status': 'blocked', 'error': {'path': 'installed_workflow', 'message': str(error)}}
+    return dispatch_workflow(context, engine, _SPEC, retained_root=retained_root)

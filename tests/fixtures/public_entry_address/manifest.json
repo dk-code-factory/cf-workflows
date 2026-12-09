@@ -25,7 +25,7 @@
     "contract.json": "b3d55cf0ee353deb4eec587a1cd95c70b79be5e3b22787920ebd5a532df7ddb6",
     "terminal_codex.py": "1ebb9b12b8845d66de6cfeb9fb3087f99f192988f24ac17b7c61d8bf9ce298f1"
   },
-  "original_contract_sha256": "5268b3d0b2bca849a80d5db2c8e92193e83fd09f9757af159739d1b579c0f2fc",
+  "original_contract_sha256": "0e7299fd71c2ed57158fe555f0bae081e80e4a5acf5a95254b61575c645aa538",
   "read_contract_sha256": "01e9ebb9f57259a555a01f023339041dd200748cee11c7cff7368aca952c2d43",
   "skills": [
     "read-feedback",

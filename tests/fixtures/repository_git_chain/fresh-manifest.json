@@ -63,19 +63,19 @@
     "docs/repository-git-exit-observation.md": "751dbaca9c6d65891d260b406b4add79a379e4b7a0f9db9b589942f2c5d5be06",
     "docs/repository-git-fresh-component.md": "886005582cf8ada2144fa011ce70555823c218fdaafbb27736ec3eb7493a09c6",
     "tests/fixtures/repository_commit/binding.py": "a99b94310eee6f7b8ad4d4cc4930a3c02a7f52a61be1736515b93f22ef6fbeb2",
-    "tests/fixtures/repository_commit/manifest.json": "d76a27c337eb3954b537be2a3030c352718d8a5bc05391ee52fbc441cc0570f6",
+    "tests/fixtures/repository_commit/manifest.json": "068ad027477da53c7e9b667023f377c304801f6985e7807ae5739c5c5e9e9608",
     "tests/fixtures/repository_current/historical/test_repository_git_exit_observation.py.source": "6d8e4e5e66ba04541e6f63e623131f4beeb7ab295ee661e4987a9a6a114a9fa7",
     "tests/fixtures/repository_current/historical/test_repository_git_fresh_fit.py.source": "c332bf25d123ae8085de693a5374d4a8edcd61f08a2a6e30e7bb997d0f5c983e",
     "tests/fixtures/repository_git_chain/binding.py": "7c1800b9dab18154ad7700502259004da65eff26a8eb16c91ecdac09d9901e66",
     "tests/fixtures/repository_git_chain/chain.py": "f7259882f36e584773993d9d833cc32fb60a5a478e4bcc03acdede6726cbba97",
     "tests/fixtures/repository_git_chain/fresh.py": "06cb192135a393cae1de20a0a9e27d867cea1d1e77938a3535398a2eaef01675",
     "tests/fixtures/repository_git_chain/whole.py": "c608bd49bf894f7549092de493d4a232132c82068d485eccb0d82955e8be6513",
-    "tests/fixtures/repository_git_current/manifest.json": "a428da418ef4b9467ede227b74e73d352cf5d7354842ad6ce647d23748d10450",
+    "tests/fixtures/repository_git_current/manifest.json": "416d0662d52aaa0dc48e08466325cf7b032f949c48bb3cd408442495872c9ad6",
     "tests/fixtures/repository_git_deadline/owned.py": "5462d3e6df8fa6d72c08b4ad6f7911a7ce097b5e3a3adcf2b4a6d237f2d50067",
     "tests/original_repository_commit_engine.py": "06531d0b5bfb9d37d228f8a2300787cc42fc2c6e7a7d3fad628a4691eca0cce0",
     "tests/original_repository_git_fresh_engine.py": "2d62485a79d0d65a97810dcd694e0f32d71bc2d5e6f51a0263e7b97cf0813d86",
-    "tests/pieces.json": "e668c86309929c76aa964b740d547e4d9fb56e01721617d1acd48ad2e4b02741",
-    "tests/unit/test_installed_main_engine.py": "65a4da73bd9c86c5448faf39326e612c38be6f4786a7900fca0d343b3b8badc1"
+    "tests/pieces.json": "3369979188193fdb321f9276466cc77f25fed726d8ea67eb7421cd0f0ed9d2bc",
+    "tests/unit/test_installed_main_engine.py": "893b06141f0815ee3217b9cc3e4ec7e11836c31da66a866e4eebd74efc0d48f2"
   },
   "version": 1
 }

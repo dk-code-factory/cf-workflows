@@ -178,10 +178,8 @@ class RegistryRecoveryRules(unittest.TestCase):
             escaped['stores'][prefix + '/registry/../../outside.sqlite'] = escaped['stores'].pop(relative)
             with self.assertRaisesRegex(recovery.RecoveryError, 'files differ'): self.verify(escaped, found, blobs)
             self.assertEqual(self.hash_reads, []); self.assertEqual(self.copies, [])
-            for format_ in (recovery.LEGACY_FORMAT, recovery.PREVIOUS_FORMAT):
+            for format_ in ('cf-workflows-state-backup-v1', 'cf-workflows-state-backup-v2'):
                 value = copy.deepcopy(manifest); value['format'] = format_
-                if prefix == MOUNTED and format_ == recovery.LEGACY_FORMAT:
-                    with self.assertRaisesRegex(recovery.RecoveryError, 'legacy backup format cannot contain mounted'):
-                        self.verify(value, found, blobs)
-                    self.assertEqual(self.hash_reads, []); self.assertEqual(self.copies, [])
-                else: self.assertEqual(self.verify(value, found, blobs), value)
+                with self.assertRaisesRegex(recovery.RecoveryError, 'state backup'):
+                    self.verify(value, found, blobs)
+                self.assertEqual(self.hash_reads, []); self.assertEqual(self.copies, [])

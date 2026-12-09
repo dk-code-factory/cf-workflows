@@ -1,9 +1,14 @@
 # PR descriptions, commit messages and issues
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-pr-description`, `cf-workflows:dk-commit-message` and
 `cf-workflows:dk-issue` (#32) are thin entries over the shared workflow.
 [`cf_workflows/drafting.py`](../cf_workflows/drafting.py) holds their presets
-and adapter procedure. The installed dk-pr-fix workflow runs the same procedure
+and admission. The procedure lives in `workflows/helpers/prfix/drafting.py`. The installed dk-pr-fix workflow runs the same procedure
 for a pull request, and the plugin descriptor lists the three entries (see
 [Installed workflow](#installed-workflow)). Nothing has run through a released
 engine (see [What remains](#what-remains)).
@@ -104,9 +109,8 @@ only when all of these hold:
   names the configured Git identity, and every co-author is named by the
   evidence.
 
-The ledger is a versioned SQLite file per logical run
-(`runs/<sha256(logical_run)>.drafting.sqlite`) in the suite's state namespace.
-It appends accepted drafts and rejected claims and never rewrites them.
+The installed run ledger retains draft claims and accepted reports. Content-addressed
+artifacts hold the corresponding evidence and draft.
 
 - **Unchanged inputs** reuse the retained draft with no session, also in a
   fresh session. When the current title and body equal the retained draft
@@ -208,9 +212,9 @@ one engine-managed session with the admitted `leaf` role and no skills.
   requested label or assignee, a configured template that does not exist or an
   empty change set fails the claim before any session.
 - **Accept.** The report returns its draft in `deliverables.draft` and proposes
-  no operations. `check` applies the library's result checks to it. A failure is
+  no operations. `check` applies the canonical result checks to it. A failure is
   a same-session report-contract correction, within the shared correction
-  rounds. The result checks are a verbatim copy of the library's, and a test
+  rounds. The installed helper owns the result checks; the focused policy suite
   keeps the two identical.
 - **Reuse.** The claim's coverage binds the diff, the PR title and body without
   this run's own effects, the instructions, `AGENTS.md` and the settings. An
@@ -329,7 +333,7 @@ repository issue drafting/publication remain owed. This internal component
 does not enable the public repository entry.
 
 Repository commit-message preparations retain their existing nullable protocol
-run through backup, verification, restore and upgrade. Recovery recognizes only
+run through backup, verification, and restore. Recovery recognizes only
 the exact canonical drafting ownership row and complete immutable plan/raw input
 associations; it neither reloads current source nor grants execution or readiness.
 

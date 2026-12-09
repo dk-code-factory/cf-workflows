@@ -397,10 +397,12 @@ class Prepare(Fixture):
         with open(raw_name, 'wb') as handle:
             handle.write(b'non-UTF8 filename input\n')
         before = (self.root / '.git/index').read_bytes()
-        original = library.local_changes(self.root)
+        from prfix.git_inputs import local_changes
+        self.assertIs(drafting.local_changes, local_changes)
+        original = local_changes(self.root)
         self.assertEqual(original, drafting.local_changes(self.root))
         self.assertEqual(set(original), {'head', 'staged', 'unstaged', 'untracked', 'paths', 'truncated', 'content'})
-        retained = library.local_changes(self.root, retain_untracked=True)
+        retained = local_changes(self.root, retain_untracked=True)
         self.assertEqual(retained, drafting.local_changes(self.root, retain_untracked=True))
         self.assertEqual({k:v for k,v in retained.items() if k != 'raw'}, original)
         evidence = canonical(retained)
@@ -417,26 +419,7 @@ class Prepare(Fixture):
 
 
 class SourceContracts(unittest.TestCase):
-    def test_installed_checks_are_the_library_checks_verbatim(self):
-        def definitions(path):
-            source = Path(path).read_text()
-            result = {}
-            for node in ast.parse(source).body:
-                if isinstance(node, ast.FunctionDef):
-                    result[node.name] = ast.get_source_segment(source, node)
-                elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-                    result[node.targets[0].id] = ast.get_source_segment(source, node)
-            return result
-        installed, original = definitions(drafting.__file__), definitions(library.__file__)
-        names = ('_HEADING', '_FENCE', '_CODE', '_LABEL', 'VALIDATION', 'REPRODUCTION', '_REF', '_URL_REF',
-                 '_CLOSING', '_QUALIFIED_REF', '_CLOSING_ELSEWHERE', '_CODE_LINK', '_PATH_LINE', '_ATTRIBUTION', '_TRAILER', '_MARKER', '_SHA', '_BOT',
-                 '_names', 'git', '_bounded', '_source', '_strip_code', '_heading', 'headings', '_front_matter', '_form_labels',
-                 '_raw_source', '_untracked_digest', 'local_changes', '_identity', '_history', '_labels', '_check_sections', '_settled', '_check_text',
-                 '_check_layout', '_items', '_check_message', 'check_result', 'MAX_SOURCE', 'MAX_PATCH',
-                 'MAX_ITEMS', 'HISTORY', 'PR_TEMPLATES', 'ISSUE_TEMPLATES')
-        for name in names:
-            with self.subTest(name):
-                self.assertEqual(installed[name], original[name])
+    def test_installed_preset_matches_entry_metadata(self):
         for name, entry in library.ENTRIES.items():
             self.assertEqual({key: drafting.ENTRIES[name][key] for key in ('adapter', 'actions', 'options',
                                                                            'role_prompt')},

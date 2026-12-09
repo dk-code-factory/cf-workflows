@@ -1,6 +1,6 @@
-# Upgrades, backup and restore
+# Backup and restore
 
-[`cf_workflows/recovery.py`](../cf_workflows/recovery.py) upgrades, backs up and
+[`cf_workflows/recovery.py`](../cf_workflows/recovery.py) backs up and
 restores the suite's retained state. Like admission, it is a library operation:
 no installed workflow or command calls it yet.
 
@@ -11,7 +11,7 @@ Pass `$XDG_STATE_HOME` (fallback `~/.local/state`) as `home`.
 
 | Physical root | Backup path under `state/` | Identity |
 | --- | --- | --- |
-| `cf-workflows/` | unchanged relative paths | The library configuration/prose stores, `repositories/<32-hex repository id>/` namespaces and `installed-sessions/<64-hex request key>/` dispatcher state |
+| `cf-workflows/` | unchanged relative paths | The configuration store, `repositories/<32-hex repository id>/` namespaces and `installed-sessions/<64-hex request key>/` dispatcher state |
 | `agent-workflow/plugin-state/repositories/<64-hex workspace hash>/cf-workflows/ledger/` | `mounted/<workspace hash>/` | The installed engine-selected resource, keyed by the canonical checkout path |
 
 All owned mounted namespaces are included, regardless of package version or
@@ -25,10 +25,9 @@ Restoring library state does not silently migrate it into a mounted resource.
 
 The current writer emits `cf-workflows-state-backup-v3`, which records original
 installed package directory modes and empty directories as well as file modes.
-This reader also accepts v2 backups and v1 library backups. Older formats cannot
-contain installed dispatcher state; v1 cannot contain mounted state or
-supplied-skill specializations. Older restorers refuse v3. Retain a compatible
-recovery implementation with the backup.
+Only v3 backups and current store schemas are accepted. Automatic migrations
+and the library-only execution stores are removed. See
+[Python runtime](python-runtime.md#breaking-changes) for the breaking changes.
 
 ## What is retained
 
@@ -39,15 +38,11 @@ below also occur directly under each mounted `ledger/` resource. The saved confi
 | Store | Path under the state home | Rows ([inventory](inventory.md)) |
 | --- | --- | --- |
 | `configuration` | `configuration.sqlite3` | dk-config, dk-preferences, prose entries |
-| `prose` | `prose/<id>.sqlite3` | dk-plain-english, dk-asd-ste100 |
 | `run` | `repositories/<id>/runs/<run>.sqlite` | dk-pr-fix, dk-pr-review, dk-pr-iter and every row that runs over the shared workflow or publishes, including the four alternatives entries |
 | `ci_registry` | `…/registry/ci-tests.sqlite` | dk-ci, dk-pr-fix, dk-pr-iter, dk-pr-review; exact schema-zero observations and completed log reads |
 | `feedback` | `…/runs/<run>.feedback.sqlite` | dk-pr-fix, the feedback entries |
-| `decisions` | `…/runs/<run>.decisions.sqlite` | dk-pr-decisions (library procedure) |
 | `reconciliation` | `…/runs/<run>.reconciliation.sqlite` | dk-pr-decisions, dk-pr-fix, dk-pr-iter (installed workflow) |
 | `alignment` | `…/runs/<run>[.whole-problem].alignment.sqlite` | the four alternatives entries (with their installed gate answers); dk-pr-fix, dk-pr-review, dk-pr-iter (read by the installed gate); dk-pr-decisions (advised and selected alternatives as sources) |
-| `drafting` | `…/runs/<run>.drafting.sqlite` | dk-pr-description, dk-commit-message, dk-issue, dk-commit-split |
-| `splitting` | `…/runs/<run>.splitting.sqlite` | dk-commit-split, dk-pr-split (library procedure) |
 | `split_operations` | `…/runs/<run>.split-operations.sqlite` | dk-commit-split, dk-pr-split (installed workflow) |
 | `installed_semantic` | `installed-sessions/<request-key>/semantic/sessions.sqlite3` | dk-config installed validation and clarification reservations |
 | `writer` | `repositories/<id>/workspace-writer.sqlite` | writing runs |
@@ -87,7 +82,7 @@ request remains in the normal repository namespace. Workflow locks participate
 in the stopped-writer snapshot, and interrupted `workflows/.pending-*` files are
 omitted. Audit traverses only the selected state tree: an archive may name its
 original owned package suffix, but never selects an outside path to read.
-Backup, restore and upgrade make no workflow transport calls. Reopening an
+Backup and restore make no workflow transport calls. Reopening an
 attempted restored reservation uses the original captured workflow lookup only.
 
 Package receipts that precede an interrupted directory rename, or outlive a lost
@@ -118,8 +113,7 @@ recovery, evidence or reusable analysis. `audit()` refuses any other file, any
 table without a stated purpose, links and special files. So a transcript, a
 rendered configuration copy, a derived summary or another suite's state (for
 example dk-workflows `.pr-fix-state` or settings) never enters a backup
-unnoticed. Helper-store SQLite sidecars, files left by an interrupted atomic write and
-pre-upgrade backups are skipped under the catalog rules above.
+unnoticed. Helper-store SQLite sidecars, files left by an interrupted atomic write are skipped under the catalog rules above.
 
 ## Backup
 
@@ -235,8 +229,8 @@ restored application tree for execution.
 A run with unfinished claims whose original helpers are missing is `blocked`.
 Its evidence is still restored, but it is never resumed with a replacement
 plugin's resources. The installed helpers already refuse a plan whose helper
-closure differs ("prepared helper closure differs before dispatch"). Stores
-that need a migration are listed under `upgrade`. The `specializations` report
+closure differs ("prepared helper closure differs before dispatch"). Only current
+store schemas can be restored. The `specializations` report
 lists retained original supplied-skill installations and missing trees with retained
 receipts. `installed_packages` separately lists original dispatcher packages as
 `retained` or `missing`; it does not assert engine readiness. Installed staging continues to refuse those missing originals.
@@ -260,35 +254,6 @@ This is a bounded integration for already-produced installed state. It does not
 deliver installed saved-configuration operations or positive qualification of the
 complete default plan after a proposal. Those issue #13 clauses remain pending;
 these fixtures do not close #13 or establish delivery of all 29 entries.
-
-## Upgrade
-
-`upgrade(home, install=..., configuration=...)` moves every store to the
-installed release's schema across both roots. Keep application writers stopped
-during the upgrade:
-
-1. Before changing anything, it checks every store and the saved configuration.
-   A newer or unsupported version, a foreign store or a non-cf-workflows
-   configuration refuses the whole upgrade.
-2. It records `upgrade.json` (`prepared`): the previous and target release
-   (descriptor version, closure digest and helper digest), each store's version
-   and the backup location.
-3. It takes one pre-upgrade backup under `upgrades/<id>/`, without the engine
-   and without the in-progress journal, so restoring it never leaves the state
-   mid-upgrade. Each upgrade gets a new `<id>`, so a repeated release
-   transition never reuses an older backup.
-4. It marks `migrating` and migrates each store. Logical-run ledgers are opened
-   by the target installation's own helpers in a separate interpreter, which
-   migrate versions 1 and 2 to 3 in one transaction. The other stores are at
-   their only version, 1.
-5. It marks `applied`.
-
-An interrupted upgrade resumes from its journal. It reuses a complete pre-upgrade
-backup and never replaces it, and a store that is already migrated is left
-alone. A different target release cannot take over an unfinished upgrade.
-Backups are refused while an upgrade is in progress. The saved configuration is
-never rewritten. The suite's settings and state are never imported from
-dk-workflows.
 
 ## Cost evidence
 
@@ -331,7 +296,7 @@ adapters record native dispatches. The cases cover the following:
   An abandoned writer keeps its original fence after restore. A writer that never pauses fails the
   backup without leaving a partial one. Committed WAL records are captured, and a
   writer killed mid-transaction is not; the hot journal of a rollback-journal
-  writer killed mid-commit is rolled back by backup and upgrade. Tampered, extra, incomplete, foreign and
+  writer killed mid-commit is rolled back by backup. Tampered, extra, incomplete, foreign and
   newer backups and nonempty targets reject before any change. The saved
   configuration is restored only into an empty place, and dk-workflows settings
   reject. The engine bundle needs a stopped controller and is restored together.
@@ -356,11 +321,9 @@ adapters record native dispatches. The cases cover the following:
   is deleted. A missing or empty tree retains its receipt and continues to
   refuse regeneration. Changed retained file bytes or unsafe recorded modes
   refuse recovery.
-- **Upgrade.** Version 1 and 2 ledgers and a current store migrate under a
-  journal interrupted after the first store. The resumed upgrade keeps the
-  retained backup byte-identical. Windows, allowances and uncertain publications
-  survive. A newer store or a foreign or newer configuration refuses with nothing
-  changed. A restored pre-upgrade backup reports its needed migrations.
+- **Unsupported schemas.** Old ledgers and backup formats reject without
+  changing their bytes. Current stores still exercise interrupted writes and
+  restore without replenishing consumed allowances.
 - **Entry stores.** Each entry store is exercised through its own entry's
   harness across a backup, a total loss and a restore: an accepted prose pass and
   draft are reused with no session; a lost decision response settles to its

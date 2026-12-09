@@ -5,6 +5,8 @@ Native sessions are scripted edits to the checkout followed by the report the
 engine would return; nothing starts a model, provider or engine. These results
 do not certify any engine, provider or host.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import prose as prose_policy
 import ast
 import copy
 import hashlib
@@ -416,25 +418,25 @@ class Shared(unittest.TestCase):
 
     def test_deletion_only_edits_are_edits(self):
         before = b"# Guide\n\nRun it.\nIt runs.\n\nEnd.\n"
-        self.assertEqual(prose.check_edits("a.md", before, before.replace(b"It runs.\n", b""), {2, 3}, []), [[4, 4]])
-        self.assertEqual(prose.check_edits("a.md", b"Run it.\nIt runs.\n", b"Run it.\n", {0, 1}, []), [[1, 1]])
+        self.assertEqual(prose_policy.check_edits("a.md", before, before.replace(b"It runs.\n", b""), {2, 3}, []), [[4, 4]])
+        self.assertEqual(prose_policy.check_edits("a.md", b"Run it.\nIt runs.\n", b"Run it.\n", {0, 1}, []), [[1, 1]])
 
     def test_comment_delimiter_edits_cannot_reclassify_untouched_lines(self):
         before = b"int a;\n/* one\n */\nint b = 1;\n/* two */\n"
         for after in (before.replace(b" */\n", b" * more.\n", 1), before.replace(b" */\n", b"", 1)):
-            with self.subTest(after=after), self.assertRaisesRegex(prose.Blocked, "untouched line"):
-                prose.check_edits("a.c", before, after, {1, 2}, [])
-        self.assertEqual(prose.check_edits("a.c", before, before.replace(b"one", b"first"), {1, 2}, []), [[2, 2]])
+            with self.subTest(after=after), self.assertRaisesRegex(prose_policy.Blocked, "untouched line"):
+                prose_policy.check_edits("a.c", before, after, {1, 2}, [])
+        self.assertEqual(prose_policy.check_edits("a.c", before, before.replace(b"one", b"first"), {1, 2}, []), [[2, 2]])
 
     def test_report_paths_are_names_not_compliance_claims(self):
         actual = {"docs/compliance.md": [(1, 1)]}
         units = {"docs/compliance.md": {}, "R1.2.md": {}}
-        self.assertTrue(prose.check_report("dk-asd-ste100", self.ste_report(), units, [], actual)["complete"])
+        self.assertTrue(prose_policy.check_report("dk-asd-ste100", self.ste_report(), units, [], actual)["complete"])
         ambiguity = [{"path": "R1.2.md", "line": 1, "text": "Unclear."}]
-        prose.check_report("dk-asd-ste100", self.ste_report(unresolved_ambiguities=ambiguity), units, [], actual)
+        prose_policy.check_report("dk-asd-ste100", self.ste_report(unresolved_ambiguities=ambiguity), units, [], actual)
         claimed = self.ste_report(validation=["The text is compliant."])
-        with self.assertRaisesRegex(prose.Blocked, "compliance"):
-            prose.check_report("dk-asd-ste100", claimed, units, [], actual)
+        with self.assertRaisesRegex(prose_policy.Blocked, "compliance"):
+            prose_policy.check_report("dk-asd-ste100", claimed, units, [], actual)
 
     def test_untyped_report_identities_are_rejected(self):
         actual, units = {"docs/a.md": [(1, 1)]}, {"docs/a.md": {}}
@@ -447,28 +449,24 @@ class Shared(unittest.TestCase):
                 changed_locations=[location], reference_checks=[{"reference": ["r"], "subject": "Wording."}]),
         }
         for path, report in cases.items():
-            with self.subTest(path), self.assertRaises(prose.Blocked) as raised:
-                prose.check_report("dk-asd-ste100", report, units, ["r"], actual)
+            with self.subTest(path), self.assertRaises(prose_policy.Blocked) as raised:
+                prose_policy.check_report("dk-asd-ste100", report, units, ["r"], actual)
             self.assertIn(path, str(raised.exception))
         no_op = {"complete": True, "changed_locations": [], "validation": ["Read it."], "unresolved_ambiguities": [],
                  "reference_verification_limits": [], "no_op": {"reason": "Already plain.", "sources": [["docs/a.md"]]}}
-        with self.assertRaisesRegex(prose.Blocked, "report.no_op.sources"):
-            prose.check_report("dk-plain-english", no_op, units, [], {"docs/a.md": []})
+        with self.assertRaisesRegex(prose_policy.Blocked, "report.no_op.sources"):
+            prose_policy.check_report("dk-plain-english", no_op, units, [], {"docs/a.md": []})
 
     def test_line_numbers_count_newlines_only(self):
         for text, comment in (("x = 1\n\f\n# A comment.\ny = 2\n", 2), ("s = 'a\u2028b'\n# A comment.\ny = 2\n", 1)):
             with self.subTest(text=text):
-                lines = prose._lines(text.encode())
+                lines = prose_policy._lines(text.encode())
                 self.assertEqual(len(lines), text.count("\n"))
-                self.assertEqual(prose.prose_lines("a.py", lines), {comment})
-                self.assertEqual(prose.prose_lines("a.sh", lines), {comment})
+                self.assertEqual(prose_policy.prose_lines("a.py", lines), {comment})
+                self.assertEqual(prose_policy.prose_lines("a.sh", lines), {comment})
 
-    def test_installed_checks_are_the_library_checks_verbatim(self):
-        installed = self.definitions(prose.__file__)
-        original = self.definitions(library.__file__)
-        for name in self.NAMES:
-            with self.subTest(name):
-                self.assertEqual(installed[name], original[name])
+    def test_installed_preset_matches_entry_metadata(self):
+        self.assertEqual(prose.ENTRIES, library.ENTRIES)
         self.assertEqual(set(prose.BY_ADAPTER), set(admission.PROSE_ADAPTERS))
 
 

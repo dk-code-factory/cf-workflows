@@ -426,168 +426,6 @@ class ApproverFixture(unittest.TestCase):
 
 
 
-class Approvers(ApproverFixture):
-    def test_codeowners_patterns_follow_github_matching(self):
-        # GitHub's documented example: `docs/*` owns direct children only, so the nested directory's
-        # earlier, more specific rule still wins there even though `docs/*` comes last.
-        git(self.repo, 'switch', '-q', 'change')
-        self.write('.github/CODEOWNERS', 'docs/build-app/ @app-owner\ndocs/* @docs-owner\n')
-        self.write('docs/getting-started.md', 'Start.\n')
-        self.write('docs/build-app/troubleshooting.md', 'Fix.\n')
-        git(self.repo, 'add', '.')
-        git(self.repo, 'commit', '-q', '-m', 'Docs')
-        revision = git(self.repo, 'rev-parse', 'HEAD')
-        git(self.repo, 'switch', '-q', 'main')
-        owners = approvers.codeowners(self.repo, revision, ['docs/getting-started.md',
-                                                            'docs/build-app/troubleshooting.md'], 'owner')['owners']
-        self.assertEqual(owners['docs/getting-started.md'], [('user', 'docs-owner', '.github/CODEOWNERS:2')])
-        self.assertEqual(owners['docs/build-app/troubleshooting.md'], [('user', 'app-owner', '.github/CODEOWNERS:1')])
-
-    def test_an_exact_override_skips_discovery_including_an_empty_one(self):
-        for override in ({'reviewers': [], 'team_reviewers': []},
-                         {'reviewers': ['author', 'Zed'], 'team_reviewers': ['core']}):
-            with self.subTest(override=override):
-                github = self.github()
-                result = self.select(github, override=override)
-                self.assertEqual((result['complete'], result['source']), (True, 'override'))
-                self.assertEqual((result['reviewers'], result['team_reviewers']),
-                                 (override['reviewers'], override['team_reviewers']), 'never filtered')
-                self.assertEqual(github.calls, Counter(), 'no GitHub read')
-                self.assertEqual((self.transport.calls['capabilities'], self.transport.calls['native_session']), (1, 0))
-                payload = approvers.request_payload(result, pr=PR, head=self.head)
-                self.assertEqual(payload, None if not override['reviewers'] else
-                                 {'reviewers': ['author', 'Zed'], 'team_reviewers': ['core']})
-
-    def test_discovery_selects_only_eligible_evidenced_recipients(self):
-        github = self.github()
-        result = self.select(github, sessions=[self.choose(reviewers=[('alice', ['requested']), ('bob', ['review:0'])],
-                                                           team_reviewers=[('core', ['.github/CODEOWNERS:3'])])])
-        self.assertEqual((result['status'], result['source']), ('complete', 'automatic'), result.get('blockers'))
-        self.assertEqual((result['reviewers'], result['team_reviewers']), (['alice', 'bob'], ['core']))
-        self.assertEqual(result['evidence']['codeowners'], '.github/CODEOWNERS')
-        self.assertEqual(result['evidence']['paths'], ['src/app.py'])
-        reasons = {item['reason'] for item in result['evidence']['excluded']}
-        self.assertIn('bot account', reasons)
-        self.assertIn('PR author', reasons)
-        self.assertIn('deleted or unknown identity', reasons)
-        self.assertIn('only dismissed reviews', reasons)
-        self.assertEqual(github.calls['pull_request'], 2, 'the head is read again after discovery')
-        self.assertEqual((github.calls['reviews'], github.calls['maintainers']), (1, 0))
-        self.assertEqual(self.engine.sessions['select'], 1)
-        [task] = self.transport.tasks
-        self.assertEqual((task['role'], task['skills'], task['writes'], task['publication']),
-                         ('leaf', [], False, False))
-        self.assertEqual({item['name'] for item in task['context']['candidates']}, {'alice', 'bob', 'dan', 'core'})
-        self.assertEqual((result['authority'], result['requested']), ('none', False))
-        self.assertEqual(approvers.request_payload(result, pr=PR, head=self.head),
-                         {'reviewers': ['alice', 'bob'], 'team_reviewers': ['core']})
-        with self.assertRaisesRegex(ValueError, 'same PR and head'):
-            approvers.request_payload(result, pr=PR, head='0' * 40)
-
-    def test_non_ascii_changed_paths_match_codeowners_unquoted(self):
-        git(self.repo, 'switch', '-q', '-c', 'unicode', self.base)
-        self.write('docs/\u0444.md', 'Text.\n')
-        git(self.repo, 'add', '.')
-        git(self.repo, 'commit', '-q', '-m', 'Docs')
-        self.pull['head']['sha'] = head = git(self.repo, 'rev-parse', 'HEAD')
-        git(self.repo, 'switch', '-q', 'main')
-        self.permissions['erin'] = 'write'
-        found = approvers.collect(self.github(), self.repo, {'url': PR, 'repository': 'github.com/owner/repo'}, head)
-        self.assertEqual(found['evidence']['paths'], ['docs/\u0444.md'])
-        self.assertIn('erin', {item['name'] for item in found['candidates']}, 'the docs/ rule owns the path')
-
-    def test_invalid_selection_blocks_before_publication_payload(self):
-        result = self.select(self.github(), sessions=[self.choose(reviewers=[('mallory', ['requested'])])])
-        self.assertEqual((result['complete'], result['reviewers'], result['team_reviewers']), (False, [], []))
-        self.assertTrue(result['blockers'])
-        with self.assertRaises(ValueError):
-            approvers.request_payload(result, pr=PR, head=self.head)
-
-    def test_changed_paths_are_read_unquoted_for_codeowners(self):
-        # git quotes non-ASCII paths unless -z; the quoted form matches no CODEOWNERS rule.
-        git(self.repo, 'switch', '-q', 'change')
-        self.write('docs/café.md', 'Bonjour.\n')
-        git(self.repo, 'add', '.')
-        git(self.repo, 'commit', '-q', '-m', 'Docs')
-        self.head = self.pull['head']['sha'] = git(self.repo, 'rev-parse', 'HEAD')
-        git(self.repo, 'switch', '-q', 'main')
-        self.permissions['erin'] = 'write'
-        result = self.select(self.github(), sessions=[self.choose(reviewers=[('erin', ['.github/CODEOWNERS:4'])])])
-        self.assertEqual((result['complete'], result['reviewers']), (True, ['erin']), result.get('blockers'))
-        self.assertEqual(result['evidence']['paths'], ['docs/café.md', 'src/app.py'])
-
-    def test_unresolved_ownership_uses_a_bounded_maintainer_search(self):
-        self.pull['requested_reviewers'] = []
-        self.reviews = []
-        self.permissions = {}
-        searched = {'items': [], 'complete': True}
-        none = {'team_permission': lambda repository, slug: 'none'}
-        github = self.github(maintainers=lambda repository, paths: searched, **none)
-        result = self.select(github)
-        self.assertEqual((result['complete'], result['reviewers'], result['team_reviewers']), (True, [], []))
-        self.assertEqual(result['evidence']['empty_reason'], 'complete evidence supports no eligible recipient')
-        self.assertEqual((github.calls['maintainers'], self.transport.calls['native_session']), (1, 0))
-        self.assertIsNone(approvers.request_payload(result, pr=PR, head=self.head))
-        searched['items'] = [{'id': 20, 'login': 'frank', 'type': 'User', 'reason': 'reviewed src/ changes'}]
-        self.permissions = {'frank': 'write'}
-        result = self.select(self.github(maintainers=lambda repository, paths: searched, **none),
-                             sessions=[self.choose(reviewers=[('frank', ['maintainers:0'])])])
-        self.assertEqual(result['reviewers'], ['frank'], result.get('blockers'))
-        searched['complete'] = False
-        result = self.select(self.github(maintainers=lambda repository, paths: searched, **none))
-        self.assertEqual((result['complete'], result['blockers']), (False, ['the maintainer search is incomplete']))
-
-    def test_missing_or_changed_evidence_is_never_an_empty_selection(self):
-        pages = {1: {'items': self.reviews[:1], 'next': 2}, 2: {'items': [], 'next': None}}
-        github = self.github(reviews=lambda url, page: pages[page])
-        result = self.select(github, sessions=[self.choose(reviewers=[('bob', ['review:0'])])])
-        self.assertEqual((result['complete'], github.calls['reviews']), (True, 2))
-        cases = [
-            ('endless pages', {'reviews': lambda url, page: {'items': [], 'next': page + 1}},
-             'reviews pagination exceeds its bound'),
-            ('other head', {'pull_request': lambda url: {**self.pull, 'head': {'sha': self.base}}},
-             'the PR head is not the requested head'),
-            ('failed read', {'reviews': lambda url, page: (_ for _ in ()).throw(ConnectionError())},
-             'evidence read failed: ConnectionError'),
-            ('unconfigured', {'permission': None}, 'evidence read failed: AssertionError'),
-        ]
-        for label, changes, blocker in cases:
-            with self.subTest(label=label):
-                handlers = {key: value for key, value in changes.items() if value is not None}
-                github = self.github(**handlers)
-                if 'permission' in changes:
-                    github.handlers.pop('permission')
-                result = self.select(github)
-                self.assertEqual((result['complete'], result['blockers']), (False, [blocker]))
-                self.assertEqual(self.transport.calls['native_session'], 0)
-        # The head moves while the session selects.
-        heads = iter([self.head, self.base])
-        github = self.github(pull_request=lambda url: {**self.pull, 'head': {'sha': next(heads)}})
-        result = self.select(github, sessions=[self.choose(reviewers=[('alice', ['requested'])])])
-        self.assertEqual((result['complete'], result['reviewers'], result['blockers']),
-                         (False, [], ['the PR head changed during discovery']))
-        # Unsupported CODEOWNERS syntax blocks instead of guessing ownership.
-        git(self.repo, 'switch', '-q', 'change')
-        self.write('.github/CODEOWNERS', '[Section]\n* @carol\n')
-        git(self.repo, 'commit', '-q', '-am', 'Owners')
-        self.base = self.pull['base']['sha'] = git(self.repo, 'rev-parse', 'HEAD')
-        git(self.repo, 'switch', '-q', 'main')
-        result = self.select(self.github())
-        self.assertFalse(result['complete'])
-        self.assertIn('CODEOWNERS syntax', result['blockers'][0])
-
-    def test_the_entry_has_no_authority_and_needs_a_pull_request(self):
-        grant = {'request_id': 'r', 'instruction': 'Request their reviews.', 'source': 'chat:1'}
-        github = self.github()
-        result = self.select(github, request={'pr': PR, 'instructions': 'Who?', 'authorizations': {'request_review': grant}})
-        self.assertEqual((result['status'], result['admission']['error']['path']), ('rejected', 'request.authorizations'))
-        result = self.select(github, request={'repository': 'github.com/owner/repo', 'instructions': 'Who?'})
-        self.assertEqual(result['status'], 'rejected')
-        result = self.select(github, head='main')
-        self.assertEqual(result['error']['path'], 'head')
-        self.assertEqual(github.calls, Counter())
-
-
 def workflow(path):
     return yaml.safe_load((fix_preflight.INSTALL / path).read_text())
 
@@ -788,17 +626,8 @@ class InstalledApprovers(ApproverFixture):
             return {'status': 'succeeded', 'agent': AGENTS[0], 'output': output}
         return run
 
-    def test_installed_checks_are_the_library_checks_verbatim(self):
+    def test_installed_preset_matches_entry_metadata(self):
         from prfix import approvers as installed
-        copied = self.definitions(installed.__file__)
-        original = self.definitions(approvers.__file__)
-        for name in self.NAMES:
-            with self.subTest(name=name):
-                self.assertEqual(copied[name], original[name])
-        library = self.definitions(admission.__file__)
-        for name in ('AdmissionError', 'require', 'text', 'fields', 'MAX_TEXT'):
-            with self.subTest(name=name):
-                self.assertEqual(copied[name], library[name])
         adapter = admission.ENTRY_ADAPTERS['discover-approvers']
         self.assertEqual((installed.ROLE_PROMPT, installed.ASSIGNMENT, installed.CHECKLIST),
                          (entries.ENTRIES['dk-pr-approvers']['role_prompt'], adapter['assignment'],
@@ -814,9 +643,6 @@ class InstalledApprovers(ApproverFixture):
                 self.assertEqual((result['complete'], result['source'], result['reviewers'], result['team_reviewers']),
                                  (True, 'override', override['reviewers'], override['team_reviewers']))
                 self.assertEqual(github.calls, Counter(), 'no GitHub read')
-                self.assertEqual(approvers.request_payload(result, pr=PR, head=self.head),
-                                 None if not override['reviewers'] else
-                                 {'reviewers': ['author', 'Zed'], 'team_reviewers': ['core']})
         snapshot = self.call('snapshot_request', {'request': self.reference}, self.github())['result']['output']
         for override, head in (({'reviewers': ['@alice'], 'team_reviewers': []}, self.head),
                                ({'reviewers': []}, self.head), ({}, 'main')):
@@ -839,8 +665,6 @@ class InstalledApprovers(ApproverFixture):
         self.assertIn('Request nothing, approve nothing', collected['prompt'])
         self.assertEqual(github.calls['pull_request'], 2, 'the head is read again after the session')
         self.assertEqual((github.calls['reviews'], github.calls['maintainers']), (1, 0))
-        self.assertEqual(approvers.request_payload(result, pr=PR, head=self.head),
-                         {'reviewers': ['alice', 'bob'], 'team_reviewers': ['core']})
         blocked = [
             ('outside the evidence', self.chosen(reviewers=[('mallory', ['requested'])]), None),
             ('foreign sources', self.chosen(reviewers=[('alice', ['review:0'])]), None),
@@ -853,8 +677,6 @@ class InstalledApprovers(ApproverFixture):
                 self.assertEqual((result['complete'], result['reviewers'], result['team_reviewers']), (False, [], []))
                 if blocker:
                     self.assertEqual(result['blockers'], [blocker])
-                with self.assertRaises(ValueError):
-                    approvers.request_payload(result, pr=PR, head=self.head)
 
     def test_a_session_that_writes_or_a_moved_head_blocks(self):
         def writes(collected):

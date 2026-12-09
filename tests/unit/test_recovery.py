@@ -10,6 +10,8 @@ CLI; one opt-in component uses an explicitly supplied, verified prebuilt CLI.
 Unconfigured operations fail without a live fallback. Counts are fixture proxies;
 no case measures or claims live cost, and none certifies an engine, provider or host.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 from collections import Counter
 from contextlib import contextmanager, ExitStack
 import copy
@@ -192,22 +194,8 @@ class Catalog(unittest.TestCase):
         suite = self.home / recovery.SUITE_DIR
         ns = namespace(self.home)
         pr = core.identity(PUBLISHED_PR)
-        made = {
-            'configuration': lambda path: acceptance.Ledger(path).close(),
-            'prose': lambda path: prose.Ledger(path).close(),
-            'feedback': lambda path: feedback.Ledger(path, logical_run='r', pr=pr).close(),
-            'decisions': lambda path: decisions.Ledger(path, logical_run='r', pr=PUBLISHED_PR).close(),
-            'reconciliation': lambda path: installed_decisions.Record(path, logical_run='r', pr=pr).close(),
-            'alignment': lambda path: alignment.Ledger(path, logical_run='r', pr=pr).close(),
-            'drafting': lambda path: drafting.Ledger(path, logical_run='r', target=PUBLISHED_PR).close(),
-            'splitting': lambda path: splitting.Ledger(path, logical_run='r', target=PUBLISHED_PR).close(),
-        }
-        paths = {'configuration': suite / 'configuration.sqlite3',
-                 'prose': prose.ledger_path(self.home, 'github.com/o/r'),
-                 'feedback': feedback.ledger_path(ns, 'r'), 'decisions': decisions.ledger_path(ns, 'r'),
-                 'reconciliation': installed_decisions.ledger_path(ns, 'r'),
-                 'alignment': alignment.ledger_path(ns, 'r'), 'drafting': drafting.ledger_path(ns, 'r'),
-                 'splitting': splitting.ledger_path(ns, 'r')}
+        made = {'configuration': lambda path: acceptance.Ledger(path).close(), 'feedback': lambda path: feedback.Ledger(path, logical_run='r', pr=pr).close(), 'reconciliation': lambda path: installed_decisions.Record(path, logical_run='r', pr=pr).close(), 'alignment': lambda path: alignment.Ledger(path, logical_run='r', pr=pr).close()}
+        paths = {'configuration': suite / 'configuration.sqlite3', 'feedback': feedback.ledger_path(ns, 'r'), 'reconciliation': installed_decisions.ledger_path(ns, 'r'), 'alignment': alignment.ledger_path(ns, 'r')}
         for name, path in paths.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             made[name](path)
@@ -238,17 +226,17 @@ class Catalog(unittest.TestCase):
         self.assertEqual(set(paths), set(recovery.STORES) - {'issue_assessment'})
         for name, path in paths.items():
             with self.subTest(store=name):
-                self.assertEqual(self.tables(path), set(recovery.STORES[name]['tables']))
+                self.assertEqual(self.tables(path), set(recovery.STORES[name].tables))
                 relative = path.relative_to(suite).as_posix()
                 self.assertEqual(recovery.classify(relative), ('store', name))
-                self.assertEqual(recovery.check_store(path, name), recovery.STORES[name]['version'])
+                self.assertEqual(recovery.check_store(path, name), recovery.STORES[name].version)
         self.assertEqual(set(recovery.audit(suite)['stores'].values()), set(recovery.STORES) - {'issue_assessment'})
         # A derived copy (an extra table) is not retained state.
-        db = sqlite3.connect(paths['decisions'])
+        db = sqlite3.connect(paths['feedback'])
         db.execute('CREATE TABLE transcripts (body TEXT)')
         db.close()
         with self.assertRaisesRegex(recovery.RecoveryError, 'unjustified retained table.*transcripts'):
-            recovery.check_store(paths['decisions'], 'decisions')
+            recovery.check_store(paths['feedback'], 'feedback')
 
     def test_foreign_settings_state_and_links_are_never_retained(self):
         suite = self.home / recovery.SUITE_DIR
@@ -275,8 +263,8 @@ class CatalogInventory(unittest.TestCase):
         for row, stores in recovery.ROWS.items():
             self.assertTrue(set(stores) <= set(recovery.STORES), row)
         # Each store a delivered row retains is exercised by a recovery scenario below.
-        covered = {'run', 'feedback', 'writer', 'configuration', 'prose', 'decisions', 'reconciliation', 'alignment',
-                   'drafting', 'splitting', 'split_operations', 'installed_semantic', 'ci_registry', 'issue_assessment'}
+        covered = {'run', 'feedback', 'writer', 'configuration', 'reconciliation', 'alignment',
+                   'split_operations', 'installed_semantic', 'ci_registry', 'issue_assessment'}
         self.assertEqual({store for stores in recovery.ROWS.values() for store in stores}, covered)
         self.assertEqual(covered, set(recovery.STORES))
 
@@ -445,7 +433,6 @@ class Backup(unittest.TestCase):
         self.assertTrue(Path(str(path) + '-journal').is_file())
         manifest = recovery.backup(self.home, self.destination())
         self.assertIn(path.relative_to(self.home / recovery.SUITE_DIR).as_posix(), manifest['stores'])
-        self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
         self.ledger.close()
         self.other.close()
         self.restored(self.destination())
@@ -895,27 +882,6 @@ class MountedBackup(unittest.TestCase):
             recovery.backup(self.home, self.destination('linked'))
         self.assertFalse(self.destination('linked').exists())
 
-    def test_legacy_format_remains_readable_but_cannot_claim_mounted_state(self):
-        recovery.backup(self.home, self.destination())
-        manifest_path = self.destination() / 'manifest.json'
-        manifest = json.loads(manifest_path.read_bytes())
-        manifest['format'] = recovery.LEGACY_FORMAT
-        manifest_path.write_bytes(admission.canonical(manifest))
-        with self.assertRaisesRegex(recovery.RecoveryError, 'legacy backup format'):
-            recovery.verify(self.destination())
-        self.mounted_ledger.close()
-        shutil.rmtree(self.mounted)
-        legacy = self.destination('legacy')
-        recovery.backup(self.home, legacy)
-        manifest = json.loads((legacy / 'manifest.json').read_bytes())
-        manifest['format'] = recovery.LEGACY_FORMAT
-        (legacy / 'manifest.json').write_bytes(admission.canonical(manifest))
-        self.assertEqual(recovery.verify(legacy)['format'], recovery.LEGACY_FORMAT)
-        target = self.base / 'restored legacy'
-        recovery.restore(legacy, target)
-        self.assertTrue((target / recovery.SUITE_DIR / NAMESPACE).is_dir())
-        self.assertFalse((target / recovery.MOUNTED_PARENT).exists())
-
     def version_one_mounted(self):
         path = core.ledger_path(self.mounted, 'mounted')
         self.mounted_ledger.close()
@@ -933,36 +899,6 @@ class MountedBackup(unittest.TestCase):
             PRAGMA user_version=1;
         """)
         database.close()
-
-    def test_later_old_mounted_store_is_not_hidden_by_an_applied_upgrade_journal(self):
-        first = recovery.upgrade(self.home)
-        retained = self.home / recovery.SUITE_DIR / first['backup']
-        original = helper_files(retained)
-        self.version_one_mounted()
-        second = recovery.upgrade(self.home)
-        self.assertNotEqual(first['backup'], second['backup'])
-        self.assertEqual(helper_files(retained), original)
-        with sqlite3.connect(core.ledger_path(self.mounted, 'mounted')) as database:
-            self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 3)
-
-    def test_mounted_store_upgrade_resumes_with_the_original_backup(self):
-        self.version_one_mounted()
-        path = core.ledger_path(self.mounted, 'mounted')
-        with patch.object(recovery, '_migrated', side_effect=KeyboardInterrupt('interrupted')), \
-                self.assertRaises(KeyboardInterrupt):
-            recovery.upgrade(self.home)
-        journal = json.loads((self.home / recovery.SUITE_DIR / recovery.JOURNAL).read_bytes())
-        self.assertEqual(journal['status'], 'migrating')
-        backup = self.home / recovery.SUITE_DIR / journal['backup']
-        original = (backup / 'manifest.json').read_bytes()
-        self.assertEqual(recovery.upgrade(self.home)['status'], 'applied')
-        self.assertEqual((backup / 'manifest.json').read_bytes(), original)
-        with patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.mounted)}), \
-                core.Ledger(self.root, 'mounted', PUBLISHED_PR) as ledger:
-            self.assertEqual(ledger.deadline('ci:mounted', 1), 4102444800)
-            with self.assertRaisesRegex(ValueError, 'exhausted'):
-                ledger.reserve('review_cycles', 'replacement', 5)
-
 
 # -- Partial recovery and fresh-session reuse through the installed helpers -------------------------
 
@@ -1053,7 +989,7 @@ class Helpers(HelperFixture):
         self.assertEqual(report['runs'][run]['claims'], [lost['claim']])
         self.assertEqual(set(report['runs'][run]['assets'].values()), {'installed'})
         self.assertEqual(report['runs'][key + '/publish']['publications'], [prepared['id']])
-        self.assertEqual((report['blocked'], report['upgrade']), ([], []))
+        self.assertEqual(report['blocked'], [])
         self.assertIn(lost['claim'], report['engine']['quarantined'])
 
         # A fresh session of the same admitted plan reuses every completed sibling without a dispatch.
@@ -1973,199 +1909,13 @@ class RecoveryHarness:
 
 # -- Upgrades -----------------------------------------------------------------------------------------
 
-class Upgrade(unittest.TestCase):
-    def setUp(self):
-        git_fixture.isolate(self)
-        temp = tempfile.TemporaryDirectory(prefix='cfw upgrade ')
-        self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
-        self.home = self.base / 'xdg state'
-        self.suite = self.home / recovery.SUITE_DIR
-        self.ns = namespace(self.home)
-        (self.ns / 'runs').mkdir()
-        context = patch.dict(os.environ, {'CF_WORKFLOWS_STATE': str(self.ns)})
-        context.start()
-        self.addCleanup(context.stop)
-        self.root = self.base / 'checkout'
-        self.root.mkdir()
-        # A version 1 ledger with a consumed allowance and an absolute window.
-        database = sqlite3.connect(core.ledger_path(self.ns, 'old'))
-        database.executescript("""
-            CREATE TABLE groups(id TEXT PRIMARY KEY, pr TEXT NOT NULL, created REAL NOT NULL);
-            CREATE TABLE reservations(name TEXT NOT NULL, operation TEXT NOT NULL, amount INTEGER NOT NULL,
-                                      limit_value INTEGER NOT NULL, PRIMARY KEY(name,operation));
-            CREATE TABLE deadlines(name TEXT PRIMARY KEY, value REAL NOT NULL);
-            INSERT INTO groups VALUES('old', 'https://github.com/o/r/pull/7', 1);
-            INSERT INTO reservations VALUES('review_cycles', 'original', 1, 1);
-            INSERT INTO deadlines VALUES('ci:old', 4102444800);
-            PRAGMA user_version=1;
-        """)
-        database.close()
-        # A version 2 ledger with an uncertain and a completed publication.
-        pr = core.identity(PUBLISHED_PR)
-        self.pending = {'run': 'mid', 'pr': pr, 'kind': 'reply', 'payload': {'body': 'x'}}
-        applied = {'run': 'mid', 'pr': pr, 'kind': 'reply', 'payload': {'body': 'y'}}
-        database = sqlite3.connect(core.ledger_path(self.ns, 'mid'))
-        database.executescript("""
-            CREATE TABLE groups(id TEXT PRIMARY KEY, pr TEXT NOT NULL, created REAL NOT NULL);
-            CREATE TABLE deadlines(name TEXT PRIMARY KEY, value REAL NOT NULL, started REAL);
-            CREATE TABLE publication_intents(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
-             value TEXT NOT NULL, state TEXT NOT NULL, receipt TEXT NOT NULL DEFAULT '');
-            PRAGMA user_version=2;
-        """)
-        database.execute("INSERT INTO groups VALUES('mid', ?, 1)", (PUBLISHED_PR,))
-        database.execute("INSERT INTO publication_intents VALUES('applied', ?, ?, 'completed', ?)",
-                         (core.digest(applied), core.canonical(applied).decode(),
-                          core.canonical({'result': {'id': 9}}).decode()))
-        database.execute("INSERT INTO publication_intents VALUES('pending', ?, ?, 'uncertain', ?)",
-                         (core.digest(self.pending), core.canonical(self.pending).decode(),
-                          core.canonical({'dispatch_response': {'id': 10}}).decode()))
-        database.commit()
-        database.close()
-        self.current = decisions.Ledger(decisions.ledger_path(self.ns, 'mid'), logical_run='mid', pr=PUBLISHED_PR)
-        self.current.close()
-        self.config = self.base / 'xdg config' / 'cf-workflows' / 'configuration.json'
-        self.config.parent.mkdir(parents=True)
-        self.config.write_text(json.dumps(drafting_tests.Fixture.configuration(None)))
-
-    def versions(self):
-        return {relative: recovery.check_store(self.suite / relative, name, relative)
-                for relative, name in recovery.audit(self.suite)['stores'].items()}
-
-    def test_interrupted_upgrade_resumes_with_its_one_retained_backup(self):
-        config = self.config.read_bytes()
-        migrated = []
-
-        def interrupt(relative):
-            migrated.append(relative)
-            if len(migrated) == 1:
-                raise KeyboardInterrupt('upgrade interrupted')
-        with patch.object(recovery, '_migrated', interrupt), self.assertRaises(KeyboardInterrupt):
-            recovery.upgrade(self.home, configuration=self.config)
-        journal = json.loads((self.suite / recovery.JOURNAL).read_text())
-        self.assertEqual(journal['status'], 'migrating')
-        retained = self.suite / journal['backup'] / 'manifest.json'
-        original = retained.read_bytes()
-        self.assertEqual(sorted(record['schema_version'] for record in json.loads(original)['stores'].values()),
-                         [1, 1, 2])
-        with self.assertRaisesRegex(recovery.RecoveryError, 'upgrade is in progress'):
-            recovery.backup(self.home, self.base / 'during')
-        finished = recovery.upgrade(self.home, configuration=self.config)
-        self.assertEqual(finished['status'], 'applied')
-        self.assertEqual(retained.read_bytes(), original, 'the pre-upgrade backup is never replaced')
-        self.assertEqual(set(self.versions().values()), {1, 3})
-        self.assertEqual(recovery.upgrade(self.home), finished)
-        self.assertEqual(self.config.read_bytes(), config, 'the saved configuration is never rewritten')
-        # Retained history, windows and uncertainty survive the migration.
-        with core.Ledger(self.root, 'old', PUBLISHED_PR) as ledger:
-            self.assertEqual(ledger.deadline('ci:old', 60), 4102444800)
-            with self.assertRaisesRegex(ValueError, 'exhausted'):
-                ledger.reserve('review_cycles', 'replacement', 5)
-        with core.Ledger(self.root, 'mid', PUBLISHED_PR, read_only=True) as ledger:
-            states = dict(tuple(row) for row in ledger.db.execute('SELECT id, state FROM publication_intents'))
-            lock = ledger.db.execute('SELECT intent FROM publication_lock').fetchone()[0]
-        self.assertEqual((states, lock), ({'applied': 'applied', 'pending': 'pending'}, 'pending'))
-        # A backup of the upgraded home leaves the retained pre-upgrade backup out.
-        manifest = recovery.backup(self.home, self.base / 'after')
-        self.assertFalse(any(path.startswith(recovery.UPGRADES) for path in manifest['files']))
-        self.assertIn(recovery.JOURNAL, manifest['files'])
-
-    def test_restored_pre_upgrade_backup_reports_the_needed_migration(self):
-        journal = recovery.upgrade(self.home)
-        backup = self.suite / journal['backup']
-        report = recovery.restore(backup, self.base / 'restored')
-        self.assertEqual(len(report['upgrade']), 2)
-        self.assertEqual(report['runs'][NAMESPACE.split('/')[1] + '/mid']['publications'], ['pending'])
-        # The backup is the state before the upgrade: no in-progress journal, so the restored home
-        # can be backed up and upgraded again instead of being stuck mid-upgrade.
-        self.assertNotIn(recovery.JOURNAL, json.loads((backup / 'manifest.json').read_text())['files'])
-        restored = self.base / 'restored'
-        self.assertFalse((restored / recovery.SUITE_DIR / recovery.JOURNAL).exists())
-        recovery.backup(restored, self.base / 'restored backup')
-        self.assertEqual(recovery.upgrade(restored)['status'], 'applied')
-
-    def test_a_repeated_release_transition_takes_a_new_pre_upgrade_backup(self):
-        recovery.upgrade(self.home)
-        path = self.suite / recovery.JOURNAL
-        idents = []
-        for _ in range(2):  # Back to another release and forward again, with unchanged store versions.
-            journal = json.loads(path.read_text())
-            path.write_bytes(admission.canonical({**journal, 'to': {'version': 'other'}, 'status': 'applied'}))
-            again = recovery.upgrade(self.home)
-            self.assertTrue((self.suite / again['backup'] / 'manifest.json').is_file())
-            idents.append(again['backup'])
-        self.assertNotEqual(idents[0], idents[1])
-
-    def snapshot(self):
-        return {path: path.read_bytes() for path in self.suite.rglob('*') if path.is_file()}
-
-    def test_newer_store_versions_refuse_before_any_change(self):
-        database = sqlite3.connect(decisions.ledger_path(self.ns, 'mid'))
-        database.execute('PRAGMA user_version=2')
-        database.close()
-        before = self.snapshot()
-        with self.assertRaisesRegex(recovery.RecoveryError, 'newer than this release'):
-            recovery.upgrade(self.home)
-        self.assertEqual(self.snapshot(), before)
-
-
 # -- Store-level recovery for the rows with their own ledgers ----------------------------------------
-
-class ProseRecovery(prose_tests.Fixture):
-    """dk-plain-english and dk-asd-ste100: an accepted pass is reused after restore without a session."""
-
-    def setUp(self):
-        super().setUp()
-        self.acceptance.close()
-        self.acceptance = acceptance.Ledger(self.base / 'state' / recovery.SUITE_DIR / 'configuration.sqlite3')
-        self.addCleanup(lambda: self.acceptance.close())
-
-    def test_accepted_pass_is_reused_after_restore(self):
-        self.assertEqual(self.clean_up('dk-plain-english', prose_tests.edit(prose_tests.GOOD))['status'], 'complete')
-        self.prose_ledger.close()
-        self.acceptance.close()
-        recover(self, self.base / 'state', EngineAdapter(self.engine))
-        self.prose_ledger = prose.Ledger(prose.ledger_path(self.base / 'state', prose_tests.REPOSITORY))
-        self.addCleanup(self.prose_ledger.close)
-        self.acceptance = acceptance.Ledger(self.base / 'state' / recovery.SUITE_DIR / 'configuration.sqlite3')
-        again = self.clean_up('dk-plain-english')
-        self.assertEqual((again['status'], again['units']),
-                         ('reused', {'docs/guide.md': 'reused', 'src/mod.py': 'reused'}))
-        self.calls(capabilities=1)
-        self.assertEqual(self.engine.sessions, Counter({'plain-english': 1}))
-
 
 class LedgerHome:
     """Puts a harness's per-run ledgers into a repository namespace of a suite state home."""
 
     def state(self):
         return namespace(self.base / 'xdg state')
-
-
-class DecisionRecovery(LedgerHome, decision_tests.Fixture):
-    def ledger(self, admitted):
-        run = admitted['snapshot']['request']['logical_run']
-        ledger = decisions.Ledger(decisions.ledger_path(self.state(), run), logical_run=run, pr=decision_tests.PR)
-        self.addCleanup(ledger.close)
-        return ledger
-
-    def test_lost_session_response_recovers_its_original_claim_after_restore(self):
-        admitted = self.admit()
-        ledger = self.ledger(admitted)
-        lost = self.reconcile(admitted, ledger, configuration_tests.session(
-            decision_tests.result(decision_tests.API, decision_tests.STORE)), lose=1)
-        self.assertEqual(lost['status'], 'blocked')
-        ledger.close()
-        report = recover(self, self.base / 'xdg state', EngineAdapter(self.engine))
-        self.assertEqual(report['engine'], {'quarantined': [lost['claim']]})
-        ledger = self.ledger(admitted)
-        recovered = self.reconcile(admitted, ledger)
-        self.assertEqual((recovered['status'], recovered['claim']), ('complete', lost['claim']))
-        ledger.close()
-        recover(self, self.base / 'xdg state', EngineAdapter(self.engine))
-        unchanged = self.reconcile(admitted, self.ledger(admitted))
-        self.assertEqual(unchanged['status'], 'complete')
-        self.assertEqual(sum(self.engine.sessions.values()), 1)
 
 
 class InstalledDecisionRecovery(installed_decision_tests.Fixture):
@@ -2201,64 +1951,6 @@ class InstalledDecisionRecovery(installed_decision_tests.Fixture):
         self.assertEqual((context['subjects']['sources'], context['subjects']['decisions']),
                          (['comment:53'], ['miss-logging']))
         self.assertEqual(self.sessions, 2)
-
-
-class DraftingRecovery(LedgerHome, drafting_tests.Fixture):
-    def ledger(self, admitted):
-        request = admitted['snapshot']['request']
-        ledger = drafting.Ledger(drafting.ledger_path(self.state(), request['logical_run']),
-                                 logical_run=request['logical_run'], target=request['pr']['url'])
-        self.addCleanup(ledger.close)
-        return ledger
-
-    def test_accepted_draft_is_reused_after_restore(self):
-        admitted = self.admit('dk-pr-description')
-        ledger = self.ledger(admitted)
-        report = self.draft('dk-pr-description', admitted, ledger,
-                            configuration_tests.session(drafting_tests.output()))
-        self.assertEqual(report['status'], 'drafted', report)
-        ledger.close()
-        recover(self, self.base / 'xdg state', EngineAdapter(self.engine))
-        again = self.draft('dk-pr-description', admitted, self.ledger(admitted))
-        self.assertEqual((again['status'], again['session'], again['result_ref']),
-                         ('drafted', False, report['result_ref']))
-        self.calls()
-        self.assertEqual(self.engine.sessions, Counter({'dk-pr-description': 1}))
-
-
-class SplittingRecovery(LedgerHome, splitting_tests.Fixture):
-    def ledger(self, admitted):
-        request = admitted['snapshot']['request']
-        ledger = splitting.Ledger(splitting.ledger_path(self.state(), request['logical_run']),
-                                  logical_run=request['logical_run'], target=request['pr']['url'])
-        self.addCleanup(ledger.close)
-        return ledger
-
-    def test_interrupted_rewrite_reconciles_its_original_refs_after_restore(self):
-        admitted = self.admit('dk-commit-split')
-        ledger = self.ledger(admitted)
-        real, updates = splitting.git, []
-
-        def crash(repository, *args, **kwargs):
-            if args[0] == 'update-ref':
-                updates.append(args)
-                if len(updates) == 2:
-                    raise KeyboardInterrupt('interrupted between ref updates')
-            return real(repository, *args, **kwargs)
-        with patch.object(splitting, 'git', crash), self.assertRaises(KeyboardInterrupt):
-            self.organize(admitted, ledger, configuration_tests.session(splitting_tests.reorganize),
-                          configuration_tests.session(splitting_tests.unchanged), rewrite=splitting_tests.LOCAL)
-        ledger.close()
-        suite = self.base / 'xdg state' / recovery.SUITE_DIR
-        [entry] = recovery.unsettled(suite).values()
-        self.assertEqual(len(entry['operations']), 1)
-        recover(self, self.base / 'xdg state', EngineAdapter(self.engine))
-        self.assertEqual(recovery.unsettled(suite), {(NAMESPACE.split('/')[1], admitted['snapshot']['request']['logical_run']): entry})
-        resumed = self.organize(admitted, self.ledger(admitted), rewrite=splitting_tests.LOCAL)
-        self.assertEqual((resumed['status'], resumed['reused']), ('prepared', True), resumed)
-        self.assertEqual(splitting_tests.git(self.repo, 'rev-parse', 'HEAD^{tree}'), self.tree)
-        self.assertEqual(self.engine.sessions['dk-commit-split'], 2)
-        self.assertEqual(recovery.unsettled(suite), {})
 
 
 class InstalledSplittingRecovery(unittest.TestCase):

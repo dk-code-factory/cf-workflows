@@ -1,4 +1,6 @@
 """Prose edit/report policies over captured blobs and memory workspace ports."""
+import dk_pr_fix as _policy_helpers
+from prfix import prose as prose_policy
 import copy
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -59,22 +61,22 @@ class ProseFinalizerRules(unittest.TestCase):
             (BEFORE, ['code.py'], 'outside its prose candidates')]
         for after, paths, message in cases:
             self.after = after; self.changed = paths; self.report = copy.deepcopy(report)
-            with self.subTest(message=message), self.assertRaisesRegex(prose.Blocked, message): self.check()
+            with self.subTest(message=message), self.assertRaisesRegex(prose_policy.Blocked, message): self.check()
         self.after = BEFORE.replace(LONG.encode(), SHORT.encode()); self.changed = [PATH]
         self.report['deliverables']['prose']['changed_locations'] = []
-        with self.assertRaisesRegex(prose.Blocked, 'every edited file must be reported'): self.check()
+        with self.assertRaisesRegex(prose_policy.Blocked, 'every edited file must be reported'): self.check()
 
     def test_sourced_noop_is_required_for_a_complete_report_without_edits(self):
         self.after = BEFORE; self.changed = []; self.report.update(changes=[], commit_message=None)
         body = self.report['deliverables']['prose']; body['changed_locations'] = []
         body['no_op'] = {'reason': 'Already clear.', 'sources': [PATH]}
         self.assertEqual(self.check(), {PATH: []}); body.pop('no_op')
-        with self.assertRaisesRegex(prose.Blocked, 'sourced no-op'): self.check()
+        with self.assertRaisesRegex(prose_policy.Blocked, 'sourced no-op'): self.check()
 
     def test_quoted_request_wording_is_preserved_by_the_actual_edit_validator(self):
-        self.record['wording'] = prose.constraints(['Keep "it is necessary that" as written.'])
+        self.record['wording'] = prose_policy.constraints(['Keep "it is necessary that" as written.'])
         self.assertEqual(self.record['wording'], ['it is necessary that'])
-        with self.assertRaisesRegex(prose.Blocked, 'exact wording'): self.check()
+        with self.assertRaisesRegex(prose_policy.Blocked, 'exact wording'): self.check()
         self.after = BEFORE; self.changed = []; self.report.update(changes=[], commit_message=None)
         body = self.report['deliverables']['prose']; body.update(changed_locations=[], no_op={'reason': 'Exact wording retained.', 'sources': [PATH]})
         self.assertEqual(self.check(), {PATH: []})
@@ -92,7 +94,7 @@ class ProseFinalizerRules(unittest.TestCase):
             ('other deliverable', lambda r: r['deliverables'].update(summary='Rule 2.1 applied.'), 'only its prose report')]
         for label, mutate, message in cases:
             self.report = copy.deepcopy(baseline); mutate(self.report)
-            with self.subTest(label=label), self.assertRaisesRegex(prose.Blocked, message): self.check()
+            with self.subTest(label=label), self.assertRaisesRegex(prose_policy.Blocked, message): self.check()
         self.report = baseline; self.report['findings'] = [{'text': 'Compliance is not claimed.'}]
         self.assertEqual(self.check(), {PATH: [[5, 5]]})
 
@@ -103,15 +105,15 @@ class ProseFinalizerRules(unittest.TestCase):
                 lambda r: r.update(deliverables={}), lambda r: r.update(changes=[]),
                 lambda r: r['changes'].append({'path': 'unlisted.md'})):
             self.report = copy.deepcopy(baseline); mutate(self.report)
-            with self.subTest(report=self.report), self.assertRaises(prose.Blocked): self.check()
+            with self.subTest(report=self.report), self.assertRaises(prose_policy.Blocked): self.check()
 
     def test_contract_identity_binds_instructions_guidance_and_task_definition(self):
         plan = {'instructions': 'Clean the changed prose.'}
         task = {'skill': 'plain-english', 'assignment': 'Edit the prose.', 'checklist': [{'id': 'clarity'}], 'definition_digest': 'c' * 64}
         snapshot = {'instructions': ['Use repository terminology.'], 'local_head': 'a' * 40}
-        baseline = prose.contract(plan, task, snapshot)
+        baseline = prose_policy.contract(plan, task, snapshot)
         for selected_plan, selected_task, selected_snapshot in (({**plan, 'instructions': 'Clean it for new readers.'}, task, snapshot),
                 (plan, {**task, 'definition_digest': 'd' * 64}, snapshot),
                 (plan, task, {**snapshot, 'instructions': ['Use the new terminology.']})):
-            self.assertNotEqual(prose.contract(selected_plan, selected_task, selected_snapshot), baseline)
-        self.assertEqual(prose.contract(plan, task, {**snapshot, 'local_head': 'e' * 40}), baseline)
+            self.assertNotEqual(prose_policy.contract(selected_plan, selected_task, selected_snapshot), baseline)
+        self.assertEqual(prose_policy.contract(plan, task, {**snapshot, 'local_head': 'e' * 40}), baseline)

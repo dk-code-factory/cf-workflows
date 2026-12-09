@@ -4,6 +4,10 @@ Only the verified, empty-target suite restore writer issues these operations.
 Helpers consume them under the authenticated original owner; this decoder cannot
 create authority or change the historical scratch marker.
 """
+try:
+    from . import persistence
+except ImportError:  # Source captured by the host loader.
+    persistence = globals()['_PERSISTENCE']
 import hashlib
 import json
 import re
@@ -21,8 +25,7 @@ def require(value, message):
         raise ValueError('issue restore: ' + message)
 
 
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+digest = persistence.digest
 
 
 def fields(value, names):

@@ -14,9 +14,8 @@ class CIRules(unittest.TestCase):
             guard = patch(target, side_effect=AssertionError('CI rule crossed I/O boundary: ' + target))
             guard.start(); self.addCleanup(guard.stop)
 
-    def test_shared_classification_resolves_legacy_controls_and_rechecks_proofs(self):
-        for options in ({"ci": {"classifications": [candidate()]}},
-                        {"ci_classifications": [candidate()]}):
+    def test_shared_classification_resolves_current_controls_and_rechecks_proofs(self):
+        for options in ({"ci": {"classifications": [candidate()]}},):
             with self.subTest(options=options):
                 provider = Provider()
                 plan = {"pr": PR, "options": options}
@@ -41,7 +40,8 @@ class CIRules(unittest.TestCase):
                      if key not in {"issue", "test", "signature"}}
         selected = {"classifications": [flake, exemption], "exceptions": {"entries": [rule]}}
         self.assertEqual(ci.configuration({"ci": selected})["classifications"], [flake, exemption])
-        self.assertEqual(ci.configuration({"ci_exceptions": [dict(rule, kind="test", test="TestFlaky")]})["exceptions"][0]["test"], "TestFlaky")
+        with self.assertRaisesRegex(ValueError, "legacy CI controls"):
+            ci.configuration({"ci_exceptions": [dict(rule, kind="test", test="TestFlaky")]})
         invalid = [{"classifications": [dict(flake, attempt=True)]},
                    {"classifications": [dict(flake, run_id=None)]},
                    {"classifications": [dict(flake, test="")]},

@@ -10,6 +10,8 @@ native session would return, ``alternatives_answer`` records a gate answer, and
 stage. Nothing here starts an engine, provider or host, runs the YAML graph,
 opens a real input gate or certifies native-session adherence.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 from collections import Counter
 import copy
 import json
@@ -204,7 +206,7 @@ class Entries(Installed):
                           task['publication'], task['entry'], task['skill'], task['adapter']),
                          ('leaf', 'assessment', [], 'read-only', False, False, 'cf-workflows:dk-pr-alternatives',
                           'cf-workflows:dk-pr-alternatives', 'pr-alternatives'))
-        self.assertEqual(task['stage_prompt'], library.STAGE_PROMPTS['assessment'])
+        self.assertEqual(task['stage_prompt'], alternatives.STAGE_PROMPTS['assessment'])
         self.assertEqual(task['role_prompt'], alternatives.ROLE_PROMPTS['dk-pr-alternatives'])
         self.assertIn('git:code.py', task['readable'])
         self.assertEqual(task['context']['pins']['changed'], ['code.py', 'notes file.md'])
@@ -349,6 +351,7 @@ class Boundary(Installed):
         self.assertEqual(sum(self.sessions.values()), count)
 
     def test_new_requirements_refresh_only_current_alignment_in_composed_review(self):
+        """dk-workflows#241: changed requirements refresh alignment alone."""
         self.settle()
         before = Counter(self.sessions)
         tasks = ['pr-alternatives', {'stage': 'reviews'}]
@@ -477,9 +480,7 @@ class Sources(Installed):
         self.assertEqual([item['kind'] for item in sources], ['instruction', 'alternatives', 'answer'])
         known = {item['id']: item for item in sources}
         # A settled decision cannot rest on an alternative alone: it is advisory, never governing.
-        self.assertNotIn(known['alternatives:branch:value']['authority'], decisions.GOVERNING)
-        # The library collects the same advisory source.
-        self.assertEqual(library.decision_sources(state_directory(self.root), PR_URL), [source])
+        self.assertNotIn(known['alternatives:branch:value']['authority'], decisions_policy.GOVERNING)
 
 
 
@@ -523,7 +524,7 @@ class Checks(unittest.TestCase):
             'claim': 'c', 'status': 'succeeded', 'agent': 'a',
             'report': {'stage': 'selection', 'result': '[' * 100000 + ']' * 100000}})
         self.assertIsNone(output)
-        self.assertEqual(error, {'path': 'report.result', 'message': 'not JSON: RecursionError'})
+        self.assertEqual(error, {'path': 'report.result', 'message': 'not JSON: ValueError'})
 
 
 if __name__ == '__main__':

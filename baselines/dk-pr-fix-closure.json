@@ -917,6 +917,14 @@
     {
       "path": "tests/unit/dk_pr_fix/test_publishing_rules.py",
       "reason": "Direct unit coverage of the adapted helper rules using literal values and memory ports; persistence and provider boundaries remain in the original ported test module."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/git_inputs.py",
+      "reason": "Shared current Git-input/persistence implementation and typed entities; no upstream counterpart."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/persistence.py",
+      "reason": "Shared current Git-input/persistence implementation and typed entities; no upstream counterpart."
     }
   ],
   "corrections": [

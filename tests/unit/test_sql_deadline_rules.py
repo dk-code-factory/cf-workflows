@@ -149,8 +149,13 @@ class SQLDeadlineRules(unittest.TestCase):
     def test_newer_schema_refuses_through_the_original_version_read_port(self):
         for version in (0, 1, core.SCHEMA_VERSION, core.SCHEMA_VERSION + 1):
             db = Mock(spec=['execute'])
-            db.execute.return_value = SimpleNamespace(fetchone=lambda: (version,))
-            if version <= core.SCHEMA_VERSION:self.assertEqual(core._schema_version(db), version)
+            db.execute.side_effect = [SimpleNamespace(fetchone=lambda: (version,)),
+                                      SimpleNamespace(fetchone=lambda: (0,))]
+            if version in (0, core.SCHEMA_VERSION):
+                self.assertEqual(core._schema_version(db), version)
             else:
-                with self.assertRaisesRegex(ValueError, 'newer'):core._schema_version(db)
-            db.execute.assert_called_once_with('PRAGMA user_version')
+                message = 'newer' if version > core.SCHEMA_VERSION else 'unsupported'
+                with self.assertRaisesRegex(ValueError, message):
+                    core._schema_version(db)
+            self.assertEqual(db.execute.call_args_list[0].args, ('PRAGMA user_version',))
+            self.assertEqual(db.execute.call_count, 2 if version == 0 else 1)

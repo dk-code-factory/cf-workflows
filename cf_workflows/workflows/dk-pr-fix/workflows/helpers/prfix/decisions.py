@@ -30,6 +30,7 @@ Nothing here starts a session, writes Git or publishes. Original role prompts
 and options come from the pinned dk-workflows baseline (MIT; see
 licenses/dk-workflows-MIT.txt).
 """
+from . import persistence
 from datetime import datetime
 import hashlib
 import json
@@ -281,7 +282,7 @@ def issue_evidence(snapshot):
     require(type(value['schema_version']) is int and value['schema_version'] == 1 and value['pr'] == snapshot['pr'],
             'decision_issues','capture binding differs')
     head=snapshot['identities']['metadata_head']
-    checked=_issue_capture(snapshot['pr'],{'data':{'repository':json.loads(canonical(value['links']))}},head)
+    checked=_issue_capture(snapshot['pr'],{'data':{'repository':persistence.loads(canonical(value['links']))}},head)
     require(canonical(checked) == canonical(value),'decision_issues','retained evidence differs')
     return checked
 
@@ -523,12 +524,12 @@ class Record:
         if read_only:
             require(not self.path.is_symlink() and self.path.is_file(), 'record',
                     'reconciliation record is unavailable')
-            self.db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True, isolation_level=None,
+            self.db = persistence.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True, isolation_level=None,
                                       timeout=30)
         else:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             require(not self.path.is_symlink(), 'record', 'reconciliation record must not be a symlink')
-            self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
+            self.db = persistence.connect(self.path, isolation_level=None, timeout=30)
             os.chmod(self.path, 0o600)
         self.db.row_factory = sqlite3.Row
         try:
@@ -562,15 +563,15 @@ class Record:
     def baseline(self, discussion):
         """The discussion {identity: fingerprint} the request was issued against, fixed at the run's first claim."""
         self.db.execute('INSERT OR IGNORE INTO meta VALUES (?, ?)', ('request_baseline', _dumps(dict(discussion))))
-        return json.loads(self.db.execute("SELECT value FROM meta WHERE key = 'request_baseline'").fetchone()[0])
+        return persistence.loads(self.db.execute("SELECT value FROM meta WHERE key = 'request_baseline'").fetchone()[0])
 
     def retained_baseline(self):
         row = self.db.execute("SELECT value FROM meta WHERE key = 'request_baseline'").fetchone()
-        return json.loads(row[0]) if row else None
+        return persistence.loads(row[0]) if row else None
 
     def answers(self):
         return [{'gate_id': row['gate_id'], 'answer_id': row['answer_id'], 'evidence_id': row['evidence_id'],
-                 'value': json.loads(row['value'])} for row in self.db.execute('SELECT * FROM answers ORDER BY seq')]
+                 'value': persistence.loads(row['value'])} for row in self.db.execute('SELECT * FROM answers ORDER BY seq')]
 
     def answer(self, *, gate_id, answer_id, evidence_id, value):
         """Retain one accepted answer; a replay of the same delivery is a no-op, any other reuse conflicts."""
@@ -595,7 +596,7 @@ class Record:
             return None
         value = dict(row)
         for key in ('sources', 'value'):
-            value[key] = json.loads(value[key])
+            value[key] = persistence.loads(value[key])
         return value
 
     def claims(self):

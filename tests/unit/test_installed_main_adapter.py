@@ -227,7 +227,7 @@ class MainAdmission(MainCase):
         self.assertEqual(prepared['skills']['lint-skill']['sha256'], supplied['sha256'])
         self.assertEqual(set(prepared['skills']['lint-skill']['files']), {'SKILL.md', 'refs/rules.md'})
         self.assertEqual(prepared['profiles'], {'selected': {admission.CODEX_SKILL_PROFILE}})
-        with self.assertRaisesRegex(TypeError, 'not JSON serializable'):
+        with self.assertRaisesRegex(TypeError, 'not a JSON entity'):
             admission.canonical(prepared)
         # Isolated main guard, with the actual unresolved preparation record,
         # still refuses. This is not a public admitted or accepted plan.

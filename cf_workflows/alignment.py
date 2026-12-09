@@ -26,6 +26,7 @@ reads and its writing Ledger live in the installed helpers (prfix/alignment.py),
 which the installed alignment_gate operation and alternatives procedure call
 too; this module re-exports them and adds partial COMMENT eligibility.
 """
+from . import persistence
 from pathlib import Path
 import types
 from . import helper_sources
@@ -42,6 +43,7 @@ def _records():
     # Compiled in memory: loading it never adds bytecode to the installed closure.
     module = types.ModuleType('cf_workflows._alignment_records')
     module.__file__ = str(_SOURCE)
+    module._PERSISTENCE = persistence
     exec(compile(helper_sources.read('alignment', _ROOT), str(_SOURCE), 'exec'), module.__dict__)
     return module
 

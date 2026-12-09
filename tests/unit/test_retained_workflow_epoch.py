@@ -44,7 +44,7 @@ class HistoricalEngine(Engine):
 class RetainedEpoch(unittest.TestCase):
     def setUp(self):
         # Reuse the existing real fixture lifecycle without inheriting its tests.
-        self.subject = FeedbackRead('test_default_recovery_audit_backup_restore_and_upgrade_keep_original_lookup')
+        self.subject = FeedbackRead('test_default_recovery_audit_backup_and_restore_keep_original_lookup')
         self.subject.setUp(); self.addCleanup(self.subject.doCleanups)
         self.subject.engine = HistoricalEngine(self.subject)
 
@@ -98,15 +98,7 @@ class RetainedEpoch(unittest.TestCase):
                 self.assertEqual(ledger.reserve('review_cycles', 'original-review', 1), 1)
                 self.assertEqual(ledger.deadline('ci:original', 120, start=100), 220)
         self.restore()
-        # Real upgrade retains a backup and validates the same original172 record.
-        journal = recovery.upgrade(f.state, install=f.install)
-        self.assertEqual(journal['status'], 'applied')
         self.assertEqual(self.path.read_bytes(), self.original)
-        upgraded = f.base / 'upgraded-backup'
-        shutil.copytree(f.state / 'cf-workflows' / journal['backup'], upgraded)
-        before = f.engine.calls.copy(); shutil.rmtree(f.state)
-        recovery.restore(upgraded, f.state, install=f.install)
-        self.assertEqual(f.engine.calls, before)
         f.engine.found = False
         self.assertTrue(f.default_dispatch()['uncertain'])
         f.engine.found = True

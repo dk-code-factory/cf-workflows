@@ -4,6 +4,8 @@ The library owns exhaustive shared text-validation permutations. The source
 contract in test_dk_pr_fix_drafting proves those validators are shipped unchanged;
 these units cover the installed adapter's envelope, settings and entry guards.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import drafting as drafting_policy
 import copy
 from pathlib import Path
 import unittest
@@ -22,7 +24,7 @@ def grant():
 
 
 def context():
-    return {'kind': drafting.KIND, 'entry': 'dk-pr-description',
+    return {'kind': drafting_policy.KIND, 'entry': 'dk-pr-description',
             'options': copy.deepcopy(drafting.ENTRIES['dk-pr-description']['options']),
             'evidence': {'current': {'title': 'Change', 'body': 'Change a value'},
                          'sources': [{'id': 'diff', 'kind': 'diff', 'text': 'The value changes.'}],

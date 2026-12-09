@@ -79,7 +79,6 @@ class ClassificationRules(RuleCase):
     def test_paths_classify_exact_suite_namespaces_and_ignore_only_transient_state(self):
         for path, expected in (
             ('configuration.sqlite3', ('store', 'configuration')),
-            ('prose/' + 'a' * 32 + '.sqlite3', ('store', 'prose')),
             (NAMESPACE + 'runs/' + 'a' * 64 + '.sqlite', ('store', 'run')),
             (MOUNTED + 'runs/' + 'a' * 64 + '.split-operations.sqlite', ('store', 'split_operations')),
             (NAMESPACE + dk_pr_fix.STATE_MARKER, ('file', 'marker')),
@@ -88,11 +87,10 @@ class ClassificationRules(RuleCase):
             (NAMESPACE + 'specializations/.specializing-1/a.sqlite-wal', ('skipped', None)),
             (NAMESPACE + '.staged-write', ('skipped', None)),
             ('configuration.sqlite3-wal', ('skipped', None)),
-            ('upgrades/old/manifest.json', ('skipped', None)),
         ):
             with self.subTest(path=path):
                 self.assertEqual(recovery.classify(path), expected)
-        for path in (NAMESPACE + '.pr-fix-state/state.json', NAMESPACE + 'dk-workflows/settings.json',
+        for path in ('upgrades/old/manifest.json', 'prose/' + 'a' * 32 + '.sqlite3', NAMESPACE + '.pr-fix-state/state.json', NAMESPACE + 'dk-workflows/settings.json',
                      NAMESPACE + 'transcript.md', '../configuration.sqlite3',
                      'repositories/invalid/artifacts/' + 'a' * 64 + '.json'):
             with self.subTest(path=path), self.assertRaisesRegex(recovery.RecoveryError, 'not retained cf-workflows state'):
@@ -219,7 +217,7 @@ class ArchiveRules(RuleCase):
 
 class StoreSchemaRules(RuleCase):
     def database(self, *, version=1, suite='cf-workflows', tables=None, integrity=None, foreign_keys=()):
-        tables = list(recovery.STORES['configuration']['tables']) if tables is None else tables
+        tables = list(recovery.STORES['configuration'].tables) if tables is None else tables
         db = Mock(spec=['execute', 'close'])
         def execute(query):
             if query == 'PRAGMA integrity_check':
@@ -240,7 +238,7 @@ class StoreSchemaRules(RuleCase):
         for changes, message in (
             ({'integrity': [('corrupt',)]}, 'fails its integrity check'),
             ({'foreign_keys': [('broken',)]}, 'fails its foreign key check'),
-            ({'tables': [*recovery.STORES['configuration']['tables'], 'transcripts']}, 'unjustified retained table'),
+            ({'tables': [*recovery.STORES['configuration'].tables, 'transcripts']}, 'unjustified retained table'),
             ({'suite': 'dk-workflows'}, 'not a cf-workflows configuration_state store'),
             ({'version': 2}, 'newer than this release'),
             ({'version': 0}, 'unsupported schema version'),
@@ -275,8 +273,8 @@ class ManifestRules(RuleCase):
             ({**valid, 'stores': {'db': {'store': 'configuration', 'sha256': 'a' * 64, 'schema_version': True}}},
              'invalid backup manifest'),
             ({**valid, 'directories': {'installed': 0o4700}}, 'unsafe modes'),
-            ({**valid, 'format': recovery.LEGACY_FORMAT, 'files': {MOUNTED + 'file': {}}}, 'legacy backup format'),
-            ({**valid, 'format': recovery.PREVIOUS_FORMAT, 'files': {'installed-sessions/file': {}}}, 'older backup format'),
+            ({**valid, 'format': 'cf-workflows-state-backup-v1', 'files': {MOUNTED + 'file': {}}}, 'state backup'),
+            ({**valid, 'format': 'cf-workflows-state-backup-v2', 'files': {'installed-sessions/file': {}}}, 'state backup'),
         ):
             with self.subTest(message=message), self.assertRaisesRegex(recovery.RecoveryError, message):
                 self.verify(value)

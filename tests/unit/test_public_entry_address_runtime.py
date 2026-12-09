@@ -1,4 +1,6 @@
 """Original address helper contracts; actual generated-host cases are opt-in."""
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 from contextlib import closing
 import copy
 import hashlib
@@ -209,7 +211,7 @@ class AddressHelperContract(AddressCase):
             self.assertEqual(db.execute('SELECT count(*) FROM claims WHERE state="complete"').fetchone()[0],3)
             for table in ('report_rejections','native_failures','local_commits','publication_intents','publication_events','publication_effects'):
                 self.assertEqual(db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
-        path = decisions.ledger_path(h.namespace,'address-contract')
+        path = decisions_policy.ledger_path(h.namespace,'address-contract')
         with sqlite3.connect(path) as db:
             self.assertEqual(db.execute('SELECT report FROM results').fetchall(),[(accepted[1]['report'],)])
             self.assertEqual(db.execute('SELECT count(*) FROM answers').fetchone()[0],0)
@@ -302,7 +304,7 @@ class AddressCaptureContract(AddressCase):
         for injury in (None,'symlink','hardlink','fifo','mode'):
             with self.subTest(injury=injury):
                 h=self.helper();h.complete();engine,root=h.engine_scaffolding()
-                main=decisions.ledger_path(h.namespace,'address-contract')
+                main=decisions_policy.ledger_path(h.namespace,'address-contract')
                 with sqlite3.connect(main) as db:
                     self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0],'delete')
                 # A real DELETE-mode Record ignores this known-run orphan; the collector must still inspect it.
@@ -333,7 +335,7 @@ class AddressCaptureContract(AddressCase):
 
     def test_reconciliation_path_schema_wal_and_bounds_fail_closed(self):
         # Directly exercise the new narrow source-defined reader on genuine stores.
-        h=self.helper();h.complete();path=decisions.ledger_path(h.namespace,'address-contract')
+        h=self.helper();h.complete();path=decisions_policy.ledger_path(h.namespace,'address-contract')
         original_bytes=path.read_bytes()
         for injury in ('schema','coordinate','oversized','symlink','deadline'):
             path.write_bytes(original_bytes)
@@ -359,7 +361,7 @@ class AddressCaptureContract(AddressCase):
             finally:
                 extra.unlink()
         h2=self.helper()
-        path=decisions.ledger_path(h2.namespace,'address-contract')
+        path=decisions_policy.ledger_path(h2.namespace,'address-contract')
         record=decisions.Record(path,logical_run='address-contract',pr=h2.plan['pr'])
         try:
             record.db.execute('PRAGMA journal_mode=WAL')

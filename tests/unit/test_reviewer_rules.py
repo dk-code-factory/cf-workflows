@@ -1,4 +1,6 @@
 """Reviewer and approver rules with in-memory inputs and explicit boundary ports."""
+import dk_pr_fix as _policy_helpers
+from prfix import approvers as approvers_policy
 import json
 from pathlib import Path
 import sys
@@ -167,7 +169,7 @@ class ApproverRules(unittest.TestCase):
                   for name, sources in value] for key, value in values.items()}}
 
     def test_choices_outside_the_evidence_block_the_selection(self):
-        selected = approvers.check_selection(self.output(reviewers=[('Alice', ['requested'])],
+        selected = approvers_policy.check_selection(self.output(reviewers=[('Alice', ['requested'])],
                                                         team_reviewers=[('core', ['.github/CODEOWNERS:3'])]), self.candidates())
         self.assertEqual((selected['reviewers'], selected['team_reviewers']), (['alice'], ['core']))
         for chosen in ({'reviewers': [('mallory', ['requested'])]}, {'reviewers': [('carol', ['.github/CODEOWNERS:2'])]},
@@ -175,8 +177,8 @@ class ApproverRules(unittest.TestCase):
                        {'reviewers': [('alice', ['requested']), ('Alice', ['requested'])]},
                        {'team_reviewers': [('writers', ['.github/CODEOWNERS:4'])]},
                        {'reviewers': [('alice', [{'source': 'requested'}])]}, {'reviewers': [('alice', [['requested']])]}):
-            with self.subTest(chosen=chosen), self.assertRaises(admission.AdmissionError):
-                approvers.check_selection(self.output(**chosen), self.candidates())
+            with self.subTest(chosen=chosen), self.assertRaises(approvers_policy.AdmissionError):
+                approvers_policy.check_selection(self.output(**chosen), self.candidates())
 
     def test_exact_override_is_preserved_and_invalid_names_are_rejected(self):
         for override in ({'reviewers': [], 'team_reviewers': []}, {'reviewers': ['author', 'Zed'], 'team_reviewers': ['core']}):
@@ -189,15 +191,6 @@ class ApproverRules(unittest.TestCase):
             with self.subTest(override=override), self.assertRaises(admission.AdmissionError):
                 approvers.check_override(override)
 
-    def test_request_payload_requires_complete_selection_at_exact_pr_and_head(self):
-        selection = {'complete': True, 'pr': PR, 'head': HEAD, 'reviewers': ['alice'], 'team_reviewers': ['core']}
-        payload = approvers.request_payload(selection, pr=PR, head=HEAD)
-        self.assertEqual(payload, {'reviewers': ['alice'], 'team_reviewers': ['core']})
-        payload['reviewers'].append('new'); self.assertEqual(selection['reviewers'], ['alice'])
-        self.assertIsNone(approvers.request_payload({**selection, 'reviewers': [], 'team_reviewers': []}, pr=PR, head=HEAD))
-        for changes in ({'complete': False}, {'pr': 'https://github.com/other/repo/pull/7'}, {'head': 'b' * 40}):
-            with self.subTest(changes=changes), self.assertRaises(ValueError):
-                approvers.request_payload({**selection, **changes}, pr=PR, head=HEAD)
 
     def test_codeowners_patterns_follow_github_matching(self):
         cases = [('*', 'a/b.py', True), ('*.py', 'src/x.py', True), ('/docs/', 'docs/a.md', True),
@@ -208,14 +201,14 @@ class ApproverRules(unittest.TestCase):
                  ('apps/github', 'apps/github/x.rb', True), ('**/logs', 'deep/logs/x', True)]
         for pattern, path, expected in cases:
             with self.subTest(pattern=pattern, path=path):
-                self.assertEqual(approvers._pattern(pattern)(path), expected)
+                self.assertEqual(approvers_policy._pattern(pattern)(path), expected)
         for pattern in ('[Section]', '!negative', '\\escaped'):
-            self.assertIsNone(approvers._pattern(pattern))
+            self.assertIsNone(approvers_policy._pattern(pattern))
 
     def test_codeowners_last_matching_rule_wins_over_literal_git_read_port(self):
-        with patch.object(approvers, '_git', side_effect=[b'.github/CODEOWNERS\nCODEOWNERS\n',
+        with patch.object(approvers_policy, '_git', side_effect=[b'.github/CODEOWNERS\nCODEOWNERS\n',
             b'docs/build-app/ @app-owner\ndocs/* @docs-owner\n']) as reader:
-            owners = approvers.codeowners('/unit/repository', HEAD,
+            owners = approvers_policy.codeowners('/unit/repository', HEAD,
                 ['docs/getting-started.md', 'docs/build-app/troubleshooting.md'], 'owner')['owners']
         self.assertEqual(owners['docs/getting-started.md'], [('user', 'docs-owner', '.github/CODEOWNERS:2')])
         self.assertEqual(owners['docs/build-app/troubleshooting.md'], [('user', 'app-owner', '.github/CODEOWNERS:1')])

@@ -5,6 +5,7 @@ belong here. The checked-in YAML owns all orchestration.
 
 Adapted from Agent Workflow's portable PR-fix example (MIT; see LICENSE).
 """
+from . import persistence
 import hashlib
 import json
 import os
@@ -78,7 +79,7 @@ def custom_prompts(raw):
             if item["target"] is None or item["target"] in replaced:
                 raise ValueError("a behavior replacement names one adapter, at most once")
             replaced.add(item["target"])
-    if len(json.dumps(raw).encode()) > PROMPT_LIMITS["bytes"]:
+    if len(persistence.dumps(raw).encode()) > PROMPT_LIMITS["bytes"]:
         raise ValueError("prompts exceed 1 MiB")
     return [dict(item) for item in raw]
 
@@ -125,7 +126,7 @@ def validation_commands(raw):
                    or any(not isinstance(argument, str) or not argument.strip() or "\0" in argument
                           for argument in command) for command in raw)):
         raise ValueError("validation commands are arrays of 1-256 nonempty argument strings, at most 32 commands")
-    if len(json.dumps(raw).encode()) > VALIDATION_LIMITS["bytes"]:
+    if len(persistence.dumps(raw).encode()) > VALIDATION_LIMITS["bytes"]:
         raise ValueError("validation commands exceed 64 KiB")
     return [list(command) for command in raw]
 
@@ -297,10 +298,10 @@ def agent_definition(data):
         if not match or match[1] in value:
             raise ValueError("unsupported native definition")
         try:
-            field = json.loads(match[2])
+            field = persistence.loads(match[2])
         except ValueError:
             raise ValueError("unsupported native definition") from None
-        if json.dumps(field, ensure_ascii=False) != match[2]:
+        if persistence.dumps(field, ensure_ascii=False) != match[2]:
             raise ValueError("unsupported native definition")
         value[match[1]] = field
     if (set(value) - {"name", "description", "instructions", "model", "reasoning-effort"}

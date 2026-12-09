@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import unquote
 
 from tests import dk_pr_fix  # noqa: F401 (only exposes the installed production helpers)
-from prfix import capture, ci, ci_policy
+from prfix import capture, ci, ci_policy, flakes as flakes_policy
 from prfix.prepare import entry_preset
 from prfix.registry import Registry
 from cf_workflows import admission, ci_flakes, dk_ci, dk_pr_publish, entries
@@ -482,7 +482,7 @@ def report_values():
 
 class FlakeDiscovery(IsolatedRules):
     def collect(self, github, options=None, targets=None):
-        return ci_flakes.collect(github, {'owner': 'owner', 'name': 'repo', 'repository': PR['repository']},
+        return flakes_policy.collect(github, {'owner': 'owner', 'name': 'repo', 'repository': PR['repository']},
             entries.check_options('dk-ci-flakes', options), 1_700_000_000.0, targets=targets)
 
     def test_the_session_cannot_link_drop_or_invent_evidence(self):
@@ -497,7 +497,7 @@ class FlakeDiscovery(IsolatedRules):
             'observation as an array': lambda tests: [dict(t, observations=[t['observations']]) for t in tests],
             'issue as an object': lambda tests: [dict(t, issue={'url': t['issue']}) if t.get('issue') else t for t in tests],
         }
-        for module in (ci_flakes, installed):
+        for module in (installed,):
             output, found = report_values(), found_values()
             self.assertEqual(len(module.check_report(output, found)[0]), 2)
             for label, mutate in changes.items():
@@ -528,7 +528,7 @@ class FlakeDiscovery(IsolatedRules):
         github.issues[0]['body'] += declaration(signature='never logged')
         target = {'owner': 'owner', 'name': 'repo', 'repository': PR['repository']}
         options = entries.check_options('dk-ci-flakes', None)
-        for module in (ci_flakes, installed):
+        for module in (installed,):
             with self.subTest(module=module.__name__):
                 found = module.collect(github, target, options, 1_700_000_000.0)
                 [flaky] = [item for item in found['tests'] if item['test'] == 'TestFlaky']
@@ -540,7 +540,7 @@ class FlakeDiscovery(IsolatedRules):
         from prfix import flakes as installed
         nested = '```dk-flaky\n' + '[' * 100000 + ']' * 100000 + '\n```\n'
         issue = {'number': 8, 'title': 'Flaky', 'body': nested + declaration()}
-        for module in (ci_flakes, installed):
+        for module in (installed,):
             with self.subTest(module=module.__name__):
                 self.assertEqual([item['test'] for item in module.declarations(issue)], ['TestFlaky'])
 

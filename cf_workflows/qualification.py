@@ -15,6 +15,7 @@ and a dangling test reference all reject. A live-evidence record counts only
 when it is complete, authorized and bound to the current plugin closure and the
 exact pinned engine release; deterministic success never promotes a capability.
 """
+from . import persistence
 import ast
 import json
 import math
@@ -183,7 +184,7 @@ def _marked(test, number):
 
 
 def load(repository):
-    return json.loads((Path(repository) / MATRIX).read_text())
+    return persistence.loads((Path(repository) / MATRIX).read_text())
 
 
 def validate(matrix, inventory, *, descriptor_skills, tests=None, records=None, closure_digest=None,
@@ -371,7 +372,7 @@ def _source_value(text):
 def _literal_scalar(value):
     """Decode the quoted literal paths and policy names in checked source."""
     if value.startswith('"'):
-        return json.loads(value)
+        return persistence.loads(value)
     if value.startswith("'") and value.endswith("'"):
         return value[1:-1].replace("''", "'")
     return value
@@ -834,7 +835,7 @@ def read_records(matrix, repository):
         for path in listed if isinstance(listed, list) else []:
             if (isinstance(path, str) and not Path(path).is_absolute() and '..' not in Path(path).parts
                     and (root / path).is_file() and (root / path).resolve().is_relative_to(root)):
-                records[path] = json.loads((root / path).read_text())
+                records[path] = persistence.loads((root / path).read_text())
     return records
 
 

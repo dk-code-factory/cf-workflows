@@ -592,35 +592,6 @@ class Observation(unittest.TestCase):
         again = self.observe(self.plan(self.direct()), 'poll-5', 1004.0)
         self.assertEqual((self.github.calls['job_logs'] - reads['job_logs'], again['registry']['recorded']), (1, 1))
 
-    def test_saved_observations_are_inspected_without_github_reads(self):
-        self.unaffirmed()
-        self.history()
-        calls = Counter(self.github.calls)
-        context = {'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky'}
-        page = ci_flakes.saved(self.registry(read_only=True), 'GitHub.com/Owner/Repo', context=context, limit=1)
-        self.assertEqual((page['saved'], page['verified'], page['waives'], page['authority'], page['total'],
-                          page['next_offset']), (True, False, False, 'none', 2, 1))
-        self.assertEqual((page['items'][0]['outcome'], page['items'][0]['run_id'], page['items'][0]['attempt']),
-                         ('fail', '2', 1))
-        self.assertIn('intermittent gateway timeout', page['items'][0]['lines'])
-        rest = ci_flakes.saved(self.registry(read_only=True), PR['repository'], context=context, offset=1)
-        self.assertEqual(([item['outcome'] for item in rest['items']], rest['next_offset']), (['pass'], None))
-        other = ci_flakes.saved(self.registry(read_only=True), 'github.com/owner/other')
-        self.assertEqual((other['items'], other['total']), ([], 0))
-        self.assertEqual(self.github.calls, calls, 'saved inspection reads nothing from GitHub')
-        for arguments, path in (({'repository': 'owner/repo'}, 'repository'),
-                                ({'context': {'workflow': WORKFLOW}}, 'context'),
-                                ({'limit': 101}, 'limit')):
-            with self.subTest(path=path), self.assertRaises(admission.AdmissionError) as raised:
-                ci_flakes.saved(self.registry(read_only=True), **{'repository': PR['repository'], **arguments})
-            self.assertTrue(raised.exception.path.startswith(path))
-        # Without a state namespace there is nothing saved, and nothing is created.
-        empty = tempfile.TemporaryDirectory(prefix='cfw registry ')
-        self.addCleanup(empty.cleanup)
-        with patch.dict('os.environ', {'CF_WORKFLOWS_STATE': empty.name}):
-            self.assertEqual(ci_flakes.saved(Registry(self.root, read_only=True), PR['repository'])['total'], 0)
-        self.assertEqual(list(Path(empty.name).iterdir()), [])
-
     def ledger_for(self, pr, run):
         ledger = Ledger(self.root, run, pr['url'])
         self.ledgers.append(ledger)
@@ -976,45 +947,6 @@ class FlakeFixture(unittest.TestCase):
         return result
 
 
-class FlakeDiscovery(FlakeFixture):
-    def test_linked_and_candidate_contexts_come_only_from_verified_evidence(self):
-        result = self.inspect(report())
-        self.assertEqual((result['status'], result['covered'], result['waives'], result['authority']),
-                         ('complete', True, False, 'none'), result.get('blockers'))
-        tests = {item['test']: item for item in result['tests']}
-        self.assertEqual((tests['TestFlaky']['status'], tests['TestFlaky']['issue']),
-                         ('linked', 'https://github.com/owner/repo/issues/8'))
-        self.assertEqual((tests['TestBroken']['status'], tests['TestBroken']['issue']), ('candidate', None))
-        self.assertEqual(result['evidence']['runs'], 2)
-        self.assertEqual(self.github.calls, Counter(request=4, runs=1, jobs=2, logs=3, issues=1))
-        [task] = self.transport.tasks
-        self.assertEqual((task['role'], task['skills'], task['writes'], task['publication'], task['adapter']),
-                         ('leaf', [], False, False, 'inspect-flakes'))
-        observed = {item['test']: item['observations'] for item in task['context']['tests']}
-        self.assertEqual(observed['TestFlaky'], ['31:1:301:TestFlaky', '32:2:303:TestFlaky'])
-        self.assertEqual(self.engine.sessions['inspect'], 1)
-
-
-    def test_failed_reads_block_and_quiet_history_needs_no_session(self):
-        self.github.broken.add('listing')
-        result = self.inspect()
-        self.assertEqual((result['status'], result['blockers']), ('incomplete', ['evidence read failed: ConnectionError']))
-        self.assertEqual(self.transport.calls['native_session'], 0)
-        self.github = FlakeGitHub()
-        result = self.inspect()
-        self.assertEqual((result['status'], result['tests'], result['covered']), ('complete', [], True))
-        self.assertEqual(self.transport.calls['native_session'], 0)
-
-
-    def test_the_entry_has_no_authority(self):
-        result = self.inspect(request={'repository': 'github.com/owner/repo', 'instructions': 'Scan.',
-                                       'authorizations': {'create_issue': grant('issue')}})
-        self.assertEqual((result['status'], result['admission']['error']['path']), ('rejected', 'request.authorizations'))
-        result = self.inspect(targets=[{'workflow': WORKFLOW, 'job': 'Test', 'test': 'TestFlaky'}])
-        self.assertEqual(result['status'], 'rejected')
-        self.assertEqual((self.github.calls, self.transport.calls), (Counter(), Counter()))
-
-
 class InstalledFlakes(FlakeFixture):
     """helpers/prfix/flakes.py through the action-v1 entry point, the way workflows/flakes.yml calls it."""
 
@@ -1074,12 +1006,8 @@ class InstalledFlakes(FlakeFixture):
             return body
         return write
 
-    def test_installed_checks_are_the_library_checks_verbatim(self):
+    def test_installed_preset_matches_entry_metadata(self):
         from prfix import flakes as installed
-        copied, original = self.definitions(installed.__file__), self.definitions(ci_flakes.__file__)
-        for name in self.NAMES:
-            with self.subTest(name=name):
-                self.assertEqual(copied[name], original[name])
         entry, adapter = entries.ENTRIES['dk-ci-flakes'], admission.ENTRY_ADAPTERS['inspect-flakes']
         self.assertEqual((installed.ROLE_PROMPT, installed.ASSIGNMENT, installed.CHECKLIST, installed.OPTIONS),
                          (entry['role_prompt'], adapter['assignment'], adapter['checklist'], entry['options']))

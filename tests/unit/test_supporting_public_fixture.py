@@ -1,4 +1,6 @@
 """Pure/local controls for prepared supporting genuine fixtures; no engine starts."""
+import dk_pr_fix as _policy_helpers
+from prfix import flakes as ci_flakes_policy
 import copy
 import hashlib
 import importlib.util
@@ -224,6 +226,6 @@ class ClosedWorld(unittest.TestCase):
         baseline=load('supporting_flakes_base',fixture.main.FIXTURES/'reports.py')
         with patch.dict(sys.modules,{'base_reports':baseline}):
             report=load('supporting_flakes_report',fixture.FIXTURES/'reports.py').report(assignment,self.workspace)
-        tests,gaps=ci_flakes.check_report(report,found)
+        tests,gaps=ci_flakes_policy.check_report(report,found)
         self.assertEqual(len(tests),2);self.assertEqual(gaps,found['gaps'])
         self.assertEqual(provider.world()['writes'],[])

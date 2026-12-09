@@ -3,6 +3,8 @@
 No workflow, native session, repository, package or retained ledger is created.
 The integration suite covers real pin collection, gate/recovery wiring and saves.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import alternatives as alternatives_policy
 import copy
 from pathlib import Path
 import unittest
@@ -147,34 +149,7 @@ class Options(unittest.TestCase):
         with self.assertRaises(admission.AdmissionError):
             entries.check_options('dk-config', None, layers)
 
-    def test_invalid_invocation_rejects_before_preflight(self):
-        # The execution/admission port is forbidden; local input shape owns this rejection.
-        with patch.object(entries, 'preflight', side_effect=AssertionError('unexpected preflight')):
-            rejected, values = alternatives.admit('dk-pr-alternatives', delegate='dk-pr-alternatives',
-                request={'pr': PR, 'instructions': 'Compare.'}, deployment={}, repository=Path('/unit/repo'),
-                transport=None, options=None, invocation={'prompts': 'x'}, acceptance=None, roots={},
-                install=Path('/unit/install'), configuration=document())
-        self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', 'invocation'))
-        self.assertIsNone(values)
 
-    def test_entry_authority_and_plan_overrides_reject_before_installation(self):
-        grant = {'post_findings': {'request_id': 'r1', 'instruction': 'Post.', 'source': 'chat'}}
-        with patch.object(entries.dk_pr_fix, 'verify_installation',
-                          side_effect=AssertionError('unexpected installation read')):
-            rejected = entries.preflight('dk-pr-alternatives',
-                request={'pr': PR, 'instructions': 'Compare.', 'authorizations': grant},
-                deployment=None, repository=None, transport=None)
-            self.assertEqual((rejected['preflight'], rejected['error']['path']),
-                             ('rejected', 'request.authorizations'))
-            for invocation, options, path in (
-                    ({'options': {'tasks': ['review']}}, None, 'invocation'),
-                    (None, {'selection': {'mode': 'never'}}, 'options.selection.mode')):
-                rejected, values = alternatives.admit('dk-pr-alternatives', delegate='dk-pr-alternatives',
-                    request={'pr': PR, 'instructions': 'Compare.'}, deployment=None, repository=None,
-                    transport=None, options=options, invocation=invocation, acceptance=None, roots=None,
-                    install=None)
-                self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path))
-                self.assertIsNone(values)
 
     def test_option_prompts_keep_default_controls_and_bind_only_overrides(self):
         values, prompts = alternatives.option_prompts('dk-pr-alternatives', None, 'pr-alternatives')
@@ -192,51 +167,6 @@ class Options(unittest.TestCase):
             alternatives.option_prompts('dk-pr-alternatives', {'scoring': {'profile': 'custom'}}, 'pr-alternatives')
 
 
-class EntryRules(unittest.TestCase):
-    def manual(self, requested, instructions=None, **changes):
-        return alternatives.manual_review(request={'pr': PR, 'instructions':
-            requested['instruction'] if instructions is None else instructions}, direct=requested,
-            deployment=None, repository=None, transport=None, target=None, head=None, state=None, **changes)
-
-    def test_only_a_distinct_direct_user_request_authorizes_a_fresh_comparison(self):
-        self.assertEqual(alignment.direct_request(direct('valid')), direct('valid'))
-        with patch.object(alternatives, '_execute', side_effect=AssertionError('unexpected workflow execution')):
-            for requested, instructions in ((direct('a1', origin='agent'), None),
-                    (direct('a2', skill='cf-workflows:dk-pr-alternatives'), None),
-                    ({**direct('a3'), 'extra': 1}, None), (direct('a4'), 'A different instruction.')):
-                with self.subTest(request=requested):
-                    self.assertEqual(self.manual(requested, instructions)['status'], 'rejected')
-            composed = self.manual(direct('a5'), caller='cf-workflows:dk-pr-review')
-        self.assertEqual((composed['status'], composed['error']['path']), ('rejected', 'caller'))
-
-    def test_a_malformed_direct_request_field_is_rejected_not_raised(self):
-        self.assertEqual(alignment.direct_request(direct('valid')), direct('valid'))
-        for requested in (direct(''), {**direct('a6'), 'id': 7}, {**direct('a7'), 'source': 'nul\0'}):
-            with self.subTest(request=requested):
-                result = self.manual(requested)
-                self.assertEqual((result['status'], result['error']['path']), ('rejected', 'direct'))
-
-    def test_coordinators_compose_only_their_scope(self):
-        self.assertEqual(alternatives.COMPOSERS, {
-            'cf-workflows:dk-pr-fix': 'whole-problem', 'cf-workflows:dk-pr-review': 'branch'})
-        for name, caller in (('dk-issue-alternatives', 'cf-workflows:dk-pr-review'),
-                ('dk-pr-alternatives', 'cf-workflows:dk-pr-fix'), ('dk-pr-alternatives', 'cf-workflows:dk-pr-iter')):
-            with self.subTest(name=name, caller=caller):
-                rejected = alternatives.run(name, request=None, deployment=None, repository=None,
-                    transport=None, target=None, state=None, caller=caller)
-                self.assertEqual((rejected['status'], rejected['error']['path']), ('rejected', 'caller'))
-
-    def test_unsupported_routes_and_legacy_assignments_are_never_concealed(self):
-        legacy = {'task_key': 'alternatives:dk-pr-fix:comparison', 'claim': 'claim-1'}
-        arguments = dict(request=None, deployment=None, repository=None, transport=None, target=None)
-        with patch.object(alternatives, '_execute', side_effect=AssertionError('unexpected workflow execution')):
-            result = alternatives.compatibility(route='whole-problem', legacy=legacy, **arguments)
-            self.assertEqual((result['status'], result['legacy'], result['dispatches']), ('unsupported', legacy, 0))
-            self.assertIsNot(result['legacy'], legacy)
-            for route in (None, 'legacy', 'architecture', ['branch'], {'branch': True}):
-                with self.subTest(route=route):
-                    rejected = alternatives.compatibility(route=route, **arguments)
-                    self.assertEqual((rejected['status'], rejected['error']['path']), ('rejected', 'route'))
 
 
 def selection_values():

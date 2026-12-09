@@ -13,6 +13,7 @@ per-occurrence bindings and evidence checks that execution will consume.
 Baseline adapter texts and selection rules are adapted from the pinned portable
 PR-fix example (Agent Workflow, MIT; see licenses/agent-workflow-MIT.txt).
 """
+from . import persistence
 from contextvars import ContextVar
 import hashlib
 import json
@@ -323,13 +324,10 @@ class AdmissionError(ValueError):
         self.path, self.message = path, message
 
 
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(',', ':'),
-                      ensure_ascii=False, allow_nan=False).encode('utf-8')
+canonical = persistence.canonical
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+digest = persistence.digest
 
 
 def require(condition, path, message):
@@ -358,22 +356,10 @@ def fields(value, path, required, optional=()):
 
 
 def load_json(raw):
-    """Parse a contract document: duplicate keys and nonfinite numbers reject."""
-    def pairs(entries):
-        result = {}
-        for key, value in entries:
-            require(key not in result, '$', 'duplicate JSON key: ' + key)
-            result[key] = value
-        return result
-
-    def constant(value):
-        raise AdmissionError('$', 'nonfinite JSON number: ' + value)
-    require(len(raw.encode('utf-8') if isinstance(raw, str) else raw) <= MAX_TEXT * 16,
-            '$', 'JSON exceeds byte bound')
     try:
-        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
-    except RecursionError:
-        raise AdmissionError('$', 'JSON nesting exceeds depth limit') from None
+        return persistence.loads(raw, limit=MAX_TEXT * 16)
+    except ValueError as error:
+        raise AdmissionError('$', str(error)) from None
 
 
 # -- Resource resolution ----------------------------------------------------------------------
@@ -897,7 +883,7 @@ def frontmatter_value(raw, path):
     require(raw is not None and raw.strip() and raw == raw.strip(), path, 'metadata values are single-line strings')
     if raw[0] == '"':
         try:
-            value = json.loads(raw)
+            value = persistence.loads(raw)
         except ValueError:
             raise AdmissionError(path, 'unsupported quoted metadata value') from None
         require(isinstance(value, str), path, 'unsupported quoted metadata value')
@@ -1066,10 +1052,10 @@ def role_definition(content, path):
         match = AGENT_LINE.fullmatch(line)
         require(match and match[1] in AGENT_FIELDS and match[1] not in value, path, 'unsupported role definition')
         try:
-            field = json.loads(match[2])
+            field = persistence.loads(match[2])
         except ValueError:
             raise AdmissionError(path, 'unsupported role definition') from None
-        require(json.dumps(field, ensure_ascii=False) == match[2], path, 'unsupported role definition')
+        require(persistence.dumps(field, ensure_ascii=False) == match[2], path, 'unsupported role definition')
         value[match[1]] = field
     require(all(isinstance(value.get(key), str) and value[key].strip() for key in ('name', 'description', 'instructions')),
             path, 'unsupported role definition')

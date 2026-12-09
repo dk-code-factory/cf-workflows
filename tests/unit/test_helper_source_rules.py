@@ -12,7 +12,7 @@ class CapturedCodecs(unittest.TestCase):
     def test_retained_bytes_are_selected_without_a_filesystem_read(self):
         module = types.ModuleType('cf_workflows._retained_helper_sources')
         module.SOURCES = {'alignment': b'alignment', 'alternatives': b'alternatives',
-                          'issue_original': b'original', 'issue_restore': b'restore'}
+                          'issue_original': b'original', 'issue_restore': b'restore', 'persistence': b'persistence'}
         with patch.object(helper_sources, '__file__', 'captured:host/cf_workflows/helper_sources.py'), \
                 patch.dict(sys.modules, {module.__name__: module}), \
                 patch.object(Path, 'read_bytes', side_effect=AssertionError('unexpected source read')):

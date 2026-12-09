@@ -21,6 +21,7 @@ This module is part of the installed helper closure, so it uses only the
 standard library and runs inside helper containers. The response stage
 (``responses.py``) drives it from the dk-pr-fix workflow.
 """
+from . import persistence
 import hashlib
 import json
 import os
@@ -45,13 +46,10 @@ class FeedbackError(ValueError):
     """Feedback evidence or a proposed disposition is not supported."""
 
 
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(',', ':'),
-                      ensure_ascii=False, allow_nan=False).encode('utf-8')
+canonical = persistence.canonical
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+digest = persistence.digest
 
 
 def require(condition, message):
@@ -346,7 +344,7 @@ class Ledger:
         if read_only:
             # Checkpoint validation and status reads never create or migrate the record.
             require(not self.path.is_symlink() and self.path.is_file(), 'feedback ledger is unavailable')
-            self.db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True,
+            self.db = persistence.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True,
                                       isolation_level=None, timeout=30)
             self.db.row_factory = sqlite3.Row
             try:
@@ -360,7 +358,7 @@ class Ledger:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         require(not self.path.is_symlink(), 'feedback ledger must not be a symlink')
-        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
+        self.db = persistence.Database(self.path).open()
         self.db.row_factory = sqlite3.Row
         os.chmod(self.path, 0o600)
         try:
@@ -385,23 +383,15 @@ class Ledger:
         self.db.close()
 
     def transaction(self):
-        db = self.db
-
-        class Transaction:
-            def __enter__(self):
-                db.execute('BEGIN IMMEDIATE')
-
-            def __exit__(self, kind, value, trace):
-                db.execute('COMMIT' if kind is None else 'ROLLBACK')
-        return Transaction()
+            return persistence.transaction(self.db)
 
     def current(self, source, fingerprint):
         row = self.db.execute('SELECT value FROM assessments WHERE source = ? AND fingerprint = ? ORDER BY seq DESC LIMIT 1',
                               (source, fingerprint)).fetchone()
-        return json.loads(row['value']) if row else None
+        return persistence.loads(row['value']) if row else None
 
     def history(self, source):
-        return [json.loads(row['value']) for row in
+        return [persistence.loads(row['value']) for row in
                 self.db.execute('SELECT value FROM assessments WHERE source = ? ORDER BY seq', (source,))]
 
     def identity(self, source):

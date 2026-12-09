@@ -1,4 +1,4 @@
-"""Upgrade, backup and restore of suite-owned state roots (contracts v2/v3, #37/#13).
+"""Backup and restore of suite-owned state roots (contracts v2/v3, #37/#13).
 
 Both the library `$XDG_STATE_HOME/cf-workflows` root and engine-selected
 `agent-workflow/plugin-state/repositories/<workspace hash>/cf-workflows/ledger`
@@ -10,10 +10,12 @@ commands are separate snapshots, not a shared transaction with helper stores.
 
 Restore verifies and stages every root before publication, never merges, and
 retains original allowances, claims, uncertain effects, writer fences and
-admitted resources. Upgrade journals one pre-upgrade backup of both roots.
+admitted resources. Only the current store and backup formats are supported.
 The real engine adapter uses the maintenance CLI at source pin a234609; no
 released engine or live provider recovery is qualified here.
 """
+from . import persistence
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -32,12 +34,7 @@ from cf_workflows import admission, dk_pr_fix, installed_recovery, installed_iss
 from cf_workflows.validator_binding import BindingError
 
 SUITE_DIR = 'cf-workflows'
-LEGACY_FORMAT = 'cf-workflows-state-backup-v1'
-PREVIOUS_FORMAT = 'cf-workflows-state-backup-v2'
 FORMAT = 'cf-workflows-state-backup-v3'
-UPGRADE_FORMAT = 'cf-workflows-upgrade-v1'
-JOURNAL = 'upgrade.json'
-UPGRADES = 'upgrades'
 MARKER = dk_pr_fix.STATE_MARKER
 LIBRARY_NAMESPACE = r'repositories/[0-9a-f]{32}/'
 MOUNTED_NAMESPACE = r'mounted/[0-9a-f]{64}/'
@@ -46,94 +43,129 @@ MOUNTED_PARENT = Path('agent-workflow/plugin-state/repositories')
 RUN = NAMESPACE + r'runs/[0-9a-f]{64}'
 IDENTITY = 'identity: suite, kind and binding of this record'
 
-# Every SQLite store, the schema version this release writes, the versions it can
-# migrate, and why each table is retained (contract: minimal retention).
+@dataclass(frozen=True)
+class StoreSpec:
+    """The current schema and retained tables of one application store."""
+    path: str
+    kind: str | None
+    version: int
+    tables: dict[str, str]
+
+
 STORES = {
-    'configuration': {
-        'path': r'configuration\.sqlite3', 'kind': 'configuration_state', 'version': 1,
-        'tables': {'meta': IDENTITY,
-                   'acceptances': 'analysis: semantic acceptance per unit with its native result reference',
-                   'assessments': 'analysis: the units each accepted session judged together',
-                   'questions': 'recovery: a clarification verdict retained before its gate opens',
-                   'writes': 'recovery: configuration write intents, dispatch counts and receipts'}},
-    'prose': {
-        'path': r'prose/[0-9a-f]{32}\.sqlite3', 'kind': 'prose_state', 'version': 1,
-        'tables': {'meta': IDENTITY,
-                   'passes': 'recovery: each claimed pass, its intent and accepted result',
-                   'units': 'analysis: accepted per-file outputs that unchanged reruns reuse'}},
-    'run': {
-        'path': RUN + r'\.sqlite', 'kind': None, 'version': 3, 'migrates': (1, 2),
-        'tables': {'groups': 'identity: the logical run and its PR',
-                   'reservations': 'evidence: consumed allowances and their original ceilings',
-                   'deadlines': 'evidence: absolute deadlines and their original starts',
-                   'extensions': 'evidence: explicit continuation grants with their authorization',
-                   'claims': 'recovery: occurrence claims, assignments and accepted coverage',
-                   'submissions': 'evidence: each submitted native report',
-                   'report_rejections': 'evidence: rejected reports and why',
-                   'accepted_reports': 'analysis: accepted reports reused while their fingerprint holds',
-                   'operations': 'recovery: replay-safe helper operation results',
-                   'publication_intents': 'recovery: exact publication intents, states and receipts',
-                   'publication_aliases': 'recovery: equivalent intent identities',
-                   'publication_events': 'evidence: append-only publication history',
-                   'publication_effects': 'recovery: unique observed external effects',
-                   'publication_lock': 'recovery: the one unsettled publication',
-                   'local_commits': 'recovery: local commit intents',
-                   'native_failures': 'evidence: classified native failures',
-                   'review_rounds': 'recovery: the round basis each review claim charged',
-                   'ci_observations': 'evidence: exact-head CI observations'}},
-    'ci_registry': {
-        'path': NAMESPACE + r'registry/ci-tests\.sqlite', 'kind': None, 'version': 0,
-        'tables': {'observations': 'evidence: named test outcomes and diagnostic lines of exact CI attempts',
-                   'reads': 'recovery: successful-attempt log reads completed for each saved failure-set digest'}},
-    'feedback': {
-        'path': RUN + r'\.feedback\.sqlite', 'kind': 'feedback_state', 'version': 1,
-        'tables': {'meta': IDENTITY, 'sources': 'recovery: feedback source identities',
-                   'assessments': 'analysis: implementation dispositions and response obligations',
-                   'replies': 'evidence: answering replies and resolution'}},
-    'decisions': {
-        'path': RUN + r'\.decisions\.sqlite', 'kind': 'decisions_state', 'version': 1,
-        'tables': {'meta': IDENTITY, 'results': 'analysis: sourced decision results',
-                   'rejections': 'evidence: rejected session results'}},
-    'reconciliation': {
-        'path': RUN + r'\.reconciliation\.sqlite', 'kind': 'decisions_reconciliation', 'version': 1,
-        'tables': {'meta': IDENTITY + ', and the discussion baseline the request was issued against',
-                   'results': 'analysis: installed decision results and their source bindings',
-                   'answers': 'evidence: accepted clarification answers'}},
-    'alignment': {
-        'path': RUN + r'(?:\.whole-problem)?\.alignment\.sqlite', 'kind': 'alignment_state', 'version': 1,
-        'tables': {'meta': IDENTITY, 'attempts': 'analysis: settled stage results and their bindings',
-                   'requests': 'evidence: explicit comparison requests',
-                   'reservations': 'evidence: consumed analysis allowances',
-                   'grants': 'evidence: explicit continuation grants',
-                   'answers': 'evidence: answers to installed selection gates'}},
-    'drafting': {
-        'path': RUN + r'\.drafting\.sqlite', 'kind': 'drafting_state', 'version': 1,
-        'tables': {'meta': IDENTITY, 'results': 'analysis: accepted drafts and their bindings',
-                   'rejections': 'evidence: rejected session results'}},
-    'splitting': {
-        'path': RUN + r'\.splitting\.sqlite', 'kind': 'splitting_state', 'version': 1,
-        'tables': {'meta': IDENTITY, 'results': 'analysis: accepted series and split proposals',
-                   'rejections': 'evidence: rejected session results',
-                   'operations': 'recovery: ledgered local Git operations and their reports'}},
-    'split_operations': {
-        'path': RUN + r'\.split-operations\.sqlite', 'kind': 'split_operations_state', 'version': 1,
-        'tables': {'meta': IDENTITY,
-                   'operations': 'recovery: built, applying and applied local operations of the installed '
-                                 'splitting entries',
-                   'validations': 'evidence: validation results of each new intermediate commit'}},
-    'installed_semantic': {
-        'path': installed_recovery.STORE, 'kind': None, 'version': 1,
-        'tables': {'request_scope': 'identity: immutable enclosing dispatcher scope',
-                   'session_slots': 'recovery: original subordinate intents, uncertain starts and run identities'}},
-    'writer': {
-        'path': NAMESPACE + r'workspace-writer\.sqlite', 'kind': None, 'version': 0,
-        'tables': {'writer': 'recovery: the one writer fencing the shared Git index'}},
+    'configuration': StoreSpec(
+        path='configuration\\.sqlite3',
+        kind='configuration_state',
+        version=1,
+        tables={
+            'meta': IDENTITY,
+            'acceptances': 'analysis: semantic acceptance per unit with its native result reference',
+            'assessments': 'analysis: the units each accepted session judged together',
+            'questions': 'recovery: a clarification verdict retained before its gate opens',
+            'writes': 'recovery: configuration write intents, dispatch counts and receipts',
+        },
+    ),
+    'run': StoreSpec(
+        path=RUN + '\\.sqlite',
+        kind=None,
+        version=3,
+        tables={
+            'groups': 'identity: the logical run and its PR',
+            'reservations': 'evidence: consumed allowances and their original ceilings',
+            'deadlines': 'evidence: absolute deadlines and their original starts',
+            'extensions': 'evidence: explicit continuation grants with their authorization',
+            'claims': 'recovery: occurrence claims, assignments and accepted coverage',
+            'submissions': 'evidence: each submitted native report',
+            'report_rejections': 'evidence: rejected reports and why',
+            'accepted_reports': 'analysis: accepted reports reused while their fingerprint holds',
+            'operations': 'recovery: replay-safe helper operation results',
+            'publication_intents': 'recovery: exact publication intents, states and receipts',
+            'publication_aliases': 'recovery: equivalent intent identities',
+            'publication_events': 'evidence: append-only publication history',
+            'publication_effects': 'recovery: unique observed external effects',
+            'publication_lock': 'recovery: the one unsettled publication',
+            'local_commits': 'recovery: local commit intents',
+            'native_failures': 'evidence: classified native failures',
+            'review_rounds': 'recovery: the round basis each review claim charged',
+            'ci_observations': 'evidence: exact-head CI observations',
+        },
+    ),
+    'ci_registry': StoreSpec(
+        path=NAMESPACE + 'registry/ci-tests\\.sqlite',
+        kind=None,
+        version=0,
+        tables={
+            'observations': 'evidence: named test outcomes and diagnostic lines of exact CI attempts',
+            'reads': 'recovery: successful-attempt log reads completed for each saved failure-set digest',
+        },
+    ),
+    'feedback': StoreSpec(
+        path=RUN + '\\.feedback\\.sqlite',
+        kind='feedback_state',
+        version=1,
+        tables={
+            'meta': IDENTITY,
+            'sources': 'recovery: feedback source identities',
+            'assessments': 'analysis: implementation dispositions and response obligations',
+            'replies': 'evidence: answering replies and resolution',
+        },
+    ),
+    'reconciliation': StoreSpec(
+        path=RUN + '\\.reconciliation\\.sqlite',
+        kind='decisions_reconciliation',
+        version=1,
+        tables={
+            'meta': IDENTITY + ', and the discussion baseline the request was issued against',
+            'results': 'analysis: installed decision results and their source bindings',
+            'answers': 'evidence: accepted clarification answers',
+        },
+    ),
+    'alignment': StoreSpec(
+        path=RUN + '(?:\\.whole-problem)?\\.alignment\\.sqlite',
+        kind='alignment_state',
+        version=1,
+        tables={
+            'meta': IDENTITY,
+            'attempts': 'analysis: settled stage results and their bindings',
+            'requests': 'evidence: explicit comparison requests',
+            'reservations': 'evidence: consumed analysis allowances',
+            'grants': 'evidence: explicit continuation grants',
+            'answers': 'evidence: answers to installed selection gates',
+        },
+    ),
+    'split_operations': StoreSpec(
+        path=RUN + '\\.split-operations\\.sqlite',
+        kind='split_operations_state',
+        version=1,
+        tables={
+            'meta': IDENTITY,
+            'operations': 'recovery: built, applying and applied local operations of the installed splitting entries',
+            'validations': 'evidence: validation results of each new intermediate commit',
+        },
+    ),
+    'installed_semantic': StoreSpec(
+        path=installed_recovery.STORE,
+        kind=None,
+        version=1,
+        tables={
+            'request_scope': 'identity: immutable enclosing dispatcher scope',
+            'session_slots': 'recovery: original subordinate intents, uncertain starts and run identities',
+        },
+    ),
+    'writer': StoreSpec(
+        path=NAMESPACE + 'workspace-writer\\.sqlite',
+        kind=None,
+        version=0,
+        tables={
+            'writer': 'recovery: the one writer fencing the shared Git index',
+        },
+    ),
 }
 
 # Original issue-only scratch uses the existing alignment schema, with a closed
 # owner/capture join rather than the PR record naming rule.
-STORES['issue_assessment'] = {**STORES['alignment'],
-    'path': MOUNTED_NAMESPACE + r'issue-assessments/[0-9a-f]{64}/issue\.alignment\.sqlite'}
+STORES['issue_assessment'] = replace(STORES['alignment'],
+    path=MOUNTED_NAMESPACE + r'issue-assessments/[0-9a-f]{64}/issue\.alignment\.sqlite')
 
 # Other retained files. Content-addressed files must match their names.
 FILES = {
@@ -145,14 +177,13 @@ FILES = {
     'specialization_receipt': NAMESPACE + r'specializations/[0-9a-f]{64}\.retained',
     'issue_original': MOUNTED_NAMESPACE + r'issue-original-attempts/[0-9a-f]{64}\.json',
     'ordinary_empty_fix': NAMESPACE + r'ordinary-empty-fix/[0-9a-f]{64}\.json',
-    'journal': re.escape(JOURNAL),
 }
 FILES.update(installed_recovery.FILES)
 ADDRESSED = ('artifact', 'request')
 # Not retained state: SQLite sidecars (the snapshot includes committed WAL),
-# staging files an interrupted atomic write left behind, and pre-upgrade backups.
+# staging files an interrupted atomic write left behind, and incomplete specialization output.
 SKIPPED = re.compile(MOUNTED_NAMESPACE + r'issue-original-attempts/\.pending-[0-9a-f]{32}|'
-                     + r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|' + UPGRADES + r'/.*|'
+                     + r'.*-(?:wal|shm|journal)|(?:.*/)?\.staged-[^/]*|'
                      + NAMESPACE + r'specializations/\.specializing-[^/]+/.*')
 
 # Where each inventory row retains state. Rows without stores keep none of their own:
@@ -168,8 +199,8 @@ ROWS = {
     'dk-pr-alternatives': ('alignment', 'run'),
     'dk-alternatives-review': ('alignment', 'run', 'issue_assessment'),
     'dk-pr-review-alternatives': ('alignment', 'run'),
-    'dk-plain-english': ('prose', 'configuration', 'run', 'writer'),
-    'dk-asd-ste100': ('prose', 'configuration', 'run', 'writer'),
+    'dk-plain-english': ('configuration', 'run', 'writer'),
+    'dk-asd-ste100': ('configuration', 'run', 'writer'),
     'dk-code-simplify': ('run',),
     'dk-pr-reviewers-run': ('run',),
     'dk-pr-approvers': (),
@@ -177,23 +208,23 @@ ROWS = {
     'dk-pr-feedback-address': ('run', 'feedback', 'writer'),
     'dk-pr-feedback-reply': ('run', 'feedback'),
     'dk-pr-review-post': ('run',),
-    'dk-pr-description': ('drafting', 'run'),
-    'dk-pr-decisions': ('decisions', 'reconciliation', 'run', 'alignment'),
-    'dk-commit-split': ('splitting', 'split_operations', 'drafting', 'run'),
-    'dk-pr-split': ('splitting', 'split_operations', 'run'),
+    'dk-pr-description': ('run',),
+    'dk-pr-decisions': ('reconciliation', 'run', 'alignment'),
+    'dk-commit-split': ('split_operations', 'run'),
+    'dk-pr-split': ('split_operations', 'run'),
     'dk-pr-publish': ('run',),
     'dk-ci-approve': ('run',),
     'dk-ci': ('run', 'ci_registry',),
     'dk-ci-flakes': (),
-    'dk-commit-message': ('drafting', 'run'),
-    'dk-issue': ('drafting', 'run'),
+    'dk-commit-message': ('run',),
+    'dk-issue': ('run',),
 }
 UNSETTLED_CLAIMS = ('claimed', 'incomplete')
 UNSETTLED_PUBLICATIONS = ('prepared', 'pending')
 
 
 class RecoveryError(ValueError):
-    """The state, backup or upgrade cannot be used as it is."""
+    """The state or backup cannot be used as it is."""
 
 
 class _InitializingNamespace(RecoveryError):
@@ -252,7 +283,7 @@ def _connect(path):
     writer killed mid-commit leaves in a rollback-journal store, which a
     read-only connection cannot do, and which is exactly when recovery runs.
     """
-    return sqlite3.connect(Path(path).resolve().as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=30)
+    return persistence.connect(Path(path).resolve().as_uri() + '?mode=rw', uri=True, isolation_level=None, timeout=30)
 
 
 # -- Catalog ---------------------------------------------------------------------------------
@@ -265,7 +296,7 @@ def classify(relative):
     if installed_recovery.SIDECAR.fullmatch(relative):
         raise RecoveryError('installed semantic sidecars need stopped-writer recovery: ' + relative)
     for name, spec in STORES.items():
-        if re.fullmatch(spec['path'], relative):
+        if re.fullmatch(spec.path, relative):
             return 'store', name
     # An interrupted specialization can contain arbitrary source filenames,
     # including names which normally identify retained database sidecars.
@@ -366,7 +397,7 @@ def _issue_plan(namespace, reference):
                     identity(os.stat(part, dir_fd=parent, follow_symlinks=False)) != original):
                 raise RecoveryError('repository plan directory association changed')
         raw = b''.join(chunks)
-        value = json.loads(raw)
+        value = persistence.loads(raw)
         if (raw != admission.canonical(value) or hashlib.sha256(raw).hexdigest() != Path(reference).stem):
             raise RecoveryError('repository plan is not its canonical content-addressed artifact')
         return value
@@ -711,13 +742,13 @@ def check_store(path, name, relative=None, *, _installed_root=None, _run_root=No
             version = db.execute('PRAGMA user_version').fetchone()[0]
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
                       if not row[0].startswith('sqlite_')}
-            unjustified = sorted(tables - set(spec['tables']))
+            unjustified = sorted(tables - set(spec.tables))
             if unjustified:
                 raise RecoveryError(f'unjustified retained table in {relative or path}: ' + ', '.join(unjustified))
-            if spec['kind'] is not None:
+            if spec.kind is not None:
                 meta = dict(db.execute('SELECT key, value FROM meta').fetchall()) if 'meta' in tables else {}
-                if (meta.get('suite'), meta.get('kind')) != (admission.SUITE, spec['kind']):
-                    raise RecoveryError('not a cf-workflows ' + spec['kind'] + ' store: ' + str(relative or path))
+                if (meta.get('suite'), meta.get('kind')) != (admission.SUITE, spec.kind):
+                    raise RecoveryError('not a cf-workflows ' + spec.kind + ' store: ' + str(relative or path))
             if name == 'ci_registry':
                 _check_ci_registry(db)
             if name == 'installed_semantic':
@@ -735,10 +766,10 @@ def check_store(path, name, relative=None, *, _installed_root=None, _run_root=No
             db.close()
     except (sqlite3.DatabaseError, ValueError, KeyError, TypeError, BindingError) as error:
         raise RecoveryError(f'unreadable store {relative or path}: {error}') from error
-    if version > spec['version']:
+    if version > spec.version:
         raise RecoveryError(f'{relative or path} has schema version {version}, newer than this release '
-                            f'({spec["version"]}); install the newer release instead of downgrading')
-    if version != spec['version'] and version not in spec.get('migrates', ()):
+                            f'({spec.version}); install the newer release instead of downgrading')
+    if version != spec.version:
         raise RecoveryError(f'{relative or path} has unsupported schema version {version}')
     return version
 
@@ -815,7 +846,7 @@ def _ordinary_empty_fix(path):
         database=namespace/'runs'/(hashlib.sha256(value['logical_run'].encode()).hexdigest()+'.sqlite')
         if os.path.lexists(database):
             if database.is_symlink():raise RecoveryError('original empty-fix run must not be a link')
-            db=sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)
+            db=persistence.connect(database.as_uri()+'?mode=ro',uri=True)
             try:
                 if _run_identity(db,database,namespace)!=value['logical_run']:
                     raise RecoveryError('original empty-fix run differs')
@@ -1091,11 +1122,11 @@ def _file_version(path):
             stat.S_IMODE(value.st_mode))
 
 
-def _snapshot(home, target, attempts, *, allow_upgrade=False):
+def _snapshot(home, target, attempts):
     """Copy every store and retained file at one stable cross-root cut."""
     try:
         with installed_recovery.locks(home):
-            return _snapshot_once(home, target, attempts, allow_upgrade=allow_upgrade)
+            return _snapshot_once(home, target, attempts)
     except (sqlite3.DatabaseError, ValueError, OSError) as error:
         raise RecoveryError('state could not be snapshotted: ' + str(error)) from error
 
@@ -1134,14 +1165,13 @@ def _private_run_copy(target, namespace, created):
             os.close(descriptor)
 
 
-def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
+def _snapshot_once(home, target, attempts):
     for _ in range(attempts):
         probes, sources = [], []
         try:
             collected = _collect(home)
             stores, paths = collected['stores'], collected['paths']
-            files = {relative: name for relative, name in collected['files'].items()
-                     if not allow_upgrade or name != 'journal'}
+            files = {relative: name for relative, name in collected['files'].items()}
             # File hashes bracket all read transactions and copies. A changed checkpoint,
             # new namespace or new artifact causes the whole cross-root snapshot to retry.
             file_versions = {relative: _file_version(paths[relative]) for relative in files}
@@ -1173,7 +1203,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             for relative, source in zip(relatives, sources):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                copy = sqlite3.connect(path)
+                copy = persistence.connect(path)
                 try:
                     source.backup(copy)
                     copy.execute('PRAGMA journal_mode=DELETE')
@@ -1188,7 +1218,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                     _installed_root=paths[relative].parents[1] if stores[relative]=='installed_semantic' else None,
                     _run_root=paths[relative].parents[1] if stores[relative]=='run' else None,
                     _issue_assessment_root=paths[relative].parents[2] if stores[relative]=='issue_assessment' else None)
-            order = ('marker', 'journal', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
+            order = ('marker', 'issue_original', 'preparation', 'request', 'artifact', 'specialization', 'specialization_receipt',
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
                      'installed_selected_preparation','installed_selected_semantic','installed_selected_blob',
@@ -1203,8 +1233,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                 check_file(path,files[relative],relative)
             after = [probe.execute('PRAGMA data_version').fetchone()[0] for probe in probes]
             current = _collect(home)
-            current_files = {relative: name for relative, name in current['files'].items()
-                             if not allow_upgrade or name != 'journal'}
+            current_files = {relative: name for relative, name in current['files'].items()}
             if (_changed(before, after) or current['stores'] != stores or current_files != files
                     or current['directories'] != directories or
                     {item for item in current['skipped'] if installed_recovery.LOCK.fullmatch(item)} !=
@@ -1302,7 +1331,7 @@ def bundle_assets(bundle):
         if key not in manifests:
             raise RecoveryError('retained asset tree has no bundle.json: assets/' + key)
         try:
-            manifest = json.loads(manifests[key])
+            manifest = persistence.loads(manifests[key])
         except ValueError as error:
             raise RecoveryError('unreadable retained asset manifest: assets/' + key) from error
         origin, ident = key.split('/')
@@ -1426,7 +1455,7 @@ class Engine:
             raise RecoveryError(f'agent-workflow {verb} failed: '
                                 + (completed.stderr or completed.stdout).decode(errors='replace').strip()[-2000:])
         try:
-            return json.loads(completed.stdout)
+            return persistence.loads(completed.stdout)
         except ValueError as error:
             raise RecoveryError(f'agent-workflow {verb} printed no JSON result') from error
 
@@ -1559,8 +1588,7 @@ def _check_configuration(data):
     return document
 
 
-def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_fix.INSTALL, attempts=5,
-           _allow_upgrade=False):
+def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_fix.INSTALL, attempts=5):
     """Write a consistent backup of the suite state home (and the engine bundle) to a new directory.
 
     engine is the adapter for the engine's own backup: status(), backup(path) and
@@ -1571,9 +1599,6 @@ def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_
     suite, destination = Path(home) / SUITE_DIR, Path(destination).absolute()
     if os.path.lexists(destination):
         raise RecoveryError('backup destination already exists')
-    journal = suite / JOURNAL
-    if not _allow_upgrade and journal.is_file() and _json(journal).get('status') != 'applied':
-        raise RecoveryError('an upgrade is in progress; finish it before taking a backup')
     destination.mkdir(parents=True, mode=0o700)
     try:
         manifest = {'format': FORMAT, 'suite': admission.SUITE, 'installation': installation(install),
@@ -1588,7 +1613,7 @@ def backup(home, destination, *, engine=None, configuration=None, install=dk_pr_
             manifest['engine'] = {'version': status.get('version'),
                                   **{name: _sha256(destination / 'engine' / name) for name in ('database', 'bundle')}}
         state = destination / 'state'
-        versions, files, modes, directories = _snapshot(home, state, attempts, allow_upgrade=_allow_upgrade)
+        versions, files, modes, directories = _snapshot(home, state, attempts)
         manifest['directories'] = directories
         for relative, version in versions.items():
             manifest['stores'][relative] = {'store': classify(relative)[1], 'schema_version': version,
@@ -1620,7 +1645,7 @@ def verify(source):
     if not (source / 'manifest.json').is_file():
         raise RecoveryError('incomplete backup: no manifest')
     manifest = _json(source / 'manifest.json')
-    if (not isinstance(manifest, dict) or manifest.get('format') not in (LEGACY_FORMAT, PREVIOUS_FORMAT, FORMAT)
+    if (not isinstance(manifest, dict) or manifest.get('format') != FORMAT
             or manifest.get('suite') != admission.SUITE):
         raise RecoveryError('not a cf-workflows state backup; another suite\'s state is never imported')
     if manifest['format'] == FORMAT:
@@ -1640,14 +1665,7 @@ def verify(source):
     state = source / 'state'
     listed = {**manifest['stores'], **manifest['files']}
     found = audit(state, archive=True)
-    if manifest['format'] == LEGACY_FORMAT and (
-            any(path.startswith('mounted/') for path in listed)
-            or any(name.startswith('specialization') for name in found['files'].values())):
-        raise RecoveryError('legacy backup format cannot contain mounted state or specializations')
-    directories = manifest.get('directories', {})
-    if manifest['format'] != FORMAT and (directories or any(
-            path.startswith('installed-sessions/') for path in listed)):
-        raise RecoveryError('older backup format cannot contain installed dispatcher state')
+    directories = manifest['directories']
     if (not isinstance(directories, dict) or set(directories) != set(found['directories']) or
             any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in directories.values())):
         raise RecoveryError('installed package directories differ from manifest or have unsafe modes')
@@ -1867,9 +1885,7 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
     retained = set(engine.retained(bundle)) if manifest['engine'] is not None else set()
     report = {'installed_packages': installed_packages(source / 'state'),
               'installation': manifest['installation'], 'current': installation(install) if install else None,
-              'engine': None, 'runs': {}, 'blocked': [], 'specializations': specializations(source / 'state'),
-              'upgrade': sorted(relative for relative, record in manifest['stores'].items()
-                                if record['schema_version'] != STORES[record['store']]['version'])}
+              'engine': None, 'runs': {}, 'blocked': [], 'specializations': specializations(source / 'state')}
     open_work = unsettled(source / 'state')
     plans = assets(source / 'state', install, retained)
     for namespace, run in sorted(set(plans) | set(open_work)):
@@ -1952,95 +1968,6 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
         for staging in staged.values():
             _discard_tree(staging)
     return report
-
-
-# -- Upgrade -----------------------------------------------------------------------------------
-
-def _migrated(relative):
-    """Called after each migrated store (a seam for interruption fixtures)."""
-
-
-MIGRATE = """
-import os, sys, tempfile
-sys.dont_write_bytecode = True
-helpers, namespace, run = sys.argv[1:4]
-sys.path.insert(0, helpers)
-os.environ['CF_WORKFLOWS_STATE'] = namespace
-from prfix.core import Ledger
-with tempfile.TemporaryDirectory() as root:
-    Ledger(root, run).close()
-"""
-
-
-def _migrate_run(path, install):
-    """Open a logical-run ledger with the installed helpers, which migrate it in one transaction."""
-    db = _connect(path)
-    try:
-        run = _run_identity(db, path, Path(path).absolute().parents[1])
-    finally:
-        db.close()
-    namespace = Path(path).parents[1]
-    completed = subprocess.run([sys.executable, '-I', '-B', '-c', MIGRATE,
-                                str(Path(install) / 'workflows' / 'helpers'), str(namespace), run],
-                               capture_output=True, timeout=120, env={'PATH': os.environ.get('PATH', '')})
-    if completed.returncode:
-        raise RecoveryError('ledger migration failed: ' + completed.stderr.decode(errors='replace')[-2000:])
-
-
-def upgrade(home, *, install=dk_pr_fix.INSTALL, configuration=None):
-    """Migrate every store to this release under a journal; resumable, with one retained backup.
-
-    Every store and the saved configuration are checked before anything changes:
-    a newer or unsupported version refuses the whole upgrade.
-    """
-    suite = Path(home) / SUITE_DIR
-    target = installation(install)
-    path = suite / JOURNAL
-    journal = _json(path) if path.is_file() else None
-    if journal is not None and journal.get('format') != UPGRADE_FORMAT:
-        raise RecoveryError('unsupported upgrade journal')
-    if journal is not None and journal['status'] == 'applied' and journal['to'] == target:
-        collected = _collect(home)
-        versions = {relative: check_store(collected['paths'][relative], name, relative)
-                    for relative, name in collected['stores'].items()}
-        if all(version == STORES[collected['stores'][relative]]['version']
-               for relative, version in versions.items()):
-            return journal
-    if journal is None or journal['status'] == 'applied':
-        collected = _collect(home)
-        stores = collected['stores']
-        versions = {relative: check_store(collected['paths'][relative], name, relative)
-                    for relative, name in stores.items()}
-        if configuration is not None and Path(configuration).exists():
-            _check_configuration(Path(configuration).read_bytes())
-        previous = journal['to'] if journal else None
-        # Unique per upgrade: a repeated release transition never reuses an older backup.
-        ident = admission.digest([previous, target, versions, time.time_ns(), os.urandom(8).hex()])[:16]
-        journal = {'format': UPGRADE_FORMAT, 'from': previous, 'to': target, 'status': 'prepared',
-                   'backup': UPGRADES + '/' + ident, 'stores': versions}
-        _atomic(path, admission.canonical(journal))
-    elif journal['to'] != target:
-        raise RecoveryError('an interrupted upgrade to another release must finish with that release')
-    retained = suite / journal['backup']
-    if journal['status'] == 'prepared':
-        if not (retained / 'manifest.json').is_file():
-            shutil.rmtree(retained, ignore_errors=True)  # An interrupted backup is incomplete.
-            backup(home, retained, install=install, _allow_upgrade=True)
-        journal['status'] = 'migrating'
-        _atomic(path, admission.canonical(journal))
-    for relative, version in sorted(journal['stores'].items()):
-        name = classify(relative)[1]
-        source = _collect(home)['paths'].get(relative)
-        if source is None:
-            raise RecoveryError('an upgrade source is missing: ' + relative)
-        if check_store(source, name, relative) != STORES[name]['version']:
-            _migrate_run(source, install)
-            if check_store(source, name, relative) != STORES[name]['version']:
-                raise RecoveryError('store did not reach this release\'s schema: ' + relative)
-        _migrated(relative)
-    journal['status'] = 'applied'
-    _atomic(path, admission.canonical(journal))
-    return journal
 
 
 # -- Cost --------------------------------------------------------------------------------------

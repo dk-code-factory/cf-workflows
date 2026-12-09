@@ -128,5 +128,5 @@ class CurrentRepositorySource(unittest.TestCase):
         binding.check_source()
         with self.assertRaisesRegex(ValueError, '^CURRENT repository runtime HOLD: matching common artifacts are NULL$'):
             binding.require_runtime()
-        with self.assertRaisesRegex(ValueError, r'^repository commit consumed source differs: cf_workflows/recovery\.py$'):
+        with self.assertRaisesRegex(ValueError, r'^repository commit F4 tuple is not frozen$'):
             inherited.closed_inputs({})

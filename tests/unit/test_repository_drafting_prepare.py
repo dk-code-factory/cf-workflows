@@ -1,4 +1,6 @@
 """Compiler-only local drafting; real Git, helper artifacts and nullable protocol Ledger."""
+import dk_pr_fix as _policy_helpers
+from prfix import drafting as drafting_policy
 import base64
 import copy
 import hashlib
@@ -136,7 +138,7 @@ class RepositoryCompiler(Fixture):
         self.assertGreater(len(staged), drafting.MAX_PATCH)
         self.assertGreater(len(unstaged), drafting.MAX_PATCH)
         name = b'binary-\xff.data'; payload = b'original binary\0\xff' * 9000
-        self.assertGreater(len(payload), drafting.MAX_SOURCE)
+        self.assertGreater(len(payload), drafting_policy.MAX_SOURCE)
         path = os.path.join(os.fsencode(self.root), name)
         with open(path, 'wb') as stream:
             stream.write(payload)

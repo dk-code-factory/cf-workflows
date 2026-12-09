@@ -19,6 +19,7 @@ The ledger is a versioned SQLite database in the suite's own state namespace. It
 holds acceptances, pending clarification questions and configuration write
 intents with their receipts. It never reads or imports another suite's state.
 """
+from . import persistence
 import json
 import os
 from pathlib import Path
@@ -235,7 +236,7 @@ class Ledger:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         elif not self.path.is_file():
             raise LedgerError('missing ledger: ' + str(self.path))
-        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
+        self.db = persistence.Database(self.path).open()
         self.db.row_factory = sqlite3.Row
         try:
             with self.transaction():
@@ -259,22 +260,14 @@ class Ledger:
         self.db.close()
 
     def transaction(self):
-        ledger = self
-
-        class Transaction:
-            def __enter__(self):
-                ledger.db.execute('BEGIN IMMEDIATE')
-
-            def __exit__(self, kind, value, trace):
-                ledger.db.execute('COMMIT' if kind is None else 'ROLLBACK')
-        return Transaction()
+        return persistence.transaction(self.db)
 
     # Acceptances -------------------------------------------------------------------------
 
     def acceptance(self, key, present):
         """The original (earliest) acceptance of a unit whose coupled units are all present."""
         for row in self.db.execute('SELECT * FROM acceptances WHERE unit = ? ORDER BY seq', (key,)):
-            if set(json.loads(row['requires'])) <= present:
+            if set(persistence.loads(row['requires'])) <= present:
                 return {'result_ref': row['result_ref'], 'session_id': row['session_id'],
                         'evidence_id': row['evidence_id'], 'request_id': row['request_id']}
         return None
@@ -283,8 +276,8 @@ class Ledger:
         """Present units of the earlier accepted assessment that covers most of them."""
         best = set()
         for row in self.db.execute('SELECT units, requires FROM assessments ORDER BY seq'):
-            if set(json.loads(row['requires'])) <= present:
-                covered = present & set(json.loads(row['units']))
+            if set(persistence.loads(row['requires'])) <= present:
+                covered = present & set(persistence.loads(row['units']))
                 if len(covered) > len(best):
                     best = covered
         return best
@@ -295,12 +288,12 @@ class Ledger:
                               (unit['identity'],)).fetchone()
         if row is None:
             return ['new']
-        before = json.loads(row['components'])
+        before = persistence.loads(row['components'])
         changed = sorted(name for name in set(before) | set(unit['components'])
                          if before.get(name) != unit['components'].get(name))
         if changed:
             return changed
-        missing = set(json.loads(row['requires'])) - present
+        missing = set(persistence.loads(row['requires'])) - present
         return ['coupled'] if missing else ['new']
 
     def accept(self, subjects, context, *, evidence_id, request_id, validator, clarifications):
@@ -327,8 +320,8 @@ class Ledger:
         row = self.db.execute('SELECT * FROM questions WHERE evidence_id = ?', (evidence_id,)).fetchone()
         if row is None:
             return None
-        return {'request_id': row['request_id'], 'verdict': json.loads(row['verdict']),
-                'validator': json.loads(row['validator']), 'gate_id': row['gate_id']}
+        return {'request_id': row['request_id'], 'verdict': persistence.loads(row['verdict']),
+                'validator': persistence.loads(row['validator']), 'gate_id': row['gate_id']}
 
     def ask(self, evidence_id, request_id, verdict, validator):
         """Retain a clarification verdict before its gate opens, so a lost gate never loses it."""
@@ -345,9 +338,9 @@ class Ledger:
     def writes(self, statuses=WRITE_STATES):
         marks = ', '.join('?' * len(statuses))
         rows = self.db.execute(f'SELECT * FROM writes WHERE status IN ({marks}) ORDER BY seq', tuple(statuses))
-        return [{**dict(row), 'evidence_refs': json.loads(row['evidence_refs']),
-                 'document': json.loads(row['document']) if row['document'] is not None else None,
-                 'receipt': json.loads(row['receipt']) if row['receipt'] is not None else None} for row in rows]
+        return [{**dict(row), 'evidence_refs': persistence.loads(row['evidence_refs']),
+                 'document': persistence.loads(row['document']) if row['document'] is not None else None,
+                 'receipt': persistence.loads(row['receipt']) if row['receipt'] is not None else None} for row in rows]
 
     def prepare(self, *, request_id, evidence_refs, base_revision, document, target_digest):
         """Record the exact intended write before dispatch; at most one write is unsettled."""
@@ -387,7 +380,7 @@ class Ledger:
 
     def backup(self, target):
         """Consistent online copy of the whole ledger."""
-        copy = sqlite3.connect(target)
+        copy = persistence.connect(target)
         try:
             self.db.backup(copy)
         finally:
@@ -398,7 +391,7 @@ class Ledger:
         """Restore a backup after checking it is a supported cf-workflows ledger."""
         Ledger(source, create=False).close()
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        origin, target = sqlite3.connect(source), sqlite3.connect(path)
+        origin, target = persistence.connect(source), persistence.connect(path)
         try:
             origin.backup(target)
         finally:

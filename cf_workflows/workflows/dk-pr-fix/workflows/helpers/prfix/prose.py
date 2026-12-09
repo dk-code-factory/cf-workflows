@@ -12,8 +12,7 @@ workflow: one prose finalizer occurrence that runs through the ordinary task pat
   syntax and quoted wording, and the prose report matches the actual edits and
   never claims ASD-STE100 compliance.
 
-The protected-content checks below the marker are a verbatim copy of
-cf_workflows/prose.py; tests/test_prose_finalizer.py keeps the two identical.
+Policy and evidence checks live here and are exercised through the installed workflow.
 The engine runs the session (skills: [], the admitted leaf role); nothing here
 starts a model, commits outside the controlled Git helper or publishes.
 """
@@ -66,7 +65,7 @@ def fields(value, path, required, optional=()):
     return value
 
 
-# -- Shared with cf_workflows/prose.py (verbatim) ---------------------------------------------
+# -- Prose policy ---------------------------------------------
 
 ADJACENT = 2  # Lines next to changed prose that a coherence edit may touch.
 MAX_FILE = 1 << 20

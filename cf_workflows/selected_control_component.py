@@ -4,6 +4,7 @@ The original admitted specialization remains immutable. This creates a new
 derived component with an original-deadline opt-in and independently retained
 source bytes; it grants no execution or public admission authority.
 """
+from . import persistence
 import copy
 import hashlib
 import json
@@ -51,10 +52,10 @@ def stage(prepared, output):
             target = output / ORIGINALS / 'specialized' / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((base / name).read_bytes()); target.chmod(0o644)
-        graph = json.loads(source['skill-graph.json'])
+        graph = persistence.loads(source['skill-graph.json'])
         helper = copy.deepcopy(graph['workflows/helper.yml']['document'])
         helper['jobs']['action']['steps'][0]['caller-deadline'] = 'original-context-v1'
-        native = json.loads((base / 'workflows/native.yml').read_bytes())
+        native = persistence.loads((base / 'workflows/native.yml').read_bytes())
         native['step-definitions']['retained-helper']['step']['caller-deadline'] = 'original-context-v1'
         for name, document in (('workflows/helper.yml', helper), ('workflows/native.yml', native)):
             (output / name).write_bytes(skill_installation._json(document)); (output / name).chmod(0o644)

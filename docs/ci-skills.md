@@ -1,5 +1,10 @@
 # CI entries
 
+Execution now uses the installed workflows. Library-only runners and their
+private stores are removed; see [Python runtime](python-runtime.md) for the
+current execution boundary and breaking changes. Historical library examples
+below describe the previous implementation.
+
 `cf-workflows:dk-ci`, `cf-workflows:dk-ci-flakes` and `cf-workflows:dk-ci-approve`
 (#35) are thin wrappers over the shared installed workflow. Each entry is a
 preset selection, the admitted adapter procedure that the preset runs (role,
@@ -300,8 +305,7 @@ that the plugin version is not runnable.
   ([`prfix/flakes.py`](../cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/flakes.py))
   collects evidence for an exclusive PR or canonical repository target; one `agent/run` session on the
   `leaf` role writes the report; `flakes_check` holds it to the evidence. Its
-  evidence and report checks are a verbatim copy of `ci_flakes.py`'s, and a
-  test keeps them identical. `ci_flakes.installed_preflight()` admits a run
+  evidence and report checks live in that helper. `ci_flakes.installed_preflight()` admits a run
   and returns its inputs without writing state. `selection=None` scans; an exact
   `selection={kind: saved, context: null|{workflow, job, test}, offset: 0, limit: 20}`
   reads the existing Registry only, with bounds `offset >= 0` and `1 <= limit <= 100`.
@@ -310,12 +314,12 @@ that the plugin version is not runnable.
   session runs. Empty scan evidence also skips the report session. The exact
   selection is retained in the private content-named request. The flakes-only
   snapshot validator does not broaden generic PR request validation. Custom
-  prompts remain library-only. These deterministic adapter checks do not qualify
+  prompts are unsupported. These deterministic adapter checks do not qualify
   a real host, engine or live GitHub service.
 
 ## Flaky-test discovery
 
-`ci_flakes.inspect()` targets a PR or a repository and reads, within the
+The installed flakes entry targets a PR or a repository and reads, within the
 resolved options:
 
 - failed Actions runs created in the lookback window (at most `max_runs`);
@@ -337,7 +341,7 @@ inventories, failures that name no test) make `covered` false. A failed read is
 a blocker, never an empty result. The result waives nothing, saves nothing and
 grants nothing.
 
-`ci_flakes.saved()` pages the registry's saved observations, optionally of
+The installed entry's `selection.kind: saved` branch pages the registry's saved observations, optionally of
 one exact earlier `{workflow, job, test}` context, through a read-only
 registry. It reads nothing from GitHub, starts no session and is marked
 `saved: true, verified: false`: saved evidence, never fresh verification.

@@ -11,6 +11,8 @@ an engine, provider or host, runs the YAML graph, opens a real input gate or
 certifies GitHub conformance. Settings, report and section-rule permutations
 are covered without repository or ledger fixtures in test_installed_decision_rules.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 from collections import Counter
 import copy
 import hashlib
@@ -212,7 +214,7 @@ class Reconcile(Fixture):
                                      "instruction:request": "user"})
         self.assertEqual(context["subjects"]["full"], True)
         self.assertEqual((context["role_prompt"], context["reconciliation_prompt"]),
-                         (decisions.ROLE_PROMPT, decisions.RECONCILIATION_PROMPT))
+                         (decisions_policy.ROLE_PROMPT, decisions.RECONCILIATION_PROMPT))
         # A bot alone cannot settle; the correction stays in the original session.
         bad = result([decision("size-limit", "settled", ["comment:52"])])
         rejected = self.submit(claimed, bad)
@@ -351,7 +353,7 @@ class Reconcile(Fixture):
         refreshed = self.claim()
         self.assertEqual(refreshed["task_input"]["decisions"]["sources"][-1]["text"], '{"choice":"memory"}')
         # A second answer lands while the refresh session runs: its report no longer covers the inputs.
-        record = decisions.Record(decisions.ledger_path(Path(self.state_dir), "fixture"), logical_run="fixture",
+        record = decisions.Record(decisions_policy.ledger_path(Path(self.state_dir), "fixture"), logical_run="fixture",
                                   pr=self.pr)
         record.answer(gate_id="g2", answer_id="a2", evidence_id="other-evidence", value="SQLite after all.")
         record.close()
@@ -443,66 +445,6 @@ class Publish(Fixture):
         self.assertEqual(self.github.counts["write"], 0)
 
 
-class Parity(unittest.TestCase):
-    """The installed checks and the library procedure give the same verdicts."""
-
-    def sources(self):
-        def source(ident, authority, order):
-            return {"id": ident, "kind": "comment", "authority": authority, "order": order, "public": True,
-                    "url": URL, "text": ident, "author": None, "sha256": "0" * 64}
-        return [source("comment:1", "maintainer", 0), source("comment:2", "bot", 1),
-                source("instruction:request", "user", 2), source("comment:3", "user", 3)]
-
-    def test_baseline_prompts_and_options_match_the_library(self):
-        self.assertEqual(decisions.OPTIONS, library.OPTIONS)
-        self.assertEqual((decisions.ROLE_PROMPT, decisions.LANGUAGE_PROMPT), (library.ROLE_PROMPT,
-                                                                             library.LANGUAGE_PROMPT))
-        self.assertEqual(decisions.STATUSES, library.STATUSES)
-
-        # The shared leaf rules are shipped byte-for-byte. Higher-level installed
-        # envelopes and the stricter identity validator are tested separately.
-        for name in ("_authority", "_entries", "_fence", "_heading", "_items", "_language", "fingerprint"):
-            with self.subTest(rule=name):
-                self.assertEqual(inspect.getsource(getattr(decisions, name)),
-                                 inspect.getsource(getattr(library, name)))
-
-    def test_result_checks_agree(self):
-        # Result validation has installed-only identity guards; keep a small
-        # compatibility sample instead of replaying the library's policy matrix.
-        cases = {
-            "settled": result([decision("a", "settled", ["comment:1"])]),
-            "bot-settled": result([decision("a", "settled", ["comment:2"])]),
-            "user-resolution": result([decision("a", "settled", ["comment:1"]),
-                                       decision("b", "settled", ["comment:3"])],
-                                      [contradiction("c", ["a", "b"], ["comment:1", "comment:3"],
-                                                     {"direction": "b", "decision": "b", "sources": ["comment:3"]})]),
-        }
-        arguments = {"sources": self.sources(), "retained": {"decisions": [], "contradictions": []}, "previous": None,
-                     "changed": {"comment:1", "comment:2", "instruction:request", "comment:3"},
-                     "subjects": {"decisions": [], "contradictions": []}, "passes": 3}
-        for name, output in cases.items():
-            with self.subTest(case=name):
-                try:
-                    expected = ("accepted", library.check_result(copy.deepcopy(output), **arguments))
-                except admission.AdmissionError as error:
-                    expected = ("rejected", error.path, error.message)
-                try:
-                    observed = ("accepted", decisions.check_result(copy.deepcopy(output), **arguments))
-                except decisions.DecisionError as error:
-                    observed = ("rejected", error.path, error.message)
-                self.assertEqual(observed, expected)
-
-    def test_section_drafts_agree(self):
-        sources = self.sources()
-        value = {"decisions": [decision("a", "settled", ["comment:1"]),
-                               decision("b", "settled", ["instruction:request"]),
-                               decision("c", "excluded", ["comment:3"])],
-                 "contradictions": [], "questions": []}
-        body = ("Intro\r\n\r\n## Decisions\r\n\r\n- Old c <!-- cf-workflows:decision c -->\r\n"
-                "- Manual entry\r\n\r\n## After\r\n")
-        report = {"decisions": decisions.summary(value)["decisions"]}
-        self.assertEqual(decisions.draft(value, body, "Decisions", sources),
-                         library.draft(report, body, "Decisions", sources))
 
 
 class PrepareDecisions(unittest.TestCase):

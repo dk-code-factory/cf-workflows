@@ -3,6 +3,8 @@
 Actual claims, canonical acceptance, immutable artifacts, split store and Git are real.
 No engine input gate, native/provider, live GitHub or runtime qualification is implied.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import splitting as splitting_policy
 import copy
 import json
 import sqlite3
@@ -49,7 +51,7 @@ class ManualApproval(Case):
         self.assertEqual(built['status'], 'built', 'exact manual approval must reach the original builder')
         self.assertTrue(first['ask'])
         proposal = read_artifact(self.root, first['proposal'])
-        self.assertEqual(first['plan_digest'], splitting.plan_digest(proposal['value']))
+        self.assertEqual(first['plan_digest'], splitting_policy.plan_digest(proposal['value']))
         self.assertEqual(proposal['value']['splits'][0]['paths'], ['notes file.md'])
         self.assertEqual(before[:3], self.effects()[:3])  # Objects only, no moved refs/index/worktree.
         self.assertEqual(self.sessions, Counter({'assess-scope': 1}))

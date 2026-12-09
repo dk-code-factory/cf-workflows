@@ -15,6 +15,7 @@ failure and pass of the exact attempts before any check is accepted.
 """
 
 from __future__ import annotations
+from . import persistence
 
 from datetime import datetime
 import json
@@ -73,7 +74,7 @@ class Registry:
             return
         if not read_only:
             path.parent.mkdir(mode=0o700, exist_ok=True)
-        self.db = sqlite3.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
+        self.db = persistence.connect(path.as_uri() + ("?mode=ro" if read_only else "?mode=rwc"),
                                   uri=True, isolation_level=None, timeout=15)
         try:
             self.db.row_factory = sqlite3.Row
@@ -110,7 +111,7 @@ class Registry:
                 raise ValueError("CI registry diagnostic lines exceed their bound")
             rows.append((repository, item["head"], *(text(item.get(key), "CI registry " + key) for key in CONTEXT),
                          item["outcome"], str(item["run_id"]), str(item["job_id"]), item["attempt"],
-                         item["completed"], json.dumps(sorted(set(lines))), text(item.get("logs_sha256"), "logs digest"),
+                         item["completed"], persistence.dumps(sorted(set(lines))), text(item.get("logs_sha256"), "logs digest"),
                          text(source, "CI registry source"), time.time()))
         self.db.execute("BEGIN IMMEDIATE")
         try:
@@ -158,7 +159,7 @@ class Registry:
         rows = self._rows(repository, " AND workflow=? AND job=? AND test=?",
                           tuple(context[key] for key in CONTEXT))
         for failure in rows:
-            if failure["outcome"] != "fail" or signature not in json.loads(failure["lines"]):
+            if failure["outcome"] != "fail" or signature not in persistence.loads(failure["lines"]):
                 continue
             for passed in rows:
                 if (passed["outcome"] == "pass" and passed["head"] == failure["head"]
@@ -176,7 +177,7 @@ class Registry:
         if context is not None:
             where, values = " AND workflow=? AND job=? AND test=?", tuple(context[key] for key in CONTEXT)
         rows = self._rows(repository, where, values)
-        items = [{**_key(row), "lines": json.loads(row["lines"]), "logs_sha256": row["logs_sha256"],
+        items = [{**_key(row), "lines": persistence.loads(row["lines"]), "logs_sha256": row["logs_sha256"],
                   "source": row["source"]} for row in rows[offset:offset + limit]]
         following = offset + len(items)
         return {"items": items, "total": len(rows), "next_offset": following if following < len(rows) else None}

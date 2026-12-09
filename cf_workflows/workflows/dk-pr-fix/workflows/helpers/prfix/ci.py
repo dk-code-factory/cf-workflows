@@ -102,14 +102,16 @@ def configuration(options):
         validate_policy(**{key: values[name] for key, name in
                            (("classifications", classification_key), ("exceptions", exception_key))
                            if name in values})
+    if set(options) & {"ci_classifications", "ci_exceptions", "ci_timeout_seconds"}:
+        raise ValueError("legacy CI controls are unsupported; use the ci object")
     return _selection(options)
 
 
 def _selection(options):
-    """Resolve admitted controls, including retained legacy option spellings."""
+    """Resolve the current admitted CI controls."""
     selected = options.get("ci", {})
-    rules = selected.get("exceptions", options.get("ci_exceptions", []))
-    return {"timeout_seconds": selected.get("timeout_seconds", options.get("ci_timeout_seconds", 1800)),
+    rules = selected.get("exceptions", [])
+    return {"timeout_seconds": selected.get("timeout_seconds", 1800),
             # Off unless configured; cf-workflows:dk-ci passes its baseline one-extension default.
             "pending_extension_seconds": selected.get("pending_extension_seconds", 1800),
             "max_pending_extensions": selected.get("max_pending_extensions", 0),
@@ -119,7 +121,7 @@ def _selection(options):
             # then stay pending until the retained deadline. dk-ci passes its baseline values.
             "classification_timeout_seconds": selected.get("classification_timeout_seconds"),
             "no_checks_grace_seconds": selected.get("no_checks_grace_seconds"),
-            "classifications": selected.get("classifications", options.get("ci_classifications", [])),
+            "classifications": selected.get("classifications", []),
             "exceptions": rules.get("entries", []) if isinstance(rules, dict) else rules}
 
 

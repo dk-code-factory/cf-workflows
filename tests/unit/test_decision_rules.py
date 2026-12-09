@@ -1,4 +1,6 @@
 """Decision rules with literal captures and results, without engine or ledger."""
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
 import unittest
 
 from cf_workflows import admission, decisions
@@ -59,8 +61,8 @@ EMPTY = {'decisions': [], 'contradictions': []}
 
 def check(output, *, sources=None, retained=None, previous=None, changed=None, subjects=None):
     if sources is None:
-        sources, _ = decisions.collect(admitted(), capture())
-    return decisions.check_result(output, sources=sources, retained=EMPTY if retained is None else retained,
+        sources, _ = collect(admitted(), capture())
+    return decisions_policy.check_result(output, sources=sources, retained=EMPTY if retained is None else retained,
         previous=previous, changed={item['id'] for item in sources} if changed is None else changed,
         subjects={'decisions': [], 'contradictions': []} if subjects is None else subjects, passes=3)
 
@@ -68,6 +70,25 @@ def check(output, *, sources=None, retained=None, previous=None, changed=None, s
 def report(*settled, excluded=(), paused=(), contested=()):
     return {'decisions': {'settled': list(settled), 'excluded': list(excluded), 'paused': list(paused),
                           'contested': list(contested)}}
+
+
+def collect(admitted, discussion, **options):
+    snapshot = admitted['snapshot']
+    request = snapshot['request']
+    from prfix.core import identity
+    plan = {'pr': identity(request['pr']['url']), 'instructions': request['original_instructions'],
+            'options': {'accounts': snapshot['options']['accounts']['value']}}
+    discussion = {**discussion, 'body': discussion.get('body', discussion.get('metadata', {}).get('body', ''))}
+    return decisions_policy.collect(plan, discussion, heading=decisions.OPTIONS['section_heading'], **options)
+
+
+def compose_draft(report, body, heading, sources):
+    groups = report['decisions']
+    contested = [item['id'] for item in groups.get('contested', [])]
+    value = {'decisions': [item for group in groups.values() for item in group],
+             'contradictions': [{'resolution': None, 'decisions': contested}] if contested else [],
+             'questions': []}
+    return decisions_policy.draft(value, body, heading, sources)
 
 
 class EntryRules(unittest.TestCase):
@@ -95,65 +116,33 @@ class EntryRules(unittest.TestCase):
                 (None, None, {'language_review_passes': 4}, 'options.language_review_passes'),
                 ({'repository': 'github.com/o/r', 'instructions': 'x'}, None, None, 'request.pr')):
             with self.subTest(path=path):
-                rejected = decisions.preflight(request=request or {'pr': PR, 'instructions': 'x'},
+                rejected = decisions.installed(request=request or {'pr': PR, 'instructions': 'x'},
                     configuration=None, deployment={}, repository='/unit/repository', transport=object(),
                     invocation=invocation, options=options)
                 self.assertEqual((rejected['preflight'], rejected['error']['path']), ('rejected', path), rejected)
         self.assertEqual(decisions.PRESET, {'tasks': ['reconcile-decisions', {'stage': 'publication'}],
                                           'finalizers': [], 'reviewers': []})
 
-    def test_behavior_replacement_suppresses_the_reconciliation_prompt(self):
-        default = decisions.effective(admitted())
-        self.assertEqual(default['role_prompt'], decisions.ROLE_PROMPT)
-        replacement = {'id': 'r', 'slot': 'behavior_replacement', 'target': decisions.ADAPTER,
-                       'text': 'List decisions only.', 'applicable': True}
-        reconciliation = {'id': 'c', 'slot': 'reconciliation', 'target': decisions.ADAPTER,
-                          'text': 'Reconcile every source.', 'applicable': True}
-        governed = decisions.effective(admitted(prompts=[replacement, reconciliation]))
-        self.assertEqual((governed['role_prompt'], governed['reconciliation_prompt'], governed['reconciliation_source']),
-                         ('List decisions only.', None, None))
-        self.assertEqual(decisions.effective(admitted(prompts=[reconciliation]))['reconciliation_source'], 'prompt:c')
-        with self.assertRaisesRegex(admission.AdmissionError, 'at most one'):
-            decisions.effective(admitted(prompts=[replacement, {**replacement, 'id': 'other'}]))
 
-    def test_plans_without_the_adapter_are_rejected(self):
-        value = admitted(); value['snapshot']['plan'] = {'tasks': [{'adapter': 'address-feedback'}]}
-        outcome = decisions.reconcile(value, capture={}, ledger=None, transport=object())
-        self.assertEqual((outcome['status'], outcome['error']['path']), ('rejected', 'plan.tasks'))
-        task = {'id': 'decision-task', 'adapter': decisions.ADAPTER}
-        value['snapshot']['plan']['tasks'] = [task]
-        self.assertEqual(decisions._task(value), task)
-        value['snapshot']['plan']['tasks'].append({**task, 'id': 'duplicate'})
-        with self.assertRaises(admission.AdmissionError):
-            decisions._task(value)
 
-    def test_publication_plan_exposes_only_effective_edit_authority(self):
-        value = admitted()
-        plan = decisions.publication_plan(value)
-        self.assertEqual(plan['authorizations'], {'edit_pr': GRANT})
-        self.assertEqual(plan['options'], {'permissions': {'edit_pr': True}})
-        value['snapshot']['permissions']['edit_pr']['effective'] = False
-        plan = decisions.publication_plan(value)
-        self.assertEqual(plan['authorizations'], {})
-        self.assertEqual(plan['options'], {'permissions': {'edit_pr': False}})
 
 
 class SourceRules(unittest.TestCase):
     def test_authority_uses_immutable_host_identity_and_never_promotes_bots(self):
         accounts = {('github.com', 21)}
-        self.assertEqual(decisions._authority(ALICE, 'NONE', accounts, 'github.com'), 'user')
-        self.assertEqual(decisions._authority({**ALICE, 'login': 'renamed'}, 'NONE', accounts, 'github.com'), 'user')
-        self.assertEqual(decisions._authority(ALICE, 'NONE', accounts, 'other.host'), 'participant')
-        self.assertEqual(decisions._authority({**ALICE, 'id': '21'}, 'NONE', accounts, 'github.com'), 'participant')
-        self.assertEqual(decisions._authority({**ALICE, 'type': 'Bot'}, 'OWNER', accounts, 'github.com'), 'bot')
-        self.assertEqual(decisions._authority(BOB, 'MEMBER', accounts, 'github.com'), 'maintainer')
+        self.assertEqual(decisions_policy._authority(ALICE, 'NONE', accounts, 'github.com'), 'user')
+        self.assertEqual(decisions_policy._authority({**ALICE, 'login': 'renamed'}, 'NONE', accounts, 'github.com'), 'user')
+        self.assertEqual(decisions_policy._authority(ALICE, 'NONE', accounts, 'other.host'), 'participant')
+        self.assertEqual(decisions_policy._authority({**ALICE, 'id': '21'}, 'NONE', accounts, 'github.com'), 'participant')
+        self.assertEqual(decisions_policy._authority({**ALICE, 'type': 'Bot'}, 'OWNER', accounts, 'github.com'), 'bot')
+        self.assertEqual(decisions_policy._authority(BOB, 'MEMBER', accounts, 'github.com'), 'maintainer')
 
     def test_comment_edited_after_the_request_outranks_it(self):
         value = admitted('Store run state in SQLite.'); discussion = capture()
-        original, _ = decisions.collect(value, discussion)
-        baseline = {item['id']: decisions.fingerprint(item) for item in original if item['kind'] != 'instruction'}
+        original, _ = collect(value, discussion)
+        baseline = {item['id']: decisions_policy.fingerprint(item) for item in original if item['kind'] != 'instruction'}
         discussion['comments'][0]['body'] = 'Do not use SQLite; use a JSON file.'
-        sources, _ = decisions.collect(value, discussion, baseline=baseline)
+        sources, _ = collect(value, discussion, baseline=baseline)
         order = [item['id'] for item in sources]
         self.assertLess(order.index('comment:102'), order.index('instruction:request'))
         self.assertLess(order.index('instruction:request'), order.index('comment:101'))
@@ -162,7 +151,7 @@ class SourceRules(unittest.TestCase):
         conflict = contradiction('storage', ['state-sqlite', 'state-json'], ['instruction:request', 'comment:101'])
         stale = {**conflict, 'resolution': {'direction': 'SQLite.', 'decision': 'state-sqlite',
                                           'sources': ['instruction:request']}}
-        with self.assertRaisesRegex(admission.AdmissionError, 'at least as recent'):
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'at least as recent'):
             check(result(sqlite, json_file, contradictions=[stale]), sources=sources)
         current = {**conflict, 'resolution': {'direction': 'JSON.', 'decision': 'state-json', 'sources': ['comment:101']}}
         self.assertEqual(check(result(sqlite, json_file, contradictions=[current]), sources=sources)
@@ -170,10 +159,10 @@ class SourceRules(unittest.TestCase):
 
     def test_later_user_comment_outranks_the_request(self):
         value = admitted('Store run state in SQLite.'); discussion = capture()
-        original, _ = decisions.collect(value, discussion)
-        baseline = {item['id']: decisions.fingerprint(item) for item in original if item['kind'] != 'instruction'}
+        original, _ = collect(value, discussion)
+        baseline = {item['id']: decisions_policy.fingerprint(item) for item in original if item['kind'] != 'instruction'}
         discussion['comments'].append(comment(106, ALICE, 'Do not use SQLite; use a JSON file.', 6))
-        sources, _ = decisions.collect(value, discussion, baseline=baseline)
+        sources, _ = collect(value, discussion, baseline=baseline)
         order = [item['id'] for item in sources]
         self.assertLess(order.index('comment:105'), order.index('instruction:request'))
         self.assertLess(order.index('instruction:request'), order.index('comment:106'))
@@ -181,7 +170,7 @@ class SourceRules(unittest.TestCase):
         conflict = contradiction('storage', ['state-sqlite', 'state-json'], ['instruction:request', 'comment:106'])
         stale = {**conflict, 'resolution': {'direction': 'SQLite.', 'decision': 'state-sqlite',
                                           'sources': ['instruction:request']}}
-        with self.assertRaisesRegex(admission.AdmissionError, 'at least as recent'):
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'at least as recent'):
             check(result(sqlite, json_file, contradictions=[stale]), sources=sources)
         current = {**conflict, 'resolution': {'direction': 'JSON.', 'decision': 'state-json', 'sources': ['comment:106']}}
         self.assertEqual(check(result(sqlite, json_file, contradictions=[current]), sources=sources)
@@ -206,24 +195,24 @@ class ResultRules(unittest.TestCase):
             'continues after unchanged pass': result(API, language={'passes': 2, 'changed': [False, False], 'ambiguities': []}),
             'unknown contradiction decision': result(API, contradictions=[CONFLICT])}
         for name, output in cases.items():
-            with self.subTest(name=name), self.assertRaises(admission.AdmissionError):
+            with self.subTest(name=name), self.assertRaises(decisions_policy.DecisionError):
                 check(output)
 
     def test_current_instruction_governs_and_excluded_agreements_stay_excluded(self):
         value = admitted('Do not use SQLite for run state; use a JSON file.')
-        sources, _ = decisions.collect(value, capture())
+        sources, _ = collect(value, capture())
         conflict = contradiction('storage', ['state-store', 'state-json'], ['comment:102', 'instruction:request'])
         json_file = decision('state-json', ['instruction:request'])
         backwards = {**conflict, 'resolution': {'direction': 'SQLite.', 'decision': 'state-store', 'sources': ['comment:102']}}
-        with self.assertRaises(admission.AdmissionError):
+        with self.assertRaises(decisions_policy.DecisionError):
             check(result(STORE, json_file, contradictions=[backwards]), sources=sources)
         forward = {**conflict, 'resolution': {'direction': 'JSON.', 'decision': 'state-json', 'sources': ['instruction:request']}}
         excluded = {**STORE, 'status': 'excluded', 'sources': ['comment:102', 'instruction:request']}
         first = check(result(API, excluded, json_file, contradictions=[forward]), sources=sources)
         retained = {'decisions': [API, json_file], 'contradictions': []}
         discussion = capture(); discussion['comments'].append(comment(106, BOB, 'Use SQLite after all.', 6, 'MEMBER'))
-        later, _ = decisions.collect(value, discussion)
-        with self.assertRaisesRegex(admission.AdmissionError, 'restored only by a later user source'):
+        later, _ = collect(value, discussion)
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'restored only by a later user source'):
             check(result({**STORE, 'sources': ['comment:102', 'comment:106']}), sources=later,
                   retained=retained, previous=first, changed={'comment:106'})
         noted = decision('sqlite-again', ['comment:106'], status='proposal')
@@ -234,17 +223,17 @@ class ResultRules(unittest.TestCase):
     def test_unchanged_request_and_unrelated_comment_cannot_revive_an_exclusion(self):
         value = admitted('Store run state in SQLite.'); discussion = capture()
         discussion['comments'].append(comment(106, ALICE, 'Drop SQLite entirely.', 6))
-        sources, _ = decisions.collect(value, discussion)
+        sources, _ = collect(value, discussion)
         sqlite = decision('state-sqlite', ['instruction:request'])
         excluded = {**sqlite, 'status': 'excluded', 'sources': ['comment:106']}
         previous = check(result(excluded), sources=sources)
         discussion['comments'].append(comment(107, CAROL, 'Any update?', 7))
-        sources, _ = decisions.collect(value, discussion)
-        with self.assertRaisesRegex(admission.AdmissionError, 'restored only by a later user source'):
+        sources, _ = collect(value, discussion)
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'restored only by a later user source'):
             check(result({**sqlite, 'sources': ['instruction:request', 'comment:107']}), sources=sources,
                   previous=previous, changed={'comment:107'})
         discussion['comments'].append(comment(108, ALICE, 'Actually, go back to SQLite.', 8))
-        sources, _ = decisions.collect(value, discussion)
+        sources, _ = collect(value, discussion)
         restored = check(result({**sqlite, 'sources': ['comment:108']}), sources=sources,
                          previous=previous, changed={'comment:108'})
         self.assertEqual(restored['decisions'][0]['status'], 'settled')
@@ -253,16 +242,16 @@ class ResultRules(unittest.TestCase):
         retained = {'decisions': [API], 'contradictions': []}
         merged = check(result(STORE), retained=retained, subjects={'decisions': ['state-store'], 'contradictions': []})
         self.assertEqual(merged['decisions'], [API, STORE])
-        with self.assertRaisesRegex(admission.AdmissionError, 'affected decisions'):
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'affected decisions'):
             check(result(), retained=retained, subjects={'decisions': ['state-store'], 'contradictions': []})
-        with self.assertRaisesRegex(admission.AdmissionError, 'unaffected decision changed'):
+        with self.assertRaisesRegex(decisions_policy.DecisionError, 'unaffected decision changed'):
             check(result({**API, 'text': 'Changed without source evidence.'}), retained=retained, changed={'comment:102'})
         self.assertEqual(retained['decisions'], [API])
 
 
 class DraftRules(unittest.TestCase):
     def sources(self):
-        return decisions.collect(admitted(), capture())[0]
+        return collect(admitted(), capture())[0]
 
     def test_bounded_section_replaces_superseded_entries_and_keeps_surrounding_body(self):
         body = ('Intro.\n\n## Decisions\n\n- Use tabs in YAML.\n'
@@ -270,7 +259,7 @@ class DraftRules(unittest.TestCase):
                 '- Keep the v1 API. <!-- cf-workflows:decision api-compat -->\n\n## Testing\n\nRan tests.')
         store = {**STORE, 'supersedes': ['storage-old']}
         private = decision('naming', ['instruction:request'], text='Name the table runs.')
-        draft = decisions.draft(report(API, store, private), body, 'Decisions', self.sources())
+        draft = compose_draft(report(API, store, private), body, 'Decisions', self.sources())
         self.assertEqual(draft['withheld'], ['naming']); self.assertEqual(draft['removed'], ['storage-old'])
         self.assertEqual(draft['body'], 'Intro.\n\n## Decisions\n\n- Use tabs in YAML.\n'
             f'- Keep the v1 API stable. ([comment]({PR}#issuecomment-101)) <!-- cf-workflows:decision api-compat -->\n'
@@ -281,20 +270,20 @@ class DraftRules(unittest.TestCase):
         body = ('Adds storage.\r\n\r\n## Decisions\r\n\r\n'
                 '- Use Redis for run state. <!-- cf-workflows:decision redis -->\r\n\r\n## Testing\r\n\r\nRan tests.\r\n')
         discussion = capture(); discussion['metadata']['body'] = body
-        sources, published = decisions.collect(admitted(), discussion)
+        sources, published = collect(admitted(), discussion)
         [outside] = [item for item in sources if item['id'] == 'pr-body']
         self.assertEqual(outside['text'], 'Adds storage.\n\n## Testing\n\nRan tests.')
         self.assertTrue(published['present']); self.assertEqual(published['entries'][1]['decision'], 'redis')
-        draft = decisions.draft(report(API), body, 'Decisions', sources)
+        draft = compose_draft(report(API), body, 'Decisions', sources)
         self.assertEqual(draft['body'], 'Adds storage.\r\n\r\n## Decisions\r\n\r\n'
             '- Use Redis for run state. <!-- cf-workflows:decision redis -->\r\n'
             f'- Keep the v1 API stable. ([comment]({PR}#issuecomment-101)) <!-- cf-workflows:decision api-compat -->'
             '\r\n\r\n## Testing\r\n\r\nRan tests.\r\n')
 
     def test_paused_decisions_leave_the_published_section(self):
-        before = decisions.draft(report(API), 'Intro.\n', 'Decisions', self.sources())['body']
+        before = compose_draft(report(API), 'Intro.\n', 'Decisions', self.sources())['body']
         paused = {**API, 'status': 'paused', 'revisit': 'At 2.0 planning.'}
-        draft = decisions.draft(report(paused=[paused]), before, 'Decisions', self.sources())
+        draft = compose_draft(report(paused=[paused]), before, 'Decisions', self.sources())
         self.assertEqual(draft['removed'], ['api-compat'])
         self.assertNotIn('decision api-compat', draft['body'])
         self.assertTrue(draft['body'].startswith('Intro.\n'))
@@ -302,7 +291,7 @@ class DraftRules(unittest.TestCase):
     def test_public_sources_without_authority_do_not_publish_private_decisions(self):
         sources = self.sources()
         windows = decision('no-windows', ['instruction:request', 'comment:103'], text='Windows is not supported.')
-        draft = decisions.draft(report(windows, API), 'Intro.\n', 'Decisions', sources)
+        draft = compose_draft(report(windows, API), 'Intro.\n', 'Decisions', sources)
         self.assertEqual(draft['withheld'], ['no-windows'])
         self.assertNotIn('Windows', draft['body'])
         self.assertIn('decision api-compat', draft['body'])
@@ -310,10 +299,10 @@ class DraftRules(unittest.TestCase):
     def test_decisions_settled_by_a_linked_issue_publish_with_their_links(self):
         issue = {'number': 3, 'url': 'https://github.com/o/r/issues/3', 'body': 'Run state must survive restarts.',
                  'user': ALICE, 'author_association': 'OWNER', 'created_at': '2025-12-01T00:00:00Z', 'comments': []}
-        sources, _ = decisions.collect(admitted(), capture(), issues=[issue])
+        sources, _ = collect(admitted(), capture(), issues=[issue])
         durable = decision('durable-state', ['issue:3'], text='Run state survives restarts.')
         self.assertEqual(check(result(durable), sources=sources)['decisions'], [durable])
-        draft = decisions.draft(report(durable), 'Intro.\n', 'Decisions', sources)
+        draft = compose_draft(report(durable), 'Intro.\n', 'Decisions', sources)
         self.assertEqual(draft['withheld'], [])
         self.assertIn('- Run state survives restarts. ([issue](https://github.com/o/r/issues/3)) '
                       '<!-- cf-workflows:decision durable-state -->', draft['body'])
@@ -322,9 +311,6 @@ class DraftRules(unittest.TestCase):
         entry = '- Keep the v1 API. <!-- cf-workflows:decision api-compat -->'
         body = f'Intro.\n\n## Decisions\n\n{entry}\n'
         sources = self.sources(); checked = check(result(API, STORE, DROP, contradictions=[CONFLICT]), sources=sources)
-        classified = decisions._report({'value': checked, 'result_ref': 'result-1', 'claim': 'claim-1'},
-            sources=sources, session=False, refreshed=[])
-        self.assertEqual([item['id'] for item in classified['decisions']['contested']], ['api-compat', 'api-drop'])
-        draft = decisions.draft(classified, body, 'Decisions', sources)
+        draft = decisions_policy.draft(checked, body, 'Decisions', sources)
         self.assertIn(entry, draft['body']); self.assertIn('decision state-store', draft['body'])
         self.assertNotIn('decision api-drop', draft['body']); self.assertEqual(draft['kept'], ['api-compat'])

@@ -37,10 +37,10 @@ class PolicyFixture(Fixture):
                 # The PR entry has no policy option: its existing configured
                 # cleanup prompt goes through the same original semantic chain.
                 configuration = self.configuration(name, policy)
-        call = library.installed if installed else library.preflight
+        call = library.installed
         return call(name, request=self.request, configuration=configuration, deployment=self.host.deployment,
                     repository=self.root, transport=self.transport, invocation=invocation, options=options,
-                    install=self.host.clean, **({'home': self.host.home} if installed else {}), **extra)
+                    install=self.host.clean, home=self.host.home, **extra)
 
     def configuration(self, name, policy):
         scope = {'id': 'me', 'selector': {'kind': 'personal', 'id': 'me'}, 'options': {},

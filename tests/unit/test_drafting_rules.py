@@ -4,6 +4,9 @@ Collection, persistence and publication wiring remain in test_drafting. These
 cases invoke the same production validators directly and forbid I/O while they
 run, so a field permutation cannot silently grow a workflow fixture again.
 """
+import dk_pr_fix as _policy_helpers
+from prfix import decisions as decisions_policy
+from prfix import drafting as drafting_policy
 from pathlib import Path
 import time
 import unittest
@@ -110,7 +113,7 @@ class EntryRules(RuleCase):
 
 class DescriptionRules(RuleCase):
     def check(self, result, supplied=None, **options):
-        return drafting.check_result('dk-pr-description', result, evidence() if supplied is None else supplied,
+        return drafting_policy.check_result('dk-pr-description', result, evidence() if supplied is None else supplied,
                                      governing('dk-pr-description', **options))
 
     def test_fabricated_references_links_and_attribution_reject(self):
@@ -132,26 +135,26 @@ class DescriptionRules(RuleCase):
             'closing an issue URL': 'Fixes https://github.com/o/r/issues/3.',
         }
         for name, sentence in cases.items():
-            with self.subTest(name), self.assertRaises(drafting.Blocked) as caught:
+            with self.subTest(name), self.assertRaises(drafting_policy.Blocked) as caught:
                 self.check(output(body=DESCRIPTION_BODY + '\n' + sentence + '\n'), supplied)
             self.assertEqual(caught.exception.path, 'body')
         pinned = DESCRIPTION_BODY + ('\nFixes #3 and GH-3. See o/r#12, https://github.com/o/r/issues/3 and '
                                      f'https://github.com/o/r/blob/{HEAD}/src/upload.py#L2.\n')
         self.assertEqual(self.check(output(body=pinned), supplied)['draft']['body'], pinned)
-        with self.assertRaises(admission.AdmissionError):
+        with self.assertRaises(drafting_policy.Blocked):
             self.check(output(claims=[{'text': 'Benchmarks improved.', 'sources': ['benchmark']}]), supplied)
 
     def test_long_padded_heading_lines_parse_in_linear_time(self):
         started = time.monotonic()
-        self.assertEqual(drafting.headings('## Summary ##\n# a' + ' \t' * 5000 + 'x\n### C# ###  '),
+        self.assertEqual(drafting_policy.headings('## Summary ##\n# a' + ' \t' * 5000 + 'x\n### C# ###  '),
                          ['Summary', 'a' + ' \t' * 5000 + 'x', 'C#'])
         self.assertLess(time.monotonic() - started, 1)
 
     def test_huge_digit_runs_in_evidence_are_not_references(self):
         # collect and check_result use this same bounded parser. No checkout or
         # Git history is involved in checking a numeric-reference permutation.
-        self.assertEqual(drafting._REF.findall('See #' + '1' * 5000), [])
-        self.assertEqual(drafting._REF.findall('See #3, GH-12 and #' + '1' * 16), ['3', '12', '1' * 16])
+        self.assertEqual(drafting_policy._REF.findall('See #' + '1' * 5000), [])
+        self.assertEqual(drafting_policy._REF.findall('See #3, GH-12 and #' + '1' * 16), ['3', '12', '1' * 16])
 
     def test_the_author_s_existing_sections_are_not_fabrication(self):
         supplied = evidence(current={'title': 'WIP', 'body': 'Context.\n\n## Testing\n\nRan the uploader by hand.\n'})
@@ -160,17 +163,17 @@ class DescriptionRules(RuleCase):
 
     def test_disabled_fields_quoted_wording_and_decisions_are_preserved(self):
         decided = 'Context.\n\n## Decisions\n\n- Keep three attempts. <!-- cf-workflows:decision attempts -->\n'
-        _, section, _ = decisions.split_section(decided, 'Decisions')
+        _, section, _ = decisions_policy.split_section(decided, 'Decisions')
         supplied = evidence(current={'title': 'WIP', 'body': decided},
                             decisions={'heading': 'Decisions', 'section': section},
                             constraints=['three attempts at most'])
         body = DESCRIPTION_BODY.replace('up to three times', 'three attempts at most')
-        with self.assertRaisesRegex(admission.AdmissionError, 'current title'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'current title'):
             self.check(output(body=body), supplied, update_title=False)
-        with self.assertRaisesRegex(admission.AdmissionError, 'Decisions'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'Decisions'):
             self.check(output(None, body), supplied, update_title=False)
         kept = body + '\n## Decisions\n\n- Keep three attempts. <!-- cf-workflows:decision attempts -->\n'
-        with self.assertRaisesRegex(admission.AdmissionError, 'exact requested wording'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'exact requested wording'):
             self.check(output(None, kept.replace('three attempts at most', 'at most three attempts')),
                        supplied, update_title=False)
         accepted = self.check(output(None, kept), supplied, update_title=False)
@@ -183,7 +186,7 @@ class DescriptionRules(RuleCase):
         template = '.github/pull_request_template.md'
         supplied = evidence(templates=[{'path': template, 'headings': ['Summary', 'Testing']}])
         body = '## Summary\n\nRetry uploads.\n\n## Testing\n\nAll tests pass.\n'
-        with self.assertRaisesRegex(drafting.Blocked, 'validation'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'validation'):
             self.check(output(body=body, template=template), supplied)
         omitted = output(body='## Summary\n\nRetry uploads.\n', template=template,
                          omitted=[{'section': 'Testing', 'reason': 'No validation evidence was supplied.'}])
@@ -192,15 +195,15 @@ class DescriptionRules(RuleCase):
         cited = output(body=body, template=template,
                        claims=[{'text': 'Unit tests pass.', 'sources': ['validation:unit']}])
         self.assertEqual(self.check(cited, supplied)['draft']['body'], body)
-        with self.assertRaisesRegex(admission.AdmissionError, 'missing'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'missing'):
             self.check(output(body='Retry uploads.\n', template=template), supplied)
-        with self.assertRaisesRegex(admission.AdmissionError, 'governing order'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'governing order'):
             self.check(output(body='## Testing\n\n## Summary\n', template=template, claims=cited['claims']), supplied)
 
 
 class CommitMessageRules(RuleCase):
     def check(self, result, supplied=None):
-        return drafting.check_result('dk-commit-message', result,
+        return drafting_policy.check_result('dk-commit-message', result,
                                      evidence('dk-commit-message') if supplied is None else supplied,
                                      governing('dk-commit-message'))
 
@@ -216,7 +219,7 @@ class CommitMessageRules(RuleCase):
             'unknown issue': message('Retry uploads\n\nRefs #12.\n'),
         }
         for name, result in cases.items():
-            with self.subTest(name), self.assertRaises((admission.AdmissionError, drafting.Blocked)):
+            with self.subTest(name), self.assertRaises((drafting_policy.Blocked, drafting_policy.Blocked)):
                 self.check(result)
         signed = message('Retry uploads\n\nSigned-off-by: Ada Lovelace <ada@example.invalid>\n')
         self.assertEqual(self.check(signed)['draft']['message'], signed['message'].strip('\n'))
@@ -231,13 +234,13 @@ class CommitMessageRules(RuleCase):
         self.assertEqual(self.check(tested, supplied)['draft']['message'], tested['message'].strip('\n'))
         # Merely supplying the fact without citing it grants no validation claim.
         tested['claims'][0]['sources'] = ['diff:staged']
-        with self.assertRaisesRegex(drafting.Blocked, 'validation'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'validation'):
             self.check(tested, supplied)
 
     def test_a_conventional_test_subject_is_not_a_validation_section(self):
         conventional = message('test: cover upload retries\n\nUploads retry up to three times before failing.\n')
         self.assertEqual(self.check(conventional)['draft']['message'], conventional['message'].strip('\n'))
-        with self.assertRaisesRegex(drafting.Blocked, 'validation'):
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'validation'):
             self.check(message('test: cover upload retries\n\nTested: make test passes.\n'))
 
 
@@ -250,57 +253,10 @@ class IssueRules(RuleCase):
         result = output(body=steps, template=template,
                         claims=[{'text': 'Uploads fail.', 'sources': ['fact:outage']}])
         checked = governing('dk-issue')
-        with self.assertRaisesRegex(drafting.Blocked, 'reproduction'):
-            drafting.check_result('dk-issue', result, supplied, checked)
-        with self.assertRaisesRegex(admission.AdmissionError, 'repository templates'):
-            drafting.check_result('dk-issue', output(body=ISSUE_BODY, claims=result['claims']), supplied, checked)
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'reproduction'):
+            drafting_policy.check_result('dk-issue', result, supplied, checked)
+        with self.assertRaisesRegex(drafting_policy.Blocked, 'repository templates'):
+            drafting_policy.check_result('dk-issue', output(body=ISSUE_BODY, claims=result['claims']), supplied, checked)
         supplied['sources'].append({'id': 'reproduction:steps', 'kind': 'reproduction', 'text': 'Drop the network.'})
         result['claims'] = [{'text': 'Disabling the network reproduces it.', 'sources': ['reproduction:steps']}]
-        self.assertEqual(drafting.check_result('dk-issue', result, supplied, checked)['draft']['body'], steps)
-
-
-class IssuePublicationRules(RuleCase):
-    def publisher(self, *, permissions=('create_issue', 'edit_issue'), provider=None):
-        grant = {'request_id': 'user-1', 'instruction': 'Publish it.', 'source': 'chat:1'}
-        plan = {'logical_run': 'issues', 'pr': None,
-                'repository': {'host': 'github.com', 'owner': 'o', 'name': 'r'},
-                'authorizations': {action: grant for action in ('create_issue', 'edit_issue')},
-                'options': {'permissions': {action: True for action in permissions}}}
-        closed = Mock(side_effect=AssertionError('field rules must not read a ledger or write remotely'))
-        return Publication(closed, closed if provider is None else provider, Path('/unit/repository'), plan,
-                           source_validator=lambda source: source == 'accepted:x')
-
-    def test_payloads_permissions_and_repository_plans_are_bounded(self):
-        publisher = self.publisher()
-        payload = {'title': 'Uploads fail', 'body': 'Text.', 'labels': [], 'assignees': []}
-        for kind, bad, reason in (
-                ('create_issue', {**payload, 'extra': 1}, 'exactly'),
-                ('create_issue', {**payload, 'title': 'Two\nlines'}, 'one bounded line'),
-                ('create_issue', {**payload, 'assignees': ['not a login']}, 'assignee'),
-                ('create_issue', {**payload, 'labels': ['bug', 'bug']}, 'distinct'),
-                ('edit_issue', payload, 'number')):
-            with self.subTest(reason=reason), self.assertRaisesRegex(PublicationError, reason):
-                publisher._payload(kind, bad)
-        accepted = publisher._payload('create_issue', payload)
-        self.assertEqual(accepted, payload)
-        self.assertIsNot(accepted, payload)
-        self.assertIsNot(accepted['labels'], payload['labels'])
-        proposal = {'kind': 'create_issue', 'payload': payload, 'sources': ['accepted:x'], 'head': 'a' * 40}
-        with self.assertRaisesRegex(PublicationError, 'not a PR head'):
-            publisher.prepare(proposal)
-        with self.assertRaisesRegex(PublicationError, 'authorization required'):
-            publisher._authorization('edit_pr')
-        with self.assertRaisesRegex(PublicationError, 'permission forbids'):
-            self.publisher(permissions=())._permission('create_issue')
-        self.assertEqual(publisher._authorization('create_issue')['source'], 'chat:1')
-        self.assertIsNone(publisher._permission('create_issue'))
-
-    def test_requested_metadata_is_checked_at_the_provider_read_port(self):
-        provider = Mock(spec=['pages'])
-        provider.pages.return_value = [{'name': 'bug'}]
-        publisher = self.publisher(provider=provider)
-        with self.assertRaisesRegex(PublicationError, 'labels unavailable'):
-            publisher._issue_metadata({'labels': ['missing']}, PublicationError)
-        self.assertIsNone(publisher._issue_metadata({'labels': ['bug']}, PublicationError))
-        self.assertEqual(provider.pages.call_count, 2)
-        provider.pages.assert_called_with('repos/o/r/labels?per_page=100')
+        self.assertEqual(drafting_policy.check_result('dk-issue', result, supplied, checked)['draft']['body'], steps)

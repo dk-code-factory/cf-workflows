@@ -474,21 +474,15 @@ class InstalledRecovery(unittest.TestCase):
         self.assertFalse(list(self.home.glob('.cf-workflows-restore-*')))
         self.assertEqual(self.engine.calls, before)
 
-    def test_v2_library_backups_remain_readable_but_cannot_admit_installed_state(self):
+    def test_old_backup_formats_refuse_before_restoring_any_state(self):
         manifest = self.save()
-        manifest['format'] = recovery.PREVIOUS_FORMAT
-        del manifest['directories']
-        (self.backup / 'manifest.json').write_text(json.dumps(manifest))
-        self.assertEqual(recovery.verify(self.backup)['format'], recovery.PREVIOUS_FORMAT)
-        recovery.restore(self.backup, self.base / 'old-format-target')
-        shutil.rmtree(self.backup)
-        self.send('one')
-        manifest = self.save()
-        manifest['format'] = recovery.PREVIOUS_FORMAT
-        del manifest['directories']
-        (self.backup / 'manifest.json').write_text(json.dumps(manifest))
-        with self.assertRaisesRegex(recovery.RecoveryError, 'older backup format'):
-            recovery.verify(self.backup)
+        target = self.base / 'old-format-target'
+        for format_ in ('cf-workflows-state-backup-v1', 'cf-workflows-state-backup-v2'):
+            manifest['format'] = format_
+            (self.backup / 'manifest.json').write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(recovery.RecoveryError, 'state backup'):
+                recovery.restore(self.backup, target)
+            self.assertFalse(target.exists())
 
     def test_archive_tampering_refuses_before_any_restore_publication(self):
         self.send('one')
