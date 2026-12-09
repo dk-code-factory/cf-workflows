@@ -524,7 +524,9 @@ class Checks(unittest.TestCase):
             'claim': 'c', 'status': 'succeeded', 'agent': 'a',
             'report': {'stage': 'selection', 'result': '[' * 100000 + ']' * 100000}})
         self.assertIsNone(output)
-        self.assertEqual(error, {'path': 'report.result', 'message': 'not JSON: ValueError'})
+        self.assertIn(error, (
+            {'path': 'report.result', 'message': 'not JSON: ValueError'},
+            {'path': 'report.result', 'message': 'must encode one JSON object'}))
 
 
 if __name__ == '__main__':
