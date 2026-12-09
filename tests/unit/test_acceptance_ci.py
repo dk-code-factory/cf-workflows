@@ -16,16 +16,18 @@ ROOT = Path(__file__).resolve().parents[2]
 class AcceptanceCI(unittest.TestCase):
     def setUp(self):
         self.ci = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
-        self.job = self.ci['jobs']['acceptance']
+        self.job = self.ci['jobs']['unit']
         self.steps = {step.get('name'): step for step in self.job['steps']}
 
     def test_static_validation_precedes_exact_catalog_planning(self):
-        self.assertEqual(self.job['needs'], 'unit')
+        self.assertNotIn('acceptance', self.ci['jobs'])
         names = [step.get('name') for step in self.job['steps']]
         self.assertLess(names.index('Package check'), names.index('Verify acceptance from the complete unit suite'))
-        self.assertLess(names.index('Download unit test outcomes'), names.index('Verify acceptance from the complete unit suite'))
-        self.assertEqual(self.steps['Download unit test outcomes']['with'], {
-            'name': 'unit-py-3.11', 'path': '${{ runner.temp }}/unit-results'})
+        self.assertLess(names.index('Unit tests'), names.index('Verify acceptance from the complete unit suite'))
+        self.assertFalse(any(step.get('uses', '').startswith('actions/download-artifact@')
+                             for step in self.job['steps']))
+        for name in ('Package check', 'Verify acceptance from the complete unit suite'):
+            self.assertEqual(self.steps[name]['if'], "matrix.python == '3.11'")
 
     def test_production_and_consumption_share_one_explicit_shell_environment(self):
         step = self.steps['Verify acceptance from the complete unit suite']
@@ -38,7 +40,8 @@ class AcceptanceCI(unittest.TestCase):
 
     def test_only_whitelisted_outcomes_are_uploaded_even_after_failure(self):
         retain = self.steps['Retain acceptance outcomes']
-        self.assertIn(retain['if'], ('always()', '${{ always() }}'))
+        self.assertEqual(retain['if'],
+            "${{ always() && matrix.python == '3.11' && steps.acceptance.outcome != 'skipped' }}")
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
         self.assertEqual(retain['with'], {'name': 'acceptance-test-results-py-3.11',
             'path': '${{ runner.temp }}/acceptance-results.json', 'if-no-files-found': 'error'})

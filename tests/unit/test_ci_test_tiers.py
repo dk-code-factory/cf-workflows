@@ -49,13 +49,13 @@ class CITestTiers(unittest.TestCase):
         self.assertIs(workflow('release.yml')['concurrency']['cancel-in-progress'], False)
 
     def test_opt_in_waits_for_all_ordinary_checks(self):
-        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'acceptance', 'baselines'))
-        self.assertEqual(self.jobs['acceptance']['needs'], 'unit')
+        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'baselines'))
+        self.assertNotIn('acceptance', self.jobs)
         commands = ' '.join(step.get('run', '') for step in self.jobs['unit']['steps'])
         self.assertIn('scripts/run_unit_tests.py', commands)
         self.assertNotIn('run_test_pieces', commands)
         self.assertNotIn('agent-workflow', commands)
-        acceptance = ' '.join(step.get('run', '') for step in self.jobs['acceptance']['steps'])
+        acceptance = commands
         self.assertIn('check_acceptance.py --run', acceptance)
         self.assertIn('--suite-reports', acceptance)
 
@@ -89,7 +89,7 @@ class CITestTiers(unittest.TestCase):
                             self.assertEqual(step['with']['check-latest'], "${{ matrix.python == '3.x' }}")
 
     def test_only_test_execution_jobs_install_test_dependencies(self):
-        for name in ('unit', 'acceptance', 'engine'):
+        for name in ('unit', 'engine'):
             self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')
                                 for step in self.jobs[name]['steps']))
         self.assertFalse(any('pip install' in step.get('run', '')
