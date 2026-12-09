@@ -1,11 +1,14 @@
 """Portable source/protocol controls; no engine/native execution is claimed."""
 import ast
+import base64
 import copy
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +17,51 @@ from cf_workflows import configuration, writes
 from tests import preferences_update_component as component
 from tests import test_installed_configuration_engine_runtime as changes
 from tests import test_installed_session_engine_runtime as session
+
+
+def _oracle_timeout_note(error, argv, options):
+    """Finite synthetic oracle evidence only; never a timeout recovery path."""
+    def preview(raw):
+        if raw is None:
+            return {'size': None, 'base64': None, 'truncated': False}
+        raw = raw if isinstance(raw, bytes) else raw.encode('utf-8', errors='backslashreplace')
+        return {'size': len(raw), 'base64': base64.b64encode(raw[:4096]).decode('ascii'),
+                'truncated': len(raw) > 4096}
+
+    def captured(path, maximum):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return {'state': 'missing'}, b''
+        except OSError as refused:
+            return {'state': 'refused', 'errno': refused.errno}, b''
+        with os.fdopen(fd, 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid():
+                return {'state': 'refused'}, b''
+            raw = stream.read(maximum + 1)
+        return {'state': 'regular', 'size': info.st_size,
+                'truncated': len(raw) > maximum or info.st_size > maximum}, raw[:maximum]
+
+    root = Path(options['cwd'])
+    try:
+        marker = root.joinpath('release-configuration').lstat()
+        marker_state = 'regular' if stat.S_ISREG(marker.st_mode) else 'other'
+    except FileNotFoundError:
+        marker_state = 'missing'
+    provider, raw = captured(root / 'configuration-provider.jsonl', 4096)
+    provider['base64'] = base64.b64encode(raw).decode('ascii')
+    bridge, raw = captured(Path(argv[1]), 65536)
+    bridge['sha256'] = hashlib.sha256(raw).hexdigest() if (
+        bridge['state'] == 'regular' and not bridge['truncated'] and len(raw) == bridge['size']) else None
+    request = options['input'].encode('utf-8')
+    note = json.dumps({'kind': 'node-oracle-timeout-v1', 'timeout': error.timeout,
+        'stdout': preview(error.stdout), 'stderr': preview(error.stderr),
+        'release_marker': marker_state, 'provider_record': provider, 'bridge': bridge,
+        'request_sha256': hashlib.sha256(request).hexdigest()}, sort_keys=True)
+    if len(note) > 24 * 1024:
+        raise ValueError('oracle diagnostic note bound exceeded')
+    return note
 
 
 @contextmanager
@@ -59,7 +107,24 @@ def scripted_local_artifacts():
 
 class PreferencesUpdateSource(unittest.TestCase):
     bridge = component.UPDATE_BRIDGE
-    invoke = changes.ConfigurationBridgeOracle.invoke
+
+    def invoke(self, *args, **kwargs):
+        original_run = subprocess.run
+        def observed(*arguments, **options):
+            try:
+                return original_run(*arguments, **options)
+            except subprocess.TimeoutExpired as error:
+                try:
+                    note = _oracle_timeout_note(error, arguments[0], options)
+                except Exception as unavailable:
+                    note = 'node-oracle-timeout diagnostic unavailable: ' + type(unavailable).__name__[:80]
+                try:
+                    error.add_note(note)
+                except Exception:
+                    pass  # Diagnostic collection must never replace the original timeout.
+                raise
+        with patch.object(subprocess, 'run', new=observed):
+            return changes.ConfigurationBridgeOracle.invoke(self, *args, **kwargs)
 
     @staticmethod
     def task():
@@ -203,6 +268,111 @@ class PreferencesUpdateSource(unittest.TestCase):
             'settle': 120, 'readiness': 30, 'command': 30, 'dispatch': 60,
             'plugin_build': 60, 'shutdown': 30})
         self.assertFalse(component.contract()['runtime_approved'])
+
+
+class OracleTimeoutDiagnostics(unittest.TestCase):
+    def test_success_returns_original_process_without_diagnostic_reads(self):
+        oracle = PreferencesUpdateSource('runTest')
+        process = subprocess.CompletedProcess(['synthetic'], 0, '{"type":"hello"}\n', '')
+        calls = []
+        def original(argv, **options):
+            calls.append((argv, options))
+            self.assertEqual(argv[0], changes.shutil.which('node'))
+            self.assertEqual(Path(argv[1]).read_text(), component.UPDATE_BRIDGE)
+            return process
+        with patch.object(subprocess, 'run', new=original), \
+                patch(__name__ + '._oracle_timeout_note', side_effect=AssertionError('no success diagnostics')):
+            returned, frames, records = oracle.invoke(oracle.task())
+        self.assertIs(returned, process)
+        self.assertEqual((frames, records), ([{'type': 'hello'}], []))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(set(calls[0][1]), {'input', 'cwd', 'capture_output', 'text', 'timeout'})
+        self.assertEqual((calls[0][1]['capture_output'], calls[0][1]['text'], calls[0][1]['timeout']), (True, True, 5))
+
+    def test_timeout_preserves_error_arguments_and_evidence_before_cleanup(self):
+        oracle = PreferencesUpdateSource('runTest')
+        calls = []
+        error = subprocess.TimeoutExpired(['original'], 5, output=b'raw stdout\x00', stderr=b'raw stderr\xff')
+        def original(argv, **options):
+            calls.append((argv, options, Path(argv[1]).read_bytes()))
+            Path(options['cwd'], 'configuration-provider.jsonl').write_bytes(b'raw provider\x00')
+            raise error
+        with patch.object(subprocess, 'run', new=original), self.assertRaises(subprocess.TimeoutExpired) as raised:
+            oracle.invoke(oracle.task())
+        self.assertIs(raised.exception, error)
+        self.assertEqual(len(calls), 1)
+        argv, options, bridge = calls[0]
+        self.assertEqual(argv[0], changes.shutil.which('node'))
+        self.assertEqual(Path(options['cwd']), Path(argv[1]).parent)
+        self.assertEqual(set(options), {'input', 'cwd', 'capture_output', 'text', 'timeout'})
+        self.assertEqual((options['capture_output'], options['text'], options['timeout']), (True, True, 5))
+        request = json.loads(options['input'])
+        self.assertEqual(request['prompt'], 'Exact fixture\n\nTask input (JSON):\n' +
+                         json.dumps({'assignment': oracle.task(), 'files': {}}))
+        self.assertEqual(Path(argv[1]).name, 'bridge.mjs')
+        self.assertFalse(Path(options['cwd']).exists())
+        note = json.loads(error.__notes__[-1])
+        self.assertEqual(note['release_marker'], 'regular')
+        for key, raw in (('stdout', error.stdout), ('stderr', error.stderr), ('provider_record', b'raw provider\x00')):
+            self.assertEqual(base64.b64decode(note[key]['base64']), raw)
+        self.assertEqual(note['bridge']['sha256'], hashlib.sha256(bridge).hexdigest())
+        self.assertEqual(note['request_sha256'], hashlib.sha256(options['input'].encode()).hexdigest())
+
+    def test_note_bounds_missing_or_foreign_record_and_collection_failure_preserve_timeout(self):
+        for mode in ('large', 'missing', 'empty', 'symlink', 'hardlink', 'collection-error'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as outside:
+                secret = Path(outside) / 'private'; secret.write_bytes(b'foreign-private-control')
+                error = subprocess.TimeoutExpired(['original'], 5, output=b'o' * 9000, stderr=b'e' * 10000)
+                if mode == 'empty':
+                    error = subprocess.TimeoutExpired(['original'], 5)
+                calls = []
+                def original(argv, **options):
+                    calls.append((argv, options))
+                    path = Path(options['cwd'], 'configuration-provider.jsonl')
+                    if mode == 'large':
+                        path.write_bytes(b'p' * 11000)
+                    elif mode == 'symlink':
+                        path.symlink_to(secret)
+                    elif mode == 'hardlink':
+                        path.hardlink_to(secret)
+                    raise error
+                collector = _oracle_timeout_note
+                def collect(*args):
+                    if mode == 'collection-error':
+                        raise OSError('controlled collection refusal')
+                    return collector(*args)
+                oracle = PreferencesUpdateSource('runTest')
+                with patch.object(subprocess, 'run', new=original), \
+                        patch(__name__ + '._oracle_timeout_note', new=collect), \
+                        self.assertRaises(subprocess.TimeoutExpired) as raised:
+                    oracle.invoke(oracle.task())
+                self.assertIs(raised.exception, error)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][1]['timeout'], 5)
+                text = error.__notes__[-1]
+                self.assertLessEqual(len(text), 24 * 1024)
+                self.assertNotIn('foreign-private-control', text)
+                if mode == 'collection-error':
+                    self.assertEqual(text, 'node-oracle-timeout diagnostic unavailable: OSError')
+                    continue
+                note = json.loads(text)
+                if mode == 'empty':
+                    for key in ('stdout', 'stderr'):
+                        self.assertEqual(note[key], {'size': None, 'base64': None, 'truncated': False})
+                    self.assertEqual(note['provider_record']['state'], 'missing')
+                    continue
+                for key, size in (('stdout', 9000), ('stderr', 10000)):
+                    self.assertEqual(note[key]['size'], size)
+                    self.assertTrue(note[key]['truncated'])
+                    self.assertEqual(len(base64.b64decode(note[key]['base64'])), 4096)
+                provider = note['provider_record']
+                if mode == 'large':
+                    self.assertEqual(provider['size'], 11000)
+                    self.assertTrue(provider['truncated'])
+                    self.assertEqual(len(base64.b64decode(provider['base64'])), 4096)
+                else:
+                    self.assertEqual(provider['state'], 'missing' if mode == 'missing' else 'refused')
+                    self.assertEqual(provider['base64'], '')
 
 
 class RecordedCommandReceipt(unittest.TestCase):

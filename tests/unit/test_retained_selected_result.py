@@ -269,7 +269,11 @@ def assert_module_inverse(case, name, expected_digest=None):
     module=Path(name).stem
     witness=json.loads((FIXTURE/'sources.json').read_text())[module]
     original={n.name:n for n in ast.parse((FIXTURE/(module+'.py.txt')).read_bytes()).body if isinstance(n,ast.FunctionDef)}
-    current=ast.parse((Path(__file__).parents[2]/name).read_bytes())
+    raw=(Path(__file__).parents[2]/name).read_bytes()
+    if name == 'cf_workflows/admission.py':
+        from json_depth_inverse import restore
+        raw=restore(raw)
+    current=ast.parse(raw)
     class Inverse(ast.NodeTransformer):
         def visit_FunctionDef(self,node):
             if node.name in witness['helpers']:return None

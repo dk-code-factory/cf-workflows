@@ -4,6 +4,7 @@ No controller, provider or authentic session terminal query is qualified here.
 """
 from collections import Counter
 import copy
+import errno
 import hashlib
 import json
 import os
@@ -50,6 +51,10 @@ def assert_descendant_exited(case, pid, started):
             state = status.read_text().rsplit(')', 1)[1].split()[0]
         except FileNotFoundError:
             return
+        except OSError as error:
+            if error.errno == errno.ESRCH:
+                return
+            raise
         if state == 'Z':
             return
         time.sleep(min(.005, max(0, 1.0 - (time.monotonic() - started))))
@@ -231,6 +236,8 @@ class PublicFixture(Fixture):
             self.assertEqual(query, {'operation': 'get_current_run'})
             if getattr(self, 'caller_end_ns', None) is not None:
                 self.assertLessEqual(deadline * 1_000_000_000, self.caller_end_ns)
+                if getattr(self, 'deadline_reads', None) is not None:
+                    self.deadline_reads.append((phase, deadline, self.caller_end_ns))
             return {**copy.deepcopy(self.current), 'phase': phase, 'original_action': original_action}
         if getattr(self, 'caller_end_ns', None) is not None:
             envelope['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
@@ -527,6 +534,79 @@ class PublicPartialRecovery(PublicFixture):
         with self.assertRaisesRegex(recovery.RecoveryError, 'restore'):
             recovery.backup(self.state, self.base / 'invalid-authority', install=self.install)
 
+    def test_uncertain_restore_journal_refuses_reused_original_directory_identities(self):
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        backup = self.base / 'reused-authority-backup'
+        recovery.backup(self.state, backup, install=self.install)
+        shutil.rmtree(self.state)
+        recovery.restore(backup, self.state, install=self.install)
+        with Ledger(self.repo, self.plan['logical_run'], None) as ledger:
+            marker = ledger.db.execute("SELECT result FROM operations WHERE kind='issue_assessment_owner'").fetchone()
+            historical = read_artifact(self.repo, marker[0])
+            with ledger.transaction():
+                changed = ledger.db.execute("UPDATE operations SET state='uncertain' WHERE kind='issue_assessment_restore'").rowcount
+            self.assertEqual(changed, 1)
+        namespace = Path(self.original['issue']['namespace'])
+        directory = namespace / historical['path']
+        original = issue._directory
+        identities = {original(os.stat(directory.parent)): tuple(historical['parent']),
+                      original(os.stat(directory)): tuple(historical['directory'])}
+        # Apply the same physical observation to held and named directories.
+        with patch.object(issue, '_directory', side_effect=lambda value: identities.get(original(value), original(value))):
+            with self.assertRaisesRegex(ValueError, 'restore'):
+                self.invoke('alternatives_next')
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
+    def test_original_directory_without_restore_history_remains_authorized(self):
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        self.assertTrue(self.invoke('alternatives_next')['result']['output']['claim'])
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT count(*) FROM operations WHERE kind='issue_assessment_restore'").fetchone()[0], 0)
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
+    def test_valid_restore_authority_accepts_original_physical_directory_identities(self):
+        from cf_workflows import issue_assessment_recovery
+        self.engine.pause_after = 2
+        self.assertEqual(self.dispatch()['status'], 'waiting')
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            marker = ledger.db.execute("SELECT result FROM operations WHERE kind='issue_assessment_owner'").fetchone()
+            historical = read_artifact(self.repo, marker[0])
+        backup = self.base / 'same-identities-backup'
+        recovery.backup(self.state, backup, install=self.install)
+        namespace = Path(self.original['issue']['namespace'])
+        preserved = self.base / 'preserved-original-parent'
+        (namespace / 'issue-assessments').rename(preserved)
+        shutil.rmtree(self.state)
+        restore_stage = issue_assessment_recovery.restore_stage
+        calls = []
+        def preserve_directories(staged, *args, **kwargs):
+            parent = Path(staged) / 'issue-assessments'
+            original_directory = preserved / historical['key']
+            staged_directory = parent / historical['key']
+            for path in original_directory.iterdir(): path.unlink()
+            for path in staged_directory.iterdir(): path.rename(original_directory / path.name)
+            shutil.rmtree(parent)
+            preserved.rename(parent)
+            calls.append(str(staged))
+            # The genuine writer rechecks both copied store hashes before issuing
+            # its normal complete proof for these retained physical directories.
+            return restore_stage(staged, *args, **kwargs)
+        with patch.object(issue_assessment_recovery, 'restore_stage', side_effect=preserve_directories):
+            recovery.restore(backup, self.state, install=self.install)
+        self.assertEqual(len(calls), 1)
+        directory = namespace / historical['path']
+        self.assertEqual(issue._directory(os.stat(directory.parent)), tuple(historical['parent']))
+        self.assertEqual(issue._directory(os.stat(directory)), tuple(historical['directory']))
+        self.assertTrue(self.invoke('alternatives_next')['result']['output']['claim'])
+        with Ledger(self.repo, self.plan['logical_run'], None, read_only=True) as ledger:
+            [row] = ledger.db.execute("SELECT state,result FROM operations WHERE kind='issue_assessment_restore'").fetchall()
+            proof = read_artifact(self.repo, row['result'])
+            self.assertEqual(row['state'], 'complete')
+            self.assertEqual((proof['parent'], proof['directory']), (historical['parent'], historical['directory']))
+        self.assertEqual((self.native, self.engine.calls['start']), (2, 1))
+
     def test_restored_writer_holds_terminal_gate_while_public_disposal_is_held(self):
         self.engine.pause_after = 2
         self.assertEqual((outcome := self.dispatch())['status'], 'waiting', outcome)
@@ -610,7 +690,6 @@ class PublicPartialRecovery(PublicFixture):
 class IssueCallerDeadline(PublicFixture):
     def test_private_carrier_clips_every_authenticated_read_and_stays_out_of_payload(self):
         from prfix import issue_deadline
-        self.caller_end_ns = time.monotonic_ns() + 4_000_000_000
         self.assertEqual(self.dispatch()['status'], 'complete')
         self.assertIsNone(issue_deadline.end())
         workflow = self.engine.started[0]
@@ -621,9 +700,46 @@ class IssueCallerDeadline(PublicFixture):
         self.assertIn(b'caller-deadline: original-context-v1', (derived / 'workflows/helper.yml').read_bytes())
         self.assertNotIn('caller_deadline', workflow['intent']['inputs'])
         self.assertEqual(self.native, 5)
+        # Full Walk setup precedes this finite read protocol's original end.
+        # All four phases below share that one carrier without renewal.
+        self.deadline_reads = []
+        envelopes = []
+        def private(envelope):
+            self.assertNotIn('caller_deadline', envelope['input']['payload'])
+            envelopes.append((envelope['phase'], envelope['caller_deadline']['end_ns']))
+        self.mutate_envelope = private
+        self.caller_end_ns = time.monotonic_ns() + 4_000_000_000
+        original_end = self.caller_end_ns
+        self.assertTrue(self.invoke('alternatives_status', key='terminal')['result']['output']['complete'])
+        self.assertIsNone(issue_deadline.end())
         self.assertEqual(self.invoke('alternatives_status', key='terminal', phase='reconcile')['outcome'], 'completed')
+        self.assertIsNone(issue_deadline.end())
         self.assertIn('bindings', self.invoke('alternatives_status', key='terminal', phase='bindings'))
+        self.assertIsNone(issue_deadline.end())
         self.assertFalse(self.invoke('alternatives_status', key='terminal', phase='validate_checkpoint')['valid'])
+        self.assertIsNone(issue_deadline.end())
+        phases = ['execute', 'reconcile', 'bindings', 'validate_checkpoint']
+        self.assertEqual(envelopes, [(phase, original_end) for phase in phases])
+        self.assertEqual({phase for phase, _, _ in self.deadline_reads}, set(phases))
+        for phase, deadline, end in self.deadline_reads:
+            self.assertEqual(end, original_end)
+            self.assertLessEqual(deadline * 1_000_000_000, original_end, phase)
+
+    def test_full_walk_setup_delay_precedes_the_original_read_end(self):
+        dispatch = self.dispatch
+        delayed = []
+        def setup():
+            value = dispatch()
+            started = time.monotonic_ns()
+            setup_end = started + 4_010_000_000
+            while (remaining := setup_end - time.monotonic_ns()) > 0:
+                threading.Event().wait(remaining / 1_000_000_000)
+            delayed.append(time.monotonic_ns() - started)
+            return value
+        with patch.object(self, 'dispatch', side_effect=setup):
+            self.test_private_carrier_clips_every_authenticated_read_and_stays_out_of_payload()
+        self.assertEqual(len(delayed), 1)
+        self.assertGreaterEqual(delayed[0], 4_010_000_000)
 
     def test_git_descendants_are_terminated_within_the_existing_original_caller_end(self):
         from prfix import issue_deadline
@@ -724,6 +840,37 @@ assert issue_assessment_recovery._CODEC.PROOF == 'issue-assessment-restore-v1'
 
 
 class DescendantObservation(unittest.TestCase):
+    def test_descendant_exit_during_proc_read_is_gone_and_other_errors_propagate(self):
+        child = subprocess.Popen([sys.executable, '-B', '-c', 'import time; time.sleep(20)'],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        status = Path('/proc') / str(child.pid) / 'stat'
+        original_read = Path.read_text
+        errors = []
+        def exit_before_read(path, *args, **kwargs):
+            if path != status:
+                return original_read(path, *args, **kwargs)
+            with path.open('r') as stream:
+                child.kill(); child.wait(timeout=1)
+                try:
+                    return stream.read()
+                except OSError as error:
+                    errors.append(error.errno)
+                    raise
+        try:
+            with patch.object(Path, 'read_text', exit_before_read):
+                assert_descendant_exited(self, child.pid, time.monotonic())
+            self.assertEqual(errors, [errno.ESRCH])
+            self.assertEqual(child.returncode, -signal.SIGKILL)
+        finally:
+            if child.poll() is None: child.kill()
+            child.wait(timeout=1)
+        for number in (errno.EACCES, errno.EIO):
+            error = OSError(number, os.strerror(number))
+            with self.subTest(errno=number), patch.object(Path, 'read_text', side_effect=error):
+                with self.assertRaises(OSError) as raised:
+                    assert_descendant_exited(self, child.pid, time.monotonic())
+                self.assertIs(raised.exception, error)
+
     def test_descendant_exit_observer_joins_actual_sigkill_and_refuses_a_still_live_process(self):
         # Observe an actual live process before a separate owned thread sends
         # its one SIGKILL. No synthetic proc state or replacement Z is supplied.

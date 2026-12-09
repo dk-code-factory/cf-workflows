@@ -169,7 +169,7 @@ class PieceRunner(unittest.TestCase):
             class Nested(unittest.TestCase):
                 def test_child_reads_current_source(self):
                     code = ('import json,os,pathlib;'
-                            'path=pathlib.Path(json.__cached__);'
+                            'path=pathlib.Path(json.__spec__.cached);'
                             'assert path.is_relative_to(os.environ["PYTHONPYCACHEPREFIX"]);'
                             'assert not path.exists() or path.stat().st_mode & 0o777 == 0o400')
                     subprocess.run([sys.executable, '-B', '-c', code], check=True, timeout=3)
