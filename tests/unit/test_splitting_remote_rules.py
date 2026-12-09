@@ -1,13 +1,14 @@
 """Closed remote route policy runs before any world or Git access."""
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import dk_pr_fix
 from prfix import decisions
 from tests import test_splitting_remote_boundary as original
+from tests.module_overrides import module_overrides
 
 github = original.load('_split_rules_read_github', original.ROOT / 'fixtures/main_workflow/github.py')
-with patch.dict('sys.modules', {'github': github}):
+with module_overrides({'github': github}):
     boundary = original.load('_split_rules_world', original.FIXTURE / 'world.py')
 
 

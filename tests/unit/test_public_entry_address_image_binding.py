@@ -1,4 +1,5 @@
 """Finite source/evidence/witness contracts; no generated-host runtime in unit tests."""
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ from tests import public_entry_address_image_prerequisite as prerequisite
 from tests.test_ci_grant_witness import Fixture as WitnessFixture
 from tests.test_public_entry_address_image import stub, WORLD
 from tests.test_public_entry_address_runtime_runtime import HelperFixture, endpoint_module
+from tests.module_overrides import module_overrides
 
 import action
 from prfix import capture
@@ -47,8 +49,9 @@ class OwnedHelper(HelperFixture):
         state_directory(self.workspace, create=True)
         self.provider = capture.GitHub(self.workspace); self.actions = []; self.number = 0
         self.protocol, self.read_protocol, self.hold = endpoint_module()
-        self.modules = patch.dict(sys.modules, {'hold_protocol': self.hold, 'read_terminal': self.read_protocol})
-        self.modules.start(); self.original_run = capture.run
+        self.modules = ExitStack()
+        self.modules.enter_context(module_overrides({'hold_protocol': self.hold, 'read_terminal': self.read_protocol}))
+        self.original_run = capture.run
         self.port = patch.object(capture, 'run', side_effect=self.command); self.port.start()
         self.case = case; self.raw_calls = []
         try:

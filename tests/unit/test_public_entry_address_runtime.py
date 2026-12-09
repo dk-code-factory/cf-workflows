@@ -1,7 +1,7 @@
 """Original address helper contracts; actual generated-host cases are opt-in."""
 import dk_pr_fix as _policy_helpers
 from prfix import decisions as decisions_policy
-from contextlib import closing
+from contextlib import ExitStack, closing
 import copy
 import hashlib
 import importlib.util
@@ -23,6 +23,7 @@ from tests import installed_feedback_fixture as original
 from tests import public_entry_address_fixture as fixture
 from tests import public_entry_read_fixture as read
 from tests.installed_feedback_evidence import Closure
+from tests.module_overrides import module_overrides
 
 import action
 from prfix import capture, decisions
@@ -61,8 +62,8 @@ class HelperFixture:
         self.provider = capture.GitHub(self.workspace); self.actions = []; self.number = 0
         self.service = json.loads((original.FIXTURE / 'image/service.json').read_bytes())
         self.protocol, self.read_protocol, self.hold = endpoint_module()
-        self.modules = patch.dict(sys.modules, {'hold_protocol': self.hold, 'read_terminal': self.read_protocol})
-        self.modules.start()
+        self.modules = ExitStack()
+        self.modules.enter_context(module_overrides({'hold_protocol': self.hold, 'read_terminal': self.read_protocol}))
         self.original_run = capture.run
         self.port = patch.object(capture, 'run', side_effect=self.command); self.port.start()
         request = {**fixture.REQUEST, 'logical_run': 'address-contract'}
@@ -76,7 +77,7 @@ class HelperFixture:
         self.ledger = self.namespace / 'runs' / (fixture.digest(b'address-contract') + '.sqlite')
 
     def close(self):
-        self.port.stop(); self.modules.stop(); self.environment.stop()
+        self.port.stop(); self.modules.close(); self.environment.stop()
 
     def command(self, root, argv, data=None, *, env=None, **bounds):
         if argv[:1] == ['git']:
