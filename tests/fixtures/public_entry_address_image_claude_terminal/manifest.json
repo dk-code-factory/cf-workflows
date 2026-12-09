@@ -30,7 +30,7 @@
   "kind": "generated-claude-original-address-terminal",
   "live_claude_sdk": null,
   "native_sessions": 3,
-  "original_contract_sha256": "2971f60d80e94a7a151c802948fa47c65d9dafebb0b7b2a2079d41b7d433497a",
+  "original_contract_sha256": "e8db33794e9d4c699642403120548ffbce9e34e6fe51e022a3dd42ef04a0463d",
   "provider": "SCRIPTED Codex MODEL; real engine native sessions",
   "schema_version": 1,
   "skills": [
