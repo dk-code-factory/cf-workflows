@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts import test_suite
 
@@ -17,7 +18,7 @@ class ParallelUnits(unittest.TestCase):
         self.root = Path(self.directory) / 'repo'
         (self.root / 'scripts').mkdir(parents=True)
         (self.root / 'tests/unit').mkdir(parents=True)
-        for name in ('run_unit_tests.py', 'test_suite.py'):
+        for name in ('run_unit_tests.py', 'test_suite.py', 'unit_capacity.py'):
             shutil.copyfile(test_suite.ROOT / 'scripts' / name, self.root / 'scripts' / name)
         shutil.copyfile(test_suite.ROOT / 'tests/__init__.py', self.root / 'tests/__init__.py')
         self.environment = {key: value for key, value in os.environ.items()
@@ -134,3 +135,59 @@ class Case(unittest.TestCase):
             result, report = self.invoke('--workers', count)
             self.assertEqual(result.returncode, 2)
             self.assertIsNone(report)
+
+    def test_resource_measurement_preserves_serial_parallel_and_failed_outcomes(self):
+        self.source('test_sample', 'import unittest\nclass Case(unittest.TestCase):\n def test_one(self): pass\n')
+        metrics = self.root / 'metrics.json'
+        for workers in ('1', '2'):
+            result, report = self.invoke('--workers', workers, '--metrics', str(metrics))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            usage = json.loads(metrics.read_text())
+            self.assertEqual(usage['workers'], int(workers))
+            self.assertEqual(usage['exit_code'], 0)
+            self.assertEqual(usage['commit'], report['commit'])
+            self.assertGreater(usage['wall_seconds'], 0)
+            self.assertNotIn('metrics', report)
+        self.source('test_sample', 'import unittest\nclass Case(unittest.TestCase):\n def test_one(self): self.fail("private")\n')
+        result, report = self.invoke('--workers', '2', '--metrics', str(metrics))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(report['outcome'], 'failed')
+        self.assertEqual(json.loads(metrics.read_text())['exit_code'], 1)
+        self.assertNotIn('private', metrics.read_text())
+
+    def test_capacity_comparison_runs_identical_ids_in_fresh_serial_and_parallel_runners(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        import io
+        from types import SimpleNamespace
+        from scripts import run_unit_tests, unit_capacity
+        def quiet_run(command, **options):
+            return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)
+        processes = SimpleNamespace(run=quiet_run, check_output=subprocess.check_output,
+                                    SubprocessError=subprocess.SubprocessError)
+        self.source('test_sample', 'import unittest\nclass Case(unittest.TestCase):\n def test_one(self): pass\n')
+        output = self.root / 'capacity'
+        with patch.object(unit_capacity, 'ROOT', self.root), \
+                patch.object(unit_capacity, 'subprocess', processes), \
+                patch.object(run_unit_tests, 'available_memory', return_value=16 << 30), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(unit_capacity.main(['--output', str(output), '--workers', '1', '2', '1']), 0)
+            with self.assertRaises(SystemExit):
+                unit_capacity.main(['--output', str(output), '--workers', '1', '2'])
+        result = json.loads((output / 'comparison.json').read_text())
+        self.assertEqual(result['outcome'], 'passed')
+        self.assertEqual(result['scope'], 'complete_unit_suite')
+        self.assertEqual(result['test_ids'], ['test_sample.Case.test_one'])
+        self.assertEqual([row['workers'] for row in result['runs']], [1, 2, 1])
+        self.assertEqual(len(list(output.glob('*/unit.json'))), 3)
+        self.source('test_sample', 'import unittest\nclass Case(unittest.TestCase):\n def test_one(self): self.fail("private")\n')
+        failed = self.root / 'failed-capacity'
+        with patch.object(unit_capacity, 'ROOT', self.root), \
+                patch.object(unit_capacity, 'subprocess', processes), \
+                patch.object(run_unit_tests, 'available_memory', return_value=16 << 30), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(unit_capacity.main(['--output', str(failed), '--workers', '1', '2', '1']), 1)
+        summary = json.loads((failed / 'comparison.json').read_text())
+        self.assertEqual(summary['outcome'], 'failed')
+        self.assertEqual(summary['runs'], [])
+        self.assertEqual(len(list(failed.glob('*/unit.json'))), 1)
+        self.assertNotIn('private', json.dumps(summary))

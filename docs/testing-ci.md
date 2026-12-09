@@ -38,24 +38,75 @@ removed before discovery and worker execution.
 Skipped tests fail the runner rather than silently establishing success.
 
 Ordinary PR and main-branch CI runs only Python 3.11, the oldest supported
-version, with one complete unit job and an automatically sized worker pool.
+version, with two file shards on separate runners, each with an automatically
+sized worker pool (currently four workers on a four-core hosted runner).
 Acceptance, baselines and the optional engine job also use Python 3.11. Before release, the typed
 `pre_release` input expands the unit matrix to Python 3.11 and the newest stable
 Python (`3.x`). The newest job checks for the latest version instead of accepting an older runner cache.
-Each Python job reuses its worker processes, with no process launched per
-module or catalog group. CI does not shard the suite; the optional local
-`--shard` and `--shards` arguments remain available for diagnostics.
+Each shard reuses its worker processes, with no process launched per module or
+catalog group. The existing file-path hash assigns whole modules to two shards;
+new files and methods need no shard inventory. Run a shard locally with
+`--shard 0 --shards 2` or `--shard 1 --shards 2`.
 The fixture-contract tests are included once through normal discovery.
+
+For a complete same-revision one-runner comparison, dispatch the same reviewed
+ref with `-f unsharded=true`; the default is two runners. Compare complete passing
+unions, resource measurements and total time through coverage and acceptance,
+including runner queues, setup and artifact transfer. Different hosted VMs can
+vary substantially in speed, so a single pair is an observation rather than a
+guaranteed speedup. Adding worker processes on one VM does not add CPU capacity;
+two runners provide separate CPU and memory allocations.
+
+Each CI unit run also retains a separate `unit-capacity-py-*` measurement. CPU
+usage is the delta of user and system CPU seconds for the coordinator and its
+waited-for descendants, divided by real elapsed time. `average_cpu_cores` is
+that ratio; `cpu_capacity_percent` normalizes it against affinity and the actual
+fractional cgroup quota. The integer CPU budget used to choose workers remains
+separate. A busy worker can be waiting on a child process, a lock or storage;
+elapsed test durations do not establish CPU utilization.
+
+The measurement includes block I/O operations, major page faults and context
+switches. Linux I/O pressure is retained as shared cgroup or host context; it is
+not attributed test I/O wait time. RSS is sampled once per second from the live
+process tree in parallel mode. The sum counts shared pages for each process and
+can miss short-lived peaks. The separate lifetime RSS peak is the largest
+individual process, not a process-tree peak. Serial tests can patch process
+globals, so serial mode collects CPU and resource counters without a sampler.
+
+Compare complete suites with four, eight and four workers on one runner:
+
+```sh
+gh workflow run ci.yml --ref <reviewed-ref> -f benchmark_capacity=true
+
+# Equivalent local Linux comparison; output must be a new directory.
+python3 -B scripts/unit_capacity.py --output /path/to/new-capacity-results
+
+# A smaller smoke check is explicitly labelled as selected tests.
+python3 -B scripts/unit_capacity.py --output /path/to/new-smoke-results \
+  --workers 1 2 1 --test test_unit_capacity
+```
+
+The optional comparison job has a 90-minute budget and runs all three suites
+sequentially on the same VM, interpreter and commit. It checks the complete
+expected test-ID set, passing outcomes and exact CI context for every run, and
+retains each outcome report, resource measurement and comparison summary. It
+refuses a candidate that exceeds the ordinary runner's memory budget. The
+four-worker repeat helps expose warm-cache and host-load variation; it is not a
+statistical guarantee. Eight workers on a four-core runner remain four-core
+hardware. Defaults stay automatic until measured full-suite results support a
+change. The optional job is disabled for ordinary PRs, pushes and releases.
 
 Per-test reports merge all worker results into the same format as serial runs.
 They contain outcomes and durations, without exception messages or
-captured child output. CI retains them even after failure. Acceptance runs on
-the Python 3.11 unit runner immediately after the suite, consuming its local
-report without another checkout, interpreter setup, dependency install or
-artifact download. Package validation runs before the unit suite on that runner.
-The newest-Python release-preparation job runs only the unit suite. Acceptance consumes
-the complete Python 3.11 report, checks its commit, interpreter and CI attempt,
-and requires the exact complete test-ID set before reusing any pass.
+captured child output. CI retains each shard's outcomes and resource measurements
+even after failure. Package validation runs once before Python 3.11 shard zero.
+A separate summary job for each Python downloads the original outcome artifacts
+and requires their exact, disjoint and complete test-ID union. Missing, duplicate,
+nonpassing, foreign-commit, foreign-interpreter and different-CI-attempt results
+fail verification. Resource files remain outside the outcome-report tree.
+Python 3.11 acceptance then reuses that verified union without rerunning tests;
+the newest-Python release-preparation job verifies complete coverage as well.
+The optional engine job requires every unit shard, every summary and baselines.
 `--failfast` stops assigning modules after the first failed batch; modules
 already running finish and the incomplete report remains failed. A crashed
 worker or missing result also fails the run.

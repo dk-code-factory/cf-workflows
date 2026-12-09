@@ -60,9 +60,14 @@ def _fixture(case, directory):
 
 def _bound(case, directory, name='closure'):
     c, rows, declaration = _fixture(case, directory)
+    observed = time.monotonic()
     closure = profile._OriginalReadClosure(c.base, c.namespace, c.evidence / name,
-                                         time.monotonic() + 1.5)
-    closure.backup(rows['engine'], 'engine.sqlite')
+                                         observed + 1.5)
+    # These controls injure source geometry after the fixture copy. Keep backup
+    # setup independent of scheduling, then restore real time before each injury.
+    # Standalone backup/deadline controls retain their own real clocks.
+    with patch.object(evidence, 'time', SimpleNamespace(monotonic=lambda: observed)):
+        closure.backup(rows['engine'], 'engine.sqlite')
     return c, rows, declaration, closure
 
 

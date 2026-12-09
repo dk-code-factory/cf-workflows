@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sqlite3
 import threading
+import time
 from unittest.mock import patch
 
 from test_admission import Fixture
@@ -62,7 +63,12 @@ class OriginalLedger(Fixture):
     def accepted(self):
         result = self.preflight()
         self.assertEqual(result['preflight'],'admitted',result)
-        proof = self.transport._original_ledger_inputs().document()
+        # Preflight already observed the real journal and committed rows. Use
+        # its sealed value for setup; standalone/reopened and injured getters
+        # below still perform their own fresh observations.
+        produced = self.transport._selected_ledger_inputs
+        self.assertIs(type(produced),ledger_proof.OriginalLedgerInputs)
+        proof = produced.document()
         self.assertEqual(proof['original_outcome']['reuse'],result['reuse'])
         self.assertEqual(proof['original_outcome']['assessment'],result['assessment'])
         self.assertEqual(proof['planning']['split']['invalidated'],{'skill:lint-skill':['new']})
@@ -111,6 +117,28 @@ class OriginalLedger(Fixture):
         writer,writer_args = self.producer('concurrent-prior',model='gpt-5.4-mini')
         original_plan,original_accept = acceptance.plan,acceptance.Ledger.accept
         captured = {}; calls = 0
+        ready, release, cancel = threading.Event(), threading.Event(), threading.Event()
+        done = threading.Event()
+        errors = []
+        self.race_events = []
+        class CancelledWriter(Exception):
+            pass
+        def facts():
+            return [list(map(tuple,self.ledger.db.execute('SELECT * FROM '+table+' ORDER BY seq')))
+                    for table in ('acceptances','assessments')]
+        previous_facts = facts()
+        def accept_prior():
+            try:
+                other = acceptance.Ledger(self.ledger.path,create=False)
+                try:self.assertEqual(self.preflight(writer,writer_args,other)['preflight'],'admitted')
+                finally:other.close()
+            except CancelledWriter:
+                self.race_events.append('cancelled')
+            except BaseException as error:errors.append(error)
+            finally:
+                ready.set(); done.set()
+        thread = threading.Thread(target=accept_prior)
+        self.race_thread = thread
         def planner(admitted, ledger):
             nonlocal calls
             result = original_plan(admitted,ledger)
@@ -118,29 +146,49 @@ class OriginalLedger(Fixture):
                 calls += 1
                 if calls == 2:
                     captured['original'] = copy.deepcopy(result)
-                    errors = []
-                    def accept_prior():
-                        try:
-                            other = acceptance.Ledger(self.ledger.path,create=False)
-                            try:self.assertEqual(self.preflight(writer,writer_args,other)['preflight'],'admitted')
-                            finally:other.close()
-                        except BaseException as error:errors.append(error)
-                    thread = threading.Thread(target=accept_prior);thread.start();thread.join(5)
+                    self.race_events.append('original-captured')
+                    release.set()
+                    thread.join(5)
                     self.assertFalse(thread.is_alive())
                     if errors:raise errors[0]
                     captured['later'] = original_plan(admitted,ledger)
+                    self.race_events.append('later-planned')
                     self.assertNotEqual(result['invalidated'],captured['later']['invalidated'])
                     self.assertEqual(semantic.assignment(admitted,admitted['admission']['request_id'],[],result),
                         semantic.assignment(admitted,admitted['admission']['request_id'],[],captured['later']))
             return result
         def accept(ledger,*args,**kwargs):
+            if ledger is not self.ledger:
+                self.assertFalse(ledger.db.in_transaction)
+                self.race_events.append('writer-ready')
+                ready.set()
+                self.assertTrue(release.wait(10), 'prior writer was not released')
+                if cancel.is_set():raise CancelledWriter()
             value = original_accept(ledger,*args,**kwargs)
+            if ledger is not self.ledger:self.race_events.append('writer-committed')
             if ledger is self.ledger and lost:raise OSError('lost acknowledgement AFTER real Ledger.accept commit')
             return value
         with patch.object(acceptance,'plan',side_effect=planner),patch.object(acceptance.Ledger,'accept',accept):
-            if lost:
-                with self.assertRaisesRegex(OSError,'AFTER real'):self.preflight()
-            else:self.assertEqual(self.preflight()['preflight'],'admitted')
+            # Prepare the real writer before the finite commit race. It holds
+            # no SQL transaction and cannot accept before the captured split.
+            thread.start()
+            try:
+                self.assertTrue(ready.wait(10), 'prior writer setup did not reach acceptance')
+                if errors:raise errors[0]
+                self.assertEqual(self.race_events,['writer-ready'])
+                self.assertEqual(facts(),previous_facts)
+                if lost:
+                    with self.assertRaisesRegex(OSError,'AFTER real'):self.preflight()
+                else:self.assertEqual(self.preflight()['preflight'],'admitted')
+            finally:
+                if not release.is_set():cancel.set()
+                release.set()
+                thread.join(5)
+                self.assertFalse(thread.is_alive(), 'prior writer did not stop before fixture cleanup')
+                self.assertTrue(done.is_set())
+                if errors:raise errors[0]
+        self.assertEqual(self.race_events,
+            ['writer-ready','original-captured','writer-committed','later-planned'])
         self.assertEqual(calls,2)  # Production capture/before-send NEVER replans.
         before = self.ledger.db.total_changes
         proof = self.transport._original_ledger_inputs().document()
@@ -157,6 +205,47 @@ class OriginalLedger(Fixture):
 
     def test_postcommit_lost_ack_retains_actual_split_despite_prior_version_race(self):
         self.race(lost=True)
+
+    def test_slow_prior_writer_setup_precedes_the_original_commit_race(self):
+        preflight = self.preflight
+        delayed = []
+        def setup(transport=None,*args,**kwargs):
+            if transport is not None and transport.context['scope']['request_id'] == 'concurrent-prior':
+                started = time.monotonic()
+                end = started + 5.01
+                while (remaining := end-time.monotonic()) > 0:
+                    threading.Event().wait(remaining)
+                delayed.append(time.monotonic()-started)
+            return preflight(transport,*args,**kwargs)
+        with patch.object(self,'preflight',side_effect=setup):self.race()
+        self.assertEqual(len(delayed),1)
+        self.assertGreaterEqual(delayed[0],5.01)
+
+    def test_prior_writer_setup_failure_propagates_and_joins_before_cleanup(self):
+        preflight = self.preflight
+        failure = OSError('prior writer setup failed')
+        def setup(transport=None,*args,**kwargs):
+            if transport is not None and transport.context['scope']['request_id'] == 'concurrent-prior':
+                raise failure
+            return preflight(transport,*args,**kwargs)
+        with patch.object(self,'preflight',side_effect=setup),self.assertRaises(OSError) as raised:
+            self.race()
+        self.assertIs(raised.exception,failure)
+        self.assertFalse(self.race_thread.is_alive())
+        self.assertEqual(self.race_events,[])
+
+    def test_main_failure_before_capture_cancels_the_uncommitted_prior_writer(self):
+        preflight = self.preflight
+        failure = OSError('main setup failed before planning')
+        def setup(transport=None,*args,**kwargs):
+            if transport is None:raise failure
+            return preflight(transport,*args,**kwargs)
+        with patch.object(self,'preflight',side_effect=setup),self.assertRaises(OSError) as raised:
+            self.race()
+        self.assertIs(raised.exception,failure)
+        self.assertFalse(self.race_thread.is_alive())
+        self.assertEqual(self.race_events,['writer-ready','cancelled'])
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM assessments').fetchone()[0],1)
 
     def test_start_ack_loss_preserves_one_original_attempt_and_captured_split(self):
         self.transport.engine.lost = True
@@ -327,7 +416,10 @@ class OriginalLedger(Fixture):
         self.assertFalse(path.exists());self.no_target(self.transport)
 
     def test_original_readonly_row_snapshot_unwinds_without_writes_or_nested_transaction(self):
-        _,proof=self.accepted();before=self.ledger.db.total_changes;statements=[]
+        with patch.object(ledger_proof,'observe',wraps=ledger_proof.observe) as observed:
+            _,proof=self.accepted()
+            self.assertEqual(observed.call_count,1)
+        before=self.ledger.db.total_changes;statements=[]
         self.ledger.db.set_trace_callback(statements.append)
         try:self.assertEqual(self.transport._original_ledger_inputs().document(),proof)
         finally:self.ledger.db.set_trace_callback(None)

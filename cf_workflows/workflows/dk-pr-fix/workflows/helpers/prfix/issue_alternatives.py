@@ -515,14 +515,16 @@ def _scratch(root, ledger, owner, owner_reference, *, create=False, absent_ok=Fa
                         or marker['input'] != key):
                     raise ValueError('issue assessment owner association differs')
                 historical = read_artifact(root, marker['result'])
-                if historical != value:
-                    from . import issue_restore
+                from . import issue_restore
+                rows = [dict(row) for row in ledger.db.execute(
+                    "SELECT * FROM operations WHERE kind=? ORDER BY rowid", (issue_restore.KIND,))]
+                # A restored directory can reuse its original physical identities.
+                # Retained history still requires a complete current authority tip.
+                if historical != value or rows:
                     if ({k: historical.get(k) for k in value if k not in ('parent', 'directory')} !=
                             {k: v for k, v in value.items() if k not in ('parent', 'directory')} or
                             set(historical) != set(value)):
                         raise ValueError('issue assessment original marker differs')
-                    rows = [dict(row) for row in ledger.db.execute(
-                        "SELECT * FROM operations WHERE kind=? ORDER BY rowid", (issue_restore.KIND,))]
                     issue_restore.current(rows, owner=owner, marker=historical, marker_reference=marker['result'],
                         namespace=namespace, parent=parent_identity, directory=identity,
                         read=lambda reference: read_artifact(root, reference))

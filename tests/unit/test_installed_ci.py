@@ -3,6 +3,7 @@
 Preset and report permutations are in test_installed_ci_rules.
 """
 from collections import Counter
+from contextlib import closing
 import copy
 import hashlib
 import json
@@ -434,7 +435,7 @@ class CIClockWiring(CICase):
         import sqlite3
         from prfix import core
         path = core.ledger_path(self.namespace, self.logical_run)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             return {'deadlines': db.execute('SELECT name,value,started FROM deadlines ORDER BY name').fetchall(),
                     'reservations': db.execute('SELECT * FROM reservations ORDER BY name,operation').fetchall()}
 

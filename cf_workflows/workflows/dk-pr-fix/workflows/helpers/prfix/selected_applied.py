@@ -176,10 +176,15 @@ class _Intent:
     native_json: bytes
     raw_report: bytes
     operation: str
+    action_binding: object
 
-    def __init__(self, context, root, ledger, plan, inputs, wire, job, basis, observed, raw_report, *, _seal=None):
+    def __init__(self, context, root, ledger, plan, inputs, wire, job, basis, observed, raw_report, *, _seal=None, _action_binding=None):
         rc._require(_seal is _SEAL and type(context) is source.CurrentSelectedNativeAcceptContext and
             type(observed) is native._ObservedSelectedNative and observed.context is context)
+        if _action_binding is not None:
+            from . import selected_current_action
+            selected_current_action.attach(_action_binding, context)
+        object.__setattr__(self, 'action_binding', _action_binding)
         for name, value in (('context', context), ('root', Path(root)), ('ledger', ledger), ('connection', ledger.db),
             ('binding_json', rc.go_json([plan, inputs, wire, job])), ('claim_json', rc.go_json(basis['claim'])),
             ('basis_json', rc.go_json({k: basis[k] for k in _BASIS})), ('native_json', observed.evidence_json), ('raw_report', raw_report),
@@ -235,6 +240,9 @@ class _Intent:
         rc._require(not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?', (self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
             (self.operation, _KIND, identity, 'complete', artifact))
+        if self.action_binding is not None:
+            from . import selected_current_action
+            selected_current_action.commit_accept(self.action_binding, self.context, artifact, result)
         self._observe()
         self._target()
         rc._require(app._claim(self.ledger, old['id']) == claim)
@@ -242,6 +250,9 @@ class _Intent:
         saved = self.ledger.db.execute('SELECT kind,input,state,result FROM operations WHERE id=?', (self.operation,)).fetchone()
         rc._require(saved is not None and tuple(saved) == (_KIND, identity, 'complete', artifact))
         self._target()
+        if self.action_binding is not None:
+            selected_current_action.final(self.action_binding)
+            self._target()
 
 
 def _validate(intent, root, ledger, plan, inputs, claim):
@@ -307,6 +318,16 @@ def _historical(context, root, ledger, plan, wire):
 
 
 def accept(envelope, root, ledger, plan, *, provider, _actions_root=Path('/actions')):
+    return _accept(envelope, root, ledger, plan, provider=provider, _actions_root=_actions_root, _action_binding=None)
+
+
+def _accept_action(binding, envelope, root, ledger, plan, *, provider, _actions_root):
+    from . import selected_current_action
+    selected_current_action._target(binding)
+    return _accept(envelope, root, ledger, plan, provider=provider, _actions_root=_actions_root, _action_binding=binding)
+
+
+def _accept(envelope, root, ledger, plan, *, provider, _actions_root, _action_binding):
     try:
         rc._require(type(ledger) is core.Ledger and not ledger.read_only and not ledger.db.in_transaction and
             type(provider) is capture.GitHub)
@@ -331,7 +352,8 @@ def accept(envelope, root, ledger, plan, *, provider, _actions_root=Path('/actio
             _target(root, ledger, plan, connection)
             observed = native.observe(context, basis['record'], basis['contract'], inputs, raw)
             _target(root, ledger, plan, connection)
-            intent = _Intent(context, root, ledger, plan, inputs, wire, job, basis, observed, raw, _seal=_SEAL)
+            intent = _Intent(context, root, ledger, plan, inputs, wire, job, basis, observed, raw, _seal=_SEAL,
+                _action_binding=_action_binding)
             result = app.accept(root, provider, ledger, plan, inputs, _ordinary_applied=intent)
             intent._observe(); intent._target()
             with core.Ledger(root, plan['logical_run'], read_only=True) as reader:

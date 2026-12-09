@@ -236,29 +236,10 @@ def unit_receipt_outcomes(ids, report, *, minor, run, attempt, integration_repor
 
 def suite_report_outcomes(ids, directory, *, run=None, attempt=None):
     """Reuse only a complete, current directory-suite result union."""
-    outcomes = {}
-    reports = sorted(directory.rglob('*.json'))
-    qualification.require(bool(reports), 'no unit suite reports')
-    for path in reports:
-        report = json.loads(path.read_text())
-        qualification.require(report.get('format') == 'cf-test-suite-v1'
-            and report.get('outcome') == 'passed'
-            and report.get('commit') == git('rev-parse', 'HEAD').decode().strip()
-            and report.get('python') == sys.version,
-            'unit suite report has failed or mismatched context')
-        if run:
-            qualification.require(report.get('ci_run') == run
-                and report.get('ci_attempt') == attempt, 'unit report is from a different CI attempt')
-        for name, value in report['tests'].items():
-            qualification.require(name not in outcomes, 'duplicate test in unit suite reports')
-            qualification.require(value.get('outcome') == 'passed', 'nonpassing test in unit suite reports')
-            outcomes[name] = 'passed'
     from scripts import test_suite
-    expected = {test.id() for test in test_suite.flatten(
-        test_suite.discover(ROOT / 'tests/unit'))}
-    qualification.require(set(outcomes) == expected, 'incomplete unit suite reports')
+    outcomes = test_suite.verify_reports(directory, root=ROOT, run=run, attempt=attempt)
     qualification.require(set(ids) <= outcomes.keys(), 'missing acceptance tests in unit suite reports')
-    outcomes = {name: outcomes[name] for name in ids}
+    outcomes = dict.fromkeys(ids, 'passed')
     return outcomes, sorted(outcomes)
 
 

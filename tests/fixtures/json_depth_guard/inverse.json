@@ -1,0 +1,15 @@
+{
+  "base": "0f39327ba075d8be4a8034b72d9bc0883af278dc",
+  "source": "cf_workflows/admission.py",
+  "original_sha256": "a239583c2986b6e2d2ac5e4ff00f4935b16369c7db8908d102d7f68b440248ef",
+  "changes": [
+    {
+      "old": "import stat\nimport tomllib\n",
+      "new": "import stat\nimport sys\nimport tomllib\n"
+    },
+    {
+      "old": "\ndef load_json(raw):\n    try:\n        return persistence.loads(raw, limit=MAX_TEXT * 16)\n    except ValueError as error:\n",
+      "new": "\ndef _json_depth(value, raw):\n    \"\"\"Apply the interpreter's nesting budget independently of decoder limits.\n\n    The root object or array counts as one level, including empty containers.\n    Iterators retain only the current ancestry, rather than every wide sibling.\n    \"\"\"\n    limit = sys.getrecursionlimit()\n    # Opening markers bound container count, including in UTF-16/32. Quoted\n    # markers can only overcount. Mutable inputs and subclasses use the walk.\n    if type(raw) is str and raw.count('[') + raw.count('{') <= limit:\n        return value\n    if type(raw) is bytes and raw.count(b'[') + raw.count(b'{') <= limit:\n        return value\n    pending = [iter((value,))]\n    while pending:\n        for item in pending[-1]:\n            if isinstance(item, (dict, list)):\n                if len(pending) > limit:\n                    raise RecursionError\n                pending.append(iter(item.values() if isinstance(item, dict) else item))\n                break\n        else:\n            pending.pop()\n    return value\n\n\ndef load_json(raw):\n    try:\n        return _json_depth(persistence.loads(raw, limit=MAX_TEXT * 16), raw)\n    except RecursionError:\n        raise AdmissionError('$', 'JSON nesting exceeds depth limit') from None\n    except ValueError as error:\n"
+    }
+  ]
+}

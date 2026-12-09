@@ -21,6 +21,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import sys
 import tomllib
 import types
 from urllib.parse import unquote, urlsplit
@@ -355,9 +356,37 @@ def fields(value, path, required, optional=()):
     return value
 
 
+def _json_depth(value, raw):
+    """Apply the interpreter's nesting budget independently of decoder limits.
+
+    The root object or array counts as one level, including empty containers.
+    Iterators retain only the current ancestry, rather than every wide sibling.
+    """
+    limit = sys.getrecursionlimit()
+    # Opening markers bound container count, including in UTF-16/32. Quoted
+    # markers can only overcount. Mutable inputs and subclasses use the walk.
+    if type(raw) is str and raw.count('[') + raw.count('{') <= limit:
+        return value
+    if type(raw) is bytes and raw.count(b'[') + raw.count(b'{') <= limit:
+        return value
+    pending = [iter((value,))]
+    while pending:
+        for item in pending[-1]:
+            if isinstance(item, (dict, list)):
+                if len(pending) > limit:
+                    raise RecursionError
+                pending.append(iter(item.values() if isinstance(item, dict) else item))
+                break
+        else:
+            pending.pop()
+    return value
+
+
 def load_json(raw):
     try:
-        return persistence.loads(raw, limit=MAX_TEXT * 16)
+        return _json_depth(persistence.loads(raw, limit=MAX_TEXT * 16), raw)
+    except RecursionError:
+        raise AdmissionError('$', 'JSON nesting exceeds depth limit') from None
     except ValueError as error:
         raise AdmissionError('$', str(error)) from None
 

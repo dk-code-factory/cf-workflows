@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 from test_admission import Fixture
 from test_installed_selected_semantics_runtime import SelectedChecks, ScriptedPort
@@ -44,7 +45,12 @@ class OriginalInputs(Fixture):
         value = self.assess()
         self.assertEqual(value['preflight'], 'admitted', value)
         self.project(value)
-        return value, self.transport.original_claim_inputs().document()
+        # The actual projection has just sealed its original observations. Keep
+        # full getter checks in reentry and mutation tests, without a second
+        # uninjured observation in every fixture's setup.
+        produced = self.transport._selected_claim_inputs
+        self.assertIs(type(produced),selected.SelectedClaimInputs)
+        return value, produced.document()
 
     def no_target(self):
         self.assertEqual(len(self.engine.started), 1)
@@ -145,9 +151,11 @@ class OriginalInputs(Fixture):
         self.no_target()
 
     def test_exact_reentry_retains_original_ids_and_detached_documents(self):
-        _, original=self.accepted()
-        first=self.transport.original_claim_inputs(); detached=first.document();detached['scope']['request_id']='foreign'
-        second=self.transport.original_claim_inputs()
+        with patch.object(self.transport,'original_claim_inputs',wraps=self.transport.original_claim_inputs) as observed:
+            _, original=self.accepted();observed.assert_not_called()
+            first=self.transport.original_claim_inputs(); detached=first.document();detached['scope']['request_id']='foreign'
+            second=self.transport.original_claim_inputs()
+            self.assertEqual(observed.call_count,2)
         self.assertEqual(first.content,second.content)
         self.assertEqual(second.document(),original)
         self.no_target()
@@ -239,6 +247,9 @@ class SourcePins(unittest.TestCase):
         import hashlib
         for name, expected in ORIGINAL_SOURCES.items():
             raw = (Path(__file__).parents[2]/name).read_bytes()
+            if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
+                from selected_current_action_inverse import restore
+                raw = restore(name, raw)
             if name.endswith('/prfix/app.py'):
                 import json
                 body = (Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes()

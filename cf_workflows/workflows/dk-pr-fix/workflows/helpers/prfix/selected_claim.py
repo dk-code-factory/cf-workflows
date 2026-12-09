@@ -45,10 +45,15 @@ class _Intent:
     operation: str
     input_identity: str
     reference: str
+    action_binding: object
 
     def __init__(self, context, root, ledger, plan, task, inputs, assignment, operation,
-                 identity, reference, *, _seal=None):
+                 identity, reference, *, _seal=None, _action_binding=None):
         rc._require(_seal is _SEAL and _context(context))
+        if _action_binding is not None:
+            from . import selected_current_action
+            selected_current_action.attach(_action_binding, context)
+        object.__setattr__(self, 'action_binding', _action_binding)
         for name, value in (('context', context), ('root', Path(root)), ('ledger', ledger), ('connection', ledger.db),
                 ('binding_json', rc.go_json([plan, task, inputs])),
                 ('assignment_json', rc.go_json(assignment)), ('snapshot_json', rc.go_json(plan['snapshot'])),
@@ -89,8 +94,14 @@ class _Intent:
             not self.ledger.db.execute('SELECT 1 FROM operations WHERE id=?', (self.operation,)).fetchone())
         self.ledger.db.execute('INSERT INTO operations(id,kind,input,state,result) VALUES(?,?,?,?,?)',
             (self.operation, _names(self.context)[1], self.input_identity, 'complete', self.reference))
+        if self.action_binding is not None:
+            from . import selected_current_action
+            selected_current_action.commit_claim(self.action_binding, self.context, self.reference)
         self.context.finish()
         self._target()
+        if self.action_binding is not None:
+            selected_current_action.final(self.action_binding)
+            self._target()
 
 
 
@@ -203,6 +214,9 @@ def _historical(context, root, ledger, plan, inputs, bound):
     # Current owner generation can advance. The original receipt remains exact
     # history and is never rewritten with this new observation.
     old = copy.deepcopy(record); new = copy.deepcopy(fresh)
+    from . import selected_current_action
+    if type(context.port) is selected_current_action.ClaimReadPort:
+        selected_current_action.retained_phase(old, new, context)
     for value in (old, new):
         rc._keys(value['source']['current_run']['runtime_owner'], ('run_id', 'generation'))
     old_owner = old['source']['current_run']['runtime_owner']; new_owner = new['source']['current_run']['runtime_owner']
@@ -253,7 +267,7 @@ def _preclaim(root, port, ledger, plan, inputs, provider):
     return plan, inputs
 
 
-def _claim_context(context, port, root, ledger, plan, inputs, *, provider):
+def _claim_context(context, port, root, ledger, plan, inputs, *, provider, _action_binding=None):
     """One initial no-Ledger semantic capsule, no grants or reused invocation."""
     try:
         if selected_mounted_inputs._family(context) is selected_mounted_inputs._CURRENT:
@@ -278,7 +292,8 @@ def _claim_context(context, port, root, ledger, plan, inputs, *, provider):
                 _call(plan, inputs, task, assignment), inputs)
             record = _record(context, plan, original, evidence, identity)
             reference = core.artifact(root, record)
-            intent = _Intent(context, root, ledger, plan, task, inputs, assignment, operation, identity, reference, _seal=_SEAL)
+            intent = _Intent(context, root, ledger, plan, task, inputs, assignment, operation, identity, reference, _seal=_SEAL,
+                _action_binding=_action_binding)
             result = app.prepare_claim(root, provider, ledger, plan, inputs, _ordinary_claim=intent)
             rc._require(result == record['result']); context.finish()
             return _data(context, record, False)

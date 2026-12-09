@@ -8,10 +8,10 @@
   "execute_helpers": 16,
   "files": {
     "tests/ci_grant_witness.py": "596daf10851fa04abdfe56f0971179f0422d0e5d32b7af03982ce8ded2d68575",
-    "tests/fixtures/f03f_feedback_read/manifest.json": "f4385bcec5b10d9d2f604c68b665a445ea903264f6c1f5434a2040376aec59ac",
-    "tests/fixtures/public_entry_address/manifest.json": "b1cbcfda5cc64a792acf70d56ea4016277a6cb81601629fd3a3dfe6dea9ef8ce",
+    "tests/fixtures/f03f_feedback_read/manifest.json": "f7b7873f2504bf5a827e1e93165803e858d73a72c264bc2f8c8ecc634801bb05",
+    "tests/fixtures/public_entry_address/manifest.json": "39e0f1416f6d74d2170419fd3f98b33491168f3c1c09b2e4670a1294f77550db",
     "tests/fixtures/public_entry_address_image/manifest.json": "5b52be1b6e929b4ff6a656378cdce539fe1a84295ce34fd69d3bed0660527b7e",
-    "tests/fixtures/public_entry_read/manifest.json": "8c29ce52d7f210b1608fe3fdaa0d03e283690c621e1f87b3c4f2b81979e8e7aa",
+    "tests/fixtures/public_entry_read/manifest.json": "55f5ca9eac391aa4f73ec62a4023640259b028fd1f79b7fec16e14047da84d04",
     "tests/installed_feedback_component.py": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
     "tests/installed_feedback_evidence.py": "8307b1e4f27d2f549d22af19dfc797c251f6a0354d5a819b5fb42f4198e6c633",
     "tests/installed_feedback_fixture.py": "524342bf488962ce6f6779bc7ca7301ce7ecd2b08ef9d531aa458e7b6a934446",

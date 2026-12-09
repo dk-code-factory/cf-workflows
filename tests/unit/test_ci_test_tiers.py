@@ -3,6 +3,8 @@ from pathlib import Path
 import json
 import re
 import shlex
+import os
+import subprocess
 import unittest
 
 import yaml
@@ -42,20 +44,23 @@ class CITestTiers(unittest.TestCase):
     def test_superseded_main_pushes_and_prs_cancel_without_canceling_release_or_manual_runs(self):
         concurrency = self.ci['concurrency']
         self.assertEqual(concurrency['group'],
-            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}')
+            'ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}-${{ inputs.unsharded == true }}')
         self.assertEqual(concurrency['cancel-in-progress'],
             "${{ github.event_name == 'pull_request' || "
             "(github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}")
         self.assertIs(workflow('release.yml')['concurrency']['cancel-in-progress'], False)
 
     def test_opt_in_waits_for_all_ordinary_checks(self):
-        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'baselines'))
+        self.assertCountEqual(self.jobs['engine']['needs'], ('unit', 'unit_summary', 'baselines'))
         self.assertNotIn('acceptance', self.jobs)
         commands = ' '.join(step.get('run', '') for step in self.jobs['unit']['steps'])
         self.assertIn('scripts/run_unit_tests.py', commands)
         self.assertNotIn('run_test_pieces', commands)
         self.assertNotIn('agent-workflow', commands)
-        acceptance = commands
+        summary = self.jobs['unit_summary']
+        self.assertEqual(summary['needs'], ['unit'])
+        self.assertEqual(summary['if'], '${{ !cancelled() }}')
+        acceptance = ' '.join(step.get('run', '') for step in summary['steps'])
         self.assertIn('check_acceptance.py --run', acceptance)
         self.assertIn('--suite-reports', acceptance)
 
@@ -65,7 +70,28 @@ class CITestTiers(unittest.TestCase):
         for job in self.jobs.values():
             for step in job.get('steps', []):
                 self.assertNotEqual(step.get('name'), 'Fast fixture contracts')
-        self.assertEqual(set(self.jobs['unit']['strategy']['matrix']), {'python'})
+        self.assertEqual(set(self.jobs['unit']['strategy']['matrix']), {'python', 'shard'})
+
+    def test_failed_or_missing_shards_cannot_leave_a_passing_summary(self):
+        step = self.jobs['unit_summary']['steps'][0]
+        self.assertEqual(step['env']['UNIT_RESULT'], '${{ needs.unit.result }}')
+        for outcome in ('success', 'failure', 'cancelled', 'skipped', ''):
+            with self.subTest(outcome=outcome):
+                result = subprocess.run(['sh', '-c', step['run']],
+                    env={**os.environ, 'UNIT_RESULT': outcome}, timeout=5)
+                self.assertEqual(result.returncode == 0, outcome == 'success')
+
+    def test_two_shards_are_default_and_one_runner_comparison_is_explicit(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            setting = self.events[event]['inputs']['unsharded']
+            self.assertEqual(setting['type'], 'boolean')
+            self.assertIs(setting['default'], False)
+        shards = self.jobs['unit']['strategy']['matrix']['shard']
+        self.assertEqual(shards, "${{ fromJSON(inputs.unsharded == true && '[0]' || '[0, 1]') }}")
+        steps = {step.get('name'): step for step in self.jobs['unit']['steps']}
+        self.assertIn('--shard ${{ matrix.shard }} --shards ${{ inputs.unsharded == true && 1 || 2 }}',
+                      steps['Unit tests']['run'])
+        self.assertEqual(steps['Package check']['if'], "matrix.python == '3.11' && matrix.shard == 0")
 
     def test_only_prerelease_expands_to_oldest_and_newest_python(self):
         for event in ('workflow_dispatch', 'workflow_call'):
@@ -79,17 +105,18 @@ class CITestTiers(unittest.TestCase):
         self.assertIsNotNone(branches)
         self.assertEqual(json.loads(branches[2]), ['3.11'])
         self.assertEqual(json.loads(branches[1]), ['3.11', '3.x'])
+        self.assertEqual(self.jobs['unit_summary']['strategy']['matrix']['python'], matrix)
         for document in (self.ci, workflow('release.yml')):
             for name, job in document['jobs'].items():
                 for step in job.get('steps', []):
                     if step.get('uses', '').startswith('actions/setup-python@'):
-                        expected = '${{ matrix.python }}' if name == 'unit' else '3.11'
+                        expected = '${{ matrix.python }}' if name in ('unit', 'unit_summary') else '3.11'
                         self.assertEqual(step['with']['python-version'], expected)
-                        if name == 'unit':
+                        if name in ('unit', 'unit_summary'):
                             self.assertEqual(step['with']['check-latest'], "${{ matrix.python == '3.x' }}")
 
     def test_only_test_execution_jobs_install_test_dependencies(self):
-        for name in ('unit', 'engine'):
+        for name in ('unit', 'unit_summary', 'engine'):
             self.assertTrue(any('pip install -r requirements-test.txt' in step.get('run', '')
                                 for step in self.jobs[name]['steps']))
         self.assertFalse(any('pip install' in step.get('run', '')
@@ -106,6 +133,21 @@ class CITestTiers(unittest.TestCase):
         self.assertIn('--engine "$CF_INTEGRATION_CLI"', steps['External engine source compatibility']['run'])
         self.assertIn('--source "$CF_AGENT_WORKFLOW"', steps['External engine source compatibility']['run'])
         self.assertEqual(steps['Retain verified packages for release']['with']['name'], 'plugin-packages')
+
+    def test_capacity_comparison_is_an_explicit_full_suite_diagnostic(self):
+        for event in ('workflow_dispatch', 'workflow_call'):
+            setting = self.events[event]['inputs']['benchmark_capacity']
+            self.assertEqual(setting['type'], 'boolean')
+            self.assertIs(setting['default'], False)
+        capacity = self.jobs['capacity']
+        self.assertEqual(capacity['if'], '${{ inputs.benchmark_capacity == true }}')
+        self.assertEqual(capacity['timeout-minutes'], 90)
+        command = next(step['run'] for step in capacity['steps'] if 'run' in step and 'unit_capacity.py' in step['run'])
+        self.assertNotIn('--test', command)
+        unit = self.jobs['unit']['steps']
+        self.assertTrue(any('--metrics "$RUNNER_TEMP/unit-capacity.json"' in step.get('run', '') for step in unit))
+        self.assertTrue(any(step.get('with', {}).get('name') == 'unit-capacity-py-${{ matrix.python }}-shard-${{ matrix.shard }}'
+                            and step.get('if') == 'always()' for step in unit))
 
     def test_release_explicitly_requires_the_verified_package_gate(self):
         release = workflow('release.yml')['jobs']

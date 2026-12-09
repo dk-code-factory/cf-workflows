@@ -134,6 +134,12 @@ class ClosedProtocol(Fixture):
     def original_source(self, name, raw, expected):
         # Keep the frozen pre-native-accept checksum. Only the separately
         # qualified, exact dispatch addition can be removed for comparison.
+        if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
+            from selected_current_action_inverse import restore
+            raw = restore(name, raw)
+        if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py':
+            from json_depth_inverse import restore_core
+            raw = restore_core(raw)
         if (name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
                 and stub.sha(raw) != expected):
             inverse = (Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes()
@@ -155,6 +161,9 @@ class ClosedProtocol(Fixture):
             self.original_source(name, raw, expected)
             if name.endswith('/prfix/app.py'):
                 with self.assertRaises(AssertionError):
+                    self.original_source(name, raw + b'\n# unrelated source drift\n', expected)
+            if name.endswith('/helpers/action.py'):
+                with self.assertRaises(ValueError):
                     self.original_source(name, raw + b'\n# unrelated source drift\n', expected)
         self.assertEqual(json.loads((FIXTURE / 'allowset.json').read_bytes()),
                          {key: list(value) for key, value in stub.ALLOWED.items()})

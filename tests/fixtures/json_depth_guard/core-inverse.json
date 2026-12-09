@@ -1,0 +1,15 @@
+{
+  "base": "0f39327ba075d8be4a8034b72d9bc0883af278dc",
+  "source": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py",
+  "original_sha256": "a3b90108d5031d6138325bc035028627ed14e716ce9f0ec7057710ca17779859",
+  "changes": [
+    {
+      "old": "import sqlite3\nimport tempfile\n",
+      "new": "import sqlite3\nimport sys\nimport tempfile\n"
+    },
+    {
+      "old": "\ndef bounded_json(raw, limit=MAX_JSON):\n    return persistence.loads(raw, limit=limit)\n\n",
+      "new": "\ndef _json_depth(value, raw):\n    \"\"\"Apply the interpreter's nesting budget independently of decoder limits.\n\n    The root object or array counts as one level, including empty containers.\n    Iterators retain only the current ancestry, rather than every wide sibling.\n    \"\"\"\n    limit = sys.getrecursionlimit()\n    # Opening markers bound container count, including in UTF-16/32. Quoted\n    # markers can only overcount. Mutable inputs and subclasses use the walk.\n    if type(raw) is str and raw.count(\"[\") + raw.count(\"{\") <= limit:\n        return value\n    if type(raw) is bytes and raw.count(b\"[\") + raw.count(b\"{\") <= limit:\n        return value\n    pending = [iter((value,))]\n    while pending:\n        for item in pending[-1]:\n            if isinstance(item, (dict, list)):\n                if len(pending) > limit:\n                    raise RecursionError\n                pending.append(iter(item.values() if isinstance(item, dict) else item))\n                break\n        else:\n            pending.pop()\n    return value\n\n\ndef bounded_json(raw, limit=MAX_JSON):\n    try:\n        return _json_depth(persistence.loads(raw, limit=limit), raw)\n    except RecursionError:\n        raise ValueError(\"JSON nesting exceeds depth limit\") from None\n\n"
+    }
+  ]
+}
