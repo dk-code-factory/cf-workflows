@@ -174,6 +174,9 @@ def go_json(value):
 def _go_json(value, *, validate_only):
     """Share exact scalar encoding and bounds; validation retains only lengths."""
     budget = [MAX_BYTES]
+    # Pure escaping only; all per-occurrence validation and budgets stay fresh.
+    escaped_strings = {}
+    string_encoder = json.JSONEncoder(ensure_ascii=False).encode
 
     def encode(item, depth):
         _require(depth <= MAX_DEPTH)
@@ -196,8 +199,12 @@ def _go_json(value, *, validate_only):
                 for char in _JSON_ESCAPES.findall(item):
                     result += 1 if char in '"\\\b\f\n\r\t' else 3 if char in '\u2028\u2029' else 5
             else:
-                result = json.dumps(item, ensure_ascii=False).replace('<', '\\u003c').replace(
-                    '>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+                result = escaped_strings.get(item)
+                if result is None:
+                    result = string_encoder(item).replace('<', '\\u003c').replace(
+                        '>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+                    if len(escaped_strings) < 1024 and len(item) <= 256:
+                        escaped_strings[item] = result
         elif type(item) is list:
             if validate_only:
                 result = 2 + max(0, len(item) - 1) + sum(encode(child, depth + 1) for child in item)

@@ -15575,6 +15575,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "runtime-json-scalar-original-source-inverse",
+      "tier": "unit",
+      "selectors": [
+        "test_runtime_json_scalar_inverse.RuntimeJSONScalarInverse"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
