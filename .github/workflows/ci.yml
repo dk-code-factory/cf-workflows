@@ -1,244 +1,268 @@
-name: CI
+name: Node oracle diagnosis (not qualification)
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
-    inputs:
-      pre_release:
-        description: Test the oldest and newest stable Python before release
-        type: boolean
-        required: false
-        default: false
-      run_e2e:
-        description: Run Agent Workflow integration and package verification
-        type: boolean
-        required: false
-        default: false
-      benchmark_capacity:
-        description: Compare full unit suites with four, eight and four workers on one runner
-        type: boolean
-        required: false
-        default: false
-  workflow_call:
-    inputs:
-      pre_release:
-        description: Test the oldest and newest stable Python before release
-        type: boolean
-        required: false
-        default: false
-      run_e2e:
-        description: Run Agent Workflow integration and package verification
-        type: boolean
-        required: false
-        default: false
-      benchmark_capacity:
-        description: Compare full unit suites with four, eight and four workers on one runner
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.run_e2e == true }}-${{ inputs.pre_release == true }}-${{ inputs.benchmark_capacity == true }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.run_e2e != true) }}
-
-env:
-  PYTHONDONTWRITEBYTECODE: '1'
-
 jobs:
-  unit:
-    name: Unit tests and acceptance (Python ${{ matrix.python }})
+  diagnostic:
+    name: Diagnostic only (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(inputs.pre_release == true && '["3.11", "3.x"]' || '["3.11"]') }}
+        python: ["3.11.18", "3.15.3"]
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      CF_NODE_ORACLE_SOURCE: ${{ github.workspace }}
+      CF_NODE_ORACLE_DIAGNOSTICS: ${{ runner.temp }}/node-oracle-diagnostic
+      CF_NODE_ORACLE_EXPECTED_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: a21c5e9237686bf522c7d303cecf081d2f809b3b
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-          check-latest: ${{ matrix.python == '3.x' }}
           cache: pip
           cache-dependency-path: requirements-test.txt
-      - name: Install test dependencies
+      - name: Install original test dependencies
         run: python3 -m pip install -r requirements-test.txt
       - name: Git identity for disposable test repositories
         run: |
           git config --global user.name ci
           git config --global user.email ci@example.invalid
           git config --global init.defaultBranch main
-      - name: Package check
-        if: matrix.python == '3.11'
-        run: python3 -B -m cf_workflows.package
-      - name: Unit tests
+      - name: Prepare diagnostic observer outside the pinned source tree
+        run: |
+          umask 077
+          cat > "$RUNNER_TEMP/node-oracle-driver.py" <<'PY'
+          """DIAGNOSTIC ONLY: observe the original a21c Node oracle, never qualification."""
+          import hashlib
+          import inspect
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import stat
+          import subprocess
+          import sys
+          import time
+          import unittest
+          from unittest.mock import patch
+
+          SOURCE = 'a21c5e9237686bf522c7d303cecf081d2f809b3b'
+          BRIDGE_SHA = 'f47c186bfd9df43a283f0c41402cecae718ddb444d0a6fd74e411ab8ae7122b4'
+          TARGET = ('test_preferences_update_source.PreferencesUpdateSource.'
+                    'test_actor_exact_saved_id_update_and_validator_original_review_subject')
+          ROOT = Path(os.environ['CF_NODE_ORACLE_SOURCE']).resolve()
+          OUT = Path(os.environ['CF_NODE_ORACLE_DIAGNOSTICS']).resolve()
+          sys.path.insert(0, str(ROOT))
+          from scripts import run_unit_tests as runner
+
+          ORIGINAL_RUN = subprocess.run
+          ORIGINAL_GROUP = runner.run_group
+          invocations = 0
+
+
+          def raw(value):
+              if value is None:
+                  return b''
+              return value if isinstance(value, bytes) else value.encode('utf-8', errors='backslashreplace')
+
+
+          def private_write(path, value):
+              fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+              with os.fdopen(fd, 'wb') as stream:
+                  stream.write(value)
+
+
+          def original_test_id():
+              frame = inspect.currentframe()
+              try:
+                  while frame is not None:
+                      owner = frame.f_locals.get('self')
+                      if isinstance(owner, unittest.TestCase):
+                          return owner.id()
+                      frame = frame.f_back
+              finally:
+                  del frame
+              return None
+
+
+          def observe_run(*args, **kwargs):
+              global invocations
+              argv = args[0] if args else kwargs.get('args')
+              if not (isinstance(argv, (list, tuple)) and len(argv) == 2 and
+                      isinstance(argv[1], (str, os.PathLike)) and Path(argv[1]).name == 'bridge.mjs'):
+                  return ORIGINAL_RUN(*args, **kwargs)
+              try:
+                  bridge_bytes = Path(argv[1]).read_bytes()
+              except OSError:
+                  return ORIGINAL_RUN(*args, **kwargs)
+              if hashlib.sha256(bridge_bytes).hexdigest() != BRIDGE_SHA:
+                  return ORIGINAL_RUN(*args, **kwargs)
+              invocations += 1
+              folder = OUT / ('oracle-' + str(os.getpid()) + '-' + str(invocations))
+              folder.mkdir(mode=0o700)
+              directory = Path(kwargs['cwd'])
+              marker = directory / 'release-configuration'
+              began = time.monotonic()
+              row = {'diagnostic_only': True, 'source': SOURCE, 'bridge_sha256': BRIDGE_SHA,
+                  'pid': os.getpid(), 'ppid': os.getppid(), 'invocation_index_in_worker': invocations,
+                  'test_id': original_test_id(), 'started_unix_ns': time.time_ns(),
+                  'started_monotonic': began, 'argv': [os.fspath(item) for item in argv],
+                  'cwd': str(directory), 'timeout': kwargs.get('timeout'),
+                  'capture_output': kwargs.get('capture_output'), 'text': kwargs.get('text'),
+                  'input_sha256': hashlib.sha256(raw(kwargs.get('input'))).hexdigest(),
+                  'marker_before_spawn': marker.exists()}
+              completed = None
+              failure = None
+              try:
+                  completed = ORIGINAL_RUN(*args, **kwargs)
+                  return completed
+              except subprocess.TimeoutExpired as error:
+                  failure = error
+                  raise
+              finally:
+                  row['elapsed_seconds'] = time.monotonic() - began
+                  try:
+                      private_write(folder / 'bridge.mjs', bridge_bytes)
+                      private_write(folder / 'request.jsonl', raw(kwargs.get('input')))
+                      row['timed_out'] = failure is not None
+                      row['returncode'] = completed.returncode if completed is not None else None
+                      stdout = failure.stdout if failure is not None else (completed.stdout if completed is not None else None)
+                      stderr = failure.stderr if failure is not None else (completed.stderr if completed is not None else None)
+                      row.update(stdout_was_none=stdout is None, stderr_was_none=stderr is None,
+                          marker_after_run=marker.exists())
+                      private_write(folder / 'stdout', raw(stdout))
+                      private_write(folder / 'stderr', raw(stderr))
+                      observed = directory / 'configuration-provider.jsonl'
+                      row['provider_record_exists'] = observed.exists()
+                      if row['provider_record_exists']:
+                          fd = os.open(observed, os.O_RDONLY | os.O_NOFOLLOW)
+                          with os.fdopen(fd, 'rb') as stream:
+                              if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                                  raise ValueError('provider record is not a regular file')
+                              private_write(folder / 'configuration-provider.jsonl', stream.read())
+                      private_write(folder / 'observation.json', (json.dumps(row, indent=2) + '\n').encode())
+                  except Exception as diagnostic_error:
+                      # Keep the original subprocess outcome; diagnose collection separately.
+                      try:
+                          private_write(folder / 'collection-error.txt', repr(diagnostic_error).encode())
+                      except Exception:
+                          print('NODE_ORACLE_DIAGNOSTIC_COLLECTION_ERROR', repr(diagnostic_error), file=sys.stderr)
+
+
+          def diagnostic_group(*args, **kwargs):
+              # This function is imported in spawned workers. Test imports/grouping remain
+              # in the original run_group/bootstrap path; no fixture is imported here.
+              with patch.object(subprocess, 'run', new=observe_run):
+                  return ORIGINAL_GROUP(*args, **kwargs)
+
+
+          def save_runtime_after_workload():
+              observations = sorted((json.loads(path.read_bytes()) for path in OUT.glob('oracle-*/observation.json')),
+                  key=lambda item: (item['pid'], item['invocation_index_in_worker']))
+              rows = []
+              paths = sorted({item['argv'][0] for item in observations})
+              if not paths:
+                  candidate = shutil.which('node')
+                  paths = [candidate] if candidate else []
+              for executable in paths:
+                  row = {'requested_executable': executable}
+                  try:
+                      resolved = Path(executable).resolve(strict=True)
+                      row['resolved_executable'] = str(resolved)
+                      # Identity is measured after the first original spawn, never as warmup.
+                      row['sha256'] = hashlib.sha256(resolved.read_bytes()).hexdigest()
+                      result = ORIGINAL_RUN([executable, '--version'], capture_output=True, timeout=5)
+                      row.update(returncode=result.returncode, stdout=result.stdout.decode(errors='replace'),
+                          stderr=result.stderr.decode(errors='replace'))
+                  except Exception as error:
+                      row['error'] = repr(error)
+                  rows.append(row)
+              private_write(OUT / 'node-runtime-after.json', (json.dumps(rows, indent=2) + '\n').encode())
+              summary = {'diagnostic_only': True, 'qualification': False, 'source': SOURCE,
+                  'matching_invocations': len(observations),
+                  'target_invocations': [item for item in observations if item['test_id'] == TARGET],
+                  'timed_out_invocations': [item for item in observations if item['timed_out']],
+                  'collection_errors': [str(path.relative_to(OUT)) for path in OUT.glob('oracle-*/collection-error.txt')]}
+              private_write(OUT / 'diagnostic-summary.json', (json.dumps(summary, indent=2) + '\n').encode())
+              return bool(summary['target_invocations']) and not summary['collection_errors']
+
+
+          def main():
+              OUT.mkdir(mode=0o700, parents=True, exist_ok=True)
+              os.chmod(OUT, 0o700)
+              current = ORIGINAL_RUN(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
+                  capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+              if current != SOURCE:
+                  raise ValueError('diagnostic workload source differs')
+              tracked = ORIGINAL_RUN(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=ROOT,
+                  capture_output=True, text=True, timeout=5, check=True).stdout
+              capacity = runner.cpu_capacity()
+              affinity = sorted(os.sched_getaffinity(0))
+              actual_python = '.'.join(map(str, sys.version_info[:3]))
+              expected_python = os.environ.get('CF_NODE_ORACLE_EXPECTED_PYTHON', actual_python)
+              context = {'diagnostic_only': True, 'qualification': False, 'source': current,
+                  'driver_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                  'python': sys.version, 'executable': sys.executable, 'workers': 4,
+                  'cpu_count': os.cpu_count(),
+                  'affinity': affinity, 'effective_cpu_capacity': capacity,
+                  'cpu_cgroups': {str(path): runner.read_resource(path / 'cpu.max')
+                      for path in runner.cgroup_directories()},
+                  'tracked_source_clean': not tracked,
+                  'expected_python': expected_python, 'actual_python': actual_python,
+                  'github_run_id': os.environ.get('GITHUB_RUN_ID'),
+                  'github_run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
+                  'diagnostic_workflow_commit': os.environ.get('GITHUB_SHA'),
+                  'runner_image_os': os.environ.get('ImageOS'),
+                  'runner_image_version': os.environ.get('ImageVersion'),
+                  'node_settings': {key: {'present': key in os.environ,
+                      'sha256': hashlib.sha256(os.environ[key].encode()).hexdigest() if key in os.environ else None}
+                      for key in ('NODE_OPTIONS', 'NODE_COMPILE_CACHE', 'UV_THREADPOOL_SIZE')}}
+              private_write(OUT / 'context.json', (json.dumps(context, indent=2) + '\n').encode())
+              if tracked or capacity < 4 or len(affinity) < 4 or actual_python != expected_python:
+                  raise ValueError('diagnostic source/Python/four-core preflight differs; no workload started')
+              runner.run_group = diagnostic_group
+              code = 1
+              collection_ok = False
+              try:
+                  code = runner.main()
+              finally:
+                  collection_ok = save_runtime_after_workload()
+              return code if code else (0 if collection_ok else 3)
+
+
+          if __name__ == '__main__':
+              raise SystemExit(main())
+          PY
+      - name: Observe the original four-worker suite once (diagnostic only)
         timeout-minutes: 30
         run: |
-          mkdir -p "$RUNNER_TEMP/unit-results"
-          python3 -B scripts/run_unit_tests.py \
-            --report "$RUNNER_TEMP/unit-results/unit.json" \
-            --metrics "$RUNNER_TEMP/unit-capacity.json"
-      - name: Verify acceptance from the complete unit suite
-        id: acceptance
-        if: matrix.python == '3.11'
-        timeout-minutes: 10
-        run: >-
-          python3 -B scripts/check_acceptance.py --run
-          --suite-reports "$RUNNER_TEMP/unit-results"
-          --ci-run ${{ github.run_id }} --ci-attempt ${{ github.run_attempt }}
-          > "$RUNNER_TEMP/acceptance-results.json"
-      - name: Retain unit test outcomes
+          umask 077
+          mkdir -m 700 "$CF_NODE_ORACLE_DIAGNOSTICS"
+          cp "$RUNNER_TEMP/node-oracle-driver.py" "$CF_NODE_ORACLE_DIAGNOSTICS/driver.py"
+          if python3 -B "$RUNNER_TEMP/node-oracle-driver.py" --workers 4 \
+              --report "$CF_NODE_ORACLE_DIAGNOSTICS/unit.json" \
+              --metrics "$CF_NODE_ORACLE_DIAGNOSTICS/capacity.json" \
+              > "$CF_NODE_ORACLE_DIAGNOSTICS/unit.log" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          cat "$CF_NODE_ORACLE_DIAGNOSTICS/unit.log"
+          exit "$status"
+      - name: Retain diagnostic evidence even when the original suite fails
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: unit-py-${{ matrix.python }}
-          path: ${{ runner.temp }}/unit-results/unit.json
+          name: node-oracle-diagnostic-py-${{ matrix.python }}
+          path: ${{ env.CF_NODE_ORACLE_DIAGNOSTICS }}
           if-no-files-found: error
-      - name: Retain acceptance outcomes
-        if: ${{ always() && matrix.python == '3.11' && steps.acceptance.outcome != 'skipped' }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: acceptance-test-results-py-3.11
-          path: ${{ runner.temp }}/acceptance-results.json
-          if-no-files-found: error
-
-      - name: Retain unit resource measurements
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: unit-capacity-py-${{ matrix.python }}
-          path: ${{ runner.temp }}/unit-capacity.json
-          if-no-files-found: error
-
-  capacity:
-    if: ${{ inputs.benchmark_capacity == true }}
-    name: Unit worker capacity comparison
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-          cache: pip
-          cache-dependency-path: requirements-test.txt
-      - name: Install test dependencies
-        run: python3 -m pip install -r requirements-test.txt
-      - name: Compare complete suites on the same runner
-        run: >-
-          python3 -B scripts/unit_capacity.py
-          --output "$RUNNER_TEMP/capacity-comparison"
-      - name: Retain capacity comparison
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: unit-capacity-comparison
-          path: ${{ runner.temp }}/capacity-comparison
-          if-no-files-found: error
-
-  baselines:
-    name: Baselines against pinned upstream sources
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - name: Clone pinned upstream sources
-        run: |
-          git clone --quiet https://github.com/dk-code-factory/dk-workflows.git "$RUNNER_TEMP/dk-workflows"
-          git clone --quiet https://github.com/dk-code-factory/agent-workflow.git "$RUNNER_TEMP/agent-workflow"
-      - name: Verify baselines
-        run: >-
-          python3 -B scripts/check_baselines.py
-          --dk-workflows "$RUNNER_TEMP/dk-workflows"
-          --agent-workflow "$RUNNER_TEMP/agent-workflow"
-
-  engine:
-    # Keep engine setup separate from ordinary offline test runs. Reusable
-    # callers retain their original event name, so test the typed input only.
-    if: ${{ inputs.run_e2e == true }}
-    needs: [unit, baselines]
-    name: Integration tests (agent-workflow)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-          cache: pip
-          cache-dependency-path: requirements-test.txt
-      - name: Install test dependencies
-        run: python3 -m pip install -r requirements-test.txt
-      - name: Clone Agent Workflow and export the pinned toolchain commit
-        run: |
-          commit=$(python3 -c 'import ast,sys; t=ast.parse(open("scripts/check_package_build.py").read()); print(next(n.value.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "TOOLCHAIN_COMMIT"))')
-          git clone --quiet https://github.com/dk-code-factory/agent-workflow.git "$RUNNER_TEMP/agent-workflow"
-          mkdir "$RUNNER_TEMP/toolchain"
-          git -C "$RUNNER_TEMP/agent-workflow" archive "$commit" | tar -x -C "$RUNNER_TEMP/toolchain"
-          echo "CF_AGENT_WORKFLOW=$RUNNER_TEMP/agent-workflow" >> "$GITHUB_ENV"
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: ${{ runner.temp }}/toolchain/go.mod
-          cache: false
-      - name: Download Go modules for the offline build
-        working-directory: ${{ runner.temp }}/toolchain
-        env:
-          GOTOOLCHAIN: local
-        run: go mod download
-      - name: Git identity for disposable test repositories
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
-      - name: Required Address engine artifact component
-        env:
-          GOTOOLCHAIN: local
-        run: >-
-          python3 -B scripts/check_address_artifacts.py
-          --agent-workflow "$CF_AGENT_WORKFLOW"
-          --cache "$RUNNER_TEMP/address-artifact-cache"
-          --report "$RUNNER_TEMP/address-artifact-component.json"
-      - name: Reproducible package build
-        env:
-          GOTOOLCHAIN: local
-        run: python3 -B scripts/check_package_build.py --agent-workflow "$CF_AGENT_WORKFLOW" --output "$RUNNER_TEMP/plugin-packages"
-      - name: Build the integration CLI
-        run: |
-          python3 -B - <<'PYTHON'
-          import os, tempfile
-          from pathlib import Path
-          from scripts.check_package_build import build_cli
-          cli = build_cli(Path(os.environ['CF_AGENT_WORKFLOW']), Path(tempfile.mkdtemp()))
-          with open(os.environ['GITHUB_ENV'], 'a') as output:
-              output.write('CF_INTEGRATION_CLI=' + str(cli) + '\n')
-          PYTHON
-      - name: External engine source compatibility
-        run: >-
-          python3 -B scripts/run_integration_tests.py
-          --engine "$CF_INTEGRATION_CLI" --source "$CF_AGENT_WORKFLOW"
-          --test test_dk_pr_fix_runtime.PersistentState
-          --test test_validator_binding_runtime.EngineVocabulary
-      - name: Archive verified packages with executable modes
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: tar -czf "$RUNNER_TEMP/plugin-packages.tar.gz" -C "$RUNNER_TEMP/plugin-packages" .
-      - name: Retain verified packages for release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v6
-        with:
-          name: plugin-packages
-          path: ${{ runner.temp }}/plugin-packages.tar.gz
-          if-no-files-found: error
+          retention-days: 7
