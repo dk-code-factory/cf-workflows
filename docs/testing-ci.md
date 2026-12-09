@@ -49,7 +49,11 @@ The fixture-contract tests are included once through normal discovery.
 
 Per-test reports merge all worker results into the same format as serial runs.
 They contain outcomes and durations, without exception messages or
-captured child output. CI retains them even after failure. Acceptance consumes
+captured child output. CI retains them even after failure. Acceptance runs on
+the Python 3.11 unit runner immediately after the suite, consuming its local
+report without another checkout, interpreter setup, dependency install or
+artifact download. Package validation runs before the unit suite on that runner.
+The newest-Python release-preparation job runs only the unit suite. Acceptance consumes
 the complete Python 3.11 report, checks its commit, interpreter and CI attempt,
 and requires the exact complete test-ID set before reusing any pass.
 `--failfast` stops assigning modules after the first failed batch; modules

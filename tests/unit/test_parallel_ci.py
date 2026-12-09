@@ -17,7 +17,7 @@ class ParallelCI(unittest.TestCase):
     def setUp(self):
         self.jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
         self.unit = self.jobs['unit']
-        self.aggregate = self.jobs['acceptance']
+        self.aggregate = self.unit
         self.steps = {step.get('name'): step for step in self.unit['steps']}
 
     def test_unit_selection_is_bounded_and_outside_the_checkout(self):
@@ -26,7 +26,7 @@ class ParallelCI(unittest.TestCase):
         self.assertIn('scripts/run_unit_tests.py', command)
         self.assertNotIn('--shard', command)
         self.assertNotIn('--workers', command)
-        self.assertIn('--report "$RUNNER_TEMP/unit.json"', command)
+        self.assertIn('--report "$RUNNER_TEMP/unit-results/unit.json"', command)
         self.assertNotIn('pieces', command)
         self.assertNotIn('--engine', command)
         self.assertNotIn('continue-on-error', self.steps['Unit tests'])
@@ -36,7 +36,7 @@ class ParallelCI(unittest.TestCase):
         self.assertIn(retain['if'], ('always()', '${{ always() }}'))
         self.assertEqual(retain['uses'], 'actions/upload-artifact@v6')
         self.assertEqual(retain['with']['name'], 'unit-py-${{ matrix.python }}')
-        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit.json')
+        self.assertEqual(retain['with']['path'], '${{ runner.temp }}/unit-results/unit.json')
         self.assertEqual(retain['with']['if-no-files-found'], 'error')
         commands = ' '.join(step.get('run', '') for step in self.aggregate['steps'])
         self.assertIn('--suite-reports', commands)
