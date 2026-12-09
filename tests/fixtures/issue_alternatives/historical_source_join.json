@@ -1,0 +1,931 @@
+{
+  "files": {
+    "action.py": {
+      "changes": [
+        {
+          "current": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
+          "original": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization',\n                        'issue_alternatives_dispose_finalized'}\n",
+          "start": 388,
+          "stop": 394
+        },
+        {
+          "current": "        provider = provider or (GitHub(root, host=plan[\"repository\"][\"host\"]) if local else GitHub(root))\n",
+          "original": "        provider = provider or GitHub(root)\n",
+          "start": 434,
+          "stop": 435
+        },
+        {
+          "current": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):\n",
+          "original": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):\n",
+          "start": 481,
+          "stop": 482
+        }
+      ],
+      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
+      "target_sha256": "2652fcaafbc32d0f171736a0567c0235f6f6e46656a9de036af60e5f03bae43f"
+    },
+    "prfix/alignment.py": {
+      "changes": [
+        {
+          "current": "try:\n    from . import persistence\nexcept ImportError:  # Source captured by the host loader.\n    persistence = globals()['_PERSISTENCE']\n",
+          "original": "",
+          "start": 18,
+          "stop": 22
+        },
+        {
+          "current": "canonical = persistence.canonical\n",
+          "original": "def canonical(value):\n    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')\n",
+          "start": 59,
+          "stop": 60
+        },
+        {
+          "current": "digest = persistence.digest\n",
+          "original": "def digest(value):\n    return hashlib.sha256(canonical(value)).hexdigest()\n",
+          "start": 62,
+          "stop": 63
+        },
+        {
+          "current": "        records.db = persistence.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=_issue_wait(30))\n",
+          "original": "        records.db = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=_issue_wait(30))\n",
+          "start": 136,
+          "stop": 137
+        },
+        {
+          "current": "        value['dependencies'] = persistence.loads(value['dependencies'])\n        value['result'] = persistence.loads(value['result']) if value['result'] else None\n",
+          "original": "        value['dependencies'] = json.loads(value['dependencies'])\n        value['result'] = json.loads(value['result']) if value['result'] else None\n",
+          "start": 189,
+          "stop": 191
+        },
+        {
+          "current": "        self.db = persistence.Database(self.path, timeout=_issue_wait(30)).open()\n",
+          "original": "        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=_issue_wait(30))\n",
+          "start": 365,
+          "stop": 366
+        },
+        {
+          "current": "            'answer_id': row['answer_id'], 'value': persistence.loads(row['value'])}}]\n",
+          "original": "            'answer_id': row['answer_id'], 'value': json.loads(row['value'])}}]\n",
+          "start": 545,
+          "stop": 546
+        },
+        {
+          "current": "                                            ('alignment', persistence.loads(row['dependencies'])['alignment'].split('@', 1)[1])\n",
+          "original": "                                            ('alignment', json.loads(row['dependencies'])['alignment'].split('@', 1)[1])\n",
+          "start": 576,
+          "stop": 577
+        }
+      ],
+      "current_sha256": "aed2bfac19069e07bcc4c11de625d594e8ba10e4ffe08d351c7a0b417a5d5045",
+      "target_sha256": "a26046a46afc20d7c29a66d919697ccb89c779cfcdc107f8dd4e97aa8a8a7a66"
+    },
+    "prfix/alternatives.py": {
+      "changes": [
+        {
+          "current": "try:\n    from . import persistence\nexcept ImportError:  # Source captured by the host loader.\n    persistence = globals()['_PERSISTENCE']\n",
+          "original": "",
+          "start": 20,
+          "stop": 24
+        },
+        {
+          "current": "        output = persistence.loads(text(report['result'], 'report.result', 1 << 20))\n",
+          "original": "        output = json.loads(text(report['result'], 'report.result', 1 << 20))\n",
+          "start": 1238,
+          "stop": 1239
+        },
+        {
+          "current": "                         + (' (' + persistence.dumps(detail, sort_keys=True) + ')' if detail else ''))\n",
+          "original": "                         + (' (' + json.dumps(detail, sort_keys=True) + ')' if detail else ''))\n",
+          "start": 1330,
+          "stop": 1331
+        }
+      ],
+      "current_sha256": "33351f421f4bb08414d5827b916475c8a23d8ef7e749e8aafa6aa881160e9714",
+      "target_sha256": "fe33ebc59e64a6b1f14b08147d18302ce7d74cf45a4b3a80662501b9c126f2cd"
+    },
+    "prfix/approvers.py": {
+      "changes": [
+        {
+          "current": "failed or incomplete read is a blocker, never an empty selection. Policy and evidence checks live here and are exercised through the installed workflow.\n",
+          "original": "failed or incomplete read is a blocker, never an empty selection. The evidence\nand selection checks between the markers are a verbatim copy of\ncf_workflows/approvers.py; tests/test_reviewer_skills.py keeps the two identical.\n",
+          "start": 15,
+          "stop": 16
+        },
+        {
+          "current": "# -- Installed policy: approvers.py: evidence and selection checks ------------------\n",
+          "original": "# -- Verbatim copy of cf_workflows/approvers.py: evidence and selection checks ------------------\n",
+          "start": 86,
+          "stop": 87
+        },
+        {
+          "current": "# -- Installed operations -----------------------------------------------------------------\n",
+          "original": "# -- End of the verbatim copy -----------------------------------------------------------------\n",
+          "start": 336,
+          "stop": 337
+        }
+      ],
+      "current_sha256": "071f95a817beb5c4d3891ca75fbd12414ca423333085e0508482459afd45c19d",
+      "target_sha256": "88bf9b483300ebe884adba2e6bcb396b26fe925cf3213e2ba7c8d6b71a7ddab3"
+    },
+    "prfix/ci.py": {
+      "changes": [
+        {
+          "current": "    if set(options) & {\"ci_classifications\", \"ci_exceptions\", \"ci_timeout_seconds\"}:\n        raise ValueError(\"legacy CI controls are unsupported; use the ci object\")\n",
+          "original": "",
+          "start": 104,
+          "stop": 106
+        },
+        {
+          "current": "    \"\"\"Resolve the current admitted CI controls.\"\"\"\n",
+          "original": "    \"\"\"Resolve admitted controls, including retained legacy option spellings.\"\"\"\n",
+          "start": 110,
+          "stop": 111
+        },
+        {
+          "current": "    rules = selected.get(\"exceptions\", [])\n    return {\"timeout_seconds\": selected.get(\"timeout_seconds\", 1800),\n",
+          "original": "    rules = selected.get(\"exceptions\", options.get(\"ci_exceptions\", []))\n    return {\"timeout_seconds\": selected.get(\"timeout_seconds\", options.get(\"ci_timeout_seconds\", 1800)),\n",
+          "start": 112,
+          "stop": 114
+        },
+        {
+          "current": "            \"classifications\": selected.get(\"classifications\", []),\n",
+          "original": "            \"classifications\": selected.get(\"classifications\", options.get(\"ci_classifications\", [])),\n",
+          "start": 123,
+          "stop": 124
+        }
+      ],
+      "current_sha256": "7a031243ddb179ca5524cd8923790d1e9775da350d3ea691e30d78a10cfc1c49",
+      "target_sha256": "f2d13878d1a959515ed910a7dfa0e5df25d18c6d5cc3a29e1f126e4f1326d8a4"
+    },
+    "prfix/core.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 9,
+          "stop": 10
+        },
+        {
+          "current": "import sys\n",
+          "original": "",
+          "start": 18,
+          "stop": 19
+        },
+        {
+          "current": "canonical = persistence.canonical\n",
+          "original": "def canonical(value):\n    return json.dumps(value, sort_keys=True, separators=(\",\", \":\"),\n                      ensure_ascii=False, allow_nan=False).encode(\"utf-8\")\n",
+          "start": 32,
+          "stop": 33
+        },
+        {
+          "current": "digest = persistence.digest\n",
+          "original": "def digest(value):\n    return hashlib.sha256(canonical(value)).hexdigest()\n",
+          "start": 35,
+          "stop": 36
+        },
+        {
+          "current": "def _json_depth(value, raw):\n    \"\"\"Apply the interpreter's nesting budget independently of decoder limits.\n\n    The root object or array counts as one level, including empty containers.\n    Iterators retain only the current ancestry, rather than every wide sibling.\n    \"\"\"\n    limit = sys.getrecursionlimit()\n    # Opening markers bound container count, including in UTF-16/32. Quoted\n    # markers can only overcount. Mutable inputs and subclasses use the walk.\n    if type(raw) is str and raw.count(\"[\") + raw.count(\"{\") <= limit:\n        return value\n    if type(raw) is bytes and raw.count(b\"[\") + raw.count(b\"{\") <= limit:\n        return value\n    pending = [iter((value,))]\n    while pending:\n        for item in pending[-1]:\n            if isinstance(item, (dict, list)):\n                if len(pending) > limit:\n                    raise RecursionError\n                pending.append(iter(item.values() if isinstance(item, dict) else item))\n                break\n        else:\n            pending.pop()\n    return value\n\n\n",
+          "original": "",
+          "start": 65,
+          "stop": 91
+        },
+        {
+          "current": "",
+          "original": "    if len(raw.encode(\"utf-8\") if isinstance(raw, str) else raw) > limit:\n        raise ValueError(\"JSON exceeds byte limit\")\n    def pairs(entries):\n        result = {}\n        for key, value in entries:\n            if key in result:\n                raise ValueError(\"duplicate JSON key: \" + key)\n            result[key] = value\n        return result\n    def constant(value):\n        raise ValueError(\"nonfinite JSON number: \" + value)\n",
+          "start": 92,
+          "stop": 92
+        },
+        {
+          "current": "        return _json_depth(persistence.loads(raw, limit=limit), raw)\n",
+          "original": "        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)\n",
+          "start": 93,
+          "stop": 94
+        },
+        {
+          "current": "",
+          "original": "# Version 2 records each deadline's original start, so a narrower runtime\n# ceiling can shorten an absolute window but never extend or restart it, and\n# records each review claim's round basis so reviewers share one cycle per round.\n# Version 3 uses the contract's publication journal states and adds the retained\n# audience assessment, an append-only event history, unique effects and the lock.\n",
+          "start": 230,
+          "stop": 230
+        },
+        {
+          "current": "    # The TEMP namespace selects SQLite's pragma module rather than a table\n    # in the ledger. A single statement keeps both values in one read snapshot.\n    row = db.execute(\"SELECT user_version, \"\n        \"(SELECT count(*) FROM main.sqlite_master WHERE type='table') \"\n        \"FROM temp.pragma_user_version() WHERE NOT EXISTS \"\n        \"(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version' COLLATE NOCASE)\").fetchone()\n    if row is None:\n        raise ValueError(\"ledger schema metadata source is shadowed\")\n    version, tables = row\n",
+          "original": "    version = db.execute(\"PRAGMA user_version\").fetchone()[0]\n",
+          "start": 234,
+          "stop": 243
+        },
+        {
+          "current": "        raise ValueError(\"ledger schema is newer than this helper\")\n    if version not in (0, SCHEMA_VERSION):\n        raise ValueError(\"unsupported ledger schema; initialize state with the current workflow\")\n    if version == 0 and tables:\n        raise ValueError('unversioned existing ledger is unsupported')\n",
+          "original": "        raise ValueError(\"ledger schema is newer than this helper; upgrade the installed workflow\")\n",
+          "start": 244,
+          "stop": 249
+        },
+        {
+          "current": "def _initialize(db):\n",
+          "original": "def _migrate(db):\n    if _schema_version(db) >= SCHEMA_VERSION:\n        return\n    if \"started\" not in {row[1] for row in db.execute(\"PRAGMA table_info(deadlines)\")}:\n        # A version 1 window keeps its retained absolute end. Its start is\n        # unknown, so only that original end bounds it.\n        db.execute(\"ALTER TABLE deadlines ADD COLUMN started REAL\")\n    if \"audience\" not in {row[1] for row in db.execute(\"PRAGMA table_info(publication_intents)\")}:\n        db.execute(\"ALTER TABLE publication_intents ADD COLUMN audience TEXT NOT NULL DEFAULT ''\")\n    # uncertain becomes pending and completed becomes applied. A retained\n    # acknowledged response or no-effect proof moves into the event history.\n    # Version 2 reset a dispatched write to prepared with a no-effect proof\n    # from absence. It was sent, so it also becomes pending and is never resent.\n    from .publication import effect_key\n    for ident, value, state, receipt in db.execute(\n            \"SELECT id,value,state,receipt FROM publication_intents ORDER BY rowid\").fetchall():\n        retained = bounded_json(receipt) if receipt else None\n        if state in (\"uncertain\", \"prepared\") and retained:\n            event = \"response\" if \"dispatch_response\" in retained else \"no_effect\"\n            evidence = retained.get(\"dispatch_response\", retained.get(\"no_effect\"))\n            db.execute(\"INSERT INTO publication_events(intent,seq,event,value) VALUES(?,1,?,?)\",\n                       (ident, event, canonical(evidence).decode()))\n            db.execute(\"UPDATE publication_intents SET receipt='' WHERE id=?\", (ident,))\n        if state == \"uncertain\" or state == \"prepared\" and retained:\n            db.execute(\"UPDATE publication_intents SET state='pending' WHERE id=?\", (ident,))\n            db.execute(\"INSERT OR IGNORE INTO publication_lock(singleton,intent) VALUES(1,?)\", (ident,))\n        elif state == \"completed\":\n            db.execute(\"UPDATE publication_intents SET state='applied' WHERE id=?\", (ident,))\n            key = effect_key(bounded_json(value), retained)\n            if key is not None:\n                owner = db.execute(\"SELECT intent FROM publication_effects WHERE effect=?\", (key,)).fetchone()\n                if owner and owner[0] != ident:\n                    raise ValueError(\"ledger holds duplicate publication receipts; reconcile before upgrading\")\n                db.execute(\"INSERT OR IGNORE INTO publication_effects(effect,intent) VALUES(?,?)\", (key, ident))\n",
+          "start": 252,
+          "stop": 253
+        },
+        {
+          "current": "            self.db = persistence.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"), uri=True,\n",
+          "original": "            self.db = sqlite3.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"), uri=True,\n",
+          "start": 284,
+          "stop": 285
+        },
+        {
+          "current": "            self.db = persistence.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"),\n",
+          "original": "            self.db = sqlite3.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"),\n",
+          "start": 287,
+          "stop": 288
+        },
+        {
+          "current": "            if read_end is not None:\n                _writer_before_statement(self.db, read_end)\n            version = _schema_version(self.db)\n",
+          "original": "",
+          "start": 297,
+          "stop": 300
+        },
+        {
+          "current": "                if version == 0:\n                    with self.transaction():\n                        # A concurrent opener may have initialized this ledger\n                        # while we waited. Publish all tables and the version\n                        # together, so nobody sees an unversioned partial store.\n                        if _schema_version(self.db) == 0:\n                            for statement in SCHEMA.split(';'):\n                                if statement.strip():\n                                    if read_end is None:\n                                        self.db.execute(statement)\n                                    else:\n                                        _writer_execute(self.db, read_end, statement)\n                            _initialize(self.db)\n",
+          "original": "                _schema_version(self.db)\n                if read_end is None:\n                    self.db.executescript(SCHEMA)\n                else:\n                    # Only this source-owned fixed SCHEMA constant, not caller\n                    # SQL. Its statements contain no quoted semicolons. Like\n                    # executescript on this fresh autocommit connection, each\n                    # CREATE has its own implicit transaction; no new wrapping.\n                    for statement in SCHEMA.split(\";\"):\n                        if statement.strip():\n                            _writer_execute(self.db, read_end, statement)\n                with self.transaction():\n                    _migrate(self.db)\n",
+          "start": 312,
+          "stop": 325
+        },
+        {
+          "current": "",
+          "original": "                _schema_version(self.db)\n",
+          "start": 335,
+          "stop": 335
+        },
+        {
+          "current": "    database = persistence.connect(path, isolation_level=None, timeout=15)\n",
+          "original": "    database = sqlite3.connect(path, isolation_level=None, timeout=15)\n",
+          "start": 601,
+          "stop": 602
+        },
+        {
+          "current": "    database = persistence.connect(path.as_uri() + \"?mode=ro\", uri=True, timeout=15)\n",
+          "original": "    database = sqlite3.connect(path.as_uri() + \"?mode=ro\", uri=True, timeout=15)\n",
+          "start": 641,
+          "stop": 642
+        },
+        {
+          "current": "    db = persistence.connect(path.as_uri() + (\"?mode=ro\" if readonly else \"?mode=rwc\"),\n",
+          "original": "    db = sqlite3.connect(path.as_uri() + (\"?mode=ro\" if readonly else \"?mode=rwc\"),\n",
+          "start": 661,
+          "stop": 662
+        }
+      ],
+      "current_sha256": "5d65b03d8abb6ba96967113ff609fb82195c8c50bb851f02943718d416028697",
+      "target_sha256": "496663345c2f98d75f83515d9563fa0f884ca1e9d4428b9b0c7a0af714c8f10b"
+    },
+    "prfix/decisions.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 32,
+          "stop": 33
+        },
+        {
+          "current": "    checked=_issue_capture(snapshot['pr'],{'data':{'repository':persistence.loads(canonical(value['links']))}},head)\n",
+          "original": "    checked=_issue_capture(snapshot['pr'],{'data':{'repository':json.loads(canonical(value['links']))}},head)\n",
+          "start": 284,
+          "stop": 285
+        },
+        {
+          "current": "            self.db = persistence.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True, isolation_level=None,\n",
+          "original": "            self.db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True, isolation_level=None,\n",
+          "start": 526,
+          "stop": 527
+        },
+        {
+          "current": "            self.db = persistence.connect(self.path, isolation_level=None, timeout=30)\n",
+          "original": "            self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)\n",
+          "start": 531,
+          "stop": 532
+        },
+        {
+          "current": "        return persistence.loads(self.db.execute(\"SELECT value FROM meta WHERE key = 'request_baseline'\").fetchone()[0])\n",
+          "original": "        return json.loads(self.db.execute(\"SELECT value FROM meta WHERE key = 'request_baseline'\").fetchone()[0])\n",
+          "start": 565,
+          "stop": 566
+        },
+        {
+          "current": "        return persistence.loads(row[0]) if row else None\n",
+          "original": "        return json.loads(row[0]) if row else None\n",
+          "start": 569,
+          "stop": 570
+        },
+        {
+          "current": "                 'value': persistence.loads(row['value'])} for row in self.db.execute('SELECT * FROM answers ORDER BY seq')]\n",
+          "original": "                 'value': json.loads(row['value'])} for row in self.db.execute('SELECT * FROM answers ORDER BY seq')]\n",
+          "start": 573,
+          "stop": 574
+        },
+        {
+          "current": "            value[key] = persistence.loads(value[key])\n",
+          "original": "            value[key] = json.loads(value[key])\n",
+          "start": 598,
+          "stop": 599
+        }
+      ],
+      "current_sha256": "5c0719a8d0a696a53c7775ac8e3a77aaf51fd9bb0459ae30db0215c48d87f1a3",
+      "target_sha256": "d2c9c5cc7549976ccc492b618e3328ef033883e63140158b4d300319aaf3ba25"
+    },
+    "prfix/drafting.py": {
+      "changes": [
+        {
+          "current": "Policy and evidence checks live here and are exercised through the installed workflow. Nothing here starts a model or writes to Git or the remote.\n",
+          "original": "The constants and result checks between the markers are a verbatim copy of\ncf_workflows/drafting.py; tests/test_dk_pr_fix_drafting.py keeps the two\nidentical. Nothing here starts a model or writes to Git or the remote.\n",
+          "start": 21,
+          "stop": 22
+        },
+        {
+          "current": "from .git_inputs import Blocked, require, git, local_changes, _bounded, _raw_source, _untracked_digest\n",
+          "original": "",
+          "start": 34,
+          "stop": 35
+        },
+        {
+          "current": "",
+          "original": "class Blocked(ValueError):\n    \"\"\"The evidence or the draft cannot be used; nothing is published.\"\"\"\n\n    def __init__(self, path, message):\n        super().__init__(f'{path}: {message}')\n        self.path, self.message = path, message\n\n\ndef require(condition, path, message):\n    if not condition:\n        raise Blocked(path, message)\n\n\n",
+          "start": 94,
+          "stop": 94
+        },
+        {
+          "current": "# -- Installed policy: drafting.py (constants and result checks) -------------------\n",
+          "original": "# -- Verbatim copy of cf_workflows/drafting.py (constants and result checks) -------------------\n",
+          "start": 114,
+          "stop": 115
+        },
+        {
+          "current": "",
+          "original": "\n\ndef git(repository, *args, check=True):\n    \"\"\"Read-only Git: optional locks, filesystem monitors, external diffs and lazy fetches are off.\"\"\"\n    result = subprocess.run(['git', '-c', 'core.fsmonitor=false', '-C', str(repository), *args],\n                            capture_output=True, timeout=60,\n                            env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1',\n                                 'GIT_TERMINAL_PROMPT': '0'})\n    if check and result.returncode:\n        raise Blocked('git', 'git ' + args[0] + ' failed: ' + result.stderr.decode(errors='replace')[:400])\n    return result.stdout\n\n\ndef _bounded(data, limit):\n    value = data.decode('utf-8', 'replace') if isinstance(data, bytes) else data\n    return (value[:limit], True) if len(value) > limit else (value, False)\n",
+          "start": 146,
+          "stop": 146
+        },
+        {
+          "current": "",
+          "original": "\n\ndef _raw_source(data):\n    return {'encoding': 'base64', 'bytes': len(data),\n            'sha256': hashlib.sha256(data).hexdigest(),\n            'data': base64.b64encode(data).decode('ascii')}\n\n\ndef _untracked_digest(repository, names, *, retained=None):\n    \"\"\"The original content hash; the closed repository mode retains those SAME read bytes.\"\"\"\n    total = hashlib.sha256()\n    root = os.fsencode(str(repository))\n    retained_size = len(canonical(retained)) if retained is not None else 0\n    for raw in names:\n        path = os.path.join(root, raw)\n        item = hashlib.sha256()\n        if retained is not None:\n            # No new item/file cap: the existing immutable JSON artifact ceiling\n            # bounds all encoded raw evidence together, including paths/metadata.\n            limit = 16 << 20\n            require(raw and not raw.startswith(b'/') and\n                    all(part not in (b'', b'.', b'..') for part in raw.split(b'/')),\n                    'untracked', 'noncanonical raw Git path')\n            require(os.fsencode(str(Path(repository).resolve(strict=True))) == root,\n                    'untracked', 'canonical repository required')\n            stable = lambda info: (info.st_dev, info.st_ino, info.st_mode, info.st_uid,\n                info.st_gid, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)\n            coordinate = lambda info: (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid)\n            parts = raw.split(b'/')\n            def open_directory():\n                current = os.open(b'/', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n                chain = [coordinate(os.fstat(current))]\n                try:\n                    for part in root.split(b'/')[1:] + parts[:-1]:\n                        child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=current)\n                        os.close(current); current = child\n                        chain.append(coordinate(os.fstat(current)))\n                    return current, chain\n                except BaseException:\n                    os.close(current)\n                    raise\n            directory, parents = open_directory()\n            try:\n                before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)\n                if stat.S_ISREG(before.st_mode):\n                    descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,\n                                         dir_fd=directory)\n                    with os.fdopen(descriptor, 'rb') as handle:\n                        require(stable(os.fstat(handle.fileno())) == stable(before),\n                                'untracked', 'source changed before read')\n                        remaining = max(0, (limit - retained_size) * 3 // 4)\n                        chunks, size = [], 0\n                        for chunk in iter(lambda: handle.read(min(1 << 20, remaining - size + 1)), b''):\n                            size += len(chunk)\n                            require(size <= remaining, 'untracked', 'raw evidence exceeds artifact byte limit')\n                            item.update(chunk); chunks.append(chunk)\n                        data = b''.join(chunks)\n                        require(stable(os.fstat(handle.fileno())) == stable(before),\n                                'untracked', 'source changed during read')\n                    kind = 'regular'\n                elif stat.S_ISLNK(before.st_mode):\n                    data = os.readlink(parts[-1], dir_fd=directory)\n                    item.update(b'link\\0' + data)\n                    kind = 'symlink'\n                else:\n                    raise Blocked('untracked', 'unsupported source kind')\n                require(stable(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) == stable(before),\n                        'untracked', 'source coordinate changed after read')\n                check, current = open_directory()\n                try:\n                    require(current == parents, 'untracked', 'ancestor coordinate changed')\n                    require(stable(os.stat(parts[-1], dir_fd=check, follow_symlinks=False)) == stable(before),\n                            'untracked', 'source path changed after read')\n                finally:\n                    os.close(check)\n                record = {'path_base64': base64.b64encode(raw).decode('ascii'),\n                    'kind': kind, 'content': _raw_source(data)}\n                retained_size += len(canonical(record)) + bool(retained['untracked'])\n                require(retained_size <= limit, 'untracked', 'raw evidence exceeds artifact byte limit')\n                retained['untracked'].append(record)\n            finally:\n                os.close(directory)\n        else:\n            try:\n                mode = os.lstat(path).st_mode\n                if stat.S_ISLNK(mode):\n                    item.update(b'link\\0' + os.readlink(path))\n                elif stat.S_ISREG(mode):\n                    with open(path, 'rb') as handle:\n                        for chunk in iter(lambda: handle.read(1 << 20), b''):\n                            item.update(chunk)\n                else:\n                    item.update(b'other')\n            except OSError as error:\n                item.update(b'unreadable\\0' + type(error).__name__.encode())\n        total.update(raw + b'\\0' + item.digest())\n    return total.hexdigest()\n\n\ndef local_changes(repository, *, retain_untracked=False):\n    \"\"\"Read-only capture of HEAD, staged and unstaged patches and untracked paths; never refreshes the index.\n\n    content binds the whole patches and the untracked files' content, past the text bounds.\n    \"\"\"\n    head = git(repository, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', check=False).decode().strip() or None\n    require(not git(repository, 'ls-files', '--unmerged'), 'changes', 'the index has unresolved conflicts')\n    diff = ('diff', '--no-ext-diff', '--no-textconv', '--no-color', '--find-renames')\n    staged = git(repository, *diff, '--cached')\n    unstaged = git(repository, *diff)\n    names = set()\n    for args in (('--cached',), ()):\n        # Git names are raw bytes: a non-UTF-8 name is shown with replacement characters.\n        listed = git(repository, 'diff', '--no-ext-diff', '--name-only', '-z', *args).decode(errors='replace')\n        names.update(item for item in listed.split('\\x00') if item)\n    raw = sorted(item for item in git(repository, 'ls-files', '--others', '--exclude-standard', '-z')\n                 .split(b'\\x00') if item)\n    untracked = sorted(item.decode(errors='replace') for item in raw)\n    staged_text, staged_cut = _bounded(staged, MAX_PATCH)\n    unstaged_text, unstaged_cut = _bounded(unstaged, MAX_PATCH)\n    retained = {'staged': _raw_source(staged), 'unstaged': _raw_source(unstaged), 'untracked': []} if retain_untracked else None\n    if retained is not None:\n        require(len(canonical(retained)) <= 16 << 20, 'changes', 'raw evidence exceeds artifact byte limit')\n    content = digest({'staged': hashlib.sha256(staged).hexdigest(), 'unstaged': hashlib.sha256(unstaged).hexdigest(),\n                      'untracked': _untracked_digest(repository, raw, retained=retained)})\n    result = {'head': head, 'staged': staged_text, 'unstaged': unstaged_text, 'untracked': untracked,\n              'paths': sorted(names | set(untracked)), 'truncated': staged_cut or unstaged_cut, 'content': content}\n    if retained is not None:\n        result['raw'] = retained\n    return result\n",
+          "start": 204,
+          "stop": 204
+        },
+        {
+          "current": "# -- Installed operations -------------------------------------------------------------------\n",
+          "original": "# -- End of the verbatim copy -------------------------------------------------------------------\n",
+          "start": 422,
+          "stop": 423
+        }
+      ],
+      "current_sha256": "749ce15bac9443bdac6e00473ca5038637f2999b2bd88748449382125ffc23c5",
+      "target_sha256": "499497de394409145027f9e3c9000c4d6ce8487c71f1e33bddbb5239ee3a19cf"
+    },
+    "prfix/feedback.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 23,
+          "stop": 24
+        },
+        {
+          "current": "canonical = persistence.canonical\n",
+          "original": "def canonical(value):\n    return json.dumps(value, sort_keys=True, separators=(',', ':'),\n                      ensure_ascii=False, allow_nan=False).encode('utf-8')\n",
+          "start": 48,
+          "stop": 49
+        },
+        {
+          "current": "digest = persistence.digest\n",
+          "original": "def digest(value):\n    return hashlib.sha256(canonical(value)).hexdigest()\n",
+          "start": 51,
+          "stop": 52
+        },
+        {
+          "current": "            self.db = persistence.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True,\n",
+          "original": "            self.db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=ro', uri=True,\n",
+          "start": 346,
+          "stop": 347
+        },
+        {
+          "current": "        self.db = persistence.Database(self.path).open()\n",
+          "original": "        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)\n",
+          "start": 360,
+          "stop": 361
+        },
+        {
+          "current": "            return persistence.transaction(self.db)\n",
+          "original": "        db = self.db\n\n        class Transaction:\n            def __enter__(self):\n                db.execute('BEGIN IMMEDIATE')\n\n            def __exit__(self, kind, value, trace):\n                db.execute('COMMIT' if kind is None else 'ROLLBACK')\n        return Transaction()\n",
+          "start": 385,
+          "stop": 386
+        },
+        {
+          "current": "        return persistence.loads(row['value']) if row else None\n",
+          "original": "        return json.loads(row['value']) if row else None\n",
+          "start": 390,
+          "stop": 391
+        },
+        {
+          "current": "        return [persistence.loads(row['value']) for row in\n",
+          "original": "        return [json.loads(row['value']) for row in\n",
+          "start": 393,
+          "stop": 394
+        }
+      ],
+      "current_sha256": "98d894f9044748f684c175d30e545e3e4ca3651390bd6967f241633d45104e82",
+      "target_sha256": "02dbce1a3e909a056fc64a4a7f51653bf9df4768ee8db8eeff7835923b37d88e"
+    },
+    "prfix/flakes.py": {
+      "changes": [
+        {
+          "current": "creates an issue, reruns a workflow or changes an exception. Policy and evidence checks live here and are exercised through the installed workflow.\n",
+          "original": "creates an issue, reruns a workflow or changes an exception. The evidence and\nreport checks between the markers are a verbatim copy of cf_workflows/ci_flakes.py;\ntests/test_ci_skills.py keeps the two identical.\n",
+          "start": 17,
+          "stop": 18
+        },
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 19,
+          "stop": 20
+        },
+        {
+          "current": "# -- Installed policy: ci_flakes.py: evidence and report checks ----------------------\n",
+          "original": "# -- Verbatim copy of cf_workflows/ci_flakes.py: evidence and report checks ----------------------\n",
+          "start": 50,
+          "stop": 51
+        },
+        {
+          "current": "            value = persistence.loads(block)\n",
+          "original": "            value = json.loads(block)\n",
+          "start": 101,
+          "stop": 102
+        },
+        {
+          "current": "# -- Installed operations -----------------------------------------------------------------\n",
+          "original": "# -- End of the verbatim copy -----------------------------------------------------------------\n",
+          "start": 258,
+          "stop": 259
+        }
+      ],
+      "current_sha256": "6a6c5037a78791cc53aae2905df60a2b20dc30db101e2220658e2d9a68f19dc7",
+      "target_sha256": "3d67380c7496c75f2c3c3db10a0a6ccce1599ad845b8b78a6694ecae5a04531f"
+    },
+    "prfix/issue_alternatives.py": {
+      "changes": [
+        {
+          "current": "                from . import issue_restore\n                rows = [dict(row) for row in ledger.db.execute(\n                    \"SELECT * FROM operations WHERE kind=? ORDER BY rowid\", (issue_restore.KIND,))]\n                # A restored directory can reuse its original physical identities.\n                # Retained history still requires a complete current authority tip.\n                if historical != value or rows:\n",
+          "original": "                if historical != value:\n                    from . import issue_restore\n",
+          "start": 517,
+          "stop": 523
+        },
+        {
+          "current": "",
+          "original": "                    rows = [dict(row) for row in ledger.db.execute(\n                        \"SELECT * FROM operations WHERE kind=? ORDER BY rowid\", (issue_restore.KIND,))]\n",
+          "start": 527,
+          "stop": 527
+        },
+        {
+          "current": "",
+          "original": "    if operation == 'issue_alternatives_dispose_finalized':\n        from .issue_disposition import handle as dispose\n        return dispose(root, plan, inputs, envelope)\n",
+          "start": 821,
+          "stop": 821
+        }
+      ],
+      "current_sha256": "16ff13fd5db93cefa3fca7159f6b69d93b04b3b182ef9bdc7a2b6985577fc84f",
+      "target_sha256": "5641d842da3161e28dabf5b89bc2d61959de84b3383593ec4f5fb82f34e60ee7"
+    },
+    "prfix/issue_disposition.py": {
+      "changes": [
+        {
+          "current": "    # Restores can reuse the original directory identities. A newer tip still\n    # needs the complete append-only authorization before adopting its files.\n    if physical!=expected_physical or actual_tip!=expected_tip:\n",
+          "original": "    if physical!=expected_physical:\n",
+          "start": 157,
+          "stop": 160
+        }
+      ],
+      "current_sha256": "03e3b62362b477eebccbb8407041148e00c58a2fa4950f62cfcddf99899d8a6e",
+      "target_sha256": "d1273ee239e46da3882e763d41d621d868f0848667c5973b6a35a63378c6f44d"
+    },
+    "prfix/issue_finalization.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 6,
+          "stop": 7
+        },
+        {
+          "current": "    return persistence.loads(runtime.go_json(persistence.loads(persistence.dumps(asdict(evidence)))))\n",
+          "original": "    return json.loads(runtime.go_json(json.loads(json.dumps(asdict(evidence)))))\n",
+          "start": 72,
+          "stop": 73
+        }
+      ],
+      "current_sha256": "080df5e0549eb46bacda69d25e002f56307a046ce04bb91f2310be2b15e44ddc",
+      "target_sha256": "029a8a70a95a2dd12da3f54cc810ed75b5ed1dafa63d5b4ad6c2e7d80c6fae92"
+    },
+    "prfix/issue_finalization_commit.py": {
+      "changes": [
+        {
+          "current": "ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876')\n",
+          "original": "ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876', 'ecaa12f01ef89006e824ad9b4ad3a56c45a2f229d740797fd7b00412ed761d86')\n",
+          "start": 14,
+          "stop": 15
+        }
+      ],
+      "current_sha256": "819b6e8c79d50dcaf5f81eba42ee763ab0ad8465bdd8b4825bdc257e807130b5",
+      "target_sha256": "245d35dbca87ea8d1431016211ccabb6a2af391a398e371b3bb8e43b61a689cc"
+    },
+    "prfix/issue_original.py": {
+      "changes": [
+        {
+          "current": "try:\n    from . import persistence\nexcept ImportError:  # Source captured by the host loader.\n    persistence = globals()['_PERSISTENCE']\n",
+          "original": "",
+          "start": 1,
+          "stop": 5
+        },
+        {
+          "current": "canonical = persistence.canonical\n",
+          "original": "def canonical(value):\n    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')\n",
+          "start": 25,
+          "stop": 26
+        },
+        {
+          "current": "digest = persistence.digest\n",
+          "original": "def digest(value):\n    return hashlib.sha256(canonical(value)).hexdigest()\n",
+          "start": 28,
+          "stop": 29
+        },
+        {
+          "current": "    value = persistence.loads(raw, object_pairs_hook=pairs,\n",
+          "original": "    value = json.loads(raw, object_pairs_hook=pairs,\n",
+          "start": 206,
+          "stop": 207
+        }
+      ],
+      "current_sha256": "1ac4d2086ff0e7956288c7021d9773254ffe13c484341c93f3d86b70c5e42877",
+      "target_sha256": "f7409dccb2b5aec4a7d210df837afa22c87c224dc8491015bfeec3256e99c5f6"
+    },
+    "prfix/issue_restore.py": {
+      "changes": [
+        {
+          "current": "try:\n    from . import persistence\nexcept ImportError:  # Source captured by the host loader.\n    persistence = globals()['_PERSISTENCE']\n",
+          "original": "",
+          "start": 6,
+          "stop": 10
+        },
+        {
+          "current": "digest = persistence.digest\n",
+          "original": "def digest(value):\n    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest()\n",
+          "start": 27,
+          "stop": 28
+        }
+      ],
+      "current_sha256": "f5a33a78d77f56f403ea7ab7446739d88eb5ff8aaf60324c50594c660185a80a",
+      "target_sha256": "e628ebbaeea0c00667513f31b859d22c46ee8a79141278bd0c53308bb4e52048"
+    },
+    "prfix/preparation.py": {
+      "changes": [
+        {
+          "current": "            with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:\n",
+          "original": "            with local.preparation_source(root, provider, engine_envelope) as source:\n",
+          "start": 85,
+          "stop": 86
+        },
+        {
+          "current": "                with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:\n",
+          "original": "                with local.preparation_source(root, provider, engine_envelope) as source:\n",
+          "start": 106,
+          "stop": 107
+        },
+        {
+          "current": "                with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:\n",
+          "original": "                with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n",
+          "start": 191,
+          "stop": 192
+        },
+        {
+          "current": "            with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:\n",
+          "original": "            with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n",
+          "start": 238,
+          "stop": 239
+        }
+      ],
+      "current_sha256": "d00332105ff9909a3b0aa0b8a5bbd52d259eabc963a65be4e7f6e1157fde96ce",
+      "target_sha256": "e776302312aaccaae2acf2417e445edea796ce7e8127a84f82ed58a3b92c7e22"
+    },
+    "prfix/prepare.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 7,
+          "stop": 8
+        },
+        {
+          "current": "    if len(persistence.dumps(raw).encode()) > PROMPT_LIMITS[\"bytes\"]:\n",
+          "original": "    if len(json.dumps(raw).encode()) > PROMPT_LIMITS[\"bytes\"]:\n",
+          "start": 81,
+          "stop": 82
+        },
+        {
+          "current": "    if len(persistence.dumps(raw).encode()) > VALIDATION_LIMITS[\"bytes\"]:\n",
+          "original": "    if len(json.dumps(raw).encode()) > VALIDATION_LIMITS[\"bytes\"]:\n",
+          "start": 128,
+          "stop": 129
+        },
+        {
+          "current": "            field = persistence.loads(match[2])\n",
+          "original": "            field = json.loads(match[2])\n",
+          "start": 300,
+          "stop": 301
+        },
+        {
+          "current": "        if persistence.dumps(field, ensure_ascii=False) != match[2]:\n",
+          "original": "        if json.dumps(field, ensure_ascii=False) != match[2]:\n",
+          "start": 303,
+          "stop": 304
+        }
+      ],
+      "current_sha256": "4252a0512ef307bd5008409ac2e448b69e307bdd978b2ccf02990821b99c1193",
+      "target_sha256": "ca265981bf8b990a89e7d2ff8392c9575fea060d154d85aefe9ac8ea72dd7328"
+    },
+    "prfix/prose.py": {
+      "changes": [
+        {
+          "current": "Policy and evidence checks live here and are exercised through the installed workflow.\n",
+          "original": "The protected-content checks below the marker are a verbatim copy of\ncf_workflows/prose.py; tests/test_prose_finalizer.py keeps the two identical.\n",
+          "start": 14,
+          "stop": 15
+        },
+        {
+          "current": "# -- Prose policy ---------------------------------------------\n",
+          "original": "# -- Shared with cf_workflows/prose.py (verbatim) ---------------------------------------------\n",
+          "start": 67,
+          "stop": 68
+        }
+      ],
+      "current_sha256": "dc08b4ac542153ca78ac113b147969238e1884f4c4d8aaecce2b5c03fd92e9db",
+      "target_sha256": "2727dbd9b53bffc5ea3e7c5590ce8c06e70a1ef939bee0acfed4dd1756ef4829"
+    },
+    "prfix/publication.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 24,
+          "stop": 25
+        },
+        {
+          "current": "    return persistence.loads(raw) if isinstance(raw, (str, bytes)) else raw\n",
+          "original": "    return json.loads(raw) if isinstance(raw, (str, bytes)) else raw\n",
+          "start": 289,
+          "stop": 290
+        }
+      ],
+      "current_sha256": "5effa3a34dbdec8ee83de174345800297136268cf49b77d71a51caa63b489041",
+      "target_sha256": "e3f0d940a69d4d7a8c74ed2643babea6e7bbbb5b7c9de8d83915da86578e3542"
+    },
+    "prfix/registry.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 17,
+          "stop": 18
+        },
+        {
+          "current": "        self.db = persistence.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"),\n",
+          "original": "        self.db = sqlite3.connect(path.as_uri() + (\"?mode=ro\" if read_only else \"?mode=rwc\"),\n",
+          "start": 76,
+          "stop": 77
+        },
+        {
+          "current": "                         item[\"completed\"], persistence.dumps(sorted(set(lines))), text(item.get(\"logs_sha256\"), \"logs digest\"),\n",
+          "original": "                         item[\"completed\"], json.dumps(sorted(set(lines))), text(item.get(\"logs_sha256\"), \"logs digest\"),\n",
+          "start": 113,
+          "stop": 114
+        },
+        {
+          "current": "            if failure[\"outcome\"] != \"fail\" or signature not in persistence.loads(failure[\"lines\"]):\n",
+          "original": "            if failure[\"outcome\"] != \"fail\" or signature not in json.loads(failure[\"lines\"]):\n",
+          "start": 161,
+          "stop": 162
+        },
+        {
+          "current": "        items = [{**_key(row), \"lines\": persistence.loads(row[\"lines\"]), \"logs_sha256\": row[\"logs_sha256\"],\n",
+          "original": "        items = [{**_key(row), \"lines\": json.loads(row[\"lines\"]), \"logs_sha256\": row[\"logs_sha256\"],\n",
+          "start": 179,
+          "stop": 180
+        }
+      ],
+      "current_sha256": "6d8ee7f5423854ca5e5fac7f8bd696fd84e0ac1b772be13d6491c1a240202f3b",
+      "target_sha256": "1537fe1635f8b84923ba34e99b55255795a17037de93823dd0110e858c05e8b1"
+    },
+    "prfix/responses.py": {
+      "changes": [
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 15,
+          "stop": 16
+        },
+        {
+          "current": "        intent = persistence.loads(row[1])\n",
+          "original": "        intent = json.loads(row[1])\n",
+          "start": 291,
+          "stop": 292
+        },
+        {
+          "current": "                   \"receipt\": persistence.loads(row[3]) if row[3] else None}\n",
+          "original": "                   \"receipt\": json.loads(row[3]) if row[3] else None}\n",
+          "start": 294,
+          "stop": 295
+        }
+      ],
+      "current_sha256": "59d29121e0c860789691d8fe615bad661953bb4d829406d5895c2d6826924b15",
+      "target_sha256": "e11239e6bbba9a61ea13a8bd65b7f1220d32a52500f41dbc07d3810b7bad1d19"
+    },
+    "prfix/runtime_controls.py": {
+      "changes": [
+        {
+          "current": "_JSON_ESCAPES = re.compile(r'[\\x00-\\x1f\"\\\\<>&\\u2028\\u2029]')\n",
+          "original": "",
+          "start": 26,
+          "stop": 27
+        },
+        {
+          "current": "        _go_json(value, validate_only=True)\n",
+          "original": "        go_json(value)  # Includes scalar UTF-8, depth and bounded graph checks.\n",
+          "start": 158,
+          "stop": 159
+        },
+        {
+          "current": "    return _go_json(value, validate_only=False)\n\n\ndef _go_json(value, *, validate_only):\n    \"\"\"Share exact scalar encoding and bounds; validation retains only lengths.\"\"\"\n",
+          "original": "",
+          "start": 170,
+          "stop": 175
+        },
+        {
+          "current": "    # Pure escaping only; all per-occurrence validation and budgets stay fresh.\n    escaped_strings = {}\n    string_encoder = json.JSONEncoder(ensure_ascii=False).encode\n",
+          "original": "",
+          "start": 176,
+          "stop": 179
+        },
+        {
+          "current": "            result = str(item) if validate_only and type(item) is int else json.dumps(item, allow_nan=False)\n",
+          "original": "            result = json.dumps(item, allow_nan=False)\n",
+          "start": 193,
+          "stop": 194
+        },
+        {
+          "current": "            raw_size = len(item.encode('utf-8'))  # Also rejects lone surrogates.\n            if validate_only:\n                result = raw_size + 2  # Quotes plus exact Go JSON escape growth.\n                for char in _JSON_ESCAPES.findall(item):\n                    result += 1 if char in '\"\\\\\\b\\f\\n\\r\\t' else 3 if char in '\\u2028\\u2029' else 5\n            else:\n                result = escaped_strings.get(item)\n                if result is None:\n                    result = string_encoder(item).replace('<', '\\\\u003c').replace(\n                        '>', '\\\\u003e').replace('&', '\\\\u0026').replace('\\u2028', '\\\\u2028').replace('\\u2029', '\\\\u2029')\n                    if len(escaped_strings) < 1024 and len(item) <= 256:\n                        escaped_strings[item] = result\n",
+          "original": "            item.encode('utf-8')\n            result = json.dumps(item, ensure_ascii=False).replace('<', '\\\\u003c').replace(\n                '>', '\\\\u003e').replace('&', '\\\\u0026').replace('\\u2028', '\\\\u2028').replace('\\u2029', '\\\\u2029')\n",
+          "start": 195,
+          "stop": 207
+        },
+        {
+          "current": "            if validate_only:\n                result = 2 + max(0, len(item) - 1) + sum(encode(child, depth + 1) for child in item)\n            else:\n                result = '[' + ','.join(encode(child, depth + 1) for child in item) + ']'\n",
+          "original": "            result = '[' + ','.join(encode(child, depth + 1) for child in item) + ']'\n",
+          "start": 208,
+          "stop": 212
+        },
+        {
+          "current": "            if validate_only:\n                result = 2 + max(0, len(item) - 1) + len(item) + sum(\n                    encode(key, depth + 1) + encode(child, depth + 1) for key, child in item.items())\n            else:\n                result = '{' + ','.join(encode(key, depth + 1) + ':' + encode(item[key], depth + 1)\n                                        for key in sorted(item)) + '}'\n",
+          "original": "            result = '{' + ','.join(encode(key, depth + 1) + ':' + encode(item[key], depth + 1)\n                                    for key in sorted(item)) + '}'\n",
+          "start": 214,
+          "stop": 220
+        },
+        {
+          "current": "        # Count every node and scalar byte exactly as the canonical encoder.\n        # Container punctuation counts toward encoded size, not scalar budget.\n",
+          "original": "        # Containers are checked after assembly; scalar budget bounds wide graphs.\n",
+          "start": 222,
+          "stop": 224
+        },
+        {
+          "current": "            size = result if validate_only and type(item) is str else len(result.encode('utf-8'))\n            budget[0] -= size\n            if validate_only:\n                result = size\n        size = result if validate_only else len(result.encode('utf-8'))\n        _require(budget[0] >= 0 and size <= MAX_BYTES)\n",
+          "original": "            budget[0] -= len(result.encode('utf-8'))\n        _require(budget[0] >= 0 and len(result.encode('utf-8')) <= MAX_BYTES)\n",
+          "start": 225,
+          "stop": 231
+        },
+        {
+          "current": "        result = encode(value, 0)\n        return result if validate_only else result.encode('utf-8')\n",
+          "original": "        return encode(value, 0).encode('utf-8')\n",
+          "start": 234,
+          "stop": 236
+        }
+      ],
+      "current_sha256": "be8c3a768762335a8c12c785f4a120c5fe3c0505691d106d902c07470c22cff6",
+      "target_sha256": "9fd1581cc2f910e46d335b2adc29a156ada9c8872038b846f797b62a5c866717"
+    },
+    "prfix/selected_applied.py": {
+      "changes": [
+        {
+          "current": "def _claim_basis(context, root, ledger, plan, inputs, wire, job, *, _checklist_terminal=False):\n",
+          "original": "def _claim_basis(context, root, ledger, plan, inputs, wire, job):\n",
+          "start": 75,
+          "stop": 76
+        },
+        {
+          "current": "    rc._require(claim['task'] == task['id'] and (claim['state'] in ('claimed', 'incomplete', 'complete') or\n        _checklist_terminal and task['required'] is False and claim['state'] == 'optional_failed'))\n",
+          "original": "    rc._require(claim['task'] == task['id'] and claim['state'] in ('claimed', 'incomplete', 'complete'))\n",
+          "start": 79,
+          "stop": 81
+        }
+      ],
+      "current_sha256": "86b309af222ae5a02e70c2a54d82d8404570f34545963e36b8caa0e0fce26194",
+      "target_sha256": "816336b85c23599c96f846a1ea46a4019ef34f8da4d897c73592ac58074061e9"
+    },
+    "prfix/splitting.py": {
+      "changes": [
+        {
+          "current": "Policy and evidence checks live here and are exercised through the installed workflow. Nothing here starts a model or writes to the remote.\n",
+          "original": "The constants, Git plumbing, result checks and builds between the markers are a\nverbatim copy of cf_workflows/splitting.py; tests/test_dk_pr_fix_splitting.py\nkeeps the two identical. Nothing here starts a model or writes to the remote.\n",
+          "start": 24,
+          "stop": 25
+        },
+        {
+          "current": "from . import persistence\n",
+          "original": "",
+          "start": 26,
+          "stop": 27
+        },
+        {
+          "current": "# -- Installed policy: splitting.py (constants, Git plumbing, result checks, builds) --\n",
+          "original": "# -- Verbatim copy of cf_workflows/splitting.py (constants, Git plumbing, result checks, builds) --\n",
+          "start": 119,
+          "stop": 120
+        },
+        {
+          "current": "# -- Installed operations -------------------------------------------------------------------\n",
+          "original": "# -- End of the verbatim copy -------------------------------------------------------------------\n",
+          "start": 559,
+          "stop": 560
+        },
+        {
+          "current": "        self.db = persistence.connect(path.as_uri() + ('?mode=rwc' if write else '?mode=ro'), uri=True,\n",
+          "original": "        self.db = sqlite3.connect(path.as_uri() + ('?mode=rwc' if write else '?mode=ro'), uri=True,\n",
+          "start": 682,
+          "stop": 683
+        },
+        {
+          "current": "",
+          "original": "    @contextmanager\n",
+          "start": 712,
+          "stop": 712
+        },
+        {
+          "current": "        return persistence.transaction(self.db)\n",
+          "original": "        self.db.execute('BEGIN IMMEDIATE')\n        try:\n            yield\n            self.db.execute('COMMIT')\n        except BaseException:\n            self.db.execute('ROLLBACK')\n            raise\n",
+          "start": 713,
+          "stop": 714
+        },
+        {
+          "current": "        value['value'] = persistence.loads(value['value'])\n",
+          "original": "        value['value'] = json.loads(value['value'])\n",
+          "start": 720,
+          "stop": 721
+        },
+        {
+          "current": "        return None if row is None else {'state': row['state'], 'result': persistence.loads(row['result'])}\n",
+          "original": "        return None if row is None else {'state': row['state'], 'result': json.loads(row['result'])}\n",
+          "start": 777,
+          "stop": 778
+        },
+        {
+          "current": "    db = persistence.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)\n",
+          "original": "    db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)\n",
+          "start": 842,
+          "stop": 843
+        },
+        {
+          "current": "            rows = [persistence.loads(raw) for (raw,) in db.execute(\n",
+          "original": "            rows = [json.loads(raw) for (raw,) in db.execute(\n",
+          "start": 845,
+          "stop": 846
+        },
+        {
+          "current": "            value = persistence.loads(raw)\n",
+          "original": "            value = json.loads(raw)\n",
+          "start": 853,
+          "stop": 854
+        },
+        {
+          "current": "    db = persistence.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)\n",
+          "original": "    db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=15)\n",
+          "start": 1396,
+          "stop": 1397
+        },
+        {
+          "current": "                                 (persistence.loads(row[0])['report']['report'],)).fetchone()\n",
+          "original": "                                 (json.loads(row[0])['report']['report'],)).fetchone()\n",
+          "start": 1403,
+          "stop": 1404
+        }
+      ],
+      "current_sha256": "31b620e7d97699e46c02c80bd56217e2f2b24fe65c17b96e51116c2716064a75",
+      "target_sha256": "8f86dd3bd209acf0dc556c9c1d3a886b162ebe3f5d4db51a525892ab415a3d9c"
+    }
+  },
+  "kind": "historical-issue-current-source-join-v1",
+  "version": 1,
+  "witness_sha256": "732c0f8aee1e3fe41fc2ef4be2429a0e8028fdd2eb456878e73ac9ddd07fcc1e"
+}
