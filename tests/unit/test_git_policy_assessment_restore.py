@@ -26,6 +26,7 @@ class AssessmentRestore(SplittingRecovery):
                 'objects': original.git(self.repo, 'count-objects', '-v'),
                 'history': original.git(self.repo, 'log', '--format=fuller', '--date=raw', 'main..HEAD'),
                 'dirty': self.status(),
+                'untracked_bytes': (self.repo / 'scratch.txt').read_bytes(),
                 'remote': original.git(self.remote, 'for-each-ref')}
 
     def exercise(self, name):
