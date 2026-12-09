@@ -174,7 +174,11 @@ class ProspectiveTransport(SemanticTransport):
             # The same local constraints run before semantic admission in the
             # executable preflight. A prospective report cannot bypass them.
             if name in ('dk-commit-message', 'dk-issue'):
-                drafting._repository_constraints(snapshot, name=name)
+                if name == 'dk-issue':
+                    from . import repository_issue_inputs
+                    repository_issue_inputs.constraints(snapshot)
+                else:
+                    drafting._repository_constraints(snapshot, name=name)
                 rejected = None
             else:
                 rejected = dk_pr_fix._constraints({'snapshot': snapshot},
@@ -193,8 +197,10 @@ class ProspectiveTransport(SemanticTransport):
                 admission.require(original['digest'] == scope['original_digest'] and
                     original['host_digest'] == scope['host_digest'], 'prospective_plan',
                     'original installed package identity differs')
-            projection = (drafting._repository_projection(snapshot,
-                self.context['request']['inputs'].get('entry_inputs', {}).get('options'), name=name)
+            supplied = self.context['request']['inputs'].get('entry_inputs', {})
+            projection = (repository_issue_inputs.projection(snapshot, supplied)
+                if name == 'dk-issue' and repository_issue_inputs.applicable(snapshot, supplied) else
+                drafting._repository_projection(snapshot, supplied.get('options'), name=name)
                 if name in ('dk-commit-message', 'dk-issue') else dk_pr_fix.prepared_projection(record))
             if name in dk_pr_feedback.ENTRIES:
                 options = self.context['request']['inputs'].get('entry_inputs', {}).get('options')

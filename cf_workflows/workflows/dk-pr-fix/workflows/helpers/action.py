@@ -52,11 +52,13 @@ def _selected_binding(port):
 
 def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=None, _native_delivery=False):
     if "target" in plan:
-        from prfix.repository_drafting import guard
-        guard(plan, operation, inputs, native_delivery=_native_delivery)
+        repository = app._repository_target(plan)
+        repository.guard(plan, operation, inputs, native_delivery=_native_delivery)
         if operation == "publication_list":
-            from prfix.repository_drafting import publications
-            return publications(root, plan)
+            return (repository.publications(root, provider, ledger, plan, inputs)
+                    if plan["target"]["kind"] == "repository_issue" else repository.publications(root, plan))
+        if operation == "publication_prepare" and plan["target"]["kind"] == "repository_issue":
+            return repository.publication_prepare(root, provider, ledger, plan, inputs)
     if plan.get("kind") == "issue-alternatives":
         raise ValueError("issue alternatives plan is compiler-only; execution/status/disposal are not enabled")
     if _ordinary_binding(runtime_port):
@@ -81,7 +83,8 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
     if audience and operation in {"claim", "accept", "turn_result", "check_prepare", "task_status"}:
         from prfix.publishing import audience_scope
         from prfix import decisions, splitting
-        share_snapshot = ("target" not in plan and decisions.occurrence(plan) is None
+        share_snapshot = (("target" not in plan or plan["target"].get("kind") == "repository_issue")
+                          and decisions.occurrence(plan) is None
                           and splitting.occurrence(plan) is None)
         if share_snapshot and (operation in {"claim", "accept"}
                                or operation == "turn_result" and inputs.get("status") == "succeeded"):
@@ -128,8 +131,11 @@ def dispatch(operation, root, provider, ledger, plan, inputs, *, runtime_port=No
         return app.alignment_gate(root, plan, app._snapshot(root, provider, plan))
     if operation == "completion":
         if "target" in plan:
-            from prfix.repository_drafting import completion
-            result = completion(root, ledger, plan, plan_reference=inputs["plan"], operation=inputs["_operation"])
+            repository = app._repository_target(plan)
+            coordinates = {"plan_reference": inputs["plan"], "operation": inputs["_operation"]}
+            result = (repository.completion(root, provider, ledger, plan, **coordinates)
+                      if plan["target"]["kind"] == "repository_issue"
+                      else repository.completion(root, ledger, plan, **coordinates))
             if not _completion_settled(result):
                 raise ValueError("selected task/finalizer plan remains incomplete")
             return result
@@ -286,8 +292,12 @@ def _validate_checkpoint(operation, root, provider, ledger, plan, inputs, ident,
     else:
         valid = False
     if valid and "target" in plan:
-        from prfix.repository_drafting import checkpoint as current_checkpoint
-        return {"valid": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, "_operation": ident}, checkpoint["output"]))}
+        repository = app._repository_target(plan)
+        coordinates = {**inputs, "_operation": ident}
+        current = (repository.checkpoint(operation, root, provider, ledger, plan, coordinates, checkpoint["output"])
+                   if plan["target"]["kind"] == "repository_issue"
+                   else repository.checkpoint(operation, root, ledger, plan, coordinates, checkpoint["output"]))
+        return {"valid": bool(current)}
     if valid and operation == "native_accept":
         selected, inputs = native_acceptance(inputs)
         operation = selected["accept_operation"]
@@ -376,7 +386,8 @@ def handle(operation, request, root=None, provider=None):
     invoked = inputs.get('operation') if operation == 'invoke' and isinstance(inputs, dict) else operation
     issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',
                         'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',
-                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}
+                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization',
+                        'issue_alternatives_dispose_finalized'}
     if issue and 'caller_deadline' in request:
         with issue_deadline.scope(request):
             return _handle(operation, request, root, provider)
@@ -407,14 +418,14 @@ def _handle(operation, request, root=None, provider=None):
     plan = app.load_plan(root, inputs["plan"])
     local = "target" in plan
     if local:
-        from prfix.repository_drafting import guard, verify_binding
-        guard(plan, operation, inputs)
-        verify_binding(root, plan, inputs["plan"])
+        repository = app._repository_target(plan)
+        repository.guard(plan, operation, inputs)
+        repository.verify_binding(root, plan, inputs["plan"])
     if plan.get("kind") == "issue-alternatives":
         from prfix.issue_alternatives import handle as issue_handle
         return issue_handle(root, plan, inputs, engine_envelope)
     verify_closure(root, plan, request.get("context", {}).get("execution_fingerprint"))
-    if local:
+    if local and plan["target"]["kind"] == "repository_drafting":
         provider = None
     else:
         provider = provider or GitHub(root)
@@ -432,8 +443,7 @@ def _handle(operation, request, root=None, provider=None):
                              "execution_fingerprint": plan["execution_fingerprint"], "definitions": plan["definitions"]}}
     with Ledger(root, plan["logical_run"], None if local else plan["pr"]["url"], read_only=phase != "execute", journal_mode="DELETE" if local else "WAL") as ledger:
         if local:
-            from prfix.repository_drafting import _owner
-            if _owner(ledger, plan, inputs["plan"])[1] is None:
+            if repository._owner(ledger, plan, inputs["plan"])[1] is None:
                 raise ValueError("repository drafting ownership missing")
         saved = ledger.db.execute("SELECT * FROM operations WHERE id=?", (ident,)).fetchone()
         if saved and (saved["kind"] != operation or saved["input"] != fingerprint):
@@ -457,7 +467,14 @@ def _handle(operation, request, root=None, provider=None):
                 raise ValueError('conflicting captured input capsule families')
             selected=_selected_module()
             if operation=='check_prepare' and selected.owns(plan,ledger,inputs,'native_accept'):
-                raise ValueError('current selected continuation remains HOLD pending original continuation proof')
+                checkpoint=__import__(app.__package__+'.selected_checklist_checkpoint',fromlist=['selected_checklist_checkpoint'])
+                source=__import__(app.__package__+'.ordinary_checklist_source',fromlist=['CheckPreparePort'])
+                port=(source.CheckPreparePort.from_original_envelope(engine_envelope)if phase=='execute'else
+                    source.CheckPreparePort.from_recovery_envelope(engine_envelope))
+                outcome=(checkpoint.execute(port,root,provider,ledger,plan,_actions_root=Path(__file__).parent.parent)if phase=='execute'else
+                    checkpoint.recover(port,root,provider,ledger,plan,checkpoint=request.get('checkpoint',{}).get('result',{}),
+                    _actions_root=Path(__file__).parent.parent))
+                return {**response,**outcome}
             if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):
                 if phase=='execute':
                     runtime_port=selected.bind(engine_envelope,root,ledger,plan,inputs,ident,fingerprint,operation=operation)

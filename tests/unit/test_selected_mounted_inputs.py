@@ -161,6 +161,8 @@ class SourcePins(unittest.TestCase):
             original = subprocess.check_output(
                 ['git', 'show', '66bc7663398a6cfe74dcbe3454dfd6561166f9f0:' + prefix + name], cwd=root)
             if name == 'runtime_controls.py':
+                from current_main_aggregate_inverse import restore
+                current = restore('component', prefix + name, current)
                 # Invert only the bounded JSON optimization. All original
                 # reader, authority and deadline bytes remain exact originals.
                 escape = b'_JSON_ESCAPES = re.compile(r\'[\\x00-\\x1f"\\\\<>&\\u2028\\u2029]\')\n'

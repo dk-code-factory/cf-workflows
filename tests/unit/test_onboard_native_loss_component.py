@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
+import stat
 import sqlite3
 import subprocess
 import tempfile
@@ -40,6 +42,19 @@ class CompletedNativeLossControls(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 path.write_bytes(raw)
                 path.chmod(record['mode'])
+        # UNIT-only copied current source, not a rewrite of the retained manifest.
+        source_root = self.detached_root / 'SCRIPTED-source'
+        manifest = copy.deepcopy(self.detached_manifest)
+        for name in manifest['sources']:
+            target = source_root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source.ROOT / name, target)
+            target.chmod(stat.S_IMODE((source.ROOT / name).lstat().st_mode))
+            manifest['sources'][name] = source.digest(target)
+        manifest_path = source_root / 'SCRIPTED-manifest.json'
+        manifest_path.write_text(json.dumps(manifest))
+        self.enterContext(patch.object(source, 'ROOT', source_root))
+        self.enterContext(patch.object(source, 'MANIFEST', manifest_path))
         connect = sqlite3.connect
         def disposable_only(database, *args, **kwargs):
             name = os.fspath(database)
@@ -102,10 +117,15 @@ class CompletedNativeLossControls(unittest.TestCase):
     def test_closed_tuple_source_and_optin_refuse_before_any_command(self):
         value=source.closed_source()
         self.assertTrue(all(value[key] is None for key in ('cli','engine','tuple','receipt')))
-        real=source.digest
-        victim=next(iter(value['sources']))
-        with patch.object(source,'digest',side_effect=lambda p:'0'*64 if str(p)==str(source.ROOT/victim) else real(p)):
-            with self.assertRaisesRegex(AssertionError,'closed input changed'):source.closed_source()
+        for env in ({},{'CF_ONBOARD_NATIVE_TOTAL_LOSS_COMPONENT':'1','CF_PLAN_ENGINE':'/foreign'}):
+            with patch('subprocess.Popen',side_effect=AssertionError('no engine allowed')):
+                with self.assertRaisesRegex(RuntimeError,'HOLD'):source.qualify(env)
+        victim=source.ROOT/next(iter(value['sources']))
+        before=victim.read_bytes()
+        victim.write_bytes(before+b'\n# changed after capture\n')
+        with self.assertRaisesRegex(AssertionError,'closed input changed'):source.closed_source()
+        victim.write_bytes(before)
+        self.assertEqual(source.closed_source(),value)
 
     def test_actual_retained_native_state_and_copy_injuries_never_relabel_old_evidence(self):
         value = self.control_inputs()

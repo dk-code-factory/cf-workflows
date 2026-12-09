@@ -707,7 +707,10 @@ def _guidance(root, paths):
 
 def _repo(plan):
     if plan['pr'] is None:
-        from .repository_drafting import validate_target
+        if plan.get('target', {}).get('kind') == 'repository_issue':
+            from .repository_issue import validate_target
+        else:
+            from .repository_drafting import validate_target
         target = validate_target(plan.get('target'))
         require(target['entry'] == 'dk-issue', 'target', 'repository issue target required')
         return 'repos/' + target['repository'].split('/', 1)[1]
@@ -723,7 +726,10 @@ def context(root, provider, plan, task, snapshot):
     sources = [_source('instruction:request', 'instruction', request, public=False)]
     sources += _guidance(root, snapshot.get('paths'))
     if pr is None:
-        from .repository_drafting import validate_target
+        if plan.get('target', {}).get('kind') == 'repository_issue':
+            from .repository_issue import validate_target
+        else:
+            from .repository_drafting import validate_target
         target = validate_target(plan.get('target'))
         require(name == target['entry'] and name in ('dk-commit-message', 'dk-issue'),
                 'target', 'repository drafting entry differs')

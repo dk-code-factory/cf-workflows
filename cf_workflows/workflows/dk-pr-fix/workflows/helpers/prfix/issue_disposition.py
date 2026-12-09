@@ -4,7 +4,10 @@ No public helper operation, selector, path or flag enables this code. A future
 qualified continuation requires the dedicated read-only prior-finalizer scope;
 an ordinary report or a closed-worker label cannot authorize removal.
 """
+from contextlib import contextmanager
 import os
+from pathlib import Path
+import stat
 
 from . import issue_alternatives as issue, issue_prior_finalizer as prior, issue_restore as restore
 from . import runtime_controls as runtime
@@ -27,6 +30,54 @@ class _Authority:
         owner,owner_ref,receipt=prior.receipt(self.root,ledger,self.plan,self.inputs,self.envelope)
         runtime._require(receipt['output']['terminal']==self.inputs['terminal'])
         return owner,owner_ref,receipt
+
+    @contextmanager
+    def observed(self,ledger,expected_owner,expected_reference):
+        """B's opening observation precedes its write lock, never an effect.
+
+        The same connection must see no intervening committed change. This is
+        a local optimistic fence, not an engine lease or reusable observation.
+        All original source/owner/receipt checks run again after canonical BEGIN.
+        Later per-effect/final reads keep their original positions in B.
+        """
+        runtime._require(type(self) is _Authority and self.seal is _SEAL and
+            not ledger.read_only and not ledger.db.in_transaction and
+            ledger.root==self.root and ledger.logical_run==self.plan['logical_run'])
+        connection=ledger.db
+        rows=[row for row in connection.execute('PRAGMA database_list') if row[1]=='main']
+        runtime._require(len(rows)==1 and type(rows[0][2]) is str and rows[0][2])
+        path=Path(rows[0][2]);runtime._require(path.is_absolute())
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        try:
+            held=os.fstat(fd)
+            def identity(value):
+                return (value.st_dev,value.st_ino,value.st_uid,value.st_gid,value.st_mode,value.st_nlink)
+            runtime._require(stat.S_ISREG(held.st_mode) and held.st_uid==os.getuid() and
+                stat.S_IMODE(held.st_mode)==0o600 and held.st_nlink==1)
+            def stable():
+                runtime._require(ledger.db is connection and
+                    identity(os.fstat(fd))==identity(held) and identity(path.lstat())==identity(held))
+            def revision():
+                value=connection.execute('PRAGMA main.data_version').fetchone()
+                runtime._require(value is not None and len(value)==1 and type(value[0]) is int and
+                    type(connection.total_changes) is int)
+                return value[0],connection.total_changes
+            stable();before=revision()
+            owner,reference=prior._binding(self.root,ledger,self.plan,self.inputs,self.envelope)
+            runtime._require((owner,reference)==(expected_owner,expected_reference))
+            observed=prior.inspect(self.envelope,owner)
+            stable();runtime._require(revision()==before and not connection.in_transaction)
+            with ledger.transaction():
+                stable();runtime._require(revision()==before)
+                owner,reference=prior._binding(self.root,ledger,self.plan,self.inputs,self.envelope)
+                runtime._require((owner,reference)==(expected_owner,expected_reference))
+                owner,reference,receipt=prior._checked_receipt(self.root,ledger,self.plan,self.inputs,owner,reference,observed)
+                # This lexical value is consumed once; no caller can serialize
+                # it or carry it to another action/transaction.
+                observed=None
+                yield owner,reference,receipt
+                stable()  # A named DB replacement refuses BEFORE B commits.
+        finally:os.close(fd)
 
 
 def _restored(root,ledger,owner,marker_ref,marker,namespace):
@@ -161,10 +212,11 @@ def dispose_finalized(root,plan,inputs,envelope):
                 ledger.db.execute('INSERT INTO operations VALUES(?,?,?,?,?)',
                     (digest(['issue_assessment_disposition',digest(owner)]),'issue_assessment_disposition',digest(owner),'uncertain',intent_ref))
             else:_,intent_ref,intent=bound
-        # B: fresh authenticated terminal evidence under the canonical writer
-        # lock on every retry; artifacts and worker labels alone never suffice.
-        with ledger.transaction():
-            runtime._require(authority.read(ledger)==(owner,owner_ref,receipt))
+        # B: observe once without the write lock, then recheck the same DB
+        # revision and all local proof under BEGIN before any effect. Later
+        # per-effect/final engine observations remain inside this single B.
+        with authority.observed(ledger,owner,owner_ref) as opening:
+            runtime._require(opening==(owner,owner_ref,receipt))
             bound=_intent(root,ledger,owner,owner_ref,receipt,inputs,ident,fingerprint)
             runtime._require(bound is not None and bound[1]==intent_ref)
             row=ledger.db.execute('SELECT * FROM operations WHERE id=?',(ident,)).fetchone()

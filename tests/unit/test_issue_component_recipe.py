@@ -1,3 +1,4 @@
+from tests.issue_historical_source import authored_two_step
 """Fixed derived source qualification controls; no engine evidence."""
 import ast
 import hashlib
@@ -13,6 +14,7 @@ from tests.issue_finalizer_source import held_original
 FIXTURES=Path(__file__).resolve().parents[1]/"fixtures/issue_alternatives"
 
 class DispositionRecipe(unittest.TestCase):
+    @authored_two_step
     def test_exact_same_job_prior_source_two_gates_and_held_public_original(self):
         loader=importlib.util.spec_from_file_location('fixed_disposition_recipe',FIXTURES/'disposition_recipe.py')
         recipe=importlib.util.module_from_spec(loader);loader.loader.exec_module(recipe)
@@ -48,6 +50,7 @@ class DispositionRecipe(unittest.TestCase):
 
 
 class FinalizerRecipe(unittest.TestCase):
+    @authored_two_step
     def test_only_original_hold_changes_and_exact_projection_is_captured_before_build(self):
         loader=importlib.util.spec_from_file_location('fixed_finalizer_recipe',FIXTURES/'finalizer_recipe.py')
         recipe=importlib.util.module_from_spec(loader);loader.loader.exec_module(recipe)

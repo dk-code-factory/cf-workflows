@@ -50,6 +50,10 @@ class ReplyHelper(Fixture):
         snapshot=self.op('snapshot_request',{'request':request})
         prepared=self.op('prepare',{'snapshot':snapshot['snapshot'],'controls':controls})
         self.plan_ref=prepared['plan'];self.plan_value=read_artifact(self.root,self.plan_ref)
+        # This pure fixture exercises the current helper implementation; the
+        # immutable historical provider contract remains unchanged on disk.
+        self.endpoint.CONTRACT=copy.deepcopy(self.endpoint.CONTRACT)
+        self.endpoint.CONTRACT['implementation']=self.plan_value['tasks'][0]['implementation']
         self.ledger=Ledger(self.root,self.plan_value['logical_run'],self.plan_value['pr']['url']);self.addCleanup(self.ledger.close)
         self.op('alignment_gate',{})
         [task]=self.plan_value['tasks'];self.responder=self.op('claim',{'task':task['id']})

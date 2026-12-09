@@ -442,7 +442,8 @@ class SourceGuards(unittest.TestCase):
                 from selected_session_verification_inverse import restore
                 self.assertEqual(hashlib.sha256(restore((root/name).read_bytes())).hexdigest(),digest,name)
             else:
-                self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
+                raw=(root/name).read_bytes()
+                self.assertEqual(hashlib.sha256(raw).hexdigest(),digest,name)
         def current(file,name):
             tree=ast.parse((root/'cf_workflows'/file).read_bytes())
             if file=='selected_claim_inputs.py':

@@ -239,9 +239,16 @@ class SourcePins(unittest.TestCase):
         import hashlib
         for name, expected in ORIGINAL_SOURCES.items():
             raw = (Path(__file__).parents[2]/name).read_bytes()
-            if name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py':
+            from repository_issue_original_inverse import original
+            raw = original(self, name, raw)
+            if (name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py'
+                    and hashlib.sha256(raw).hexdigest() != expected):
                 from selected_current_action_inverse import restore
                 raw = restore(name, raw)
+            if (name == 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ordinary_process.py'
+                    and hashlib.sha256(raw).hexdigest() != expected):
+                import selected_current_continuation_inverse as continuation
+                raw = continuation.restore(name, raw)
             if name.endswith('/prfix/app.py'):
                 import json
                 body = (Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes()

@@ -1417,6 +1417,13 @@ def check_option(name, value, path, resources):
     elif name == 'settings':
         # String settings could carry instructions; they need a typed declaration first.
         for key, item in value.items():
+            if key == 'drafting' and isinstance(item, dict):
+                fields(item, path + '.drafting', (), ('dk-issue',))
+                from .drafting import check_options
+                require('dk-issue' not in item or isinstance(item['dk-issue'], dict),
+                        path + '.drafting.dk-issue', 'must be the declared issue options object')
+                check_options('dk-issue', item.get('dk-issue'))
+                continue
             require(type(item) in (bool, int), f'{path}.{key}', 'settings support boolean/integer values only')
     elif name == 'merge_method':
         require(value in ('merge', 'squash'), path, 'supports merge/squash only')

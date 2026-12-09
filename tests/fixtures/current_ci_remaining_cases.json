@@ -1,0 +1,80 @@
+{
+  "bounds": {
+    "cleanup_seconds": 15,
+    "foreground_seconds": 30,
+    "piece_seconds": 60,
+    "work_seconds": 45
+  },
+  "cases": [
+    [
+      "failure",
+      "codex"
+    ],
+    [
+      "configured-exception",
+      "codex"
+    ],
+    [
+      "success",
+      "claude"
+    ]
+  ],
+  "engine_tuple": null,
+  "kind": "current-ci-fixed-remaining-cases-source-only-v1",
+  "runtime_authorized": false,
+  "source_files": {
+    "tests/current_ci_5522_component.py": {
+      "bytes": 24564,
+      "sha256": "b312eb866cdd951fa67224804a694bfb9d08c64dc6559a15792ec22189317268"
+    },
+    "tests/current_ci_5522_original_component.py": {
+      "bytes": 19498,
+      "sha256": "7b6cb48a671bdd316c988d84a111fd07cf8b5c464b2c8bcf59c6e53d28eb737e"
+    },
+    "tests/current_ci_5522_owned_wait.py": {
+      "bytes": 14194,
+      "sha256": "a213e3439d85e33a3eec0a5245e12da0373f834425c700f1430c9c896967bce6"
+    },
+    "tests/fixtures/current_ci_5522_owned_wait/manifest.json": {
+      "bytes": 9573,
+      "sha256": "c40592e7479775a7c6d41131af93afbf13966f792870772d4c74860cc16cac2f"
+    },
+    "tests/fixtures/public_entry_ci/contract.json": {
+      "bytes": 49285,
+      "sha256": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685"
+    },
+    "tests/public_entry_ci_component.py": {
+      "bytes": 18580,
+      "sha256": "377207b45a76e303b96811db624efa6811244e643d92ba1873a3860603fb20c6"
+    },
+    "tests/public_entry_ci_fixture.py": {
+      "bytes": 6530,
+      "sha256": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78"
+    },
+    "tests/unit/test_current_ci_5522_image.py": {
+      "bytes": 21214,
+      "sha256": "3c78f7115d86d27607bfc8887ec329e9af12c752e8e9c61a4e4bc7b7bef4268c"
+    },
+    "tests/integration/test_current_ci_5522_image_runtime.py": {
+      "bytes": 3686,
+      "sha256": "e5e1547613e3b03f5725af126881e914efe00245110a6653b6de316ab73dd5fe"
+    },
+    "tests/unit/test_current_ci_5522_owned_wait.py": {
+      "bytes": 22411,
+      "sha256": "628c0f4f0b2e5bf3774db5851f9e6c63013132f019d6de0352d026a4e042af8d"
+    },
+    "tests/integration/test_current_ci_5522_owned_wait_runtime.py": {
+      "bytes": 537,
+      "sha256": "458fd80da0823ecdce462871f93ba2859c425787d9664b2314a50efe86c871c4"
+    },
+    "tests/unit/test_current_ci_remaining_cases.py": {
+      "bytes": 6384,
+      "sha256": "b7f607fd45e1e8a063eba599ca5fb462a5ca0a04942cf1066cabde92098335ff"
+    },
+    "tests/integration/test_current_ci_remaining_cases_runtime.py": {
+      "bytes": 910,
+      "sha256": "c28ec71a80758c0e57b6434f9cb2a10be84ae7c2018fe472d6281a6837915ce4"
+    }
+  },
+  "version": 1
+}

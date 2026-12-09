@@ -54,10 +54,13 @@ class RetainedEpoch(unittest.TestCase):
         # Only that isolated module binds its original172 parser; no imported
         # production module, constant, parser or transport global is patched.
         path = Path(installed_workflows.__file__)
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+        from repository_issue_original_inverse import original as restore_original
+        raw = restore_original(self, 'cf_workflows/installed_workflows.py', path.read_bytes())
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
             '45772e5d7a9c60e4ebe6357f4c38c4afdffedd880365d99de4026ff613729641')
         spec = importlib.util.spec_from_file_location('cf_workflows._original_workflows172_test_only', path)
-        original = importlib.util.module_from_spec(spec); spec.loader.exec_module(original)
+        original = importlib.util.module_from_spec(spec)
+        exec(compile(raw, str(path), 'exec'), vars(original))
         original.installed_plans = original_parser()
         self.assertIs(installed_workflows.installed_plans, installed_plans)
         f.retained = f.state / 'cf-workflows/installed-sessions' / installed_recovery.request_key(f.context['scope'])

@@ -55,8 +55,9 @@ def dispatch(context, engine, *, retained_root=None):
     split_fields = ('rewrite', 'owners', 'validation_commands') if name in ('dk-commit-split', 'dk-pr-split') else ()
     issue = name in ('dk-issue-alternatives', 'dk-alternatives-review', 'dk-pr-alternatives', 'dk-pr-review-alternatives')
     issue_fields = ('requirements', 'route') if issue else ()
+    drafting_issue_fields = ('metadata', 'issue') if name == 'dk-issue' and 'repository' in inputs['request'] else ()
     flakes_fields = ('targets', 'selection') if name == 'dk-ci-flakes' else ()
-    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields, *approver_fields))
+    entry_inputs = admission.fields(inputs.get('entry_inputs', {}), 'entry_inputs', (), ('options', 'controls', *split_fields, *issue_fields, *flakes_fields, *approver_fields, *drafting_issue_fields))
     admission.require(phase == 'run' or not any(key in entry_inputs for key in flakes_fields),
         'entry_inputs', 'flakes selections belong to the execution procedure')
     admission.require(phase == 'run' or not any(key in entry_inputs for key in approver_fields),
@@ -72,6 +73,10 @@ def dispatch(context, engine, *, retained_root=None):
     if module_name in ('dk_pr_fix', 'dk_pr_review', 'prose'):
         admission.require(not entry_inputs.get('options'), 'entry_inputs.options', 'this entry declares no direct options')
     invocation = copy.deepcopy(inputs.get('invocation'))
+    if phase == 'admit':
+        from . import installed_current_selected_workflow
+        if installed_current_selected_workflow.applicable(context):
+            return installed_current_selected_workflow.dispatch(context, engine, retained_root=retained_root)
     if phase == 'run':
         if name == 'dk-pr-approvers':
             from . import installed_approvers
@@ -112,7 +117,8 @@ def dispatch(context, engine, *, retained_root=None):
     transport_type = (ProspectiveTransport if phase == 'inspect' and name in PUBLIC_WORKFLOWS and
                       (name != 'dk-issue' or 'repository' in inputs['request']) else SemanticTransport)
     if repository_drafting and phase == 'admit':
-        from .installed_workflows import RepositoryDraftingTransport, RepositoryIssueDraftingTransport
+        from .installed_workflows import RepositoryDraftingTransport
+        from .installed_repository_issue import Transport as RepositoryIssueDraftingTransport
         transport_type = RepositoryIssueDraftingTransport if name == 'dk-issue' else RepositoryDraftingTransport
     transport = transport_type(context, engine, roots={'repository': repository, dk_pr_fix.INSTALL_ROOT: install},
                                   install=install, controls=controls, inspect_only=phase == 'inspect',
@@ -143,6 +149,9 @@ def dispatch(context, engine, *, retained_root=None):
         kwargs['controls'] = controls
     if 'options' in entry_inputs and module_name not in ('dk_pr_fix', 'dk_pr_review', 'prose'):
         kwargs['options'] = copy.deepcopy(entry_inputs['options'])
+    for key in drafting_issue_fields:
+        if key in entry_inputs:
+            kwargs[key] = copy.deepcopy(entry_inputs[key])
     supports_ledger = module_name in ('entries', 'drafting', 'prose', 'splitting', 'decisions', 'dk_pr_fix', 'dk_pr_review')
     ledger = None
     if supports_ledger and phase != 'inspect':

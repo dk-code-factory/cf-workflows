@@ -1,3 +1,4 @@
+from tests.issue_historical_source import reply_helpers
 """Private O1 journal protocol, real filesystem and canonical prepare; SCRIPTED engine ports.
 
 No public ISSUE root, accepted row, native run or real package admission is created.
@@ -165,8 +166,19 @@ class ReplyContractSource(unittest.TestCase):
         contract_bytes = (fixture / 'contract.json').read_bytes()
         contract = json.loads(contract_bytes)
         manifest = json.loads((fixture / 'manifest.json').read_bytes())
-        self.assertEqual(contract['implementation'],
-                         digest(_helper_manifest(package.ROOT / 'workflows/helpers')))
+        # This immutable contract describes the authentic f327 helper bundle.
+        # Reconstruct those exact bytes; current shipped helpers are not relabeled.
+        with reply_helpers() as historical:
+            self.assertEqual(contract['implementation'], digest(_helper_manifest(historical)))
+        import tempfile
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            changed = root / 'workflows/helpers/action.py'
+            changed.parent.mkdir(parents=True)
+            changed.write_bytes((package.ROOT / 'workflows/helpers/action.py').read_bytes() + b'# foreign\n')
+            with patch.object(package, 'ROOT', root), \
+                    self.assertRaisesRegex(ValueError, '^whole current Reply helper source differs$'), reply_helpers():
+                self.fail('foreign current helper cannot become historical evidence')
         self.assertEqual(manifest['files']['contract.json'], hashlib.sha256(contract_bytes).hexdigest())
 
 

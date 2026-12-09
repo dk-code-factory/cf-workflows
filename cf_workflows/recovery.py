@@ -1147,7 +1147,7 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
             file_versions = {relative: _file_version(paths[relative]) for relative in files}
             fingerprints = {relative: _sha256(paths[relative]) for relative in files}
             modes = {relative: stat.S_IMODE(paths[relative].stat().st_mode) for relative in files
-                     if files[relative].startswith('specialization') or files[relative] in ('installed_package','installed_selected_package')}
+                     if files[relative].startswith('specialization') or files[relative] in ('installed_package','installed_selected_package','installed_current_selected_package')}
             if any(mode > 0o777 for mode in modes.values()):
                 raise RecoveryError('derived installation files must not have setuid, setgid or sticky permission bits')
             directories = collected['directories']
@@ -1192,12 +1192,15 @@ def _snapshot_once(home, target, attempts, *, allow_upgrade=False):
                      'installed_outer','installed_target','installed_workflow','installed_receipt','installed_package',
                      'installed_selected_receipt','installed_selected_package','installed_selected_proposal',
                      'installed_selected_preparation','installed_selected_semantic','installed_selected_blob',
-                     'installed_selected_ledger_plan','installed_selected_ledger_reservation','ordinary_empty_fix')
+                     'installed_selected_ledger_plan','installed_selected_ledger_reservation',
+                     'installed_current_selected_workflow','installed_current_selected_workflow_reservation',
+                     'installed_current_selected_capsule','installed_current_selected_capsule_reservation',
+                     'installed_current_selected_package','ordinary_empty_fix')
             for relative in sorted(files, key=lambda item: (order.index(files[item]), item)):
                 path = target / relative
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 shutil.copyfile(paths[relative], path)
-                os.chmod(path,modes[relative] if files[relative]=='installed_selected_package' else 0o600)
+                os.chmod(path,modes[relative] if files[relative] in ('installed_selected_package','installed_current_selected_package') else 0o600)
                 if files[relative]=='ordinary_empty_fix':
                     _private_run_copy(target,path.parents[1],output_identity)
                 check_file(path,files[relative],relative)
@@ -1673,7 +1676,7 @@ def verify(source):
         if found['files'][relative] != record['file']:
             raise RecoveryError('backup file kind differs: ' + relative)
         check_file(state / relative, record['file'], relative)
-        if (record['file'].startswith('specialization') or record['file'] in ('installed_package','installed_selected_package')) and (
+        if (record['file'].startswith('specialization') or record['file'] in ('installed_package','installed_selected_package','installed_current_selected_package')) and (
                 type(record.get('mode')) is not int or record['mode'] < 0 or record['mode'] > 0o777):
             raise RecoveryError('derived installation file needs safe original permission bits: ' + relative)
     mounted = {relative.split('/')[1] for relative in listed if relative.startswith('mounted/')}
@@ -1816,6 +1819,9 @@ def installed_packages(state):
         for key,refs in holds.items():
             value=installed_recovery.installed_selected_state.read(root,'selected-proposals/'+key+'.json')
             result[root.name+'/selected-preparation/'+value['preparation_validation']['key']]='missing'
+        for receipt in sorted((root/'selected-current-inputs').glob('*.json')):
+            result[root.name+'/current-selected/'+receipt.stem] = (
+                'retained' if receipt.with_suffix('').is_dir() else 'missing')
     return result
 
 
@@ -1901,7 +1907,7 @@ def restore(source, home, *, engine=None, configuration=None, install=dk_pr_fix.
                 raise RecoveryError('backup changed while staging restore: ' + relative)
             os.chmod(staged[key] / 'state' / local,
                      record['mode'] if (record.get('file', '').startswith('specialization') or
-                                       record.get('file') in ('installed_package','installed_selected_package')) else 0o600)
+                                       record.get('file') in ('installed_package','installed_selected_package','installed_current_selected_package')) else 0o600)
         for relative, mode in sorted(manifest.get('directories', {}).items(), reverse=True):
             parts = relative.split('/')
             key = '/'.join(parts[:2]) if parts[0] == 'mounted' else ''

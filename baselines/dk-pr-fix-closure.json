@@ -921,6 +921,46 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_current_action.py",
       "reason": "Route authenticated current selected helper inputs through the fixed original action implementation."
+    },
+    {
+      "path": "tests/dk_pr_fix/test_ci_query_parser.py",
+      "reason": "Original regression and closed transport contract for the CI learner encoded issue-search query; no upstream counterpart (docs/ci-skills.md)."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue.py",
+      "reason": "Implement repository-only issue drafting with original owner, native evidence and publication proofs."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_capture.py",
+      "reason": "Capture repository-only issue inputs without fabricating a pull request identity."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_effect.py",
+      "reason": "Bind repository issue publication effects and recovery to the original owned attempt."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_applied.py",
+      "reason": "Validate original selected checklist acceptance and applied evidence."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_checkpoint.py",
+      "reason": "Revalidate selected checklist checkpoints against their original accepted session."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_history.py",
+      "reason": "Read the original selected checklist history without creating replacement work."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_checklist_source.py",
+      "reason": "Bind selected checklist continuation inputs to original captured sources."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_continuation.py",
+      "reason": "Carry selected incomplete checklist work into its original native session with retained source and caller checks."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/repository_issue_read.py",
+      "reason": "Read original repository issue completion evidence in the installed isolated reader."
     }
   ],
   "corrections": [

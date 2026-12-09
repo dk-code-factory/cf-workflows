@@ -259,6 +259,13 @@ def installed(name, *, request, configuration, deployment, repository, transport
     requests use a separate fixed capture and original-completion reader branch.
     """
     if name in ('dk-commit-message', 'dk-issue') and isinstance(request, dict) and 'repository' in request:
+        if name == 'dk-issue':
+            from .installed_repository_issue import Transport, installed as issue_installed
+            from .installed_plans import ProspectiveTransport
+            if isinstance(transport, (Transport, ProspectiveTransport)):
+                return issue_installed(request=request, configuration=configuration, deployment=deployment,
+                    repository=repository, transport=transport, invocation=invocation, options=options,
+                    metadata=metadata, issue=issue, roots=roots, home=home, install=install, ledger=ledger)
         return _installed_repository(name=name, request=request, configuration=configuration, deployment=deployment,
             repository=repository, transport=transport, invocation=invocation, options=options,
             metadata=metadata, issue=issue, roots=roots, home=home, install=install, ledger=ledger)

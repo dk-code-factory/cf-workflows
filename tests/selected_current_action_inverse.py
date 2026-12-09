@@ -9,6 +9,16 @@ MANIFEST=Path(__file__).with_name('fixtures')/'selected_current_action/inverse.j
 
 
 def restore(path,raw):
+    from current_main_aggregate_inverse import is_current, restore as restore_join
+    if is_current(path, raw):
+        raw = restore_join('aggregate', path, raw)
+    import selected_current_continuation_inverse as continuation
+    current=json.loads(continuation.MANIFEST.read_bytes())['files']
+    if path in current:
+        if hashlib.sha256(raw).hexdigest()!=current[path]['current_sha256']:
+            from shared_source_inverse_composition import restore
+            raw=restore('selected',path,raw)
+        raw=continuation.restore(path,raw)
     row=json.loads(MANIFEST.read_bytes())['files'][path]
     lines=raw.decode().splitlines(keepends=True)
     for change in reversed(row['changes']):

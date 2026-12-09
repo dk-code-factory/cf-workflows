@@ -289,6 +289,40 @@ class CurrentApplied(unittest.TestCase):
         self.assertEqual(self.rows('submissions'), [])
         self.assertEqual(len(self.rows('operations')), 2)
 
+    def test_original_session_sibling_isolation_remains_inside_original_app(self):
+        # The closed current selected producer admits only its original fix
+        # route. Original app's session-separation guard belongs to REVIEW
+        # plans; prove its preservation using the genuine existing compiler,
+        # claims and verifier scenario, without inventing a selected review
+        # capsule or handwritten prior claim rows.
+        import test_dk_pr_review as review
+        from pathlib import Path
+        helper = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
+        self.assertEqual(Path(review.app.__file__).resolve(), helper.resolve())
+        name = 'test_clean_review_needs_every_required_session_and_independent_verification'
+        case = review.Helpers(name); case.setUp(); self.addCleanup(case.doCleanups)
+        getattr(case, name)()
+
+    def test_original_app_whole_function_inverse_and_unrelated_guards_are_exact(self):
+        import ast
+        from pathlib import Path
+        helper = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
+        spec = json.loads((Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes())
+        from repository_issue_original_inverse import original
+        source = original(self, 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py',
+                          (helper / 'app.py').read_bytes()).decode()
+        old, new = spec['old_dispatch'], spec['new_dispatch']
+        self.assertEqual(source.count(new), 1)
+        restored = source.replace(new, old)
+        self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(), spec['original_module_sha256'])
+        actual = ast.parse(restored); expected = ast.parse(spec['original_accept'])
+        method = next(n for n in actual.body if isinstance(n, ast.FunctionDef) and n.name == 'accept')
+        self.assertEqual(ast.dump(method, include_attributes=False), ast.dump(expected.body[0], include_attributes=False))
+        for injury in (source.replace("raise ValueError('ordinary applied proof requires its original controlled task')",
+                                      "raise ValueError('weakened ordinary guard')"), source + '\npass\n'):
+            self.assertNotEqual(hashlib.sha256(injury.replace(new, old).encode()).hexdigest(), spec['original_module_sha256'])
+
+
     def test_final_replay_observation_sql_loss_refuses_without_repair(self):
         self.setup(); value = self.accept(); calls = []; injured = []
         def remove_final(d, q, end):

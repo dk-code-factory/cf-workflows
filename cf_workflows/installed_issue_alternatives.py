@@ -7,7 +7,7 @@ import copy
 import re
 from pathlib import Path
 
-from . import admission, alternatives, dk_pr_fix, entries, semantic
+from . import admission, alternatives, dk_pr_fix, entries, semantic, issue_disposal_observation
 from .installed_workflows import _PublicWorkflowTransport
 
 ENTRIES = ('dk-issue-alternatives', 'dk-alternatives-review')
@@ -51,7 +51,8 @@ class IssueAlternativesTransport(_PublicWorkflowTransport):
             'plan', 'issue alternatives runs its original single read-only occurrence')
 
     def _outputs(self, result):
-        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', self.contract.outputs)
+        outputs = admission.fields(result.get('outputs'), 'workflow_result.outputs', self.contract.outputs,
+                                   ('assessment_disposition',))
         admission.require(all(type(outputs[key]) is bool for key in ('complete', 'ready', 'provisional'))
             and outputs['complete'] and not outputs['ready'] and not outputs['provisional']
             and isinstance(outputs['analysis'], str) and
@@ -62,6 +63,8 @@ class IssueAlternativesTransport(_PublicWorkflowTransport):
     def observe(self, workflow, run, *, _once=False):
         result = super().observe(workflow, run, _once=_once)
         result['disposal'] = {'status': 'held', 'reason': 'original native assessment handle closure is not qualified'}
+        if result['workflow_result']['ready']:
+            result['disposal'] = issue_disposal_observation.observe(self, workflow, result)
         return result
 
 

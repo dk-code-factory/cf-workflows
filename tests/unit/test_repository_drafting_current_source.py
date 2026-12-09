@@ -128,5 +128,18 @@ class CurrentRepositorySource(unittest.TestCase):
         binding.check_source()
         with self.assertRaisesRegex(ValueError, '^CURRENT repository runtime HOLD: matching common artifacts are NULL$'):
             binding.require_runtime()
-        with self.assertRaisesRegex(ValueError, r'^repository commit consumed source differs: cf_workflows/recovery\.py$'):
+        with self.assertRaisesRegex(ValueError, r'^repository commit consumed source differs: cf_workflows/installed_workflows\.py$'):
             inherited.closed_inputs({})
+        # Retain the historical rejection after removing only the authenticated
+        # issue-family factor from real copied source bytes.
+        from repository_issue_original_inverse import original
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            historical = json.loads((inherited.FIXTURE / 'manifest.json').read_bytes())
+            for name in historical['sources']:
+                destination = root / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(original(self, name, (binding.ROOT / name).read_bytes()))
+            with patch.object(inherited, 'ROOT', root):
+                with self.assertRaisesRegex(ValueError, r'^repository commit consumed source differs: cf_workflows/recovery\.py$'):
+                    inherited.closed_inputs({})

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,11 +18,31 @@ from tests import test_installed_session_engine_runtime as session
 
 
 @contextmanager
+def scripted_current_contract():
+    """UNIT-only current copies; retain the historical profile and real guard."""
+    value = json.loads(component.PROFILE.read_bytes())
+    actual_root = component.ROOT
+    with tempfile.TemporaryDirectory(prefix='preference-source-') as directory:
+        root = Path(directory).resolve()
+        for name in component.SOURCES:
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(actual_root / name, target)
+            target.chmod(stat.S_IMODE((actual_root / name).lstat().st_mode))
+        value['source_files'] = {name: component.sha(root / name) for name in component.SOURCES}
+        profile = root / 'SCRIPTED-profile.json'
+        profile.write_text(json.dumps(value))
+        with patch.object(component, 'ROOT', root), patch.object(component, 'PROFILE', profile):
+            component.contract()
+            yield root
+
+
+@contextmanager
 def scripted_local_artifacts():
     """SCRIPTED bytes exercise the actual verifier, never native/artifact credit."""
-    original = component.contract()
-    retained = {Path(row['path']) for row in original['artifacts'].values()}
-    with tempfile.TemporaryDirectory() as directory:
+    with scripted_current_contract(), tempfile.TemporaryDirectory() as directory:
+        original = component.contract()
+        retained = {Path(row['path']) for row in original['artifacts'].values()}
         root = Path(directory).resolve()
         paths = {name: root / name for name in original['artifacts']}
         paths['cli'].write_bytes(b'SCRIPTED local CLI bytes; never executable\n')
@@ -135,6 +156,12 @@ class PreferencesUpdateSource(unittest.TestCase):
             self.assertEqual(checked, paths)
             self.assertEqual(version['commit'], component.COMMIT)
             self.assertEqual(value['artifacts']['cli']['sha256'], component.sha(paths['cli']))
+            victim = component.ROOT / component.SOURCES[0]
+            before = victim.read_bytes()
+            victim.write_bytes(before + b'\n# changed after capture\n')
+            with self.assertRaisesRegex(ValueError, 'source closure'):
+                component.qualified_inputs()
+            victim.write_bytes(before)
             changed = copy.deepcopy(value)
             changed['artifacts']['cli']['sha256'] = '0' * 64
             profile.write_text(json.dumps(changed))
@@ -202,7 +229,8 @@ class PreferencesUpdateSource(unittest.TestCase):
         self.assertEqual(component.BOUNDS, {'catalog': 900, 'local_alarm': 300, 'initial_observation': 90,
             'settle': 120, 'readiness': 30, 'command': 30, 'dispatch': 60,
             'plugin_build': 60, 'shutdown': 30})
-        self.assertFalse(component.contract()['runtime_approved'])
+        with scripted_current_contract():
+            self.assertFalse(component.contract()['runtime_approved'])
 
 
 class RecordedCommandReceipt(unittest.TestCase):

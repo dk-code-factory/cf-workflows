@@ -1,3 +1,4 @@
+from tests.issue_historical_source import unregistered_disposal
 """Unwired disposal continuation: real ledgers/restore/fork; SCRIPTED engine proof."""
 import copy
 import json
@@ -60,7 +61,19 @@ class FinalizedDisposition(finalization_fixture.IssueFinalization):
 
     def test_closed_private_authority_and_unregistered_public_operation(self):
         envelope=self.envelope();envelope['input']['operation']='issue_alternatives_dispose_finalized'
-        with self.assertRaisesRegex(ValueError,'does not permit'):
+        # The old unregistered route is exercised on its exact whole-source factor.
+        with unregistered_disposal(), self.assertRaisesRegex(ValueError,'does not permit'):
+            action.handle('invoke',envelope,self.repo)
+        import tempfile
+        from prfix import issue_alternatives as routed
+        with tempfile.TemporaryDirectory() as temporary:
+            foreign = Path(temporary) / 'issue_alternatives.py'
+            foreign.write_bytes(Path(routed.__file__).read_bytes() + b'# foreign\n')
+            with patch.object(routed, '__file__', str(foreign)), \
+                    self.assertRaisesRegex(ValueError, '^whole current Issue routing source differs$'), unregistered_disposal():
+                self.fail('foreign routing source cannot become an old unregistered route')
+        # The current typed route still rejects this ordinary finalizer coordinate.
+        with self.assertRaisesRegex(runtime.RuntimeUnavailable,'runtime component evidence unavailable'):
             action.handle('invoke',envelope,self.repo)
         self.preserved()
 

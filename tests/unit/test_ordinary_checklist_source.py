@@ -40,7 +40,16 @@ class OriginalChecklistFormatter(unittest.TestCase):
     def test_actual_original_body_ast_and_output_are_exact_without_combining_large_documents(self):
         frozen=json.loads((Path(__file__).parents[1]/'fixtures/ordinary_checklist_original.json').read_text())
         original=ast.parse('def original():\n'+''.join('    '+line for line in frozen['body'].splitlines(keepends=True))).body[0]
-        actual=next(n for n in ast.parse(Path(self.module.__file__).read_text()).body if isinstance(n,ast.FunctionDef))
+        tree=ast.parse(Path(self.module.__file__).read_text())
+        actual=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name == 'prepare')
+        formatter=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name == '_format')
+        self.assertEqual([arg.arg for arg in formatter.args.args], ['claim', 'prior', 'round_number'])
+        self.assertEqual(len(formatter.body), 1)
+        self.assertIsInstance(formatter.body[0], ast.Return)
+        self.assertEqual(ast.dump(actual.body[-1], include_attributes=False),
+            ast.dump(ast.parse('return _format(claim,prior,round_number)').body[0], include_attributes=False))
+        # Inline only the existing fixed pure formatter for the original whole-body AST oracle.
+        actual.body[-1] = formatter.body[0]
         self.assertEqual([ast.dump(n,include_attributes=False) for n in actual.body],
                          [ast.dump(n,include_attributes=False) for n in original.body])
         result=self.actual();self.assertEqual(result,self.original())

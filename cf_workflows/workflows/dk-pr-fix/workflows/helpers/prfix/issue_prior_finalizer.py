@@ -79,15 +79,19 @@ def inspect(envelope,owner):
     return decode(runtime._rpc(descriptor,{'operation':'get_current_prior_finalizer_v1'},deadline),envelope,owner)
 
 
-def receipt(root,ledger,plan,inputs,action_envelope):
-    """Fresh prior scope plus the committed ordinary receipt under writer lock."""
-    runtime._require(ledger.db.in_transaction)
+def _binding(root,ledger,plan,inputs,action_envelope):
+    """Local source and ordinary owner checks, repeated at the writer gate."""
     envelope(action_envelope,inputs)
     issue.validate_plan(root,plan,action_envelope['context']['execution_fingerprint'])
     issue.verify_binding(root,plan,inputs['plan'])
     issue.alternatives._task(plan,inputs)
-    owner,owner_ref=issue.retained_original_owner(root,ledger,plan)
-    prior=inspect(action_envelope,owner);evidence=prior.native_handles
+    return issue.retained_original_owner(root,ledger,plan)
+
+
+def _checked_receipt(root,ledger,plan,inputs,owner,owner_ref,observed):
+    """Consume one freshly decoded observation only under the canonical gate."""
+    runtime._require(ledger.db.in_transaction and type(observed) is PriorFinalizer)
+    evidence=observed.native_handles
     agents=final._terminal(root,ledger,plan,inputs,owner,owner_ref)
     handles.require_finalized(evidence,agents)
     row=issue.finalization(ledger,owner)
@@ -103,3 +107,10 @@ def receipt(root,ledger,plan,inputs,action_envelope):
     runtime._require(result['output']==final.observation(evidence,agents,inputs['terminal'],
         saved['id'],fingerprint,row['result'])['output'])
     return owner,owner_ref,result
+
+
+def receipt(root,ledger,plan,inputs,action_envelope):
+    """Fresh prior scope plus the committed ordinary receipt under writer lock."""
+    runtime._require(ledger.db.in_transaction)
+    owner,owner_ref=_binding(root,ledger,plan,inputs,action_envelope)
+    return _checked_receipt(root,ledger,plan,inputs,owner,owner_ref,inspect(action_envelope,owner))

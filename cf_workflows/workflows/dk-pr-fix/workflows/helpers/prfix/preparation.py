@@ -35,6 +35,13 @@ def _commit_message_request(request):
     return validate_request(request)
 
 
+def _issue_request(request):
+    if isinstance(request, dict) and 'repository' in request:
+        from .repository_issue import validate_request as issue_request
+        return issue_request(request)
+    return validate_request(request)
+
+
 def handle(operation, request, root, provider, *, engine_envelope=None):
     phase = request["phase"]
     inputs = request.get("input")
@@ -73,7 +80,13 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         issue.verify_binding(root, plan, saved["output"]["plan"])
     if saved is not None and operation == "drafting_prepare":
         from . import repository_drafting as local
-        plan = local.validate_plan(root, read_artifact(root, saved["output"]["plan"]), execution)
+        retained = read_artifact(root, saved["output"]["plan"])
+        if retained.get('target', {}).get('kind') == 'repository_issue':
+            from . import repository_issue as local
+            with local.preparation_source(root, provider, engine_envelope) as source:
+                plan = local.validate_plan(root, source, retained, execution)
+        else:
+            plan = local.validate_plan(root, retained, execution)
         local.verify_binding(root, plan, saved["output"]["plan"])
     if saved is not None and operation == "prepare":
         retained = read_artifact(root, saved["output"]["plan"])
@@ -83,10 +96,18 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
                     or not isinstance(inputs["controls"], dict)
                     or inputs["controls"].get("entry") not in (local.ENTRY, local.ISSUE_ENTRY)):
                 raise ValueError("repository main preparation requires the exact drafting entry")
+            if retained.get('target', {}).get('kind') == 'repository_issue':
+                from . import repository_issue as local
             snapshot = local.validate_request(read_artifact(root, inputs["snapshot"]))
-            if retained.get("target") != local.target(snapshot, entry=inputs["controls"]["entry"]):
+            selected_target = (local.target(snapshot) if retained.get('target', {}).get('kind') == 'repository_issue'
+                               else local.target(snapshot, entry=inputs['controls']['entry']))
+            if retained.get("target") != selected_target:
                 raise ValueError("repository main preparation snapshot differs")
-            plan = local.validate_plan(root, retained, execution)
+            if retained.get('target', {}).get('kind') == 'repository_issue':
+                with local.preparation_source(root, provider, engine_envelope) as source:
+                    plan = local.validate_plan(root, source, retained, execution)
+            else:
+                plan = local.validate_plan(root, retained, execution)
             local.verify_binding(root, plan, saved["output"]["plan"])
     if phase == "bindings":
         return {**response, "capabilities": ["bindings", "execute", "validate_checkpoint", "reconcile"],
@@ -120,7 +141,8 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         if (set(inputs) not in ({"request"}, {"request", "entry"})
                 or "entry" in inputs and not isinstance(inputs["entry"], str)):
             raise ValueError("snapshot requires request path and optional entry")
-        validator = _commit_message_request if inputs.get("entry") in ("dk-commit-message", "dk-issue") else validate_request
+        validator = (_issue_request if inputs.get('entry') == 'dk-issue' else
+                     _commit_message_request if inputs.get("entry") == "dk-commit-message" else validate_request)
         output = {"snapshot": _snapshot(root, base, inputs["request"], ident, fingerprint,
                                         validator=validator)}
     elif operation == "flakes_snapshot_request":
@@ -164,10 +186,15 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         from .prepare import prepare
         raw_snapshot = read_artifact(root, inputs["snapshot"])
         if isinstance(raw_snapshot, dict) and "repository" in raw_snapshot:
+            from . import repository_issue
             from .repository_drafting import prepare_drafting, validate_request as drafting_request
-            snapshot = drafting_request(raw_snapshot)
-            output = prepare_drafting(root, snapshot, inputs["controls"], execution,
-                                     entry=inputs["controls"].get("entry") if isinstance(inputs["controls"], dict) else None)
+            if repository_issue.applies(raw_snapshot, inputs['controls']):
+                with repository_issue.preparation_source(root, provider, engine_envelope) as source:
+                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)
+            else:
+                snapshot = drafting_request(raw_snapshot)
+                output = prepare_drafting(root, snapshot, inputs["controls"], execution,
+                                         entry=inputs["controls"].get("entry") if isinstance(inputs["controls"], dict) else None)
         else:
             snapshot = validate_request(raw_snapshot)
             controlled_source = None
@@ -205,10 +232,16 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         if set(inputs) != {"snapshot", "controls"}:
             raise ValueError("drafting_prepare requires immutable snapshot and fixed YAML controls")
         from .repository_drafting import prepare_drafting, validate_request as drafting_request
-        snapshot = drafting_request(read_artifact(root, inputs["snapshot"]))
         controls = inputs["controls"]
-        output = prepare_drafting(root, snapshot, controls, execution,
-                                 entry=controls.get("entry") if isinstance(controls, dict) else None)
+        raw_snapshot = read_artifact(root, inputs['snapshot'])
+        from . import repository_issue
+        if repository_issue.applies(raw_snapshot, controls):
+            with repository_issue.preparation_source(root, provider, engine_envelope) as source:
+                output = repository_issue.prepare_issue(root, source, raw_snapshot, controls, execution)
+        else:
+            snapshot = drafting_request(raw_snapshot)
+            output = prepare_drafting(root, snapshot, controls, execution,
+                                     entry=controls.get("entry") if isinstance(controls, dict) else None)
     elif operation == "approvers_collect":
         # cf-workflows:dk-pr-approvers (approvers.yml): read-only evidence, no request or approval.
         if set(inputs) != {"snapshot", "head", "override"}:

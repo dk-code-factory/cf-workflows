@@ -1,3 +1,4 @@
+from tests.issue_historical_source import authored_two_step
 """Source-only finalizer: actual Git/O1/O2/Walk/journal; SCRIPTED engine handle port.
 
 No engine finalization/disposal qualification is asserted by these tests.
@@ -121,6 +122,7 @@ class IssueFinalization(PublicFixture):
         self.assertEqual(len(terminal['attempts']),5)
         self.assertTrue(all(read_artifact(self.repo,ref)['result'] is not None for ref in terminal['attempts']))
 
+    @authored_two_step
     def test_fixed_inline_graph_has_literal_hold_no_input_activation_or_generic_privilege(self):
         graph=yaml.safe_load((dk_pr_fix.INSTALL/'workflows/issue-alternatives-repository.yml').read_text())
         node=graph['jobs']['finalize_assessments']
@@ -138,6 +140,7 @@ class IssueFinalization(PublicFixture):
         self.assertNotIn('native-handles',(dk_pr_fix.INSTALL/'workflows/helper.yml').read_text())
         self.assertNotIn('dispose',json.dumps(graph['jobs']))
 
+    @authored_two_step
     def test_authored_two_step_wire_executes_then_readonly_reentry_joins_committed_receipt(self):
         # Actual authored wire/dataflow, real application journals; RPC is SCRIPTED.
         graph=yaml.safe_load((dk_pr_fix.INSTALL/final.handles.ROOT).read_bytes())

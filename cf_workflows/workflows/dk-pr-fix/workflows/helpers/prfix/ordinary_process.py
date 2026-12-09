@@ -14,6 +14,9 @@ _PHASES = {'bindings', 'execute', 'validate_checkpoint', 'reconcile'}
 
 
 def _selected(operation, envelope):
+    if operation=='check_prepare':
+        return (Path(__file__).with_name('selected_current_input_capsule.json').is_file() and
+            type(envelope)is dict and envelope.get('phase')in _PHASES)
     if type(envelope) is not dict or envelope.get('phase') not in _PHASES:
         return False
     if operation == 'invoke':

@@ -1,5 +1,5 @@
 # Fixed repository-only original path. Retain the original owner before the full
-# alternatives Walk. Assessment disposal is held pending native handle closure.
+# alternatives Walk. Owner-bound assessment cleanup follows native handle closure.
 name: Compare the whole issue without a pull request
 persistent-state:
   ledger:
@@ -90,6 +90,8 @@ persistent-state:
         value: ${{ false }}
       analysis:
         value: ${{ jobs.analysis.outputs.result.terminal }}
+      assessment_disposition:
+        value: ${{ jobs.finalize_assessments.outputs.assessment_disposition }}
 jobs:
   request:
     uses: workflows/helper.yml
@@ -148,12 +150,13 @@ jobs:
     secrets:
       github_token: ${{ secrets.github_token }}
   finalize_assessments:
-    # COMPONENT HOLD: source preparation only. Enable only after the genuine
-    # original-scope close/join and issue consumer tuple are qualified together.
+    # Finalize handles and retain their original receipt before assessment cleanup.
     if: ${{ true }}
     needs: [analysis]
     container:
       files: [helpers/, agents/, native.yml]
+    outputs:
+      assessment_disposition: ${{ steps.dispose.outputs }}
     steps:
     - id: finalize
       argv: [python3, -B, /actions/helpers/action.py, invoke]
@@ -203,5 +206,39 @@ jobs:
           task: ${{ needs.analysis.outputs.task }}
           terminal: ${{ needs.analysis.outputs.result.terminal }}
           closure: ${{ steps.finalize.outputs }}
+      env:
+        CF_WORKFLOWS_STATE: /cf-workflows-state
+    - id: dispose
+      argv: [python3, -B, /actions/helpers/action.py, invoke]
+      protocol: action-v1
+      effect: external_mutation
+      caller-deadline: original-context-v1
+      native-handles: inspect-prior-finalizer-v1
+      finalizer-step: finalize
+      input-schema:
+        type: object
+        properties:
+          operation:
+            type: string
+          payload:
+            type: object
+        required: [operation, payload]
+        additionalProperties: false
+      output-schema:
+        type: object
+        properties:
+          disposed:
+            type: boolean
+            enum: [true]
+          tombstone:
+            type: string
+        required: [disposed, tombstone]
+        additionalProperties: false
+      input:
+        operation: issue_alternatives_dispose_finalized
+        payload:
+          plan: ${{ needs.analysis.outputs.plan }}
+          task: ${{ needs.analysis.outputs.task }}
+          terminal: ${{ needs.analysis.outputs.result.terminal }}
       env:
         CF_WORKFLOWS_STATE: /cf-workflows-state
