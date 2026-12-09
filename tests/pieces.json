@@ -16539,6 +16539,60 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-publication-default-transport-retains-enterprise-host-through-create-and-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_default_transport_retains_enterprise_host_through_create_and_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-default-transport-retains-enterprise-host-through-update-and-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_default_transport_retains_enterprise_host_through_update_and_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-expired-original-action-end-refuses-before-observation-or-publication",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_expired_original_action_end_refuses_before_observation_or_publication"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-supplied-original-action-end-bounds-every-default-transport-observation-and-write",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_supplied_original_action_end_bounds_every_default_transport_observation_and_write"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-authorized-unchanged-update-retains-completion-without-an-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_authorized_unchanged_update_retains_completion_without_an_effect"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-authorized-create-without-effect-refuses-retained-completion",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_authorized_create_without_effect_refuses_retained_completion"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [

@@ -16,14 +16,16 @@ ACTIONS = frozenset({'create_issue', 'edit_issue'})
 
 
 @contextmanager
-def preparation_source(root, provider, envelope):
+def preparation_source(root, provider, envelope, request):
     """Original engine caller end, read-only provider, and one observation scope."""
     import math
     from .capture import GitHub
     from . import issue_deadline
     from .runtime_controls import _caller_deadline_end
     original = math.nextafter(_caller_deadline_end(envelope, required=True) / 1_000_000_000, -math.inf)
-    source = provider if provider is not None else GitHub(root, original_end=original)
+    validate_request(request)
+    host = request['repository'].split('/', 1)[0]
+    source = provider if provider is not None else GitHub(root, host=host, original_end=original)
     source.read_only = True
     previous = issue_deadline.end()
     original = min(original, previous) if previous is not None else original
@@ -549,7 +551,7 @@ def retained_covered(root, ledger, plan):
     # this read cannot newly complete an authorized but unexecuted publication.
     action = 'edit_issue' if snapshot['drafting']['evidence']['number'] is not None else 'create_issue'
     if not rows and plan['authorizations'].get(action) and plan['options']['permissions'].get(action) is True:
-        value = drafting.current(root, None, ledger, plan, plan['tasks'][0], snapshot)
+        value = drafting.current(root, ledger, plan, plan['tasks'][0], snapshot)
         final = value[1]['draft'] if value is not None else None
         unchanged = (action == 'edit_issue' and final is not None
             and all((snapshot['drafting']['evidence']['current'].get(key) or '') == final[key]

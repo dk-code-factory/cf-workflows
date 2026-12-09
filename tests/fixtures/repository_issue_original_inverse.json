@@ -219,10 +219,48 @@
   "current_backend": {
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
       "base_commit": "a15c9a2dfffb68cdb840d4b659e75daf9598d26d",
-      "sha256": "e57e4eaba4dfd6e2a83cc892835b6ab123ff0f519d453c5248e96340df98848a",
-      "bytes": 32160,
+      "sha256": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
+      "bytes": 32626,
       "without_issue_sha256": "b3179dd9c1eaf42571ed6acc985785fc6eed97f0dd6368928c129094ff27c1e8",
-      "without_issue_bytes": 31349
+      "without_issue_bytes": 31349,
+      "changes": [
+        {
+          "new": "    issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',\n                        'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',\n                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n    if issue and 'caller_deadline' in request:\n        with issue_deadline.scope(request):\n            return _handle(operation, request, root, provider)\n",
+          "old": "    issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',\n                        'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',\n                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n    if issue and 'caller_deadline' in request:\n        with issue_deadline.scope(request):\n            return _handle(operation, request, root, provider)\n"
+        },
+        {
+          "new": "    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n        provider = None\n    else:\n        provider = provider or (GitHub(root, host=plan[\"repository\"][\"host\"]) if local else GitHub(root))\n        provider.read_only = phase != \"execute\"\n    key = request.get(\"context\", {}).get(\"operation_key\")\n    if not isinstance(key, str) or not key:\n",
+          "old": "    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n        provider = None\n    else:\n        provider = provider or GitHub(root)\n        provider.read_only = phase != \"execute\"\n    key = request.get(\"context\", {}).get(\"operation_key\")\n    if not isinstance(key, str) or not key:\n"
+        },
+        {
+          "new": "        if local:\n            if repository._owner(ledger, plan, inputs[\"plan\"])[1] is None:\n                raise ValueError(\"repository drafting ownership missing\")\n",
+          "old": "        if local:\n            from prfix.repository_drafting import _owner\n            if _owner(ledger, plan, inputs[\"plan\"])[1] is None:\n                raise ValueError(\"repository drafting ownership missing\")\n"
+        },
+        {
+          "new": "    verify_closure(root, plan, request.get(\"context\", {}).get(\"execution_fingerprint\"))\n    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n        provider = None\n",
+          "old": "    verify_closure(root, plan, request.get(\"context\", {}).get(\"execution_fingerprint\"))\n    if local:\n        provider = None\n"
+        },
+        {
+          "new": "    if local:\n        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs)\n        repository.verify_binding(root, plan, inputs[\"plan\"])\n    if plan.get(\"kind\") == \"issue-alternatives\":\n",
+          "old": "    if local:\n        from prfix.repository_drafting import guard, verify_binding\n        guard(plan, operation, inputs)\n        verify_binding(root, plan, inputs[\"plan\"])\n    if plan.get(\"kind\") == \"issue-alternatives\":\n"
+        },
+        {
+          "new": "    if valid and \"target\" in plan:\n        repository = app._repository_target(plan)\n        coordinates = {**inputs, \"_operation\": ident}\n        current = (repository.checkpoint(operation, root, provider, ledger, plan, coordinates, checkpoint[\"output\"])\n                   if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                   else repository.checkpoint(operation, root, ledger, plan, coordinates, checkpoint[\"output\"]))\n        return {\"valid\": bool(current)}\n    if valid and operation == \"native_accept\":\n",
+          "old": "    if valid and \"target\" in plan:\n        from prfix.repository_drafting import checkpoint as current_checkpoint\n        return {\"valid\": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, \"_operation\": ident}, checkpoint[\"output\"]))}\n    if valid and operation == \"native_accept\":\n"
+        },
+        {
+          "new": "        if \"target\" in plan:\n            repository = app._repository_target(plan)\n            coordinates = {\"plan_reference\": inputs[\"plan\"], \"operation\": inputs[\"_operation\"]}\n            result = (repository.completion(root, provider, ledger, plan, **coordinates)\n                      if plan[\"target\"][\"kind\"] == \"repository_issue\"\n                      else repository.completion(root, ledger, plan, **coordinates))\n            if not _completion_settled(result):\n",
+          "old": "        if \"target\" in plan:\n            from prfix.repository_drafting import completion\n            result = completion(root, ledger, plan, plan_reference=inputs[\"plan\"], operation=inputs[\"_operation\"])\n            if not _completion_settled(result):\n"
+        },
+        {
+          "new": "        from prfix import decisions, splitting\n        share_snapshot = ((\"target\" not in plan or plan[\"target\"].get(\"kind\") == \"repository_issue\")\n                          and decisions.occurrence(plan) is None\n                          and splitting.occurrence(plan) is None)\n",
+          "old": "        from prfix import decisions, splitting\n        share_snapshot = (\"target\" not in plan and decisions.occurrence(plan) is None\n                          and splitting.occurrence(plan) is None)\n"
+        },
+        {
+          "new": "    if \"target\" in plan:\n        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs, native_delivery=_native_delivery)\n        if operation == \"publication_list\":\n            return (repository.publications(root, provider, ledger, plan, inputs)\n                    if plan[\"target\"][\"kind\"] == \"repository_issue\" else repository.publications(root, plan))\n        if operation == \"publication_prepare\" and plan[\"target\"][\"kind\"] == \"repository_issue\":\n            return repository.publication_prepare(root, provider, ledger, plan, inputs)\n    if plan.get(\"kind\") == \"issue-alternatives\":\n",
+          "old": "    if \"target\" in plan:\n        from prfix.repository_drafting import guard\n        guard(plan, operation, inputs, native_delivery=_native_delivery)\n        if operation == \"publication_list\":\n            from prfix.repository_drafting import publications\n            return publications(root, plan)\n    if plan.get(\"kind\") == \"issue-alternatives\":\n"
+        }
+      ]
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py": {
       "base_commit": "a15c9a2dfffb68cdb840d4b659e75daf9598d26d",
@@ -240,10 +278,44 @@
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/preparation.py": {
       "base_commit": "a15c9a2dfffb68cdb840d4b659e75daf9598d26d",
-      "sha256": "e776302312aaccaae2acf2417e445edea796ce7e8127a84f82ed58a3b92c7e22",
-      "bytes": 18886,
+      "sha256": "b042f39ce9a62cce444238fd258a84c965929be687861a7086e757c055768c5a",
+      "bytes": 18914,
       "without_issue_sha256": "2b1e85f83b8d5dfa340ba9d029ec44a8fb016b876ad9a53d88ad8551ef749f86",
-      "without_issue_bytes": 16938
+      "without_issue_bytes": 16938,
+      "changes": [
+        {
+          "new": "            from . import repository_issue\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            if repository_issue.applies(raw_snapshot, inputs['controls']):\n                with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:\n                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)\n            else:\n                snapshot = drafting_request(raw_snapshot)\n",
+          "old": "            from . import repository_issue\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            if repository_issue.applies(raw_snapshot, inputs['controls']):\n                with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)\n            else:\n                snapshot = drafting_request(raw_snapshot)\n"
+        },
+        {
+          "new": "        raw_snapshot = read_artifact(root, inputs['snapshot'])\n        from . import repository_issue\n        if repository_issue.applies(raw_snapshot, controls):\n            with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:\n                output = repository_issue.prepare_issue(root, source, raw_snapshot, controls, execution)\n        else:\n            snapshot = drafting_request(raw_snapshot)\n",
+          "old": "        raw_snapshot = read_artifact(root, inputs['snapshot'])\n        from . import repository_issue\n        if repository_issue.applies(raw_snapshot, controls):\n            with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n                output = repository_issue.prepare_issue(root, source, raw_snapshot, controls, execution)\n        else:\n            snapshot = drafting_request(raw_snapshot)\n"
+        },
+        {
+          "new": "        from .repository_drafting import prepare_drafting, validate_request as drafting_request\n        controls = inputs[\"controls\"]\n        raw_snapshot = read_artifact(root, inputs['snapshot'])\n        from . import repository_issue\n        if repository_issue.applies(raw_snapshot, controls):\n            with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n                output = repository_issue.prepare_issue(root, source, raw_snapshot, controls, execution)\n        else:\n            snapshot = drafting_request(raw_snapshot)\n            output = prepare_drafting(root, snapshot, controls, execution,\n                                     entry=controls.get(\"entry\") if isinstance(controls, dict) else None)\n    elif operation == \"approvers_collect\":\n",
+          "old": "        from .repository_drafting import prepare_drafting, validate_request as drafting_request\n        snapshot = drafting_request(read_artifact(root, inputs[\"snapshot\"]))\n        controls = inputs[\"controls\"]\n        output = prepare_drafting(root, snapshot, controls, execution,\n                                 entry=controls.get(\"entry\") if isinstance(controls, dict) else None)\n    elif operation == \"approvers_collect\":\n"
+        },
+        {
+          "new": "        if isinstance(raw_snapshot, dict) and \"repository\" in raw_snapshot:\n            from . import repository_issue\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            if repository_issue.applies(raw_snapshot, inputs['controls']):\n                with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)\n            else:\n                snapshot = drafting_request(raw_snapshot)\n                output = prepare_drafting(root, snapshot, inputs[\"controls\"], execution,\n                                         entry=inputs[\"controls\"].get(\"entry\") if isinstance(inputs[\"controls\"], dict) else None)\n        else:\n",
+          "old": "        if isinstance(raw_snapshot, dict) and \"repository\" in raw_snapshot:\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            snapshot = drafting_request(raw_snapshot)\n            output = prepare_drafting(root, snapshot, inputs[\"controls\"], execution,\n                                     entry=inputs[\"controls\"].get(\"entry\") if isinstance(inputs[\"controls\"], dict) else None)\n        else:\n"
+        },
+        {
+          "new": "            raise ValueError(\"snapshot requires request path and optional entry\")\n        validator = (_issue_request if inputs.get('entry') == 'dk-issue' else\n                     _commit_message_request if inputs.get(\"entry\") == \"dk-commit-message\" else validate_request)\n        output = {\"snapshot\": _snapshot(root, base, inputs[\"request\"], ident, fingerprint,\n",
+          "old": "            raise ValueError(\"snapshot requires request path and optional entry\")\n        validator = _commit_message_request if inputs.get(\"entry\") in (\"dk-commit-message\", \"dk-issue\") else validate_request\n        output = {\"snapshot\": _snapshot(root, base, inputs[\"request\"], ident, fingerprint,\n"
+        },
+        {
+          "new": "                raise ValueError(\"repository main preparation requires the exact drafting entry\")\n            if retained.get('target', {}).get('kind') == 'repository_issue':\n                from . import repository_issue as local\n            snapshot = local.validate_request(read_artifact(root, inputs[\"snapshot\"]))\n            selected_target = (local.target(snapshot) if retained.get('target', {}).get('kind') == 'repository_issue'\n                               else local.target(snapshot, entry=inputs['controls']['entry']))\n            if retained.get(\"target\") != selected_target:\n                raise ValueError(\"repository main preparation snapshot differs\")\n            if retained.get('target', {}).get('kind') == 'repository_issue':\n                with local.preparation_source(root, provider, engine_envelope) as source:\n                    plan = local.validate_plan(root, source, retained, execution)\n            else:\n                plan = local.validate_plan(root, retained, execution)\n            local.verify_binding(root, plan, saved[\"output\"][\"plan\"])\n",
+          "old": "                raise ValueError(\"repository main preparation requires the exact drafting entry\")\n            snapshot = local.validate_request(read_artifact(root, inputs[\"snapshot\"]))\n            if retained.get(\"target\") != local.target(snapshot, entry=inputs[\"controls\"][\"entry\"]):\n                raise ValueError(\"repository main preparation snapshot differs\")\n            plan = local.validate_plan(root, retained, execution)\n            local.verify_binding(root, plan, saved[\"output\"][\"plan\"])\n"
+        },
+        {
+          "new": "        from . import repository_drafting as local\n        retained = read_artifact(root, saved[\"output\"][\"plan\"])\n        if retained.get('target', {}).get('kind') == 'repository_issue':\n            from . import repository_issue as local\n            with local.preparation_source(root, provider, engine_envelope) as source:\n                plan = local.validate_plan(root, source, retained, execution)\n        else:\n            plan = local.validate_plan(root, retained, execution)\n        local.verify_binding(root, plan, saved[\"output\"][\"plan\"])\n",
+          "old": "        from . import repository_drafting as local\n        plan = local.validate_plan(root, read_artifact(root, saved[\"output\"][\"plan\"]), execution)\n        local.verify_binding(root, plan, saved[\"output\"][\"plan\"])\n"
+        },
+        {
+          "new": "        return drafting_request(request)\n    return validate_request(request)\n\n\ndef _issue_request(request):\n    if isinstance(request, dict) and 'repository' in request:\n        from .repository_issue import validate_request as issue_request\n        return issue_request(request)\n    return validate_request(request)\n",
+          "old": "        return drafting_request(request)\n    return validate_request(request)\n"
+        }
+      ]
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/prepare.py": {
       "base_commit": "a15c9a2dfffb68cdb840d4b659e75daf9598d26d",

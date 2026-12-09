@@ -189,7 +189,7 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
             from . import repository_issue
             from .repository_drafting import prepare_drafting, validate_request as drafting_request
             if repository_issue.applies(raw_snapshot, inputs['controls']):
-                with repository_issue.preparation_source(root, provider, engine_envelope) as source:
+                with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:
                     output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)
             else:
                 snapshot = drafting_request(raw_snapshot)
@@ -236,7 +236,7 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         raw_snapshot = read_artifact(root, inputs['snapshot'])
         from . import repository_issue
         if repository_issue.applies(raw_snapshot, controls):
-            with repository_issue.preparation_source(root, provider, engine_envelope) as source:
+            with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:
                 output = repository_issue.prepare_issue(root, source, raw_snapshot, controls, execution)
         else:
             snapshot = drafting_request(raw_snapshot)

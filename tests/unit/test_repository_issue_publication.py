@@ -5,6 +5,8 @@ claim/submission/accepted rows and publishing checks them independently. This
 does not establish live GitHub, model, engine or installed-host conformance.
 """
 import copy
+import time
+from unittest.mock import patch
 
 from test_dk_pr_review_findings import Fixture
 import action
@@ -18,8 +20,10 @@ from prfix.core import Ledger, atomic_json, digest, read_artifact, state_directo
 
 
 class Service(Provider):
-    def __init__(self):
+    def __init__(self, host='github.com'):
         super().__init__()
+        self.host = host
+        self.existing['html_url'] = f'https://{host}/owner/repo/issues/7'
         self.issues = []
         self.writes = []
         self.lose_after = False
@@ -48,7 +52,7 @@ class Service(Provider):
         if method == 'POST' and path == 'repos/owner/repo/issues':
             value = copy.deepcopy(self.existing)
             value.update(id=7100 + len(self.issues), number=100 + len(self.issues),
-                         html_url='https://github.com/owner/repo/issues/' + str(100 + len(self.issues)))
+                         html_url=f'https://{self.host}/owner/repo/issues/' + str(100 + len(self.issues)))
             self.issues.append(value)
         elif method == 'PATCH' and path.startswith('repos/owner/repo/issues/'):
             value = next(row for row in self.issues if row['number'] == int(path.rsplit('/', 1)[1]))
@@ -71,9 +75,10 @@ class Service(Provider):
 
 
 class RepositoryIssuePublication(Fixture):
-    def world(self, *, update=False, metadata=None, authorize=True, existing=None):
+    def world(self, *, update=False, metadata=None, authorize=True, existing=None, default_provider=False):
         compiler.RepositoryIssueCompiler.template(self)
-        self.github = Service()
+        self.default_provider = default_provider
+        self.github = Service('ghe.example.com' if default_provider else 'github.com')
         if update:
             self.github.issues.append({**copy.deepcopy(self.github.existing), **copy.deepcopy(existing or {})})
         controls = compiler.RepositoryIssueCompiler.controls(self)
@@ -84,11 +89,19 @@ class RepositoryIssuePublication(Fixture):
             options['issue'] = 7
         if metadata is not None:
             options['metadata'] = metadata
-        request = compiler.RepositoryIssueCompiler.request(self, logical_run='public_issue')
+        request = compiler.RepositoryIssueCompiler.request(self, logical_run='public_issue',
+            repository=f'{self.github.host}/owner/repo')
         if authorize:
             request['authorizations'] = {action_name: copy.deepcopy(GRANT)}
         self.controls = controls
-        prepared = issue.prepare_issue(self.root, self.github, request, controls, 'e' * 64)
+        if default_provider:
+            state_directory(self.root, create=True)
+            from prfix.core import artifact
+            envelope = self.envelope('prepare', {'snapshot': artifact(self.root, request), 'controls': controls},
+                                     caller_end=time.monotonic_ns() + 5_000_000_000)
+            prepared = action.handle('prepare', envelope, self.root)['result']['output']
+        else:
+            prepared = issue.prepare_issue(self.root, self.github, request, controls, 'e' * 64)
         self.reference = prepared['plan']
         self.plan = read_artifact(self.root, self.reference)
         self.task_id = self.plan['tasks'][0]['id']
@@ -98,13 +111,42 @@ class RepositoryIssuePublication(Fixture):
         atomic_json(staged, self.plan['target']['request'])
         return self.plan
 
-    def invoke(self, operation, payload=None, *, key=None, phase='execute', checkpoint=None):
+    def envelope(self, operation, inputs, *, key=None, phase='execute', checkpoint=None, caller_end=None):
         envelope = {'protocol': 'action-v1', 'phase': phase,
-            'context': {'operation_key': key or operation, 'execution_fingerprint': self.plan['execution_fingerprint']},
-            'input': {'plan': self.reference, **(payload or {})}}
+            'context': {'operation_key': key or operation, 'execution_fingerprint': 'e' * 64}, 'input': inputs}
         if checkpoint is not None:
             envelope['checkpoint'] = {'result': checkpoint}
-        return action.handle(operation, envelope, self.root, self.github)
+        if caller_end is not None:
+            context = envelope['context']
+            context.update(run_id='a' * 32, job_id=operation, step_id='action', iteration=0,
+                           attempt_id='original-attempt', attempt=1, generation=1)
+            owner = {'run_id': context['run_id'], 'generation': 1}
+            envelope['runtime_owner'] = owner
+            envelope['caller_deadline'] = {'version': 1, 'clock': 'linux-clock-monotonic-v1',
+                'end_ns': caller_end, 'scope': {'phase': phase, 'context': {key: value for key, value in context.items()
+                    if key != 'execution_fingerprint'}, 'runtime_owner': owner}}
+        return envelope
+
+    def invoke(self, operation, payload=None, *, key=None, phase='execute', checkpoint=None, caller_end=None):
+        envelope = self.envelope(operation, {'plan': self.reference, **(payload or {})}, key=key,
+                                 phase=phase, checkpoint=checkpoint, caller_end=caller_end)
+        return action.handle(operation, envelope, self.root, None if self.default_provider else self.github)
+
+    def command(self, root, argv, data=None, **limits):
+        from prfix.core import canonical
+        self.assertEqual(root, self.root)
+        self.assertEqual(argv[:3], ['gh', 'api', '--hostname'])
+        self.assertEqual(argv[3], self.github.host)
+        self.assertTrue(limits['export_deadline'])
+        method, path = argv[5:7]
+        if method == 'GET' and ('?per_page=' in path or '&per_page=' in path):
+            self.assertTrue(path.endswith('&page=1'), path)
+            value = self.github.pages(path.removesuffix('&page=1'))
+        else:
+            import json
+            value = self.github.request(method, path, json.loads(data) if data is not None else None)
+        raw = canonical(value)
+        return b'HTTP/2 200 OK\r\n\r\n' + raw if '--include' in argv else raw
 
     def deliver_native(self, claimed, report, *, agent, publication='', key='native'):
         return self.invoke('native_accept', {'claim': claimed['claim'], 'mode': 'initial', 'round': 0,
@@ -295,6 +337,92 @@ class RepositoryIssuePublication(Fixture):
         with self.assertRaises(RuntimeUnavailable):
             action.handle('prepare', request, self.root, self.github)
         self.assertEqual(self.github.calls, before)
+
+    def default_host_publication(self, *, update=False):
+        with patch('prfix.capture.run', self.command):
+            self.world(update=update, default_provider=True)
+            _, prepared, report = self.prepared_publication()
+            self.publish(prepared, report)
+            completed = self.invoke('completion')['result']['output']
+            self.assertTrue(completed['complete'])
+            import repository_issue_read
+            retained = repository_issue_read.read(self.root, self.request_reference, completed['repository_drafting'])
+            self.assertEqual(retained['repository'], 'ghe.example.com/owner/repo')
+            self.assertEqual(retained['remote_observation'], 'retained-original-completion')
+        self.assertEqual(len(self.github.writes), 1)
+        self.assertTrue(all(row['html_url'].startswith('https://ghe.example.com/') for row in self.github.issues))
+
+    def test_default_transport_retains_enterprise_host_through_create_and_completion(self):
+        self.default_host_publication()
+
+    def test_default_transport_retains_enterprise_host_through_update_and_completion(self):
+        self.default_host_publication(update=True)
+
+    def test_expired_original_action_end_refuses_before_observation_or_publication(self):
+        from prfix.runtime_controls import RuntimeUnavailable
+        from prfix import issue_deadline
+        self.world()
+        _, prepared, report = self.prepared_publication()
+        inputs = {'plan': self.reference, 'id': prepared['id'], 'agent': AGENTS[1], 'report': report}
+        before = list(self.github.calls)
+        for wrapped in (False, True):
+            for phase in ('execute', 'validate_checkpoint', 'reconcile', 'bindings'):
+                with self.subTest(wrapped=wrapped, phase=phase):
+                    envelope = self.envelope('publication_execute', inputs, phase=phase, caller_end=1)
+                    if wrapped:
+                        envelope['input'] = {'operation': 'publication_execute', 'payload': inputs}
+                    with patch('action.GitHub', side_effect=AssertionError('expired action allocated transport')) as source:
+                        with self.assertRaises(RuntimeUnavailable):
+                            action.handle('invoke' if wrapped else 'publication_execute', envelope, self.root)
+                        source.assert_not_called()
+                    self.assertEqual(self.github.calls, before)
+                    self.assertEqual(self.github.writes, [])
+                    self.assertIsNone(issue_deadline.end())
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute('SELECT state FROM publication_intents').fetchone()[0], 'prepared')
+
+    def test_supplied_original_action_end_bounds_every_default_transport_observation_and_write(self):
+        from prfix import issue_deadline
+        with patch('prfix.capture.run', self.command):
+            self.world(default_provider=True)
+            _, prepared, report = self.prepared_publication()
+            original_end = time.monotonic_ns() + 4_000_000_000
+            ends = []
+            def command(root, argv, data=None, **limits):
+                ends.append(issue_deadline.end())
+                self.assertIsNotNone(ends[-1])
+                self.assertLessEqual(ends[-1], original_end / 1_000_000_000)
+                return self.command(root, argv, data, **limits)
+            with patch('prfix.capture.run', command):
+                result = self.invoke('publication_execute', {'id': prepared['id'], 'agent': AGENTS[1], 'report': report},
+                                     caller_end=original_end)
+            self.assertTrue(result['result']['output']['receipt'])
+            self.assertGreater(len(ends), 1)
+            self.assertEqual(len(set(ends)), 1)
+            self.assertIsNone(issue_deadline.end())
+        self.assertEqual(len(self.github.writes), 1)
+
+    def test_authorized_unchanged_update_retains_completion_without_an_effect(self):
+        import repository_issue_read
+        self.world(update=True, existing={'title': 'Request the missing test',
+            'body': '## Problem\n\nA test is missing.\n\n## Expected behavior\n\nThe missing test is added.\n'})
+        self.drafted()
+        self.assertEqual(self.invoke('publication_list', {'kind': 'ordinary'})['result']['output'], {'items': []})
+        completed = self.invoke('completion')['result']['output']
+        self.assertTrue(completed['complete'])
+        retained = repository_issue_read.read(self.root, self.request_reference, completed['repository_drafting'])
+        self.assertEqual(retained['remote_observation'], 'retained-original-completion')
+        self.assertEqual(self.github.writes, [])
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            self.assertEqual(ledger.db.execute('SELECT count(*) FROM publication_intents').fetchone()[0], 0)
+
+    def test_authorized_create_without_effect_refuses_retained_completion(self):
+        self.world()
+        self.drafted()
+        with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
+            with self.assertRaisesRegex(ValueError, 'no retained completed effect'):
+                issue.retained_covered(self.root, ledger, self.plan)
+        self.assertEqual(self.github.writes, [])
 
     def test_restored_original_state_rechecks_completion_without_a_new_native_or_write(self):
         import shutil

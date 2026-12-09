@@ -14,7 +14,7 @@ BACKEND = frozenset(PREFIX + name for name in (
     'action.py', 'prfix/app.py', 'prfix/drafting.py', 'prfix/preparation.py',
     'prfix/prepare.py', 'prfix/publication.py', 'prfix/publishing.py'))
 MANIFEST = Path(__file__).parent / 'fixtures/repository_issue_original_inverse.json'
-MANIFEST_SHA256 = 'dd8abc89817037cecd7f42d0fd9f091bd18c5f193d60d50756d545645cbfa920'
+MANIFEST_SHA256 = '3b3139f9668a0113346fe9ef8ed88bd74ef5127498c3ab34ea8678199a305540'
 
 
 def _witness():
@@ -62,17 +62,19 @@ def restore_backend(name, raw):
     witness = _witness()
     row, current = witness['files'][name], witness['current_backend'][name]
     observed = hashlib.sha256(raw).hexdigest()
+    changes = row['changes']
     if observed in (row['before_sha256'], current['without_issue_sha256']):
         return raw
     if observed == current['sha256']:
         if len(raw) != current['bytes']:
             raise ValueError('current repository issue backend byte count differs')
         expected, size = current['without_issue_sha256'], current['without_issue_bytes']
+        changes = current.get('changes', changes)
     elif observed == row['after_sha256']:
         expected, size = row['before_sha256'], None
     else:
         raise ValueError('whole repository issue backend source changed')
-    for change in row['changes']:
+    for change in changes:
         newer, older = change['new'].encode(), change['old'].encode()
         if raw.count(newer) != 1:
             raise ValueError('repository issue backend guard seam changed')

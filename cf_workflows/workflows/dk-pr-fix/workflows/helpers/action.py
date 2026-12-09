@@ -387,6 +387,11 @@ def handle(operation, request, root=None, provider=None):
     issue = invoked in {'issue_alternatives_snapshot_request', 'prepare_issue', 'issue_alternatives_bind_owner',
                         'alternatives_next', 'alternatives_accept', 'alternatives_answer', 'alternatives_status',
                         'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}
+    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs
+    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)
+            and isinstance(payload.get('plan'), str)):
+        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])
+        issue = plan.get('target', {}).get('kind') == 'repository_issue'
     if issue and 'caller_deadline' in request:
         with issue_deadline.scope(request):
             return _handle(operation, request, root, provider)
@@ -427,7 +432,7 @@ def _handle(operation, request, root=None, provider=None):
     if local and plan["target"]["kind"] == "repository_drafting":
         provider = None
     else:
-        provider = provider or GitHub(root)
+        provider = provider or (GitHub(root, host=plan["repository"]["host"]) if local else GitHub(root))
         provider.read_only = phase != "execute"
     key = request.get("context", {}).get("operation_key")
     if not isinstance(key, str) or not key:
