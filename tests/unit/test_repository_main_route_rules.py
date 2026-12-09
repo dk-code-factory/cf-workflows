@@ -70,7 +70,8 @@ class RepositoryMainRouteRules(unittest.TestCase):
                 self.assertEqual(self.invoke('snapshot_request', payload),
                                  {'protocol': 'action-v1', 'phase': 'execute', 'result': result})
                 snapshot.assert_called_with(self.root, self.base, self.path, ident, fingerprint,
-                                            validator=preparation._commit_message_request)
+                                            validator=(preparation._issue_request if entry == 'dk-issue'
+                                                       else preparation._commit_message_request))
                 artifact.assert_called_with(self.root, {'input': fingerprint, 'result': result})
                 receipt.assert_called_with(self.base / 'preparations' / (ident + '.json'),
                                            {'input': fingerprint, 'artifact': reference})

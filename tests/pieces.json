@@ -16611,6 +16611,15 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-composed-current-action-source-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_current_action.CurrentActionSource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [
