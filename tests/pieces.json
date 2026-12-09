@@ -16230,6 +16230,15 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "fixture-module-overrides-preserve-lazy-helper-identities",
+      "tier": "unit",
+      "selectors": [
+        "test_module_overrides.ModuleOverrides"
+      ],
+      "timeout_seconds": 45,
+      "requires_engine": false
     }
   ]
 }

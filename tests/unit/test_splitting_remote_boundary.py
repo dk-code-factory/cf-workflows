@@ -4,13 +4,12 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 import dk_pr_fix  # noqa: F401 (the original installed helper imports)
 import git_fixture
+from tests.module_overrides import module_overrides
 
 ROOT=Path(__file__).resolve().parents[1]
 FIXTURE=ROOT/'fixtures/splitting_remote'
@@ -53,7 +52,7 @@ class ClosedRemote(unittest.TestCase):
                 'base':{'sha':self.target,'ref':'main','repo':{'full_name':'fixture/repository'}}},
                 'viewer':{'id':1,'login':'fixture'}}}
         github=load('closed_fixture_github',ROOT/'fixtures/main_workflow/github.py')
-        with patch.dict(sys.modules,{'github':github}):
+        with module_overrides({'github':github}):
             self.boundary=load('closed_fixture_world',FIXTURE/'world.py')
         self.provider=self.boundary.GitHub(self.spec)
 
