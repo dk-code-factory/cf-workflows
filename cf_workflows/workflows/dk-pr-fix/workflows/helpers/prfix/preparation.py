@@ -83,7 +83,7 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
         retained = read_artifact(root, saved["output"]["plan"])
         if retained.get('target', {}).get('kind') == 'repository_issue':
             from . import repository_issue as local
-            with local.preparation_source(root, provider, engine_envelope) as source:
+            with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:
                 plan = local.validate_plan(root, source, retained, execution)
         else:
             plan = local.validate_plan(root, retained, execution)
@@ -104,7 +104,7 @@ def handle(operation, request, root, provider, *, engine_envelope=None):
             if retained.get("target") != selected_target:
                 raise ValueError("repository main preparation snapshot differs")
             if retained.get('target', {}).get('kind') == 'repository_issue':
-                with local.preparation_source(root, provider, engine_envelope) as source:
+                with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:
                     plan = local.validate_plan(root, source, retained, execution)
             else:
                 plan = local.validate_plan(root, retained, execution)

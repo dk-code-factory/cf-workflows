@@ -10,7 +10,7 @@
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/ci.py": "7a031243ddb179ca5524cd8923790d1e9775da350d3ea691e30d78a10cfc1c49",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py": "5d65b03d8abb6ba96967113ff609fb82195c8c50bb851f02943718d416028697",
-    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/preparation.py": "b042f39ce9a62cce444238fd258a84c965929be687861a7086e757c055768c5a",
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/preparation.py": "d00332105ff9909a3b0aa0b8a5bbd52d259eabc963a65be4e7f6e1157fde96ce",
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/registry.py": "6d8ee7f5423854ca5e5fac7f8bd696fd84e0ac1b772be13d6491c1a240202f3b",
     "cf_workflows/workflows/dk-pr-fix/workflows/main.yml": "532f0f8302c0c1a22f6da662095581476f73936ba6485bdf88a32c55fcbe9948",
     "tests/ci_grant_image_prerequisite.py": "d21987473ecaf01143298af18da8f4d1931a6ac0b5da5886de2e7d1077963ea7",

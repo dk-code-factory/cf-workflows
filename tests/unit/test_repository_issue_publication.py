@@ -424,6 +424,46 @@ class RepositoryIssuePublication(Fixture):
                 issue.retained_covered(self.root, ledger, self.plan)
         self.assertEqual(self.github.writes, [])
 
+    def retained_preparation(self, operation):
+        from prfix.core import artifact
+        with patch('prfix.capture.run', self.command):
+            self.world(default_provider=True)
+            inputs = {'snapshot': artifact(self.root, self.plan['target']['request']), 'controls': self.controls}
+            def invoke(phase, wrapped):
+                envelope = self.envelope(operation, inputs, phase=phase,
+                    caller_end=time.monotonic_ns() + 5_000_000_000)
+                if phase == 'validate_checkpoint':
+                    envelope['checkpoint'] = {'result': original}
+                if wrapped:
+                    envelope['input'] = {'operation': operation, 'payload': inputs}
+                return action.handle('invoke' if wrapped else operation, envelope, self.root)
+            original = invoke('execute', False)['result']
+            before = list(self.github.calls)
+            for wrapped in (False, True):
+                for phase in ('execute', 'validate_checkpoint', 'reconcile', 'bindings'):
+                    with self.subTest(operation=operation, wrapped=wrapped, phase=phase):
+                        result = invoke(phase, wrapped)
+                        if phase == 'execute':
+                            self.assertEqual(result['result'], original)
+                        elif phase == 'validate_checkpoint':
+                            self.assertTrue(result['valid'])
+                        elif phase == 'reconcile':
+                            self.assertEqual(result['outcome'], 'completed')
+                            self.assertEqual(result['result'], original)
+                        else:
+                            self.assertEqual(result['bindings']['execution_fingerprint'], 'e' * 64)
+                        self.assertGreater(len(self.github.calls), len(before))
+                        before = list(self.github.calls)
+            self.assertEqual(original['output']['plan'], self.reference)
+            self.assertEqual(self.plan['target']['repository'], 'ghe.example.com/owner/repo')
+            self.assertEqual(self.github.writes, [])
+
+    def test_saved_prepare_revalidates_original_enterprise_source_in_every_phase(self):
+        self.retained_preparation('prepare')
+
+    def test_saved_drafting_prepare_revalidates_original_enterprise_source_in_every_phase(self):
+        self.retained_preparation('drafting_prepare')
+
     def test_restored_original_state_rechecks_completion_without_a_new_native_or_write(self):
         import shutil
         import repository_issue_read

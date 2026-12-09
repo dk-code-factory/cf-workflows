@@ -16593,6 +16593,24 @@
       "requires_engine": false
     },
     {
+      "id": "repository-issue-publication-saved-prepare-revalidates-original-enterprise-source-in-every-phase",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_saved_prepare_revalidates_original_enterprise_source_in_every_phase"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-publication-saved-drafting-prepare-revalidates-original-enterprise-source-in-every-phase",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_publication.RepositoryIssuePublication.test_saved_drafting_prepare_revalidates_original_enterprise_source_in_every_phase"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
       "id": "issue-disposition-restored-identity",
       "tier": "unit",
       "selectors": [

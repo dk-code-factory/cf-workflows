@@ -14,7 +14,7 @@ BACKEND = frozenset(PREFIX + name for name in (
     'action.py', 'prfix/app.py', 'prfix/drafting.py', 'prfix/preparation.py',
     'prfix/prepare.py', 'prfix/publication.py', 'prfix/publishing.py'))
 MANIFEST = Path(__file__).parent / 'fixtures/repository_issue_original_inverse.json'
-MANIFEST_SHA256 = '3b3139f9668a0113346fe9ef8ed88bd74ef5127498c3ab34ea8678199a305540'
+MANIFEST_SHA256 = '2c74441e26b2568abcb0389bf4da0831827d3624693ec49c7aed5ef7e10bab7a'
 
 
 def _witness():

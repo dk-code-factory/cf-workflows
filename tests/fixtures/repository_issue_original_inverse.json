@@ -278,11 +278,19 @@
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/preparation.py": {
       "base_commit": "a15c9a2dfffb68cdb840d4b659e75daf9598d26d",
-      "sha256": "b042f39ce9a62cce444238fd258a84c965929be687861a7086e757c055768c5a",
-      "bytes": 18914,
+      "sha256": "d00332105ff9909a3b0aa0b8a5bbd52d259eabc963a65be4e7f6e1157fde96ce",
+      "bytes": 18976,
       "without_issue_sha256": "2b1e85f83b8d5dfa340ba9d029ec44a8fb016b876ad9a53d88ad8551ef749f86",
       "without_issue_bytes": 16938,
       "changes": [
+        {
+          "new": "        retained = read_artifact(root, saved[\"output\"][\"plan\"])\n        if retained.get('target', {}).get('kind') == 'repository_issue':\n            from . import repository_issue as local\n            with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:\n                plan = local.validate_plan(root, source, retained, execution)\n        else:\n            plan = local.validate_plan(root, retained, execution)\n",
+          "old": "        retained = read_artifact(root, saved[\"output\"][\"plan\"])\n        if retained.get('target', {}).get('kind') == 'repository_issue':\n            from . import repository_issue as local\n            with local.preparation_source(root, provider, engine_envelope) as source:\n                plan = local.validate_plan(root, source, retained, execution)\n        else:\n            plan = local.validate_plan(root, retained, execution)\n"
+        },
+        {
+          "new": "            if retained.get(\"target\") != selected_target:\n                raise ValueError(\"repository main preparation snapshot differs\")\n            if retained.get('target', {}).get('kind') == 'repository_issue':\n                with local.preparation_source(root, provider, engine_envelope, retained['target']['request']) as source:\n                    plan = local.validate_plan(root, source, retained, execution)\n            else:\n                plan = local.validate_plan(root, retained, execution)\n",
+          "old": "            if retained.get(\"target\") != selected_target:\n                raise ValueError(\"repository main preparation snapshot differs\")\n            if retained.get('target', {}).get('kind') == 'repository_issue':\n                with local.preparation_source(root, provider, engine_envelope) as source:\n                    plan = local.validate_plan(root, source, retained, execution)\n            else:\n                plan = local.validate_plan(root, retained, execution)\n"
+        },
         {
           "new": "            from . import repository_issue\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            if repository_issue.applies(raw_snapshot, inputs['controls']):\n                with repository_issue.preparation_source(root, provider, engine_envelope, raw_snapshot) as source:\n                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)\n            else:\n                snapshot = drafting_request(raw_snapshot)\n",
           "old": "            from . import repository_issue\n            from .repository_drafting import prepare_drafting, validate_request as drafting_request\n            if repository_issue.applies(raw_snapshot, inputs['controls']):\n                with repository_issue.preparation_source(root, provider, engine_envelope) as source:\n                    output = repository_issue.prepare_issue(root, source, raw_snapshot, inputs['controls'], execution)\n            else:\n                snapshot = drafting_request(raw_snapshot)\n"
