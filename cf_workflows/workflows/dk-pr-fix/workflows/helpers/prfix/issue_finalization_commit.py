@@ -12,7 +12,7 @@ from .core import FORMAT, Ledger, digest, read_artifact
 
 OPERATION='issue_alternatives_commit_finalization'
 # Generated from exactly the authored held root and the finite component recipe.
-ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876')
+ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876', 'ecaa12f01ef89006e824ad9b4ad3a56c45a2f229d740797fd7b00412ed761d86')
 
 
 def _source(envelope,owner,evidence):

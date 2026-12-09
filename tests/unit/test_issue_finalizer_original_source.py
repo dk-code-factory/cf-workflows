@@ -1,9 +1,10 @@
-import os
 """I3 component source checks. Engine rows/ports below are explicitly SCRIPTED.
 
 Real helper application journals and private-copy reads are exercised; this
 module provides no engine/session/finalizer runtime qualification.
 """
+from tests.issue_historical_source import authored_two_step
+import os
 import ast
 import copy
 import json
@@ -50,6 +51,7 @@ class Source(unittest.TestCase):
         self.assertNotIn('sqlite3.connect',actual)
 
 
+    @authored_two_step
     def test_SCRIPTED_actual_strict_artifact_reader_joins_temporary_bytes_and_receipt(self):
         # SCRIPTED metadata, actual unchanged strict reader, no binary executes.
         retained=json.loads(artifacts.PROFILE.read_bytes())
@@ -79,6 +81,7 @@ class Source(unittest.TestCase):
                 artifacts.require_artifacts()
             with self.assertRaisesRegex(AssertionError,'retained machine artifact'):
                 Path(retained['common_artifacts']['controller']['path']).lstat()
+    @authored_two_step
     def test_SCRIPTED_actual_perform_preserves_real_exercise_globals_without_component_effects(self):
         # Reuse the exact original actual-global handoff assertions, under an
         # explicit temp SCRIPTED profile. The strict reader is never replaced.
@@ -93,9 +96,11 @@ class Source(unittest.TestCase):
                  patch.object(runtime.importlib.util,'spec_from_file_location',side_effect=AssertionError('no old fixture load')),\
                  self.assertRaisesRegex((ValueError,FileNotFoundError),pattern):runtime.perform(self)
 
+    @authored_two_step
     def test_missing_artifact_refuses_before_original_fixture_import(self):
         with tempfile.TemporaryDirectory()as t:
             self.injury(lambda p:p['common_artifacts']['controller'].update(path=str(Path(t)/'missing')),'missing')
+    @authored_two_step
     def test_mutated_artifact_refuses_before_original_fixture_import(self):
         self.injury(lambda p:p['common_artifacts']['controller'].update(sha256='0'*64),'artifact bytes')
 

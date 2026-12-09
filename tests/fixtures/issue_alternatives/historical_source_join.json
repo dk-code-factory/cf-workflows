@@ -3,25 +3,25 @@
     "action.py": {
       "changes": [
         {
-          "current": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
-          "original": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization',\n                        'issue_alternatives_dispose_finalized'}\n",
-          "start": 388,
-          "stop": 394
+          "current": "    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
+          "original": "",
+          "start": 390,
+          "stop": 395
         },
         {
           "current": "        provider = provider or (GitHub(root, host=plan[\"repository\"][\"host\"]) if local else GitHub(root))\n",
           "original": "        provider = provider or GitHub(root)\n",
-          "start": 434,
-          "stop": 435
+          "start": 435,
+          "stop": 436
         },
         {
           "current": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):\n",
           "original": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):\n",
-          "start": 481,
-          "stop": 482
+          "start": 482,
+          "stop": 483
         }
       ],
-      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
+      "current_sha256": "d372167c83c1d1f851b751658fd9bb4378e59b0da4318629610c403750f9b17b",
       "target_sha256": "2652fcaafbc32d0f171736a0567c0235f6f6e46656a9de036af60e5f03bae43f"
     },
     "prfix/alignment.py": {
@@ -481,27 +481,45 @@
           "original": "                    rows = [dict(row) for row in ledger.db.execute(\n                        \"SELECT * FROM operations WHERE kind=? ORDER BY rowid\", (issue_restore.KIND,))]\n",
           "start": 527,
           "stop": 527
-        },
-        {
-          "current": "",
-          "original": "    if operation == 'issue_alternatives_dispose_finalized':\n        from .issue_disposition import handle as dispose\n        return dispose(root, plan, inputs, envelope)\n",
-          "start": 821,
-          "stop": 821
         }
       ],
-      "current_sha256": "16ff13fd5db93cefa3fca7159f6b69d93b04b3b182ef9bdc7a2b6985577fc84f",
+      "current_sha256": "ac3e311a1a399ebedb599840575dbe9c8fd7a2e0a84f84da72b79a23446400ea",
       "target_sha256": "5641d842da3161e28dabf5b89bc2d61959de84b3383593ec4f5fb82f34e60ee7"
     },
     "prfix/issue_disposition.py": {
       "changes": [
         {
+          "current": "\"\"\"Fixed same-job continuation of the original assessment finalizer.\n",
+          "original": "\"\"\"Unwired fixed same-job continuation of the original assessment finalizer.\n",
+          "start": 0,
+          "stop": 1
+        },
+        {
+          "current": "The typed public continuation requires the dedicated read-only prior-finalizer\nscope and its fixed authored disposal coordinate;\n",
+          "original": "No public helper operation, selector, path or flag enables this code. A future\nqualified continuation requires the dedicated read-only prior-finalizer scope;\n",
+          "start": 2,
+          "stop": 4
+        },
+        {
           "current": "    # Restores can reuse the original directory identities. A newer tip still\n    # needs the complete append-only authorization before adopting its files.\n    if physical!=expected_physical or actual_tip!=expected_tip:\n",
           "original": "    if physical!=expected_physical:\n",
           "start": 157,
           "stop": 160
+        },
+        {
+          "current": "    \"\"\"Dispose only through the authenticated same-job prior-finalizer scope.\"\"\"\n",
+          "original": "    \"\"\"Future same-job continuation only; never registered or called publicly.\"\"\"\n",
+          "start": 183,
+          "stop": 184
+        },
+        {
+          "current": "    \"\"\"Typed action-v1 continuation at the fixed public disposal coordinate.\"\"\"\n",
+          "original": "    \"\"\"Private action-v1 continuation only; never registered in public dispatch.\"\"\"\n",
+          "start": 253,
+          "stop": 254
         }
       ],
-      "current_sha256": "03e3b62362b477eebccbb8407041148e00c58a2fa4950f62cfcddf99899d8a6e",
+      "current_sha256": "52127fadf44be644813b1a3252127600241618ca293b005d8bbba6f1bc4d0abb",
       "target_sha256": "d1273ee239e46da3882e763d41d621d868f0848667c5973b6a35a63378c6f44d"
     },
     "prfix/issue_finalization.py": {
@@ -523,15 +541,8 @@
       "target_sha256": "029a8a70a95a2dd12da3f54cc810ed75b5ed1dafa63d5b4ad6c2e7d80c6fae92"
     },
     "prfix/issue_finalization_commit.py": {
-      "changes": [
-        {
-          "current": "ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876')\n",
-          "original": "ROOT_SOURCE_HASHES=('a149223f9a8a4cb2d04d30cfe89c81e9bda1e737148bf66eb743d91ba4114456', 'f84074c7860c5c66d92a8d8f790e6b17da3241bb70eee4bd135693c19e7d6876', 'ecaa12f01ef89006e824ad9b4ad3a56c45a2f229d740797fd7b00412ed761d86')\n",
-          "start": 14,
-          "stop": 15
-        }
-      ],
-      "current_sha256": "819b6e8c79d50dcaf5f81eba42ee763ab0ad8465bdd8b4825bdc257e807130b5",
+      "changes": [],
+      "current_sha256": "245d35dbca87ea8d1431016211ccabb6a2af391a398e371b3bb8e43b61a689cc",
       "target_sha256": "245d35dbca87ea8d1431016211ccabb6a2af391a398e371b3bb8e43b61a689cc"
     },
     "prfix/issue_original.py": {
@@ -563,6 +574,24 @@
       ],
       "current_sha256": "1ac4d2086ff0e7956288c7021d9773254ffe13c484341c93f3d86b70c5e42877",
       "target_sha256": "f7409dccb2b5aec4a7d210df837afa22c87c224dc8491015bfeec3256e99c5f6"
+    },
+    "prfix/issue_prior_finalizer.py": {
+      "changes": [
+        {
+          "current": "\"\"\"Read-only association with one earlier original assessment finalizer.\n",
+          "original": "\"\"\"Held read-only association with one earlier original assessment finalizer.\n",
+          "start": 0,
+          "stop": 1
+        },
+        {
+          "current": "The fixed authored disposal node consumes this proof through its typed operation.\n",
+          "original": "No public operation or authored disposal node enables this consumer.\n",
+          "start": 4,
+          "stop": 5
+        }
+      ],
+      "current_sha256": "c190f1f54c62c359d87ee9785c42e05338e74df6f7295a1066e400f9ce24064f",
+      "target_sha256": "0ea2d50ca7fc73a3ca3f7340169d8b392efcafb2fde59faa2c1807eafc34a9fb"
     },
     "prfix/issue_restore.py": {
       "changes": [

@@ -144,13 +144,22 @@ class ScriptedEngine:
 
 class PublicFixture(Fixture):
     entry = 'dk-issue-alternatives'
+    current_disposal_root = False
 
     def setUp(self):
         super().setUp()
         self.state = self.base / 'state'
         env = patch.dict(os.environ, {'XDG_STATE_HOME': str(self.state)})
         env.start(); self.addCleanup(env.stop)
-        self.install = runtime_package.stage(self.base / 'installed')
+        if self.current_disposal_root:
+            self.install = runtime_package.stage(self.base / 'installed')
+        else:
+            # Original analysis/restore fixtures still return the original four
+            # outputs. They must consume that exact root, not omit a current
+            # disposal result from the authored five-output workflow.
+            from issue_public_reader_source import historical_source
+            with historical_source() as source:
+                self.install = runtime_package.stage(self.base / 'installed', source=source)
         (self.repo / 'code.py').write_text('value = 1\n')
         (self.repo / 'agents.yml').write_text('agent-runtime: selected\n')
         for key, value in (('user.name', 'Issue fixture'), ('user.email', 'issue@example.invalid'), ('commit.gpgsign', 'false')):

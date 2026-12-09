@@ -17248,6 +17248,258 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-registered-bindings-reads-only-current-dispose-coordinate",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_registered_bindings_reads_only_current_dispose_coordinate"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-registered-execute-and-lost-reply-reuse-exact-committed-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_registered_execute_and_lost_reply_reuse_exact_committed_receipt"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-wrong-step-or-job-refuses-before-authenticated-read-or-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_wrong_step_or_job_refuses_before_authenticated_read_or_effect"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-missing-expired-or-payload-deadline-refuses-before-reads",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_missing_expired_or_payload_deadline_refuses_before_reads"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-foreign-current-owner-refuses-without-disposition-intent",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_foreign_current_owner_refuses_without_disposition_intent"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-unfinalized-handles-never-authorize-removal",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_unfinalized_handles_never_authorize_removal"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-unknown-pending-intent-reconciles-without-execution-resend",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_unknown_pending_intent_reconciles_without_execution_resend"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-missing-committed-finalizer-receipt-refuses-before-effect",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_missing_committed_finalizer_receipt_refuses_before_effect"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-public-disposal-generic-dispose-remains-refused-for-original-public-root",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal.PublicFinalizedDisposal.test_generic_dispose_remains_refused_for_original_public_root"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-current-fifth-output-joins-original-receipts-and-absence-readonly",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_current_fifth_output_joins_original_receipts_and_absence_readonly"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-current-root-requires-exact-true-disposal-shape-and-matching-tombstone",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_current_root_requires_exact_true_disposal_shape_and_matching_tombstone"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-uncertain-or-missing-canonical-pair-never-completes",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_uncertain_or_missing_canonical_pair_never_completes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-recreated-scratch-or-tampered-artifact-never-completes",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_recreated_scratch_or_tampered_artifact_never_completes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-changed-original-attempt-or-root-cannot-adopt-committed-disposal",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_changed_original_attempt_or_root_cannot_adopt_committed_disposal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-unclosed-retained-handle-is-refused-even-with-content-addressed-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_unclosed_retained_handle_is_refused_even_with_content_addressed_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-wrong-saved-disposal-attempt-input-is-not-a-complete-receipt",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_wrong_saved_disposal_attempt_input_is_not_a_complete_receipt"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-authorized-absence-restore-retains-disposed-observation-without-resend",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_authorized_absence_restore_retains_disposed_observation_without_resend"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-elapsed-original-end-cannot-publish-an-otherwise-valid-disposal",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_elapsed_original_end_cannot_publish_an_otherwise_valid_disposal"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-reader-exact-original-four-output-contract-is-preserved-independently",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.HistoricalPublicDisposalReader.test_exact_original_four_output_contract_is_preserved_independently"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-historical-sources-no-git-or-network",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.HistoricalPublicDisposalReader.test_historical_disposal_sources_need_no_git_objects_or_network"
+      ],
+      "timeout_seconds": 10,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-three-sessions-without-questionable-decisions-dispose-and-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalSessionHistory.test_three_sessions_without_questionable_decisions_dispose_and_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-seven-sessions-for-two-questionable-decisions-dispose-and-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalSessionHistory.test_seven_sessions_for_two_questionable_decisions_dispose_and_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-superseded-inventory-retry-retains-six-sessions-and-replays",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalSessionHistory.test_superseded_inventory_retry_retains_six_sessions_and_replays"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-terminal-associations-refuse-missing-duplicate-extra-and-foreign-sessions",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_terminal_associations_refuse_missing_duplicate_extra_and_foreign_sessions"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-additional-closed-native-history-keeps-original-subset-contract",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_additional_closed_native_history_keeps_original_subset_contract"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-superseded-retry-missing-acceptance",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalSessionHistory.test_superseded_retry_cannot_omit_its_committed_acceptance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-unrelated-acceptance-scope",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_other_plan_owner_or_occurrence_acceptance_is_not_required"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "public-disposal-distinct-unmatched-attempts",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_public_disposal_reader.PublicDisposalReader.test_distinct_unmatched_attempts_cannot_reuse_session_or_null_retry_state"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

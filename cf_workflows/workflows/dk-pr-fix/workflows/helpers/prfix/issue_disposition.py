@@ -1,7 +1,7 @@
-"""Unwired fixed same-job continuation of the original assessment finalizer.
+"""Fixed same-job continuation of the original assessment finalizer.
 
-No public helper operation, selector, path or flag enables this code. A future
-qualified continuation requires the dedicated read-only prior-finalizer scope;
+The typed public continuation requires the dedicated read-only prior-finalizer
+scope and its fixed authored disposal coordinate;
 an ordinary report or a closed-worker label cannot authorize removal.
 """
 from contextlib import contextmanager
@@ -181,7 +181,7 @@ def _files_for_current(root,ledger,owner,owner_ref,intent_ref,intent,scope):
 
 
 def dispose_finalized(root,plan,inputs,envelope):
-    """Future same-job continuation only; never registered or called publicly."""
+    """Dispose only through the authenticated same-job prior-finalizer scope."""
     prior.envelope(envelope,inputs)
     runtime._require(envelope['phase']=='execute')
     authority=_Authority(_SEAL,root,plan,inputs,envelope)
@@ -251,7 +251,7 @@ def dispose_finalized(root,plan,inputs,envelope):
 
 
 def handle(root,plan,inputs,envelope):
-    """Private action-v1 continuation only; never registered in public dispatch."""
+    """Typed action-v1 continuation at the fixed public disposal coordinate."""
     from . import issue_deadline
     with issue_deadline.scope(envelope):
         return _handle(root,plan,inputs,envelope)
