@@ -232,12 +232,20 @@ SCHEMA_VERSION = 3
 
 
 def _schema_version(db):
-    version = db.execute("PRAGMA user_version").fetchone()[0]
+    # The TEMP namespace selects SQLite's pragma module rather than a table
+    # in the ledger. A single statement keeps both values in one read snapshot.
+    row = db.execute("SELECT user_version, "
+        "(SELECT count(*) FROM main.sqlite_master WHERE type='table') "
+        "FROM temp.pragma_user_version() WHERE NOT EXISTS "
+        "(SELECT 1 FROM temp.sqlite_master WHERE name='pragma_user_version' COLLATE NOCASE)").fetchone()
+    if row is None:
+        raise ValueError("ledger schema metadata source is shadowed")
+    version, tables = row
     if version > SCHEMA_VERSION:
         raise ValueError("ledger schema is newer than this helper")
     if version not in (0, SCHEMA_VERSION):
         raise ValueError("unsupported ledger schema; initialize state with the current workflow")
-    if version == 0 and db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]:
+    if version == 0 and tables:
         raise ValueError('unversioned existing ledger is unsupported')
     return version
 

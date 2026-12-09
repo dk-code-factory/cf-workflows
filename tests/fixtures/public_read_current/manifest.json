@@ -315,7 +315,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "1ca098b6951281f29ad5eddb095242a12239e7e741927b69515cef863ce2861b",
+      "sha256": "5c0c5028a0b7ec20a08d4ddf7d88f4506752acad71d2c407f96b1433d457b87a",
       "size": 21033
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -663,8 +663,8 @@
       "size": 8943
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/core.py": {
-      "sha256": "9863bd329558ce45874ccfafbb2dedaef5c9988acbe7c50b31ce9715ce9333a4",
-      "size": 34407
+      "sha256": "5d65b03d8abb6ba96967113ff609fb82195c8c50bb851f02943718d416028697",
+      "size": 34824
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/decisions.py": {
       "sha256": "5c0719a8d0a696a53c7775ac8e3a77aaf51fd9bb0459ae30db0215c48d87f1a3",
@@ -1059,7 +1059,7 @@
       "size": 1707
     },
     "tests/fixtures/f03f_feedback_read/manifest.json": {
-      "sha256": "71fd74b49b06ca9fa3d98bce5745682b16819117104795ac0e13190ce3d7e5ec",
+      "sha256": "85455e67120d96d8db606919b52753ec73db52e258d4cd9654639eaad2126736",
       "size": 32573
     },
     "tests/fixtures/public_entry_read/README.md": {
@@ -1071,7 +1071,7 @@
       "size": 9371
     },
     "tests/fixtures/public_entry_read/manifest.json": {
-      "sha256": "1239a112e14a33a3fe779cb4580ac194a9fd8a8e5e4422ccb8ce0c9bc6753bd2",
+      "sha256": "12417628170a2401b009b052f1f58e1ad7cc15b235e30cfa3fedd5a0995d7acd",
       "size": 801
     },
     "tests/fixtures/public_entry_read/terminal_codex.py": {
@@ -1079,7 +1079,7 @@
       "size": 6346
     },
     "tests/fixtures/public_read_codex_settled/manifest.json": {
-      "sha256": "bc1d86e81093306002937743c4300176c3bcf04831cb0fbe20fe5d880a76d88a",
+      "sha256": "6c3a59acbb969f3420c40325acea491f837329a124b6dc06c004d34e63d255e9",
       "size": 45264
     },
     "tests/installed_feedback_component.py": {
@@ -1115,7 +1115,7 @@
       "size": 1804
     },
     "tests/public_read_codex_settled.py": {
-      "sha256": "5fb703a3f072989ed5f2a7d1645c8247f3d0105886b35869e0d1f02b5edaa920",
+      "sha256": "8a673415314e6990b5890eb72f20ddf5a5f8dae93947a628247cd0e5ef01d6e2",
       "size": 19925
     },
     "tests/public_read_evidence.py": {

@@ -15,7 +15,8 @@ def restore(raw):
 
 
 def restore_core(raw):
-    return _restore(raw, CORE_FIXTURE, CORE_ORIGINAL_SHA256)
+    from ledger_schema_inverse import restore as restore_schema
+    return _restore(restore_schema(raw), CORE_FIXTURE, CORE_ORIGINAL_SHA256)
 
 
 def _restore(raw, fixture, expected):
