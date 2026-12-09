@@ -108,6 +108,9 @@ class ProspectiveEvidence(Fixture):
         context = {'version': 1, 'skill': 'dk-pr-fix', 'scope': {'version': 1, 'skill': 'dk-pr-fix',
             'request_id': 'outer', 'workspace': str(self.repo), 'original_root': str(dk_pr_fix.INSTALL),
             'original_digest': '1' * 64, 'host_digest': '1' * 64, 'request_digest': '1' * 64}}
+        context['request'] = {'inputs': {'schema_version': 1, 'kind': 'cf-workflows-admission',
+            'phase': 'inspect', 'request': copy.deepcopy(self.request),
+            'configuration': None, 'deployment': copy.deepcopy(self.deployment)}}
         port = installed_plans.ProspectiveTransport(context, engine, roots=self.roots, install=dk_pr_fix.INSTALL,
             retained_root=self.base / 'scratch', inspect_only=True, read_asset=lambda name: admission.bootstrap_bytes())
         arguments = dict(request=self.request, configuration=None, invocation=None, deployment=self.deployment,

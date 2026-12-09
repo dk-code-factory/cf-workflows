@@ -77,3 +77,139 @@ class HistoricalComposition(unittest.TestCase):
         for injury in (changed, raw + b'\npass\n'):
             with self.assertRaises(ValueError):
                 inverse.restore('component', name, injury)
+
+    def test_installed_issue_composition_preserves_main_and_exact_repository_owner(self):
+        from installed_repository_issue_inverse import (
+            ACTION, CURRENT, MANIFEST as installed_manifest, historical_source, restore_current, restore_owner)
+        witness = json.loads(installed_manifest.read_bytes())
+        for name in sorted(CURRENT):
+            with self.subTest(current=name):
+                raw = (ROOT / name).read_bytes()
+                row = witness['current'][name]
+                baseline = subprocess.check_output(
+                    ['git', 'show', row['base_commit'] + ':' + name], cwd=ROOT)
+                self.assertEqual(restore_current(name, raw), baseline)
+                self.assertEqual(restore_current(name, baseline), baseline)
+                for injury in (raw + b'\npass\n', raw.replace(b'dk-issue', b'dk-other', 1)):
+                    self.assertNotEqual(injury, raw)
+                    with self.assertRaises(ValueError):
+                        restore_current(name, injury)
+        expected = {
+            'cf_workflows/installed_admission.py': 'b8fca9c54682d86da83315f2639bc2f6b24f61932ed7e61525c8f3df2fbf6a4a',
+            'cf_workflows/installed_workflows.py': '6e61a903b5d98b49f6aaa46243e3b8b12c7af838e9a4908c2d2daf91e7be4e5f',
+            ACTION: 'f5c98cbae2fec0c02c1622d2104d4bfd65d0e05f0894d50f336b04cfe7018d02',
+        }
+        for name, digest in expected.items():
+            with self.subTest(owner=name):
+                raw = historical_source(name)
+                target = witness['historical'][name]['owner']['source'].encode()
+                self.assertEqual(hashlib.sha256(target).hexdigest(), digest)
+                self.assertEqual(restore_owner('repository', name, raw), target)
+                self.assertEqual(restore_owner('repository', name, target), target)
+                if name == ACTION:
+                    # C2 retains this exact owner before its original backend inverse.
+                    self.assertEqual(witness['historical'][name]['owner']['sha256'],
+                                     json.loads(MANIFEST.read_bytes())['files'][name]['after_sha256'])
+                    self.assertEqual(restore_backend(name, target), subprocess.check_output(
+                        ['git', 'show', 'f327e8fdb6c91e37f00fa2c43703ab6665d0680a:' + name], cwd=ROOT))
+                for injury in (raw + b'\npass\n', raw.replace(b'dk-issue', b'dk-other', 1)):
+                    self.assertNotEqual(injury, raw)
+                    with self.assertRaises(ValueError):
+                        restore_owner('repository', name, injury)
+        for owner, name in (('selected', ACTION), ('repository', 'foreign.py')):
+            with self.assertRaises(ValueError):
+                restore_owner(owner, name, b'')
+
+
+    def test_original_installed_issue_family_rows_keep_exact_historical_relations(self):
+        import tempfile
+        from unittest.mock import patch
+        import repository_issue_installed_archive as installed_archive
+        archived = installed_archive.archive()
+        foundation = json.loads(MANIFEST.read_bytes())
+        self.assertFalse(foundation['files'].keys() & archived['files'].keys())
+        metadata = {key: archived[key] for key in ('version', 'kind', 'commit', 'base')}
+        self.assertEqual(metadata, {key: foundation[key] for key in metadata})
+        original = {**metadata,
+            'files': dict(sorted({**foundation['files'], **archived['files']}.items()))}
+        source = (json.dumps(original, indent=2) + '\n').encode()
+        self.assertEqual(hashlib.sha256(source).hexdigest(), installed_archive.SOURCE_WITNESS_SHA256)
+        self.assertEqual(len(original['files']), 13)
+        for name, row in archived['files'].items():
+            with self.subTest(source=name):
+                before = subprocess.check_output(
+                    ['git', 'show', archived['base'] + ':' + name], cwd=ROOT)
+                self.assertEqual(hashlib.sha256(before).hexdigest(), row['before_sha256'])
+                after = before
+                for change in reversed(row['changes']):
+                    older, newer = change['old'].encode(), change['new'].encode()
+                    self.assertEqual(after.count(older), 1)
+                    after = after.replace(older, newer, 1)
+                self.assertEqual(hashlib.sha256(after).hexdigest(), row['after_sha256'])
+                self.assertEqual(installed_archive.restore(name, after), before)
+                self.assertEqual(installed_archive.restore(name, before), before)
+                reconstructed = after
+                for change in row['changes']:
+                    newer, older = change['new'].encode(), change['old'].encode()
+                    self.assertEqual(reconstructed.count(newer), 1)
+                    reconstructed = reconstructed.replace(newer, older, 1)
+                self.assertEqual(reconstructed, before)
+                injured = after.replace(row['changes'][0]['new'].encode(), b'changed original seam', 1)
+                self.assertNotEqual(injured, after)
+                for foreign in (injured, after + b'\npass\n'):
+                    with self.assertRaises(ValueError):
+                        installed_archive.restore(name, foreign)
+                live = (ROOT / name).read_bytes()
+                if live in (before, after):
+                    # Equal bytes authenticate as the named historical document;
+                    # no separate current-source designation is admitted.
+                    self.assertEqual(installed_archive.restore(name, live), before)
+                else:
+                    with self.assertRaises(ValueError):
+                        installed_archive.restore(name, live)
+        for name, raw in (('foreign.py', b''), ('cf_workflows/drafting.py', 'foreign text')):
+            with self.assertRaises(ValueError):
+                installed_archive.restore(name, raw)
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / 'archive.json'
+            changed = json.loads(installed_archive.MANIFEST.read_bytes())
+            changed['commit'] = '0' * 40
+            manifest.write_text(json.dumps(changed))
+            with patch.object(installed_archive, 'MANIFEST', manifest):
+                with self.assertRaisesRegex(ValueError, 'witness changed'):
+                    installed_archive.archive()
+
+
+    def test_installed_issue_archives_refuse_unadvertised_git_and_network_dependencies(self):
+        import os
+        from unittest.mock import patch
+        unavailable = ('86b8c5cbd10c8923af13ae11e4c7f7e54b3c15f5',
+                       '21126f91181a48e509e4b69374f77e2fb2818e66',
+                       '9c08c7f4d1a83156dc53371acc241268f6ced2fa',
+                       '2d932810449440e9210ef695e917a1968bde9bff')
+        allowed = {'c00460f0e669e9af04dd62725b8005990327b9a4',
+                   'f327e8fdb6c91e37f00fa2c43703ab6665d0680a'}
+        check_output = subprocess.check_output
+        refused, observed = [], []
+        def local_source(arguments, *args, **kwargs):
+            self.assertEqual(arguments[:2], ['git', 'show'])
+            self.assertEqual(len(arguments), 3)
+            reference = arguments[2].split(':', 1)[0]
+            if reference in unavailable:
+                refused.append(reference)
+                raise AssertionError('unadvertised original Git object refused')
+            self.assertIn(reference, allowed)
+            observed.append(reference)
+            return check_output(arguments, *args, **kwargs)
+        with patch.object(subprocess, 'check_output', local_source), \
+             patch.dict(os.environ, {'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0',
+                 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'protocol.allow',
+                 'GIT_CONFIG_VALUE_0': 'never'}), \
+             patch('socket.create_connection', side_effect=AssertionError('network refused')):
+            for reference in unavailable:
+                with self.assertRaisesRegex(AssertionError, 'unadvertised original Git object refused'):
+                    subprocess.check_output(['git', 'show', reference + ':cf_workflows/drafting.py'])
+            self.test_installed_issue_composition_preserves_main_and_exact_repository_owner()
+            self.test_original_installed_issue_family_rows_keep_exact_historical_relations()
+        self.assertEqual(refused, list(unavailable))
+        self.assertEqual(set(observed), allowed)

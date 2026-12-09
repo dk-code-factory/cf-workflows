@@ -198,6 +198,8 @@ class RepositoryIssuePublication(Fixture):
         import repository_issue_read
         result = repository_issue_read.read(self.root, self.request_reference, done['repository_drafting'])
         self.assertEqual(result['remote_observation'], 'retained-original-completion')
+        from cf_workflows.installed_repository_issue import _publications
+        _publications(result, done['repository_drafting'])
         with Ledger(self.root, self.plan['logical_run'], None, read_only=True) as ledger:
             self.assertEqual(ledger.db.execute('SELECT count(*) FROM claims').fetchone()[0], 2)
             self.assertEqual(ledger.db.execute("SELECT count(*) FROM publication_intents WHERE state='applied'").fetchone()[0], 1)

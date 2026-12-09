@@ -65,8 +65,8 @@
       }
     },
     "cf_workflows/installed_workflows.py": {
-      "current_bytes": 32151,
-      "current_sha256": "16b9eeb20c0ecba0eee8fb768bfe40f32374de8820edc1ade0b6c1d788046ed8",
+      "current_bytes": 32437,
+      "current_sha256": "8bdc558b1e3d61b455582927985980a5dac1c84910c7fe43ec918bca830ed652",
       "targets": {
         "component": {
           "commit": "e9108c088f0bb5b5ea7ba735d6e78eebd1dde333",
