@@ -61,7 +61,6 @@ class OrdinaryMainControls(unittest.TestCase):
             self.f.module.native_controls._files(self.f.source))
 
     def test_original_compiler_matches_authored_render_and_retains_actual_legacy_presence_difference(self):
-        context,_=self.read(self.authored())
         compiler=importlib.import_module(self.f.module.__package__+'.prepare')
         capture=importlib.import_module(self.f.module.__package__+'.capture')
         app=importlib.import_module(self.f.module.__package__+'.app')
@@ -70,6 +69,7 @@ class OrdinaryMainControls(unittest.TestCase):
         snapshot={'head':git(self.f.repo,'rev-parse','HEAD'),
                   'local_tree':git(self.f.repo,'rev-parse','HEAD^{tree}'),'paths':['AGENTS.md']}
         with patch.dict(os.environ,CF_WORKFLOWS_STATE=str(state)),patch.object(capture,'capture',return_value=snapshot):
+            context,_=self.read(self.authored())
             raw=compiler.prepare(self.f.repo,*context.bound_inputs(),'f'*64,object(),controlled_source=context.source)
             expanded=compiler.prepare(self.f.repo,*context.compiler_inputs(),'f'*64,object(),controlled_source=context.source)
             rendered=compiler.prepare(self.f.repo,self.f.request,self.authored(),'f'*64,object(),controlled_source=context.source)

@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
@@ -64,6 +65,32 @@ def identity(raw):
             "owner": owner, "name": name, "repository": repository, "number": number}
 
 
+def _json_depth(value, raw):
+    """Apply the interpreter's nesting budget independently of decoder limits.
+
+    The root object or array counts as one level, including empty containers.
+    Iterators retain only the current ancestry, rather than every wide sibling.
+    """
+    limit = sys.getrecursionlimit()
+    # Opening markers bound container count, including in UTF-16/32. Quoted
+    # markers can only overcount. Mutable inputs and subclasses use the walk.
+    if type(raw) is str and raw.count("[") + raw.count("{") <= limit:
+        return value
+    if type(raw) is bytes and raw.count(b"[") + raw.count(b"{") <= limit:
+        return value
+    pending = [iter((value,))]
+    while pending:
+        for item in pending[-1]:
+            if isinstance(item, (dict, list)):
+                if len(pending) > limit:
+                    raise RecursionError
+                pending.append(iter(item.values() if isinstance(item, dict) else item))
+                break
+        else:
+            pending.pop()
+    return value
+
+
 def bounded_json(raw, limit=MAX_JSON):
     if len(raw.encode("utf-8") if isinstance(raw, str) else raw) > limit:
         raise ValueError("JSON exceeds byte limit")
@@ -77,7 +104,7 @@ def bounded_json(raw, limit=MAX_JSON):
     def constant(value):
         raise ValueError("nonfinite JSON number: " + value)
     try:
-        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        return _json_depth(json.loads(raw, object_pairs_hook=pairs, parse_constant=constant), raw)
     except RecursionError:
         raise ValueError("JSON nesting exceeds depth limit") from None
 

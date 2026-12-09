@@ -52,8 +52,63 @@ class JSONRules(unittest.TestCase):
         self.assertEqual(core.bounded_json('{"id":' + str(number) + '}')["id"], number)
 
     def test_json_nesting_beyond_the_recursion_limit_is_malformed_json(self):
-        with self.assertRaisesRegex(ValueError, "depth"):
-            core.bounded_json("[" * 100000 + "]" * 100000)
+        for raw in ("[" * 100000 + "]" * 100000, '{"x":' * 10000 + "0" + "}" * 10000):
+            with self.subTest(kind=raw[0]), self.assertRaisesRegex(ValueError, "depth"):
+                core.bounded_json(raw)
+
+    def test_json_depth_budget_counts_containers_without_counting_strings_or_width(self):
+        with patch.object(core, "sys", SimpleNamespace(getrecursionlimit=lambda: 32)):
+            for opening, closing in (("[", "]"), ('{"x":', "}")):
+                for depth in (1, 32):
+                    raw = opening * depth + "0" + closing * depth
+                    for encoded in (raw, raw.encode("utf-16"), raw.encode("utf-32")):
+                        self.assertEqual(core.bounded_json(encoded), json.loads(raw))
+                raw = opening * 33 + "0" + closing * 33
+                for encoded in (raw, raw.encode("utf-16"), raw.encode("utf-32")):
+                    with self.assertRaisesRegex(ValueError, "depth"):
+                        core.bounded_json(encoded)
+        with patch.object(core, "sys", SimpleNamespace(getrecursionlimit=lambda: 1)):
+            for value in ([], {}, [0] * 4096, "[" * 4096 + r'\"{}\\'):
+                self.assertEqual(core.bounded_json(json.dumps(value)), value)
+            for raw in ("[[]]", '{"x":{}}'):
+                with self.assertRaisesRegex(ValueError, "depth"):
+                    core.bounded_json(raw)
+
+    def test_json_depth_uses_decoded_value_for_subclasses_and_mutable_input(self):
+        deep = "[" * 33 + "0" + "]" * 33
+        class MiscountingText(str):
+            def count(self, *args):
+                return 0
+        class DecodingBytes(bytes):
+            def decode(self, *args, **kwargs):
+                return deep
+        with patch.object(core, "sys", SimpleNamespace(getrecursionlimit=lambda: 32)):
+            for raw in (MiscountingText(deep), DecodingBytes(b"0")):
+                with self.assertRaisesRegex(ValueError, "depth"):
+                    core.bounded_json(raw)
+            raw = bytearray(deep.encode())
+            decode = json.loads
+            def decode_then_mutate(*args, **kwargs):
+                value = decode(*args, **kwargs)
+                raw[:] = b"0"  # Change the caller's input after the decoder's snapshot.
+                return value
+            with patch.object(core.json, "loads", side_effect=decode_then_mutate):
+                with self.assertRaisesRegex(ValueError, "depth"):
+                    core.bounded_json(raw)
+            self.assertEqual(raw, b"0")
+
+    def test_json_encodings_and_malformed_inputs_remain_strict(self):
+        value = {"text": 'é [ ] { } " \\', "nested": [{"id": 9007199254740993}]}
+        raw = json.dumps(value, ensure_ascii=False)
+        inputs = [("str", raw), ("bytearray", bytearray(raw.encode()))]
+        inputs.extend((encoding, raw.encode(encoding)) for encoding in (
+            "utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be"))
+        for encoding, encoded in inputs:
+            with self.subTest(encoding=encoding):
+                self.assertEqual(core.bounded_json(encoded), value)
+        for invalid in ('{"x":-Infinity}', "{", b"\xff"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                core.bounded_json(invalid)
 
 
 class ReservationRules(unittest.TestCase):
