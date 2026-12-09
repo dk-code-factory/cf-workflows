@@ -55,8 +55,17 @@ class EngineVocabulary(unittest.TestCase):
         self.assertIn('DurableExternalInputV1', [name.strip() for name in listed.split(',')])
         self.assertEqual(set(validator_binding.ENGINE_CAPABILITIES), {constants['DurableExternalInputV1']})
         profiles = dict(re.findall(r'const (\w+) = "([^"]+)"', self.source('pkg/clirunner/skill.go')))
-        self.assertEqual((admission.CLAUDE_SKILL_PROFILE, admission.CLAUDE_CHILD_PROFILE,
-                          admission.CODEX_SKILL_PROFILE),
+        current_profiles = []
+        child = {'name': 'read-child', 'prompt': 'Read the selected reference.',
+                 'description': 'Read selected reference', 'resources': []}
+        for provider, children in ((admission.CLAUDE_PROVIDER, []),
+                                   (admission.CLAUDE_PROVIDER, [child]),
+                                   (admission.CODEX_PROVIDER, [])):
+            agent = {'provider': provider, 'execution': {'mode': 'local'}}
+            selected = [{'id': 'selected-skill', 'children': children, 'arguments': ''}]
+            [profile] = admission._current_selected_skill_profiles(agent, selected, 'task')
+            current_profiles.append(profile)
+        self.assertEqual(tuple(current_profiles),
                          (profiles['claudeSkillProfile'], profiles['claudeSkillChildProfile'],
                           profiles['codexSkillProfile']))
         policy = dict(re.findall(r'const (\w+) = "([^"]+)"',
