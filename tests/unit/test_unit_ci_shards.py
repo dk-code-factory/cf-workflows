@@ -132,9 +132,13 @@ class UnitCIShards(unittest.TestCase):
         self.assertNotIn('--shard', run)
         self.assertNotIn('run_test_pieces', run)
         self.assertNotIn('--engine', run)
-        self.assertEqual(job['timeout-minutes'], 30)
+        self.assertEqual(job['timeout-minutes'], 40)
+        self.assertEqual(next(step['timeout-minutes'] for step in job['steps']
+                              if step.get('name') == 'Unit tests'), 30)
         self.assertNotIn('continue-on-error', job)
-        self.assertEqual(jobs['acceptance']['needs'], 'unit')
+        self.assertNotIn('acceptance', jobs)
+        self.assertIn('Verify acceptance from the complete unit suite',
+                      [step.get('name') for step in job['steps']])
 
     def test_runner_temp_is_only_used_in_the_shared_unit_step_environment(self):
         jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
@@ -213,7 +217,7 @@ class UnitCIShards(unittest.TestCase):
             completed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=environment, capture_output=True, timeout=15)
             self.assertEqual(completed.returncode, 0, completed.stderr.decode())
-            report = json.loads((Path(directory) / 'unit.json').read_text())
+            report = json.loads((Path(directory) / 'unit-results/unit.json').read_text())
             self.assertEqual(report['outcome'], 'passed')
             self.assertEqual(report['python'], sys.version)
             self.assertTrue(report['tests'])
@@ -228,6 +232,6 @@ class UnitCIShards(unittest.TestCase):
             failed = subprocess.run(['bash', '-e', '-o', 'pipefail', str(shell)],
                 cwd=root, env=environment, capture_output=True, timeout=15)
             self.assertNotEqual(failed.returncode, 0)
-            raw = (Path(directory) / 'unit.json').read_text()
+            raw = (Path(directory) / 'unit-results/unit.json').read_text()
             self.assertEqual(json.loads(raw)['outcome'], 'failed')
             self.assertNotIn('private fixture assertion', raw)

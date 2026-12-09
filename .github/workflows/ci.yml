@@ -41,9 +41,9 @@ env:
 
 jobs:
   unit:
-    name: Unit tests (Python ${{ matrix.python }})
+    name: Unit tests and acceptance (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -65,47 +65,33 @@ jobs:
           git config --global user.name ci
           git config --global user.email ci@example.invalid
           git config --global init.defaultBranch main
-      - name: Unit tests
-        run: >-
-          python3 -B scripts/run_unit_tests.py
-          --report "$RUNNER_TEMP/unit.json"
-      - name: Retain unit test outcomes
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: unit-py-${{ matrix.python }}
-          path: ${{ runner.temp }}/unit.json
-          if-no-files-found: error
-
-  acceptance:
-    name: Acceptance matrix (per-row tests)
-    needs: unit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - name: Install test dependencies
-        run: python3 -m pip install -r requirements-test.txt
       - name: Package check
+        if: matrix.python == '3.11'
         run: python3 -B -m cf_workflows.package
-      - name: Download unit test outcomes
-        uses: actions/download-artifact@v7
-        with:
-          name: unit-py-3.11
-          path: ${{ runner.temp }}/unit-results
+      - name: Unit tests
+        timeout-minutes: 30
+        run: |
+          mkdir -p "$RUNNER_TEMP/unit-results"
+          python3 -B scripts/run_unit_tests.py \
+            --report "$RUNNER_TEMP/unit-results/unit.json"
       - name: Verify acceptance from the complete unit suite
+        id: acceptance
+        if: matrix.python == '3.11'
+        timeout-minutes: 10
         run: >-
           python3 -B scripts/check_acceptance.py --run
           --suite-reports "$RUNNER_TEMP/unit-results"
           --ci-run ${{ github.run_id }} --ci-attempt ${{ github.run_attempt }}
           > "$RUNNER_TEMP/acceptance-results.json"
-      - name: Retain acceptance outcomes
+      - name: Retain unit test outcomes
         if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-py-${{ matrix.python }}
+          path: ${{ runner.temp }}/unit-results/unit.json
+          if-no-files-found: error
+      - name: Retain acceptance outcomes
+        if: ${{ always() && matrix.python == '3.11' && steps.acceptance.outcome != 'skipped' }}
         uses: actions/upload-artifact@v6
         with:
           name: acceptance-test-results-py-3.11
@@ -135,7 +121,7 @@ jobs:
     # Keep engine setup separate from ordinary offline test runs. Reusable
     # callers retain their original event name, so test the typed input only.
     if: ${{ inputs.run_e2e == true }}
-    needs: [unit, acceptance, baselines]
+    needs: [unit, baselines]
     name: Integration tests (agent-workflow)
     runs-on: ubuntu-latest
     timeout-minutes: 90
