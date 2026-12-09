@@ -16239,6 +16239,24 @@
       ],
       "timeout_seconds": 45,
       "requires_engine": false
+    },
+    {
+      "id": "current-ci-5522-flat-helper-composition",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_5522_records.CIHelperComposition"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
+    },
+    {
+      "id": "current-ci-5522-flat-engine-associations",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_5522_records.CIEngineAssociations"
+      ],
+      "timeout_seconds": 30,
+      "requires_engine": false
     }
   ]
 }
