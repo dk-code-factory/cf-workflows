@@ -2,13 +2,26 @@
 from contextlib import contextmanager
 import copy
 import hashlib
+import importlib
+import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+import sys
 from unittest.mock import Mock, patch
 
-import tests.dk_pr_fix  # Import path only; no integration fixture ancestry.
-from prfix import core, ordinary_baseline as baseline, ordinary_inputs, retained_source, runtime_controls as rc
+# A private package keeps these sealed context/exception identities together
+# even after another fixture restores sys.modules but leaves package attributes.
+_helpers = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
+_name = '_ordinary_baseline_rules_helpers'
+_spec = importlib.util.spec_from_file_location(_name, _helpers / '__init__.py',
+    submodule_search_locations=[str(_helpers)])
+_package = importlib.util.module_from_spec(_spec)
+sys.modules[_name] = _package
+_spec.loader.exec_module(_package)
+baseline = importlib.import_module(_name + '.ordinary_baseline')
+core, ordinary_inputs, rc = baseline.core, baseline.ordinary_inputs, baseline.rc
+retained_source = ordinary_inputs.retained_source
 
 ROOT=Path('/unit/ordinary-baseline')
 DEFINITION=b'name: "reviewer"\ndescription: "Review."\ninstructions: "Read."\n'
