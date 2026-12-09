@@ -1,5 +1,6 @@
 """Provider-bound issue subjects and genuine original compiler/SQLite; SCRIPTED HTTP."""
 import copy
+from unittest.mock import patch
 
 from test_dk_pr_review_findings import Fixture
 import test_repository_issue_drafting_prepare as original
@@ -120,3 +121,18 @@ class RepositoryIssueSubject(Fixture):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 issue.subject(self.root, provider, self.request(), controls, 'exec')
             self.assertEqual(provider.calls, [])
+        controls = self.controls()
+        valid = issue.subject(self.root, Provider(), self.request(), controls, 'exec')
+        changed = copy.deepcopy(controls)
+        changed['adapters']['draft-issue']['definition'] = 'reviewer'
+        def reject_changed_definition():
+            provider = Provider()
+            with self.assertRaisesRegex(ValueError, 'original fixed adapter'):
+                issue.subject(self.root, provider, self.request(), changed, 'exec')
+            self.assertEqual(provider.calls, [])
+        reject_changed_definition()
+        # A deliberate validator bypass must make the refusal assertion fail.
+        with patch.object(repository_drafting, 'subject', return_value={'capture': valid['capture']}):
+            with self.assertRaises(self.failureException):
+                reject_changed_definition()
+        reject_changed_definition()
