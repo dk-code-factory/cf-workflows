@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import contextvars
 import copy
+import errno
 import json
 import os
 from pathlib import Path
@@ -28,6 +29,28 @@ class OriginalReadDeadline(unittest.TestCase):
             self.assertTrue(marker.exists())
 
     def test_slow_child_and_descendant_terminate_and_export_same_original_end(self):
+        self._assert_slow_child_and_descendant_terminate()
+
+    def test_descendant_status_disappearance_still_verifies_termination(self):
+        self._assert_descendant_status_error(ProcessLookupError(errno.ESRCH,'descendant disappeared'))
+
+    def test_descendant_status_unrelated_errors_propagate(self):
+        error=PermissionError(errno.EACCES,'descendant status denied')
+        with self.assertRaises(PermissionError) as raised:
+            self._assert_descendant_status_error(error)
+        self.assertIs(raised.exception,error)
+
+    def _assert_descendant_status_error(self,error):
+        read_text=Path.read_text;observed=[]
+        def read(path,*args,**kwargs):
+            if path.name=='stat' and path.parent.parent==Path('/proc'):
+                observed.append(path);raise error
+            return read_text(path,*args,**kwargs)
+        with patch.object(Path,'read_text',read):
+            self._assert_slow_child_and_descendant_terminate()
+        self.assertEqual(len(observed),1)
+
+    def _assert_slow_child_and_descendant_terminate(self):
         children=[];start_process=capture.subprocess.Popen
         def start(*args,**kwargs):
             child=start_process(*args,**kwargs);children.append(child);return child
@@ -49,7 +72,9 @@ class OriginalReadDeadline(unittest.TestCase):
             # original 1.5-second assertion bound without renewing the end.
             while True:
                 try:state=status.read_text().split(') ',1)[1][0]
-                except FileNotFoundError:break
+                except OSError as exc:
+                    if exc.errno not in (errno.ENOENT,errno.ESRCH):raise
+                    break
                 if state=='Z':break
                 remaining=began+1.5-time.monotonic()
                 self.assertGreater(remaining,0,'owned descendant did not exit: '+state)
