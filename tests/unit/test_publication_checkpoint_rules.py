@@ -94,12 +94,14 @@ class PublicationCheckpointRules(unittest.TestCase):
 
     def test_publication_proof_current_validation_precedes_local_target_checkpoint(self):
         local = Mock(side_effect=lambda *args: self.events.append('local target') or True)
-        self.assertIs(self.validate(plan={**self.plan, 'target': {}}, local=local)['valid'], True)
+        target = repository_drafting.target({'repository': 'github.com/owner/repo',
+            'instructions': 'Retain the original checkpoint proof.'})
+        self.assertIs(self.validate(plan={**self.plan, 'target': target}, local=local)['valid'], True)
         self.assertEqual(self.events, ['current effect', 'local target'])
         self.publisher.validate.assert_called_once()
         self.events.clear(); self.publisher.validate.reset_mock(); local.reset_mock()
         self.current_effect = False
-        self.assertIs(self.validate(plan={**self.plan, 'target': {}}, local=local)['valid'], False)
+        self.assertIs(self.validate(plan={**self.plan, 'target': target}, local=local)['valid'], False)
         self.assertEqual(self.events, ['current effect'])
         self.publisher.validate.assert_called_once()
         local.assert_not_called()

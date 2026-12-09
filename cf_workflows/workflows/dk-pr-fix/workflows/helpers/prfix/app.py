@@ -38,6 +38,21 @@ def git(root, *args, check=True):
     return result.stdout
 
 
+def _repository_target(value):
+    """Select one of the two closed repository target contracts."""
+    target = value.get("target")
+    if not isinstance(target, dict):
+        raise ValueError("repository target must be an object")
+    if target.get("kind") == "repository_drafting":
+        from . import repository_drafting as module
+    elif target.get("kind") == "repository_issue":
+        from . import repository_issue as module
+    else:
+        raise ValueError("unsupported repository target kind")
+    module.validate_target(target)
+    return module
+
+
 def load_plan(root, reference):
     plan = read_artifact(root, reference)
     if plan.get("format") != FORMAT:
@@ -45,8 +60,7 @@ def load_plan(root, reference):
     if plan.get("fingerprint") != digest({k: v for k, v in plan.items() if k != "fingerprint"}):
         raise ValueError("plan fingerprint differs")
     if "target" in plan:
-        from .repository_drafting import _validate_immutable
-        _validate_immutable(root, plan, plan.get("execution_fingerprint"))
+        _repository_target(plan)._validate_immutable(root, plan, plan.get("execution_fingerprint"))
     from .initial_candidate import validate_plan
     validate_plan(plan)
     return plan
@@ -182,9 +196,11 @@ def _task(plan, key):
 
 def _snapshot(root, provider, plan):
     if "target" in plan:
-        from . import repository_drafting
-        repository_drafting._validate_immutable(root, plan, plan.get("execution_fingerprint"))
-        snapshot = repository_drafting.capture(root, {**plan, "_resources": list(plan.get("resources", {}))})
+        repository = _repository_target(plan)
+        repository._validate_immutable(root, plan, plan.get("execution_fingerprint"))
+        active = {**plan, "_resources": list(plan.get("resources", {}))}
+        snapshot = (repository.capture(root, provider, active) if plan["target"]["kind"] == "repository_issue"
+                    else repository.capture(root, active))
         if snapshot["resource_digests"] != plan["resources"] or snapshot["definitions"] != plan["definitions"]:
             raise ValueError("repository drafting resource or definition binding changed")
         return snapshot
@@ -294,8 +310,7 @@ def alignment_gate(root, plan, snapshot):
     clean review or readiness.
     """
     if "target" in plan:
-        from .repository_drafting import alignment
-        return alignment(plan, snapshot)
+        return _repository_target(plan).alignment(plan, snapshot)
     from . import alignment as records
     from .core import state_directory
     run = records.pr_run(plan["pr"]["url"])
@@ -315,10 +330,12 @@ def alignment_gate(root, plan, snapshot):
 
 
 def _fingerprint(snapshot, task, ledger=None):
-    if snapshot.get("kind") == "repository_drafting_snapshot":
-        from .repository_drafting import validate_target
-        validate_target(snapshot.get("target"))
-        return digest([snapshot, task])
+    if snapshot.get("kind") in {"repository_drafting_snapshot", "repository_issue_snapshot"}:
+        repository = _repository_target(snapshot)
+        if snapshot["kind"] != snapshot["target"]["kind"] + "_snapshot":
+            raise ValueError("repository snapshot and target kinds differ")
+        return (repository.fingerprint(snapshot, task) if snapshot["kind"] == "repository_issue_snapshot"
+                else digest([snapshot, task]))
     from .initial_candidate import CONTRACT, version
     contract = version(task.get("assignment_contract", "legacy"))
     from .capture import fingerprint
@@ -368,9 +385,11 @@ def _claims(ledger, task=None):
 
 
 def _current(ledger, snapshot, task):
-    if snapshot.get("kind") == "repository_drafting_snapshot":
-        from .repository_drafting import current
-        return current(ledger, snapshot, task)
+    if snapshot.get("kind") in {"repository_drafting_snapshot", "repository_issue_snapshot"}:
+        repository = _repository_target(snapshot)
+        if snapshot["kind"] != snapshot["target"]["kind"] + "_snapshot":
+            raise ValueError("repository snapshot and target kinds differ")
+        return repository.current(ledger, snapshot, task)
     wanted = _fingerprint(snapshot, task, ledger)
     from . import decisions
     if decisions.role(task):
@@ -1023,9 +1042,8 @@ def _assignment_contract(root, plan, task, claim):
         from . import initial_runtime
         initial_runtime.validate(root, assignment, candidate, plan)
     if "target" in plan:
-        from .repository_drafting import assignment as validate_assignment
         with Ledger(root, plan["logical_run"], None, read_only=True) as original_ledger:
-            validate_assignment(original_ledger, plan, task, claim, assignment)
+            _repository_target(plan).assignment(original_ledger, plan, task, claim, assignment)
     return assignment
 
 
@@ -1368,8 +1386,7 @@ def task_status(root, provider, ledger, plan, inputs, *, runtime_port=None):
         if not current or current["id"] != claim["id"]:
             raise ValueError("accepted initial task no longer covers the current candidate")
     if "target" in plan and claim["state"] == "complete":
-        from .repository_drafting import current
-        if current(ledger, _snapshot(root, provider, plan), task, claim_id=claim["id"]) is None:
+        if _repository_target(plan).current(ledger, _snapshot(root, provider, plan), task, claim_id=claim["id"]) is None:
             raise ValueError("repository drafting accepted task no longer covers current inputs")
     if claim["state"] != "complete" and task["required"]:
         raise ValueError("required task checklist remains incomplete")
@@ -1430,8 +1447,9 @@ def review_outcome(ledger, plan, snapshot, originals, verification, missing, gat
 
 def coverage(root, provider, ledger, plan, inputs, *, runtime_port=None):
     if "target" in plan:
-        from .repository_drafting import covered
-        return covered(root, ledger, plan)
+        repository = _repository_target(plan)
+        return (repository.covered(root, provider, ledger, plan) if plan["target"]["kind"] == "repository_issue"
+                else repository.covered(root, ledger, plan))
     snapshot = _snapshot(root, provider, plan)
     missing = []
     for task in plan["tasks"]:

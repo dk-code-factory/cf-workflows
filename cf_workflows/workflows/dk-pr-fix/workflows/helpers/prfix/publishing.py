@@ -106,6 +106,9 @@ def _current_source(root, provider, ledger, plan, reference, snapshot):
 
 def publication_list(root, provider, ledger, plan, inputs):
     """List current accepted proposals; never infer authority from selection."""
+    if plan.get('target', {}).get('kind') == 'repository_issue':
+        from .repository_issue import publications
+        return publications(root, provider, ledger, plan, inputs)
     from . import app
     snapshot = app._snapshot(root, provider, plan)
     selector = inputs.get("kind", "ordinary")
@@ -387,12 +390,10 @@ def publication_execute(root, provider, ledger, plan, inputs):
     return {"id": saved["id"], "receipt": result}
 
 
-def audience_scope(root, provider, ledger, plan, operation, inputs, *, snapshot=None):
-    """Bind ordinary retained task operations to one immutable public intent."""
-    from . import app
+def audience_task(plan, saved):
+    """The fixed original independent-publication audience task."""
     from .prepare import CHECKLIST
-    saved = _publication(root, provider, ledger, plan)._load(text(inputs["publication"], "audience publication"))
-    task = {"id": "publication_audience_" + digest([saved["id"], saved["fingerprint"]]),
+    return {"id": "publication_audience_" + digest([saved["id"], saved["fingerprint"]]),
         "kind": "publication_audience", "definition": "audience",
         "definition_digest": plan["definitions"]["audience"],
         "implementation": digest(plan["helper_manifest"]),
@@ -400,6 +401,14 @@ def audience_scope(root, provider, ledger, plan, operation, inputs, *, snapshot=
         "resources": [], "checklist": CHECKLIST,
         "publication": {"id": saved["id"], "fingerprint": saved["fingerprint"]},
         "assignment": "Review the exact public intent in payload for its audience. Return a source-backed checklist and audience={fingerprint,suitable,evidence}. Do not publish or change the payload."}
+
+
+def audience_scope(root, provider, ledger, plan, operation, inputs, *, snapshot=None):
+    """Bind ordinary retained task operations to one immutable public intent."""
+    from . import app
+    from .prepare import CHECKLIST
+    saved = _publication(root, provider, ledger, plan)._load(text(inputs["publication"], "audience publication"))
+    task = audience_task(plan, saved)
     active = {**plan, "tasks": [task]}
     observed = dict(inputs)
     snapshot = snapshot if snapshot is not None else app._snapshot(root, provider, plan)

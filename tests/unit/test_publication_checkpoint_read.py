@@ -108,3 +108,25 @@ class PublicationCheckpointRead(unittest.TestCase):
         from pathlib import Path
         (Path(self.f.state_dir) / reference).write_bytes(b'{}')
         self.assertIs(self.validate()['valid'], False)
+
+    def test_publication_proof_current_validation_precedes_local_target_checkpoint(self):
+        self.pending()
+        original = publishing.validate_operation
+        evidence = self.request['checkpoint']['result']['evidence']
+        from prfix import repository_drafting
+        target = repository_drafting.target({'repository': 'github.com/owner/repo',
+            'instructions': 'Draft the evidenced change.'})
+        with patch.object(publishing, 'validate_operation', wraps=original) as checked, \
+             patch('prfix.repository_drafting.checkpoint', return_value=True) as local:
+            result = action._validate_checkpoint('publication_execute', self.f.root, self.f.provider,
+                self.f.ledger, {**self.f.plan_value, 'target': target}, self.request['input'],
+                evidence['operation'], evidence['input'], self.request['checkpoint']['result'])
+            self.assertIs(result['valid'], True)
+            checked.assert_called_once(); local.assert_called_once()
+        with patch.object(publishing, 'validate_operation', return_value=False) as checked, \
+             patch('prfix.repository_drafting.checkpoint', side_effect=AssertionError('invalid proof reached target')):
+            result = action._validate_checkpoint('publication_execute', self.f.root, self.f.provider,
+                self.f.ledger, {**self.f.plan_value, 'target': target}, self.request['input'],
+                evidence['operation'], evidence['input'], self.request['checkpoint']['result'])
+            self.assertIs(result['valid'], False)
+            checked.assert_called_once()

@@ -289,6 +289,22 @@ class CurrentApplied(unittest.TestCase):
         self.assertEqual(self.rows('submissions'), [])
         self.assertEqual(len(self.rows('operations')), 2)
 
+    def test_original_session_sibling_isolation_remains_inside_original_app(self):
+        # The closed current selected producer admits only its original fix
+        # route. Original app's session-separation guard belongs to REVIEW
+        # plans; prove its preservation using the genuine existing compiler,
+        # claims and verifier scenario, without inventing a selected review
+        # capsule or handwritten prior claim rows.
+        import test_dk_pr_review as review
+        from pathlib import Path
+        helper = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py'
+        self.assertEqual(Path(review.app.__file__).resolve(), helper.resolve())
+        name = 'test_clean_review_needs_every_required_session_and_independent_verification'
+        case = review.Helpers(name); self.addCleanup(case.doCleanups); case.setUp()
+        getattr(case, name)()
+
+
+
     def test_final_replay_observation_sql_loss_refuses_without_repair(self):
         self.setup(); value = self.accept(); calls = []; injured = []
         def remove_final(d, q, end):
@@ -325,7 +341,9 @@ class SourcePins(unittest.TestCase):
         from pathlib import Path
         helper = Path(__file__).resolve().parents[2] / 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix'
         spec = json.loads((Path(__file__).parents[1] / 'fixtures/selected_current_applied_inverse.json').read_bytes())
-        source = (helper / 'app.py').read_text()
+        from repository_issue_original_inverse import original
+        source = original(self, 'cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/app.py',
+                          (helper / 'app.py').read_bytes()).decode()
         old, new = spec['old_dispatch'], spec['new_dispatch']
         self.assertEqual(source.count(new), 1)
         restored = source.replace(new, old)
@@ -336,3 +354,30 @@ class SourcePins(unittest.TestCase):
         for injury in (source.replace("raise ValueError('ordinary applied proof requires its original controlled task')",
                                       "raise ValueError('weakened ordinary guard')"), source + '\npass\n'):
             self.assertNotEqual(hashlib.sha256(injury.replace(new, old).encode()).hexdigest(), spec['original_module_sha256'])
+
+
+class SiblingFixtureCleanup(unittest.TestCase):
+    def test_failed_nested_review_setup_restores_environment_and_private_state(self):
+        import test_dk_pr_review as review
+        from pathlib import Path
+        before = dict(os.environ)
+        cases = []
+        original = review.Helpers.setUp
+        def setup(case):
+            cases.append(case)
+            original(case)
+        nested = CurrentApplied('test_original_session_sibling_isolation_remains_inside_original_app')
+        try:
+            with patch.object(review.Helpers, 'setUp', setup), \
+                 patch.object(review, 'git', side_effect=RuntimeError('scripted git init failure')):
+                try:
+                    with self.assertRaisesRegex(RuntimeError, 'scripted git init failure'):
+                        nested.test_original_session_sibling_isolation_remains_inside_original_app()
+                finally:
+                    nested.doCleanups()
+            self.assertEqual(os.environ, before)
+            self.assertEqual(len(cases), 1)
+            self.assertFalse(Path(cases[0].state_dir).exists())
+        finally:
+            for case in cases:
+                case.doCleanups()

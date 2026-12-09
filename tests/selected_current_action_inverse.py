@@ -10,6 +10,8 @@ MANIFEST=Path(__file__).with_name('fixtures')/'selected_current_action/inverse.j
 
 def restore(path,raw):
     row=json.loads(MANIFEST.read_bytes())['files'][path]
+    from repository_issue_original_inverse import original
+    raw = original(None, path, raw)
     lines=raw.decode().splitlines(keepends=True)
     for change in reversed(row['changes']):
         start,stop=change['start'],change['stop']
