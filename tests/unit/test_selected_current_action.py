@@ -210,6 +210,8 @@ class CurrentAction(unittest.TestCase):
         self.assertNotIn('selected',result['evidence'])
         self.assertEqual([(r['kind'],r['state']) for r in self.rows('operations')],[('claim','complete')])
         self.assertEqual(self.rows('claims')[0]['task'],task['id'])
+        self.assertFalse(self.module.owns(self.plan,self.ledger,
+            {'claim':result['output']['claim']},'native_accept'))
 
     def test_expired_original_carrier_refuses_before_outer_reservation(self):
         self.setup();self.c.clock.now+=6
@@ -339,6 +341,27 @@ class CurrentNativeAction(unittest.TestCase):
         before={t:self.rows(t) for t in ('claims','operations','submissions','report_rejections','reservations')}
         with self.a.observed(),self.assertRaisesRegex(ValueError,'continuation remains HOLD'):
             action._handle('invoke',value,self.f.repo,self.c.provider)
+        self.assertEqual(before,{t:self.rows(t) for t in before})
+
+    def test_damaged_selected_continuation_refuses_after_assignment_and_journal_loss(self):
+        self.setup();self.a.report['checklist']=[];self.handle()
+        sibling=next(t for t in self.plan['tasks'] if t['kind']=='review' and not t.get('supplied_skill'))
+        claim=self.rows('claims')[0]
+        assignment=self.core.read_artifact(self.f.repo,claim['assignment'])
+        assignment['task']=copy.deepcopy(sibling)
+        reference=self.core.artifact(self.f.repo,assignment)
+        self.ledger.db.execute('UPDATE claims SET task=?,assignment=? WHERE id=?',
+            (sibling['id'],reference,self.a.wire['claim']))
+        self.ledger.db.execute("DELETE FROM operations WHERE kind IN ('selected-current-applied-v1','selected-current-claim-source-v1','native_accept')")
+        before={t:self.rows(t) for t in ('claims','operations','submissions','report_rejections','reservations')}
+        for phase in ('execute','reconcile','validate_checkpoint'):
+            with self.subTest(phase=phase):
+                value=copy.deepcopy(self.a.envelope);value['phase']=phase
+                value['caller_deadline']['scope']['phase']=phase;self.a.proof['current_run']['phase']=phase
+                value['input']={'operation':'check_prepare','payload':{'plan':self.a.wire['plan'],
+                    'claim':self.a.wire['claim'],'agent':self.a.agent,'round':1}}
+                with self.a.observed(),self.assertRaises(ValueError):
+                    action._handle('invoke',value,self.f.repo,self.c.provider)
         self.assertEqual(before,{t:self.rows(t) for t in before})
 
     def test_current_native_commit_owner_injury_rolls_back_outer_and_original_sql(self):

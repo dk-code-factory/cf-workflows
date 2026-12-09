@@ -41,7 +41,13 @@ def owns(plan, ledger, inputs, operation, *, saved=None):
         claim = app._claim(ledger,inputs['claim'])
         assignment = core.read_artifact(ledger.root,claim['assignment'])
         task = app._task(plan,assignment['task']['id'])
-        rc._require(assignment['task'] == task)
+        invocation = assignment['invocation']
+        # Replacement assignment content must retain the original claim's task
+        # coordinate, even when every selected journal record has been lost.
+        rc._require(type(invocation) is int and invocation >= 0 and
+            assignment['claim'] == claim['id'] and claim['task'] == task['id'] and
+            assignment['task'] == task and claim['id'] == 'claim_'+core.digest(
+                [plan['logical_run'],task['id'],claim['fingerprint'],invocation]))
     else:
         return False
     return bool(task.get('supplied_skill'))
