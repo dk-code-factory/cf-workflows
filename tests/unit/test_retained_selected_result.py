@@ -271,6 +271,8 @@ def assert_module_inverse(case, name, expected_digest=None):
     original={n.name:n for n in ast.parse((FIXTURE/(module+'.py.txt')).read_bytes()).body if isinstance(n,ast.FunctionDef)}
     raw=(Path(__file__).parents[2]/name).read_bytes()
     if name == 'cf_workflows/admission.py':
+        from repository_issue_original_inverse import original as original_issue_source
+        raw=original_issue_source(case,name,raw)
         from json_depth_inverse import restore
         raw=restore(raw)
     current=ast.parse(raw)

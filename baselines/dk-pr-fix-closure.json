@@ -941,6 +941,10 @@
     {
       "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/selected_continuation.py",
       "reason": "Carry selected incomplete checklist work into its original native session with retained source and caller checks."
+    },
+    {
+      "path": "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_capture.py",
+      "reason": "Capture repository-only issue inputs without fabricating a pull request identity."
     }
   ],
   "corrections": [

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kind": "repository-issue-original-source-v1",
+  "commit": "21126f91181a48e509e4b69374f77e2fb2818e66",
+  "base": "f327e8fdb6c91e37f00fa2c43703ab6665d0680a",
+  "files": {
+    "cf_workflows/admission.py": {
+      "before_sha256": "7f8f4745286dc04a9085106c5c44f5013aa0cb528e043459bb74d228d114d1be",
+      "after_sha256": "acf735583a28ba7b4efcf141a0c74153e46613a3633a09ab18517689216d2b38",
+      "changes": [
+        {
+          "new": "        for key, item in value.items():\n            if key == 'drafting' and isinstance(item, dict):\n                fields(item, path + '.drafting', (), ('dk-issue',))\n                from .drafting import check_options\n                require('dk-issue' not in item or isinstance(item['dk-issue'], dict),\n                        path + '.drafting.dk-issue', 'must be the declared issue options object')\n                check_options('dk-issue', item.get('dk-issue'))\n                continue\n            require(type(item) in (bool, int), f'{path}.{key}', 'settings support boolean/integer values only')\n",
+          "old": "        for key, item in value.items():\n            require(type(item) in (bool, int), f'{path}.{key}', 'settings support boolean/integer values only')\n"
+        }
+      ]
+    }
+  },
+  "current_admission": {
+    "base_commit": "1bc4375eff4e6a95fbe16172f355589fc6a52f6d",
+    "sha256": "3fc8c9eab8c654a5a54d09ba2dcc0d36f03de7d9c9eb23ddef767e4f175d004f",
+    "bytes": 135137,
+    "without_issue_sha256": "ce2dfe49889ffa97bf692b1b6c36d58b6cbfd1c0429b2e9f46fcfa6f0a651556",
+    "without_issue_bytes": 134683
+  }
+}

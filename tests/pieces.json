@@ -15999,6 +15999,222 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-original-context-and-local-source-are-preserved-without-authority",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_original_context_and_local_source_are_preserved_without_authority"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-explicit-empty-metadata-overrides-configured-names",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_explicit_empty_metadata_overrides_configured_names"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-missing-explicit-metadata-refuses-before-any-session-or-write",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_missing_explicit_metadata_refuses_before_any_session_or_write"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-update-uses-real-issue-and-omits-unrequested-metadata",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_update_uses_real_issue_and_omits_unrequested_metadata"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-pull-request-cannot-be-an-issue-update",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_pull_request_cannot_be_an_issue_update"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-remote-actor-drift-refuses-capture",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_remote_actor_drift_refuses_capture"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-numeric-repository-identity-and-name-are-required",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_numeric_repository_identity_and_name_are_required"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-update-identity-url-and-drift-are-checked",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_update_identity_url_and_drift_are_checked"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-local-source-mutation-during-remote-observation-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_local_source_mutation_during_remote_observation_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-detached-inputs-and-bounded-recorded-data",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_detached_inputs_and_bounded_recorded_data"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-invalid-settings-and-extra-request-authority-refuse-before-reads",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_invalid_settings_and_extra_request_authority_refuse_before_reads"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-read-recorder-refuses-foreign-routes-and-writes",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_read_recorder_refuses_foreign_routes_and_writes"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-genuine-grant-and-configured-permission-survive-exact-projection",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_genuine_grant_and_configured_permission_survive_exact_projection"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-empty-readonly-request-keeps-original-family-and-exact-projection",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_empty_readonly_request_keeps_original_family_and_exact_projection"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-requested-empty-names-override-configuration-without-erasing-its-provenance",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_requested_empty_names_override_configuration_without_erasing_its_provenance"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-update-is-an-actual-issue-number-and-never-a-fabricated-pr",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_update_is_an_actual_issue_number_and_never_a_fabricated_pr"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-foreign-action-and-disabled-explicit-grant-cannot-be-projected",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_foreign_action_and_disabled_explicit_grant_cannot_be_projected"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-unrequested-metadata-options-and-target-forms-stay-closed",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_unrequested_metadata_options_and_target_forms_stay_closed"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-fixed-preset-custom-and-sibling-settings-checks-are-preserved",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_fixed_preset_custom_and_sibling_settings_checks_are_preserved"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-inputs-projected-request-metadata-and-permission-data-are-detached",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_inputs.RepositoryIssueInputs.test_projected_request_metadata_and_permission_data_are_detached"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "selected-historical-composition-admission",
+      "tier": "unit",
+      "selectors": [
+        "test_selected_historical_composition.HistoricalComposition.test_admission_composition_refuses_changed_new_guard_and_unrelated_statement"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-ignored-guidance-and-templates-drift-after-context-refuses",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_ignored_guidance_and_templates_drift_after_context_refuses"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-metadata-drift-after-context-refuses-and-stable-reads-replay",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_metadata_drift_after_context_refuses_and_stable_reads_replay"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "repository-issue-capture-bot-issue-authors-preserve-prompt-and-numeric-identity-guards",
+      "tier": "unit",
+      "selectors": [
+        "test_repository_issue_capture.RepositoryIssueCapture.test_bot_issue_authors_preserve_prompt_and_numeric_identity_guards"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

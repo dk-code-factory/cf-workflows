@@ -18,8 +18,8 @@
       "size": 107351
     },
     "baselines/dk-pr-fix-closure.json": {
-      "sha256": "ed7736215fa053af2bc9179e23534e4ff1d60a786e299fcc333b5b12969cb0f7",
-      "size": 54664
+      "sha256": "ceeb09f1ac260216b69091b3d8400c88451bb5d48d4af809a75a95409c167642",
+      "size": 54879
     },
     "baselines/inventory.json": {
       "sha256": "6a8f786679e0276f555ca0736ae9631d1498bff8d8e5b5a8f39cab5bd6925f8e",
@@ -42,8 +42,8 @@
       "size": 20032
     },
     "cf_workflows/admission.py": {
-      "sha256": "ce2dfe49889ffa97bf692b1b6c36d58b6cbfd1c0429b2e9f46fcfa6f0a651556",
-      "size": 134683
+      "sha256": "3fc8c9eab8c654a5a54d09ba2dcc0d36f03de7d9c9eb23ddef767e4f175d004f",
+      "size": 135137
     },
     "cf_workflows/alignment.py": {
       "sha256": "067443de70c3fc525a7d514a137f56df45599ae01d36d133d6ee81efaf107128",
@@ -269,6 +269,10 @@
       "sha256": "286a7d610f33d414feb034b86da78638443bfd88d947685272d1aefa58fa0174",
       "size": 119246
     },
+    "cf_workflows/repository_issue_inputs.py": {
+      "sha256": "d649449e32b565bbff35bd06d383f2e1fbd17280a2c2a5f994afc928f1d5acc0",
+      "size": 7868
+    },
     "cf_workflows/reviewers.py": {
       "sha256": "41574f262994a1f7126d6c030ac952ec37237e4edc2b98b99021d7bf8c87b6df",
       "size": 15241
@@ -362,8 +366,8 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "d10f0528272cddc283ed1425e20ea3994c3265ea765c4bfbd871bab39d577afa",
-      "size": 20906
+      "sha256": "1ca098b6951281f29ad5eddb095242a12239e7e741927b69515cef863ce2861b",
+      "size": 21033
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
       "sha256": "38524f60996a4c4fd02c7d7c118368165daedd7be73cd79fa809a94e585d83b4",
@@ -916,6 +920,10 @@
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_drafting.py": {
       "sha256": "eda83204175146c25f4c02a232b2086f23e2feea9962d2ee185231d2ea859924",
       "size": 27859
+    },
+    "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/repository_issue_capture.py": {
+      "sha256": "8b656889ac8c843768177b5a99a889b0f3276370891a72df84ee1b4ac2d4c5a2",
+      "size": 10752
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/responses.py": {
       "sha256": "59d29121e0c860789691d8fe615bad661953bb4d829406d5895c2d6826924b15",
