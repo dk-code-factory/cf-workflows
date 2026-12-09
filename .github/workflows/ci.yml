@@ -18,7 +18,6 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       CF_NODE_ORACLE_SOURCE: ${{ github.workspace }}
-      CF_NODE_ORACLE_DIAGNOSTICS: ${{ runner.temp }}/node-oracle-diagnostic
       CF_NODE_ORACLE_EXPECTED_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v7
@@ -244,6 +243,8 @@ jobs:
           PY
       - name: Observe the original four-worker suite once (diagnostic only)
         timeout-minutes: 30
+        env:
+          CF_NODE_ORACLE_DIAGNOSTICS: ${{ runner.temp }}/node-oracle-diagnostic
         run: |
           umask 077
           mkdir -m 700 "$CF_NODE_ORACLE_DIAGNOSTICS"
@@ -263,6 +264,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: node-oracle-diagnostic-py-${{ matrix.python }}
-          path: ${{ env.CF_NODE_ORACLE_DIAGNOSTICS }}
+          path: ${{ runner.temp }}/node-oracle-diagnostic
           if-no-files-found: error
           retention-days: 7
