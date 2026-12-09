@@ -62,7 +62,7 @@ class ImagePrerequisite(unittest.TestCase):
         provider = self.base / 'provider.py'; provider.write_text('# unused unit port\n')
         boundary.provider_fixture = lambda: provider
         boundary.case = self
-        boundary.command = lambda *args, **kwargs: {'commit':component.build_check.TOOLCHAIN_COMMIT,
+        boundary.command = lambda *args, **kwargs: {'commit':original.ENGINE,
             'version':'0.2.15', 'dirty':'false', 'source_fingerprint':fixture.ENGINE_FINGERPRINT}
         engine = self.base / 'engine'; engine.mkdir()
         (engine / 'bundle.json').write_text('{}')
