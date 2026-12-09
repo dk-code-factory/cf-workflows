@@ -77,7 +77,7 @@ class AcceptanceCI(unittest.TestCase):
                 self.addCleanup(sys.modules.pop, name, None)
             environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
             environment.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1',
-                GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', PYTHONDONTWRITEBYTECODE='1')
+                GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(root))
             for args in [('init', '-q'), ('add', '.'), ('-c', 'commit.gpgSign=false',
                 '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost', 'commit', '-q', '-m', 'Fixture')]:
                 subprocess.run(['git', '-C', str(root), *args], env=environment,
