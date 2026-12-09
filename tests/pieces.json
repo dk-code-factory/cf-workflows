@@ -16215,6 +16215,21 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "ledger-schema-coherent-observation-and-original-source",
+      "tier": "unit",
+      "selectors": [
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_initializer_commit_after_metadata_row_does_not_create_a_mixed_schema",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_metadata_read_preserves_readonly_and_caller_transaction",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_persistent_pragma_named_table_cannot_spoof_the_version",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_temporary_pragma_named_table_fails_closed",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_temporary_virtual_table_cannot_spoof_the_metadata_source",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_schema_factor_preserves_complete_prior_and_depth_inverse_targets",
+        "test_ledger_schema_observation.LedgerSchemaObservation.test_commit_inside_the_pragma_subquery_keeps_one_read_snapshot"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
