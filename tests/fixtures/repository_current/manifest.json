@@ -342,7 +342,7 @@
       "size": 463
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "sha256": "0b372f14b37cdcc142c2a8126f992b771101cd05761889ca5f24a58fd3190f99",
+      "sha256": "be3e8d2e014484afdcfdb2ddf5c5fdd78cc19902f2c846b1e464102ae7043c94",
       "size": 20298
     },
     "cf_workflows/workflows/dk-pr-fix/fixtures/smoke.yaml": {
@@ -726,8 +726,8 @@
       "size": 8001
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_alternatives.py": {
-      "sha256": "f2538cef56cce4f7e8307724ed4d2cbb8b4ae934038ce4e85b08ded9f1fc5a35",
-      "size": 58080
+      "sha256": "16ff13fd5db93cefa3fca7159f6b69d93b04b3b182ef9bdc7a2b6985577fc84f",
+      "size": 58243
     },
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/prfix/issue_deadline.py": {
       "sha256": "a00946475870a28c61df3c6f59988a2391103eb1abfd05916a5d80841df80d9d",
