@@ -43,7 +43,7 @@
     "cf_workflows/installed_semantics.py": "7910a767f4fd5722dae4a1a9cb0ad93fb94a6f105cb8df166e1e5017680afaa4",
     "cf_workflows/recovery.py": "286a7d610f33d414feb034b86da78638443bfd88d947685272d1aefa58fa0174",
     "cf_workflows/runtime_package.py": "7b4ae7b4abc25f6aa69c0a20815de1f48fa0f9ae722b01488079b40c650d6a45",
-    "cf_workflows/workflows/dk-pr-fix/closure.json": "1e0574e3a957a54539f483e1864c16e681de1f41819fec9032e9b24111dfe019",
+    "cf_workflows/workflows/dk-pr-fix/closure.json": "982afc37cee4bcea99cb3af22dbc4aae1137d002d32992b5af16132c7dcdf16b",
     "cf_workflows/writes.py": "ede3aafaf7d9b7715e0ddeb839f0a42a1eb612f2eaee56fdca7c8b4d4f7c952a",
     "tests/integration/test_installed_configuration_engine_runtime.py": "071c4927b555a21e3772555cee95b8b5feb17e7b2c422694565b4e2cc02a7bef",
     "tests/integration/test_installed_dispatch_engine_runtime.py": "4e98e66f01183470a02aafec32c5f511660877b0d06958b2150d91cc164c619d",

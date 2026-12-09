@@ -105,6 +105,34 @@ class CurrentSelectedContinuation(unittest.TestCase):
                 return value
             with self.subTest(injury=injury),patch.object(self,'evidence',new=evidence),self.assertRaises(self.f.a.rc.RuntimeUnavailable):self.observe()
 
+    def test_later_frame_budget_never_exceeds_last_committed_round(self):
+        """Frame validation only; SQL receipt joins are exercised separately."""
+        self.setup();rc=self.f.a.rc;original=rc.strict_json(self.prior.facts_json)
+        for number in (2,3):
+            facts=copy.deepcopy(original);facts['inputs']['round']=number
+            value=self._evidence(facts);base=value['continuation']
+            base['parent']['iteration']=number
+            for sequence in range(2,number+1):
+                message=copy.deepcopy(base['original']);message.update(sequence=sequence,
+                    invocation_id='committed-round-'+str(sequence-1))
+                base['messages'].append(message)
+                facts['history'].append({'record':{'inputs':{'round':sequence-1},'native':{
+                    'continuation':{'latest':copy.deepcopy(message),'worker':{'remaining_turns':8-sequence}}}}})
+            base['latest']=copy.deepcopy(base['messages'][-1])
+            base['usage'].update(invocations=number,incomplete_invocations=number)
+            remaining=facts['history'][-1]['record']['native']['continuation']['worker']['remaining_turns']
+            for current in (remaining,remaining-1):
+                base['worker']['remaining_turns']=current
+                self.module._validate_frame(value,self.prior.context,facts,False)
+            base['worker']['remaining_turns']=remaining+1
+            with self.subTest(round=number),self.assertRaises(rc.RuntimeUnavailable):
+                self.module._validate_frame(value,self.prior.context,facts,False)
+            facts['history'][-1]['record']['native']['continuation']['worker']['remaining_turns']=0
+            for current in (0,1):
+                base['worker']['remaining_turns']=current
+                with self.subTest(round=number,remaining=current),self.assertRaises(rc.RuntimeUnavailable):
+                    self.module._validate_frame(value,self.prior.context,facts,False)
+
     def test_final_source_callback_cannot_lend_deleted_original_report_sql(self):
         self.setup();injured=[]
         def rpc(d,q,e):

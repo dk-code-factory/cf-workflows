@@ -142,11 +142,14 @@ def _validate_frame(value,context,facts,accepted):
         native=prior['record']['native']
         actual=native['dependency'] if prior['record']['inputs']['round']==0 else native['continuation']['latest']
         rc._require(all(row[k]==actual[k]for k in ('invocation_id','structured_sha256','operation_digest','dispatch_input_digest')))
+    latest=facts['history'][-1]['record'];prior=latest['native']
+    remaining=prior['dependency']['worker'] if latest['inputs']['round']==0 else prior['continuation']['worker']
     worker=base['worker'];rc._keys(worker,('task_turns','remaining_turns','status'))
     rc._integer(worker['task_turns'],1);rc._integer(worker['remaining_turns'],0 if accepted else 1)
     rc._require(worker['status']in (('idle','closed')if accepted else ('idle',)) and worker['task_turns']==dependency['delivery']['turns'] and
         worker['remaining_turns']<=worker['task_turns'] and
-        worker['remaining_turns']<=dependency['worker']['remaining_turns'])
+        worker['remaining_turns']<=dependency['worker']['remaining_turns'] and
+        worker['remaining_turns']<=remaining['remaining_turns'])
     rc._keys(base['uncertainty'],('active','uncertain','failure_class'))
     rc._require(base['uncertainty']['active']is False and base['uncertainty']['uncertain']is False and
         base['uncertainty']['failure_class']=='')

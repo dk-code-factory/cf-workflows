@@ -74,11 +74,17 @@ class CurrentChecklistSource(unittest.TestCase):
         self.assertEqual(self.c.rows('claims'),[]);self.assertEqual(self.c.rows('operations'),[])
 
     def test_original_expiry_and_native_accept_port_refuse_before_source_read(self):
-        self.setup();self.c.clock.now=self.port._caller_end_ns/1_000_000_000+1
+        self.setup();now=self.c.clock.now
+        self.c.clock.now=self.port._caller_end_ns/1_000_000_000+1
         with self.assertRaises(self.c.rc.RuntimeUnavailable):self.read()
         self.assertEqual(self.calls,[])
-        other=importlib.import_module(self.c.module.__package__+'.native_accept_source')
-        value=copy.deepcopy(self.envelope);value['context'].update(job_id='accept',step_id='accepted')
+        self.c.clock.now=now
+        value=copy.deepcopy(self.envelope)
+        self.module.native.CheckPreparePort.from_original_envelope(value)
+        value['context'].update(job_id='accept',step_id='accepted')
+        value['caller_deadline']['scope']['context']={k:v for k,v in value['context'].items()
+            if k not in ('execution_fingerprint','credential_refs')}
+        self.assertEqual(self.c.rc._caller_deadline_end(value,required=True),self.port._caller_end_ns)
         with self.assertRaises(self.c.rc.RuntimeUnavailable):self.module.native.CheckPreparePort.from_original_envelope(value)
         with self.assertRaises(self.c.rc.RuntimeUnavailable):self.module.CurrentSelectedCheckPrepareContext(
             {},{},{},{},{},{},self.port,self.c.f.actions,0)
