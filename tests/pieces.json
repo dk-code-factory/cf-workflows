@@ -15485,6 +15485,96 @@
       ],
       "timeout_seconds": 30,
       "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-1",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_rollback_only_real_writer_acquires_between_a_and_b_and_original_fence_rejects"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-2",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_committed_writer_during_opening_read_invalidates_before_any_unlink"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-3",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_named_db_replacement_refuses_before_any_unlink"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-4",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_same_connection_write_during_opening_read_also_invalidates"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-5",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_commit_between_unlocked_revision_and_begin_is_rechecked_inside_b"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-6",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_connection_retarget_during_opening_read_refuses_before_effects"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-7",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_owner_retarget_after_opening_read_refuses_under_original_b"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-8",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_before_unlink_failed_fresh_rpc_preserves_original_files_and_unknown_pair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-9",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_before_rmdir_failed_fresh_rpc_preserves_partial_unlink_and_unknown_pair"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "issue-disposition-opening-10",
+      "tier": "unit",
+      "selectors": [
+        "test_issue_disposition_opening.OpeningAudit.test_after_rmdir_failed_final_rpc_rolls_back_complete_pair_without_recreating_key"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }
