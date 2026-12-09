@@ -53,7 +53,7 @@
       }
     },
     "cf_workflows/workflows/dk-pr-fix/closure.json": {
-      "current_sha256": "1f13f2e8a6b766a567be2c987287778506d4510779fb233fae68c42df6deda4a",
+      "current_sha256": "a6908b6130f4e8e32961696baffd77c1201d3c8add92565a6b16b02486dd16aa",
       "current_bytes": 21165,
       "targets": {
         "aggregate": {
