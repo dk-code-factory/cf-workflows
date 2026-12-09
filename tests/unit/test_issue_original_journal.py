@@ -1,3 +1,4 @@
+from tests.issue_historical_source import reply_helpers
 """Private O1 journal protocol, real filesystem and canonical prepare; SCRIPTED engine ports.
 
 No public ISSUE root, accepted row, native run or real package admission is created.
@@ -172,7 +173,60 @@ class ReplyContractSource(unittest.TestCase):
         self.assertEqual({k:v for k,v in current.items() if k != 'implementation'},
                          {k:v for k,v in contract.items() if k != 'implementation'})
         self.assertEqual((fixture / 'contract.json').read_bytes(), contract_bytes)
+        # This immutable contract describes the authentic f327 helper bundle.
+        # Reconstruct those exact bytes; current shipped helpers are not relabeled.
+        with reply_helpers() as historical:
+            from tests.issue_historical_source import reply_helper_manifest
+            self.assertEqual(_helper_manifest(historical), reply_helper_manifest()['files'])
+            self.assertEqual(len(_helper_manifest(historical)), 82)
+            self.assertEqual(contract['implementation'], digest(_helper_manifest(historical)))
+        import tempfile
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            changed = root / 'workflows/helpers/action.py'
+            changed.parent.mkdir(parents=True)
+            changed.write_bytes((package.ROOT / 'workflows/helpers/action.py').read_bytes() + b'# foreign\n')
+            with patch.object(package, 'ROOT', root), \
+                    self.assertRaisesRegex(ValueError, '^whole current Reply helper source differs$'), reply_helpers():
+                self.fail('foreign current helper cannot become historical evidence')
         self.assertEqual(manifest['files']['contract.json'], hashlib.sha256(contract_bytes).hexdigest())
+
+
+    def test_reply_archive_requires_no_git_objects_or_network(self):
+        from tests.issue_historical_source import reply_helper_manifest
+        with patch('subprocess.Popen', side_effect=AssertionError('subprocess unavailable')), \
+                patch('socket.socket', side_effect=AssertionError('network unavailable')), \
+                patch('socket.create_connection', side_effect=AssertionError('network unavailable')):
+            with reply_helpers() as historical:
+                observed = {str(path.relative_to(historical)): hashlib.sha256(path.read_bytes()).hexdigest()
+                            for path in historical.rglob('*') if path.is_file()}
+                self.assertEqual(observed, reply_helper_manifest()['files'])
+                self.assertEqual(len(observed), 82)
+
+
+    def test_each_current_source_join_refuses_foreign_source_and_target(self):
+        import json
+        from tests import issue_historical_source as historical
+        witness = historical.reply_helper_manifest()
+        path = Path(historical.__file__).parent / 'fixtures/issue_alternatives/historical_source_join.json'
+        joins = json.loads(path.read_bytes())['files']
+        self.assertTrue(joins)
+        for name, row in joins.items():
+            expected = witness['changed_files'].get(name, {}).get('current_sha256', witness['files'][name])
+            current = (package.ROOT / 'workflows/helpers' / name).read_bytes()
+            with self.subTest(source=name):
+                joined = historical._joined_source(name, current, expected, 'foreign source or target')
+                self.assertEqual(hashlib.sha256(joined).hexdigest(), expected)
+                for source, target in ((current + b'# foreign\n', expected), (current, 'f' * 64)):
+                    with self.assertRaisesRegex(ValueError, '^foreign source or target$'):
+                        historical._joined_source(name, source, target, 'foreign source or target')
+                with self.assertRaisesRegex(ValueError, '^foreign source or target$'):
+                    historical._joined_source('foreign/' + name, current, expected, 'foreign source or target')
+        name, row = next(iter(joins.items()))
+        current = (package.ROOT / 'workflows/helpers' / name).read_bytes()
+        with patch.object(historical, '_JOIN_SHA256', '0' * 64), \
+                self.assertRaisesRegex(ValueError, '^historical Issue source join differs$'):
+            historical._joined_source(name, current, row['target_sha256'], 'foreign source or target')
 
 
 class OriginalJournal(JournalFixture):
