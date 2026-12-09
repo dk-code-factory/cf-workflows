@@ -1,5 +1,6 @@
 """Public repository execution decisions use literal caller and output records."""
 import copy
+from pathlib import Path
 import os
 import sys
 import time
@@ -53,6 +54,62 @@ class RepositoryPublicExecutionRules(unittest.TestCase):
                     with self.subTest(injury=injury, operation=operation), self.assertRaises(admission.AdmissionError) as caught:
                         operation()
                     self.assertTrue(caught.exception.path.startswith('caller_deadline'))
+
+    def test_both_reader_families_refuse_expired_authority_before_capture_or_child(self):
+        from cf_workflows import installed_repository_issue as issue
+        for kind in ('draft', 'issue'):
+            value = proof()
+            if kind == 'issue':
+                value.update(kind='repository-issue-public-proof-v1', publications=[])
+            port = transport()
+            port._caller_deadline['end_ns'] = 1
+            with patch.object(installed_drafting, '_reader_process', side_effect=AssertionError('child start')), \
+                 patch.object(issue, '_reader_process', side_effect=AssertionError('issue child start')):
+                with self.subTest(kind=kind), self.assertRaises(admission.AdmissionError) as caught:
+                    (installed_drafting.current_draft if kind == 'draft' else issue.current_issue)(port, value)
+                self.assertEqual(caught.exception.path, 'caller_deadline')
+
+    def test_common_reader_bounds_envelopes_environment_and_final_source_checks(self):
+        from cf_workflows import dk_pr_fix, derived_package
+        for family in ('drafting', 'issue'):
+            port = Mock()
+            port.caller_end_ns.return_value = 123456789
+            root, workspace = Path('/unit/install'), Path('/unit/workspace')
+            helper = 'repository_' + family + '_read.py'
+            reader = object.__new__(installed_drafting._CapturedReader)
+            reader.transport, reader.root, reader.workspace = port, root, workspace
+            reader.workflow = {'intent': {'inputs': {'request': 'requests/' + 'a' * 64 + '.json'}}}
+            reader.before = ({'workflows/helpers/' + helper: (0o644, b'fixed')}, set())
+            reader.identity, reader.config = {'original': True}, b'config'
+            kind = 'repository-' + family + '-reader-v1'
+            process = Mock(return_value=admission.canonical({'version': 1, 'kind': kind,
+                'result': {'SCRIPTED': True}, 'landlock_abi': 3}))
+            with patch.object(dk_pr_fix, 'state_namespace', return_value=Path('/unit/state')), \
+                 patch.dict('os.environ', {'PYTHONPATH': '/foreign', 'GH_TOKEN': 'secret'}, clear=True):
+                self.assertEqual(reader.read(helper, kind, proof(), 'github.com/owner/repo', process=process),
+                                 {'SCRIPTED': True})
+                argv, payload = process.call_args.args
+                options = process.call_args.kwargs
+                self.assertEqual(argv[-1], str(root / 'workflows/helpers' / helper))
+                self.assertEqual(admission.load_json(payload), {'version': 1, 'kind': kind,
+                    'request': reader.workflow['intent']['inputs']['request'], 'proof': proof()})
+                self.assertEqual(options['end_ns'], 123456789)
+                self.assertNotIn('PYTHONPATH', options['environment'])
+                self.assertNotIn('GH_TOKEN', options['environment'])
+                process.reset_mock()
+                reader.workflow['intent']['inputs']['request'] = 'x' * (1 << 20)
+                with self.assertRaisesRegex(admission.AdmissionError, 'reader input exceeds bound'):
+                    reader.read(helper, kind, proof(), 'github.com/owner/repo', process=process)
+                process.assert_not_called()
+            port.engine.package_identity.return_value = reader.identity
+            with patch.object(derived_package, '_files', return_value=reader.before), \
+                 patch.object(admission, 'read_file', return_value=reader.config):
+                reader.finish()
+            with patch.object(derived_package, '_files', return_value=({}, set())), \
+                 patch.object(admission, 'read_file', return_value=reader.config):
+                with self.subTest(family=family), self.assertRaisesRegex(admission.AdmissionError,
+                        'captured original source changed during read'):
+                    reader.finish()
 
     def test_repository_outputs_reject_readiness_types_and_incomplete_proofs_before_reader(self):
         port = transport()

@@ -1,6 +1,5 @@
 """Provider-bound repository issue transport and captured read-only result."""
 import copy
-import hashlib
 from pathlib import Path
 
 from . import admission, dk_pr_fix, drafting, repository_issue_inputs as inputs, semantic
@@ -134,64 +133,18 @@ def installed(*, request, configuration, deployment, repository, transport, invo
 
 
 def current_issue(transport, proof):
-    """Read only the original captured helper and existing canonical state."""
-    import os
-    from pathlib import Path
-    import sys
-    from . import derived_package, dk_pr_fix
-
+    """Read only the original issue proof through the common captured boundary."""
+    from .installed_drafting import _CapturedReader
     proof = inputs.proof(proof)
-    transport.caller_end_ns()  # Missing/expired/foreign authority precedes I/O.
-    scope = transport.context['scope']
-    workspace = Path(scope['workspace'])
-    admission.require(workspace == Path(transport.roots['repository']).resolve(strict=True),
-                      'repository_drafting', 'reader workspace differs from captured scope')
-    workflow = transport._repository_workflow
-    root = Path(workflow['intent']['derived_root'])
-    identity = transport.engine.package_identity(root=str(root))
-    admission.require(identity == transport.identity, 'repository_drafting', 'captured original package changed')
-    dk_pr_fix.verify_installation(root)
-    reservation = derived_package.read(transport.retained_root / 'workflows' / (transport.request_key + '.json'))
-    from . import installed_workflow_state
-    installed_workflow_state.validate(reservation, transport.retained_root, scope)
-    config = admission.read_file(workspace, 'agents.yml', 'engine_configuration')
-    admission.require(reservation['workflow'] == workflow and
-        hashlib.sha256(config).hexdigest() ==
-            reservation['binding']['pure']['config_sha256'],
-        'repository_drafting', 'original current engine configuration differs')
-    before = derived_package._files(root)
-    helper = root / 'workflows/helpers/repository_issue_read.py'
-    admission.require('workflows/helpers/repository_issue_read.py' in before[0],
-                      'repository_drafting', 'captured original reader is missing')
-    request = workflow['intent']['inputs']['request']
+    reader = _CapturedReader(transport)
     target = inputs.staged_request(transport.context['request']['inputs']['request'])
-    expected_target = {'version':1, 'kind':'repository_issue', 'entry':transport.contract.entry,
-        'repository':target['repository'], 'request':target, 'request_digest':admission.digest(target)}
+    expected_target = {'version': 1, 'kind': 'repository_issue', 'entry': transport.contract.entry,
+        'repository': target['repository'], 'request': target, 'request_digest': admission.digest(target)}
     admission.require(proof['target_digest'] == admission.digest(expected_target),
-                      'repository_drafting', 'original draft proof belongs to another entry or request')
-    namespace = dk_pr_fix.state_namespace(dk_pr_fix.state_home(), workspace,
-                                         repository=target['repository'])
-    admission.require(all(dk_pr_fix._disjoint(namespace, p) for p in (workspace, root)),
-                      'repository_drafting', 'reader state overlaps captured source')
-    environment = {'PATH': os.defpath, 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
-        'PYTHONDONTWRITEBYTECODE': '1', 'CF_WORKFLOWS_STATE': str(namespace),
-        'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'}
-    # Preserve only the original local guidance/config locations, no Python or
-    # loader overrides and no provider/credential environment.
-    for key in ('HOME', 'XDG_CONFIG_HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'):
-        if key in os.environ:
-            environment[key] = os.environ[key]
-    payload = admission.canonical({'version':1, 'kind':'repository-issue-reader-v1',
-                                   'request':request, 'proof':proof})
-    admission.require(len(payload) <= 1 << 20, 'repository_drafting', 'reader input exceeds bound')
-    raw = _reader_process([sys.executable, '-B', str(helper)], payload,
-        workspace=str(workspace), environment=environment, end_ns=transport.caller_end_ns())
-    value = admission.load_json(raw)
-    admission.fields(value, 'repository_drafting.reader', ('version','kind','result','landlock_abi'))
-    admission.require(type(value['version']) is int and value['version'] == 1 and
-        value['kind'] == 'repository-issue-reader-v1' and type(value['landlock_abi']) is int and
-        value['landlock_abi'] >= 3, 'repository_drafting.reader', 'original kernel reader evidence differs')
-    result = admission.fields(value['result'], 'repository_drafting.result',
+        'repository_drafting', 'original draft proof belongs to another entry or request')
+    observed = reader.read('repository_issue_read.py', 'repository-issue-reader-v1', proof,
+        target['repository'], process=_reader_process)
+    result = admission.fields(observed, 'repository_drafting.result',
         ('complete','ready','clean_review','provisional','local_draft','repository','logical_run','plan','reports','proof','publications','remote_observation'))
     admission.require(all(type(result[k]) is bool and result[k] is expected for k, expected in
         (('complete',True),('ready',False),('clean_review',False),('provisional',False))) and
@@ -201,10 +154,5 @@ def current_issue(transport, proof):
         result['plan'] == proof['plan'] and result['reports'] == proof['reports'] and
         isinstance(result['local_draft'], dict), 'repository_drafting.result', 'original current draft association differs')
     _publications(result, proof)
-    admission.require(derived_package._files(root) == before and
-        admission.read_file(workspace, 'agents.yml', 'engine_configuration') == config and
-        transport.engine.package_identity(root=str(root)) == identity,
-        'repository_drafting', 'captured original source changed during read')
-    transport.caller_end_ns()
+    reader.finish()
     return result
-

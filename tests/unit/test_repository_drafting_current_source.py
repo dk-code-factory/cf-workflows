@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -150,8 +151,15 @@ class CurrentRepositorySource(unittest.TestCase):
                 destination.write_bytes((binding.ROOT / name).read_bytes())
             with patch.object(inherited, 'ROOT', root), patch.object(inherited, 'FIXTURE', fixture):
                 with self.assertRaisesRegex(ValueError,
-                        r'^repository commit consumed source differs: cf_workflows/installed_workflows\.py$'):
+                        r'^repository commit consumed source differs: cf_workflows/installed_drafting\.py$'):
                     inherited.closed_inputs({})
+                # The shared reader boundary changes current code only. Retain
+                # the exact published pre-facade document for this old refusal.
+                name = 'cf_workflows/installed_drafting.py'
+                original = subprocess.check_output(['git', '-C', str(binding.ROOT), 'show',
+                    'fc281ff98745227e8c607f7affb3b39329f9223e:' + name])
+                self.assertEqual(hashlib.sha256(original).hexdigest(), historical['sources'][name])
+                (root / name).write_bytes(original)
                 for name in historical['sources']:
                     if name in CURRENT:
                         destination = root / name

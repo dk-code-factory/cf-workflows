@@ -154,8 +154,8 @@
       "size": 7481
     },
     "cf_workflows/installed_drafting.py": {
-      "sha256": "0d8af4d59a4f0d3abb5dd77c994223e5a448b0ca93c90ab92ee070ba5a9fa8b5",
-      "size": 10863
+      "sha256": "fad68a3c355019394579420177a1819ddb3edb4094c801cdb27f958ea7092ec8",
+      "size": 12269
     },
     "cf_workflows/installed_flakes.py": {
       "sha256": "bc474e17616b38c426e10e0251fa6ab372f0d1ac73228705d6b703b486cf5897",
@@ -190,8 +190,8 @@
       "size": 24696
     },
     "cf_workflows/installed_repository_issue.py": {
-      "sha256": "c5718943c283d1c8f7064c5362f0797c13c602319150c24836d9d472003005fb",
-      "size": 14759
+      "sha256": "8dad750f20cbf65f46a0c0c5b488bb19ba4ef95d482b047def0ace2f00bf425b",
+      "size": 11264
     },
     "cf_workflows/installed_review.py": {
       "sha256": "5c3a145c5038c0e8a387f67870275e057a4272c73dc4e1d822e41938c5ef0b20",
@@ -1198,7 +1198,7 @@
       "size": 2265
     },
     "tests/fixtures/repository_commit/manifest.json": {
-      "sha256": "80504a21c93132b70101896befeb5536c71e04b68ff7aeafbe9b7cc14479eb6f",
+      "sha256": "291f3bebdf33576fbf83fcacbaee58ac1e748e0a950711678c1cf1eae3de44af",
       "size": 4892
     },
     "tests/fixtures/repository_commit/reports.py": {
@@ -1250,7 +1250,7 @@
       "size": 3040
     },
     "tests/fixtures/repository_git_current/manifest.json": {
-      "sha256": "fd59d8844bc3a80b9558e82f4d1cc6505e6dbbab48161852a18a8fe9915668e3",
+      "sha256": "1957d701b2b0e6e7dd872e2a505224e66bcb70224001533ae46e9dcc32607365",
       "size": 5997
     },
     "tests/fixtures/repository_git_deadline/__init__.py": {
