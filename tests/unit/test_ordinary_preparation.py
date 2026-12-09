@@ -13,6 +13,21 @@ from test_dk_pr_fix_runtime import git
 from cf_workflows import dk_pr_fix
 
 
+class ScriptedPreparationClock:
+    """Keep composition checks independent of real filesystem scheduling."""
+    def __init__(self):
+        self.now_ns = time.monotonic_ns()
+
+    def monotonic(self):
+        return self.now_ns / 1_000_000_000
+
+    def monotonic_ns(self):
+        return self.now_ns
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
 class OrdinaryPreparation(unittest.TestCase):
     def setUp(self):
         f=capsule_fixture.OrdinaryInputCapsule('runTest');f.setUp();self.addCleanup(f.doCleanups)
@@ -47,6 +62,14 @@ class OrdinaryPreparation(unittest.TestCase):
         transport=patch.object(self.provider,'request',side_effect=request)
         transport.start();self.addCleanup(transport.stop)
         self.calls=[]
+        # RPC/owner observations are scripted in this fixture. Share one paired
+        # clock across their original deadline readers, Git reads and SQLite
+        # guards. Real command/SQL deadline tests construct their own fixtures.
+        self.clock = ScriptedPreparationClock()
+        for module in (self.rc, self.module.capture, self.core,
+                       importlib.import_module(self.module.__package__ + '.issue_deadline'),
+                       capsule_fixture.control_fixture):
+            self.enterContext(patch.object(module, 'time', self.clock))
 
     def evidence(self,query):
         component=query['component'];inputs=component['inputs']
