@@ -1,4 +1,4 @@
-"""Real preparation.handle command bounds; authenticated reads are scripted."""
+"""Scripted preparation setup; real command clipping and cleanup bounds."""
 import copy
 import importlib
 import json
@@ -10,6 +10,25 @@ import unittest
 from unittest.mock import patch
 
 import test_ordinary_input_capsule as capsule_fixture
+
+
+class PreparationCommandClock:
+    """Hold scripted setup steady, then advance with real command elapsed time."""
+    def __init__(self):
+        self.origin_ns=time.monotonic_ns()
+        self.armed_ns=None
+
+    def arm(self):
+        if self.armed_ns is None:self.armed_ns=time.monotonic_ns()
+
+    def monotonic_ns(self):
+        return self.origin_ns+(0 if self.armed_ns is None else time.monotonic_ns()-self.armed_ns)
+
+    def monotonic(self):
+        return self.monotonic_ns()/1_000_000_000
+
+    def __getattr__(self,name):
+        return getattr(time,name)
 
 
 class OrdinaryPreparationDeadline(unittest.TestCase):
@@ -43,13 +62,17 @@ class OrdinaryPreparationDeadline(unittest.TestCase):
             return self.preparation.handle('prepare',self.request,self.f.repo,provider,engine_envelope={})
 
     def test_actual_prepare_handle_clips_slow_command_and_retains_no_result(self):
-        # Reserve startup time for real Git/Python processes on a busy runner.
-        # The caller end is fixed before preparation and is never renewed.
-        # Stay below the inspector's separate two-second ceiling so the
-        # supplied caller end remains the deadline being tested.
+        # Authenticated observations are scripted. Hold their setup clock steady
+        # through the real compiler, then time the slow command from its arm. The
+        # original caller end is fixed before handle() and is never renewed;
+        # its 1.8s remains below the inspector's separate two-second ceiling.
         caller_ns=1_800_000_000;overall_seconds=2.8
-        began=time.monotonic()
-        port=self.f.port();port._caller_end_ns=time.monotonic_ns()+caller_ns
+        clock=PreparationCommandClock()
+        port=self.f.port();port._caller_end_ns=clock.monotonic_ns()+caller_ns
+        fixed_end=port._caller_end_ns
+        issue_deadline=importlib.import_module(self.f.module.__package__+'.issue_deadline')
+        for module in (self.f.rc,self.capture,self.core,issue_deadline):
+            self.enterContext(patch.object(module,'time',clock))
         child_record=self.f.base/'actual-prepare-child.json';late=self.f.base/'late-command-effect'
         child_code=('import json,os,subprocess,sys,time;from pathlib import Path;'
             'child=subprocess.Popen([sys.executable,"-c",'+repr('import time;from pathlib import Path;time.sleep(10);Path('+repr(str(late))+').touch()')+']);'
@@ -63,13 +86,17 @@ class OrdinaryPreparationDeadline(unittest.TestCase):
             if argv[0]==sys.executable:children.append(child)
             return child
         def remote(*args,**kwargs):
+            clock.arm()
             return self.capture.run(self.f.repo,[sys.executable,'-c',child_code,str(child_record)],
                                     timeout=60,export_deadline=True)
         with patch.object(provider,'request',side_effect=remote), \
                 patch.object(self.capture.subprocess,'Popen',side_effect=start):
             with self.assertRaisesRegex(TimeoutError,'command deadline exceeded'):
                 self.invoke(port,provider)
-        self.assertGreaterEqual(time.monotonic_ns(),port._caller_end_ns)
+        self.assertIsNotNone(clock.armed_ns)
+        began=clock.armed_ns/1_000_000_000
+        self.assertEqual(port._caller_end_ns,fixed_end)
+        self.assertGreaterEqual(clock.monotonic_ns(),fixed_end)
         self.assertLess(time.monotonic()-began,overall_seconds)
         data=json.loads(child_record.read_bytes())
         self.assertLessEqual(int(data['end']),port._caller_end_ns)
