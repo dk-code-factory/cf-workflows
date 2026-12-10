@@ -17500,6 +17500,150 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "current-ci-5522-image-source-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_image.CurrentImageContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-5522-engine-artifact-binding",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentEngineArtifact"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-ci-5522-caller-deadline-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_image.CurrentCallerDeadlineContract"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "current-ci-5522-original-work-carrier-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_image.CurrentCIOriginalWorkCarrier"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "current-ci-5522-ingress-capacity-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_ingress_capacity.CurrentCIIngressCapacity"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "current-ci-5522-pending-artifact-source-hold",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_image.PendingCurrentArtifacts"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 10
+    },
+    {
+      "id": "current-ci-5522-pending-source-1",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_pending_source.PendingCurrentSource.test_missing_actual_tuple_refuses_constructor_before_parent_or_image"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-pending-source-2",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_pending_source.PendingCurrentSource.test_actual_constructor_contract_chain_matches_current_product_before_engine"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-pending-source-3",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_pending_source.PendingCurrentSource.test_private_hold_173_is_exact_single_literal_derivative_and_real_version_wire"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-pending-source-4",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_pending_source.PendingCurrentSource.test_private_hold_changed_original_or_derived_bytes_refuse"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-private173-materials-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_materials.CurrentCIMaterialRuntime"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-image-content",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentImageContent"
+      ],
+      "tier": "component",
+      "timeout_seconds": 30
+    },
+    {
+      "id": "current-public-ci-5522-claude-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentPublicCIRuntime.test_claude_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-5522-codex-configured-exception",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentPublicCIRuntime.test_codex_configured_exception_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-5522-codex-five-cycle-failure",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentPublicCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-public-ci-5522-codex-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_image_runtime.CurrentPublicCIRuntime.test_codex_exact_head_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
     }
   ]
 }

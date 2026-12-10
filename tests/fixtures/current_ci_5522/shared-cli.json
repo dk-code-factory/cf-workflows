@@ -1,0 +1,31 @@
+{
+  "cli_sha256": "7bd3ccaabbdc6dbdcc6c96075128cb7334e4df9bc3b91b03ff0f958fe69286c0",
+  "commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+  "kind": "current-ci-shared-cli-v1",
+  "orchestration_sha256": "6586973f8f3617c75e69e70ac6c6dc48b7c1dd8df7ca4e4c2ea0781f9e19bcf5",
+  "receipt": {
+    "archive_verified_before_after": true,
+    "binary_sha256": "7bd3ccaabbdc6dbdcc6c96075128cb7334e4df9bc3b91b03ff0f958fe69286c0",
+    "commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+    "compiler": {
+      "settings": {
+        "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+        "GOVERSION": "go1.27.3"
+      },
+      "tools": {
+        "compile": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283",
+        "go": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b",
+        "link": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+      }
+    },
+    "environment_sha256": "bfac7dd87a141afe1c3b34b60bcc9c6d1cf74c1384965c4b981bb55367e48225",
+    "flags": "-X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Commit=5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81 -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Dirty=false -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.SourceFingerprint=a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355",
+    "producer_commit": "80eb6e6530f550179b0b4aa34b70f2ef423b7856",
+    "producer_sha256": "2e9516d8c3dcc93fc03e9f291f8062ceb0107aa35ee7183d03e5d8de49b177dc",
+    "source_fingerprint": "a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355"
+  },
+  "receipt_sha256": "5fecaba9c887e5d4c8cceb4b92d9ee864eceb025cc364f3ffeaa5805154973cb",
+  "source_fingerprint": "a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355",
+  "tuple_sha256": "5600adcdbb4bf8f4ace04553afa5fdc454ca5bc70ca64a1bb3fabe1a3867e513",
+  "version": 1
+}
