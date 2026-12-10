@@ -4,8 +4,8 @@
   "owner": "selected",
   "files": {
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
-      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
-      "current_size": 33327,
+      "current_sha256": "d372167c83c1d1f851b751658fd9bb4378e59b0da4318629610c403750f9b17b",
+      "current_size": 33391,
       "target_sha256": "c630f69a377e497c83634098a062cb6dda6e670c4b45030b063f8ca58b542bc5",
       "target_size": 32038,
       "target_commit": "4b882a6156ef469631aad66845d2808d4bd69576",
@@ -41,38 +41,38 @@
           "original": "        from prfix.repository_drafting import checkpoint as current_checkpoint\n        return {\"valid\": bool(current_checkpoint(operation, root, ledger, plan, {**inputs, \"_operation\": ident}, checkpoint[\"output\"]))}\n"
         },
         {
-          "start": 389,
-          "stop": 394,
-          "current": "    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
-          "original": ""
+          "start": 388,
+          "stop": 395,
+          "current": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization',\n                        'issue_alternatives_dispose_finalized'}\n    payload = inputs.get('payload') if operation == 'invoke' and isinstance(inputs, dict) else inputs\n    if (not issue and 'caller_deadline' in request and isinstance(payload, dict)\n            and isinstance(payload.get('plan'), str)):\n        plan = app.load_plan(Path(root or Path.cwd()).resolve(strict=True), payload['plan'])\n        issue = plan.get('target', {}).get('kind') == 'repository_issue'\n",
+          "original": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n"
         },
         {
-          "start": 424,
-          "stop": 427,
+          "start": 425,
+          "stop": 428,
           "current": "        repository = app._repository_target(plan)\n        repository.guard(plan, operation, inputs)\n        repository.verify_binding(root, plan, inputs[\"plan\"])\n",
           "original": "        from prfix.repository_drafting import guard, verify_binding\n        guard(plan, operation, inputs)\n        verify_binding(root, plan, inputs[\"plan\"])\n"
         },
         {
-          "start": 431,
-          "stop": 432,
+          "start": 432,
+          "stop": 433,
           "current": "    if local and plan[\"target\"][\"kind\"] == \"repository_drafting\":\n",
           "original": "    if local:\n"
         },
         {
-          "start": 434,
-          "stop": 435,
+          "start": 435,
+          "stop": 436,
           "current": "        provider = provider or (GitHub(root, host=plan[\"repository\"][\"host\"]) if local else GitHub(root))\n",
           "original": "        provider = provider or GitHub(root)\n"
         },
         {
-          "start": 449,
-          "stop": 450,
+          "start": 450,
+          "stop": 451,
           "current": "            if repository._owner(ledger, plan, inputs[\"plan\"])[1] is None:\n",
           "original": "            from prfix.repository_drafting import _owner\n            if _owner(ledger, plan, inputs[\"plan\"])[1] is None:\n"
         },
         {
-          "start": 481,
-          "stop": 482,
+          "start": 482,
+          "stop": 483,
           "current": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation,saved=saved):\n",
           "original": "            if operation in ('claim','native_accept') and selected.owns(plan,ledger,inputs,operation):\n"
         }
@@ -102,15 +102,21 @@
   },
   "pre_activation": {
     "cf_workflows/workflows/dk-pr-fix/workflows/helpers/action.py": {
-      "current_sha256": "5d7e1a965fa6d72232a85feaea6127aba7e98734c054f4160e6528f631fe789f",
-      "current_size": 33327,
+      "current_sha256": "d372167c83c1d1f851b751658fd9bb4378e59b0da4318629610c403750f9b17b",
+      "current_size": 33391,
       "target_sha256": "7886093a7b717b78441fc53eb17053fd2ba3a9a1b9e8972232e3d9bbe4b34745",
       "target_size": 32626,
       "target_commit": "a447ce8b9af437d5ed9083050c97c37239450363",
       "changes": [
         {
-          "start": 473,
-          "stop": 481,
+          "start": 388,
+          "stop": 390,
+          "current": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization',\n                        'issue_alternatives_dispose_finalized'}\n",
+          "original": "                        'issue_alternatives_dispose', 'issue_alternatives_finalize', 'issue_alternatives_commit_finalization'}\n"
+        },
+        {
+          "start": 474,
+          "stop": 482,
           "current": "                checkpoint=__import__(app.__package__+'.selected_checklist_checkpoint',fromlist=['selected_checklist_checkpoint'])\n                source=__import__(app.__package__+'.ordinary_checklist_source',fromlist=['CheckPreparePort'])\n                port=(source.CheckPreparePort.from_original_envelope(engine_envelope)if phase=='execute'else\n                    source.CheckPreparePort.from_recovery_envelope(engine_envelope))\n                outcome=(checkpoint.execute(port,root,provider,ledger,plan,_actions_root=Path(__file__).parent.parent)if phase=='execute'else\n                    checkpoint.recover(port,root,provider,ledger,plan,checkpoint=request.get('checkpoint',{}).get('result',{}),\n                    _actions_root=Path(__file__).parent.parent))\n                return {**response,**outcome}\n",
           "original": "                raise ValueError('current selected continuation remains HOLD pending original continuation proof')\n"
         }

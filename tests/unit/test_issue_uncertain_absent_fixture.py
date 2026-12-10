@@ -1,5 +1,6 @@
-import os
 """Real rollback/restore fixture controls; authenticated engine RPCs are SCRIPTED."""
+from tests.issue_historical_source import authored_two_step
+import os
 import copy
 import importlib.util
 import json
@@ -160,6 +161,7 @@ runtime_controls._rpc = scripted_audit
         self.assertEqual(sum(event['kind']=='prior-audit' for event in events),5)
         self.assertEqual(sum(event['kind']=='after-rmdir' for event in events),1)
 
+    @authored_two_step
     def test_runtime_hold_recipe_geometry_and_original_consumer_bounds_are_closed(self):
         from tests import issue_uncertain_absent_artifacts as artifacts
         with scripted.fixture(artifacts,derivative=True):

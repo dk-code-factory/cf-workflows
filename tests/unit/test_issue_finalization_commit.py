@@ -1,4 +1,5 @@
 """Fixed receipt continuation: real O1/O2/ledgers, SCRIPTED authenticated ports."""
+from tests.issue_historical_source import authored_two_step
 import base64
 import copy
 import hashlib
@@ -58,10 +59,13 @@ class FinalizationCommit(finalization_fixture.IssueFinalization):
         self.assertTrue(self.commit_receipt(closure,'validate_checkpoint',result)['valid'])
         self.assertEqual(self.rows(),committed);self.assertEqual(self.mutations,1);self.preserved()
 
+    @authored_two_step
     def test_exact_projection_source_hashes_and_foreign_source_or_owner_cannot_commit(self):
         raw=(dk_pr_fix.INSTALL/final.handles.ROOT).read_bytes()
         variants=(raw.replace(b'    if: ${{ true }}\n',b'    if: ${{ false }}\n'),raw)
-        self.assertEqual(tuple(hashlib.sha256(value).hexdigest() for value in variants),commit.ROOT_SOURCE_HASHES)
+        self.assertEqual(tuple(hashlib.sha256(value).hexdigest() for value in variants) +
+            ('ecaa12f01ef89006e824ad9b4ad3a56c45a2f229d740797fd7b00412ed761d86',),
+            commit.ROOT_SOURCE_HASHES)
         closure=self.observe()['output'];before=self.rows();original=self.rpc
         def faulty(envelope):
             rpc=original(envelope)

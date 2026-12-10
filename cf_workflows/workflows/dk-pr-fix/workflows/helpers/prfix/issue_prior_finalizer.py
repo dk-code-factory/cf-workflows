@@ -1,8 +1,8 @@
-"""Held read-only association with one earlier original assessment finalizer.
+"""Read-only association with one earlier original assessment finalizer.
 
 The engine authenticates captured source order and the completed earlier action;
 this decoder never presents its historical coordinate as a live capability.
-No public operation or authored disposal node enables this consumer.
+The fixed authored disposal node consumes this proof through its typed operation.
 """
 from dataclasses import dataclass
 

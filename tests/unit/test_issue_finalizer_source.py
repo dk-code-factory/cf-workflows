@@ -1,4 +1,5 @@
 """Exact I3 source/current-vs-historical separation; no engine authority."""
+from tests.issue_historical_source import authored_two_step
 import hashlib
 import importlib.util
 import json
@@ -13,6 +14,7 @@ from tests.test_installed_dispatch_engine_runtime import snapshot
 
 
 class OriginalSource(unittest.TestCase):
+    @authored_two_step
     def test_true_direct_capture_equals_unchanged_historical_recipe_without_mutating_current(self):
         before=snapshot(package.ROOT)
         original=package.ROOT
@@ -37,6 +39,7 @@ class OriginalSource(unittest.TestCase):
             dk_pr_fix.verify_installation(staged)
         self.assertEqual(snapshot(package.ROOT),before)
 
+    @authored_two_step
     def test_unknown_root_refuses_before_copy_and_owned_context_restores_on_failure(self):
         original=package.ROOT
         with self.assertRaisesRegex(RuntimeError,'injury'):
