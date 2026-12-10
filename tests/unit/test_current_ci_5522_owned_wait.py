@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import socket
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -257,6 +258,39 @@ class OwnedWaitSocket(unittest.TestCase):
                     self.assertEqual(Path(record['response_raw_path']).read_bytes(),admission.canonical(probe.response))
                 self.assertEqual(probe._original_wait['deadline'],original_deadline);self.assertEqual(len(self.requests),request_count+1)
                 self.assertTrue(record['watchdog_joined']);self.assertEqual(probe.deadline,end+10)
+
+    def test_early_failure_capture_before_or_after_end_keeps_error_and_handoff(self):
+        for status,raw,cross in ((400,b'{"error":"refused"}',False),(400,b'{"error":"refused"}',True),
+                                 (200,b'{',False),(200,b'{',True)):
+            with self.subTest(status=status,cross=cross):
+                request_count=len(self.requests);start=time.monotonic();end=start+1;clock=[start]
+                probe=Probe(self.root,end);probe.deadline=end+10;immutable=probe.immutable
+                original_deadline=copy.deepcopy(probe._original_wait['deadline']);calls=[]
+                handoff=wait._handoff_expired_wait
+                def capture(name,data):
+                    result=immutable(name,data)
+                    if cross:clock[0]=end+.01
+                    return result
+                def observed(owner,deadline):
+                    calls.append((clock[0],owner,deadline,sys.exception()))
+                    return handoff(owner,deadline)
+                self.serve(raw,status=status)
+                with patch.object(wait,'time',SimpleNamespace(monotonic=lambda:clock[0])), \
+                        patch.object(probe,'immutable',side_effect=capture), \
+                        patch.object(wait,'_handoff_expired_wait',side_effect=observed):
+                    with self.assertRaises(ValueError) as caught:probe.owned_wait()
+                self.thread.join(2)
+                self.assertTrue(any(now<end for now,_,_,_ in calls))
+                self.assertEqual(any(now>=end for now,_,_,_ in calls),cross)
+                self.assertTrue(all(owner is probe and deadline==original_deadline['end_ns']/1_000_000_000
+                                    and error is caught.exception for _,owner,deadline,error in calls))
+                record=probe.receipt['owned_wait_requests'][0]
+                self.assertEqual(record['outcome'],'error');self.assertEqual(record['expired'],cross)
+                self.assertNotIn('status',record);self.assertNotIn('response',record)
+                self.assertEqual(record['error_type'],type(caught.exception).__name__)
+                self.assertEqual(Path(record['response_raw_path']).read_bytes(),raw)
+                self.assertEqual(probe._original_wait['deadline'],original_deadline)
+                self.assertEqual(probe.deadline,end+10);self.assertEqual(len(self.requests),request_count+1)
 
     def test_actual_peer_and_changed_owner_are_rejected(self):
         for injury in ('peer','changed'):

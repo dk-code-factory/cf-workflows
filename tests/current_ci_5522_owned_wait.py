@@ -24,7 +24,7 @@ PATH = '/dispatcher/wait-workflow-status'
 HEADER = 'Agent-Workflow-Original-Caller-Deadline'
 RAW_WAIT_LIMIT = 67108864
 MANIFEST = Path(__file__).parent / 'fixtures/current_ci_5522_owned_wait/manifest.json'
-MANIFEST_SHA256 = 'e87da233d974f2f299b4d30b2e061879d2bc8947372bce96cba4c67592c45f22'
+MANIFEST_SHA256 = '8804a53e2e927e140ce4e1ffd89804a462995a114b588a349d6b74f538730a9b'
 
 
 def source_binding():
@@ -267,10 +267,10 @@ class OwnedWorkflowWait:
                     if record['expired']:_handoff_expired_wait(self,deadline)
                     raise
             record.update(finished_monotonic=time.monotonic(),expired=fired.is_set() or time.monotonic()>=deadline)
-            if record['outcome']=='observed' and (fired.is_set() or time.monotonic()>=deadline):
-                record.update(outcome='error',error_type='TimeoutError',expired=True)
+            if record['expired']:_handoff_expired_wait(self,deadline)
+            if record['outcome']=='observed' and record['expired']:
+                record.update(outcome='error',error_type='TimeoutError')
                 record.pop('response',None);record.pop('status',None)
-                _handoff_expired_wait(self,deadline)
                 raise TimeoutError('original wait absolute end')
 
     def _root_until_settled(self, first):
