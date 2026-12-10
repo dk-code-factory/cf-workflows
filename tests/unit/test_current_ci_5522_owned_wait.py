@@ -65,7 +65,7 @@ class OwnedWaitSocket(unittest.TestCase):
         self.root=Path(self.temp.name);self.server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
         self.server.bind(str(self.root/'socket'));self.server.listen();self.server.settimeout(2)
         self.addCleanup(self.server.close);self.errors=[];self.requests=[]
-    def serve(self,response,*,delay=0,status=200,partial=False,partial_delay=.25,content_length=None,transfer_encoding=None,drop=False):
+    def serve(self,response,*,delay=0,status=200,partial=False,partial_delay=.25,content_length=None,transfer_encoding=None,response_headers=None,wire_body=None,drop=False):
         def handler():
             try:
                 channel,_=self.server.accept()
@@ -84,7 +84,8 @@ class OwnedWaitSocket(unittest.TestCase):
                         if delay:time.sleep(delay)
                         length=str(len(response)+(100 if partial else 0)) if content_length is None else content_length
                         transfer='' if transfer_encoding is None else 'Transfer-Encoding: '+transfer_encoding+'\r\n'
-                        channel.sendall(('HTTP/1.1 '+str(status)+' Fixture\r\nContent-Length: '+length+'\r\n'+transfer+'Connection: close\r\n\r\n').encode()+response)
+                        head='Content-Length: '+length+'\r\n'+transfer if response_headers is None else ''.join(key+': '+value+'\r\n' for key,value in response_headers)
+                        channel.sendall(('HTTP/1.1 '+str(status)+' Fixture\r\n'+head+'Connection: close\r\n\r\n').encode()+(response if wire_body is None else wire_body))
                         if partial and partial_delay:time.sleep(partial_delay)
             except (BrokenPipeError,ConnectionResetError,OSError) as error:
                 self.errors.append(type(error).__name__)
@@ -167,6 +168,35 @@ class OwnedWaitSocket(unittest.TestCase):
                 self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
                 self.assertTrue(record['watchdog_joined'])
 
+    def test_complete_chunked_and_close_delimited_responses_retain_status_bytes(self):
+        for headers in ([('Transfer-Encoding','chunked')],[]):
+            with self.subTest(headers=headers):
+                probe=Probe(self.root,time.monotonic()+1);raw=admission.canonical(probe.response)
+                parts=(raw[:7],raw[7:])
+                wire=(b''.join(format(len(part),'x').encode()+b'\r\n'+part+b'\r\n' for part in parts)+b'0\r\nX-Receipt: complete\r\n\r\n') if headers else raw
+                self.serve(raw,response_headers=headers,wire_body=wire)
+                self.assertEqual(probe.owned_wait(),probe.response);self.thread.join(2)
+                record=probe.receipt['owned_wait_requests'][0]
+                self.assertEqual(Path(record['response_raw_path']).read_bytes(),raw)
+                self.assertTrue(record['watchdog_joined'])
+
+    def test_transfer_coding_and_incomplete_chunk_termination_never_become_status(self):
+        probe=Probe(self.root,time.monotonic()+2);raw=admission.canonical(probe.response)
+        chunk=format(len(raw),'x').encode()+b'\r\n'+raw
+        malformed=[([('Transfer-Encoding','gzip')],raw),
+                   ([('Transfer-Encoding','chunked'),('Transfer-Encoding','gzip')],chunk+b'\r\n0\r\n\r\n'),
+                   ([('Transfer-Encoding','chunked')],chunk+b'\r\n0\r\n'),
+                   ([('Transfer-Encoding','chunked')],chunk+b'XY0\r\n\r\n')]
+        for headers,wire in malformed:
+            with self.subTest(headers=headers,tail=wire[-10:]):
+                probe=Probe(self.root,time.monotonic()+1)
+                self.serve(raw,response_headers=headers,wire_body=wire)
+                with self.assertRaises((ValueError,wait.http.client.HTTPException)):probe.owned_wait()
+                self.thread.join(2)
+                record=probe.receipt['owned_wait_requests'][0]
+                self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+                self.assertTrue(record['watchdog_joined']);self.assertFalse(record['expired'])
+
     def test_actual_peer_and_changed_owner_are_rejected(self):
         for injury in ('peer','changed'):
             with self.subTest(injury=injury):
@@ -180,7 +210,23 @@ class OwnedWaitSocket(unittest.TestCase):
     def test_refusal_and_cancel_are_never_returned_as_pending(self):
         probe=Probe(self.root,time.monotonic()+1);self.serve(b'{"error":"context canceled"}',status=400)
         with self.assertRaisesRegex(ValueError,'HTTP refusal'):probe.owned_wait()
-        self.assertEqual(probe.receipt['owned_wait_requests'][0]['outcome'],'error')
+        record=probe.receipt['owned_wait_requests'][0]
+        self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+        self.assertEqual(Path(record['response_raw_path']).read_bytes(),b'{"error":"context canceled"}')
+        self.assertEqual(record['bytes'],len(b'{"error":"context canceled"}'))
+        self.assertTrue(record['watchdog_joined']);self.thread.join(2)
+        raw=b'{"error":"context canceled"}';probe=Probe(self.root,time.monotonic()+1)
+        self.serve(raw,status=400,partial=True,partial_delay=0)
+        with self.assertRaises(wait.http.client.IncompleteRead):probe.owned_wait()
+        record=probe.receipt['owned_wait_requests'][0]
+        self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+        self.assertEqual(Path(record['response_raw_path']).read_bytes(),raw);self.thread.join(2)
+        probe=Probe(self.root,time.monotonic()+1);self.serve(b' '*1048577,status=400)
+        with self.assertRaisesRegex(ValueError,'exceeds1MiB'):probe.owned_wait()
+        record=probe.receipt['owned_wait_requests'][0]
+        self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+        self.assertEqual(record['raw_capture_status'],'response-overflow-metadata-only')
+        self.assertNotIn('response_raw_path',record);self.assertEqual(list(probe.evidence.iterdir()),[])
     def test_lost_wait_response_remains_failure_without_pending_or_second_request(self):
         import http.client
         probe=Probe(self.root,time.monotonic()+1);self.serve(b'',drop=True)

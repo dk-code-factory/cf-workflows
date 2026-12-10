@@ -24,7 +24,7 @@ PATH = '/dispatcher/wait-workflow-status'
 HEADER = 'Agent-Workflow-Original-Caller-Deadline'
 RAW_WAIT_LIMIT = 67108864
 MANIFEST = Path(__file__).parent / 'fixtures/current_ci_5522_owned_wait/manifest.json'
-MANIFEST_SHA256 = '5450d19d95eba24887e4be670d2354bb27e9c413db6a60cbc66cfa794f8620b0'
+MANIFEST_SHA256 = '4dea96a0d53850fc8f4c93dd092faad654a9907447a06d7b40952ebfaf8bc0cb'
 
 
 def source_binding():
@@ -77,6 +77,35 @@ def _handoff_expired_wait(owner, deadline):
                 signal.sigwait({signal.SIGALRM})
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+
+
+class CompleteWaitResponse(http.client.HTTPResponse):
+    """Keep stdlib decoding while refusing incomplete chunk delimiters/trailers."""
+    def _read_next_chunk_size(self):
+        line=self.fp.readline(http.client._MAXLINE+1)
+        if len(line)>http.client._MAXLINE:raise http.client.LineTooLong('wait chunk size')
+        size=line[:-2].split(b';',1)[0] if line.endswith(b'\r\n') else b''
+        if not size or any(char not in b'0123456789abcdefABCDEF' for char in size):
+            raise http.client.HTTPException('invalid wait chunk size')
+        return int(size,16)
+
+    def _get_chunk_left(self):
+        if self.chunk_left==0 and self._safe_read(2)!=b'\r\n':
+            raise http.client.HTTPException('invalid wait chunk delimiter')
+        # The superclass consumes the delimiter for a finished chunk. It was
+        # already checked above, so only its next-size/trailer handling remains.
+        if self.chunk_left==0:self.chunk_left=None
+        return super()._get_chunk_left()
+
+    def _read_and_discard_trailer(self):
+        for _ in range(http.client._MAXHEADERS+1):
+            line=self.fp.readline(http.client._MAXLINE+1)
+            if len(line)>http.client._MAXLINE:raise http.client.LineTooLong('wait trailer')
+            if line==b'\r\n':return
+            if not line.endswith(b'\r\n'):raise http.client.IncompleteRead(b'')
+            if b':' not in line or line[:1] in (b' ',b'\t'):
+                raise http.client.HTTPException('invalid wait trailer')
+        raise http.client.HTTPException('too many wait trailers')
 
 
 class OwnedWorkflowWait:
@@ -147,7 +176,7 @@ class OwnedWorkflowWait:
         if len(body) > 1048576 or len(control) > 4096: raise ValueError('bounded original wait wire required')
         owner = self.observer_identity(); self.observer_owner = owner
         channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        connection = http.client.HTTPConnection('localhost'); connection.sock = channel
+        connection = http.client.HTTPConnection('localhost'); connection.response_class=CompleteWaitResponse; connection.sock = channel
         reserved = channel.dup(); cancel = threading.Event(); fired = threading.Event()
         started = time.monotonic(); response = None; data = bytearray()
         record = {'started_monotonic':started, 'original_end_ns':binding['deadline']['end_ns'],
@@ -169,8 +198,10 @@ class OwnedWorkflowWait:
             if (pid,uid) != (owner['pid'],owner['uid']): raise ValueError('wait peer is not original owner')
             remaining();connection.request('POST',PATH,body=body,headers={'Content-Type':'application/json',HEADER:control.decode()})
             remaining();response=connection.getresponse()
-            if response.status != 200: raise ValueError('original wait HTTP refusal')
             lengths=response.headers.get_all('Content-Length',[])
+            transfers=response.headers.get_all('Transfer-Encoding',[])
+            if transfers and (len(transfers)!=1 or transfers[0].strip().lower()!='chunked'):
+                raise ValueError('original wait inconsistent HTTP framing')
             if lengths and (len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdecimal()
                             or response.headers.get('Transfer-Encoding') is not None):
                 raise ValueError('original wait inconsistent HTTP framing')
@@ -185,6 +216,7 @@ class OwnedWorkflowWait:
             if fired.is_set() or time.monotonic()>=deadline: raise TimeoutError('original wait absolute end')
             if response.length not in (None,0):
                 raise http.client.IncompleteRead(bytes(data),response.length)
+            if response.status != 200: raise ValueError('original wait HTTP refusal')
             if self.observer_identity()!=owner: raise ValueError('original wait owner changed')
             if admission.digest(binding)!=self._original_wait_digest: raise ValueError('staged original wait binding changed')
             value=validate_status(strict_json(data),binding)
