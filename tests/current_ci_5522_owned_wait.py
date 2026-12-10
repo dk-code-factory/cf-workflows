@@ -24,7 +24,7 @@ PATH = '/dispatcher/wait-workflow-status'
 HEADER = 'Agent-Workflow-Original-Caller-Deadline'
 RAW_WAIT_LIMIT = 67108864
 MANIFEST = Path(__file__).parent / 'fixtures/current_ci_5522_owned_wait/manifest.json'
-MANIFEST_SHA256 = '4dea96a0d53850fc8f4c93dd092faad654a9907447a06d7b40952ebfaf8bc0cb'
+MANIFEST_SHA256 = '02e42f879c86a703a48f6b845f40884a25d05a931630d81ae7109ee6647ad6b4'
 
 
 def source_binding():
@@ -81,6 +81,12 @@ def _handoff_expired_wait(owner, deadline):
 
 class CompleteWaitResponse(http.client.HTTPResponse):
     """Keep stdlib decoding while refusing incomplete chunk delimiters/trailers."""
+    def begin(self):
+        super().begin()
+        transfers=self.headers.get_all('Transfer-Encoding',[])
+        if len(transfers)==1 and transfers[0].strip(' \t').lower()=='chunked':
+            self.chunked=True;self.chunk_left=None;self.length=None
+
     def _read_next_chunk_size(self):
         line=self.fp.readline(http.client._MAXLINE+1)
         if len(line)>http.client._MAXLINE:raise http.client.LineTooLong('wait chunk size')
@@ -200,9 +206,9 @@ class OwnedWorkflowWait:
             remaining();response=connection.getresponse()
             lengths=response.headers.get_all('Content-Length',[])
             transfers=response.headers.get_all('Transfer-Encoding',[])
-            if transfers and (len(transfers)!=1 or transfers[0].strip().lower()!='chunked'):
+            if transfers and (len(transfers)!=1 or transfers[0].strip(' \t').lower()!='chunked'):
                 raise ValueError('original wait inconsistent HTTP framing')
-            if lengths and (len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdecimal()
+            if lengths and (len(lengths)!=1 or not lengths[0].strip(' \t').isascii() or not lengths[0].strip(' \t').isdecimal()
                             or response.headers.get('Transfer-Encoding') is not None):
                 raise ValueError('original wait inconsistent HTTP framing')
             while not response.isclosed():
@@ -220,6 +226,7 @@ class OwnedWorkflowWait:
             if self.observer_identity()!=owner: raise ValueError('original wait owner changed')
             if admission.digest(binding)!=self._original_wait_digest: raise ValueError('staged original wait binding changed')
             value=validate_status(strict_json(data),binding)
+            if fired.is_set() or time.monotonic()>=deadline: raise TimeoutError('original wait absolute end')
             record.update(outcome='observed', status=value['workflow']['status'], response=copy.deepcopy(value))
             return value
         except (OSError,http.client.HTTPException) as error:
@@ -255,6 +262,12 @@ class OwnedWorkflowWait:
                 except Exception as error:
                     record['raw_capture_error']=type(error).__name__
                     if record['outcome']=='observed':raise
+            record.update(finished_monotonic=time.monotonic(),expired=fired.is_set() or time.monotonic()>=deadline)
+            if record['outcome']=='observed' and (fired.is_set() or time.monotonic()>=deadline):
+                record.update(outcome='error',error_type='TimeoutError',expired=True)
+                record.pop('response',None);record.pop('status',None)
+                _handoff_expired_wait(self,deadline)
+                raise TimeoutError('original wait absolute end')
 
     def _root_until_settled(self, first):
         self.stage_original_wait(first)

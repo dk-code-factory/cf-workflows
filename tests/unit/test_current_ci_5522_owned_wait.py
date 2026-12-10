@@ -6,6 +6,7 @@ import json
 import os
 import signal
 from pathlib import Path
+from types import SimpleNamespace
 import socket
 import sqlite3
 import tempfile
@@ -169,7 +170,7 @@ class OwnedWaitSocket(unittest.TestCase):
                 self.assertTrue(record['watchdog_joined'])
 
     def test_complete_chunked_and_close_delimited_responses_retain_status_bytes(self):
-        for headers in ([('Transfer-Encoding','chunked')],[]):
+        for headers in ([('Transfer-Encoding','chunked')],[('Transfer-Encoding','chunked ')],[('Transfer-Encoding','CHUNKED\t')],[]):
             with self.subTest(headers=headers):
                 probe=Probe(self.root,time.monotonic()+1);raw=admission.canonical(probe.response)
                 parts=(raw[:7],raw[7:])
@@ -184,6 +185,8 @@ class OwnedWaitSocket(unittest.TestCase):
         probe=Probe(self.root,time.monotonic()+2);raw=admission.canonical(probe.response)
         chunk=format(len(raw),'x').encode()+b'\r\n'+raw
         malformed=[([('Transfer-Encoding','gzip')],raw),
+                   ([('Transfer-Encoding','chunked ')],raw),
+                   ([('Transfer-Encoding','CHUNKED\t')],raw),
                    ([('Transfer-Encoding','chunked'),('Transfer-Encoding','gzip')],chunk+b'\r\n0\r\n\r\n'),
                    ([('Transfer-Encoding','chunked')],chunk+b'\r\n0\r\n'),
                    ([('Transfer-Encoding','chunked')],chunk+b'XY0\r\n\r\n')]
@@ -196,6 +199,38 @@ class OwnedWaitSocket(unittest.TestCase):
                 record=probe.receipt['owned_wait_requests'][0]
                 self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
                 self.assertTrue(record['watchdog_joined']);self.assertFalse(record['expired'])
+
+    def test_content_length_optional_whitespace_remains_complete(self):
+        probe=Probe(self.root,time.monotonic()+1);raw=admission.canonical(probe.response)
+        self.serve(raw,content_length=' '+str(len(raw))+'\t')
+        self.assertEqual(probe.owned_wait(),probe.response)
+        self.assertEqual(Path(probe.receipt['owned_wait_requests'][0]['response_raw_path']).read_bytes(),raw)
+
+    def test_captured_root_expiry_during_validation_or_capture_cannot_return_status(self):
+        for phase in ('validation','capture'):
+            with self.subTest(phase=phase):
+                start=time.monotonic();end=start+1;clock=[start]
+                probe=Probe(self.root,end);probe.deadline=end+10
+                validate=wait.validate_status;immutable=probe.immutable
+                def check(value,binding):
+                    result=validate(value,binding)
+                    if phase=='validation':clock[0]=end+.01
+                    return result
+                def capture(name,raw):
+                    result=immutable(name,raw)
+                    if phase=='capture':clock[0]=end+.01
+                    return result
+                self.serve(admission.canonical(probe.response))
+                with patch.object(wait,'time',SimpleNamespace(monotonic=lambda:clock[0])), \
+                        patch.object(wait,'validate_status',side_effect=check) as checked, \
+                        patch.object(probe,'immutable',side_effect=capture) as captured:
+                    with self.assertRaisesRegex(TimeoutError,'original wait absolute end'):probe.owned_wait()
+                self.thread.join(2);self.assertEqual(checked.call_count,1);self.assertEqual(captured.call_count,1)
+                record=probe.receipt['owned_wait_requests'][0]
+                self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+                self.assertNotIn('status',record);self.assertEqual(record['error_type'],'TimeoutError')
+                self.assertEqual(Path(record['response_raw_path']).read_bytes(),admission.canonical(probe.response))
+                self.assertTrue(record['watchdog_joined']);self.assertGreater(probe.deadline,end)
 
     def test_actual_peer_and_changed_owner_are_rejected(self):
         for injury in ('peer','changed'):
@@ -267,7 +302,7 @@ class ExpiredWaitHandoff(unittest.TestCase):
             with self.subTest(pending=pending):
                 previous_handler=signal.getsignal(signal.SIGALRM)
                 previous_alarm=signal.getitimer(signal.ITIMER_REAL)
-                previous_mask=signal.pthread_sigmask(signal.SIG_BLOCK,set())
+                previous_mask=None
                 alarms=[];cleaned=[]
                 def expired(_signum,_frame):
                     alarms.append('duplicate alarm')
@@ -284,7 +319,7 @@ class ExpiredWaitHandoff(unittest.TestCase):
                 def work():
                     if pending:
                         signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGALRM})
-                        signal.raise_signal(signal.SIGALRM)
+                        if signal.SIGALRM not in signal.sigpending():signal.raise_signal(signal.SIGALRM)
                     try:
                         wait._handoff_expired_wait(owner,original_end)
                         raise TimeoutError('original wait absolute end')
@@ -292,21 +327,26 @@ class ExpiredWaitHandoff(unittest.TestCase):
                         signal.pthread_sigmask(signal.SIG_SETMASK,previous_mask)
                 failed=unittest.FunctionTestCase(work)
                 failed.addCleanup(lambda:cleaned.append('owned cleanup ran'))
-                signal.signal(signal.SIGALRM,expired)
-                signal.setitimer(signal.ITIMER_REAL,.005)
                 try:
+                    previous_mask=signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGALRM})
+                    signal.signal(signal.SIGALRM,expired)
+                    signal.setitimer(signal.ITIMER_REAL,.005)
                     result=SlowResult();failed.run(result)
                     self.assertEqual(alarms,[]);self.assertEqual(cleaned,['owned cleanup ran'])
                     self.assertEqual(len(result.errors),1)
                     self.assertIn('original wait absolute end',result.errors[0][1])
                     self.assertEqual(signal.getitimer(signal.ITIMER_REAL),(0.0,0.0))
                     self.assertIs(signal.getsignal(signal.SIGALRM),expired)
+                    self.assertNotIn(signal.SIGALRM,signal.sigpending())
                     self.assertGreater(owner.deadline,original_end)
                 finally:
-                    signal.setitimer(signal.ITIMER_REAL,0)
-                    signal.pthread_sigmask(signal.SIG_SETMASK,previous_mask)
-                    signal.signal(signal.SIGALRM,previous_handler)
-                    signal.setitimer(signal.ITIMER_REAL,*previous_alarm)
+                    if previous_mask is not None:
+                        signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGALRM})
+                        signal.setitimer(signal.ITIMER_REAL,0)
+                        if signal.SIGALRM in signal.sigpending():signal.sigwait({signal.SIGALRM})
+                        signal.signal(signal.SIGALRM,previous_handler)
+                        signal.setitimer(signal.ITIMER_REAL,*previous_alarm)
+                        signal.pthread_sigmask(signal.SIG_SETMASK,previous_mask)
 
     def test_nonexpired_wait_and_foreign_timer_are_untouched(self):
         previous_handler=signal.getsignal(signal.SIGALRM)
