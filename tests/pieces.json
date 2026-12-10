@@ -17691,6 +17691,42 @@
       ],
       "timeout_seconds": 15,
       "requires_engine": false
+    },
+    {
+      "id": "current-ci-remaining-cases-source",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_remaining_cases.RemainingCurrentCISource"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-ci-remaining-five-cycle-failure",
+      "tier": "component",
+      "selectors": [
+        "test_current_ci_remaining_cases_runtime.RemainingCurrentCIRuntime.test_codex_five_cycle_failed_attempt_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "current-ci-remaining-configured-exception",
+      "tier": "component",
+      "selectors": [
+        "test_current_ci_remaining_cases_runtime.RemainingCurrentCIRuntime.test_codex_configured_exception_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
+    },
+    {
+      "id": "current-ci-remaining-claude-success",
+      "tier": "component",
+      "selectors": [
+        "test_current_ci_remaining_cases_runtime.RemainingCurrentCIRuntime.test_claude_exact_head_success_and_lookup_reentry"
+      ],
+      "timeout_seconds": 60,
+      "requires_engine": true
     }
   ]
 }
