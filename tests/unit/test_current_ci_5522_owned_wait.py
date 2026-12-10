@@ -200,6 +200,15 @@ class OwnedWaitSocket(unittest.TestCase):
                 self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
                 self.assertTrue(record['watchdog_joined']);self.assertFalse(record['expired'])
 
+    def test_decimal_length_parser_refusal_cannot_become_close_delimited(self):
+        probe=Probe(self.root,time.monotonic()+1);raw=admission.canonical(probe.response)
+        self.serve(raw,content_length='9'*5000)
+        with self.assertRaises((ValueError,wait.http.client.HTTPException)):probe.owned_wait()
+        record=probe.receipt['owned_wait_requests'][0]
+        self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
+        self.assertNotIn('status',record);self.assertTrue(record['watchdog_joined'])
+        self.assertEqual(len(self.requests),1)
+
     def test_content_length_optional_whitespace_remains_complete(self):
         probe=Probe(self.root,time.monotonic()+1);raw=admission.canonical(probe.response)
         self.serve(raw,content_length=' '+str(len(raw))+'\t')
@@ -207,16 +216,22 @@ class OwnedWaitSocket(unittest.TestCase):
         self.assertEqual(Path(probe.receipt['owned_wait_requests'][0]['response_raw_path']).read_bytes(),raw)
 
     def test_captured_root_expiry_during_validation_or_capture_cannot_return_status(self):
-        for phase in ('validation','capture'):
+        for phase in ('validation','capture','capture-error-before','capture-error-after'):
             with self.subTest(phase=phase):
+                request_count=len(self.requests)
                 start=time.monotonic();end=start+1;clock=[start]
                 probe=Probe(self.root,end);probe.deadline=end+10
                 validate=wait.validate_status;immutable=probe.immutable
+                refusal=OSError('SCRIPTED immutable capture failure')
+                original_deadline=copy.deepcopy(probe._original_wait['deadline'])
                 def check(value,binding):
                     result=validate(value,binding)
                     if phase=='validation':clock[0]=end+.01
                     return result
                 def capture(name,raw):
+                    if phase.startswith('capture-error'):
+                        if phase.endswith('after'):clock[0]=end+.01
+                        raise refusal
                     result=immutable(name,raw)
                     if phase=='capture':clock[0]=end+.01
                     return result
@@ -224,13 +239,24 @@ class OwnedWaitSocket(unittest.TestCase):
                 with patch.object(wait,'time',SimpleNamespace(monotonic=lambda:clock[0])), \
                         patch.object(wait,'validate_status',side_effect=check) as checked, \
                         patch.object(probe,'immutable',side_effect=capture) as captured:
-                    with self.assertRaisesRegex(TimeoutError,'original wait absolute end'):probe.owned_wait()
+                    if phase.startswith('capture-error'):
+                        with self.assertRaises(OSError) as caught:probe.owned_wait()
+                        self.assertIs(caught.exception,refusal)
+                    else:
+                        with self.assertRaisesRegex(TimeoutError,'original wait absolute end'):probe.owned_wait()
                 self.thread.join(2);self.assertEqual(checked.call_count,1);self.assertEqual(captured.call_count,1)
                 record=probe.receipt['owned_wait_requests'][0]
                 self.assertEqual(record['outcome'],'error');self.assertNotIn('response',record)
-                self.assertNotIn('status',record);self.assertEqual(record['error_type'],'TimeoutError')
-                self.assertEqual(Path(record['response_raw_path']).read_bytes(),admission.canonical(probe.response))
-                self.assertTrue(record['watchdog_joined']);self.assertGreater(probe.deadline,end)
+                self.assertNotIn('status',record)
+                if phase.startswith('capture-error'):
+                    self.assertEqual(record['error_type'],'OSError');self.assertEqual(record['raw_capture_error'],'OSError')
+                    self.assertNotIn('response_raw_path',record);self.assertEqual(list(probe.evidence.iterdir()),[])
+                    self.assertEqual(record['expired'],phase.endswith('after'))
+                else:
+                    self.assertEqual(record['error_type'],'TimeoutError')
+                    self.assertEqual(Path(record['response_raw_path']).read_bytes(),admission.canonical(probe.response))
+                self.assertEqual(probe._original_wait['deadline'],original_deadline);self.assertEqual(len(self.requests),request_count+1)
+                self.assertTrue(record['watchdog_joined']);self.assertEqual(probe.deadline,end+10)
 
     def test_actual_peer_and_changed_owner_are_rejected(self):
         for injury in ('peer','changed'):

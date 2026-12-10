@@ -24,7 +24,7 @@ PATH = '/dispatcher/wait-workflow-status'
 HEADER = 'Agent-Workflow-Original-Caller-Deadline'
 RAW_WAIT_LIMIT = 67108864
 MANIFEST = Path(__file__).parent / 'fixtures/current_ci_5522_owned_wait/manifest.json'
-MANIFEST_SHA256 = '02e42f879c86a703a48f6b845f40884a25d05a931630d81ae7109ee6647ad6b4'
+MANIFEST_SHA256 = 'e87da233d974f2f299b4d30b2e061879d2bc8947372bce96cba4c67592c45f22'
 
 
 def source_binding():
@@ -209,7 +209,7 @@ class OwnedWorkflowWait:
             if transfers and (len(transfers)!=1 or transfers[0].strip(' \t').lower()!='chunked'):
                 raise ValueError('original wait inconsistent HTTP framing')
             if lengths and (len(lengths)!=1 or not lengths[0].strip(' \t').isascii() or not lengths[0].strip(' \t').isdecimal()
-                            or response.headers.get('Transfer-Encoding') is not None):
+                            or response.headers.get('Transfer-Encoding') is not None or response.length is None):
                 raise ValueError('original wait inconsistent HTTP framing')
             while not response.isclosed():
                 remaining();block=response.read1(min(65536,1048577-len(data)))
@@ -259,9 +259,13 @@ class OwnedWorkflowWait:
                     self.immutable(name,bytes(data))
                     record['response_raw_path']=str(self.evidence/name)
                     capture['retained_bytes']+=len(data)
-                except Exception as error:
-                    record['raw_capture_error']=type(error).__name__
-                    if record['outcome']=='observed':raise
+                except BaseException as error:
+                    record.update(raw_capture_error=type(error).__name__,error_type=type(error).__name__,
+                                  outcome='error',finished_monotonic=time.monotonic(),
+                                  expired=fired.is_set() or time.monotonic()>=deadline)
+                    record.pop('response',None);record.pop('status',None)
+                    if record['expired']:_handoff_expired_wait(self,deadline)
+                    raise
             record.update(finished_monotonic=time.monotonic(),expired=fired.is_set() or time.monotonic()>=deadline)
             if record['outcome']=='observed' and (fired.is_set() or time.monotonic()>=deadline):
                 record.update(outcome='error',error_type='TimeoutError',expired=True)
