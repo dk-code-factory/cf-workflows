@@ -26,15 +26,15 @@ raw GET, public result/gates, exact8helper/64GH evidence and original lookup
 reentry are still required. The other three CI cases and full five-cycle
 scenario retain their own selectors, literals and limits; no credit is borrowed.
 
-`current-ci-owned-wait-contract` uses actual local sockets with scripted status
+`current-ci-5522-owned-wait-contract` uses actual local sockets with scripted status
 bytes and real SQLite preparation. It proves the transport boundary only.
-`current-ci-owned-wait-codex-success` remains held until a separately reviewed
+`current-ci-5522-owned-wait-codex-success` remains held until a separately reviewed
 source/artifact/readiness freeze. No engine/container/provider/GH workflow runs
 belong to source preparation, and no45-second success is inferred from it.
 
-A failed wait hands execution over to failure reporting only after its original
-root/work end has expired. At that point it consumes an imminent or pending
-alarm only when the installed handler is the same owned work handler. It keeps
+A failed wait preserves its failure for reporting. If its original root/work
+end has expired, it consumes an imminent or pending alarm only when the
+installed handler is the same owned work handler. It keeps
 the original timeout failure and deadlines; foreign timers and unexpired work
 remain unchanged. This prevents a duplicate work alarm from interrupting
 unittest traceback recording before registered cleanup runs.

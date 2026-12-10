@@ -24,7 +24,7 @@ PATH = '/dispatcher/wait-workflow-status'
 HEADER = 'Agent-Workflow-Original-Caller-Deadline'
 RAW_WAIT_LIMIT = 67108864
 MANIFEST = Path(__file__).parent / 'fixtures/current_ci_5522_owned_wait/manifest.json'
-MANIFEST_SHA256 = 'b20a2f5bb03ae79c141c873ea9c1e383012c4ad2aa306a16078c6c0a43b6ef75'
+MANIFEST_SHA256 = '5450d19d95eba24887e4be670d2354bb27e9c413db6a60cbc66cfa794f8620b0'
 
 
 def source_binding():
@@ -170,6 +170,10 @@ class OwnedWorkflowWait:
             remaining();connection.request('POST',PATH,body=body,headers={'Content-Type':'application/json',HEADER:control.decode()})
             remaining();response=connection.getresponse()
             if response.status != 200: raise ValueError('original wait HTTP refusal')
+            lengths=response.headers.get_all('Content-Length',[])
+            if lengths and (len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdecimal()
+                            or response.headers.get('Transfer-Encoding') is not None):
+                raise ValueError('original wait inconsistent HTTP framing')
             while not response.isclosed():
                 remaining();block=response.read1(min(65536,1048577-len(data)))
                 if not block: break
@@ -179,6 +183,8 @@ class OwnedWorkflowWait:
                     capture['overflow']=True
                     raise ValueError('original wait raw evidence aggregate overflow')
             if fired.is_set() or time.monotonic()>=deadline: raise TimeoutError('original wait absolute end')
+            if response.length not in (None,0):
+                raise http.client.IncompleteRead(bytes(data),response.length)
             if self.observer_identity()!=owner: raise ValueError('original wait owner changed')
             if admission.digest(binding)!=self._original_wait_digest: raise ValueError('staged original wait binding changed')
             value=validate_status(strict_json(data),binding)

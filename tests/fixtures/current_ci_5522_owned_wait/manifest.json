@@ -164,7 +164,7 @@
     "tests/current_ci_5522_original_component.py": "7b6cb48a671bdd316c988d84a111fd07cf8b5c464b2c8bcf59c6e53d28eb737e",
     "tests/fixtures/current_ci_5522/engine-component.json": "fb164bcf6355136922ef7dfdf4bd5568ffc7d49c538897827a87192042568409",
     "tests/fixtures/current_ci_5522/hold_codex173.py": "06b6d7799b69635ded8a72ef491c7593db087ef7ef8dd8ba35ac6b8eaf03b807",
-    "tests/fixtures/current_ci_5522_owned_wait/README.md": "fcd9ea85b54e1f453d442ab5f85b66a7f2be6d7aa2502c621aeae113f56d55fc",
+    "tests/fixtures/current_ci_5522_owned_wait/README.md": "ace926269c29ae1ccf388d6b10a37e30e160662a9ce40e314a3f8f854322a8fc",
     "tests/fixtures/f03f_feedback_read/hold_codex.py": "1900e94d15e664c5909c552fc5544a5edc32648c3ecc3184f3d1fd1e41cf4964",
     "tests/fixtures/public_entry_ci/contract.json": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685",
     "tests/fixtures/public_entry_ci/manifest.json": "12c758cec7fd517f7389c3af76a2eb7ecf5b4b320a94b6bc2d900112c027835b",
@@ -172,10 +172,10 @@
     "tests/installed_feedback_evidence.py": "8307b1e4f27d2f549d22af19dfc797c251f6a0354d5a819b5fb42f4198e6c633",
     "tests/public_entry_ci_component.py": "377207b45a76e303b96811db624efa6811244e643d92ba1873a3860603fb20c6",
     "tests/public_entry_ci_fixture.py": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78",
-    "tests/unit/test_current_ci_5522_owned_wait.py": "628c0f4f0b2e5bf3774db5851f9e6c63013132f019d6de0352d026a4e042af8d",
+    "tests/unit/test_current_ci_5522_owned_wait.py": "9da898630d56d1ef36108d07c11a4dd26063b0b1961c44976ae8fc15a90477c8",
     "tests/integration/test_current_ci_5522_owned_wait_runtime.py": "835b0968383a13f4d4519fecfb1da7ce06c4982889e548bc51adafad997f80e9",
     "tests/unit/test_current_ci_5522_pending_source.py": "2a8c3becb17e685a6d7ee8b1185fb36a4ff966971b32de218939829ce8e5c742",
-    "tests/unit/test_current_ci_5522_short_tmp.py": "53ca154e5a9d20094d580b14ffd95ee3188be4f687e680a77e3bcd7054b815bc"
+    "tests/unit/test_current_ci_5522_short_tmp.py": "c5004eead6009949ffc3985938753de3c52c0e13de31ae9118538740637fe133"
   },
   "version": 1
 }
