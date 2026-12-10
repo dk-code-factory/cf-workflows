@@ -17644,6 +17644,53 @@
       ],
       "tier": "component",
       "timeout_seconds": 60
+    },
+    {
+      "id": "current-ci-5522-owned-wait-contract",
+      "requires_engine": false,
+      "selectors": [
+        "test_current_ci_5522_owned_wait.OwnedWaitSocket",
+        "test_current_ci_5522_owned_wait.OriginalWaitPreparation",
+        "test_current_ci_5522_owned_wait.ExpiredWaitHandoff"
+      ],
+      "tier": "unit",
+      "timeout_seconds": 15
+    },
+    {
+      "id": "current-ci-5522-owned-wait-codex-success",
+      "requires_engine": true,
+      "selectors": [
+        "test_current_ci_5522_owned_wait_runtime.CurrentCIWaitRuntime.test_original_codex_success_and_lookup_reentry"
+      ],
+      "tier": "component",
+      "timeout_seconds": 60
+    },
+    {
+      "id": "current-ci-5522-short-tmp-1",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_5522_short_tmp.ShortCarrier.test_real_projected_long_parent_refuses_but_private_allocator_keeps_107_socket_and_sqlite"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-ci-5522-short-tmp-2",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_5522_short_tmp.ShortCarrier.test_previous_or_absent_tmpdir_is_restored_after_original_allocator_error"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
+    },
+    {
+      "id": "current-ci-5522-short-tmp-3",
+      "tier": "unit",
+      "selectors": [
+        "test_current_ci_5522_short_tmp.ShortCarrier.test_actual_private_constructor_dispatches_once_to_real_allocator_after_scripted_admission"
+      ],
+      "timeout_seconds": 15,
+      "requires_engine": false
     }
   ]
 }

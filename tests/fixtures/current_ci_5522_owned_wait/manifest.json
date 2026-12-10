@@ -1,0 +1,181 @@
+{
+  "bounds": {
+    "cleanup_seconds": 15,
+    "foreground_seconds": 30,
+    "piece_seconds": 60,
+    "work_seconds": 45
+  },
+  "engine_tuple": {
+    "application_runtime_qualified": false,
+    "bundle": {
+      "build": {
+        "cli": {
+          "build": {
+            "commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+            "identity": {
+              "environment": {
+                "sha256": "bfac7dd87a141afe1c3b34b60bcc9c6d1cf74c1384965c4b981bb55367e48225"
+              },
+              "flags": [
+                "build",
+                "-ldflags",
+                "-X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Commit=5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81 -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.Dirty=false -X github.com/dk-code-factory/agent-workflow/internal/buildinfo.SourceFingerprint=a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355",
+                "./cmd/agent-workflow"
+              ],
+              "toolchain": {
+                "compile": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283",
+                "go": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b",
+                "link": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe",
+                "settings_sha256": "a0eb6034e857ee34e6864298d59290cdb89c3657486c999640150b7d3448f80e"
+              }
+            },
+            "source_fingerprint": "a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355"
+          },
+          "schema_version": 1,
+          "sha256": "7bd3ccaabbdc6dbdcc6c96075128cb7334e4df9bc3b91b03ff0f958fe69286c0"
+        },
+        "commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+        "guardians": {
+          "environment_sha256": {
+            "amd64": "8fb2800010556fda9daefc5a4f9b49f930945bdd90dbda08ec7932f1e86f7e7a",
+            "arm64": "1797953f70da9bb389e3baa7642f3e082c87fe684032f7d882d8518417eb37e7"
+          },
+          "flags": [
+            "build",
+            "-trimpath",
+            "-buildvcs=false",
+            "-ldflags",
+            "-s -w"
+          ],
+          "machines": {
+            "amd64": 62,
+            "arm64": 183
+          },
+          "target": "./cmd/agent-workflow-guardian",
+          "toolchains": {
+            "amd64": {
+              "settings": {
+                "GOAMD64": "v1",
+                "GOARCH": "amd64",
+                "GOARM64": "",
+                "GOEXPERIMENT": "",
+                "GOFIPS140": "off",
+                "GOOS": "linux",
+                "GOROOT": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64",
+                "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+                "GOVERSION": "go1.27.3"
+              },
+              "tools": {
+                "compiler": {
+                  "mode": "0o555",
+                  "path_sha256": "26c832da83472b23be39f8ef520486c527c8bce7675043131d1ebd968b83a7b8",
+                  "sha256": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283"
+                },
+                "go": {
+                  "mode": "0o555",
+                  "path_sha256": "19f59bcc5981e33b7d8a29a65eb04f7ca9f323b687f55ad08ae1033c2a6b9fa9",
+                  "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+                },
+                "linker": {
+                  "mode": "0o555",
+                  "path_sha256": "5a06fdaba387f5e3db70ca5efcd4b126a9bf73dad8b109629eed76fbc7a61936",
+                  "sha256": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+                }
+              }
+            },
+            "arm64": {
+              "settings": {
+                "GOAMD64": "",
+                "GOARCH": "arm64",
+                "GOARM64": "v8.0",
+                "GOEXPERIMENT": "",
+                "GOFIPS140": "off",
+                "GOOS": "linux",
+                "GOROOT": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64",
+                "GOTOOLDIR": "/home/dkropachev/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/pkg/tool/linux_amd64",
+                "GOVERSION": "go1.27.3"
+              },
+              "tools": {
+                "compiler": {
+                  "mode": "0o555",
+                  "path_sha256": "26c832da83472b23be39f8ef520486c527c8bce7675043131d1ebd968b83a7b8",
+                  "sha256": "c331d8fc6c4ae9dbe20e8198435db0455f2a5ca55d2d02fc6d7337c906be8283"
+                },
+                "go": {
+                  "mode": "0o555",
+                  "path_sha256": "19f59bcc5981e33b7d8a29a65eb04f7ca9f323b687f55ad08ae1033c2a6b9fa9",
+                  "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+                },
+                "linker": {
+                  "mode": "0o555",
+                  "path_sha256": "5a06fdaba387f5e3db70ca5efcd4b126a9bf73dad8b109629eed76fbc7a61936",
+                  "sha256": "c9990b939ed48a77ca9a29b33d408d44b56fc4950a28e3d3533025a8dc08b2fe"
+                }
+              }
+            }
+          }
+        },
+        "source_fingerprint": "a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355"
+      },
+      "schema_version": 1,
+      "sha256": {
+        "agent-workflow": "7bd3ccaabbdc6dbdcc6c96075128cb7334e4df9bc3b91b03ff0f958fe69286c0",
+        "guardians/checksums.json": "ec12096a1e2040951f9cf18f6fd3fcaa6fdfd5e801b8270528d1f2411a892f57",
+        "guardians/linux-amd64": "7f4d4ba4214288ec0c2d9485fd6edf7d7fee067909d8c56a548b784dca0bf226",
+        "guardians/linux-arm64": "0bfd9f85dff8b69c06ee137d3b047b5c4846ba63d233c74019d17e253af8cb3e"
+      }
+    },
+    "engine_identity": {
+      "commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+      "dirty": "false",
+      "source_fingerprint": "a3d6a9a63c35706755ab27125f9c0bac5da130affcf6fecee208f181d2555355",
+      "version": "0.2.20"
+    },
+    "kind": "current-ci-engine-component-binding-v1",
+    "prerequisites": {
+      "actual_source_verification": {
+        "bytes": 994,
+        "path": "/extra/dkropachev/tmp/cf-engine-podman-identity-keyed-common-six-build-proposal-20261207/inputs/qualified-source-verification.json",
+        "sha256": "4828a88f89757978c70d475b14c2cb3611f657d6c819139ded98b2fc77647016"
+      },
+      "artifact_receipt_sha256": "07e9b7f1f4556c443fb8881c09d01a569f9a4fc488fd03bfd592244a55dbe9c2",
+      "common_tuple_sha256": "678791c7ac4053c5175c7009a6697acc36dd774063987a930a40bb3e0abc68c8",
+      "fresh_artifact_review": {
+        "bytes": 1024,
+        "path": "/extra/dkropachev/tmp/cf-root-podman-identity-keyed-six-output-review-20261207.json",
+        "sha256": "9635e6830a11bacf15dc101b03f068005362c9634873331dad0adc95c3b2d98c"
+      },
+      "joined_source_commit": "5522b98b4cd79b1a5e26eab1bb3e6ba5ac641a81",
+      "qualified_runtime": false,
+      "shared_cli_input_sha256": "c472aee4b9c1c072e7bf948b9fa4b7255f1dabec4264209b027f2bd5d269fe47"
+    },
+    "released": false,
+    "schema_version": 1
+  },
+  "original_plan_obligation_line": 97,
+  "original_plan_sha256": "90e950d42c3b661eca94b4a6a8cbf31cf16980c206f1f760e359b6b3ba9a2128",
+  "raw_wait_evidence_limit_bytes": 67108864,
+  "runtime_qualified": false,
+  "source_files": {
+    "cf_workflows/installed_plans.py": "0f5618da6a7142b4c7cbab6511360cc8f372ed3151157e8a74793d0749f4800e",
+    "cf_workflows/installed_workflows.py": "8bdc558b1e3d61b455582927985980a5dac1c84910c7fe43ec918bca830ed652",
+    "tests/ci_grant_witness.py": "596daf10851fa04abdfe56f0971179f0422d0e5d32b7af03982ce8ded2d68575",
+    "tests/current_ci_5522_component.py": "8187e0e03945118383c05fb3f2090cf83a6d23515692400a6475443cb9c1e6da",
+    "tests/current_ci_5522_original_component.py": "7b6cb48a671bdd316c988d84a111fd07cf8b5c464b2c8bcf59c6e53d28eb737e",
+    "tests/fixtures/current_ci_5522/engine-component.json": "fb164bcf6355136922ef7dfdf4bd5568ffc7d49c538897827a87192042568409",
+    "tests/fixtures/current_ci_5522/hold_codex173.py": "06b6d7799b69635ded8a72ef491c7593db087ef7ef8dd8ba35ac6b8eaf03b807",
+    "tests/fixtures/current_ci_5522_owned_wait/README.md": "ace926269c29ae1ccf388d6b10a37e30e160662a9ce40e314a3f8f854322a8fc",
+    "tests/fixtures/f03f_feedback_read/hold_codex.py": "1900e94d15e664c5909c552fc5544a5edc32648c3ecc3184f3d1fd1e41cf4964",
+    "tests/fixtures/public_entry_ci/contract.json": "3d69201005034ba8cffd41ef1af07ae898fc590de7043ea41c10d6de95f3a685",
+    "tests/fixtures/public_entry_ci/manifest.json": "12c758cec7fd517f7389c3af76a2eb7ecf5b4b320a94b6bc2d900112c027835b",
+    "tests/installed_feedback_component.py": "f2a30f11d62a173ddda31a61f63abf08f9d97b73e13cf4c7e42dd38c99979821",
+    "tests/installed_feedback_evidence.py": "8307b1e4f27d2f549d22af19dfc797c251f6a0354d5a819b5fb42f4198e6c633",
+    "tests/public_entry_ci_component.py": "377207b45a76e303b96811db624efa6811244e643d92ba1873a3860603fb20c6",
+    "tests/public_entry_ci_fixture.py": "82fbf32578b671bda916dbba3dd65f5f4b05d36522b51911b237bf0654d52e78",
+    "tests/unit/test_current_ci_5522_owned_wait.py": "2ef73cbaa72f61cf377489da1f7b5c2de2e59c40c54c898794d896e9262a87c5",
+    "tests/integration/test_current_ci_5522_owned_wait_runtime.py": "835b0968383a13f4d4519fecfb1da7ce06c4982889e548bc51adafad997f80e9",
+    "tests/unit/test_current_ci_5522_pending_source.py": "2a8c3becb17e685a6d7ee8b1185fb36a4ff966971b32de218939829ce8e5c742",
+    "tests/unit/test_current_ci_5522_short_tmp.py": "c5004eead6009949ffc3985938753de3c52c0e13de31ae9118538740637fe133"
+  },
+  "version": 1
+}
