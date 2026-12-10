@@ -1,4 +1,5 @@
 """Pure closed Read collector geometry; no engine/workflow/runtime qualification."""
+from contextlib import ExitStack
 import copy
 import hashlib
 import json
@@ -14,7 +15,9 @@ from unittest.mock import patch
 import yaml
 
 from cf_workflows import admission, package
+from tests import installed_feedback_component as feedback_component
 from tests import installed_feedback_evidence as evidence
+from tests import public_entry_read_component as read_component
 from tests import public_read_codex_settled as driver
 from tests import public_read_evidence as profile
 from tests import test_installed_feedback_component_runtime as existing
@@ -250,21 +253,27 @@ class ReadEvidenceProfile(unittest.TestCase):
                     closure.capture(rows['engine'],rows['root']['id'])
 
     def test_all_capture_constructor_routes_use_same_profile_and_original_deadlines(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as clocks:
             original_c,rows,path=_fixture(self,directory)
+            now=[time.monotonic()]
+            clock=SimpleNamespace(monotonic=lambda:now[0])
+            # Inspect routing independently of real capture/source I/O duration.
+            # Standalone backup/deadline controls retain their real clocks.
+            for module in (evidence,feedback_component,read_component):
+                clocks.enter_context(patch.object(module,'time',clock))
             c=driver.CurrentReadCodexTerminal.__new__(driver.CurrentReadCodexTerminal)
             c.__dict__.update(original_c.__dict__);c.terminal_facade=driver.facade()
-            c.deadline=time.monotonic()+2;fixed_end=c.deadline
+            c.deadline=clock.monotonic()+2;fixed_end=c.deadline
             c.capture_materials=lambda label:None
             c.capture_provider_witness=lambda label:{'status':'captured','complete':True}
-            c.budget=lambda limit:min(limit,max(0,c.deadline-time.monotonic()))
+            c.budget=lambda limit:min(limit,max(0,c.deadline-clock.monotonic()))
             factory=c._evidence_closure;seen=[]
             def observed(target,end):
                 # Stopped/failure evidence has its own original cleanup cap;
                 # only active/terminal reads consume the retained work end.
-                now=time.monotonic()
+                observed_now=clock.monotonic()
                 cap=.8 if target.name in ('runtime-records','failure-records') else 1.5
-                self.assertGreater(end,now);self.assertLessEqual(end,now+cap)
+                self.assertGreater(end,observed_now);self.assertLessEqual(end,observed_now+cap)
                 if target.name in ('runtime-records','terminal'):
                     self.assertLessEqual(end,fixed_end)
                 value=factory(target,end)
@@ -278,11 +287,12 @@ class ReadEvidenceProfile(unittest.TestCase):
             self.assertEqual(c.receipt['failure_evidence']['engine_database'],'captured')
             # Terminal capture consumes the original work end. Exercise it
             # before deliberately expiring that end for the stopped route.
+            now[0]=fixed_end-.5
             with self.assertRaises(AssertionError):
                 ReadCodexTerminal.terminal_evidence(c,'terminal',rows['root']['id'])
             self.assertTrue((c.evidence/'terminal/closure.json').is_file())
-            time.sleep(max(.55,fixed_end-time.monotonic()+.01))
-            self.assertGreater(time.monotonic(),fixed_end)
+            now[0]=fixed_end+.01
+            self.assertGreater(clock.monotonic(),fixed_end)
             FeedbackBoundary.capture_stable(c,'stopped')
             self.assertGreater(seen[-1][1],fixed_end)
             self.assertEqual([p.name for p,end in seen],['runtime-records','failure-records','terminal','stable-stopped'])
